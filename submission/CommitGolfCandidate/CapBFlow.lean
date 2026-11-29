@@ -32,15 +32,19 @@ theorem nav_descend (s : MachineState) (here : s.pc=pc 666) :
   · simpa [r1,r0,m1,m0,MachineState.getMem,BitVec.add_assoc,signExtend12] using p1
   · intro r;cases r <;> simp [r1,r0,m1,m0,MachineState.getMem,BitVec.add_assoc,signExtend12]
 
+/-- Each handler is 64 bytes wide. Its absolute byte address is 64 times
+the sum of the eight-bit mark mask and the first handler's address in 64-byte units. -/
 theorem nav_dispatch (s : MachineState) (here : s.pc=pc 668) :
-    ∃ t, Run openingImage s t 4 4 ∧ t.pc=(((36864#64+((s.getReg .x28) <<< (6:Nat)))+128#64) &&& ~~~1#64) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(if .x11=r then (36864#64+((s.getReg .x28) <<< (6:Nat))) else if .x28=r then ((s.getReg .x28) <<< (6:Nat)) else s.getReg r) := by
-  obtain ⟨u0,h0,p0,m0,r0⟩:=leaf668 s here
-  obtain ⟨u1,h1,p1,m1,r1⟩:=leaf669 u0 p0
-  obtain ⟨u2,h2,p2,m2,r2⟩:=leaf670 u1 p1
-  obtain ⟨u3,h3,p3,m3,r3⟩:=leaf671 u2 p2
-  refine ⟨u3,(((h0.thenDo h1).thenDo h2).thenDo h3),?_,(m3.trans (m2.trans (m1.trans m0))),?_⟩
-  · simpa [r3,r2,r1,r0,m3,m2,m1,m0,MachineState.getMem,BitVec.add_assoc,signExtend12] using p3
-  · intro r;cases r <;> simp [r3,r2,r1,r0,m3,m2,m1,m0,MachineState.getMem,BitVec.add_assoc,signExtend12]
+    let target := (s.getReg .x28+578#64) <<< (6:Nat)
+    ∃ t,Run openingImage s t 3 3 ∧ t.pc=(target &&& ~~~1#64) ∧ t.mem=s.mem ∧
+      ∀ r,t.getReg r=(if .x11=r then target else s.getReg r) := by
+  obtain ⟨a,first,atA,memA,regsA⟩ := leaf668 s here
+  obtain ⟨b,second,atB,memB,regsB⟩ := leaf669 a atA
+  obtain ⟨c,third,atC,memC,regsC⟩ := leaf670 b atB
+  refine ⟨c,(first.thenDo second).thenDo third,?_,memC.trans (memB.trans memA),?_⟩
+  · simpa [regsB,regsA] using atC
+  · intro r
+    by_cases h : .x11=r <;> simp [regsC,regsB,regsA,h]
 
 theorem nav_parity (s : MachineState) (here : s.pc=pc 703) :
     ∃ t, Run openingImage s t 2 2 ∧ t.pc=(if ((s.getReg .x6) &&& 1#64) == 0#64 then pc 660 else pc 705) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(if .x7=r then ((s.getReg .x6) &&& 1#64) else s.getReg r) := by
@@ -157,13 +161,6 @@ theorem nav_copyNext (s : MachineState) (here : s.pc=pc 6667) :
 theorem nav_copyDone (s : MachineState) (here : s.pc=pc 6670) :
     ∃ t, Run openingImage s t 1 1 ∧ t.pc=(pc 6671) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(if .x21=r then (s.getReg .x14) else s.getReg r) := by
   obtain ⟨u0,h0,p0,m0,r0⟩:=leaf6670 s here
-  refine ⟨u0,h0,?_,m0,?_⟩
-  · simpa [r0,m0,MachineState.getMem,BitVec.add_assoc,signExtend12] using p0
-  · intro r;cases r <;> simp [r0,m0,MachineState.getMem,BitVec.add_assoc,signExtend12]
-
-theorem nav_haltJump (s : MachineState) (here : s.pc=pc 6671) :
-    ∃ t, Run openingImage s t 1 1 ∧ t.pc=(pc 12320) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(s.getReg r) := by
-  obtain ⟨u0,h0,p0,m0,r0⟩:=leaf6671 s here
   refine ⟨u0,h0,?_,m0,?_⟩
   · simpa [r0,m0,MachineState.getMem,BitVec.add_assoc,signExtend12] using p0
   · intro r;cases r <;> simp [r0,m0,MachineState.getMem,BitVec.add_assoc,signExtend12]

@@ -14,7 +14,7 @@ private theorem shl_addr (n k : Nat) : addr n <<< k=addr (n*2^k) := by
 theorem add_addr (a b : Nat) : addr a+addr b=addr (a+b) := (BitVec.ofNat_add ..).symm
 private theorem parity0 : ∀ n : Fin 64,(addr (2*n.val) &&& 1#64)=0#64 ∧ (addr (2*n.val+1) &&& 1#64)=1#64 ∧
     (addr (2*n.val+1) >>> (1:Nat))=addr n.val := by decide +kernel
-private theorem targetBlock : ∀ n : Fin 256, ((36864#64+(addr n.val <<< (6:Nat)))+128#64 &&& ~~~1#64)=pc (chunkBlockWord n.val) := by decide +kernel
+private theorem targetBlock : ∀ n : Fin 256, (((addr n.val+578#64) <<< (6:Nat)) &&& ~~~1#64)=pc (chunkBlockWord n.val) := by decide +kernel
 theorem w702 : (openingImage.code[702]?).bind decodeInstruction=some (.base (.JALR .x18 .x19 0)) := rfl
 
 def walkCost (gs : List Nat) (node h start : Nat) :=

@@ -14,10 +14,9 @@ theorem word664 : (openingImage.code[664]?).bind decodeInstruction=some (.base (
 theorem word665 : (openingImage.code[665]?).bind decodeInstruction=some (.base (.BGEU .x16 .x27 12)) := rfl
 theorem word666 : (openingImage.code[666]?).bind decodeInstruction=some (.base (.SLLI .x6 .x6 1)) := rfl
 theorem word667 : (openingImage.code[667]?).bind decodeInstruction=some (.base (.JAL .x0 2097128)) := rfl
-theorem word668 : (openingImage.code[668]?).bind decodeInstruction=some (.base (.SLLI .x28 .x28 6)) := rfl
-theorem word669 : (openingImage.code[669]?).bind decodeInstruction=some (.base (.LUI .x11 9)) := rfl
-theorem word670 : (openingImage.code[670]?).bind decodeInstruction=some (.base (.ADD .x11 .x11 .x28)) := rfl
-theorem word671 : (openingImage.code[671]?).bind decodeInstruction=some (.base (.JALR .x0 .x11 128)) := rfl
+theorem word668 : (openingImage.code[668]?).bind decodeInstruction=some (.base (.ADDI .x11 .x28 578)) := rfl
+theorem word669 : (openingImage.code[669]?).bind decodeInstruction=some (.base (.SLLI .x11 .x11 6)) := rfl
+theorem word670 : (openingImage.code[670]?).bind decodeInstruction=some (.base (.JALR .x0 .x11 0)) := rfl
 theorem word703 : (openingImage.code[703]?).bind decodeInstruction=some (.base (.ANDI .x7 .x6 1)) := rfl
 theorem word704 : (openingImage.code[704]?).bind decodeInstruction=some (.base (.BEQ .x7 .x0 8016)) := rfl
 theorem word660 : (openingImage.code[660]?).bind decodeInstruction=some (.base (.ADDI .x6 .x6 1)) := rfl
@@ -47,7 +46,6 @@ theorem word6667 : (openingImage.code[6667]?).bind decodeInstruction=some (.base
 theorem word6668 : (openingImage.code[6668]?).bind decodeInstruction=some (.base (.ADDI .x14 .x14 1)) := rfl
 theorem word6669 : (openingImage.code[6669]?).bind decodeInstruction=some (.base (.BNE .x6 .x21 8176)) := rfl
 theorem word6670 : (openingImage.code[6670]?).bind decodeInstruction=some (.base (.ADDI .x21 .x14 0)) := rfl
-theorem word6671 : (openingImage.code[6671]?).bind decodeInstruction=some (.base (.JAL .x0 22596)) := rfl
 theorem word709 : (openingImage.code[709]?).bind decodeInstruction=some (.base (.SUB .x11 .x21 .x20)) := rfl
 theorem word710 : (openingImage.code[710]?).bind decodeInstruction=some (.base (.ADDI .x5 .x0 1)) := rfl
 theorem word711 : (openingImage.code[711]?).bind decodeInstruction=some (.base (.ADDI .x10 .x0 0)) := rfl
