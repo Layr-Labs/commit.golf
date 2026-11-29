@@ -3,7 +3,7 @@ import CommitGolfCandidate.Layout2FusedHeader
 import CommitGolfCandidate.Machine
 import CommitGolfCandidate.Layout2ProofBytes
 
-/-! Layout 2 V2 opener with the fused loop (Increment 4b) and the one-byte search, whole run: the 31-cycle header, the
+/-! Layout 2 V2 opener with the fused loop (Increment 4b) and the one-byte search, whole run: the 28-cycle header, the
 fused four-phase loop (`Layout2FusedLoop`), its exit stub, then the cap stage (`l2_cap`), against the cap stage's
 `Layout2CapStage.CapStage capRaw`. Resources, the 128-position bounds (68,595 cycles, 72,159 bytes) and the
 deterministic opener (`fixed_open`: the proof is `l2bProofFromPass capRaw` of the trapdoor and the reference pass state
@@ -20,13 +20,13 @@ set_option maxHeartbeats 1700000
 
 theorem l2abi : L2ABI actual := ⟨actual_layout,image_actual,by decide,by decide⟩
 /-- The fuel after the header and the loop. -/
-private def restFuel (p : Positions) := actual.steps .opening-(31+loopSteps p p.card 0)
+private def restFuel (p : Positions) := actual.steps .opening-(28+loopSteps p p.card 0)
 
-private theorem allowance (p : Positions) : actual.steps .opening=31+(loopSteps p p.card 0+restFuel p) := by
+private theorem allowance (p : Positions) : actual.steps .opening=28+(loopSteps p p.card 0+restFuel p) := by
   have card : p.card≤16777216:=card_le p
   have b:=Layout2F.loop_steps_bound p p.card 0
   unfold restFuel;change 17179934720=_
-  change 17179934720=31+(loopSteps p p.card 0+(17179934720-(31+loopSteps p p.card 0)))
+  change 17179934720=28+(loopSteps p p.card 0+(17179934720-(28+loopSteps p p.card 0)))
   omega
 
 private theorem rest_room (p : Positions) (steps : Nat) (hs : steps ≤ 2^30) :
@@ -50,7 +50,7 @@ theorem machine_run (td : BitVec (8*actual.sizes.trapdoor)) (p : Positions) (nz 
     actual.run .opening (td,p)=(do
       let s ← loopTrace p p.card 0 (header2 initial)
       let z ← execute openingImage (restFuel p) s true
-      return z.charge (31+loopCycles p p.card 0) (loopCalls p p.card 0)) := by
+      return z.charge (28+loopCycles p p.card 0) (loopCalls p p.card 0)) := by
   let init:=actual.initialState .opening (td,p)
   rw [run_from actual td p openingImage _ l2abi.image (allowance p),Layout2F.header_run td p nz,
     Layout2F.loop_run td p (keyOf td) (header2 init) p.card 0 _ (Layout2F.header_valid td p nz).2 (by omega)]
@@ -67,7 +67,7 @@ theorem body_result (capRaw : List (BitVec 256) → List Byte)
       s.getByte (BitVec.ofNat 64 (destOf j+b))=pass.getByte (BitVec.ofNat 64 (destOf j+b))) :
     ∃ final cycles, execute openingImage (restFuel p) s true=
         Pure.pure ⟨.success,final,exitCost ((p.card+3)%4)+cycles,0⟩ ∧
-      (p.card=128 → cycles ≤ 3379) ∧
+      (p.card=128 → cycles ≤ 3380) ∧
       L2OpenPhysical actual capRaw td p pass ⟨.success,final,exitCost ((p.card+3)%4)+cycles,0⟩ := by
   obtain ⟨lower,ranExit,done⟩ := Layout2F.exit_done td p (keyOf td) s pass r nz retained
   obtain ⟨final,steps,cycles,sb,cb,ran,phys⟩:=l2_cap capRaw cap actual l2abi td p pass lower nz done
@@ -121,7 +121,7 @@ theorem all_resources (capRaw : List (BitVec 256) → List Byte)
     (cap : CapStage capRaw) (td : BitVec (8*actual.sizes.trapdoor)) (p : Positions) (z : Execution)
     (hit : z∈support (actual.run .opening (td,p))) :
     z.exit=.success ∧ actual.openingSucceeded z=true ∧
-      (p.card=BATCH → z.cycles≤68562 ∧ (actual.readProof z).length≤72159) ∧ z.oracleCalls≤100*p.card := by
+      (p.card=BATCH → z.cycles≤68560 ∧ (actual.readProof z).length≤72159) ∧ z.oracleCalls≤100*p.card := by
   by_cases empty : p.card=0
   · obtain ⟨out,run,ex,ok,calls,_⟩:=empty_result td p empty
     rw [run,support_pure,Set.mem_singleton_iff] at hit;subst z
@@ -143,7 +143,7 @@ theorem all_resources (capRaw : List (BitVec 256) → List Byte)
     rw [k, Layout2F.cost_128] at cyc
     have ec : exitCost ((p.card+3)%4)=1 := by rw [k]; rfl
     have cc:=cb k
-    refine ⟨by change 31+loopCycles p p.card 0+(exitCost ((p.card+3)%4)+cycles)≤68562;rw [ec, k];omega,?_⟩
+    refine ⟨by change 28+loopCycles p p.card 0+(exitCost ((p.card+3)%4)+cycles)≤68560;rw [ec, k];omega,?_⟩
     have length : (actual.readProof ref).length=(st.getReg .x11).toNat := by
       simp only [Submission.readProof,ok,ite_true,List.length_map,List.length_range];rfl
     show (actual.readProof ref).length ≤ 72159

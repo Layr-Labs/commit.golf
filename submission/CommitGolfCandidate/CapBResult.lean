@@ -66,24 +66,25 @@ theorem drop_iff (k f : Nat) (hf : f≤128) : (k%4=0 ∧ 534*k+capOffset f=72160
     interval_cases k <;> omega
   · rintro ⟨rfl,rfl⟩;decide
 
-/-- The return through the one-byte guard (words 6671..6679): the proof length less one exactly when
+/-- The return through the one-byte guard (6671 → 12320..12328): the proof length less one exactly when
 k % 4 = 0 and the length is 72,160. -/
 theorem return_guard (s : MachineState) (B n k : Nat) (here : s.pc=pc 6671) (dest : s.getReg .x21=addr (B+n))
     (out : s.getReg .x20=addr proofBase) (base : B=capStart k) (room : B+n≤MEMORY_BYTES)
     (copy : s.getReg .x14=(if k%4=0 then 0#64 else addr (B+n))) :
-    ∃ t c,c≤9 ∧ (∀ surplus,execute openingImage (c+surplus) s true=pure ⟨.success,t,c,0⟩) ∧
+    ∃ t c,c≤10 ∧ (∀ surplus,execute openingImage (c+surplus) s true=pure ⟨.success,t,c,0⟩) ∧
       (t.getReg .x11).toNat=534*k+n-(if k%4=0 ∧ 534*k+n=72160 then 1 else 0) ∧ t.mem=s.mem := by
-  obtain ⟨t,run,len,mt⟩:=guard_run s here
-  have g:=guard_cost_le s
+  obtain ⟨a,ra,pa,ma,rA⟩:=nav_haltJump s here
+  obtain ⟨t,run,len,mt⟩:=guard_run a pa
+  have g:=guard_cost_le a
   have small : 534*k+n<2^64 := by subst base;unfold capStart MEMORY_BYTES at *;omega
-  have diff : s.getReg .x21-s.getReg .x20=addr (534*k+n) := by
-    rw [dest,out,base];change addr ((proofBase+534*k)+n)-addr proofBase=_
+  have diff : a.getReg .x21-a.getReg .x20=addr (534*k+n) := by
+    rw [rA,rA,dest,out,base];change addr ((proofBase+534*k)+n)-addr proofBase=_
     rw [show proofBase+534*k+n=(534*k+n)+proofBase by omega,←add_addr,BitVec.add_sub_cancel]
   have nz : addr (B+n)≠0#64 := by
     change addr (B+n)≠addr 0;rw [ne_eq,addr_inj (by subst base;unfold capStart MEMORY_BYTES at *;omega) (by decide)]
     subst base;unfold capStart proofBase;omega
-  have dropEq : dropsByte s ↔ (k%4=0 ∧ 534*k+n=72160) := by
-    unfold dropsByte;rw [copy,diff]
+  have dropEq : dropsByte a ↔ (k%4=0 ∧ 534*k+n=72160) := by
+    unfold dropsByte;rw [rA .x14,copy,diff]
     constructor
     · rintro ⟨h1,h2⟩
       by_cases al : k%4=0
@@ -92,17 +93,18 @@ theorem return_guard (s : MachineState) (B n k : Nat) (here : s.pc=pc 6671) (des
         rwa [BitVec.toNat_ofNat,Nat.mod_eq_of_lt small,show (72160#64 : Word).toNat=72160 from rfl] at this
       · rw [if_neg al] at h1;exact absurd h1 nz
     · rintro ⟨al,e⟩;rw [if_pos al,e];exact ⟨rfl,rfl⟩
-  refine ⟨t,guardCost s,g,run,?_,mt⟩
-  rw [len];by_cases d : dropsByte s
-  · have both:=dropEq.mp d
-    rw [if_pos d,if_pos both,diff,both.2];decide
-  · rw [if_neg d,if_neg (fun h=>d (dropEq.mpr h)),diff,BitVec.toNat_ofNat,Nat.mod_eq_of_lt small];simp
+  refine ⟨t,1+guardCost a,by omega,?_,?_,mt.trans ma⟩
+  · intro fuel;rw [Nat.add_assoc,ra (guardCost a+fuel) true,run fuel];rfl
+  · rw [len];by_cases d : dropsByte a
+    · have both:=dropEq.mp d
+      rw [if_pos d,if_pos both,diff,both.2];decide
+    · rw [if_neg d,if_neg (fun h=>d (dropEq.mpr h)),diff,BitVec.toNat_ofNat,Nat.mod_eq_of_lt small];simp
 
 /-- Cap execution on every admitted nonempty record pass, including arbitrary trapdoor padding. -/
 theorem cap_stage {gs H k s} (e : CapEntry gs H k s) :
     let ns:=capFrontierNodes gs 1 8
     let ds:=ns.map H
-    ∃ t steps cycles, steps≤65536 ∧ (k=128 → cycles≤3379) ∧
+    ∃ t steps cycles, steps≤65536 ∧ (k=128 → cycles≤3380) ∧
       (∀ surplus,execute openingImage (steps+surplus) s true=pure ⟨.success,t,cycles,0⟩) ∧
       (t.getReg .x11).toNat=534*k+capOffset ns.length-(if k=128 ∧ ns.length=128 then 1 else 0) ∧
       (∀ q,proofBase≤q → q<capStart k → gbyte t q=gbyte s q) ∧

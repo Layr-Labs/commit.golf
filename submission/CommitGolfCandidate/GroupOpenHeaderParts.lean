@@ -6,8 +6,8 @@ open Opening (RecordMarks)
 set_option maxRecDepth 22000
 set_option maxHeartbeats 2000000
 
-theorem header_fetch : presentRows headerRows := by
-  have raw : ∀ i : Fin headerRows.length, let r:=headerRows[i]; r.1<896 ∧
+theorem header_fetch : presentRows liveHeaderRows := by
+  have raw : ∀ i : Fin liveHeaderRows.length, let r:=liveHeaderRows[i]; r.1<896 ∧
     (openingImage.code[r.1]?).bind Opening.decodeBase=some r.2 := by decide +kernel
   intro p hp;obtain ⟨j,hj,eq⟩:=List.mem_iff_getElem.mp hp;subst p
   intro st pc;exact packed_fetch_base _ _ _ (raw ⟨j,hj⟩).1 pc (raw ⟨j,hj⟩).2

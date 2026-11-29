@@ -19,7 +19,7 @@ Astra's quartet transform of V1's proof of the reference trapdoor (`pass_proof_e
 proof is `Quartet.encoder p` of today's honest proof (`l2_proof_eq`); with the cap stage's honest relation and
 `Cap.encoder_of_blocks` the V2b proof is `Cap.encoder p` of it (`l2b_proof_eq`), and the opener's proof is `obEnc p`
 of it (`ob_proof_eq`). `certificate_of_linked_enc` with the checker's `CheckerFactsEnc obEnc` gives the certificate
-at 72,159 proof bytes, 504,585,244 commit cycles and 68,563 worst opening cycles. -/
+at 72,159 proof bytes, 504,585,244 commit cycles and 68,560 worst opening cycles. -/
 namespace TwoPermutationPrototype.GroupedOpening.Layout2V2
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp CommitGolfCandidate TwoPermutationPrototype.RV64
 open TwoPermutationPrototype.GroupedOpening TwoPermutationPrototype.GroupedOpening.Layout2
@@ -34,7 +34,7 @@ local instance groupedFullSpace {α : Type} : MeasurableSpace α := ⊤
 /-- The claim: proof bytes, commit cycles and worst opening cycles. -/
 abbrev claimProofBytes : Nat := 72159
 abbrev claimCommitCycles : Nat := 504585244
-abbrev claimOpeningCycles : Nat := 68562
+abbrev claimOpeningCycles : Nat := 68560
 
 /-- V2a's encoding of an honest proof (V1's bit tables, then the quartet transform), the reference of the bridge. -/
 abbrev l2Enc : Positions → Proof → Proof := CommitGolfCandidate.Layout2.Quartet.encoder

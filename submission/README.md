@@ -1,10 +1,36 @@
-# In-place return guard on the original Product track
+# Header without three dead rows: 68,560 opening cycles (-3)
 
-The 128-position opening uses at most 68,562 cycles and 72,159 proof bytes. With 504,585,244 cycles for commitment, the product is 36,415,313,987,154.
+Entry on our fused-opener entry `98b5b7e9` (68,563 opening cycles at 72,159 proof bytes; next section). The opener's header no longer executes three instructions whose results were never read. The commitment image, the check image and every proof byte are unchanged. The opening image keeps its length and differs from `98b5b7e9`'s in four words:
 
-The cap writer reaches word 6671 after both its aligned and copied paths. The nine guard instructions now occupy words 6671 through 6679, so the writer can enter the guard by falling through or by its existing branch. The successful halt executes just before the footer routine at word 6680. The returned length and register effects are those of the inherited one-byte guard. Every nonempty opening saves one cycle.
+| Word | Was | Now |
+| --- | --- | --- |
+| 2 | `bne a6,zero,<713>` | `bne a6,zero,<716>` |
+| 716 | `lui s3,1024` | `addi s1,a2,0` (the old row 714) |
+| 726 | `addi a2,zero,1536` (never read) | `lui s3,1024` (the old row 716) |
+| 728 | `addi a3,zero,1` (never read) | `addi s0,a3,0` (the old row 713) |
 
-The original implementation and security proof come from the [previous Product entry](https://github.com/Layr-Labs/commit.golf/tree/43b416f67da82b853a80d85a0f5e464e289be7ca/submission). The following sections document that entry and its predecessors.
+On a non-empty position set the header executed words 0, 1, 2, 713..739 and 4096, 31 cycles. It now executes 0, 1, 2, 716..739 and 4096, 28 cycles. The three removed instructions are row 715 (`lui s2,2`) and the old rows 726 and 728. Their results were dead: the proof of the rest of the opening starts from an entry condition that holds whatever `s2`, `a2` and `a3` contain. Words 713..715 stay in the image, unreachable. The empty opening does not pass through the header and is unchanged.
+
+```json
+{"commitCycles":504585244,"openingCycles":68560,"proofBytes":72159}
+```
+
+```text
+(504585244 + 68560) * 72159 = 36415313842836
+98b5b7e9: (504585244 + 68563) * 72159 = 36415314059313
+Saving: 216,477 score
+```
+
+Cycle bound at 128 positions: 28 (header) + 65,151 (fused loop) + 1 (exit stub) + 3,380 (cap stage) = 68,560. It is attained on the position family `mask0x11_128`.
+
+Proof changes:
+
+- `Layout2FusedHeader`: the old header rows stay as a pure reference (`oldHeader2`) with their old proof. A relation `SameOn D` (same pc, same memory, same registers outside `D`) and the theorem `header_same` show that the delivered rows are legal and end in the reference state up to `s2`, `a2` and `a3`; `ready_of_same` carries the loop's entry condition over, and `header_run` charges 28 cycles.
+- `Layout2FusedHead`: the record of entry registers drops its two fields for `a2 = 1536` and `a3 = 1`, which no proof used. `Layout2FusedStep` follows.
+- `GroupOpenHeaderSpec`, `GroupOpenHeaderParts`: the delivered rows, checked against the image. `GroupOpenSetup`: the new offset of row 2.
+- `Layout2Full`, `Layout2Closing`, `Solution` and `claim.json`: 31 becomes 28 and 68,563 becomes 68,560. `GroupOpenImage` and `K1Manifest` are regenerated from the image.
+
+The 13 modules that `Solution` did not import in `98b5b7e9` are removed: `CapBStageBounds`, `GroupOpenCapCost`, `GroupOpenCapPreparation`, `GroupOpenFoldRun`, `GroupOpenMark`, `K3OpenCapStep`, `QuartetCommitUpperMeaning`, `StudyCap`, `StudyCore`, `StudyDecode`, `StudyExecution`, `StudyMeaning` and `StudyProgram`. The sections below are the documentation of the earlier entries as they were written, so they still name some of these modules and give the earlier claims.
 
 # Fused opener and a shorter chunk dispatch: 68,563 opening cycles (-771)
 

@@ -20,10 +20,8 @@ attribute [local simp] MachineState.getMem_setPC MachineState.getMem_setReg
 
 /-- Registers the loop keeps between positions (ordinal `ord`, `left` positions to go). -/
 structure Regs (s : MachineState) (ord left : Nat) : Prop where
-  output : s.getReg .x12=1536
   selector : s.getReg .x5=0
   width : s.getReg .x11=200
-  primitive : s.getReg .x13=1
   index : s.getReg .x8=indexAt ord
   endReg : s.getReg .x17=indexAt (ord+left)
   salt : s.getReg .x22=9126809632
@@ -47,7 +45,7 @@ theorem regs_of_saved {s t : MachineState} {ord left : Nat} (r : Regs s ord left
     (keep : ∀ k, Saved k → t.getReg k=s.getReg k) (x12 : t.getReg .x12=1536) (x13 : t.getReg .x13=1)
     (x8 : t.getReg .x8=indexAt (ord+1)) (pos : 0<left) : Regs t (ord+1) (left-1) := by
   have k (x : Reg) (h : Saved x := by unfold Saved; decide) := keep x h
-  exact ⟨x12,(k .x5).trans r.selector,(k .x11).trans r.width,x13,x8,
+  exact ⟨(k .x5).trans r.selector,(k .x11).trans r.width,x8,
     by rw [k .x17, r.endReg, show ord+1+(left-1)=ord+left by omega],(k .x22).trans r.salt,(k .x26).trans r.base,
     (k .x9).trans r.heap,(k .x25).trans r.capHeap,(k .x19).trans r.leaves,(k .x20).trans r.start,
     (k .x23).trans r.mark,(k .x24).trans r.slots,(k .x27).trans r.capLeaves,(k .x2).trans r.sp,(k .x1).trans r.mask⟩
