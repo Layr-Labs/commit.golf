@@ -9,11 +9,12 @@ structure Regs (tile : Nat) (w : Wheels) (s : MachineState) : Prop where
   wheel : ∀ r : Wheel,s.getReg r.reg=Z (wheelAddr tile (w.get r))
   stride : s.getReg .x25=12144
   dest : s.getReg .x22=Z (dstBase tile)
-  count : s.getReg .x20=Z (10591-tile)
+  limit : s.getReg .x20=Z (dstBase 10591)
+  outputStride : s.getReg .x29=3168
 
 theorem Regs.stable {tile w s t} (p : Regs tile w s) (st : Stable s t) : Regs tile w t :=
   ⟨fun r=>(st r.reg (by cases r <;> decide)).trans (p.wheel r),(st _ (by decide)).trans p.stride,
-    (st _ (by decide)).trans p.dest,(st _ (by decide)).trans p.count⟩
+    (st _ (by decide)).trans p.dest,(st _ (by decide)).trans p.limit,(st _ (by decide)).trans p.outputStride⟩
 
 def CorrectWheel (lane : Nat) (w : Wheels) : Source→Prop
   | .leaf j=>w.get (wheel (window lane j))=window lane j
@@ -75,11 +76,12 @@ theorem bumpRun (o : Oracle) (s : MachineState) (n tile : Nat) (w : Wheels) (r :
     rw [MachineState.getReg_setReg_eq (by cases r <;> decide)]
     dsimp [v];rw [p.wheel,p.stride]
     apply (BitVec.ofNat_add _ 12144).symm.trans;apply congrArg Z;dsimp [wheelAddr];omega
-  refine ⟨t,DetRun.step1 (op s pc) rfl,pc_step_idx s n pc,c_mem_setReg ..,⟨?_,?_,?_,?_⟩,keep⟩
+  refine ⟨t,DetRun.step1 (op s pc) rfl,pc_step_idx s n pc,c_mem_setReg ..,⟨?_,?_,?_,?_,?_⟩,keep⟩
   · intro q;by_cases same : q=r
     · subst q;cases r <;> exact eq
     · cases q <;> cases r <;> first | contradiction | exact (keep _ (by decide)).trans (p.wheel _)
   · exact (keep _ (by cases r <;> decide)).trans p.stride
   · exact (keep _ (by cases r <;> decide)).trans p.dest
-  · exact (keep _ (by cases r <;> decide)).trans p.count
+  · exact (keep _ (by cases r <;> decide)).trans p.limit
+  · exact (keep _ (by cases r <;> decide)).trans p.outputStride
 end CommitGolfCandidate.RungA.Rot

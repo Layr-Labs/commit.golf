@@ -181,7 +181,7 @@ structure OpeningLaw (g : Group) (commit opening : Image) (batchCycles : Nat) wh
     (program commit opening).readProof (result o td ps) = S4.actualOpening (tree o m r) (R4.pairSalts r) ps
 
 /-- Both recommended commit images use the same opener image and contract. -/
-abbrev RungAOpening (commit opening : Image) := OpeningLaw .twentyFour commit opening 136043
+abbrev RungAOpening (commit opening : Image) := OpeningLaw .twentyFour commit opening 134381
 
 /-- Retarget the same proved opener without importing the other commit image. -/
 def OpeningLaw.withCommit {g c op price} (law : OpeningLaw g c op price) (c' : Image) :
@@ -195,7 +195,7 @@ def OpeningLaw.withCommit {g c op price} (law : OpeningLaw g c op price) (c' : I
   bytes := law.bytes
 
 abbrev CompactSuffix (commit : Image) := FixedTapeCommit .twentyFour commit 841142282
-abbrev RotatingSuffix (commit : Image) := FixedTapeCommit .twentyFour commit 840713321
+abbrev RotatingSuffix (commit : Image) := FixedTapeCommit .twentyFour commit 840681548
 
 /-- Assembly uses this per-tape equality with R4a's canonical opener encodings. -/
 theorem sameTranscript {g commit opening price} (op : OpeningLaw g commit opening price)

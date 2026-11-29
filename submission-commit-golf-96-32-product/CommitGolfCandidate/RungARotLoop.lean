@@ -36,7 +36,7 @@ theorem walkFull (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (tile 
     refine ⟨t,by omega,?_,tp,st,rr⟩
     exact retime run (by omega) (by omega) (by omega)
 
-def bulkCost (n : Nat) := 7500*n - (if n=10591 then 1 else 0)
+def bulkCost (n : Nat) := 7497*n - (if n=10591 then 1 else 0)
 theorem bulk (o : Oracle) (m : Message) (r : Tape) (s : MachineState)
     (pc : s.pc=pcAt 131149) (data : State o m r 0 s) (regs : Regs 0 (start 0) s) (b : Nat) (sz : b≤10591) :
     ∃ t,MRun o s (bulkCost b) t (bulkCost b+7*(2574*b)) (2574*b) ∧ t.pc=pcAt (tilePC b) ∧
@@ -49,7 +49,7 @@ theorem bulk (o : Oracle) (m : Message) (r : Tape) (s : MachineState)
     obtain ⟨t,br,ep,mem,et,rt⟩:=latch o v b (by omega) vp reg d.env
     have st:=d.mem mem et
     rw [show absGroup b 66=absGroup (b+1) 0 by dsimp [absGroup];omega] at st
-    have sc : bulkCost b=7500*b:=by unfold bulkCost;rw [if_neg (by omega : b≠10591),Nat.sub_zero]
+    have sc : bulkCost b=7497*b:=by unfold bulkCost;rw [if_neg (by omega : b≠10591),Nat.sub_zero]
     change MRun o u 7491 v (7491+7*2574) 2574 at inner
     refine ⟨t,?_,ep,st,rt⟩
     have run:=(pre.trans inner).trans br

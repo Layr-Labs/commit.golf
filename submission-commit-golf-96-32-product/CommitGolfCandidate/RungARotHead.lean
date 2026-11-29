@@ -39,18 +39,18 @@ def headOps := opsAt 131123 26
 def headRegs := headOps.foldl knownStep envRegs
 private theorem facts : headOps.all setupOp=true ∧ listed 131123 headOps=true ∧ headOps.length=26 ∧
     (∀ w : Wheel,headRegs w.reg=some (Z (wheelAddr 0 ((start 0).get w)))) ∧
-    headRegs .x25=some 12144 ∧ headRegs .x22=some (Z (dstBase 0)) ∧ headRegs .x20=some 10591 ∧
+    headRegs .x25=some 12144 ∧ headRegs .x22=some (Z (dstBase 0)) ∧ headRegs .x20=some (Z (dstBase 10591)) ∧ headRegs .x29=some 3168 ∧
     headRegs .x5=some 0 ∧ headRegs .x13=some 0 ∧ headRegs .x11=some 96 ∧ headRegs .x26=some 4294971392 :=by
-  refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩ <;> first | decide +kernel | (intro w;cases w <;> decide +kernel)
+  refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩ <;> first | decide +kernel | (intro w;cases w <;> decide +kernel)
 
 theorem header (o : Oracle) (s : MachineState) (pc : s.pc=pcAt 131123) (e : Env s) :
     ∃ t,MRun o s 26 t 26 0 ∧ t.pc=pcAt 131149 ∧ t.mem=s.mem ∧ Env t ∧ Regs 0 (start 0) t := by
-  obtain ⟨v,enc,len,w,stride,dst,cnt,mode,kind,width,root⟩:=facts
+  obtain ⟨v,enc,len,w,stride,dst,stop,strideOut,mode,kind,width,root⟩:=facts
   obtain ⟨run,mem,ip⟩:=runSetup _ headOps o s pc v enc
   have reg:=known_header headOps envRegs s (List.all_eq_true.mp v) (envOk e)
   rw [len] at run ip
   exact ⟨_,run,ip,mem,⟨reg .x5 0 mode,reg .x13 0 kind,reg .x11 96 width,reg .x26 _ root⟩,
-      ⟨fun k=>reg k.reg _ (w k),reg .x25 _ stride,reg .x22 _ dst,reg .x20 _ cnt⟩⟩
+      ⟨fun k=>reg k.reg _ (w k),reg .x25 _ stride,reg .x22 _ dst,reg .x20 _ stop,reg .x29 _ strideOut⟩⟩
 
 def finishOps := opsAt 143738 2
 private theorem endSites : finishOps.all setupOp=true ∧ listed 143738 finishOps=true ∧ finishOps.length=2 ∧

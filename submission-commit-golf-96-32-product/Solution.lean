@@ -5,6 +5,6 @@ namespace CommitGolf.Challenge
 open CommitGolfCandidate.RungA
 def submission : CommitGolf.Submission := Artifact.submission
 theorem submission_matches_artifact : submission=Artifact.submission := rfl
-theorem certificate : Certificate submission 70080 840713321 136043 :=
+theorem certificate : Certificate submission 70080 840681548 134381 :=
   Assembly.certified (openingWithCommit _) rotatingCommitLaw
 end CommitGolf.Challenge
