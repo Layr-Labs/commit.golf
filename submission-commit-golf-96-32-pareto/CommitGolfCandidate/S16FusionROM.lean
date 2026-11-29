@@ -1,0 +1,207 @@
+import CommitGolfCandidate.S16FusionROM0
+import CommitGolfCandidate.S16FusionROM12
+import CommitGolfCandidate.S16FusionROM24
+import CommitGolfCandidate.S16FusionROM36
+import CommitGolfCandidate.S16FusionROM48
+import CommitGolfCandidate.S16FusionROM60
+import CommitGolfCandidate.S16FusionROM72
+import CommitGolfCandidate.S16FusionROM84
+import CommitGolfCandidate.S16FusionROM96
+import CommitGolfCandidate.S16FusionROM108
+import CommitGolfCandidate.S16FusionROM120
+namespace CommitGolfCandidate.S16.Fusion
+open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 R4 RungA.Kernel
+set_option Elab.async false
+set_option maxRecDepth 12000
+set_option maxHeartbeats 2800000
+theorem bulkSites (j : Nat) (hj : j<132) : Sites bulkAt j 27 full := by
+  interval_cases j
+  · exact b0
+  · exact b1
+  · exact b2
+  · exact b3
+  · exact b4
+  · exact b5
+  · exact b6
+  · exact b7
+  · exact b8
+  · exact b9
+  · exact b10
+  · exact b11
+  · exact b12
+  · exact b13
+  · exact b14
+  · exact b15
+  · exact b16
+  · exact b17
+  · exact b18
+  · exact b19
+  · exact b20
+  · exact b21
+  · exact b22
+  · exact b23
+  · exact b24
+  · exact b25
+  · exact b26
+  · exact b27
+  · exact b28
+  · exact b29
+  · exact b30
+  · exact b31
+  · exact b32
+  · exact b33
+  · exact b34
+  · exact b35
+  · exact b36
+  · exact b37
+  · exact b38
+  · exact b39
+  · exact b40
+  · exact b41
+  · exact b42
+  · exact b43
+  · exact b44
+  · exact b45
+  · exact b46
+  · exact b47
+  · exact b48
+  · exact b49
+  · exact b50
+  · exact b51
+  · exact b52
+  · exact b53
+  · exact b54
+  · exact b55
+  · exact b56
+  · exact b57
+  · exact b58
+  · exact b59
+  · exact b60
+  · exact b61
+  · exact b62
+  · exact b63
+  · exact b64
+  · exact b65
+  · exact b66
+  · exact b67
+  · exact b68
+  · exact b69
+  · exact b70
+  · exact b71
+  · exact b72
+  · exact b73
+  · exact b74
+  · exact b75
+  · exact b76
+  · exact b77
+  · exact b78
+  · exact b79
+  · exact b80
+  · exact b81
+  · exact b82
+  · exact b83
+  · exact b84
+  · exact b85
+  · exact b86
+  · exact b87
+  · exact b88
+  · exact b89
+  · exact b90
+  · exact b91
+  · exact b92
+  · exact b93
+  · exact b94
+  · exact b95
+  · exact b96
+  · exact b97
+  · exact b98
+  · exact b99
+  · exact b100
+  · exact b101
+  · exact b102
+  · exact b103
+  · exact b104
+  · exact b105
+  · exact b106
+  · exact b107
+  · exact b108
+  · exact b109
+  · exact b110
+  · exact b111
+  · exact b112
+  · exact b113
+  · exact b114
+  · exact b115
+  · exact b116
+  · exact b117
+  · exact b118
+  · exact b119
+  · exact b120
+  · exact b121
+  · exact b122
+  · exact b123
+  · exact b124
+  · exact b125
+  · exact b126
+  · exact b127
+  · exact b128
+  · exact b129
+  · exact b130
+  · exact b131
+theorem tailSites (j : Nat) (hj : j<54) : Sites tailAt j 27 full := by
+  interval_cases j
+  · exact t0
+  · exact t1
+  · exact t2
+  · exact t3
+  · exact t4
+  · exact t5
+  · exact t6
+  · exact t7
+  · exact t8
+  · exact t9
+  · exact t10
+  · exact t11
+  · exact t12
+  · exact t13
+  · exact t14
+  · exact t15
+  · exact t16
+  · exact t17
+  · exact t18
+  · exact t19
+  · exact t20
+  · exact t21
+  · exact t22
+  · exact t23
+  · exact t24
+  · exact t25
+  · exact t26
+  · exact t27
+  · exact t28
+  · exact t29
+  · exact t30
+  · exact t31
+  · exact t32
+  · exact t33
+  · exact t34
+  · exact t35
+  · exact t36
+  · exact t37
+  · exact t38
+  · exact t39
+  · exact t40
+  · exact t41
+  · exact t42
+  · exact t43
+  · exact t44
+  · exact t45
+  · exact t46
+  · exact t47
+  · exact t48
+  · exact t49
+  · exact t50
+  · exact t51
+  · exact t52
+  · exact t53
+end CommitGolfCandidate.S16.Fusion
