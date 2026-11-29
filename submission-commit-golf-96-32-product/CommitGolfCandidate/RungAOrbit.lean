@@ -16,11 +16,11 @@ theorem countAll (ps : Positions) : countFor (indices ps)=publicCalls .twentyFou
 
 theorem loopRun (hash : HashLaw) (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (non:0<ps.card) (s : MachineState)
     (pc:s.pc=pcAt 17870) (ag : Agree (baseRegs ps.card 0) s) (mem:View o.compression td ps (seen []) s) :
-    ∃ t n c,DetRun o image s n t c (publicCalls .twentyFour ps) ∧ n≤257*ps.card ∧ c+1≤553*ps.card ∧
+    ∃ t n c,DetRun o image s n t c (publicCalls .twentyFour ps) ∧ n≤257*ps.card ∧ c≤552*ps.card+1 ∧
        t.pc=pcAt 18165 ∧ Agree (finishRegs ps.card) t ∧ View o.compression td ps (selected .twentyFour ps) t := by
   let k:=ps.card;let xs:=indices ps
   have ind (r : Nat) (br:r≤k) : ∃ t n c,DetRun o image s n t c (countFor (xs.take r)) ∧ n≤257*r ∧
-      c+(if r=k then 1 else 0)≤553*r ∧ t.pc=pcAt (edgePC k r) ∧ Agree (baseRegs k r) t ∧
+      c≤552*r+(if r=k then 1 else 0) ∧ t.pc=pcAt (edgePC k r) ∧ Agree (baseRegs k r) t ∧
       View o.compression td ps (seen (xs.take r)) t := by
     induction r with
     | zero=>
@@ -44,7 +44,8 @@ theorem loopRun (hash : HashLaw) (o : Oracle) (td : Late.Trapdoor) (ps : Positio
         change n+(1+ordSteps i+2+edgeCost k r)≤257*(r+1)
         omega
       · have a:ordCycles i≤548:=by unfold ordCycles;split <;> decide
-        change c+(1+ordCycles i+2+edgeCost k r)+(if r+1=k then 1 else 0)≤553*(r+1)
+        change c+(1+ordCycles i+2+edgeCost k r)≤552*(r+1)+(if r+1=k then 1 else 0)
+        rw [if_neg (by omega : r ≠ k)] at cs
         unfold edgeCost;split <;> omega
   obtain ⟨t,n,c,whole,ns,cs,atEnd,ready,known⟩:=ind k le_rfl
   have len:xs.length=k:=Finset.length_sort ..
@@ -100,7 +101,7 @@ theorem restored (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (s : Machine
 
 theorem prelude (hash : HashLaw) (o : Oracle) (td : Late.Trapdoor) (ps : Positions) :
     ∃ s n c,DetRun o image (initial td ps) n s c (publicCalls .twentyFour ps) ∧
-      n≤260*ps.card+50 ∧ (ps.card=BATCH → c≤70822) ∧ WriterEntry .twentyFour (Late.submission.image .commit) image o td ps s := by
+      n≤260*ps.card+50 ∧ (ps.card=BATCH → c≤70696) ∧ WriterEntry .twentyFour (Late.submission.image .commit) image o td ps s := by
   obtain ⟨u,front,mem,ip,base⟩:=boot o td ps
   have empty : View o.compression td ps (seen []) (initial td ps):=by
     refine ⟨?_,?_,fun _ _ _=>rfl⟩ <;> intro h j hit <;> rcases hit with ⟨i,im,_⟩ <;> cases im

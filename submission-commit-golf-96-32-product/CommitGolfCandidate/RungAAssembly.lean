@@ -119,7 +119,7 @@ private theorem term {price : Nat} (law : CommitOK price) : Late.submission.Term
 
 private theorem machineProperty {price : Nat} (law : CommitOK price) (o : Oracle) (m : Message) (ps : Positions) :
     ∃ f : Draw→MachineResult, (o.run (Late.submission.honestMachine m ps) =ᵈ (($ᵗ Draw) >>= fun r=>pure (f r,78293686+publicCalls .twentyFour ps))) ∧
-        ∀ r,(f r).success=true ∧ (f r).commitCycles≤price ∧ (ps.card=BATCH → (f r).openingCycles≤136043) := by
+        ∀ r,(f r).success=true ∧ (f r).commitCycles≤price ∧ (ps.card=BATCH → (f r).openingCycles≤135917) := by
   obtain ⟨s,run,_⟩:=law o m
   let td (r : Draw):=(Late.submission.readCommit (issued price (s r))).2
   let oe (r : Draw):=op.result o (td r) ps
@@ -137,7 +137,7 @@ private theorem honestSupport {price : Nat} (law : CommitOK price) (o : Oracle) 
   rw [supported (honest op law o m ps),mem_support_bind_iff] at hx
   obtain ⟨r,_,h⟩:=hx;exact ⟨r,by simpa only [support_pure,Set.mem_singleton_iff] using h⟩
 
-theorem certified {price : Nat} (law : CommitOK price) : Certificate Late.submission 70080 price 136043 where
+theorem certified {price : Nat} (law : CommitOK price) : Certificate Late.submission 70080 price 135917 where
   admission:=Late.admission
   termination:=term op law
   machineSuccess:=by
@@ -146,7 +146,7 @@ theorem certified {price : Nat} (law : CommitOK price) : Certificate Late.submis
     exact prEvent_uniform_bind_pure_eq_one (fun r=>(f r,78293686+publicCalls .twentyFour p)) _ (fun r=>(ok r).1)
   proverCycles:=by
     intro o m p b;obtain ⟨f,run,ok⟩:=machineProperty op law o m p
-    rw [run.prEvent_eq (fun x=>x.1.commitCycles≤price ∧ x.1.openingCycles≤136043)]
+    rw [run.prEvent_eq (fun x=>x.1.commitCycles≤price ∧ x.1.openingCycles≤135917)]
     exact prEvent_uniform_bind_pure_eq_one (fun r=>(f r,78293686+publicCalls .twentyFour p)) _ (fun r=>⟨(ok r).2.1,(ok r).2.2 b⟩)
   completeness:=by
     intro o m p;apply (prEvent_eq_one_iff _ _).mpr;intro x hx
