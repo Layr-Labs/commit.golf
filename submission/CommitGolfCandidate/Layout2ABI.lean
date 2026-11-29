@@ -53,7 +53,7 @@ theorem l2_cap (capRaw : List (BitVec 256) → List Byte)
     (cap : CapStage capRaw) (s : Submission) (abi : L2ABI s)
     (trapdoor : BitVec (8*s.sizes.trapdoor)) (positions : Positions) (pass lower : MachineState)
     (positive : 0<positions.card) (done : L2Done s trapdoor positions pass lower) :
-    ∃ final steps cycles, steps ≤ 2^30 ∧ (positions.card=128 → cycles ≤ 3380) ∧
+    ∃ final steps cycles, steps ≤ 2^30 ∧ (positions.card=128 → cycles ≤ 3379) ∧
       (∀ surplus, execute openingImage (steps+surplus) lower true = pure ⟨.success,final,cycles,0⟩) ∧
       L2OpenPhysical s capRaw trapdoor positions pass ⟨.success,final,cycles,0⟩ := by
   obtain ⟨final, steps, cycles, stepBound, cycleBound, ranCap, len, kept, footer⟩ :=

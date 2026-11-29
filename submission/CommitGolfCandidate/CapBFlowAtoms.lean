@@ -233,12 +233,6 @@ theorem leaf6670 (s : MachineState) (here : s.pc=pc 6670) :
   apply assignNav s 6670 (.ADDI .x21 .x14 0) .x21 ((s.getReg .x14)) here (by decide) word6670 rfl rfl _ (by decide)
   simp only [execInstrBr,show signExtend12 0=0#64 from rfl,BitVec.add_zero] <;> rfl
 
-theorem leaf6671 (s : MachineState) (here : s.pc=pc 6671) :
-    ∃ t,Run openingImage s t 1 1 ∧ t.pc=(pc 12320) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(s.getReg r) := by
-  apply jumpNav s 6671 (.JAL .x0 22596) (pc 12320) here (by decide) word6671 rfl rfl
-  have eq : s.pc+signExtend21 22596=pc 12320 := (congrArg (fun v : Word=>v+signExtend21 22596) here).trans (by decide +kernel)
-  change s.setPC _=s.setPC _;rw [eq]
-
 theorem leaf709 (s : MachineState) (here : s.pc=pc 709) :
     ∃ t,Run openingImage s t 1 1 ∧ t.pc=(pc 710) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(if .x11=r then ((s.getReg .x21)-(s.getReg .x20)) else s.getReg r) := by
   apply assignNav s 709 (.SUB .x11 .x21 .x20) .x11 (((s.getReg .x21)-(s.getReg .x20))) here (by decide) word709 rfl rfl _ (by decide)

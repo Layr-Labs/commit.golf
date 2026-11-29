@@ -1,3 +1,11 @@
+# In-place return guard on the original Product track
+
+The 128-position opening uses at most 68,562 cycles and 72,159 proof bytes. With 504,585,244 cycles for commitment, the product is 36,415,313,987,154.
+
+The cap writer reaches word 6671 after both its aligned and copied paths. The nine guard instructions now occupy words 6671 through 6679, so the writer can enter the guard by falling through or by its existing branch. The successful halt executes just before the footer routine at word 6680. The returned length and register effects are those of the inherited one-byte guard. Every nonempty opening saves one cycle.
+
+The original implementation and security proof come from the [previous Product entry](https://github.com/Layr-Labs/commit.golf/tree/43b416f67da82b853a80d85a0f5e464e289be7ca/submission). The following sections document that entry and its predecessors.
+
 # Fused opener and a shorter chunk dispatch: 68,563 opening cycles (-771)
 
 Product entry on our one-byte entry `5db00cf9` (69,334 opening cycles at 72,159 proof bytes). Two opener changes, both leaving the commitment image, the check image and every proof byte unchanged:

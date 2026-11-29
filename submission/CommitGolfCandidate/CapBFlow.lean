@@ -161,13 +161,6 @@ theorem nav_copyDone (s : MachineState) (here : s.pc=pc 6670) :
   · simpa [r0,m0,MachineState.getMem,BitVec.add_assoc,signExtend12] using p0
   · intro r;cases r <;> simp [r0,m0,MachineState.getMem,BitVec.add_assoc,signExtend12]
 
-theorem nav_haltJump (s : MachineState) (here : s.pc=pc 6671) :
-    ∃ t, Run openingImage s t 1 1 ∧ t.pc=(pc 12320) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(s.getReg r) := by
-  obtain ⟨u0,h0,p0,m0,r0⟩:=leaf6671 s here
-  refine ⟨u0,h0,?_,m0,?_⟩
-  · simpa [r0,m0,MachineState.getMem,BitVec.add_assoc,signExtend12] using p0
-  · intro r;cases r <;> simp [r0,m0,MachineState.getMem,BitVec.add_assoc,signExtend12]
-
 theorem nav_exit (s : MachineState) (here : s.pc=pc 709) :
     ∃ t, Run openingImage s t 3 3 ∧ t.pc=(pc 712) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(if .x10=r then 0#64 else if .x5=r then 1#64 else if .x11=r then ((s.getReg .x21)-(s.getReg .x20)) else s.getReg r) := by
   obtain ⟨u0,h0,p0,m0,r0⟩:=leaf709 s here
