@@ -9,14 +9,14 @@ private abbrev commit := Late.submission.image .commit
 private abbrev sub := program commit image
 def RebuildRun (o : Oracle) (td : Late.Trapdoor) (ps : Positions) : Prop :=
   ∃ s n c,DetRun o image (initial td ps) n s c (publicCalls .twentyFour ps) ∧
-    n≤260*ps.card+50 ∧ (ps.card=BATCH → c≤70696) ∧ WriterEntry .twentyFour commit image o td ps s
+    n≤260*ps.card+50 ∧ (ps.card=BATCH → c≤70822) ∧ WriterEntry .twentyFour commit image o td ps s
 
 private structure Complete (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (e : Execution) : Prop where
   run : o.run (sub.run .opening (td,ps))=pure (e,publicCalls .twentyFour ps)
   exit : e.exit=.success
   succeeded : sub.openingSucceeded e=true
   counted : e.oracleCalls=publicCalls .twentyFour ps
-  price : ps.card=BATCH → e.cycles≤135917
+  price : ps.card=BATCH → e.cycles≤136043
   bytes : ∀ m r,FusedTrapdoor .twentyFour o m r td → sub.readProof e=S4.actualOpening (tree o m r) (R4.pairSalts r) ps
 
 private theorem rawABI (td : Late.Trapdoor) (ps : Positions) :
@@ -43,7 +43,7 @@ private theorem complete {o td ps} (pre : RebuildRun o td ps) : ∃ e, Complete 
   refine ⟨e.charge c q,⟨?_,tail.exit,tail.success,?_,?_,?_⟩⟩
   · rw [rawABI,fuel,path remaining,tail.run,oracle_run_pure,map_pure];simp only [Nat.add_zero];rfl
   · change q+e.oracleCalls=q;rw [tail.noCalls,Nat.add_zero]
-  · intro batch;change c+e.cycles≤135917;have:=price batch;have:=cy batch;omega
+  · intro batch;change c+e.cycles≤136043;have:=price batch;have:=cy batch;omega
   · intro m r h;exact tail.bytes.trans (writerBytes h built)
 
 noncomputable def openingOfPrelude (run : ∀ o td ps, RebuildRun o td ps) : RungAOpening commit image where

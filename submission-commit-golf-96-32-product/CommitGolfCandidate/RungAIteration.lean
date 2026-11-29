@@ -9,7 +9,7 @@ open S4.Machine (W indexBase)
 open S4.Open (indices)
 open Late (pcAt)
 def edgePC (k r : Nat) := if r=k then 18165 else 17870
-def edgeCost (k r : Nat) := if r+1=k then 2 else 1
+def edgeCost (k r : Nat) := if r+1=k then 1 else 2
 def cheap (i : Index) := decide (i.val/24=699050)
 def ordSteps (i : Index) := if cheap i then 229 else 252
 def ordCycles (i : Index) := if cheap i then 448 else 548
@@ -47,7 +47,7 @@ theorem iteration (hash : HashLaw) (o : Oracle) (td : Late.Trapdoor) (ps : Posit
   obtain ⟨ok,forms⟩:=nextOK ps.card r (i.val/24) br
   obtain ⟨w,inc,edge,nm,post,_⟩:=arithRun o 18161 2 2 updateOps _ v atEnd state ok updateSite
   have ready:=Agree.weaken post forms
-  have branch := S4.Machine.branch .opening 18163 17870 .x18 .x0 false (by decide) w edge
+  have ctrl:=S4.Machine.alternate .opening 18163 18165 17870 .x18 .x0 true (by decide) (by decide) rfl w edge
   have len : ps.card≤16777216:=by change ps.card≤LENGTH;simpa using Finset.card_le_univ ps
   have cnt:=ready .x18 (ps.card-(r+1)) rfl
   have cmp : ((w.getReg .x18==w.getReg .x0)==true)=decide (r+1=ps.card):=by
@@ -56,16 +56,11 @@ theorem iteration (hash : HashLaw) (o : Oracle) (td : Late.Trapdoor) (ps : Posit
     by_cases last:r+1=ps.card
     · simp only [decide_eq_true last,decide_eq_true (by omega : ps.card-(r+1)=0)];rfl
     · simp only [decide_eq_false last,decide_eq_false (by omega : ¬ps.card-(r+1)=0)];rfl
+  rw [cmp] at ctrl
   let z:=w.setPC (pcAt (edgePC ps.card (r+1)))
-  have last : DetRun o image w c z c 0 := by
+  have last : DetRun o image w c z c 0:=by
     apply liftRun
-    by_cases done : r+1=ps.card
-    · have equal : (w.getReg .x18 == w.getReg .x0) = true := by simpa [done] using cmp
-      have fall : S4.Machine.Runs .opening w (w.setPC (pcAt 18164)) 1 1 := by simpa [equal] using branch
-      have exit := S4.Machine.jump .opening 18164 18165 (w.setPC (pcAt 18164)) rfl (by decide)
-      simpa [c,edgeCost,z,edgePC,done,MachineState.setPC] using fall.trans exit
-    · have unequal : (w.getReg .x18 == w.getReg .x0) = false := by simpa [done] using cmp
-      simpa [c,edgeCost,z,edgePC,done,unequal] using branch
+    by_cases e:r+1=ps.card <;> simp [z,c,edgePC,edgeCost,e] at ctrl ⊢ <;> exact ctrl
   have hr:r<(indices ps).length:=by simpa [indices] using br
   have xs : ((indices ps).take r)++[i]=(indices ps).take (r+1):=by
     rw [List.take_succ_eq_append_getElem hr];change _++[(indices ps)[r]?.getD _]=_

@@ -1,8 +1,10 @@
 import CommitGolfCandidate.RungAKnown
+import CommitGolfCandidate.RungARotPointers
 import CommitGolfCandidate.R4Header
-namespace CommitGolfCandidate.RungA.Setup
+namespace CommitGolfCandidate.RungA.Rot
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 R4
 open Late (pcAt)
+open RungA.Setup
 set_option Elab.async false
 set_option maxRecDepth 16000
 set_option maxHeartbeats 1000000
@@ -33,29 +35,30 @@ theorem envOk {s} (e : Env s) : Agrees envRegs s := by
   intro q v h;cases q <;> simp only [envRegs,Option.some.injEq,reduceCtorEq] at h
   all_goals subst v;first | rfl | exact e.mode | exact e.kind | exact e.width | exact e.root
 
-def headOps := opsAt 131123 17
+def headOps := opsAt 131123 26
 def headRegs := headOps.foldl knownStep envRegs
-private theorem facts : headOps.all setupOp=true ∧ listed 131123 headOps=true ∧ headOps.length=17 ∧
-    headRegs .x21=some 5905586080 ∧ headRegs .x22=some 5301604576 ∧ headRegs .x25=some 2208 ∧
-    headRegs .x20=some (Z (Late.nodeAddress 4 699048)) ∧ headRegs .x5=some 0 ∧ headRegs .x13=some 0 ∧
-    headRegs .x11=some 96 ∧ headRegs .x26=some 4294971392 := by decide +kernel
+private theorem facts : headOps.all setupOp=true ∧ listed 131123 headOps=true ∧ headOps.length=26 ∧
+    (∀ w : Wheel,headRegs w.reg=some (Z (wheelAddr 0 ((start 0).get w)))) ∧
+    headRegs .x25=some 12144 ∧ headRegs .x22=some (Z (dstBase 0)) ∧ headRegs .x20=some 10591 ∧
+    headRegs .x5=some 0 ∧ headRegs .x13=some 0 ∧ headRegs .x11=some 96 ∧ headRegs .x26=some 4294971392 :=by
+  refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩ <;> first | decide +kernel | (intro w;cases w <;> decide +kernel)
 
 theorem header (o : Oracle) (s : MachineState) (pc : s.pc=pcAt 131123) (e : Env s) :
-    ∃ t,MRun o s 17 t 17 0 ∧ t.pc=pcAt 131140 ∧ t.mem=s.mem ∧ Env t ∧
-    t.getReg .x21=5905586080 ∧ t.getReg .x22=5301604576 ∧ t.getReg .x25=2208 ∧ t.getReg .x20=Z (Late.nodeAddress 4 699048) := by
-  obtain ⟨val,enc,len,src,dst,stride,stop,mode,kind,width,root⟩:=facts
-  obtain ⟨go,mem,ip⟩:=runSetup _ headOps o s pc val enc
-  have reg:=known_header headOps envRegs s (List.all_eq_true.mp val) (envOk e)
-  rw [len] at go ip
-  exact ⟨_,go,ip,mem,⟨reg _ _ mode,reg _ _ kind,reg _ _ width,reg _ _ root⟩,reg _ _ src,reg _ _ dst,reg _ _ stride,reg _ _ stop⟩
+    ∃ t,MRun o s 26 t 26 0 ∧ t.pc=pcAt 131149 ∧ t.mem=s.mem ∧ Env t ∧ Regs 0 (start 0) t := by
+  obtain ⟨v,enc,len,w,stride,dst,cnt,mode,kind,width,root⟩:=facts
+  obtain ⟨run,mem,ip⟩:=runSetup _ headOps o s pc v enc
+  have reg:=known_header headOps envRegs s (List.all_eq_true.mp v) (envOk e)
+  rw [len] at run ip
+  exact ⟨_,run,ip,mem,⟨reg .x5 0 mode,reg .x13 0 kind,reg .x11 96 width,reg .x26 _ root⟩,
+      ⟨fun k=>reg k.reg _ (w k),reg .x25 _ stride,reg .x22 _ dst,reg .x20 _ cnt⟩⟩
 
-def finishOps := opsAt 132378 2
-private theorem endSites : finishOps.all setupOp=true ∧ listed 132378 finishOps=true ∧ finishOps.length=2 ∧
+def finishOps := opsAt 143738 2
+private theorem endSites : finishOps.all setupOp=true ∧ listed 143738 finishOps=true ∧ finishOps.length=2 ∧
   (finishOps.foldl knownStep envRegs) .x28=some 16383 ∧
   (∀ q : Reg,q∈([.x5,.x11,.x13,.x26] : List Reg) → (finishOps.foldl knownStep envRegs) q=envRegs q) ∧
-  hasOp 132380 (.JAL .x0 (BitVec.ofInt 21 (4*(238455-132380 : Int))))=true :=by decide +kernel
+  hasOp 143740 (.JAL .x0 (BitVec.ofInt 21 (4*(238455-143740 : Int))))=true :=by decide +kernel
 
-theorem finish (o : Oracle) (s : MachineState) (pc : s.pc=pcAt 132378) (e : Env s) :
+theorem finish (o : Oracle) (s : MachineState) (pc : s.pc=pcAt 143738) (e : Env s) :
     ∃ t,MRun o s 3 t 3 0 ∧ t.pc=pcAt 238455 ∧ t.mem=s.mem ∧ Env t ∧ t.getReg .x28=16383 := by
   obtain ⟨v,enc,len,mask,fields,jump⟩:=endSites
   let u:=finishOps.foldl execInstrBr s
@@ -66,7 +69,7 @@ theorem finish (o : Oracle) (s : MachineState) (pc : s.pc=pcAt 132378) (e : Env 
   have go : MRun o u 1 t 1 0:=by
     apply DetRun.step1 (hasOp_sound jump u ip)
     change some (u.setPC (u.pc+_))=some t
-    rw [show u.pc=pcAt 132380 from ip];rfl
+    rw [show u.pc=pcAt 143740 from ip];rfl
   have endMask : u.getReg .x28=16383:=r .x28 16383 mask
   have eu : Env u := by
     constructor
@@ -75,4 +78,4 @@ theorem finish (o : Oracle) (s : MachineState) (pc : s.pc=pcAt 132378) (e : Env 
     · exact r .x11 96 (fields .x11 (by decide))
     · exact r .x26 4294971392 (fields .x26 (by decide))
   exact ⟨t,run.trans go,rfl,mem,⟨eu.mode,eu.kind,eu.width,eu.root⟩,endMask⟩
-end CommitGolfCandidate.RungA.Setup
+end CommitGolfCandidate.RungA.Rot

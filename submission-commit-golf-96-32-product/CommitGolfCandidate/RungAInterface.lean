@@ -181,7 +181,7 @@ structure OpeningLaw (g : Group) (commit opening : Image) (batchCycles : Nat) wh
     (program commit opening).readProof (result o td ps) = S4.actualOpening (tree o m r) (R4.pairSalts r) ps
 
 /-- Both recommended commit images use the same opener image and contract. -/
-abbrev RungAOpening (commit opening : Image) := OpeningLaw .twentyFour commit opening 135917
+abbrev RungAOpening (commit opening : Image) := OpeningLaw .twentyFour commit opening 136043
 
 /-- Retarget the same proved opener without importing the other commit image. -/
 def OpeningLaw.withCommit {g c op price} (law : OpeningLaw g c op price) (c' : Image) :

@@ -84,12 +84,6 @@ theorem verifiedTail : legal 16 writes (initial writes) tailGroup=true ∧
     (tailGroup.foldl update (initial writes)).out=some (wanted 16 4 0) ∧ queries tailGroup=28 := by
   refine ⟨?_,?_,?_⟩ <;> decide +kernel
 def off (j : Nat) := 96*(j/2)+32*(j%2)
-theorem sitesFull : ∀ j : Fin 8, listed (131140+114*j.val) (code full (off j.val))=true ∧
-    hasOp (131140+114*j.val+113) (.ADD .x21 .x21 .x25)=true := by decide +kernel
-theorem restFull : ∀ j : Fin 2, listed (132054+114*j.val) (code full (off j.val))=true ∧
-    hasOp (132054+114*j.val+113) (.ADD .x21 .x21 .x25)=true := by decide +kernel
-theorem sitesEnd : listed 132282 (code tailGroup 96)=true ∧
-    hasOp 132377 (.ADD .x21 .x21 .x25)=true := by decide +kernel
 theorem lengths (o : Nat) : (code full o).length=113 ∧ (code tailGroup o).length=95 := by
   constructor <;> rfl
 end CommitGolfCandidate.RungA.Kernel
