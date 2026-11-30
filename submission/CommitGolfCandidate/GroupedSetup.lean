@@ -3,12 +3,12 @@ import CommitGolfCandidate.TwoPermutationCommitSetup
 namespace TwoPermutationPrototype.Grouped
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp CommitGolfCandidate TwoPermutationPrototype.RV64
 open TwoPermutationPrototype.QuartetCommit (qSource qSalt)
-set_option maxRecDepth 32000
+set_option maxRecDepth 400000
 set_option maxHeartbeats 1800000
 attribute [local irreducible] execute image writeBits
 def setupOps : List Instr :=
-  [.ADDI .x9 .x12 0,.ADDI .x18 .x10 0,.LUI .x19 131072,
-   .ADD .x21 .x9 .x19,.SLLI .x15 .x19 3,.ADD .x24 .x21 .x15,
+  [.ADDI .x18 .x10 0,.LUI .x19 131072,
+   .ADD .x21 .x12 .x19,.SLLI .x15 .x19 3,.ADD .x24 .x21 .x15,
    .ADDI .x20 .x21 2056,.ADDI .x20 .x20 2056,.ADDI .x23 .x20 3872,.ADDI .x25 .x20 3648,
    .ADDI .x5 .x0 2,.ADDI .x10 .x24 8,.ADDI .x11 .x0 24,.ECALL,
    .ADDI .x26 .x20 3424,.ADDI .x5 .x0 0,.ADDI .x11 .x0 200,
@@ -18,16 +18,16 @@ def setupOps : List Instr :=
    .ADDI .x8 .x20 (-1224),.ADDI .x9 .x23 (-1224),.ADDI .x18 .x25 (-1224),.ADDI .x19 .x26 (-1224),
    .ADDI .x21 .x8 112,.ADDI .x22 .x9 112,.ADDI .x4 .x18 112,.ADDI .x7 .x19 112,
    .ADDI .x31 .x1 1224,.ADDI .x6 .x2 1224]
-private theorem setup_decoded : ∀ i : Fin 38, Manifest.decodeBase (codeWord (0+i.val)) =
+private theorem setup_decoded : ∀ i : Fin 37, Manifest.decodeBase (codeWord (0+i.val)) =
     some ((setupOps[i.val]?).getD .EBREAK) := by decide +kernel
-theorem fetch_setup (s : MachineState) (i : Fin 38) (pc : s.pc=wordPC (0+i.val)) :
+theorem fetch_setup (s : MachineState) (i : Fin 37) (pc : s.pc=wordPC (0+i.val)) :
     fetch image s=some (.base ((setupOps[i.val]?).getD .EBREAK)) :=
   fetch_decoded s _ (by have := i.isLt;omega) pc _ (setup_decoded i)
 
 def prePrefix (s : MachineState) (i : Nat) := (setupOps.take i).foldl execInstrBr s
 theorem pre_run (s : MachineState) (pc : s.pc=wordPC 0) (fuel : Nat) :
-    execute image (13+fuel) s true = (do
-      let e ← execute image fuel (prePrefix s 13) true; return e.charge 13 0) := by
+    execute image (12+fuel) s true = (do
+      let e ← execute image fuel (prePrefix s 12) true; return e.charge 12 0) := by
   apply CommitGolfCandidate.execute_unit_steps (states := prePrefix s)
   intro i hi
   refine ⟨.base ((setupOps[i]?).getD .EBREAK),?_,?_,?_⟩
@@ -38,27 +38,26 @@ theorem pre_run (s : MachineState) (pc : s.pc=wordPC 0) (fuel : Nat) :
   · interval_cases i <;> rfl
   · interval_cases i <;> rfl
 
-def postOps : List Instr := setupOps.drop 14
+def postOps : List Instr := setupOps.drop 13
 def postPrefix (s : MachineState) (i : Nat) := (postOps.take i).foldl execInstrBr s
-theorem post_run (s : MachineState) (pc : s.pc=wordPC 14) (fuel : Nat) :
+theorem post_run (s : MachineState) (pc : s.pc=wordPC 13) (fuel : Nat) :
     execute image (24+fuel) s true = (do
       let e ← execute image fuel (postPrefix s 24) true; return e.charge 24 0) := by
   apply CommitGolfCandidate.execute_unit_steps (states := postPrefix s)
   intro i hi
   refine ⟨.base ((postOps[i]?).getD .EBREAK),?_,?_,?_⟩
-  · have here : (postPrefix s i).pc=wordPC (14+i) := by
+  · have here : (postPrefix s i).pc=wordPC (13+i) := by
       interval_cases i <;> simp only [postPrefix,postOps,setupOps,List.drop,List.take,List.foldl,execInstrBr,MachineState.setPC,pc] <;> rfl
-    have cell := fetch_setup (postPrefix s i) ⟨14+i,by omega⟩ (by simpa only [Nat.zero_add] using here)
+    have cell := fetch_setup (postPrefix s i) ⟨13+i,by omega⟩ (by simpa only [Nat.zero_add] using here)
     interval_cases i <;> exact cell
   · interval_cases i <;> rfl
   · interval_cases i <;> rfl
 
 structure SeedRegs (s : MachineState) : Prop where
-  pc : s.pc=wordPC 13
+  pc : s.pc=wordPC 12
   selector : s.getReg .x5=2
   target : s.getReg .x10=BitVec.ofNat 64 (8*qSalt 0+8)
   size : s.getReg .x11=24
-  heap : s.getReg .x9=4294971424
   message : s.getReg .x18=4096
   stride : s.getReg .x19=536870912
   quartet : s.getReg .x21=wordAddress (qSource 0)
@@ -69,11 +68,11 @@ structure SeedRegs (s : MachineState) : Prop where
   limit : s.getReg .x15=4294967296
 
 private def seedChunk (block : Nat) (s : MachineState) :=
-  ((setupOps.drop (4*block)).take (if block<2 then 4 else 5)).foldl execInstrBr s
+  ((setupOps.drop (if block=0 then 0 else if block=1 then 3 else 7)).take
+    (if block=0 then 3 else if block=1 then 4 else 5)).foldl execInstrBr s
 
 private structure Seed1 (s : MachineState) : Prop where
-  pc : s.pc=wordPC 4
-  heap : s.getReg .x9=4294971424
+  pc : s.pc=wordPC 3
   message : s.getReg .x18=4096
   stride : s.getReg .x19=536870912
   quartet : s.getReg .x21=wordAddress (qSource 0)
@@ -81,13 +80,11 @@ private structure Seed1 (s : MachineState) : Prop where
 private theorem seedBlock1 (s : MachineState) (h : CommitEntry s) : Seed1 (seedChunk 0 s) := by
   constructor <;> dsimp [seedChunk,setupOps,List.drop,List.take,List.foldl,execInstrBr,MachineState.setPC,MachineState.setReg,MachineState.getReg]
   all_goals try simp only [h.pc,show s.regs .x10=4096 from h.message,
-    show s.regs .x11=4294971392 from h.commitment,
     show s.regs .x12=4294971424 from h.heap]
   all_goals rfl
 
 private structure Seed2 (s : MachineState) : Prop where
-  pc : s.pc=wordPC 8
-  heap : s.getReg .x9=4294971424
+  pc : s.pc=wordPC 7
   message : s.getReg .x18=4096
   stride : s.getReg .x19=536870912
   quartet : s.getReg .x21=wordAddress (qSource 0)
@@ -97,7 +94,7 @@ private structure Seed2 (s : MachineState) : Prop where
 
 private theorem seedBlock2 (s : MachineState) (h : Seed1 s) : Seed2 (seedChunk 1 s) := by
   constructor <;> dsimp [seedChunk,setupOps,List.drop,List.take,List.foldl,execInstrBr,MachineState.setPC,MachineState.setReg,MachineState.getReg]
-  all_goals try simp only [h.pc,show s.regs .x9=4294971424 from h.heap,
+  all_goals try simp only [h.pc,
     show s.regs .x18=4096 from h.message,
     show s.regs .x19=536870912 from h.stride,
     show s.regs .x21=wordAddress (qSource 0) from h.quartet]
@@ -105,7 +102,7 @@ private theorem seedBlock2 (s : MachineState) (h : Seed1 s) : Seed2 (seedChunk 1
 
 private theorem seedBlock3 (s : MachineState) (h : Seed2 s) : SeedRegs (seedChunk 2 s) := by
   constructor <;> dsimp [seedChunk,setupOps,List.drop,List.take,List.foldl,execInstrBr,MachineState.setPC,MachineState.setReg,MachineState.getReg]
-  all_goals try simp only [h.pc,show s.regs .x9=4294971424 from h.heap,
+  all_goals try simp only [h.pc,
     show s.regs .x18=4096 from h.message,
     show s.regs .x19=536870912 from h.stride,
     show s.regs .x21=wordAddress (qSource 0) from h.quartet,
@@ -114,16 +111,16 @@ private theorem seedBlock3 (s : MachineState) (h : Seed2 s) : SeedRegs (seedChun
     show s.regs .x15=4294967296 from h.limit]
   all_goals rfl
 
-theorem seed_registers (s : MachineState) (entry : CommitEntry s) : SeedRegs (prePrefix s 13) :=
+theorem seed_registers (s : MachineState) (entry : CommitEntry s) : SeedRegs (prePrefix s 12) :=
   seedBlock3 _ (seedBlock2 _ (seedBlock1 s entry))
 
 abbrev Key := BitVec 192
 
 def readyState (s : MachineState) (key : Key) :=
-  postPrefix (writeBits (prePrefix s 13) (wordAddress (qSalt 0)+8) key) 24
+  postPrefix (writeBits (prePrefix s 12) (wordAddress (qSalt 0)+8) key) 24
 
 private theorem post_live_frame (w pre : MachineState) (r : SeedRegs pre)
-    (pc : w.pc=wordPC 14) (keep : ∀ reg,w.getReg reg=pre.getReg reg) :
+    (pc : w.pc=wordPC 13) (keep : ∀ reg,w.getReg reg=pre.getReg reg) :
     Live (postPrefix w 24) 0 := by
   have k18 : w.regs .x18=4096 := (keep .x18).trans r.message
   have k20 : w.regs .x20=wordAddress (slotGap 0) := (keep .x20).trans r.slot0
@@ -138,7 +135,7 @@ private theorem post_live_frame (w pre : MachineState) (r : SeedRegs pre)
   all_goals decide
 
 theorem ready_live (s : MachineState) (e : CommitEntry s) (k : Key) : Live (readyState s k) 0 := by
-  let pre := prePrefix s 13
+  let pre := prePrefix s 12
   have r:=seed_registers s e
   refine post_live_frame _ pre r ?_ (fun reg => writeBits_register ..)
   rw [written_pc,r.pc];rfl
@@ -150,7 +147,7 @@ private theorem draw_run (pre : MachineState) (r : SeedRegs pre) (n : Nat) :
       return z.charge 4 0) := by
   have src : pre.getReg .x10=wordAddress (qSalt 0)+8 := r.target
   have valid : randomArgumentsValid pre=true := by rw [randomArgumentsValid,src,r.size];decide
-  have cell : fetch image pre=some (.base .ECALL) := fetch_setup pre ⟨13,by decide⟩ r.pc
+  have cell : fetch image pre=some (.base .ECALL) := fetch_setup pre ⟨12,by decide⟩ r.pc
   have raw : execute image (1+n) pre true = (do
       let k ← liftM ($ᵗ BitVec (8*(pre.getReg .x11).toNat) : ProbComp (BitVec (8*(pre.getReg .x11).toNat)))
       let z ← execute image n (writeBits pre (pre.getReg .x10) k) true
@@ -162,12 +159,12 @@ private theorem draw_run (pre : MachineState) (r : SeedRegs pre) (n : Nat) :
 attribute [local irreducible] prePrefix postPrefix
 
 theorem setup_run (s : MachineState) (e : CommitEntry s) (fuel : Nat) :
-    execute image (38+fuel) s true = (do
+    execute image (37+fuel) s true = (do
       let key ← liftM ($ᵗ Key : ProbComp Key)
       let z ← execute image fuel (readyState s key) true
-      return z.charge 41 0) := by
+      return z.charge 40 0) := by
   have r:=seed_registers s e
-  rw [show 38+fuel=13+(1+(24+fuel)) by omega,pre_run s e.pc,draw_run _ r]
+  rw [show 37+fuel=12+(1+(24+fuel)) by omega,pre_run s e.pc,draw_run _ r]
   simp only [bind_assoc];apply bind_congr;intro k
   rw [post_run _ (by rw [written_pc,r.pc];rfl)]
   simp only [readyState,bind_assoc,pure_bind,Execution.charge]
@@ -175,20 +172,20 @@ theorem setup_run (s : MachineState) (e : CommitEntry s) (fuel : Nat) :
 
 def tailPostOps : List Instr :=
   [.ADDI .x8 .x10 (-56),.ADDI .x31 .x0 1,.SLLI .x31 .x31 32,.SUB .x21 .x24 .x31,.LUI .x31 131072,.SUB .x9 .x21 .x31]
-private theorem tail_post_decoded : ∀ i : Fin 6, Manifest.decodeBase (codeWord (181041+i.val)) =
+private theorem tail_post_decoded : ∀ i : Fin 6, Manifest.decodeBase (codeWord (181040+i.val)) =
     some ((tailPostOps[i.val]?).getD .EBREAK) := by decide +kernel
-theorem fetch_tail_post (s : MachineState) (i : Fin 6) (pc : s.pc=wordPC (181041+i.val)) :
+theorem fetch_tail_post (s : MachineState) (i : Fin 6) (pc : s.pc=wordPC (181040+i.val)) :
     fetch image s=some (.base ((tailPostOps[i.val]?).getD .EBREAK)) :=
   fetch_decoded s _ (by have := i.isLt;omega) pc _ (tail_post_decoded i)
 
 def tailPostPrefix (s : MachineState) (i : Nat) := (tailPostOps.take i).foldl execInstrBr s
-theorem tail_post_run (s : MachineState) (pc : s.pc=wordPC 181041) (fuel : Nat) :
+theorem tail_post_run (s : MachineState) (pc : s.pc=wordPC 181040) (fuel : Nat) :
     execute image (6+fuel) s true = (do
       let e ← execute image fuel (tailPostPrefix s 6) true; return e.charge 6 0) := by
   apply CommitGolfCandidate.execute_unit_steps (states := tailPostPrefix s)
   intro i hi
   refine ⟨.base ((tailPostOps[i]?).getD .EBREAK),?_,?_,?_⟩
-  · have here : (tailPostPrefix s i).pc=wordPC (181041+i) := by
+  · have here : (tailPostPrefix s i).pc=wordPC (181040+i) := by
       interval_cases i <;> simp only [tailPostPrefix,tailPostOps,List.take,List.foldl,execInstrBr,MachineState.setPC,pc] <;> rfl
     have cell := fetch_tail_post (tailPostPrefix s i) ⟨i,hi⟩ here
     interval_cases i <;> exact cell
@@ -198,13 +195,13 @@ theorem tail_post_run (s : MachineState) (pc : s.pc=wordPC 181041) (fuel : Nat) 
 theorem tail_post_mem (s : MachineState) : memoryView (tailPostPrefix s 6)=memoryView s := rfl
 
 theorem tail_post_regs (s : MachineState) (r : Live s N) :
-    (tailPostPrefix s 6).pc=wordPC 181047 ∧ (tailPostPrefix s 6).getReg .x5=0 ∧
+    (tailPostPrefix s 6).pc=wordPC 181046 ∧ (tailPostPrefix s 6).getReg .x5=0 ∧
     (tailPostPrefix s 6).getReg .x8=4294971392 ∧ (tailPostPrefix s 6).getReg .x9=4294971424 ∧
     (tailPostPrefix s 6).getReg .x21=wordAddress 603980292 ∧ (tailPostPrefix s 6).getReg .x24=9126809632 := by
   have k10 : s.regs .x10=wordAddress (entryWord N) := r.msg
   have k24 : s.regs .x24=wordAddress (qSalt 0) := r.counter
   have k5 : s.regs .x5=0 := r.selector
-  have pc : s.pc=wordPC 181041 := by rw [r.pc];unfold startPC;rw [if_pos rfl]
+  have pc : s.pc=wordPC 181040 := by rw [r.pc];unfold startPC;rw [if_pos rfl]
   refine ⟨?_,?_,?_,?_,?_,?_⟩
   all_goals dsimp only [tailPostPrefix,tailPostOps,List.take,List.foldl,execInstrBr,MachineState.setPC,
     MachineState.setReg,MachineState.getReg]

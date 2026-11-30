@@ -8,12 +8,12 @@ set_option maxRecDepth 18000
 set_option maxHeartbeats 2000000
 
 abbrev N : Nat := 16777216
-def startPC (i : Nat) := if i=N then wordPC 181041 else wordPC (firstWord4 (i%16384))
+def startPC (i : Nat) := if i=N then wordPC 181040 else wordPC (firstWord4 (i%16384))
 /-- The latch after slot 16383: `bgeu x10,x15,+12` against `x15 = 2^32` (1 cycle on final exit, + `jal` = 2 on
 loop). -/
 def edgeCost (i : Nat) := if i%16384=16383 then (if i+1=N then 1 else 2) else 0
 /-- Instructions (steps) before slot `i`: 181,002 per 4-tile pass, minus 1 on final exit. -/
-def S (i : Nat) := 181002*(i/16384)+45250*((i%16384)/4096)+firstWord (i%4096)-38-(if i=N then 1 else 0)
+def S (i : Nat) := 181002*(i/16384)+45250*((i%16384)/4096)+firstWord (i%4096)-37-(if i=N then 1 else 0)
 /-- Oracle calls before slot `i`: the A leaf also runs the first call of its C leaf; one quartet call
 per four leaves. -/
 def Q (i : Nat) := 2*i+heads i+(if rank i=1 then 1 else 0)+i/4
@@ -40,7 +40,7 @@ theorem length_plan (i : Nat) : (plan i).length+chainLen (i%4096)=leafLen (rank 
   simp only [List.length_map] at h
   rw [h];have := packet_length (i%4096);rwa [within_rank] at this
 
-theorem first_word_ge (n : Nat) : 38≤firstWord n := first_word_ge38 n
+theorem first_word_ge (n : Nat) : 37≤firstWord n := first_word_ge38 n
 
 theorem cumul (i : Nat) (hi : i<N) :
     S (i+1)=S i+(plan i).length+edgeCost i ∧ Q (i+1)=Q i+opCalls (plan i) := by
@@ -54,8 +54,8 @@ theorem cumul (i : Nat) (hi : i<N) :
     by_cases edge16 : i%16384=16383
     · have edge4 : i%4096=4095 := by omega
       have step := packet_next 4095 (by decide)
-      have top : firstWord (4095+1)=45288 := by decide
-      have zero : firstWord 0=38 := by decide
+      have top : firstWord (4095+1)=45287 := by decide
+      have zero : firstWord 0=37 := by decide
       rw [if_pos edge16,show (i+1)/16384=i/16384+1 by omega,show (i+1)%16384=0 by omega,
         show (i+1)%4096=0 by omega,edge4,show (i%16384)/4096=3 by omega]
       rw [edge4] at g0
@@ -66,8 +66,8 @@ theorem cumul (i : Nat) (hi : i<N) :
       rw [if_neg edge16,if_neg notLast,show (i+1)/16384=i/16384 by omega]
       by_cases edge4 : i%4096=4095
       · have step := packet_next 4095 (by decide)
-        have top : firstWord (4095+1)=45288 := by decide
-        have zero : firstWord 0=38 := by decide
+        have top : firstWord (4095+1)=45287 := by decide
+        have zero : firstWord 0=37 := by decide
         rw [show ((i+1)%16384)/4096=(i%16384)/4096+1 by omega,show (i+1)%4096=0 by omega,edge4]
         rw [edge4] at g0; omega
       · have step := packet_next (i%4096) (by omega)
@@ -140,10 +140,10 @@ theorem edge_run (s : MachineState) (i fuel : Nat) (hi : i<N)
   rw [stepNext] at start
   by_cases edge : i%16384=16383
   · have e4 : i%4096=4095 := by omega
-    have pc : s.pc=wordPC 181038 := by
-      rw [start,show (i%16384)/4096=3 by omega,e4,show firstWord (4095+1)=45288 by decide]
+    have pc : s.pc=wordPC 181037 := by
+      rw [start,show (i%16384)/4096=3 by omega,e4,show firstWord (4095+1)=45287 by decide]
     have fetchB : fetch image s=some (.base (.BGEU .x10 .x15 12)) :=
-      fetch_decoded s 181038 (by decide) pc _ (by decide +kernel)
+      fetch_decoded s 181037 (by decide) pc _ (by decide +kernel)
     have head : entryWord (i+1)=msgWord (i+1)+7 := by
       have r0 : rank (i+1)=0 := by unfold rank;rw [show (i+1)%4096=0 by omega]
       unfold entryWord;rw [if_pos (by omega : rank (i+1)≤1)]
@@ -152,7 +152,7 @@ theorem edge_run (s : MachineState) (i fuel : Nat) (hi : i<N)
     by_cases last : i+1=N
     · have geq : BitVec.ult (s.getReg .x10) (s.getReg .x15)=false := by
         rw [x10v,hl];unfold msgWord;rw [last];decide
-      have op : ordinaryStep s (.base (.BGEU .x10 .x15 12))=some ((latchReg s i).setPC (wordPC 181041)) := by
+      have op : ordinaryStep s (.base (.BGEU .x10 .x15 12))=some ((latchReg s i).setPC (wordPC 181040)) := by
         rw [lr];simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,pc,geq,wordPC,signExtend13]
       rw [edgeCost,if_pos edge,if_pos last,startPC,if_pos last,
         show 1+fuel=fuel+1 by omega,execute_ordinary_step _ _ _ _ _ _ fetchB op]
@@ -163,15 +163,15 @@ theorem edge_run (s : MachineState) (i fuel : Nat) (hi : i<N)
         show decide ((BitVec.ofNat 64 (8*(msgWord (i+1)+7))).toNat<(BitVec.ofNat 64 4294967296).toNat)=true
         simp only [BitVec.toNat_ofNat,decide_eq_true_eq]
         omega
-      let mid := s.setPC (wordPC 181039)
+      let mid := s.setPC (wordPC 181038)
       have next : (i+1)%16384=0 := by omega
       have op : ordinaryStep s (.base (.BGEU .x10 .x15 12))=some mid := by
         simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,pc,lt,mid] <;> rfl
-      have fj : fetch image mid=some (.base (.JAL .x0 1373148)) := fetch_decoded mid 181039 (by decide) rfl _ (by decide +kernel)
-      have jump : ordinaryStep mid (.base (.JAL .x0 1373148))=some ((latchReg s i).setPC (wordPC 38)) := by
+      have fj : fetch image mid=some (.base (.JAL .x0 1373148)) := fetch_decoded mid 181038 (by decide) rfl _ (by decide +kernel)
+      have jump : ordinaryStep mid (.base (.JAL .x0 1373148))=some ((latchReg s i).setPC (wordPC 37)) := by
         rw [lr];simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,mid,MachineState.setPC,MachineState.setReg] <;>
           first | rfl | decide
-      rw [edgeCost,if_pos edge,if_neg last,startPC,if_neg last,next,show firstWord4 0=38 by decide,
+      rw [edgeCost,if_pos edge,if_neg last,startPC,if_neg last,next,show firstWord4 0=37 by decide,
         show 2+fuel=(fuel+1)+1 by omega,execute_ordinary_step _ _ _ _ _ _ fetchB op,
         execute_ordinary_step _ _ _ _ _ _ fj jump]
       simp [Execution.charge,instructionCycles,←Nat.add_assoc]
@@ -180,8 +180,8 @@ theorem edge_run (s : MachineState) (i fuel : Nat) (hi : i<N)
     have nextPC : firstWord4 ((i+1)%16384) = 45250*((i%16384)/4096)+firstWord (i%4096+1) := by
       unfold firstWord4
       by_cases e4 : i%4096=4095
-      · rw [e4,show firstWord (4095+1)=45288 by decide,show ((i+1)%16384)/4096=(i%16384)/4096+1 by omega,
-          show ((i+1)%16384)%4096=0 by omega,show firstWord 0=38 by decide]; omega
+      · rw [e4,show firstWord (4095+1)=45287 by decide,show ((i+1)%16384)/4096=(i%16384)/4096+1 by omega,
+          show ((i+1)%16384)%4096=0 by omega,show firstWord 0=37 by decide]; omega
       · rw [show ((i+1)%16384)/4096=(i%16384)/4096 by omega,show ((i+1)%16384)%4096=i%4096+1 by omega]
     rw [edgeCost,if_neg edge,Nat.zero_add,startPC,if_neg more,nextPC,lr,←start]
     cases s;simp [MachineState.setPC,Execution.charge]
