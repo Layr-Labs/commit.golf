@@ -63,7 +63,6 @@ def initOps : List Machine.Sym.Calc := [
   .addi .x16 .x16 2000,
   .addi .x11 .x0 3,
   .slli .x11 .x11 11,
-  .addi .x11 .x11 0,
   .addi .x3 .x0 1408,
   .slli .x3 .x3 11,
   .addi .x3 .x3 2,
@@ -86,7 +85,7 @@ def setupValue : Reg→Machine.Sym.Expr
 
 theorem initRegs (r : Reg) : (initOps.foldl Machine.Sym.bump Machine.Sym.original) r=setupValue r := by
   cases r <;> decide +kernel
-theorem initValid : (Machine.Fragment.arithmetic initOps).valid .opening 16364 16401 ∧
+theorem initValid : (Machine.Fragment.arithmetic initOps).valid .opening 16365 16401 ∧
     initOps.all (fun i=>i.dst != .x0) ∧ Machine.Sym.requirements Machine.Sym.original initOps=[] ∧
-    initOps.length=37 ∧ Machine.Sym.price initOps=37 := by decide +kernel
+    initOps.length=36 ∧ Machine.Sym.price initOps=36 := by decide +kernel
 end CommitGolfCandidate.R4b

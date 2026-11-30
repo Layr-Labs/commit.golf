@@ -7,16 +7,19 @@ open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp
 open S4.Open (ReadyAtOne Resumed initial)
 private abbrev commit := Late.submission.image .commit
 private abbrev sub := program commit image
+/-- The rebuild prelude's handoff: the writer's mode entry (16361 for 128 positions, 5275 otherwise) with the
+rebuilt trapdoor, the registers the writer reads (x13, x15, x16) and every observable byte. -/
 def RebuildRun (o : Oracle) (td : Late.Trapdoor) (ps : Positions) : Prop :=
   ∃ s n c,DetRun o image (initial td ps) n s c (publicCalls .twentyFour ps) ∧
-    n≤260*ps.card+50 ∧ (ps.card=BATCH → c≤69160) ∧ WriterEntry .twentyFour commit image o td ps s
+    n≤260*ps.card+50 ∧ (ps.card=BATCH → c≤69012) ∧
+    ∃ after,Rebuilt .twentyFour o.compression ps td after ∧ ReadyAtOne after ps s
 
 private structure Complete (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (e : Execution) : Prop where
   run : o.run (sub.run .opening (td,ps))=pure (e,publicCalls .twentyFour ps)
   exit : e.exit=.success
   succeeded : sub.openingSucceeded e=true
   counted : e.oracleCalls=publicCalls .twentyFour ps
-  price : ps.card=BATCH → e.cycles≤134381
+  price : ps.card=BATCH → e.cycles≤134229
   bytes : ∀ m r,FusedTrapdoor .twentyFour o m r td → sub.readProof e=S4.actualOpening (tree o m r) (R4.pairSalts r) ps
 
 private theorem rawABI (td : Late.Trapdoor) (ps : Positions) :
@@ -27,12 +30,11 @@ private theorem rawABI (td : Late.Trapdoor) (ps : Positions) :
 
 attribute [local irreducible] execute
 private theorem complete {o td ps} (pre : RebuildRun o td ps) : ∃ e, Complete o td ps e := by
-  obtain ⟨s,n,c,path,maxSteps,price,after,built,pc,regs,mem⟩:=pre
+  obtain ⟨s,n,c,path,maxSteps,price,after,built,entry⟩:=pre
   have k : ps.card≤16777216:=by change ps.card≤LENGTH;simpa using Finset.card_le_univ ps
-  have entry : ReadyAtOne after ps s:=⟨pc,regs,mem⟩
   let remaining:=1099511627776-n
   have fuel : 1099511627776=n+remaining:=by dsimp [remaining];omega
-  have suffix : ∃ e,Resumed after ps s remaining e ∧ (ps.card=BATCH → e.cycles≤65221):=by
+  have suffix : ∃ e,Resumed after ps s remaining e ∧ (ps.card=BATCH → e.cycles≤65217):=by
     by_cases batch:ps.card=BATCH
     · obtain ⟨e,run,cy⟩:=S4.Open.batchResumed after ps batch s entry remaining (by omega)
       exact ⟨e,run,fun _=>cy.le⟩
@@ -43,10 +45,10 @@ private theorem complete {o td ps} (pre : RebuildRun o td ps) : ∃ e, Complete 
   refine ⟨e.charge c q,⟨?_,tail.exit,tail.success,?_,?_,?_⟩⟩
   · rw [rawABI,fuel,path remaining,tail.run,oracle_run_pure,map_pure];simp only [Nat.add_zero];rfl
   · change q+e.oracleCalls=q;rw [tail.noCalls,Nat.add_zero]
-  · intro batch;change c+e.cycles≤134381;have:=price batch;have:=cy batch;omega
+  · intro batch;change c+e.cycles≤134229;have:=price batch;have:=cy batch;omega
   · intro m r h;exact tail.bytes.trans (writerBytes h built)
 
-noncomputable def openingOfPrelude (run : ∀ o td ps, RebuildRun o td ps) : RungAOpening commit image where
+noncomputable def openingOfPrelude (run : ∀ o td ps, RebuildRun o td ps) : OpeningLaw .twentyFour commit image 134229 where
   result o td ps := (complete (run o td ps)).choose
   run o td ps := (complete (run o td ps)).choose_spec.run
   exit o td ps := (complete (run o td ps)).choose_spec.exit

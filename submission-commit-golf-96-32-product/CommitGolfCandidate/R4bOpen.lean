@@ -8,7 +8,7 @@ open Machine (W Runs indexBase proofBase)
 open Late (pcAt)
 
 theorem allRows (td : Late.Trapdoor) (ps : Positions) (batch : ps.card=128) (start : MachineState) (ready : Open.ReadyAtOne td ps start) :
-    ∃ v,BatchCursor td ps v 128 ∧ Runs .opening start v 46572 48876 := by
+    ∃ v,BatchCursor td ps v 128 ∧ Runs .opening start v 46568 48872 := by
   obtain ⟨s,beginRun,atStart,frame⟩:=enter td ps batch start ready
   have loop (t : Nat) (bound : t≤32) :
       ∃ v,Runs .opening s v (t*1454) (t*1526) ∧ v.pc=pcAt (nextSite t) ∧ Frame td ps t 0 v := by

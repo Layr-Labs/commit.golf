@@ -15,7 +15,7 @@ def abi (k : Nat) : NRegs := fun reg=> match reg with
   | .x2=>some 68719460304 | .x14=>some valueBase | .x15=>some proofBase | .x17=>some 17179869184 | _=>some 0
 def baseRegs (k r : Nat) : NRegs := fun reg=>match reg with
   | .x5=>some 0 | .x8=>some tdAddress | .x9=>some (indexBase+8*r) | .x11=>some 96 | .x13=>some 0
-  | .x16=>some k | .x18=>some (k-r) | .x23=>some 24 | .x24=>some Late.rowBase | .x25=>some 184 | .x27=>some 16777216
+  | .x16=>some k | .x18=>some (k*2^3+indexBase) | .x23=>some 24 | .x24=>some Late.rowBase | .x25=>some 184 | .x27=>some 16777216
   | _=>zeroRegs reg
 def finishRegs (k : Nat) : NRegs := fun reg=>match reg with
   | .x8=>some tdAddress | .x9=>some (indexBase+8*k) | .x16=>some k | _=>zeroRegs reg
@@ -30,10 +30,10 @@ theorem Agree.weaken {a b : NRegs} {s : MachineState} (h : R4b.Agree b s) (sub :
   fun r n eq=>h r n (sub r n eq)
 def initOps : List Op := [.pos .x8 .x12 0,
   .pos .x9 .x13 0,
-  .pos .x18 .x16 0]
-theorem initSite : Site 17856 initOps 3 3 := by decide +kernel
-def constantsOps : List Op := [.pos .x5 .x0 0,
-  .pos .x11 .x0 96,
+  .shl .x18 .x16 3,
+  .add .x18 .x18 .x13]
+theorem initSite : Site 17856 initOps 4 4 := by decide +kernel
+def constantsOps : List Op := [.pos .x11 .x0 96,
   .pos .x13 .x0 0,
   .hi .x24 352,
   .pos .x24 .x24 1,
@@ -42,7 +42,7 @@ def constantsOps : List Op := [.pos .x5 .x0 0,
   .pos .x25 .x0 184,
   .pos .x23 .x0 24,
   .hi .x27 4096]
-theorem constantsSite : Site 17860 constantsOps 10 10 := by decide +kernel
+theorem constantsSite : Site 17861 constantsOps 9 9 := by decide +kernel
 def leafHeadOps : List Op := [.div .x22 .x19 .x23,
   .mul .x19 .x22 .x23,
   .shr .x6 .x19 1,
@@ -103,33 +103,19 @@ def threeHeadOps : List Op := [.shr .x22 .x22 1,
   .shl .x28 .x28 4,
   .add .x21 .x7 .x28]
 theorem threeHeadSite : Site 18131 threeHeadOps 16 19 := by decide +kernel
-def updateOps : List Op := [.pos .x9 .x9 8,
-  .neg .x18 .x18 1]
-theorem updateSite : Site 18161 updateOps 2 2 := by decide +kernel
-def restoreOps : List Op := [.pos .x12 .x8 0,
-  .shl .x6 .x16 3,
+def updateOps : List Op := [.pos .x9 .x9 8]
+theorem updateSite : Site 18161 updateOps 1 1 := by decide +kernel
+/-- The latch compares the index cursor `x9` with the end pointer `x18` (no counter, no back jump). -/
+theorem latchSite : S4.Machine.conditional .opening 18162 17870 .x9 .x18 false := by decide
+/-- Only `x13` is restored; the writer reads no other register that the prelude changed. The mode test that
+R4b's word 1 performed follows at 18166. -/
+def restoreOps : List Op := [.shl .x6 .x16 3,
   .sub .x13 .x9 .x6,
-  .pos .x5 .x0 0,
-  .pos .x7 .x0 0,
-  .pos .x8 .x0 0,
-  .pos .x9 .x0 0,
-  .pos .x18 .x0 0,
-  .pos .x19 .x0 0,
-  .pos .x20 .x0 0,
-  .pos .x21 .x0 0,
-  .pos .x22 .x0 0,
-  .pos .x24 .x0 0,
-  .pos .x25 .x0 0,
-  .pos .x23 .x0 0,
-  .pos .x27 .x0 0,
-  .pos .x28 .x0 0,
-  .pos .x29 .x0 0,
-  .hi .x10 1,
-  .hi .x11 256,
-  .pos .x11 .x11 1,
-  .shl .x11 .x11 12,
   .pos .x6 .x0 128]
-theorem restoreSite : Site 18165 restoreOps 23 23 := by decide +kernel
+theorem restoreSite : Site 18163 restoreOps 3 3 := by decide +kernel
+theorem modeSite : S4.Machine.conditional .opening 18166 18168 .x16 .x6 false := by decide
+theorem batchJump : S4.Machine.directs .opening 18167 16361 := by decide
+theorem ordinaryJump : S4.Machine.directs .opening 18168 5275 := by decide
 
 def headOps (h : Nat) := if h=0 then leafHeadOps else if h=1 then oneHeadOps else if h=2 then twoHeadOps else threeHeadOps
 def headPC (h : Nat) := if h=0 then 17871 else if h=1 then 18023 else if h=2 then 18087 else 18131

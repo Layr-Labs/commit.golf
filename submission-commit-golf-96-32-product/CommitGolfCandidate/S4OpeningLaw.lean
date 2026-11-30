@@ -49,7 +49,7 @@ theorem donePayload (td : Trapdoor) (ps : Positions) (batch : ps.card=128) : bat
   unfold rawOutput batchPayload;dsimp only;rw [if_pos (show ps.card=BATCH from batch),returnedRecords,List.take_of_length_le bound];rfl
 
 private theorem batchTrace (td : Trapdoor) (ps : Positions) (batch : ps.card=128) (start : MachineState) (ready : ReadyAtOne td ps start) :
-    ∃ t,Runs .opening start t 52428 54732 ∧ t.pc=pcAt 5269 ∧ t.getReg .x19=W (proofBase+70410) ∧ Contains t proofBase (rawOutput td ps) := by
+    ∃ t,Runs .opening start t 52424 54728 ∧ t.pc=pcAt 5269 ∧ t.getReg .x19=W (proofBase+70410) ∧ Contains t proofBase (rawOutput td ps) := by
   obtain ⟨v,rowEnd,records⟩:=R4b.allRows td ps batch start ready
   obtain ⟨setupDone,setup⟩:=slotEntry td ps v batch rowEnd
   obtain ⟨u,tailStart,tiles⟩:=slotTiles td ps batch _ setupDone 21 le_rfl
@@ -65,18 +65,18 @@ private theorem abi (c : Submission) (td : BitVec (8*c.sizes.trapdoor)) (ps : Po
 attribute [local irreducible] execute
 
 set_option maxRecDepth 10000 in
-theorem batchResumed (td : Trapdoor) (ps : Positions) (batch : ps.card=128) (start : MachineState) (ready : ReadyAtOne td ps start) (fuel : Nat) (enough : 62917≤fuel) :
-    ∃ e,Resumed td ps start fuel e ∧ e.cycles=65221 := by
+theorem batchResumed (td : Trapdoor) (ps : Positions) (batch : ps.card=128) (start : MachineState) (ready : ReadyAtOne td ps start) (fuel : Nat) (enough : 62913≤fuel) :
+    ∃ e,Resumed td ps start fuel e ∧ e.cycles=65217 := by
   obtain ⟨s,path,pc,dest,data⟩:=batchTrace td ps batch start ready
   have size : (rawOutput td ps).length=70410:=by rw [←donePayload td ps batch,batchPayloadSize td ps batch] <;> decide
   obtain ⟨t,halt,len,bytes⟩:=finishPacked s pc dest _ size data
-  let e : Execution:=⟨.success,t,65221,0⟩
-  let slack:=fuel-62917
+  let e : Execution:=⟨.success,t,65217,0⟩
+  let slack:=fuel-62913
   refine ⟨e,⟨?_,rfl,rfl,?_,?_⟩,rfl⟩
-  · rw [show fuel=(slack+10489)+52428 by dsimp [slack];omega,path (slack+10489) true,halt slack,pure_bind];rfl
+  · rw [show fuel=(slack+10489)+52424 by dsimp [slack];omega,path (slack+10489) true,halt slack,pure_bind];rfl
   · change true && decide ((t.getReg .x11).toNat≤17179869184)=true;rw [len];decide
   · rw [codedOutput,if_pos (show ps.card=BATCH from batch)]
-    apply reportBytes t _ 65221 _ _ bytes
+    apply reportBytes t _ 65217 _ _ bytes
     · rw [Carry.packed_length];exact len
     · rw [Carry.packed_length];decide
 
