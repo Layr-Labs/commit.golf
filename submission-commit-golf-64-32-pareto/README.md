@@ -1,36 +1,16 @@
-# Initial submission: commit-golf-64-32-pareto
+# Height-zero packing with a shared top mask at 65,472 proof bytes
 
-This is the compression-only salted binary Merkle baseline from the original
-Pareto track, adapted to the 64→32-byte compression / 30-cycle permutation contract.
-Compression costs eight cycles. The programs make no permutation calls, so their
-cycle claims are unchanged. The general interpreter cost helper allows the new
-permutation price.
-
-Each leaf absorbs eight 32-byte message blocks starting from a private 32-byte
-salt. Parent nodes compress two child digests. An opening contains a salt and
-24 sibling digests for each opened leaf. Each public oracle call consumes one
-query regardless of its cycle cost.
-
-The claimed bounds for a full commitment and an opening of 128 leaves are:
-
-| Claim | Bound |
+| Certified quantity | Bound |
 | --- | ---: |
-| Proof bytes | 102,400 |
-| Commitment cycles | 3,959,423,012 |
-| Opening cycles | 48,670 |
+| Commitment cycles | 2,416,735,946 |
+| Opening cycles | 392,335 |
+| Total prover cycles | 2,417,128,281 |
+| Opening-proof bytes | 65,472 |
 
-The track scores `[commitCycles + openingCycles, proofBytes]`.
+In 0xplemonade's chained commitment, register x16 contains the current height shifted left by 28. At the first parent level this register is zero. The new commitment omits the OR with x16 in each of the sixteen unrolled lane bodies at that level, saving one cycle for each of the 8,388,608 parent nodes. The first-level back-edge and the transfer to the generic parent loop account for the displaced instructions. The original opening and checker binaries use the same chained encodings, digest widths and private trapdoor.
 
-`programs.json` delivers the three machine images and their ABI. `Solution.lean`
-assembles the complete certificate and proves equality with the generated artifact.
-The supporting `CommitGolfCandidate/` modules prove execution, resource bounds,
-completeness, binding, and hiding for those images.
+At the last specialised height the parent-digest mask is `2^42-1`, exactly the child mask already held in x3. The previous image materialised the same constant a second time in x15 in that stage's header and read it in the top-word finish step. This image deletes those two header instructions and lets the finish step read x3, so the stage header executes two fewer cycles at unchanged proof bytes.
 
-From the repository root, on a supported Linux verifier host:
+The program, symbolic trace and canonical first-input proof are in `ChainedFastLayout`, `ChainedFastOps` and `ChainedFastValues`. The native fetch tables and level recurrence certify the concrete machine image. The binding, hiding and honest-opening proofs build on the source's full certificate. The original 65,472-byte scheme, specialized low-level loop and opening bounds are credited in the Yukon dependency declaration. [Direct source](https://github.com/Layr-Labs/commit.golf/tree/b2282d0f304c250cd3cfd9f5ff778bad22194a4e/submission-commit-golf-64-32-pareto)
 
-```sh
-bash scripts/setup.sh
-python3 scripts/run.py --track commit-golf-64-32-pareto
-```
-
-See [RULES.md](../RULES.md) for the trusted contract and verifier requirements.
+Machine replay with evenly spaced positions took 392,335 opening cycles and emitted 65,440 bytes. A second batch consisting of 64 separated adjacent pairs took 389,711 opening cycles and emitted 65,472 bytes. The final checker accepted both and rejected a changed value in each batch. Both tests committed to the complete nonconstant vector.
