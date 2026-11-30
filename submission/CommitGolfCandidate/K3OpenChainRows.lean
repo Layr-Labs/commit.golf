@@ -6,14 +6,14 @@ import CommitGolfCandidate.K6Chain
 import CommitGolfCandidate.GroupOpenTable
 
 /-! Opener prefix, salt regeneration of one position on the linked (chain) schedule: rows
-`chainStart .. chainStart+8` (4114..4122) and the link block at words 4123..4155, after which the salt rows
+`chainStart .. chainStart+7` (4114..4121) and the link block at words 4123..4155, after which the salt rows
 follow directly (4156). Fused opener (Layout 2 V2 Increment 4b): the loop has four phases `ph < 4`, copies of these
 rows `phaseOff ph = 272 ph` words further on; the table's link address is relative to word 4564 (midway between the
 link ends of phases 1 and 2), and phase `ph`'s entry `jalr` adds `enterImm ph = (2 ph - 3) 544` bytes. The head left `x3 = 16 i` and `x30 =` the table entry of `e = i % 4096`
 (`GroupOpenTable`): it gives the counter offset `tabD e`, the chain entry `tabT e` (word `4564 - j`,
 `j = (e % 374) / 11` links after the keyed restart) and the salt source `tabS e = readAt i`:
 ```
-ld x7,8(x30) ; slli x31,x3,4 ; add x7,x7,x31 ; sd x7,0(x10) ; lhu x28,2(x30) ; lhu x7,0(x30) ; ecall ;
+ld x7,8(x30) ; add x7,x7,x31 ; sd x7,0(x10) ; lhu x28,2(x30) ; lhu x7,0(x30) ; ecall ;
 addi x10,x12,0 ; jalr x0,enterImm ph(x7) ; [4123+272ph..4155+272ph: 33 x ecall]
 ```
 (the `jalr` enters the unrolled link block `j` words before its end, so link calls cost no ordinary instructions
@@ -35,8 +35,9 @@ attribute [local simp] Opening.getReg_setReg Opening.getReg_setMem MachineState.
 abbrev chainStart : Nat := 4114
 /-- Links of position `i`: its head is `chainLinks i` heads after the keyed restart. -/
 def chainLinks (i : Index) : Nat := ((i.val%4096)/11)%34
-/-- Steps: 6 table/counter rows, the keyed call, 2 entry rows and one call per link. -/
-def chainSteps (i : Index) : Nat := 9+chainLinks i
+/-- Steps: 5 table/counter rows, the keyed call, 2 entry rows and one call per link (o3: `x31 = 256 i` comes from the
+head, so the counter rows no longer shift `x3`). -/
+def chainSteps (i : Index) : Nat := 8+chainLinks i
 def chainCalls (i : Index) : Nat := 1+chainLinks i
 /-- One cycle per ordinary row and 8 cycles per call. -/
 def chainCycles (i : Index) : Nat := chainSteps i+7*chainCalls i
@@ -62,6 +63,7 @@ structure ChainEntry (h : MachineState) (i : Index) (ph : Nat) : Prop where
   primitive : h.getReg .x13=1
   idx : h.getReg .x6=BitVec.ofNat 64 i.val
   x3 : h.getReg .x3=BitVec.ofNat 64 i.val <<< (4:Nat)
+  x31 : h.getReg .x31=(BitVec.ofNat 64 i.val <<< (4:Nat)) <<< (4:Nat)
   entry : h.getReg .x30=wordAddress (tableWord (i.val%4096))
   table : TableAt h
 
@@ -73,10 +75,10 @@ def KeyWords (h : MachineState) (k : BitVec 192) : Prop :=
 
 theorem address_step (n m : Nat) (h : n+1=m) : address n+4=address m := by subst h; exact address_succ n
 
-def chainPreRows (ph : Nat) : List Row := [(4114+272*ph,.LD .x7 .x30 8),(4115+272*ph,.SLLI .x31 .x3 4),
-  (4116+272*ph,.ADD .x7 .x7 .x31),(4117+272*ph,.SD .x10 .x7 0),(4118+272*ph,.LHU .x28 .x30 2),(4119+272*ph,.LHU .x7 .x30 0)]
+def chainPreRows (ph : Nat) : List Row := [(4114+272*ph,.LD .x7 .x30 8),
+  (4115+272*ph,.ADD .x7 .x7 .x31),(4116+272*ph,.SD .x10 .x7 0),(4117+272*ph,.LHU .x28 .x30 2),(4118+272*ph,.LHU .x7 .x30 0)]
 def chainEnterRows (ph : Nat) : List Row :=
-  [(4121+272*ph,.ADDI .x10 .x12 0),(4122+272*ph,.JALR .x0 .x7 (enterImm ph))]
+  [(4120+272*ph,.ADDI .x10 .x12 0),(4121+272*ph,.JALR .x0 .x7 (enterImm ph))]
 /-- First word after the unrolled link block: the salt rows. -/
 abbrev linkEnd (ph : Nat) : Nat := 4156+272*ph
 /-- No exit rows: the link block falls through to the salt rows. -/
@@ -97,11 +99,11 @@ theorem chain_enter_fetch (ph : Nat) (hp : ph<4) : presentRows (chainEnterRows p
 theorem chain_exit_fetch : presentRows chainExitRows := by intro p hp; simp [chainExitRows] at hp
 
 private theorem keyed_words : ∀ ph : Fin 4,
-    (openingImage.code[4120+272*ph.val]?).bind Opening.decodeBase=some .ECALL := by decide +kernel
+    (openingImage.code[4119+272*ph.val]?).bind Opening.decodeBase=some .ECALL := by decide +kernel
 
-theorem keyed_fetch (s : MachineState) (ph : Nat) (hp : ph<4) (pc : s.pc=address (4120+272*ph)) :
+theorem keyed_fetch (s : MachineState) (ph : Nat) (hp : ph<4) (pc : s.pc=address (4119+272*ph)) :
     fetch openingImage s=some (.base .ECALL) :=
-  packed_fetch_far _ (4120+272*ph) _ (by omega) pc (keyed_words ⟨ph,hp⟩)
+  packed_fetch_far _ (4119+272*ph) _ (by omega) pc (keyed_words ⟨ph,hp⟩)
 
 private theorem link_words : ∀ ph : Fin 4, ∀ k : Fin 33,
     (openingImage.code[4123+272*ph.val+k.val]?).bind Opening.decodeBase=some .ECALL := by decide +kernel
@@ -113,7 +115,7 @@ theorem link_fetch (s : MachineState) (ph : Nat) (hp : ph<4) (c : Nat) (lo : 0<c
   have h := link_words ⟨ph,hp⟩ ⟨33-c,by omega⟩
   rwa [show 4123+272*ph+(33-c)=linkEnd ph-c by unfold linkEnd; omega] at h
 
-theorem chain_lengths (ph : Nat) : (chainPreRows ph).length=6 ∧ price (chainPreRows ph)=6 ∧
+theorem chain_lengths (ph : Nat) : (chainPreRows ph).length=5 ∧ price (chainPreRows ph)=5 ∧
     (chainEnterRows ph).length=2 ∧ price (chainEnterRows ph)=2 ∧ chainExitRows.length=0 ∧ price chainExitRows=0 :=
   ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
 
@@ -248,16 +250,16 @@ theorem counter_table (i : Index) :
   simp only [BitVec.toNat_add, BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq, tabD]
   omega
 
-private def preB (ph : Nat) : List Row := [(4114+272*ph,.LD .x7 .x30 8),(4115+272*ph,.SLLI .x31 .x3 4),
-  (4116+272*ph,.ADD .x7 .x7 .x31),(4117+272*ph,.SD .x10 .x7 0)]
-private def preC (ph : Nat) : List Row := [(4118+272*ph,.LHU .x28 .x30 2),(4119+272*ph,.LHU .x7 .x30 0)]
+private def preB (ph : Nat) : List Row := [(4114+272*ph,.LD .x7 .x30 8),
+  (4115+272*ph,.ADD .x7 .x7 .x31),(4116+272*ph,.SD .x10 .x7 0)]
+private def preC (ph : Nat) : List Row := [(4117+272*ph,.LHU .x28 .x30 2),(4118+272*ph,.LHU .x7 .x30 0)]
 private theorem pre_split (ph : Nat) : chainPreRows ph=preB ph++preC ph := rfl
 
 private theorem pre_b (a : MachineState) (i : Index) (ph : Nat) (hp : ph<4) (pc : a.pc=address (4114+272*ph))
-    (x3 : a.getReg .x3=BitVec.ofNat 64 i.val <<< (4:Nat)) (x30 : a.getReg .x30=wordAddress (tableWord (i.val%4096)))
+    (x31 : a.getReg .x31=(BitVec.ofNat 64 i.val <<< (4:Nat)) <<< (4:Nat)) (x30 : a.getReg .x30=wordAddress (tableWord (i.val%4096)))
     (x10 : a.getReg .x10=1024) (d : a.getMem (wordAddress (tableWord (i.val%4096)+1))=BitVec.ofNat 64 (tabD (i.val%4096))) :
     let b:=walkRows a (preB ph)
-    legal (preB ph) a ∧ b.pc=address (4118+272*ph) ∧
+    legal (preB ph) a ∧ b.pc=address (4117+272*ph) ∧
       b.mem=(a.setMem 1024 (Permutation.CounterSalt.ctr (K6Chain.restart (coord i).1))).mem ∧
       b.getReg .x3=a.getReg .x3 ∧ b.getReg .x30=a.getReg .x30 ∧
       (∀ r, r≠.x7 → r≠.x31 → b.getReg r=a.getReg r) := by
@@ -270,9 +272,9 @@ private theorem pre_b (a : MachineState) (i : Index) (ph : Nat) (hp : ph<4) (pc 
     have ld : accessValid (wordAddress (tableWord (i.val%4096)+1)) 8=true :=
       table_access _ 8 (by simp only [tableWord]; omega) (by simp only [tableWord]; omega)
     have st : accessValid (1024#64) 8=true := Opening.aligned_access 1024 (by decide) (by decide)
-    have val : a.getMem (a.getReg .x30+signExtend12 8#12)+(a.getReg .x3 <<< (4:Nat))=
+    have val : a.getMem (a.getReg .x30+signExtend12 8#12)+a.getReg .x31=
         Permutation.CounterSalt.ctr (K6Chain.restart (coord i).1) := by
-      rw [x30, e8, d, x3]; exact counter_table i
+      rw [x30, e8, d, x31]; exact counter_table i
     refine ⟨?_,?_,?_,?_,?_,?_⟩
     · simp [preB,legal,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,pc,x30,x10,e8,ld,st,address,
         show signExtend12 0#12=0#64 by decide]
@@ -288,11 +290,11 @@ theorem half_setPC (s : MachineState) (p a : Word) : (s.setPC p).getHalfword a=s
 theorem half_setReg (s : MachineState) (r : Reg) (v a : Word) : (s.setReg r v).getHalfword a=s.getHalfword a := by
   cases r <;> rfl
 
-private theorem pre_c (b : MachineState) (i : Index) (ph : Nat) (hp : ph<4) (pc : b.pc=address (4118+272*ph))
+private theorem pre_c (b : MachineState) (i : Index) (ph : Nat) (hp : ph<4) (pc : b.pc=address (4117+272*ph))
     (x30 : b.getReg .x30=wordAddress (tableWord (i.val%4096)))
     (w0 : b.getMem (wordAddress (tableWord (i.val%4096)))=BitVec.ofNat 64 (tabEntry (i.val%4096) 0)) :
     let c:=walkRows b (preC ph)
-    legal (preC ph) b ∧ c.pc=address (4120+272*ph) ∧ c.mem=b.mem ∧ c.getReg .x28=BitVec.ofNat 64 (tabS (i.val%4096)) ∧
+    legal (preC ph) b ∧ c.pc=address (4119+272*ph) ∧ c.mem=b.mem ∧ c.getReg .x28=BitVec.ofNat 64 (tabS (i.val%4096)) ∧
       c.getReg .x7=BitVec.ofNat 64 (tabT (i.val%4096)) ∧ (∀ r, r≠.x7 → r≠.x28 → c.getReg r=b.getReg r) := by
   have c1 : (walkRows b (preC ph)).getReg .x28=(b.getHalfword (b.getReg .x30+signExtend12 2#12)).zeroExtend 64 := rfl
   have c2 : (walkRows b (preC ph)).getReg .x7=(b.getHalfword (b.getReg .x30+signExtend12 0#12)).zeroExtend 64 := rfl
@@ -332,7 +334,7 @@ private theorem pre_c (b : MachineState) (i : Index) (ph : Nat) (hp : ph<4) (pc 
 
 theorem chain_before (h : MachineState) (i : Index) (ph : Nat) (e : ChainEntry h i ph) :
     let t:=chainBefore h
-    legal (chainPreRows ph) h ∧ t.pc=address (4120+272*ph) ∧ t.getReg .x28=BitVec.ofNat 64 (tabS (i.val%4096)) ∧
+    legal (chainPreRows ph) h ∧ t.pc=address (4119+272*ph) ∧ t.getReg .x28=BitVec.ofNat 64 (tabS (i.val%4096)) ∧
       t.getReg .x7=BitVec.ofNat 64 (tabT (i.val%4096)) ∧
       t.getReg .x3=BitVec.ofNat 64 i.val <<< (4:Nat) ∧
       t.mem=(h.setMem 1024 (Permutation.CounterSalt.ctr (K6Chain.restart (coord i).1))).mem ∧
@@ -344,7 +346,7 @@ theorem chain_before (h : MachineState) (i : Index) (ph : Nat) (e : ChainEntry h
     have t1 := e.table _ he 1 (by decide)
     simp only [tabEntry, show (1:Nat)≠0 by decide, if_false] at t1
     exact t1
-  obtain ⟨lb,bpc,bmem,b3,b30,bkeep⟩ := pre_b h i ph e.phase e.pc e.x3 e.entry e.input d
+  obtain ⟨lb,bpc,bmem,b3,b30,bkeep⟩ := pre_b h i ph e.phase e.pc e.x31 e.entry e.input d
   have ne : wordAddress (tableWord (i.val%4096))≠(1024 : Word) := by
     intro eq
     have := wordAddress_injective_of_bound (a:=tableWord (i.val%4096)) (b:=128) (by simp only [tableWord]; omega)
@@ -431,7 +433,7 @@ noncomputable def chainState (o : Oracle) (h : MachineState) (i : Index) (ph : N
 
 theorem after_keyed {bits : Nat} (h : MachineState) (i : Index) (ph : Nat) (e : ChainEntry h i ph) (z : BitVec bits) :
     let a:=writeBits (chainBefore h) (wordAddress 192) z
-    a.pc=address (4121+272*ph) ∧ (∀ x, x≠.x3 → x≠.x7 → x≠.x28 → x≠.x30 → x≠.x31 → a.getReg x=h.getReg x) ∧
+    a.pc=address (4120+272*ph) ∧ (∀ x, x≠.x3 → x≠.x7 → x≠.x28 → x≠.x30 → x≠.x31 → a.getReg x=h.getReg x) ∧
       a.getReg .x28=BitVec.ofNat 64 (tabS (i.val%4096)) ∧ a.getReg .x7=BitVec.ofNat 64 (tabT (i.val%4096)) ∧
       a.getReg .x3=BitVec.ofNat 64 i.val <<< (4:Nat) := by
   obtain ⟨_,pc,r28,r7,r3,_,keep⟩ := chain_before h i ph e
@@ -453,7 +455,7 @@ theorem enter_walk (a : MachineState) (ph : Nat) :
       ((a.setReg .x10 (a.getReg .x12+0)).setPC ((a.getReg .x7+signExtend12 (enterImm ph)) &&& ~~~1#64)) :=
   rfl
 
-theorem enter_rows (a : MachineState) (ph : Nat) (hp : ph<4) (c : Nat) (pc : a.pc=address (4121+272*ph))
+theorem enter_rows (a : MachineState) (ph : Nat) (hp : ph<4) (c : Nat) (pc : a.pc=address (4120+272*ph))
     (target : a.getReg .x7=BitVec.ofNat 64 (4096+4*(4564-c))) (hc : c<34) :
     legal (chainEnterRows ph) a ∧ (walkRows a (chainEnterRows ph)).pc=address (linkEnd ph-c) ∧
       (walkRows a (chainEnterRows ph)).getReg .x10=a.getReg .x12 ∧
@@ -461,7 +463,7 @@ theorem enter_rows (a : MachineState) (ph : Nat) (hp : ph<4) (c : Nat) (pc : a.p
       (walkRows a (chainEnterRows ph)).mem=a.mem := by
   refine ⟨?_,?_,?_,?_,?_⟩
   · refine ⟨pc,rfl,?_,rfl,trivial⟩
-    change a.pc+4=address (4122+272*ph)
+    change a.pc+4=address (4121+272*ph)
     rw [pc]; exact address_step _ _ (by omega)
   · rw [enter_walk,pc_of_set,target]
     exact enter_target ph hp c hc

@@ -34,7 +34,7 @@ local instance groupedFullSpace {α : Type} : MeasurableSpace α := ⊤
 /-- The claim: proof bytes, commit cycles and worst opening cycles. -/
 abbrev claimProofBytes : Nat := 72159
 abbrev claimCommitCycles : Nat := 504585243
-abbrev claimOpeningCycles : Nat := 68527
+abbrev claimOpeningCycles : Nat := 68367
 
 /-- V2a's encoding of an honest proof (V1's bit tables, then the quartet transform), the reference of the bridge. -/
 abbrev l2Enc : Positions → Proof → Proof := CommitGolfCandidate.Layout2.Quartet.encoder

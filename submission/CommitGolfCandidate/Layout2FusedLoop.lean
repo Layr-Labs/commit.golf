@@ -193,19 +193,19 @@ theorem loop_run (td : BitVec (8*actual.sizes.trapdoor)) (p : Positions) (key : 
 
 /-! ### Counts -/
 
-theorem chain_cycles_le (i : Index) : chainCycles i≤280 := by
+theorem chain_cycles_le (i : Index) : chainCycles i≤279 := by
   have := links_lt i; unfold chainCycles chainSteps chainCalls; omega
 theorem chain_calls_le (i : Index) : chainCalls i≤34 := by
   have := links_lt i; unfold chainCalls; omega
 
-/-- The cycle bound of ordinal `j` of `k` positions (the chain at its 280-cycle maximum). -/
-def fcost (k j : Nat) : Nat := 308+(Layout2Writer3.writerLen (j%4)+tailCost (j%4) (decide (k-j=1)))
+/-- The cycle bound of ordinal `j` of `k` positions (the chain at its 279-cycle maximum). -/
+def fcost (k j : Nat) : Nat := 307+(Layout2Writer3.writerLen (j%4)+tailCost (j%4) (decide (k-j=1)))
 
 def costSum (k : Nat) : Nat → Nat → Nat
   | 0,_ => 0
   | n+1,j => fcost k j+costSum k n (j+1)
 
-theorem cost_128 : costSum 128 128 0=65151 := by decide
+theorem cost_128 : costSum 128 128 0=65023 := by decide
 
 theorem loop_cycles_bound (p : Positions) (n j : Nat) : loopCycles p n j≤costSum p.card n j := by
   induction n generalizing j with

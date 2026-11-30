@@ -64,29 +64,43 @@ private theorem load_ok (s : MachineState) (i : Index) (ord left : Nat) (r : Ent
 
 /-! ### Head: rows `4097+272ph .. 4109+272ph` -/
 
-private def headA (ph : Nat) : List Row := [(4097+272*ph,.LD .x6 .x8 0),(4098+272*ph,.SRLI .x28 .x6 2),
-  (4099+272*ph,.SLLI .x3 .x6 4),(4100+272*ph,.AND .x30 .x3 .x1),(4101+272*ph,.ADD .x30 .x30 .x2)]
-private def headB (ph : Nat) : List Row := [(4102+272*ph,.SLLI .x7 .x28 10),(4103+272*ph,.ADD .x7 .x7 .x24),
+private def headA (ph : Nat) : List Row := [(4097+272*ph,.LD .x6 .x8 0),(4098+272*ph,.SLLI .x3 .x6 4),
+  (4099+272*ph,.SLLI .x31 .x3 4),(4100+272*ph,.AND .x30 .x3 .x1),(4101+272*ph,.ADD .x30 .x30 .x2)]
+private def headB (ph : Nat) : List Row := [(4102+272*ph,.ANDI .x7 .x31 3072),(4103+272*ph,.ADD .x7 .x7 .x24),
   (4104+272*ph,.ADDI .x12 .x21 0)]
 private def headC (ph : Nat) : List Row := [(4105+272*ph,.LH .x10 .x30 4),(4106+272*ph,.ADD .x10 .x10 .x7),
   (4107+272*ph,.LH .x18 .x30 6),(4108+272*ph,.ADD .x18 .x18 .x7),(4109+272*ph,.ADDI .x13 .x0 2)]
 private theorem head_split (ph : Nat) : headRows ph=headA ph++headB ph++headC ph := rfl
 
+/-- `(256 i) & -1024 = 1024 (i / 4)` (o3: the head masks `x31 = 256 i` instead of shifting `i / 4`). -/
+theorem block_mask (i : Nat) :
+    ((BitVec.ofNat 64 i <<< (4:Nat)) <<< (4:Nat)) &&& (BitVec.allOnes 64 <<< (10:Nat)) =
+      BitVec.ofNat 64 (i/4) <<< (10:Nat) := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro j hj
+  simp only [BitVec.getLsbD_and, BitVec.getLsbD_shiftLeft, BitVec.getLsbD_allOnes, BitVec.getLsbD_ofNat]
+  rw [show i/4 = i/2^2 from rfl, Nat.testBit_div_two_pow]
+  by_cases a : j < 10
+  · simp [a]
+  · have e : j - 4 - 4 = j - 10 + 2 := by omega
+    simp [a, e, hj, show ¬ j < 4 by omega, show ¬ j - 4 < 4 by omega, show j - 4 < 64 by omega,
+      show j - 10 + 2 < 64 by omega, show j - 10 < 64 by omega]
+
 private theorem head_a (s : MachineState) (i : Index) (ord left ph : Nat) (hph : ord%4=ph) (hp : ph<4)
     (r : Entry s i ord left) :
     let t:=walkRows s (headA ph)
     legal (headA ph) s ∧ t.pc=address (4102+272*ph) ∧ t.mem=s.mem ∧ t.getReg .x6=BitVec.ofNat 64 i.val ∧
-      t.getReg .x28=BitVec.ofNat 64 (i.val/4) ∧ t.getReg .x3=BitVec.ofNat 64 i.val <<< (4:Nat) ∧
+      t.getReg .x31=(BitVec.ofNat 64 i.val <<< (4:Nat)) <<< (4:Nat) ∧ t.getReg .x3=BitVec.ofNat 64 i.val <<< (4:Nat) ∧
       t.getReg .x30=wordAddress (tableWord (i.val%4096)) ∧
-      (∀ k, k≠.x6 → k≠.x28 → k≠.x3 → k≠.x30 → t.getReg k=s.getReg k) := by
+      (∀ k, k≠.x6 → k≠.x31 → k≠.x3 → k≠.x30 → t.getReg k=s.getReg k) := by
   have ld := load_ok s i ord left r
   have q := quarter i
   have pc := r.pc
   rw [hph] at pc
   have x6 : (walkRows s (headA ph)).getReg .x6=BitVec.ofNat 64 i.val := by
     simp [headA,walkRows,execInstrBr,r.index,r.loaded,show signExtend12 0#12=0#64 by decide]
-  have x28 : (walkRows s (headA ph)).getReg .x28=BitVec.ofNat 64 (i.val/4) := by
-    simp [headA,walkRows,execInstrBr,r.index,r.loaded,show signExtend12 0#12=0#64 by decide,q]
+  have x31 : (walkRows s (headA ph)).getReg .x31=(BitVec.ofNat 64 i.val <<< (4:Nat)) <<< (4:Nat) := by
+    simp [headA,walkRows,execInstrBr,r.index,r.loaded,show signExtend12 0#12=0#64 by decide]
   have x3 : (walkRows s (headA ph)).getReg .x3=BitVec.ofNat 64 i.val <<< (4:Nat) := by
     simp [headA,walkRows,execInstrBr,r.index,r.loaded,show signExtend12 0#12=0#64 by decide]
   have x30 : (walkRows s (headA ph)).getReg .x30=wordAddress (tableWord (i.val%4096)) := by
@@ -95,9 +109,9 @@ private theorem head_a (s : MachineState) (i : Index) (ord left ph : Nat) (hph :
     simp [r.index,r.loaded,show signExtend12 0#12=0#64 by decide]
     rw [tile16' i, entry_address']
   have mem : (walkRows s (headA ph)).mem=s.mem := by simp [headA,walkRows,execInstrBr]
-  have keep : ∀ k, k≠.x6 → k≠.x28 → k≠.x3 → k≠.x30 → (walkRows s (headA ph)).getReg k=s.getReg k := by
+  have keep : ∀ k, k≠.x6 → k≠.x31 → k≠.x3 → k≠.x30 → (walkRows s (headA ph)).getReg k=s.getReg k := by
     intro k a b c d; simp [headA,walkRows,execInstrBr,Ne.symm a,Ne.symm b,Ne.symm c,Ne.symm d]
-  refine ⟨?_,?_,mem,x6,x28,x3,x30,keep⟩
+  refine ⟨?_,?_,mem,x6,x31,x3,x30,keep⟩
   · interval_cases ph
     all_goals
       show legal (_::_) s
@@ -105,7 +119,7 @@ private theorem head_a (s : MachineState) (i : Index) (ord left ph : Nat) (hph :
   · interval_cases ph <;> simp [headA,walkRows,execInstrBr,pc,address]
 
 private theorem head_b (a : MachineState) (i : Index) (ph : Nat) (hp : ph<4) (pc : a.pc=address (4102+272*ph))
-    (x28 : a.getReg .x28=BitVec.ofNat 64 (i.val/4)) (slots : a.getReg .x24=BitVec.ofNat 64 groupSlots) :
+    (x31 : a.getReg .x31=(BitVec.ofNat 64 i.val <<< (4:Nat)) <<< (4:Nat)) (slots : a.getReg .x24=BitVec.ofNat 64 groupSlots) :
     let b:=walkRows a (headB ph)
     legal (headB ph) a ∧ b.pc=address (4105+272*ph) ∧ b.mem=a.mem ∧
       b.getReg .x7=wordAddress (blockWord (i.val/4)) ∧ b.getReg .x12=a.getReg .x21 ∧
@@ -114,8 +128,9 @@ private theorem head_b (a : MachineState) (i : Index) (ph : Nat) (hp : ph<4) (pc
   · interval_cases ph <;> exact legal_of_chain _ _ (by decide) (by simp [headB,pcChain,execInstrBr,pc,address])
   · interval_cases ph <;> simp [headB,walkRows,execInstrBr,pc,address]
   · simp [headB,walkRows,execInstrBr]
-  · simp [headB,walkRows,execInstrBr]
-    rw [x28, slots]; exact block_value i
+  · have e : (walkRows a (headB ph)).getReg .x7=(a.getReg .x31 &&& signExtend12 3072#12)+a.getReg .x24 := rfl
+    rw [e, x31, slots, show signExtend12 3072#12=BitVec.allOnes 64 <<< (10:Nat) by decide, block_mask]
+    exact block_value i
   · simp [headB,walkRows,execInstrBr,show signExtend12 0#12=0#64 by decide]
   · intro k h7 h12; simp [headB,walkRows,execInstrBr,Ne.symm h7,Ne.symm h12]
 
@@ -157,16 +172,16 @@ theorem head_run (s : MachineState) (i : Index) (ord left : Nat) (r : Entry s i 
     legal (headRows ph) s ∧ t.pc=address (4110+272*ph) ∧ t.mem=s.mem ∧
       t.getReg .x10=wordAddress (replyWord (i.val/4)) ∧ t.getReg .x12=wordAddress (blockW ord) ∧
       t.getReg .x13=2 ∧ t.getReg .x18=wordAddress (nodeWordOf (i.val/4^^^1)) ∧
-      t.getReg .x6=BitVec.ofNat 64 i.val ∧ t.getReg .x28=BitVec.ofNat 64 (i.val/4) ∧
+      t.getReg .x6=BitVec.ofNat 64 i.val ∧ t.getReg .x31=(BitVec.ofNat 64 i.val <<< (4:Nat)) <<< (4:Nat) ∧
       t.getReg .x7=wordAddress (blockWord (i.val/4)) ∧
       t.getReg .x3=BitVec.ofNat 64 i.val <<< (4:Nat) ∧ t.getReg .x30=wordAddress (tableWord (i.val%4096)) ∧
-      (∀ k, k≠.x6 → k≠.x7 → k≠.x10 → k≠.x12 → k≠.x13 → k≠.x28 → k≠.x30 → k≠.x18 → k≠.x3 →
+      (∀ k, k≠.x6 → k≠.x7 → k≠.x10 → k≠.x12 → k≠.x13 → k≠.x31 → k≠.x30 → k≠.x18 → k≠.x3 →
         t.getReg k=s.getReg k) := by
   intro ph t
   have hp : ph<4 := Nat.mod_lt _ (by decide)
-  obtain ⟨la,apc,amem,a6,a28,a3,a30,akeep⟩ := head_a s i ord left ph rfl hp r
+  obtain ⟨la,apc,amem,a6,a31,a3,a30,akeep⟩ := head_a s i ord left ph rfl hp r
   set a:=walkRows s (headA ph) with ha
-  obtain ⟨lb,bpc,bmem,b7,b12,bkeep⟩ := head_b a i ph hp apc a28
+  obtain ⟨lb,bpc,bmem,b7,b12,bkeep⟩ := head_b a i ph hp apc a31
     ((akeep _ (by decide) (by decide) (by decide) (by decide)).trans r.slots)
   set b:=walkRows a (headB ph) with hb
   have btab : TableAt b := by
@@ -188,12 +203,12 @@ theorem head_run (s : MachineState) (i : Index) (ord left : Nat) (r : Entry s i 
   · rw [at_t]; exact c13
   · rw [at_t]; exact c18
   · rw [kb _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact a6
-  · rw [kb _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact a28
+  · rw [kb _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact a31
   · rw [at_t, ckeep _ (by decide) (by decide) (by decide)]; exact b7
   · rw [kb _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact a3
   · rw [kb _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact a30
-  · intro k h6 h7 h10 h12 h13 h28 h30 h18 h3
-    rw [kb k h7 h12 h10 h18 h13]; exact akeep k h6 h28 h3 h30
+  · intro k h6 h7 h10 h12 h13 h31 h30 h18 h3
+    rw [kb k h7 h12 h10 h18 h13]; exact akeep k h6 h31 h3 h30
 
 /-! ### After the inverse call: rows `4111+272ph .. 4113+272ph` -/
 
@@ -242,23 +257,23 @@ theorem called_view (s : MachineState) (i : Index) (ord left : Nat) (r : Entry s
 theorem headed_entry (s : MachineState) (i : Index) (ord left : Nat) (r : Entry s i ord left) (hj : ord ≤ 16777216)
     (y : BitVec 1600) :
     ChainEntry (headed s ord y) i (ord%4) ∧
-      (∀ k, k≠.x6 → k≠.x7 → k≠.x10 → k≠.x12 → k≠.x13 → k≠.x28 → k≠.x30 → k≠.x18 → k≠.x3 →
+      (∀ k, k≠.x6 → k≠.x7 → k≠.x10 → k≠.x12 → k≠.x13 → k≠.x31 → k≠.x30 → k≠.x18 → k≠.x3 →
         (headed s ord y).getReg k=s.getReg k) ∧
       (headed s ord y).getReg .x12=1536 ∧ (headed s ord y).getReg .x13=1 ∧
       (headed s ord y).getReg .x18=wordAddress (nodeWordOf (i.val/4^^^1)) ∧
       (headed s ord y).mem=(called s ord y).mem := by
   unfold headed
   have hp : ord%4<4 := Nat.mod_lt _ (by decide)
-  obtain ⟨_,_,_,_,t12,t13,t18,t6,_,_,t3,t30,tkeep⟩ := head_run s i ord left r
+  obtain ⟨_,_,_,_,t12,t13,t18,t6,t31,_,t3,t30,tkeep⟩ := head_run s i ord left r
   have creg := called_reg s ord y
   obtain ⟨_,ppc,p10,p12,p13,pkeep,pmem⟩ := post_run (called s ord y) (ord%4) hp (called_pc s i ord left r y)
   set h := walkRows (called s ord y) (postRows (ord%4)) with hdef
   have k (x : Reg) (h10 : x≠.x10) (h12 : x≠.x12) (h13 : x≠.x13) : h.getReg x=(walkRows s (headRows (ord%4))).getReg x :=
     (pkeep x h10 h12 h13).trans (creg x)
   have kk (x : Reg) (h6 : x≠.x6 := by decide) (h7 : x≠.x7 := by decide) (h10 : x≠.x10 := by decide)
-      (h12 : x≠.x12 := by decide) (h13 : x≠.x13 := by decide) (h28 : x≠.x28 := by decide) (h30 : x≠.x30 := by decide)
+      (h12 : x≠.x12 := by decide) (h13 : x≠.x13 := by decide) (h31 : x≠.x31 := by decide) (h30 : x≠.x30 := by decide)
       (h18 : x≠.x18 := by decide) (h3 : x≠.x3 := by decide) : h.getReg x=s.getReg x :=
-    (k x h10 h12 h13).trans (tkeep x h6 h7 h10 h12 h13 h28 h30 h18 h3)
+    (k x h10 h12 h13).trans (tkeep x h6 h7 h10 h12 h13 h31 h30 h18 h3)
   have tab : TableAt h := by
     intro e he hh hh'
     have hi : i.val<16777216 := i.isLt
@@ -266,10 +281,11 @@ theorem headed_entry (s : MachineState) (i : Index) (ord left : Nat) (r : Entry 
     have fit : tableWord e+hh<2^33 := by simp only [tableWord]; omega
     rw [view_of_mem pmem, called_view s i ord left r hj y _ fit, dif_neg (by simp only [tableWord]; omega)]
     exact r.table e he hh hh'
-  refine ⟨⟨hp,ppc,p10,p12,kk .x5 ▸ r.selector,kk .x11 ▸ r.width,p13,?_,?_,?_,tab⟩,
-    fun x h6 h7 h10 h12 h13 h28 h30 h18 h3 => kk x h6 h7 h10 h12 h13 h28 h30 h18 h3,p12,p13,?_,pmem⟩
+  refine ⟨⟨hp,ppc,p10,p12,kk .x5 ▸ r.selector,kk .x11 ▸ r.width,p13,?_,?_,?_,?_,tab⟩,
+    fun x h6 h7 h10 h12 h13 h31 h30 h18 h3 => kk x h6 h7 h10 h12 h13 h31 h30 h18 h3,p12,p13,?_,pmem⟩
   · exact (k _ (by decide) (by decide) (by decide)).trans t6
   · exact (k _ (by decide) (by decide) (by decide)).trans t3
+  · exact (k _ (by decide) (by decide) (by decide)).trans t31
   · exact (k _ (by decide) (by decide) (by decide)).trans t30
   · exact (k _ (by decide) (by decide) (by decide)).trans t18
 
@@ -297,7 +313,7 @@ theorem chain_regs (s : MachineState) (i : Index) (ord left : Nat) (r : Entry s 
   refine ⟨tpc,t28.trans (tab_s_read i),(tk .x6).trans ent.idx,(tk .x12).trans h12,(tk .x13).trans h13,
     (tk .x18).trans h18,?_,?_⟩
   · intro k h3 h6 h7 h10 h12 h13 h18 h28 h30 h31
-    rw [tkeep k h3 h7 h10 h28 h30 h31]; exact hkeep k h6 h7 h10 h12 h13 h28 h30 h18 h3
+    rw [tkeep k h3 h7 h10 h28 h30 h31]; exact hkeep k h6 h7 h10 h12 h13 h31 h30 h18 h3
   · intro w hw n128 nsc
     rw [tview w hw n128 nsc, view_of_mem hmem]
 

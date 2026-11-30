@@ -1,11 +1,12 @@
 import CommitGolfCandidate.GroupOpenHeaderCore
 import CommitGolfCandidate.Layout2FusedLoop
 
-/-! Fused opener, the header: rows 0..2, 716..738 (`liveHeaderRows`), the jump at 739 to 4096 and the row 4096
-(`addi x25,x9,0`: `s9 = s1`, the cap stage's heap base, set once before the loop); `Ready` for ordinal 0 at word
-4097, 28 cycles. The proof first establishes `Ready` for the reference header (`headerRows`, rows 0..2 and 713..739,
-31 cycles, no longer in the image) and then carries it to the delivered one, whose final state differs only in
-`s2`, `a2` and `a3`, three registers `Ready` does not mention. -/
+/-! Fused opener, the header: rows 0..2, 716..738 (`liveHeaderRows`) and the jump at 739 to the first phase at 4097;
+row 731 sets `s9 = s1` (the cap stage's heap base) and the dead `addi x14,x8,0` of the reference is gone; `Ready` for
+ordinal 0 at word 4097, 27 cycles. The proof first establishes `Ready` for the reference header (`headerRows`, rows
+0..2 and 713..739, then the row 4096 `addi x25,x9,0`, 32 cycles; rows 713..715 and 4096 are no longer reached) and
+then carries it to the delivered one, whose final state differs only in `a4`, `s2`, `a2` and `a3`, four registers
+`Ready` does not mention. -/
 namespace TwoPermutationPrototype.GroupedOpening.Layout2F
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp CommitGolfCandidate TwoPermutationPrototype.RV64
 open TwoPermutationPrototype.GroupedOpening TwoPermutationPrototype.GroupedOpening.Layout2
@@ -20,8 +21,8 @@ theorem cursor_fetch : presentRows cursorRows := by apply rows_present; decide +
 /-- The reference header: `headerRows`, then row 4096. -/
 def oldHeader2 (s : MachineState) := walkRows (header s) cursorRows
 
-/-- The delivered header: `liveHeaderRows`, then row 4096. -/
-def header2 (s : MachineState) := walkRows s (liveHeaderRows++cursorRows)
+/-- The delivered header: `liveHeaderRows` (it ends at 4097). -/
+def header2 (s : MachineState) := walkRows s liveHeaderRows
 
 attribute [local irreducible] setupPrefix walkRows keyCopy header
 private theorem key_outside (s : MachineState) (w : Word) (a : w≠1032) (b : w≠1040) (c : w≠1048) :
@@ -325,19 +326,72 @@ private theorem old_at_726 (s : MachineState) (pc : s.pc=address 0) (nz : s.getR
 private theorem full_pieces : headerRows++cursorRows=
     oldLeadRows++(sharedRows++(oldMidRows++(lateRows++keyRows++markRows++cursorRows))) := by
   rw [header_pieces];simp only [List.append_assoc]
-private theorem live_pieces : liveHeaderRows++cursorRows=
-    liveLayoutRows++(sharedRows++(liveMidRows++(lateRows++keyRows++markRows++cursorRows))) := by
+private theorem live_pieces : liveHeaderRows=
+    liveLayoutRows++(sharedRows++(liveMidRows++(liveLateRows++(keyRows++liveMarkRows)))) := by
   simp only [liveHeaderRows,List.append_assoc]
 
 theorem shared_clean : cleanRows [.x8,.x18,.x19] sharedRows=true := by decide
 theorem shared_out : finalOut [.x8,.x18,.x19] sharedRows=[.x8,.x18,.x19] := by decide
 theorem late_clean : cleanRows [.x18,.x12,.x13] (lateRows++keyRows++markRows++cursorRows)=true := by decide
 theorem late_out : finalOut [.x18,.x12,.x13] (lateRows++keyRows++markRows++cursorRows)=[.x18,.x12,.x13] := by decide
+theorem key_clean : cleanRows [.x14,.x25] keyRows=true := by decide
+theorem key_out : finalOut [.x14,.x25] keyRows=[.x14,.x25] := by decide
 
-/-- The delivered header ends in the reference header's state, up to `s2`, `a2` and `a3`. -/
+theorem SameOn.chain {D E : List Reg} {s t u : MachineState} (a : SameOn D s t) (b : SameOn E t u) :
+    SameOn (D++E) s u :=
+  ⟨a.pc.trans b.pc,fun q hq => (a.regs q (fun m => hq (List.mem_append_left _ m))).trans
+    (b.regs q (fun m => hq (List.mem_append_right _ m))),a.mem.trans b.mem⟩
+
+private theorem add_regs (t : MachineState) (d a b q : Reg) :
+    (execInstrBr t (.ADD d a b)).getReg q=if d=q ∧ d≠.x0 then t.getReg a+t.getReg b else t.getReg q := by
+  simp only [execInstrBr,MachineState.getReg_setPC,Opening.getReg_setReg]
+private theorem srli_regs (t : MachineState) (d a q : Reg) (k : BitVec 6) :
+    (execInstrBr t (.SRLI d a k)).getReg q=if d=q ∧ d≠.x0 then t.getReg a >>> k.toNat else t.getReg q := by
+  simp only [execInstrBr,MachineState.getReg_setPC,Opening.getReg_setReg]
+private theorem add_mem (t : MachineState) (d a b : Reg) : (execInstrBr t (.ADD d a b)).mem=t.mem := by
+  simp only [execInstrBr,mem_of_set,mem_of_reg]
+private theorem srli_mem (t : MachineState) (d a : Reg) (k : BitVec 6) : (execInstrBr t (.SRLI d a k)).mem=t.mem := by
+  simp only [execInstrBr,mem_of_set,mem_of_reg]
+
+/-- Rows 729..732: the delivered rows end where the reference rows end, up to `a4` (which only the reference writes)
+and `s9` (which only the delivered rows write, as `s9 = s1`). -/
+theorem late_same (u : MachineState) (pc : u.pc=address 729) :
+    legal liveLateRows u ∧ SameOn [.x14,.x25] (walkRows u liveLateRows) (walkRows u lateRows) ∧
+      (walkRows u liveLateRows).getReg .x25=(walkRows u liveLateRows).getReg .x9 := by
+  have e1 : walkRows u liveLateRows=execInstrBr (execInstrBr (execInstrBr (execInstrBr u (.ADDI .x4 .x0 (-1)))
+      (.ADD .x17 .x8 .x25)) (.ADDI .x25 .x9 0)) (.SRLI .x1 .x4 48) := rfl
+  have e2 : walkRows u lateRows=execInstrBr (execInstrBr (execInstrBr (execInstrBr u (.ADDI .x4 .x0 (-1)))
+      (.ADDI .x14 .x8 0)) (.ADD .x17 .x8 .x25)) (.SRLI .x1 .x4 48) := rfl
+  have z (v : MachineState) : v.getReg .x0=0 := rfl
+  have se0 : signExtend12 (0#12)=(0#64) := by decide
+  refine ⟨?_,⟨?_,?_,?_⟩,?_⟩
+  · simp [liveLateRows,legal,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,pc,address,pc_of_set]
+  · rw [e1,e2];simp only [execInstrBr,pc_of_set]
+  · intro q hq
+    rw [e1,e2]
+    simp only [addi_regs,add_regs,srli_regs]
+    cases q <;> simp [z] at hq ⊢
+  · rw [e1,e2];simp only [addi_mem,add_mem,srli_mem]
+  · rw [e1];simp [addi_regs,add_regs,srli_regs,z,se0]
+
+private theorem key_keep (t : MachineState) (k : Reg) (ne : k≠.x31) : (walkRows t keyRows).getReg k=t.getReg k := by
+  simp [walkRows,keyRows,execInstrBr,Opening.getReg_setReg,Opening.getReg_setMem,MachineState.getReg_setPC,Ne.symm ne]
+
+theorem live_mark_frame (s : MachineState) (pc : s.pc=address 739) :
+    legal liveMarkRows s ∧ (walkRows s liveMarkRows).pc=address 4097 ∧ (walkRows s liveMarkRows).mem=s.mem ∧
+      ∀ k, (walkRows s liveMarkRows).getReg k=s.getReg k := by
+  refine ⟨?_,?_,?_,?_⟩
+  · simp [liveMarkRows,legal,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,pc,address]
+    all_goals decide
+  · simp [walkRows,liveMarkRows,execInstrBr,pc,address,pc_of_set]
+    all_goals decide
+  · simp [walkRows,liveMarkRows,execInstrBr,mem_of_set,mem_of_reg]
+  · intro k;simp [walkRows,liveMarkRows,execInstrBr,Opening.getReg_setReg,MachineState.getReg_setPC]
+
+/-- The delivered header ends in the reference header's state, up to `a4`, `s2`, `a2` and `a3`. -/
 theorem header_same (s : MachineState) (pc : s.pc=address 0) (nz : s.getReg .x16≠0#64)
     (old : legal (headerRows++cursorRows) s) :
-    legal (liveHeaderRows++cursorRows) s ∧ SameOn [.x18,.x12,.x13] (header2 s) (oldHeader2 s) := by
+    legal liveHeaderRows s ∧ SameOn ([.x14]++[.x18,.x12,.x13]) (header2 s) (oldHeader2 s) := by
   rw [full_pieces] at old
   obtain ⟨_,o1⟩:=legal_split _ _ _ old
   obtain ⟨o2,o3⟩:=legal_split _ _ _ o1
@@ -356,20 +410,49 @@ theorem header_same (s : MachineState) (pc : s.pc=address 0) (nz : s.getReg .x16
     have z (t : MachineState) : t.getReg .x0=0 := rfl
     simp [liveLayoutRows,legal,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,pc,address,beq_iff_eq,nz,z,
       pc_of_set,Opening.getReg_setReg,MachineState.getReg_setPC,show signExtend13 2856#13=2856#64 by decide]
+  have eO : oldHeader2 s=walkRows (walkRows (walkRows (walkRows s oldLeadRows) sharedRows) oldMidRows)
+      (lateRows++keyRows++markRows++cursorRows) := by
+    show walkRows (walkRows s headerRows) cursorRows=_
+    rw [←walk_join,full_pieces,walk_join,walk_join,walk_join]
+  have eN : header2 s=walkRows (walkRows (walkRows (walkRows (walkRows (walkRows s liveLayoutRows) sharedRows)
+      liveMidRows) liveLateRows) keyRows) liveMarkRows := by
+    unfold header2;rw [live_pieces,walk_join,walk_join,walk_join,walk_join,walk_join]
+  set u:=walkRows (walkRows (walkRows s liveLayoutRows) sharedRows) liveMidRows with hu
+  -- the reference rows from the delivered state at 729
+  have l4' : legal (lateRows++(keyRows++(markRows++cursorRows))) u := by simpa only [List.append_assoc] using l4
+  obtain ⟨lL,r1⟩:=legal_split _ _ _ l4'
+  obtain ⟨lK,r2⟩:=legal_split _ _ _ r1
+  obtain ⟨lM,_⟩:=legal_split _ _ _ r2
+  have p729 : u.pc=address 729 := lL.1
+  obtain ⟨dL,sL,eq25⟩:=late_same u p729
+  obtain ⟨dK,sK⟩:=walkSame keyRows sL key_clean lK
+  rw [key_out] at sK
+  have pA : (walkRows (walkRows u liveLateRows) keyRows).pc=address 739 := sK.pc.trans lM.1
+  obtain ⟨dM,mpc,mmem,mregs⟩:=live_mark_frame _ pA
+  obtain ⟨bpc,bmem,bregs⟩:=mark_frame (walkRows (walkRows u lateRows) keyRows) lM.1
+  obtain ⟨_,cpc,cmem,c25,ckeep⟩:=cursor_step (walkRows (walkRows (walkRows u lateRows) keyRows) markRows) bpc
+  have a25 : (walkRows (walkRows u liveLateRows) keyRows).getReg .x25=
+      (walkRows (walkRows u liveLateRows) keyRows).getReg .x9 := by
+    rw [key_keep _ _ (by decide),key_keep _ _ (by decide)];exact eq25
+  have tail : SameOn [.x14] (walkRows (walkRows (walkRows u liveLateRows) keyRows) liveMarkRows)
+      (walkRows (walkRows (walkRows (walkRows u lateRows) keyRows) markRows) cursorRows) := by
+    refine ⟨mpc.trans cpc.symm,?_,mmem.trans (sK.mem.trans (bmem.symm.trans cmem.symm))⟩
+    intro q hq
+    rw [mregs]
+    by_cases e : q=.x25
+    · subst e;rw [c25,bregs,a25];exact sK.regs .x9 (by decide)
+    · rw [ckeep q e,bregs];exact sK.regs q (by simp at hq ⊢;exact ⟨hq,e⟩)
+  have eR : walkRows u (lateRows++keyRows++markRows++cursorRows)=
+      walkRows (walkRows (walkRows (walkRows u lateRows) keyRows) markRows) cursorRows := by
+    rw [walk_join,walk_join,walk_join]
   refine ⟨?_,?_⟩
   · rw [live_pieces]
-    exact legal_append _ _ _ l1 (legal_append _ _ _ l2 (legal_append _ _ _ l3 l4))
-  · have eN : header2 s=walkRows (walkRows (walkRows (walkRows s liveLayoutRows) sharedRows) liveMidRows)
-        (lateRows++keyRows++markRows++cursorRows) := by
-      unfold header2;rw [live_pieces,walk_join,walk_join,walk_join]
-    have eO : oldHeader2 s=walkRows (walkRows (walkRows (walkRows s oldLeadRows) sharedRows) oldMidRows)
-        (lateRows++keyRows++markRows++cursorRows) := by
-      show walkRows (walkRows s headerRows) cursorRows=_
-      rw [←walk_join,full_pieces,walk_join,walk_join,walk_join]
-    rw [eN,eO];exact h4
+    exact legal_append _ _ _ l1 (legal_append _ _ _ l2 (legal_append _ _ _ l3 (legal_append _ _ _ dL
+      (legal_append _ _ _ dK dM))))
+  · rw [eN,eO];rw [eR] at h4;exact tail.chain h4
 
 theorem ready_of_same {s t : MachineState} (td : BitVec (8*actual.sizes.trapdoor)) (p : Positions) (key : BitVec 192)
-    (h : SameOn [.x18,.x12,.x13] s t) (old : Ready td p key t 0) : Ready td p key s 0 := by
+    (h : SameOn ([.x14]++[.x18,.x12,.x13]) s t) (old : Ready td p key t 0) : Ready td p key s 0 := by
   have gm (a : Word) : s.getMem a=t.getMem a := congrFun h.mem a
   have rr : Regs s 0 (p.card-0) := by
     obtain ⟨a,b,c,d,e,f,g,i,j,k,l,m,n,q,u⟩:=old.toRegs
@@ -383,7 +466,7 @@ theorem ready_of_same {s t : MachineState} (td : BitVec (8*actual.sizes.trapdoor
 
 theorem header_valid (td : BitVec (8*actual.sizes.trapdoor)) (p : Positions) (nz : 0<p.card) :
     let init:=actual.initialState .opening (td,p)
-    legal (liveHeaderRows++cursorRows) init ∧ Ready td p (keyOf td) (header2 init) 0 := by
+    legal liveHeaderRows init ∧ Ready td p (keyOf td) (header2 init) 0 := by
   intro init
   have old:=old_header_valid td p nz
   obtain ⟨leg,same⟩:=header_same init rfl (nonempty_count p nz) old.1
@@ -391,11 +474,10 @@ theorem header_valid (td : BitVec (8*actual.sizes.trapdoor)) (p : Positions) (nz
 
 theorem header_run (td : BitVec (8*actual.sizes.trapdoor)) (p : Positions) (nz : 0<p.card) (fuel : Nat) :
     let s:=actual.initialState .opening (td,p)
-    execute openingImage (28+fuel) s true=(do let z ←execute openingImage fuel (header2 s) true;return z.charge 28 0) := by
+    execute openingImage (27+fuel) s true=(do let z ←execute openingImage fuel (header2 s) true;return z.charge 27 0) := by
   intro s
-  have run := walk_rows_run _ (liveHeaderRows++cursorRows) (header_valid td p nz).1
-    (fun q hq => (List.mem_append.mp hq).elim (header_fetch q) (cursor_fetch q)) fuel true
-  rw [show (liveHeaderRows++cursorRows).length=28 by decide, show price (liveHeaderRows++cursorRows)=28 by decide] at run
+  have run := walk_rows_run _ liveHeaderRows (header_valid td p nz).1 header_fetch fuel true
+  rw [show liveHeaderRows.length=27 by decide, show price liveHeaderRows=27 by decide] at run
   exact run
 
 end TwoPermutationPrototype.GroupedOpening.Layout2F

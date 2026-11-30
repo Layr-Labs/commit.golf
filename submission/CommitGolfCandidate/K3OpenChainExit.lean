@@ -1,6 +1,6 @@
 import CommitGolfCandidate.K3OpenChainPost
 
-/-! Opener chain block (fused opener: rows 4114+272ph..4122+272ph and the link block 4123+272ph..4155+272ph), exit row and post-state: `chain_post`. Owner: C2 (draft by S9-L2). -/
+/-! Opener chain block (fused opener: rows 4114+272ph..4121+272ph and the link block 4123+272ph..4155+272ph), exit row and post-state: `chain_post`. Owner: C2 (draft by S9-L2). -/
 namespace TwoPermutationPrototype.GroupedOpening
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp CommitGolfCandidate TwoPermutationPrototype.RV64
 open CommitGolfCandidate.Permutation.CounterSalt (coord)

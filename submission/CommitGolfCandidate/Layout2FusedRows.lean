@@ -12,8 +12,8 @@ import CommitGolfCandidate.Layout2Seen
 presence in the image; block geometry. The position proofs are `Layout2FusedHead` (head, inverse call, chain),
 `Layout2FusedRec` (salt, writer, tail) and `Layout2FusedStep` (one position). Code of phase `ph`:
 ```
-ld x6,0(x8) ; srli x28,x6,2 ; slli x3,x6,4 ; and x30,x3,x1 ; add x30,x30,x2        -- index, quartet, entry
-slli x7,x28,10 ; add x7,x7,x24 ; addi x12,x21,0 ; lh x10,4(x30) ; add x10,x10,x7   -- reply address, output B
+ld x6,0(x8) ; slli x3,x6,4 ; slli x31,x3,4 ; and x30,x3,x1 ; add x30,x30,x2         -- index, 256 i, entry
+andi x7,x31,-1024 ; add x7,x7,x24 ; addi x12,x21,0 ; lh x10,4(x30) ; add x10,x10,x7   -- reply address, output B
 lh x18,6(x30) ; add x18,x18,x7 ; addi x13,x0,2 ; ecall                              -- L22 node in s2; inverse
 addi x13,x0,1 ; addi x12,x0,1536 ; addi x10,x0,1024                                 -- generator input
 [chain rows 4114+272ph .. 4155+272ph, K3OpenChain with phase ph]
@@ -41,8 +41,8 @@ theorem view_of_mem {a b : MachineState} (h : a.mem=b.mem) (w : Nat) : memoryVie
 /-! ### Rows -/
 
 def headRows (ph : Nat) : List Row :=
-  [(4097+272*ph,.LD .x6 .x8 0),(4098+272*ph,.SRLI .x28 .x6 2),(4099+272*ph,.SLLI .x3 .x6 4),
-   (4100+272*ph,.AND .x30 .x3 .x1),(4101+272*ph,.ADD .x30 .x30 .x2),(4102+272*ph,.SLLI .x7 .x28 10),
+  [(4097+272*ph,.LD .x6 .x8 0),(4098+272*ph,.SLLI .x3 .x6 4),(4099+272*ph,.SLLI .x31 .x3 4),
+   (4100+272*ph,.AND .x30 .x3 .x1),(4101+272*ph,.ADD .x30 .x30 .x2),(4102+272*ph,.ANDI .x7 .x31 3072),
    (4103+272*ph,.ADD .x7 .x7 .x24),(4104+272*ph,.ADDI .x12 .x21 0),(4105+272*ph,.LH .x10 .x30 4),
    (4106+272*ph,.ADD .x10 .x10 .x7),(4107+272*ph,.LH .x18 .x30 6),(4108+272*ph,.ADD .x18 .x18 .x7),
    (4109+272*ph,.ADDI .x13 .x0 2)]

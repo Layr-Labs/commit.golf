@@ -60,9 +60,9 @@ theorem per_run (s : MachineState) (i : Index) (ord left fuel : Nat) (l : 0<left
   have hp : ord%4<4 := Nat.mod_lt _ (by decide)
   obtain ⟨l1,apc,amem,a10,a12,a13,_,_,_,_,_,_,akeep⟩ := head_run s i ord left r
   have k (x : Reg) (h6 : x≠.x6 := by decide) (h7 : x≠.x7 := by decide) (h10 : x≠.x10 := by decide)
-      (h12 : x≠.x12 := by decide) (h13 : x≠.x13 := by decide) (h28 : x≠.x28 := by decide)
+      (h12 : x≠.x12 := by decide) (h13 : x≠.x13 := by decide) (h31 : x≠.x31 := by decide)
       (h30 : x≠.x30 := by decide) (h18 : x≠.x18 := by decide) (h3 : x≠.x3 := by decide) :=
-    akeep x h6 h7 h10 h12 h13 h28 h30 h18 h3
+    akeep x h6 h7 h10 h12 h13 h31 h30 h18 h3
   have room := block_room ord hj
   have hix : i.val<16777216 := i.isLt
   have src : replyWord (i.val/4)+25≤2^33 := by unfold replyWord blockWord; omega

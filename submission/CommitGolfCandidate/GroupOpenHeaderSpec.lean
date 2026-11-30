@@ -39,7 +39,12 @@ def sharedRows : List Row :=
 def liveMidRows : List Row := [(726,.LUI .x19 1024),(727,.ADDI .x11 .x0 200),(728,.ADDI .x8 .x13 0)]
 /-- Rows 729..732, executed by both headers. -/
 def lateRows : List Row := [(729,.ADDI .x4 .x0 (-1)),(730,.ADDI .x14 .x8 0),(731,.ADD .x17 .x8 .x25),(732,.SRLI .x1 .x4 48)]
-def liveHeaderRows := liveLayoutRows++sharedRows++liveMidRows++lateRows++keyRows++markRows
+/-- Rows 729..732 of the delivered header: the dead `addi x14,x8,0` (old 730) is gone, `x17 = x8 + x25` moves to 730 and
+the cap stage's heap base `x25 = x9`, which the reference sets at word 4096, is set at 731. -/
+def liveLateRows : List Row := [(729,.ADDI .x4 .x0 (-1)),(730,.ADD .x17 .x8 .x25),(731,.ADDI .x25 .x9 0),(732,.SRLI .x1 .x4 48)]
+/-- Row 739 of the delivered header jumps straight to the fused loop's first phase at 4097. -/
+def liveMarkRows : List Row := [(739,.JAL .x0 13432)]
+def liveHeaderRows := liveLayoutRows++sharedRows++liveMidRows++liveLateRows++keyRows++liveMarkRows
 
 /-- The reference header in the same pieces. -/
 def oldLeadRows : List Row :=

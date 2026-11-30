@@ -25,13 +25,33 @@ theorem handlers_mono (s n : Nat) : handlers s≤handlers (s+n) := by
 
 private theorem sameCost {a b c d} (h : Run openingImage a b c c) (eq : c=d) : Run openingImage a b d d := eq ▸ h
 
-theorem walk {gs} (api : API gs) (h n : Nat) (xs : List Nat) (s : MachineState)
+/-- The two copies of the visit: 661 (entry, right sibling) and 672 (after a descent). -/
+private theorem visitAt (v : Nat) (hv : v=661 ∨ v=672) (s : MachineState) (here : s.pc=pc v)
+    (valid : accessValid ((s.getReg .x26)+((s.getReg .x6) <<< (3:Nat))) 8=true) :
+    ∃ t, Run openingImage s t 4 4 ∧ t.pc=(if (s.getMem ((s.getReg .x26)+((s.getReg .x6) <<< (3:Nat)))) == 0#64 then pc 702 else pc (v+4)) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(if .x28=r then (s.getMem ((s.getReg .x26)+((s.getReg .x6) <<< (3:Nat)))) else if .x7=r then ((s.getReg .x26)+((s.getReg .x6) <<< (3:Nat))) else if .x16=r then ((s.getReg .x6) <<< (3:Nat)) else s.getReg r) := by
+  rcases hv with rfl|rfl
+  · exact nav_visit s here valid
+  · exact nav_visitB s here valid
+private theorem levelAt (v : Nat) (hv : v=661 ∨ v=672) (s : MachineState) (here : s.pc=pc (v+4)) :
+    ∃ t, Run openingImage s t 1 1 ∧ t.pc=(if BitVec.ult (s.getReg .x16) (s.getReg .x27) then pc 671 else pc (v+5)) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(s.getReg r) := by
+  rcases hv with rfl|rfl
+  · exact nav_level s here
+  · exact nav_levelB s here
+private theorem dispatchAt (v : Nat) (hv : v=661 ∨ v=672) (s : MachineState) (here : s.pc=pc (v+5)) :
+    let target := (s.getReg .x28+578#64) <<< (6:Nat)
+    ∃ t,Run openingImage s t 3 3 ∧ t.pc=(target &&& ~~~1#64) ∧ t.mem=s.mem ∧
+      ∀ r,t.getReg r=(if .x11=r then target else s.getReg r) := by
+  rcases hv with rfl|rfl
+  · exact nav_dispatch s here
+  · exact nav_dispatchB s here
+
+theorem walkAt {gs} (api : API gs) (h n : Nat) (xs : List Nat) (s : MachineState) (v : Nat) (hv : v=661 ∨ v=672)
     (small : h≤5) (span : 32≤n*2^h ∧ (n+1)*2^h≤64) (root : n=1 → capIsMarked gs n (h+3)=true)
     (room : xs.length+(capFrontierNodes gs n (h+3)).length≤256)
-    (inv : api.inv xs s) (here : s.pc=pc 661) (node : s.getReg .x6=addr n) :
+    (inv : api.inv xs s) (here : s.pc=pc v) (node : s.getReg .x6=addr n) :
     ∃ t, Run openingImage s t (walkCost gs n h xs.length) (walkCost gs n h xs.length) ∧
       t.pc=(if n=1 then pc 707 else pc 703) ∧ api.inv (xs++capFrontierNodes gs n (h+3)) t ∧ t.getReg .x6=addr n := by
-  induction h using Nat.strong_induction_on generalizing n xs s with
+  induction h using Nat.strong_induction_on generalizing n xs s v with
   | h h ih =>
     have zspan:=span.1;have zbound:=span.2
     have nn : 0<n := by by_contra! z;simp [Nat.eq_zero_of_le_zero z] at zspan
@@ -39,7 +59,7 @@ theorem walk {gs} (api : API gs) (h n : Nat) (xs : List Nat) (s : MachineState)
     have constants:=api.constants inv
     have ptr : s.getReg .x26+(s.getReg .x6 <<< (3:Nat))=addr (markBase+8*n) := by
       rw [constants.1,node,shl_addr,add_addr];congr 1;omega
-    obtain ⟨a,ra,pa,ma,regA⟩:=nav_visit s here (by rw [ptr];apply access_ok <;> dsimp [markBase,MEMORY_BYTES] <;> omega)
+    obtain ⟨a,ra,pa,ma,regA⟩:=visitAt v hv s here (by rw [ptr];apply access_ok <;> dsimp [markBase,MEMORY_BYTES] <;> omega)
     have ia:=api.move inv (show Moved s a from ⟨ma,by intro r f;cases r <;> first | exact False.elim ((by decide : _∉savedRegs) f) | simp [regA]⟩)
     have lev : a.getReg .x16=addr (8*n) := by simp [regA,node,shl_addr,Nat.mul_comm]
     have a6 : a.getReg .x6=addr n := by simp [regA,node]
@@ -59,16 +79,16 @@ theorem walk {gs} (api : API gs) (h n : Nat) (xs : List Nat) (s : MachineState)
       rw [ctrl];simp only [List.length_singleton,handlers,Nat.add_sub_cancel_left]
       simpa only [←Nat.add_assoc] using joint
     have nz : treeWord gs n h≠0#64 := by intro eq;have bad:=(tree_zero gs n _).1 eq;rw [marked] at bad;contradiction
-    have atA : a.pc=pc 665 := by simpa [nz] using pa
-    obtain ⟨b,rb,pb,mb,regB⟩:=nav_level a atA
+    have atA : a.pc=pc (v+4) := by simpa [nz] using pa
+    obtain ⟨b,rb,pb,mb,regB⟩:=levelAt v hv a atA
     have ib:=api.move ia (show Moved a b from ⟨mb,fun r _=>regB r⟩)
     rw [lev,(api.constants ia).2.1] at pb
     cases h with
     | zero =>
       have bottom : 32≤n := by simpa using zspan
       have u : BitVec.ult (addr (8*n)) 256#64=false := by simp [BitVec.ult,addr,Nat.mod_eq_of_lt (show 8*n<2^64 by omega)];omega
-      have toChunk : b.pc=pc 668 := by simpa [u] using pb
-      obtain ⟨d,rd,pd,md,regD⟩:=nav_dispatch b toChunk
+      have toChunk : b.pc=pc (v+5) := by simpa [u] using pb
+      obtain ⟨d,rd,pd,md,regD⟩:=dispatchAt v hv b toChunk
       have id:=api.move ib (show Moved b d from ⟨md,by intro r f;cases r <;> first | exact False.elim ((by decide : _∉savedRegs) f) | simp [regD]⟩)
       let mask:=leafMask gs n
       have hmask:=TwoPermutationPrototype.GroupedOpening.leaf_mask_lt gs n
@@ -91,7 +111,7 @@ theorem walk {gs} (api : API gs) (h n : Nat) (xs : List Nat) (s : MachineState)
     | succ h =>
       have upper : n<32 := by rw [Nat.pow_succ] at zbound;nlinarith [Nat.one_le_two_pow (n:=h)]
       have u : BitVec.ult (addr (8*n)) 256#64=true := by simp [BitVec.ult,addr,Nat.mod_eq_of_lt (show 8*n<2^64 by omega)];omega
-      have next : b.pc=pc 666 := by simpa [u] using pb
+      have next : b.pc=pc 671 := by simpa [u] using pb
       obtain ⟨c,rc,pcC,mc,regsC⟩:=nav_descend b next
       have ic:=api.move ib (show Moved b c from ⟨mc,by intro r f;cases r <;> first | exact False.elim ((by decide : _∉savedRegs) f) | simp [regsC]⟩)
       let L:=capFrontierNodes gs (2*n) (h+3);let R:=capFrontierNodes gs (2*n+1) (h+3)
@@ -99,7 +119,7 @@ theorem walk {gs} (api : API gs) (h n : Nat) (xs : List Nat) (s : MachineState)
         rw [show h+1+3=(h+3)+1 by omega,capFrontierNodes,if_pos marked]
       have room' : xs.length+L.length+R.length≤256 := by rw [front,List.length_append] at room;omega
       rw [Nat.pow_succ] at zspan zbound
-      obtain ⟨d,rd,pd,id,nd⟩:=ih h (by omega) (2*n) xs c (by omega) ⟨by nlinarith,by nlinarith [Nat.one_le_two_pow (n:=h)]⟩
+      obtain ⟨d,rd,pd,id,nd⟩:=ih h (by omega) (2*n) xs c 672 (Or.inr rfl) (by omega) ⟨by nlinarith,by nlinarith [Nat.one_le_two_pow (n:=h)]⟩
         (by intro no;omega) (by change xs.length+L.length≤256;omega) ic pcC (by simp [regsC,regB,a6,shl_addr,Nat.mul_comm])
       have par:=parity0 ⟨n,hn⟩
       have atD : d.pc=pc 703 := by simpa [show 2*n≠1 by omega] using pd
@@ -108,7 +128,7 @@ theorem walk {gs} (api : API gs) (h n : Nat) (xs : List Nat) (s : MachineState)
       have atE : e.pc=pc 660 := by rw [pe,nd,par.1];rfl
       obtain ⟨f,rf,pf,mf,regsF⟩:=nav_right e atE
       have iF:=api.move ie (show Moved e f from ⟨mf,by intro r f;cases r <;> first | exact False.elim ((by decide : _∉savedRegs) f) | simp [regsF]⟩)
-      obtain ⟨g,rg,pg,ig,ng⟩:=ih h (by omega) (2*n+1) (xs++L) f (by omega)
+      obtain ⟨g,rg,pg,ig,ng⟩:=ih h (by omega) (2*n+1) (xs++L) f 661 (Or.inl rfl) (by omega)
         ⟨by nlinarith [Nat.one_le_two_pow (n:=h)],by nlinarith⟩
         (by intro no;omega) (by simpa [L,R] using room') iF pf (by simp [regsF,regE,nd,show (1#64)=addr 1 from rfl,add_addr])
       have atG : g.pc=pc 703 := by simpa only [if_neg (show 2*n+1≠1 by omega)] using pg
@@ -130,5 +150,13 @@ theorem walk {gs} (api : API gs) (h n : Nat) (xs : List Nat) (s : MachineState)
         · simpa [z,addr] using pt
         · have diff : addr n≠1#64 := by intro eq;have q:=congrArg BitVec.toNat eq;change n%2^64=1 at q;omega
           simpa [z,diff] using pt
+
+theorem walk {gs} (api : API gs) (h n : Nat) (xs : List Nat) (s : MachineState)
+    (small : h≤5) (span : 32≤n*2^h ∧ (n+1)*2^h≤64) (root : n=1 → capIsMarked gs n (h+3)=true)
+    (room : xs.length+(capFrontierNodes gs n (h+3)).length≤256)
+    (inv : api.inv xs s) (here : s.pc=pc 661) (node : s.getReg .x6=addr n) :
+    ∃ t, Run openingImage s t (walkCost gs n h xs.length) (walkCost gs n h xs.length) ∧
+      t.pc=(if n=1 then pc 707 else pc 703) ∧ api.inv (xs++capFrontierNodes gs n (h+3)) t ∧ t.getReg .x6=addr n :=
+  walkAt api h n xs s 661 (Or.inl rfl) small span root room inv here node
 
 end CommitGolfCandidate.CapB

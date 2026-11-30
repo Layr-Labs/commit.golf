@@ -17,30 +17,52 @@ theorem nav_visit (s : MachineState) (here : s.pc=pc 661) (valid : accessValid (
   · simpa [r3,r2,r1,r0,m3,m2,m1,m0,MachineState.getMem,BitVec.add_assoc,signExtend12] using p3
   · intro r;cases r <;> simp [r3,r2,r1,r0,m3,m2,m1,m0,MachineState.getMem,BitVec.add_assoc,signExtend12]
 
-theorem nav_level (s : MachineState) (here : s.pc=pc 665) :
-    ∃ t, Run openingImage s t 1 1 ∧ t.pc=(if !(BitVec.ult (s.getReg .x16) (s.getReg .x27)) then pc 668 else pc 666) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(s.getReg r) := by
-  obtain ⟨u0,h0,p0,m0,r0⟩:=leaf665 s here
-  refine ⟨u0,h0,?_,m0,?_⟩
-  · simpa [r0,m0,MachineState.getMem,BitVec.add_assoc,signExtend12] using p0
-  · intro r;cases r <;> simp [r0,m0,MachineState.getMem,BitVec.add_assoc,signExtend12]
+/-- The second copy of the visit (after a descent), words 672..675. -/
+theorem nav_visitB (s : MachineState) (here : s.pc=pc 672) (valid : accessValid ((s.getReg .x26)+((s.getReg .x6) <<< (3:Nat))) 8=true) :
+    ∃ t, Run openingImage s t 4 4 ∧ t.pc=(if (s.getMem ((s.getReg .x26)+((s.getReg .x6) <<< (3:Nat)))) == 0#64 then pc 702 else pc 676) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(if .x28=r then (s.getMem ((s.getReg .x26)+((s.getReg .x6) <<< (3:Nat)))) else if .x7=r then ((s.getReg .x26)+((s.getReg .x6) <<< (3:Nat))) else if .x16=r then ((s.getReg .x6) <<< (3:Nat)) else s.getReg r) := by
+  obtain ⟨u0,h0,p0,m0,r0⟩:=leaf672 s here
+  obtain ⟨u1,h1,p1,m1,r1⟩:=leaf673 u0 p0
+  obtain ⟨u2,h2,p2,m2,r2⟩:=leaf674 u1 p1 (by simpa [r1,r0,BitVec.add_assoc] using valid)
+  obtain ⟨u3,h3,p3,m3,r3⟩:=leaf675 u2 p2
+  refine ⟨u3,(((h0.thenDo h1).thenDo h2).thenDo h3),?_,(m3.trans (m2.trans (m1.trans m0))),?_⟩
+  · simpa [r3,r2,r1,r0,m3,m2,m1,m0,MachineState.getMem,BitVec.add_assoc,signExtend12] using p3
+  · intro r;cases r <;> simp [r3,r2,r1,r0,m3,m2,m1,m0,MachineState.getMem,BitVec.add_assoc,signExtend12]
 
-theorem nav_descend (s : MachineState) (here : s.pc=pc 666) :
-    ∃ t, Run openingImage s t 2 2 ∧ t.pc=(pc 661) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(if .x6=r then ((s.getReg .x6) <<< (1:Nat)) else s.getReg r) := by
-  obtain ⟨u0,h0,p0,m0,r0⟩:=leaf666 s here
-  obtain ⟨u1,h1,p1,m1,r1⟩:=leaf667 u0 p0
-  refine ⟨u1,(h0.thenDo h1),?_,(m1.trans m0),?_⟩
-  · simpa [r1,r0,m1,m0,MachineState.getMem,BitVec.add_assoc,signExtend12] using p1
-  · intro r;cases r <;> simp [r1,r0,m1,m0,MachineState.getMem,BitVec.add_assoc,signExtend12]
+/-- The level test after either visit: below the chunk level, branch back to the descent at 671. -/
+theorem nav_level (s : MachineState) (here : s.pc=pc 665) :
+    ∃ t, Run openingImage s t 1 1 ∧ t.pc=(if BitVec.ult (s.getReg .x16) (s.getReg .x27) then pc 671 else pc 666) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(s.getReg r) :=
+  leaf665 s here
+
+theorem nav_levelB (s : MachineState) (here : s.pc=pc 676) :
+    ∃ t, Run openingImage s t 1 1 ∧ t.pc=(if BitVec.ult (s.getReg .x16) (s.getReg .x27) then pc 671 else pc 677) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(s.getReg r) :=
+  leaf676 s here
+
+/-- The descent: `slli t1,t1,1`, falling into the second visit. -/
+theorem nav_descend (s : MachineState) (here : s.pc=pc 671) :
+    ∃ t, Run openingImage s t 1 1 ∧ t.pc=(pc 672) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(if .x6=r then ((s.getReg .x6) <<< (1:Nat)) else s.getReg r) :=
+  leaf671 s here
 
 /-- Each handler is 64 bytes wide. Its absolute byte address is 64 times
 the sum of the eight-bit mark mask and the first handler's address in 64-byte units. -/
-theorem nav_dispatch (s : MachineState) (here : s.pc=pc 668) :
+theorem nav_dispatch (s : MachineState) (here : s.pc=pc 666) :
     let target := (s.getReg .x28+578#64) <<< (6:Nat)
     ∃ t,Run openingImage s t 3 3 ∧ t.pc=(target &&& ~~~1#64) ∧ t.mem=s.mem ∧
       ∀ r,t.getReg r=(if .x11=r then target else s.getReg r) := by
-  obtain ⟨a,first,atA,memA,regsA⟩ := leaf668 s here
-  obtain ⟨b,second,atB,memB,regsB⟩ := leaf669 a atA
-  obtain ⟨c,third,atC,memC,regsC⟩ := leaf670 b atB
+  obtain ⟨a,first,atA,memA,regsA⟩ := leaf666 s here
+  obtain ⟨b,second,atB,memB,regsB⟩ := leaf667 a atA
+  obtain ⟨c,third,atC,memC,regsC⟩ := leaf668 b atB
+  refine ⟨c,(first.thenDo second).thenDo third,?_,memC.trans (memB.trans memA),?_⟩
+  · simpa [regsB,regsA] using atC
+  · intro r
+    by_cases h : .x11=r <;> simp [regsC,regsB,regsA,h]
+
+theorem nav_dispatchB (s : MachineState) (here : s.pc=pc 677) :
+    let target := (s.getReg .x28+578#64) <<< (6:Nat)
+    ∃ t,Run openingImage s t 3 3 ∧ t.pc=(target &&& ~~~1#64) ∧ t.mem=s.mem ∧
+      ∀ r,t.getReg r=(if .x11=r then target else s.getReg r) := by
+  obtain ⟨a,first,atA,memA,regsA⟩ := leaf677 s here
+  obtain ⟨b,second,atB,memB,regsB⟩ := leaf678 a atA
+  obtain ⟨c,third,atC,memC,regsC⟩ := leaf679 b atB
   refine ⟨c,(first.thenDo second).thenDo third,?_,memC.trans (memB.trans memA),?_⟩
   · simpa [regsB,regsA] using atC
   · intro r
