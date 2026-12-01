@@ -16,11 +16,11 @@ theorem countAll (ps : Positions) : countFor (indices ps)=publicCalls .twentyFou
 
 theorem loopRun (hash : HashLaw) (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (non:0<ps.card) (s : MachineState)
     (pc:s.pc=pcAt 17870) (ag : Agree (baseRegs ps.card 0) s) (mem:View o.compression td ps (seen []) s) :
-    ∃ t n c,DetRun o image s n t c (publicCalls .twentyFour ps) ∧ n≤255*ps.card ∧ c≤539*ps.card ∧
+    ∃ t n c,DetRun o image s n t c (publicCalls .twentyFour ps) ∧ n≤255*ps.card ∧ c≤530*ps.card ∧
        t.pc=pcAt 18163 ∧ Agree (finishRegs ps.card) t ∧ View o.compression td ps (selected .twentyFour ps) t := by
   let k:=ps.card;let xs:=indices ps
   have ind (r : Nat) (br:r≤k) : ∃ t n c,DetRun o image s n t c (countFor (xs.take r)) ∧ n≤255*r ∧
-      c≤539*r ∧ t.pc=pcAt (edgePC k r) ∧ Agree (baseRegs k r) t ∧
+      c≤530*r ∧ t.pc=pcAt (edgePC k r) ∧ Agree (baseRegs k r) t ∧
       View o.compression td ps (seen (xs.take r)) t := by
     induction r with
     | zero=>
@@ -41,8 +41,8 @@ theorem loopRun (hash : HashLaw) (o : Oracle) (td : Late.Trapdoor) (ps : Positio
       · have a:ordSteps i≤252:=by unfold ordSteps;split <;> decide
         change n+(1+ordSteps i+1+1)≤255*(r+1)
         omega
-      · have a:ordCycles i≤536:=by unfold ordCycles;split <;> decide
-        change c+(1+ordCycles i+1+1)≤539*(r+1)
+      · have a:ordCycles i≤527:=by unfold ordCycles;split <;> decide
+        change c+(1+ordCycles i+1+1)≤530*(r+1)
         omega
   obtain ⟨t,n,c,whole,ns,cs,atEnd,ready,known⟩:=ind k le_rfl
   have len:xs.length=k:=Finset.length_sort ..
@@ -115,7 +115,7 @@ theorem restored (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (s : Machine
 
 theorem prelude (hash : HashLaw) (o : Oracle) (td : Late.Trapdoor) (ps : Positions) :
     ∃ s n c,DetRun o image (initial td ps) n s c (publicCalls .twentyFour ps) ∧
-      n≤260*ps.card+50 ∧ (ps.card=BATCH → c≤69012) ∧
+      n≤260*ps.card+50 ∧ (ps.card=BATCH → c≤67860) ∧
       ∃ after,Rebuilt .twentyFour o.compression ps td after ∧ S4.Open.ReadyAtOne after ps s := by
   obtain ⟨u,front,mem,ip,base⟩:=boot o td ps
   have empty : View o.compression td ps (seen []) (initial td ps):=by

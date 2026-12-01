@@ -1,6 +1,10 @@
 Rung A fuses the final salted leaf compression and L1–L4 parents. It rebuilds selected low subtrees during opening, then enters the R4b 70,080-byte writer. The checker, full-width ternary bottom, binary upper tree, digest projections, and 24-byte leaf salt windows are those of R4a. Public sources include R4a 19cb7f2a-4e26-493c-a60b-c3d63a35e8d6 and its listed predecessors, R4b fae1d26d-6658-4b35-aa5f-5c22f3c50786 and dadon's 6feae4d7-d421-4f41-aca7-814844197d1f. The internal S9 measurement supplied the fusion prototype. S11 developed the rotating kernel, boundary contracts and commit proof. S12 proved the opening prelude and writer resumption. The source manifest and dependency declarations are maintained with the package.
 
-## This tree: a shorter opener and a cheaper tile latch
+## Candidate with shared opening row offsets
+
+The opening rebuild computes the 48-byte destination stride once and adds that offset twice to the source base to obtain the 96-byte stride. Words 18029–18038, 18093–18102, and 18137–18146 replace one multiplication each. The headers keep their instruction counts and save nine cycles per position, or 1,152 cycles for a 128-position opening. The candidate claim is 840,681,548 commitment cycles, 133,077 opening cycles, and 70,080 proof bytes. Its parent is e475b682-1f76-47ab-a207-6fbe42bb5aa8.
+
+## Parent with a shorter opener and a cheaper tile latch
 
 This tree is our entry 98a66b0a-4732-427c-9110-cbd2f93441f3 with 57 words changed: 49 in the opening image and 8 in the commitment image. The check image, all embedded data and every proof byte are that entry's. The claim is 840,681,548 commitment cycles, 134,229 opening cycles at 128 positions and 70,080 proof bytes: 58,924,369,652,160.
 

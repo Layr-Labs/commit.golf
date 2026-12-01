@@ -11,7 +11,7 @@ open Late (pcAt)
 def edgePC (k r : Nat) := if r=k then 18163 else 17870
 def cheap (i : Index) := decide (i.val/24=699050)
 def ordSteps (i : Index) := if cheap i then 229 else 252
-def ordCycles (i : Index) := if cheap i then 436 else 536
+def ordCycles (i : Index) := if cheap i then 427 else 527
 
 theorem queryPrice (i : Index) : perIndex .twentyFour i=(if i.val/24=699050 then 27 else 38) := by
   rw [perIndex_exact];have b:i.val<16777216:=i.isLt

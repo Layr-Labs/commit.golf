@@ -34,7 +34,7 @@ private theorem keptFull (g h n : Nat) (gg:g<699050) (bh:h<4) (bn:n<sizeAt h) :
 
 theorem groupPrices (g : Nat) (bg:g≤699050) :
     sumN (levelSteps g) 4=(if g=699050 then 229 else 252) ∧
-    sumN (levelCycles g) 4=(if g=699050 then 436 else 536) ∧
+    sumN (levelCycles g) 4=(if g=699050 then 427 else 527) ∧
     sumN (levelCalls g) 4=(if g=699050 then 27 else 38) := by
   by_cases last:g=699050
   · subst g;decide +kernel
@@ -51,7 +51,7 @@ theorem groupBody (hash : HashLaw) (o : Oracle) (td : Late.Trapdoor) (ps : Posit
     (r : Nat) (i : Index) (s : MachineState) (pc:s.pc=pcAt 17871)
     (ag : Agree (loaded ps.card r i.val) s) (v : View o.compression td ps (seen xs) s) :
     let g:=i.val/24
-    ∃ t,DetRun o image s (if g=699050 then 229 else 252) t (if g=699050 then 436 else 536) (if g=699050 then 27 else 38) ∧
+    ∃ t,DetRun o image s (if g=699050 then 229 else 252) t (if g=699050 then 427 else 527) (if g=699050 then 27 else 38) ∧
       t.pc=pcAt 18161 ∧ Agree (stageRegs ps.card r g 3) t ∧ View o.compression td ps (seen (xs++[i])) t := by
   intro g
   have bi:i.val<16777216:=i.isLt

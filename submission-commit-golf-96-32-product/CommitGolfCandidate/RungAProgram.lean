@@ -52,57 +52,42 @@ def leafHeadOps : List Op := [.div .x22 .x19 .x23,
   .shl .x6 .x19 5,
   .add .x21 .x8 .x6]
 theorem leafHeadSite : Site 17871 leafHeadOps 8 17 := by decide +kernel
+
+/-- The source stride is twice the destination stride. Compute the shared offset once
+and keep the head at sixteen words so the following cell addresses stay fixed. -/
+def parentOffsets (upperHi upperLo : Nat) : List Op :=
+  [.shl .x28 .x22 1,
+   .add .x28 .x28 .x22,
+   .shl .x28 .x28 4,
+   .add .x20 .x7 .x28,
+   .add .x20 .x20 .x28,
+   .hi .x7 upperHi,
+   .pos .x7 .x7 upperLo,
+   .add .x7 .x8 .x7,
+   .add .x21 .x7 .x28,
+   .pos .x28 .x28 0]
+
 def oneHeadOps : List Op := [.pos .x6 .x0 3,
   .shl .x22 .x22 3,
   .hi .x6 1365,
   .pos .x6 .x6 1366,
   .pos .x7 .x0 0,
-  .add .x7 .x8 .x7,
-  .pos .x28 .x0 96,
-  .mul .x28 .x22 .x28,
-  .add .x20 .x7 .x28,
-  .hi .x7 131072,
-  .pos .x7 .x7 64,
-  .add .x7 .x8 .x7,
-  .shl .x28 .x22 1,
-  .add .x28 .x28 .x22,
-  .shl .x28 .x28 4,
-  .add .x21 .x7 .x28]
-theorem oneHeadSite : Site 18023 oneHeadOps 16 19 := by decide +kernel
+  .add .x7 .x8 .x7] ++ parentOffsets 131072 64
+theorem oneHeadSite : Site 18023 oneHeadOps 16 16 := by decide +kernel
 def twoHeadOps : List Op := [.shr .x22 .x22 1,
   .hi .x6 683,
   .neg .x6 .x6 1365,
   .hi .x7 131072,
   .pos .x7 .x7 64,
-  .add .x7 .x8 .x7,
-  .pos .x28 .x0 96,
-  .mul .x28 .x22 .x28,
-  .add .x20 .x7 .x28,
-  .hi .x7 196608,
-  .pos .x7 .x7 96,
-  .add .x7 .x8 .x7,
-  .shl .x28 .x22 1,
-  .add .x28 .x28 .x22,
-  .shl .x28 .x28 4,
-  .add .x21 .x7 .x28]
-theorem twoHeadSite : Site 18087 twoHeadOps 16 19 := by decide +kernel
+  .add .x7 .x8 .x7] ++ parentOffsets 196608 96
+theorem twoHeadSite : Site 18087 twoHeadOps 16 16 := by decide +kernel
 def threeHeadOps : List Op := [.shr .x22 .x22 1,
   .hi .x6 341,
   .pos .x6 .x6 1366,
   .hi .x7 196608,
   .pos .x7 .x7 96,
-  .add .x7 .x8 .x7,
-  .pos .x28 .x0 96,
-  .mul .x28 .x22 .x28,
-  .add .x20 .x7 .x28,
-  .hi .x7 229376,
-  .pos .x7 .x7 160,
-  .add .x7 .x8 .x7,
-  .shl .x28 .x22 1,
-  .add .x28 .x28 .x22,
-  .shl .x28 .x28 4,
-  .add .x21 .x7 .x28]
-theorem threeHeadSite : Site 18131 threeHeadOps 16 19 := by decide +kernel
+  .add .x7 .x8 .x7] ++ parentOffsets 229376 160
+theorem threeHeadSite : Site 18131 threeHeadOps 16 16 := by decide +kernel
 def updateOps : List Op := [.pos .x9 .x9 8]
 theorem updateSite : Site 18161 updateOps 1 1 := by decide +kernel
 /-- The latch compares the index cursor `x9` with the end pointer `x18` (no counter, no back jump). -/
@@ -120,7 +105,7 @@ theorem ordinaryJump : S4.Machine.directs .opening 18168 5275 := by decide
 def headOps (h : Nat) := if h=0 then leafHeadOps else if h=1 then oneHeadOps else if h=2 then twoHeadOps else threeHeadOps
 def headPC (h : Nat) := if h=0 then 17871 else if h=1 then 18023 else if h=2 then 18087 else 18131
 def headSteps (h : Nat) := if h=0 then 8 else 16
-def headCycles (h : Nat) := if h=0 then 17 else 19
+def headCycles (h : Nat) := if h=0 then 17 else 16
 def firstCell (h : Nat) := headPC h+headSteps h
 def cellPC (h j : Nat) := firstCell h+(if 2≤h then 7 else 6)*j
 def testReg (h : Nat) := if h=0 then Reg.x6 else .x7
