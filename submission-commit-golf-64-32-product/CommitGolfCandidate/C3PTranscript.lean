@@ -307,7 +307,7 @@ def pairedEnd (s : Submission) (oracle : Oracle) (msg : Message) (wss : List (Li
 theorem paired_commit_distribution' (s : Submission) (lay : PairedCommitLayout s) (oracle : Oracle) (msg : Message) :
     fixedOracleRun oracle (s.scheme.commit msg) =
       ((List.range 8192).mapM (fun _ => (List.range 1024).mapM (fun _ => ($ᵗ BitVec 256 : ProbComp (BitVec 256)))) >>=
-        fun wss => pure (asTrapdoor s (s.readCommit ⟨.success, pairedEnd s oracle msg wss, 1267884575, 83886079⟩))) :=
+        fun wss => pure (asTrapdoor s (s.readCommit ⟨.success, pairedEnd s oracle msg wss, 1267884563, 83886079⟩))) :=
   paired_commit_distribution s lay oracle msg
 
 theorem empty_builder (compress : Compression) (positions : Positions) (salts : OpenedSalts positions)

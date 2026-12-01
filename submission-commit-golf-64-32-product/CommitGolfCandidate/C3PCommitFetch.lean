@@ -27,11 +27,14 @@ def p3Setup : Nat := 36957
 def p3Index (p : Nat) : Nat := 36962 + 8 * p
 def epilogue : Nat := 45154
 
-def setupOps : List Instr :=
+def setupAlu : List Instr :=
   [.ADDI .x8 .x11 0, .ADDI .x9 .x12 0, .LUI .x19 0x20000, .ADD .x20 .x9 .x19, .ADDI .x20 .x20 4064,
-   .ADDI .x6 .x0 200, .SLLI .x6 .x6 24, .ADD .x21 .x20 .x6,
+   .ADDI .x6 .x0 200, .SLLI .x6 .x6 24, .ADD .x21 .x20 .x6]
+
+def setupOps : List Instr :=
+  setupAlu ++ [.JAL .x0 74036,
    .ADDI .x0 .x0 0, .ADDI .x0 .x0 0, .ADDI .x0 .x0 0, .ADDI .x0 .x0 0, .ADDI .x0 .x0 0, .ADDI .x0 .x0 0,
-   .ADDI .x0 .x0 0, .ADDI .x0 .x0 0, .ADDI .x0 .x0 0, .ADDI .x0 .x0 0, .ADDI .x0 .x0 0, .ADDI .x0 .x0 0]
+   .ADDI .x0 .x0 0, .ADDI .x0 .x0 0, .ADDI .x0 .x0 0, .ADDI .x0 .x0 0, .ADDI .x0 .x0 0]
 
 def prologueOps : List Instr :=
   [.ADDI .x18 .x10 0, .ADDI .x5 .x0 0, .ADDI .x11 .x0 64, .ADDI .x13 .x0 0, .ADDI .x10 .x10 3840]

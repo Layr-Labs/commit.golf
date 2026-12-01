@@ -15,7 +15,7 @@ set_option autoImplicit false
 set_option maxRecDepth 65536
 set_option maxHeartbeats 8000000
 
-theorem paired_certificate : Certificate pairedSubmission 67489 1267884575 91600 :=
+theorem paired_certificate : Certificate pairedSubmission 67489 1267884563 91600 :=
   certificate_of_facts paired_commit_resources paired_admitted paired_opening_facts
     (Packed.Checker.paired_checker_facts Hybrid.c3p_replay_bound238)
     (scheme_hiding_of_c3p_transcript pairedSubmission.scheme Hybrid.wireBuilder paired_opening_facts.refines)
