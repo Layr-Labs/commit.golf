@@ -52,7 +52,7 @@ the block's starting memory, the rest is unchanged. -/
 theorem block_det (oracle : Oracle) (g : Nat) (s : MachineState) (r : BlockRegsP s g) (ws : List (BitVec 256))
     (len : ws.length = 1024) :
     let T := blockDet oracle g s ws
-    (T.pc = cpc 45156 ∧ T.getReg .x10 = wordAddress (E0 (g + 1)) ∧ T.getReg .x20 = wordAddress (D0 (g + 1) - 25) ∧
+    (T.pc = cpc 45155 ∧ T.getReg .x10 = wordAddress (E0 (g + 1) - 32) ∧ T.getReg .x20 = wordAddress (D0 (g + 1) - 25) ∧
       T.getReg .x5 = 0 ∧ ∀ reg, reg ≠ .x5 → reg ≠ .x10 → reg ≠ .x11 → reg ≠ .x12 → reg ≠ .x13 → reg ≠ .x18 →
         reg ≠ .x20 → T.getReg reg = s.getReg reg) ∧
     (∀ p (hp : p < 1024), ∀ w, pairR (E0 g + 64 * p) (D0 g + 50 * p) w →
@@ -91,17 +91,17 @@ theorem block_det (oracle : Oracle) (g : Nat) (s : MachineState) (r : BlockRegsP
   have m3 : memoryView (runOpsC t2 p3SetupOps) = memoryView t2 := memoryView_congr (p3_setup_mem t2)
   obtain ⟨inv3', keep3, in3, out3⟩ := pass3_memory (fun x => oracle.permutation x) (E0 g) (D0 g) _ inv3 sep
   let t3 := pass3Det (fun x => oracle.permutation x) (E0 g) (D0 g) 1024 0 (runOpsC t2 p3SetupOps)
-  obtain ⟨e20, e10, epc, ek⟩ := epilogue_facts t3
+  obtain ⟨e20, epc, ek⟩ := epilogue_facts t3
   have mT : memoryView T = memoryView t3 := memoryView_congr (epilogue_mem t3)
   have eT : T = runOpsC t3 epilogueOps := rfl
   refine ⟨⟨?_, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩
-  · rw [eT, epc, inv3'.pc, cpc_next, cpc_next]; rfl
-  · rw [eT, e10, inv3'.source, bimm256u, address_up, eb.2.2]; congr 1 <;> omega
+  · rw [eT, epc, inv3'.pc, cpc_next]; rfl
+  · rw [eT, ek .x10 (by decide), inv3'.source, eb.2.2]
   · rw [eT, e20, inv3'.target, show signExtend12 (0 : BitVec 12) = 0#64 by decide, BitVec.add_zero, db.2.2]
     all_goals (congr 1 <;> omega)
-  · rw [eT, ek .x5 (by decide) (by decide)]; exact inv3'.selector
+  · rw [eT, ek .x5 (by decide)]; exact inv3'.selector
   · intro reg h5 h10 h11 h12 h13 h18 h20
-    rw [eT, ek reg h20 h10, keep3 reg h10 h12, uk reg h5 h11 h13 h10 h12, keep2 reg h10, qk reg h5 h11 h10,
+    rw [eT, ek reg h20, keep3 reg h10 h12, uk reg h5 h11 h13 h10 h12, keep2 reg h10, qk reg h5 h11 h10,
       keep1 reg h10 h12, keep0 reg h18 h5 h11 h13 h10]
   · intro p hp w hw
     rw [mT, in3 p hp w hw]
@@ -213,7 +213,7 @@ theorem leaf_inv_step (oracle : Oracle) (x8 x9 x19 : Word) (g : Nat) (ws : List 
   constructor
   · intro next
     have np : latchPC g = cpc blockStart := by unfold latchPC; rw [if_neg (by omega)]
-    exact ⟨⟨by rw [np]; rfl, by simpa using u10, by simpa using u20, next⟩,
+    exact ⟨⟨by rw [np]; rfl, by simpa using u10, by simpa using u20, next, by simpa using u5⟩,
       (k .x21 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans I.stop,
       (k .x8 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans I.out,
       (k .x9 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans I.heap,

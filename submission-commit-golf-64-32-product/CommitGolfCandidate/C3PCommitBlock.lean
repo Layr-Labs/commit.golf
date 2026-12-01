@@ -3,9 +3,10 @@ import CommitGolfCandidate.C3PCommitPass23
 /-! # One block of the paired commit loop (2,048 leaves, 1,024 pairs)
 
 `blockTrace g` is the prologue, pass 1 over the block's pairs, the pass-2 setup, pass 2, the pass-3
-setup, pass 3 and the epilogue: 26,639 steps, 133,135 cycles, 8,192 calls. Block `g` starts with
-`a0` at its first message word `E0 g = 512 + 65536 g` and `s4` at `D0 g - 25`, where `D0 g` is the
-reply word of its first leaf; it ends with both advanced by one block and the pc at the latch. -/
+setup, pass 3 and the epilogue: 26,636 steps, 133,132 cycles, 8,192 calls. Block `g` starts with
+`a0` 32 words below its first message word `E0 g = 512 + 65536 g` (where pass 1 starts), `t0 = 0`,
+and `s4` at `D0 g - 25`, where `D0 g` is the reply word of its first leaf; it ends with `a0` and `s4`
+advanced by one block, `t0 = 0` and the pc at the latch. -/
 namespace TwoPermutationPrototype.RV64.C3P
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp TwoPermutationPrototype.Sampling
 open TwoPermutationPrototype.RV64.C3Leaves (address_up address_down addi_mem addi_pc word_access)
@@ -283,9 +284,10 @@ def blockTrace (g : Nat) (s : MachineState) : OracleComp World MachineState := d
 
 structure BlockRegsP (s : MachineState) (g : Nat) : Prop where
   pc : s.pc = cpc blockStart
-  source : s.getReg .x10 = wordAddress (E0 g)
+  source : s.getReg .x10 = wordAddress (E0 g - 32)
   reply : s.getReg .x20 = wordAddress (D0 g - 25)
   block : g < 8192
+  selector : s.getReg .x5 = 0
 
 private theorem immm256 : signExtend12 (3840 : BitVec 12) = BitVec.ofNat 64 (2 ^ 64 - 8 * 32) := by decide
 private theorem immm272 : signExtend12 (3824 : BitVec 12) = BitVec.ofNat 64 (2 ^ 64 - 8 * 34) := by decide
@@ -297,26 +299,19 @@ theorem op_at_eq (ops : List Instr) (j : Nat) (h : j < ops.length) : opAt ops j 
 theorem reg_zero_c (s : MachineState) : s.getReg .x0 = 0 := rfl
 
 theorem prologue_facts (s : MachineState) :
-    (runOpsC s prologueOps).getReg .x18 = s.getReg .x10 + signExtend12 0 ∧
-    (runOpsC s prologueOps).getReg .x5 = 0 ∧ (runOpsC s prologueOps).getReg .x11 = 64 ∧
-    (runOpsC s prologueOps).getReg .x13 = 0 ∧
-    (runOpsC s prologueOps).getReg .x10 = s.getReg .x10 + signExtend12 3840 ∧
-    (runOpsC s prologueOps).pc = s.pc + 4 + 4 + 4 + 4 + 4 ∧
-    ∀ g, g ≠ .x18 → g ≠ .x5 → g ≠ .x11 → g ≠ .x13 → g ≠ .x10 → (runOpsC s prologueOps).getReg g = s.getReg g := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, rfl, ?_⟩
+    (runOpsC s prologueOps).getReg .x18 = s.getReg .x10 + signExtend12 256 ∧
+    (runOpsC s prologueOps).getReg .x11 = 64 ∧ (runOpsC s prologueOps).getReg .x13 = 0 ∧
+    (runOpsC s prologueOps).pc = s.pc + 4 + 4 + 4 ∧
+    ∀ g, g ≠ .x18 → g ≠ .x11 → g ≠ .x13 → (runOpsC s prologueOps).getReg g = s.getReg g := by
+  refine ⟨?_, ?_, ?_, rfl, ?_⟩
   · simp only [runOpsC, prologueOps, List.foldl, execInstrBr, Opening.getReg_setReg, MachineState.getReg_setPC,
       reduceCtorEq, false_and, true_and, ne_eq, not_false_eq_true, not_true_eq_false, and_false, ↓reduceIte, and_self]
   · simp only [runOpsC, prologueOps, List.foldl, execInstrBr, Opening.getReg_setReg, MachineState.getReg_setPC,
       reduceCtorEq, false_and, true_and, ne_eq, not_false_eq_true, not_true_eq_false, and_false, ↓reduceIte, and_self]; rw [reg_zero_c]; decide
   · simp only [runOpsC, prologueOps, List.foldl, execInstrBr, Opening.getReg_setReg, MachineState.getReg_setPC,
       reduceCtorEq, false_and, true_and, ne_eq, not_false_eq_true, not_true_eq_false, and_false, ↓reduceIte, and_self]; rw [reg_zero_c]; decide
-  · simp only [runOpsC, prologueOps, List.foldl, execInstrBr, Opening.getReg_setReg, MachineState.getReg_setPC,
-      reduceCtorEq, false_and, true_and, ne_eq, not_false_eq_true, not_true_eq_false, and_false, ↓reduceIte, and_self]; rw [reg_zero_c]; decide
-  · simp only [runOpsC, prologueOps, List.foldl, execInstrBr, Opening.getReg_setReg, MachineState.getReg_setPC,
-      reduceCtorEq, false_and, true_and, ne_eq, not_false_eq_true, not_true_eq_false, and_false, ↓reduceIte, and_self]
-  · intro g a b c d e
-    simp [runOpsC, prologueOps, execInstrBr, Opening.getReg_setReg, Ne.symm a, Ne.symm b, Ne.symm c, Ne.symm d,
-      Ne.symm e]
+  · intro g a b c
+    simp [runOpsC, prologueOps, execInstrBr, Opening.getReg_setReg, Ne.symm a, Ne.symm b, Ne.symm c]
 
 theorem p2_setup_facts (t : MachineState) :
     (runOpsC t p2SetupOps).getReg .x5 = 2 ∧ (runOpsC t p2SetupOps).getReg .x11 = 32 ∧
@@ -357,16 +352,13 @@ theorem p3_setup_facts (t : MachineState) :
 
 theorem epilogue_facts (t : MachineState) :
     (runOpsC t epilogueOps).getReg .x20 = t.getReg .x12 + signExtend12 0 ∧
-    (runOpsC t epilogueOps).getReg .x10 = t.getReg .x10 + signExtend12 256 ∧
-    (runOpsC t epilogueOps).pc = t.pc + 4 + 4 ∧
-    ∀ g, g ≠ .x20 → g ≠ .x10 → (runOpsC t epilogueOps).getReg g = t.getReg g := by
-  refine ⟨?_, ?_, rfl, ?_⟩
+    (runOpsC t epilogueOps).pc = t.pc + 4 ∧
+    ∀ g, g ≠ .x20 → (runOpsC t epilogueOps).getReg g = t.getReg g := by
+  refine ⟨?_, rfl, ?_⟩
   · simp only [runOpsC, epilogueOps, List.foldl, execInstrBr, Opening.getReg_setReg, MachineState.getReg_setPC,
       reduceCtorEq, false_and, true_and, ne_eq, not_false_eq_true, not_true_eq_false, and_false, ↓reduceIte, and_self]
-  · simp only [runOpsC, epilogueOps, List.foldl, execInstrBr, Opening.getReg_setReg, MachineState.getReg_setPC,
-      reduceCtorEq, false_and, true_and, ne_eq, not_false_eq_true, not_true_eq_false, and_false, ↓reduceIte, and_self]
-  · intro g a b
-    simp [runOpsC, epilogueOps, execInstrBr, Opening.getReg_setReg, Ne.symm a, Ne.symm b]
+  · intro g a
+    simp [runOpsC, epilogueOps, execInstrBr, Opening.getReg_setReg, Ne.symm a]
 
 theorem e0_bounds (g : Nat) (hg : g < 8192) : 34 ≤ E0 g ∧ E0 g + 65536 ≤ 2 ^ 33 ∧ E0 (g + 1) = E0 g + 65536 := by
   unfold E0; omega
@@ -379,17 +371,19 @@ theorem block_steps (s : MachineState) (g : Nat) (r : BlockRegsP s g) :
     P0.pc = cpc (p1Index 0) ∧ Loop1 P0 (E0 g) 0 ∧ P0.getReg .x18 = wordAddress (E0 g) ∧
       (∀ reg, reg ≠ .x18 → reg ≠ .x5 → reg ≠ .x11 → reg ≠ .x13 → reg ≠ .x10 → P0.getReg reg = s.getReg reg) := by
   intro P0
-  obtain ⟨h18, h5, h11, h13, h10, hpc, hk⟩ := prologue_facts s
+  obtain ⟨h18, h11, h13, hpc, hk⟩ := prologue_facts s
   have eb := e0_bounds g r.block
   have pc0 : P0.pc = cpc (p1Index 0) := by
-    rw [hpc, r.pc, cpc_next, cpc_next, cpc_next, cpc_next, cpc_next]; rfl
-  refine ⟨pc0, ⟨pc0, ?_, by omega, by omega, h5, h11, h13⟩, ?_, hk⟩
-  · rw [h10, r.source, address_down _ 32 3840 immm256 (by omega) (by norm_num)]; congr 1 <;> omega
-  · rw [h18, r.source, show signExtend12 (0 : BitVec 12) = 0#64 by decide, BitVec.add_zero]
+    rw [hpc, r.pc, cpc_next, cpc_next, cpc_next]; rfl
+  refine ⟨pc0, ⟨pc0, ?_, by omega, by omega, ?_, h11, h13⟩, ?_, fun reg a _ c d _ => hk reg a c d⟩
+  · rw [hk .x10 (by decide) (by decide) (by decide), r.source]; congr 1 <;> omega
+  · rw [hk .x5 (by decide) (by decide) (by decide)]; exact r.selector
+  · rw [h18, r.source, imm256, address_up]; congr 1 <;> omega
 
 theorem block_post (s : MachineState) (g : Nat) (r : BlockRegsP s g) (t : MachineState)
     (reached : t ∈ support (blockTrace g s)) :
-    t.pc = cpc 45156 ∧ t.getReg .x10 = wordAddress (E0 (g + 1)) ∧ t.getReg .x20 = wordAddress (D0 (g + 1) - 25) ∧
+    t.pc = cpc 45155 ∧ t.getReg .x10 = wordAddress (E0 (g + 1) - 32) ∧
+      t.getReg .x20 = wordAddress (D0 (g + 1) - 25) ∧
       t.getReg .x5 = 0 ∧ ∀ reg, reg ≠ .x5 → reg ≠ .x10 → reg ≠ .x11 → reg ≠ .x12 → reg ≠ .x13 → reg ≠ .x18 → reg ≠ .x20 →
         t.getReg reg = s.getReg reg := by
   have eb := e0_bounds g r.block
@@ -418,32 +412,32 @@ theorem block_post (s : MachineState) (g : Nat) (r : BlockRegsP s g) (t : Machin
     · rw [u10, t2x18, address_down _ 32 3840 immm256 (by omega) (by norm_num)]; congr 1 <;> omega
     · rw [u12, t2x20, show signExtend12 (0 : BitVec 12) = 0#64 by decide, BitVec.add_zero]; congr 1 <;> omega
   obtain ⟨inv3', keep3⟩ := pass3_post (E0 g) (D0 g) 1024 0 _ (by omega) inv3 t3 h3
-  obtain ⟨e20, e10, epc, ek⟩ := epilogue_facts t3
-  refine ⟨?_, ?_, ?_, by rw [ek .x5 (by decide) (by decide)]; exact inv3'.selector, ?_⟩
-  · rw [epc, inv3'.pc, cpc_next, cpc_next]; rfl
-  · rw [e10, inv3'.source, imm256, address_up, eb.2.2]; congr 1 <;> omega
+  obtain ⟨e20, epc, ek⟩ := epilogue_facts t3
+  refine ⟨?_, ?_, ?_, by rw [ek .x5 (by decide)]; exact inv3'.selector, ?_⟩
+  · rw [epc, inv3'.pc, cpc_next]; rfl
+  · rw [ek .x10 (by decide), inv3'.source, eb.2.2]
   · rw [e20, inv3'.target, show signExtend12 (0 : BitVec 12) = 0#64 by decide, BitVec.add_zero, db.2.2]
     all_goals (congr 1 <;> omega)
   · intro reg h5 h10 h11 h12 h13 h18 h20
-    rw [ek reg h20 h10, keep3 reg h10 h12, uk reg h5 h11 h13 h10 h12, keep2 reg h10, qk reg h5 h11 h10,
+    rw [ek reg h20, keep3 reg h10 h12, uk reg h5 h11 h13 h10 h12, keep2 reg h10, qk reg h5 h11 h10,
       keep1 reg h10 h12, keep0 reg h18 h5 h11 h13 h10]
 
 theorem block_run (s : MachineState) (g : Nat) (r : BlockRegsP s g) (fuel : Nat) :
-    execute packedWideCommitImage (26639 + fuel) s true =
+    execute packedWideCommitImage (26636 + fuel) s true =
       (do let t ← blockTrace g s
           let res ← execute packedWideCommitImage fuel t true
-          return res.charge 133135 8192) := by
+          return res.charge 133132 8192) := by
   have eb := e0_bounds g r.block
   have db := d0_bounds g r.block
   obtain ⟨pc0, inv0, x18, keep0⟩ := block_steps s g r
-  rw [show 26639 + fuel = 5 + (16 * 1024 + (3 + (2 * 1024 + (5 + (8 * 1024 + (2 + fuel)))))) by omega]
-  have runP : ∀ X, execute packedWideCommitImage (5 + X) s true =
-      (do let r ← execute packedWideCommitImage X (runOpsC s prologueOps) true; return r.charge 5 0) := fun X =>
+  rw [show 26636 + fuel = 3 + (16 * 1024 + (3 + (2 * 1024 + (5 + (8 * 1024 + (1 + fuel)))))) by omega]
+  have runP : ∀ X, execute packedWideCommitImage (3 + X) s true =
+      (do let r ← execute packedWideCommitImage X (runOpsC s prologueOps) true; return r.charge 3 0) := fun X =>
     alu_run_c s blockStart prologueOps X r.pc
       (fun j h u hu => by rw [← op_at_eq prologueOps j h]; exact fetch_prologue j h u hu)
-      (by intro j h t; have hj : j < 4 := (by change j + 1 < 5 at h; omega); interval_cases j <;> rfl)
-      (by intro j h t; change j < 5 at h; interval_cases j <;> rfl)
-      (by intro j h; change j < 5 at h; interval_cases j <;> rfl)
+      (by intro j h t; have hj : j < 2 := (by change j + 1 < 3 at h; omega); interval_cases j <;> rfl)
+      (by intro j h t; change j < 3 at h; interval_cases j <;> rfl)
+      (by intro j h; change j < 3 at h; interval_cases j <;> rfl)
   rw [runP, pass1_run (E0 g) 1024 0 _ (by omega) inv0]
   simp only [blockTrace, bind_assoc, pure_bind]
   apply bind_congr_of_forall_mem_support
@@ -491,13 +485,13 @@ theorem block_run (s : MachineState) (g : Nat) (r : BlockRegsP s g) (fuel : Nat)
   apply bind_congr_of_forall_mem_support
   intro t3 h3
   obtain ⟨inv3', _⟩ := pass3_post (E0 g) (D0 g) 1024 0 _ (by omega) inv3 t3 h3
-  have runE : ∀ X, execute packedWideCommitImage (2 + X) t3 true =
-      (do let r ← execute packedWideCommitImage X (runOpsC t3 epilogueOps) true; return r.charge 2 0) := fun X =>
+  have runE : ∀ X, execute packedWideCommitImage (1 + X) t3 true =
+      (do let r ← execute packedWideCommitImage X (runOpsC t3 epilogueOps) true; return r.charge 1 0) := fun X =>
     alu_run_c t3 epilogue epilogueOps X (by rw [inv3'.pc]; rfl)
       (fun j h u hu => by rw [← op_at_eq epilogueOps j h]; exact fetch_epilogue j h u hu)
-      (by intro j h t; have hj : j < 1 := (by change j + 1 < 2 at h; omega); interval_cases j <;> rfl)
-      (by intro j h t; change j < 2 at h; interval_cases j <;> rfl)
-      (by intro j h; change j < 2 at h; interval_cases j <;> rfl)
+      (by intro j h t; change j + 1 < 1 at h; omega)
+      (by intro j h t; change j < 1 at h; interval_cases j <;> rfl)
+      (by intro j h; change j < 1 at h; interval_cases j <;> rfl)
   rw [runE]
   simp only [bind_assoc, pure_bind, charge_charge, Nat.reduceAdd, Nat.reduceMul]
 

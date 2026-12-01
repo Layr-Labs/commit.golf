@@ -258,8 +258,8 @@ theorem slli_mem (s : MachineState) (rd a : Reg) (sh : BitVec 6) : (execInstrBr 
 
 theorem first_state_mem (s : MachineState) : memoryView (firstState s) = memoryView s := by
   apply memoryView_congr
-  rw [show firstState s = (runOpsC s setupAlu).setPC (cpc blockStart) from rfl, set_pc_mem_c]
-  simp only [runOpsC, setupAlu, List.foldl, addi_mem, lui_mem, add_mem, slli_mem]
+  rw [show firstState s = (runOpsC s setupOps).setPC (cpc blockStart) from rfl, set_pc_mem_c]
+  simp only [runOpsC, setupOps, List.foldl, addi_mem, lui_mem, add_mem, slli_mem]
 
 theorem exit_state_mem (t : MachineState) : memoryView (exitState t) = memoryView t := by
   apply memoryView_congr

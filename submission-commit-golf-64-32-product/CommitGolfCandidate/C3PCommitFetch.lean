@@ -2,12 +2,15 @@ import CommitGolfCandidate.TwoPermutationPackedLeafFetch
 
 /-! # The paired commit loop in the delivered image
 
-Words 0..19 are the setup (`s0 = a1 ; s1 = a2 ; s3 = 2^29 ; s4 = s1 + s3 - 32 ; t1 = 200 << 24 ;
-s5 = s4 + t1` and twelve NOPs), word 20 is `jal zero,<18517>`. A block (2,048 leaves, 1,024 pairs) is
-the prologue (18517..18521), pass 1 (16 words per pair at 18522), the pass-2 setup (34906..34908),
-pass 2 (2 words per pair at 34909), the pass-3 setup (36957..36961), pass 3 (8 words per pair at
-36962) and the epilogue (45154, 45155); then the latch `beq s4,s5,<45172>` (45156) and
-`jal zero,<18517>` (45157). The exit (45172..45177) sets up parent loop 1 and jumps to 53369.
+Words 0..8 are the setup (`s0 = a1 ; s1 = a2 ; s3 = 2^29 ; s4 = s1 + s3 - 32 ; t1 = 200 << 24 ;
+s5 = s4 + t1 ; a0 = a0 - 256`), word 9 is `jal zero,<18519>`. A block (2,048 leaves, 1,024 pairs) is
+the prologue (18519..18521: `a1 = 64 ; a3 = 0 ; s2 = a0 + 256`), pass 1 (16 words per pair at 18522),
+the pass-2 setup (34906..34908), pass 2 (2 words per pair at 34909), the pass-3 setup (36957..36961),
+pass 3 (8 words per pair at 36962) and the epilogue (45154: `s4 = a2`); then the latch
+`beq s4,s5,<45172>` (45155) and `jal zero,<18519>` (45156). A block is entered with `a0` 256 bytes
+below its first message word and `t0 = 0`: pass 3 leaves `a0` exactly there for the next block and
+its setup leaves `t0 = 0`, so the old prologue's `t0 = 0` and `a0 -= 256` and the epilogue's
+`a0 += 256` are gone. The exit (45172..45177) sets up parent loop 1 and jumps to 53369.
 Every decoded instruction below is checked against the artifact by the kernel. -/
 namespace TwoPermutationPrototype.RV64.C3P
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
@@ -19,7 +22,7 @@ attribute [local irreducible] ArtifactEncoding.decode
 
 def cpc (index : Nat) : Word := BitVec.ofNat 64 (4096 + 4 * index)
 
-def blockStart : Nat := 18517
+def blockStart : Nat := 18519
 def p1Index (p : Nat) : Nat := 18522 + 16 * p
 def p2Setup : Nat := 34906
 def p2Index (p : Nat) : Nat := 34909 + 2 * p
@@ -27,17 +30,11 @@ def p3Setup : Nat := 36957
 def p3Index (p : Nat) : Nat := 36962 + 8 * p
 def epilogue : Nat := 45154
 
-def setupAlu : List Instr :=
-  [.ADDI .x8 .x11 0, .ADDI .x9 .x12 0, .LUI .x19 0x20000, .ADD .x20 .x9 .x19, .ADDI .x20 .x20 4064,
-   .ADDI .x6 .x0 200, .SLLI .x6 .x6 24, .ADD .x21 .x20 .x6]
-
 def setupOps : List Instr :=
-  setupAlu ++ [.JAL .x0 74036,
-   .ADDI .x0 .x0 0, .ADDI .x0 .x0 0, .ADDI .x0 .x0 0, .ADDI .x0 .x0 0, .ADDI .x0 .x0 0, .ADDI .x0 .x0 0,
-   .ADDI .x0 .x0 0, .ADDI .x0 .x0 0, .ADDI .x0 .x0 0, .ADDI .x0 .x0 0, .ADDI .x0 .x0 0]
+  [.ADDI .x8 .x11 0, .ADDI .x9 .x12 0, .LUI .x19 0x20000, .ADD .x20 .x9 .x19, .ADDI .x20 .x20 4064,
+   .ADDI .x6 .x0 200, .SLLI .x6 .x6 24, .ADD .x21 .x20 .x6, .ADDI .x10 .x10 3840]
 
-def prologueOps : List Instr :=
-  [.ADDI .x18 .x10 0, .ADDI .x5 .x0 0, .ADDI .x11 .x0 64, .ADDI .x13 .x0 0, .ADDI .x10 .x10 3840]
+def prologueOps : List Instr := [.ADDI .x11 .x0 64, .ADDI .x13 .x0 0, .ADDI .x18 .x10 256]
 
 def p1Ops : List Instr :=
   [.ADDI .x10 .x10 448, .ADDI .x12 .x10 32, .ECALL, .ADDI .x10 .x10 3904, .ADDI .x12 .x10 192, .ECALL,
@@ -55,7 +52,7 @@ def p3Ops : List Instr :=
   [.ADDI .x10 .x10 312, .SD .x10 .x10 168, .ADDI .x12 .x12 200, .ECALL,
    .ADDI .x10 .x10 200, .SD .x10 .x10 16, .ADDI .x12 .x12 200, .ECALL]
 
-def epilogueOps : List Instr := [.ADDI .x20 .x12 0, .ADDI .x10 .x10 256]
+def epilogueOps : List Instr := [.ADDI .x20 .x12 0]
 
 def exitOps : List Instr :=
   [.ADDI .x10 .x21 4064, .ADD .x12 .x9 .x19, .ADDI .x12 .x12 4064, .ADDI .x11 .x0 64, .ADDI .x13 .x0 0]
@@ -172,9 +169,9 @@ theorem fetch_p3 (p : Nat) (bound : p < 1024) (offset : Nat) (inside : offset < 
   simp only [Fin.val_mk, pos] at tile
   exact fetch_word state _ (by unfold p3Index; omega) pc _ tile
 
-private theorem setup_decoded : ∀ i : Fin 20,
+private theorem setup_decoded : ∀ i : Fin 9,
     Manifest.decodeBase (packed_wideCodeWord i.val) = some (opAt setupOps i.val) := by decide +kernel
-private theorem prologue_decoded : ∀ i : Fin 5,
+private theorem prologue_decoded : ∀ i : Fin 3,
     Manifest.decodeBase (packed_wideCodeWord (blockStart + i.val)) = some (opAt prologueOps i.val) := by
   decide +kernel
 private theorem p2_setup_decoded : ∀ i : Fin 3,
@@ -183,18 +180,18 @@ private theorem p2_setup_decoded : ∀ i : Fin 3,
 private theorem p3_setup_decoded : ∀ i : Fin 5,
     Manifest.decodeBase (packed_wideCodeWord (p3Setup + i.val)) = some (opAt p3SetupOps i.val) := by
   decide +kernel
-private theorem epilogue_decoded : ∀ i : Fin 2,
+private theorem epilogue_decoded : ∀ i : Fin 1,
     Manifest.decodeBase (packed_wideCodeWord (epilogue + i.val)) = some (opAt epilogueOps i.val) := by
   decide +kernel
 private theorem exit_decoded : ∀ i : Fin 5,
     Manifest.decodeBase (packed_wideCodeWord (45172 + i.val)) = some (opAt exitOps i.val) := by
   decide +kernel
 
-theorem fetch_setup (i : Nat) (inside : i < 20) (state : MachineState) (pc : state.pc = cpc i) :
+theorem fetch_setup (i : Nat) (inside : i < 9) (state : MachineState) (pc : state.pc = cpc i) :
     fetch packedWideCommitImage state = some (.base (opAt setupOps i)) :=
   fetch_word state _ (by omega) pc _ (setup_decoded ⟨i, inside⟩)
 
-theorem fetch_prologue (i : Nat) (inside : i < 5) (state : MachineState) (pc : state.pc = cpc (blockStart + i)) :
+theorem fetch_prologue (i : Nat) (inside : i < 3) (state : MachineState) (pc : state.pc = cpc (blockStart + i)) :
     fetch packedWideCommitImage state = some (.base (opAt prologueOps i)) :=
   fetch_word state _ (by unfold blockStart; omega) pc _ (prologue_decoded ⟨i, inside⟩)
 
@@ -206,7 +203,7 @@ theorem fetch_p3_setup (i : Nat) (inside : i < 5) (state : MachineState) (pc : s
     fetch packedWideCommitImage state = some (.base (opAt p3SetupOps i)) :=
   fetch_word state _ (by unfold p3Setup; omega) pc _ (p3_setup_decoded ⟨i, inside⟩)
 
-theorem fetch_epilogue (i : Nat) (inside : i < 2) (state : MachineState) (pc : state.pc = cpc (epilogue + i)) :
+theorem fetch_epilogue (i : Nat) (inside : i < 1) (state : MachineState) (pc : state.pc = cpc (epilogue + i)) :
     fetch packedWideCommitImage state = some (.base (opAt epilogueOps i)) :=
   fetch_word state _ (by unfold epilogue; omega) pc _ (epilogue_decoded ⟨i, inside⟩)
 
@@ -214,17 +211,17 @@ theorem fetch_exit (i : Nat) (inside : i < 5) (state : MachineState) (pc : state
     fetch packedWideCommitImage state = some (.base (opAt exitOps i)) :=
   fetch_word state _ (by omega) pc _ (exit_decoded ⟨i, inside⟩)
 
-theorem fetch_first_jump (state : MachineState) (pc : state.pc = cpc 20) :
-    fetch packedWideCommitImage state = some (.base (.JAL .x0 73988)) :=
-  fetch_word state 20 (by decide) pc _ (by decide +kernel)
+theorem fetch_first_jump (state : MachineState) (pc : state.pc = cpc 9) :
+    fetch packedWideCommitImage state = some (.base (.JAL .x0 74040)) :=
+  fetch_word state 9 (by decide) pc _ (by decide +kernel)
 
-theorem fetch_latch (state : MachineState) (pc : state.pc = cpc 45156) :
-    fetch packedWideCommitImage state = some (.base (.BEQ .x20 .x21 64)) :=
+theorem fetch_latch (state : MachineState) (pc : state.pc = cpc 45155) :
+    fetch packedWideCommitImage state = some (.base (.BEQ .x20 .x21 68)) :=
+  fetch_word state 45155 (by decide) pc _ (by decide +kernel)
+
+theorem fetch_loop_jump (state : MachineState) (pc : state.pc = cpc 45156) :
+    fetch packedWideCommitImage state = some (.base (.JAL .x0 1990604)) :=
   fetch_word state 45156 (by decide) pc _ (by decide +kernel)
-
-theorem fetch_loop_jump (state : MachineState) (pc : state.pc = cpc 45157) :
-    fetch packedWideCommitImage state = some (.base (.JAL .x0 1990592)) :=
-  fetch_word state 45157 (by decide) pc _ (by decide +kernel)
 
 theorem fetch_exit_jump (state : MachineState) (pc : state.pc = cpc 45177) :
     fetch packedWideCommitImage state = some (.base (.JAL .x0 32768)) :=

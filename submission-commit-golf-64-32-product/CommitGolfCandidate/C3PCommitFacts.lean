@@ -30,7 +30,7 @@ def commitEnd (oracle : Oracle) (initial : MachineState) (wss : List (List (BitV
 /-- What the paired commit needs from a submission. -/
 structure PairedCommitLayout (s : Submission) : Prop where
   image : s.image .commit = packedWideCommitImage
-  fuel : 278028826 ≤ s.steps .commit
+  fuel : 278004251 ≤ s.steps .commit
   message : s.layout.message = 4096
   commitment : s.layout.commitment = 4294971392
   trapdoor : s.layout.trapdoor = 4294971424
@@ -42,17 +42,21 @@ theorem paired_commit_entry (s : Submission) (lay : PairedCommitLayout s) (msg :
   · change BitVec.ofNat 64 s.layout.commitment = _; rw [lay.commitment]; rfl
   · change BitVec.ofNat 64 s.layout.trapdoor = _; rw [lay.trapdoor]; rfl
 
+/-- `t0` starts at zero: the initial state sets only `sp` and `a0`..`a7`. -/
+theorem paired_commit_selector (s : Submission) (msg : Message) :
+    (s.initialState .commit msg).getReg .x5 = 0 := rfl
+
 /-- The commit under a fixed oracle: the draws, then the readout of one end state. -/
 theorem paired_commit_distribution (s : Submission) (lay : PairedCommitLayout s) (oracle : Oracle) (msg : Message) :
     fixedOracleRun oracle (s.scheme.commit msg) =
       ((List.range 8192).mapM (fun _ => (List.range 1024).mapM (fun _ => ($ᵗ BitVec 256 : ProbComp (BitVec 256)))) >>=
-        fun wss => pure (s.readCommit ⟨.success, commitEnd oracle (s.initialState .commit msg) wss, 1267884563,
+        fun wss => pure (s.readCommit ⟨.success, commitEnd oracle (s.initialState .commit msg) wss, 1267859988,
           83886079⟩)) := by
   change fixedOracleRun oracle (s.readCommit <$> s.run .commit msg) = _
   have run : s.run .commit msg = commitTraceP (s.initialState .commit msg) := by
     change execute (s.image .commit) (s.steps .commit) (s.initialState .commit msg) true = _
-    rw [lay.image, show s.steps .commit = 278028826 + (s.steps .commit - 278028826) by have := lay.fuel; omega]
-    exact paired_commit_execution _ (paired_commit_entry s lay msg) _
+    rw [lay.image, show s.steps .commit = 278004251 + (s.steps .commit - 278004251) by have := lay.fuel; omega]
+    exact paired_commit_execution _ (paired_commit_entry s lay msg) (paired_commit_selector s msg) _
   rw [run, fixed_oracle_run_map, commit_fixed, map_bind]
   simp only [map_pure]
   rfl
@@ -77,7 +81,7 @@ theorem commit_end_facts (s : Submission) (lay : PairedCommitLayout s) (oracle :
   let initial := s.initialState .commit msg
   have entry := paired_commit_entry s lay msg
   let S := firstState initial
-  obtain ⟨regs0, x21, x8, x9, x19⟩ := first_regs initial entry
+  obtain ⟨regs0, x21, x8, x9, x19⟩ := first_regs initial entry (paired_commit_selector s msg)
   have inv0 : LoopRegs S 0 4294971392 4294971424 536870912 := ⟨regs0, x21, x8, x9, x19⟩
   let L := leafDet oracle wss 0 S
   have lend := (leaf_det oracle _ _ _ wss S len lens inv0).1

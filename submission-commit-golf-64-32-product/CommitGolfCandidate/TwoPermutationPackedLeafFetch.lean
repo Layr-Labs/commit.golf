@@ -33,9 +33,9 @@ theorem packed_wide_fetch_decoded (state : MachineState) (index : Nat)
   | none => simp [result] at base
   | some ins => cases ins <;> simp_all
 
-theorem packed_wide_fetch_leaf_branch (state : MachineState) (pc : state.pc=184720) :
-    fetch packedWideCommitImage state=some (.base (.BEQ .x20 .x21 64)) :=
-  packed_wide_fetch_decoded state 45156 (by decide) pc _ rfl
+theorem packed_wide_fetch_leaf_branch (state : MachineState) (pc : state.pc=184716) :
+    fetch packedWideCommitImage state=some (.base (.BEQ .x20 .x21 68)) :=
+  packed_wide_fetch_decoded state 45155 (by decide) pc _ rfl
 
 /-! The paired entry checks its setup, block and exit words in `C3PCommitFetch`. -/
 
