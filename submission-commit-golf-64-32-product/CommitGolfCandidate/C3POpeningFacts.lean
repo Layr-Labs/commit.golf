@@ -14,7 +14,7 @@ set_option maxHeartbeats 8000000
 
 theorem commit_trace_resources (initial : RiscvZkvm.Rv64.MachineState) (r : Execution)
     (h : r ∈ support (RV64.C3P.commitTraceP initial)) :
-    r.exit = .success ∧ r.cycles = 1267884575 ∧ r.oracleCalls = 83886079 := by
+    r.exit = .success ∧ r.cycles = 1267884563 ∧ r.oracleCalls = 83886079 := by
   unfold RV64.C3P.commitTraceP at h
   simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at h
   obtain ⟨_, _, _, _, rfl⟩ := h
@@ -22,10 +22,10 @@ theorem commit_trace_resources (initial : RiscvZkvm.Rv64.MachineState) (r : Exec
 
 theorem commit_resources_of (s : Submission) (lay : RV64.C3P.PairedCommitLayout s) (message : Message)
     (result : Execution) (reachable : result ∈ support (s.run .commit message)) :
-    result.exit = .success ∧ result.cycles = 1267884575 ∧ result.oracleCalls = 83886079 := by
+    result.exit = .success ∧ result.cycles = 1267884563 ∧ result.oracleCalls = 83886079 := by
   have run : s.run .commit message = RV64.C3P.commitTraceP (s.initialState .commit message) := by
     change execute (s.image .commit) (s.steps .commit) (s.initialState .commit message) true = _
-    rw [lay.image, show s.steps .commit = 278028838 + (s.steps .commit - 278028838) by
+    rw [lay.image, show s.steps .commit = 278028826 + (s.steps .commit - 278028826) by
       have := lay.fuel; omega]
     exact RV64.C3P.paired_commit_execution _ (RV64.C3P.paired_commit_entry _ lay message) _
   rw [run] at reachable
@@ -33,7 +33,7 @@ theorem commit_resources_of (s : Submission) (lay : RV64.C3P.PairedCommitLayout 
 
 theorem paired_commit_resources (message : Message) (result : Execution)
     (reachable : result ∈ support (pairedSubmission.run .commit message)) :
-    result.exit = .success ∧ result.cycles = 1267884575 ∧ result.oracleCalls = 83886079 :=
+    result.exit = .success ∧ result.cycles = 1267884563 ∧ result.oracleCalls = 83886079 :=
   commit_resources_of pairedSubmission paired_commit_layout message result reachable
 
 theorem paired_read_proof_length (s : Submission) (result : Execution) (succeeded : s.openingSucceeded result = true) :
