@@ -17,12 +17,14 @@ def stable (r : Reg) := controlReg r ∧ r≠.x22
 instance (r : Reg) : Decidable (stable r) := inferInstanceAs (Decidable (_ ∧ _))
 structure Common (d : Bool) (s t : MachineState) (k c : Nat) : Prop where
   memory : Mem d s t k c
-  ptr : t.getReg .x21=W (proofBase+Carry.prev c)
+  /-- a2c5: `x21` before carrier `c`: the decoder's previous carrier, the encoder's anchor in effect. -/
+  ptr : t.getReg .x21=W (proofBase+ptrBefore d c)
   tail : t.getReg .x22=W (proofBase+70080)
   keep : ∀ r,stable r → t.getReg r=s.getReg r
 structure Fields (d : Bool) (s t : MachineState) (k p : Nat) extends Common d s t k (group k p) : Prop where
   pc : t.pc=pcAt (lanePC d k p)
-  enc : d=false → p<pieces k → t.getReg .x7=shifted (original s (70080+k)) p
+  /-- a2c4: the encoder keeps the whole omitted byte `k` in `x7` for every piece. -/
+  enc : d=false → p<pieces k → t.getReg .x7=(original s (70080+k)).zeroExtend 64
   dec : d=true → t.getReg .x8=(prefixValue (original s) k p).zeroExtend 64
 
 theorem fieldStep (law : CodeLaw) (d : Bool) (s t : MachineState) (k p : Nat) (hk : k<330) (hp : p<pieces k) (st : Fields d s t k p) :
@@ -38,21 +40,19 @@ theorem fieldStep (law : CodeLaw) (d : Bool) (s t : MachineState) (k p : Nat) (h
   have old : byte t (proofBase+a)=f a:=(st.memory.atByte a (by omega)).trans (Carry.untouched d f k c hc)
   have ip:=st.pc;rw [lanePC,if_pos hp] at ip
   obtain ⟨u,run⟩:=runPiece law d t proofBase k p hk hp ip st.ptr (by decide)
-  have value : (loadedField d (byte t (proofBase+a)) (t.getReg .x7)).truncate 8=Carry.fieldValue d f c := by
+  have value : (loadedField d (byte t (proofBase+a)) (t.getReg .x7) p).truncate 8=Carry.fieldValue d f c := by
     rw [old];cases d with
     | false=>rw [st.enc rfl hp,storeBits _ _ _ p4];simp only [Carry.fieldValue,Bool.false_eq_true,ite_false,src,part];rfl
-    | true=>exact storeLow _ _
+    | true=>exact storeLow _ _ _
   have wr : Wrote t u (proofBase+a) 1 (fun _=>Carry.fieldValue d f c) := by
-    have e : Wrote t u (proofBase+a) 1 (fun _=>(loadedField d (byte t (proofBase+a)) (t.getReg .x7)).truncate 8):=run.write
+    have e : Wrote t u (proofBase+a) 1 (fun _=>(loadedField d (byte t (proofBase+a)) (t.getReg .x7) p).truncate 8):=run.write
     rw [value] at e;exact e
   refine ⟨u,⟨⟨st.memory.field hc wr,?_,(run.keep .x22 (by decide)).trans st.tail,
     fun r h=>(run.keep r h.1).trans (st.keep r h)⟩,run.pc,?_,?_⟩,run.run⟩
   · have next : group k (p+1)=c+1:=rfl
-    have prevEq : Carry.prev (group k (p+1))=carrier c:=by
-      rw [next,Carry.prev,if_neg (Nat.succ_ne_zero c),Nat.add_sub_cancel]
-    rw [prevEq];exact run.ptr
-  · intro yes more
-    rw [run.shifted yes,if_pos more,st.enc yes hp,shiftMore _ _ p4]
+    rw [next,ptrNext];exact run.ptr
+  · intro yes _
+    rw [run.shifted yes,st.enc yes hp]
   · intro yes
     rw [run.combined yes,st.dec yes,old,join _ _ _ p4];rfl
 

@@ -6,23 +6,38 @@ open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 open R4b (NRegs Agree number)
 open S4.Machine (W indexBase proofBase valueBase)
 open Late (nodeAddress rowAddress levelCount)
+/-! The rebuild prelude, opening words 17856..18116.
+
+Per position the loop loads the index, computes the group `g = i/24`, `3g` (x19) and the two base pointers of the
+leaf stage, and branches on `g = 699050` (the final, partial group). A regular group runs every cell of its four
+stages without range tests (all of them are in range); the final group runs a copy (from 18024) with only its
+in-range cells (16, 6, 3, 2) and jumps back to the update. The input and output base registers alternate between
+x20 and x21 from stage to stage (a stage's output base is the next stage's input base), and the level bases are
+constants (x29, x30, x31), so a stage head is two instructions. -/
 def zeroRegs : NRegs
-  | .x0 | .x1 | .x3 | .x4 | .x26 | .x30 | .x31=>some 0
-  | .x2=>some 68719460304 | .x14=>some valueBase | .x15=>some proofBase | .x17=>some 17179869184
+  | .x0=>some 0 | .x15=>some proofBase
   | _=>none
 def abi (k : Nat) : NRegs := fun reg=> match reg with
   | .x10=>some 4096 | .x11=>some 4294971392 | .x12=>some tdAddress | .x13=>some indexBase | .x16=>some k
   | .x2=>some 68719460304 | .x14=>some valueBase | .x15=>some proofBase | .x17=>some 17179869184 | _=>some 0
 def baseRegs (k r : Nat) : NRegs := fun reg=>match reg with
   | .x5=>some 0 | .x8=>some tdAddress | .x9=>some (indexBase+8*r) | .x11=>some 96 | .x13=>some 0
-  | .x16=>some k | .x18=>some (k*2^3+indexBase) | .x23=>some 24 | .x24=>some Late.rowBase | .x25=>some 184 | .x27=>some 16777216
+  | .x16=>some k | .x18=>some (k*2^3+indexBase) | .x23=>some 24 | .x24=>some (Late.rowBase+1024) | .x25=>some 2208
+  | .x26=>some 699050 | .x29=>some (tdAddress+536870976) | .x30=>some (tdAddress+805306464)
+  | .x31=>some (tdAddress+939524256)
   | _=>zeroRegs reg
 def finishRegs (k : Nat) : NRegs := fun reg=>match reg with
-  | .x8=>some tdAddress | .x9=>some (indexBase+8*k) | .x16=>some k | _=>zeroRegs reg
+  | .x9=>some (indexBase+8*k) | .x16=>some k | _=>zeroRegs reg
+/-- The input base of stage `h` (leaf rows biased by 1024, else the row of the stage's first node). -/
+def inVal (g h : Nat) := if h=0 then Late.rowBase+184*(12*g)+1024 else rowAddress (h-1) (baseIndex g h)
+def outVal (g h : Nat) := nodeAddress h (baseIndex g h)
+def inReg (h : Nat) := if h%2=0 then Reg.x20 else .x21
+def outReg (h : Nat) := if h%2=0 then Reg.x21 else .x20
 def stageRegs (k r g h : Nat) : NRegs := fun reg=>match reg with
-  | .x19=>some (24*g) | .x20=>some (if h=0 then Late.rowBase+184*(12*g)+1024 else rowAddress (h-1) (baseIndex g h))
-  | .x21=>some (nodeAddress h (baseIndex g h)) | .x22=>some (if h=0 then g else baseIndex g h)
-  | .x6=>if h=0 then none else some (levelCount h) | _=>baseRegs k r reg
+  | .x19=>some (3*g) | .x22=>some g
+  | .x20=>some (if h%2=0 then inVal g h else outVal g h)
+  | .x21=>some (if h%2=0 then outVal g h else inVal g h)
+  | _=>baseRegs k r reg
 def loaded (k r i : Nat) : NRegs := fun reg=>if reg=.x19 then some i else baseRegs k r reg
 def beforeHead (k r i h : Nat) := if h=0 then loaded k r i else stageRegs k r (i/24) (h-1)
 def Includes (small big : NRegs) := ∀ reg n,small reg=some n → big reg=some n
@@ -38,92 +53,72 @@ def constantsOps : List Op := [.pos .x11 .x0 96,
   .hi .x24 352,
   .pos .x24 .x24 1,
   .shl .x24 .x24 12,
-  .pos .x24 .x24 32,
-  .pos .x25 .x0 184,
+  .pos .x24 .x24 1056,
+  .hi .x25 1,
+  .neg .x25 .x25 1888,
   .pos .x23 .x0 24,
-  .hi .x27 4096]
-theorem constantsSite : Site 17861 constantsOps 9 9 := by decide +kernel
+  .hi .x29 131072,
+  .pos .x29 .x29 64,
+  .add .x29 .x8 .x29,
+  .hi .x30 196608,
+  .pos .x30 .x30 96,
+  .add .x30 .x8 .x30,
+  .hi .x31 229376,
+  .pos .x31 .x31 160,
+  .add .x31 .x8 .x31,
+  .hi .x26 171,
+  .neg .x26 .x26 1366]
+theorem constantsSite : Site 17861 constantsOps 20 20 := by decide +kernel
 def leafHeadOps : List Op := [.div .x22 .x19 .x23,
-  .mul .x19 .x22 .x23,
-  .shr .x6 .x19 1,
-  .mul .x6 .x6 .x25,
+  .shl .x6 .x22 1,
+  .add .x19 .x6 .x22,
+  .mul .x6 .x22 .x25,
   .add .x20 .x24 .x6,
-  .pos .x20 .x20 1024,
-  .shl .x6 .x19 5,
+  .shl .x6 .x19 8,
   .add .x21 .x8 .x6]
-theorem leafHeadSite : Site 17871 leafHeadOps 8 17 := by decide +kernel
-
-/-- The source stride is twice the destination stride. Compute the shared offset once
-and keep the head at sixteen words so the following cell addresses stay fixed. -/
-def parentOffsets (upperHi upperLo : Nat) : List Op :=
-  [.shl .x28 .x22 1,
-   .add .x28 .x28 .x22,
-   .shl .x28 .x28 4,
-   .add .x20 .x7 .x28,
-   .add .x20 .x20 .x28,
-   .hi .x7 upperHi,
-   .pos .x7 .x7 upperLo,
-   .add .x7 .x8 .x7,
-   .add .x21 .x7 .x28,
-   .pos .x28 .x28 0]
-
-def oneHeadOps : List Op := [.pos .x6 .x0 3,
-  .shl .x22 .x22 3,
-  .hi .x6 1365,
-  .pos .x6 .x6 1366,
-  .pos .x7 .x0 0,
-  .add .x7 .x8 .x7] ++ parentOffsets 131072 64
-theorem oneHeadSite : Site 18023 oneHeadOps 16 16 := by decide +kernel
-def twoHeadOps : List Op := [.shr .x22 .x22 1,
-  .hi .x6 683,
-  .neg .x6 .x6 1365,
-  .hi .x7 131072,
-  .pos .x7 .x7 64,
-  .add .x7 .x8 .x7] ++ parentOffsets 196608 96
-theorem twoHeadSite : Site 18087 twoHeadOps 16 16 := by decide +kernel
-def threeHeadOps : List Op := [.shr .x22 .x22 1,
-  .hi .x6 341,
-  .pos .x6 .x6 1366,
-  .hi .x7 196608,
-  .pos .x7 .x7 96,
-  .add .x7 .x8 .x7] ++ parentOffsets 229376 160
-theorem threeHeadSite : Site 18131 threeHeadOps 16 16 := by decide +kernel
+def oneHeadOps : List Op := [.shl .x6 .x19 7, .add .x20 .x29 .x6]
+def twoHeadOps : List Op := [.shl .x6 .x19 6, .add .x21 .x30 .x6]
+def threeHeadOps : List Op := [.shl .x6 .x19 5, .add .x20 .x31 .x6]
+/-- The final-group branch: `beq x22,x26` (g = 699050) to the final copy at 18024. -/
+theorem finalSite : S4.Machine.conditional .opening 17889 18024 .x22 .x26 true := by decide
 def updateOps : List Op := [.pos .x9 .x9 8]
-theorem updateSite : Site 18161 updateOps 1 1 := by decide +kernel
-/-- The latch compares the index cursor `x9` with the end pointer `x18` (no counter, no back jump). -/
-theorem latchSite : S4.Machine.conditional .opening 18162 17870 .x9 .x18 false := by decide
-/-- Only `x13` is restored; the writer reads no other register that the prelude changed. The mode test that
-R4b's word 1 performed follows at 18166. -/
+theorem updateSite : Site 18016 updateOps 1 1 := by decide +kernel
+/-- The latch compares the index cursor `x9` with the end pointer `x18`. -/
+theorem latchSite : S4.Machine.conditional .opening 18017 17881 .x9 .x18 false := by decide
+/-- The final copy rejoins the update. -/
+theorem backJump : S4.Machine.directs .opening 18116 18016 := by decide
+/-- Only `x13` is restored; the writer reads no other register that the prelude changed. -/
 def restoreOps : List Op := [.shl .x6 .x16 3,
   .sub .x13 .x9 .x6,
   .pos .x6 .x0 128]
-theorem restoreSite : Site 18163 restoreOps 3 3 := by decide +kernel
-theorem modeSite : S4.Machine.conditional .opening 18166 18168 .x16 .x6 false := by decide
-theorem batchJump : S4.Machine.directs .opening 18167 16361 := by decide
-theorem ordinaryJump : S4.Machine.directs .opening 18168 5275 := by decide
+theorem restoreSite : Site 18018 restoreOps 3 3 := by decide +kernel
+theorem modeSite : S4.Machine.conditional .opening 18021 18023 .x16 .x6 false := by decide
+theorem batchJump : S4.Machine.directs .opening 18022 16374 := by decide
+theorem ordinaryJump : S4.Machine.directs .opening 18023 5275 := by decide
 
+/-- Cells per stage: every cell of a regular group (`fin = false`), the in-range cells of the final group. -/
+def count (fin : Bool) (h : Nat) := if fin then (if h=0 then 16 else if h=1 then 6 else if h=2 then 3 else 2) else sizeAt h
 def headOps (h : Nat) := if h=0 then leafHeadOps else if h=1 then oneHeadOps else if h=2 then twoHeadOps else threeHeadOps
-def headPC (h : Nat) := if h=0 then 17871 else if h=1 then 18023 else if h=2 then 18087 else 18131
-def headSteps (h : Nat) := if h=0 then 8 else 16
-def headCycles (h : Nat) := if h=0 then 17 else 16
-def firstCell (h : Nat) := headPC h+headSteps h
-def cellPC (h j : Nat) := firstCell h+(if 2≤h then 7 else 6)*j
-def testReg (h : Nat) := if h=0 then Reg.x6 else .x7
-def limReg (h : Nat) := if h=0 then Reg.x27 else .x6
-def testOps (h n : Nat) : List Op := [.pos (testReg h) (if h=0 then .x19 else .x22) n]
+def headPC (fin : Bool) (h : Nat) := if h=0 then 17882 else
+  if fin then (if h=1 then 18072 else if h=2 then 18092 else 18106) else (if h=1 then 17962 else if h=2 then 17988 else 18006)
+def headSteps (h : Nat) := if h=0 then 7 else 2
+def headCycles (h : Nat) := if h=0 then 13 else 2
+def firstCell (fin : Bool) (h : Nat) := if h=0 then (if fin then 18024 else 17890) else headPC fin h+2
+def cellPC (fin : Bool) (h j : Nat) := firstCell fin h+(2+hashLength h)*j
+/-- Where a bank ends: the next head, or the update (regular) / the jump back to it (final). -/
+def bankEnd (fin : Bool) (h : Nat) := if h<3 then headPC fin (h+1) else if fin then 18116 else 18016
 def originOff (n : Nat) := 184*(n/2)+88*(n%2)
 def pointers (h n : Nat) : List Op :=
   [if h=0 then (if originOff n<1024 then .neg .x10 .x20 (1024-originOff n) else .pos .x10 .x20 (originOff n-1024))
-    else .pos .x10 .x20 (96*n),
-   .pos .x12 .x21 (if h=0 then 32*n else 96*(n/2)+32*(n%2))]
-def CellROM (h n : Nat) : Prop :=
-  let p:=cellPC h n
-  Site p (testOps h n) 1 1 ∧ S4.Machine.stands .opening (p+1) (.BLTU (testReg h) (limReg h) 8) ∧
-    S4.Machine.directs .opening (p+2) (cellPC h (n+1)) ∧ Site (p+3) (pointers h n) 2 2 ∧ hashSite (p+5) h ∧
-    p+5+hashLength h=cellPC h (n+1)
-instance (h n : Nat):Decidable (CellROM h n):=inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _))
+    else .pos .x10 (inReg h) (96*n),
+   .pos .x12 (outReg h) (if h=0 then 32*n else 96*(n/2)+32*(n%2))]
+def CellROM (fin : Bool) (h n : Nat) : Prop :=
+  let p:=cellPC fin h n
+  Site p (pointers h n) 2 2 ∧ hashSite (p+2) h ∧ p+2+hashLength h=cellPC fin h (n+1)
+instance (fin : Bool) (h n : Nat):Decidable (CellROM fin h n):=inferInstanceAs (Decidable (_ ∧ _ ∧ _))
 set_option maxRecDepth 6000 in
-theorem cellSite : ∀ h : Fin 4,∀ n : Fin 24,n.val<sizeAt h → CellROM h n:=by decide +kernel
-theorem allHead : ∀ h : Fin 4, Site (headPC h) (headOps h) (headSteps h) (headCycles h):=by decide +kernel
-theorem lastCell : ∀ h : Fin 4,cellPC h (sizeAt h)=(if h.val<3 then headPC (h+1:Nat) else 18161):=by decide
+theorem cellSite : ∀ fin : Bool,∀ h : Fin 4,∀ n : Fin 24,n.val<count fin h → CellROM fin h n:=by decide +kernel
+theorem allHead : ∀ fin : Bool,∀ h : Fin 4, Site (headPC fin h) (headOps h) (headSteps h) (headCycles h):=by decide +kernel
+theorem lastCell : ∀ fin : Bool,∀ h : Fin 4,cellPC fin h (count fin h)=bankEnd fin h:=by decide
+theorem countLe : ∀ fin : Bool,∀ h : Fin 4,count fin h≤sizeAt h:=by decide
 end CommitGolfCandidate.RungA

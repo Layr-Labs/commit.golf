@@ -8,7 +8,7 @@ open Machine (W Runs proofBase indexBase byte)
 open Late (pcAt)
 
 theorem enter (td : Late.Trapdoor) (ps : Positions) (batch : ps.card=128) (start : MachineState) (ready : Open.ReadyAtOne td ps start) :
-    ∃ s,Runs .opening start s 40 40 ∧ s.pc=pcAt 16401 ∧ Frame td ps 0 0 s := by
+    ∃ s,Runs .opening start s 27 27 ∧ s.pc=pcAt 16401 ∧ Frame td ps 0 0 s := by
   have at0 : start.pc=pcAt (Open.entrySite true):=by simpa [Open.entrySite,batch] using ready.pc
   obtain ⟨run,atEnd,same,ptr,three,ix,buf,flags,_⟩:=Open.entrySetup true start at0
   let w:=setup true start
@@ -17,7 +17,7 @@ theorem enter (td : Late.Trapdoor) (ps : Positions) (batch : ps.card=128) (start
   have wi : w.getReg .x13=W indexBase:=ix.trans (by exact (ready.regs .x13 (by simp)).trans rfl)
   obtain ⟨flag,one⟩:=flags rfl
   obtain ⟨code,nz,noReads,len,cycles⟩:=initValid
-  obtain ⟨steps,spec,memEnd,endPC⟩:=Machine.evalMath .opening initOps 16365 16401 w atEnd code
+  obtain ⟨steps,spec,memEnd,endPC⟩:=Machine.evalMath .opening initOps 16378 16401 w atEnd code
     (fun op h=>bne_iff_ne.mp (List.all_eq_true.mp nz op h)) (by intro a ha;rw [noReads] at ha;cases ha)
   let t:=Machine.Sym.evaluated initOps w
   have get (r : Reg) : t.getReg r=(setupValue r).eval w:=(spec r).trans (congrArg (Machine.Sym.Expr.eval w) (initRegs r))

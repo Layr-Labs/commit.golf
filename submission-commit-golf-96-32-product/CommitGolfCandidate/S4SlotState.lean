@@ -24,7 +24,7 @@ structure SlotData (td : Trapdoor) (ps : Positions) (s : MachineState) (j : Nat)
   bytes : Contains s proofBase (batchPayload td ps j)
   flags : Marked ps 128 s
 structure SlotTile (td : Trapdoor) (ps : Positions) (s : MachineState) (t : Nat) extends SlotData td ps s (8*t) : Prop where
-  pc : s.pc=pcAt (if t=21 then 5177 else 4903)
+  pc : s.pc=pcAt (if t=21 then 5176 else 4903)
   left : s.getReg .x9=W (21-t)
   flagsPtr : s.getReg .x24=W (512+16*t)
   children : s.getReg .x22=W (Late.rowAddress 15 (8*t))

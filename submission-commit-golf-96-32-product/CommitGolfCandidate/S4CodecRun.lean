@@ -29,12 +29,15 @@ private theorem enter (d : Bool) (s : MachineState) (pc : s.pc=pcAt (entry d)) (
     · change s.getReg .x18=W proofBase at args
       change s.getReg .x18+0=_ ∧ (s.getReg .x18+0)+70080 = W (proofBase+70080)
       rw [args];exact ⟨rfl,rfl⟩
-  refine ⟨t,⟨⟨(memStart d s).still mem,shape.1,shape.2,saved⟩,?_⟩,?_⟩
+  have start : t.getReg .x21=W (proofBase+ptrBefore d (Carry.group 0 0)):=by
+    have e : ptrBefore d (Carry.group 0 0)=0:=ptrZero d
+    rw [e,Nat.add_zero];exact shape.1
+  refine ⟨t,⟨⟨(memStart d s).still mem,start,shape.2,saved⟩,?_⟩,?_⟩
   · exact ip.trans (congrArg pcAt (by cases d <;> rfl))
   · have price : Sym.price (firstOps d)=5:=by cases d <;> rfl
     simpa only [len,price] using run
 
-def bodySteps (d : Bool) := if d then 9498 else 10477
+def bodySteps (d : Bool) := if d then 9498 else 7904
 theorem run (law : CodeLaw) (d : Bool) (s : MachineState) (pc : s.pc=pcAt (entry d)) (args : Input d s) :
     ∃ t,Common d s t 330 1309 ∧ t.pc=pcAt (donePC d) ∧
       Runs (program d) s t (bodySteps d) (bodySteps d) := by

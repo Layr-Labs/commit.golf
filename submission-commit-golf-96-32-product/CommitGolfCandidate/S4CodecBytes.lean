@@ -36,12 +36,12 @@ theorem initByte (law : CodeLaw) (d : Bool) (s t : MachineState) (k : Nat) (hk :
   refine ⟨u,⟨⟨st.memory.still mem,(keep _ (by decide)).trans st.ptr,(keep _ (by decide)).trans st.tail,?_⟩,?_,?_,?_⟩,oneRun⟩
   · intro r hr;have e:=hr.1;unfold controlReg at e;simp only [List.mem_cons,List.not_mem_nil,or_false,not_or] at e
     exact (keep _ e.2.2).trans (st.keep r hr)
-  · have loc : lanePC d k 0=bytePC d k+1:=by rw [lanePC,if_pos (nonempty k)];cases d <;> rfl
+  · have loc : lanePC d k 0=bytePC d k+1:=by rw [lanePC,if_pos (nonempty k)];cases d <;> simp [piecePC]
     rw [loc,pc_succ,←st.pc];cases d <;> rfl
   · intro enc _;subst d
     change (t.getByte (t.getReg .x22+signExtend12 (BitVec.ofNat 12 k))).zeroExtend 64=_
     rw [a,Nat.add_assoc];change (byte t (proofBase+(70080+k))).zeroExtend 64=_ 
-    rw [st.memory.atByte _ (by omega),Carry.readTail];rfl
+    rw [st.memory.atByte _ (by omega),Carry.readTail]
   · intro dec;subst d;rfl
 
 theorem endOfByte (law : CodeLaw) (d : Bool) (s t : MachineState) (k : Nat) (hk : k<330) (st : Fields d s t k (pieces k)) :

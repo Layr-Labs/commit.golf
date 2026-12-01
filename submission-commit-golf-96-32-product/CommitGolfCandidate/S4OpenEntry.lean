@@ -32,7 +32,7 @@ theorem resumeMode (ps : Positions) (s : MachineState) (pc : s.pc=pcAt 1)
 mode entry (`entrySite`). The writer reads only x13, x15 and x16 of the registers the prelude may change; the other
 registers are left as the prelude leaves them. -/
 structure ReadyAtOne (td : Trapdoor) (ps : Positions) (s : MachineState) : Prop where
-  pc : s.pc=pcAt (if ps.card=128 then 16361 else 5275)
+  pc : s.pc=pcAt (if ps.card=128 then 16374 else 5275)
   regs : ∀ r,r=.x13 ∨ r=.x15 ∨ r=.x16 → s.getReg r=(initial td ps).getReg r
   bytes : ∀ q,q<2^36 → Machine.byte s q=Machine.byte (initial td ps) q
 theorem ReadyAtOne.sources {td ps s} (r : ReadyAtOne td ps s) : Sources td ps s :=
@@ -41,8 +41,8 @@ theorem ReadyAtOne.sources {td ps s} (r : ReadyAtOne td ps s) : Sources td ps s 
 def setupOps (b : Bool) : List Machine.Sym.Calc :=
   if b then [.addi .x19 .x15 0,.addi .x24 .x0 512,.addi .x25 .x0 1,.addi .x27 .x0 3]
   else [.addi .x19 .x15 0,.addi .x27 .x0 3,.addi .x20 .x16 0,.addi .x21 .x13 0]
-def entrySite (b : Bool) := if b then 16361 else 5275
-def entryEnd (b : Bool) := if b then 16365 else 5279
+def entrySite (b : Bool) := if b then 16374 else 5275
+def entryEnd (b : Bool) := if b then 16378 else 5279
 def setup (b : Bool) (s : MachineState) := Machine.Sym.evaluated (setupOps b) s
 private theorem sites (b : Bool) : (Machine.Fragment.arithmetic (setupOps b)).valid .opening (entrySite b) (entryEnd b) ∧
     (setupOps b).all (fun c=>c.dst != .x0) ∧ Machine.Sym.requirements Machine.Sym.original (setupOps b)=[] := by cases b <;> decide

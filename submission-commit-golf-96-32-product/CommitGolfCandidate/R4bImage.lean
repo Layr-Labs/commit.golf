@@ -39,40 +39,29 @@ theorem tileShape : tileCode.length=1449 ∧ clocks tileCode=1521 ∧ Machine.Ma
   apply scanAppend _ _ _ row2.1;rw [row2.2]
   simpa using row3.1
 
+/-- a2c3: the batch entry's constants in 23 instructions (was 36): `x1`, `x2`, `x16` = `2^36 - 16432`, `- 8240`, `- 48`
+as `addi -c; slli 32; srli 28`, `x3 = x4 + 3*2^29 + 72`. -/
 def initOps : List Machine.Sym.Calc := [
-  .addi .x1 .x0 7,
-  .slli .x1 .x1 11,
-  .addi .x1 .x1 2047,
-  .slli .x1 .x1 11,
-  .addi .x1 .x1 2039,
-  .slli .x1 .x1 11,
-  .addi .x1 .x1 2000,
-  .addi .x2 .x0 7,
-  .slli .x2 .x2 11,
-  .addi .x2 .x2 2047,
-  .slli .x2 .x2 11,
-  .addi .x2 .x2 2043,
-  .slli .x2 .x2 11,
-  .addi .x2 .x2 2000,
-  .addi .x16 .x0 7,
-  .slli .x16 .x16 11,
-  .addi .x16 .x16 2047,
-  .slli .x16 .x16 11,
-  .addi .x16 .x16 2047,
-  .slli .x16 .x16 11,
-  .addi .x16 .x16 2000,
+  .addi .x1 .x0 (-1027),
+  .slli .x1 .x1 32,
+  .srli .x1 .x1 28,
+  .addi .x2 .x0 (-515),
+  .slli .x2 .x2 32,
+  .srli .x2 .x2 28,
+  .addi .x16 .x0 (-3),
+  .slli .x16 .x16 32,
+  .srli .x16 .x16 28,
   .addi .x11 .x0 3,
   .slli .x11 .x11 11,
-  .addi .x3 .x0 1408,
-  .slli .x3 .x3 11,
-  .addi .x3 .x3 2,
-  .slli .x3 .x3 11,
-  .addi .x3 .x3 104,
   .addi .x4 .x0 1024,
   .slli .x4 .x4 11,
   .addi .x4 .x4 2,
   .slli .x4 .x4 11,
   .addi .x4 .x4 32,
+  .addi .x3 .x0 3,
+  .slli .x3 .x3 29,
+  .addi .x3 .x3 72,
+  .add .x3 .x3 .x4,
   .addi .x5 .x0 184,
   .addi .x10 .x0 96,
   .addi .x9 .x0 32]
@@ -85,7 +74,7 @@ def setupValue : Reg→Machine.Sym.Expr
 
 theorem initRegs (r : Reg) : (initOps.foldl Machine.Sym.bump Machine.Sym.original) r=setupValue r := by
   cases r <;> decide +kernel
-theorem initValid : (Machine.Fragment.arithmetic initOps).valid .opening 16365 16401 ∧
+theorem initValid : (Machine.Fragment.arithmetic initOps).valid .opening 16378 16401 ∧
     initOps.all (fun i=>i.dst != .x0) ∧ Machine.Sym.requirements Machine.Sym.original initOps=[] ∧
-    initOps.length=36 ∧ Machine.Sym.price initOps=36 := by decide +kernel
+    initOps.length=23 ∧ Machine.Sym.price initOps=23 := by decide +kernel
 end CommitGolfCandidate.R4b

@@ -9,14 +9,13 @@ def openingEdge : Nat→Control
   | 2=>⟨2,5275,.jump,.x0,.x0⟩
   | 4890=>⟨4890,4892,.eqv,.x9,.x0⟩
   | 4891=>⟨4891,8,.jump,.x0,.x0⟩
-  | 5175=>⟨5175,5177,.eqv,.x9,.x0⟩
-  | 5176=>⟨5176,4903,.jump,.x0,.x0⟩
+  | 5175=>⟨5175,4903,.neq,.x9,.x0⟩
   | 5279=>⟨5279,5281,.neq,.x20,.x0⟩
   | 5280=>⟨5280,5872,.jump,.x0,.x0⟩
   | 5870=>⟨5870,5872,.eqv,.x20,.x0⟩
   | 5871=>⟨5871,5281,.jump,.x0,.x0⟩
   | _=>⟨0,0,.jump,.x0,.x0⟩
-def openingPCs : List Nat := [1, 2, 4890, 4891, 5175, 5176, 5279, 5280, 5870, 5871]
+def openingPCs : List Nat := [1, 2, 4890, 4891, 5175, 5279, 5280, 5870, 5871]
 theorem openingEdgeValid (pc : Nat) (here : pc∈openingPCs) : (openingEdge pc).valid .opening := by
   have all : openingPCs.all (fun i=>decide ((openingEdge i).valid .opening))=true:=by decide
   exact of_decide_eq_true (List.all_eq_true.mp all pc here)

@@ -13,7 +13,7 @@ def slotOps (l : Nat) : List Calc :=
    .addi .x12 .x23 (BitVec.ofNat 12 (96*(l/2)+32*(l%2))),.bxor .x12 .x12 .x21,.band .x12 .x12 .x30,.bxor .x12 .x12 .x21]
 def slotMoves (l : Nat) : Machine.Burst:=⟨.x12,.x19,0,0,pieces (30*l) 30⟩
 def slotPC (tail : Bool) : Nat→Nat
-  | 0=>if tail then 5177 else 4903
+  | 0=>if tail then 5176 else 4903
   | l+1=>slotPC tail l+11+2*(slotMoves l).widths.length+1
 def slotPrice (l : Nat) := 11+2*(slotMoves l).widths.length+1
 def slotWords (tail : Bool) (l : Nat) :=

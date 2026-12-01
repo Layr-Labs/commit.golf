@@ -31,7 +31,8 @@ theorem lanes (td : Trapdoor) (ps : Positions) (batch : ps.card=128) (t : Fin 22
 
 def loopOps : List Machine.Sym.Calc := [.addi .x24 .x24 16,.addi .x22 .x22 768,.addi .x23 .x23 384,.addi .x9 .x9 4095]
 private theorem loopCode : (Machine.Fragment.arithmetic loopOps).valid .opening 5171 5175:=by decide
-def slotLatchSteps (t : Nat) := if t+1=21 then 5 else 6
+/-- a2c3: the slot latch is one in-range `bne x9,x0,<4903>` (was `beq; jal`), so every tile's latch costs 5. -/
+def slotLatchSteps (_t : Nat) := 5
 private theorem nextAddrs : ∀ t : Fin 21,
     Late.rowAddress 15 (8*t.val)+768=Late.rowAddress 15 (8*(t.val+1)) ∧
     Late.nodeAddress 16 (8*t.val)+384=Late.nodeAddress 16 (8*(t.val+1)) := by decide
@@ -49,19 +50,19 @@ theorem slotLatch (td : Trapdoor) (ps : Positions) (t : Fin 21) (s : MachineStat
   have cnt : u.getReg .x9=W (21-(t.val+1)):=by
     apply (regs .x9).trans;change s.getReg .x9+18446744073709551615=_
     rw [st.count];exact (Machine.prev _ (by omega)).trans (congrArg W (by omega))
-  have k := Machine.alternate .opening 5175 5177 4903 .x9 .x0 true (by decide) (by decide) rfl u atEnd
-  have test : ((u.getReg .x9==u.getReg .x0)==true)=decide (t.val+1=21):=by
-    rw [cnt];change ((W _==W 0)==true)=_;rw [Machine.eqNatural _ _ (by omega) (by decide)]
+  have k := Machine.branch .opening 5175 4903 .x9 .x0 false (by decide) u atEnd
+  have test : ((u.getReg .x9==u.getReg .x0)==false)=decide (t.val+1≠21):=by
+    rw [cnt];change ((W _==W 0)==false)=_;rw [Machine.eqNatural _ _ (by omega) (by decide)]
     by_cases e:t.val+1=21
-    · rw [decide_eq_true e,decide_eq_true (by omega : 21-(t.val+1)=0)];rfl
-    · rw [decide_eq_false e,decide_eq_false (by omega : ¬21-(t.val+1)=0)];rfl
+    · rw [decide_eq_true (by omega : 21-(t.val+1)=0),decide_eq_false (by omega : ¬t.val+1≠21)];rfl
+    · rw [decide_eq_false (by omega : ¬21-(t.val+1)=0),decide_eq_true (by omega : t.val+1≠21)];rfl
   rw [test] at k
-  let v:=u.setPC (pcAt (if t.val+1=21 then 5177 else 4903))
+  let v:=u.setPC (pcAt (if t.val+1=21 then 5176 else 4903))
   have h : Runs .opening s v (slotLatchSteps t) (slotLatchSteps t):=by
     by_cases e:t.val+1=21
-    · rw [decide_eq_true e] at k
+    · rw [decide_eq_false (by omega : ¬t.val+1≠21)] at k
       simp only [v,slotLatchSteps,if_pos e];exact pre.trans k
-    · rw [decide_eq_false e] at k
+    · rw [decide_eq_true (by omega : t.val+1≠21)] at k
       simp only [v,slotLatchSteps,if_neg e];exact pre.trans k
   have data : SlotData td ps v (8*(t.val+1)):=by
     rw [Nat.mul_succ];exact st.toSlotData.mem mem ((regs .x19).trans rfl)
