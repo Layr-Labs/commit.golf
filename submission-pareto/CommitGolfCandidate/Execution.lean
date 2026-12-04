@@ -238,6 +238,32 @@ theorem execute_unit_steps (image : Image) (count fuel : Nat)
     simp only [tail, bind_assoc, pure_bind]
     simp [Execution.charge, ← Nat.add_assoc, Nat.add_comm 1 count]
 
+/-- Total cost of a trace whose `i`-th instruction costs `cost i`. -/
+def traceCost (cost : Nat → Nat) : Nat → Nat
+  | 0 => 0
+  | n+1 => cost 0 + traceCost (fun i => cost (i+1)) n
+
+/-- Compose a concrete trace of ordinary instructions with per-step costs (e.g. a `mul`). -/
+theorem execute_costed_steps (image : Image) (count fuel : Nat)
+    (states : Nat → MachineState) (cost : Nat → Nat) (allowCoins : Bool)
+    (trace : ∀ i < count, ∃ instruction,
+      fetch image (states i) = some instruction ∧
+      ordinaryStep (states i) instruction = some (states (i + 1)) ∧
+      instructionCycles instruction = cost i) :
+    execute image (count + fuel) (states 0) allowCoins =
+      (do let result ← execute image fuel (states count) allowCoins
+          return result.charge (traceCost cost count) 0) := by
+  induction count generalizing states cost with
+  | zero => simp [Execution.charge, traceCost]
+  | succ count ih =>
+    obtain ⟨instruction, fetched, stepped, costs⟩ := trace 0 (by omega)
+    rw [Nat.succ_add, execute_ordinary_step image instruction _ _ _ _ fetched stepped, costs]
+    have tail := ih (fun i => states (i + 1)) (fun i => cost (i + 1)) (by
+      intro i hi
+      exact trace (i + 1) (by omega))
+    simp only [tail, bind_assoc, pure_bind]
+    simp [Execution.charge, traceCost, Nat.add_assoc, Nat.add_comm (cost 0)]
+
 /-- Writing an oracle reply changes memory and the PC, never a register. -/
 theorem writeBits_register {bits : Nat} (state : MachineState) (address : Word)
     (answer : BitVec bits) (reg : Reg) :
