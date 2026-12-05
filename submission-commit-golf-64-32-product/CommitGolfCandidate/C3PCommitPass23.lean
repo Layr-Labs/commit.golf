@@ -10,7 +10,12 @@ with `t0 = 2, a1 = 32`: one RANDOM(32) at words `E + 30 .. E + 33` (even salt, o
 Pass 3, per pair (entered with `a0 = E - 32`, `a2 = Rw + 25 e - 25` for the even leaf `e`):
 `addi a0,a0,312 ; sd a0,168(a0) ; addi a2,a2,200 ; ecall` (the even window at `E + 7`, its tag at
 `E + 28`, the reply at `Rw + 25 e`), `addi a0,a0,200 ; sd a0,16(a0) ; addi a2,a2,200 ; ecall` (the odd
-window at `O = E + 32`, its tag at `O + 2`, the reply at `Rw + 25 (e + 1)`). 8 steps, 66 cycles, 2 calls. -/
+window at `O = E + 32`, its tag at `O + 2`, the reply at `Rw + 25 (e + 1)`). 8 steps, 66 cycles, 2 calls.
+
+The first pair of each pass is entered differently (`execute_p2_first`, `execute_p3_first`): its leading
+`addi a0,a0,512` (pass 2) or `addi a0,a0,312` and `addi a2,a2,200` (pass 3) are folded into the rewind
+`add a0,a0,s6` / `add a0,a0,s7` and into `addi a2,s4,200`. Its run equals the uniform pair's run from a virtual
+state (`p2Virtual`, `p3Virtual`): the real state with `a0` (and `a2`) where the uniform pair would expect them. -/
 namespace TwoPermutationPrototype.RV64.C3P
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp TwoPermutationPrototype.Sampling
 open TwoPermutationPrototype.RV64.C3Leaves (address_up address_down addi_mem addi_pc word_access)
@@ -81,7 +86,7 @@ theorem p2_after_facts (s : MachineState) (p E : Nat) (r : P2PairReady s p E) (w
     fun t d a => by simp only [writeBits, MachineState.setPC], dpc, cpc_next]
   congr 1 <;> (unfold p2Index; omega)
 
-theorem execute_p2_pair (s : MachineState) (p E : Nat) (r : P2PairReady s p E) (fuel : Nat) :
+theorem execute_p2_pair (s : MachineState) (p E : Nat) (r : P2PairReady s p E) (uniform : 0 < p) (fuel : Nat) :
     execute packedWideCommitImage (2 + fuel) s true =
       (do let w ← liftM ($ᵗ BitVec 256 : ProbComp (BitVec 256))
           let res ← execute packedWideCommitImage fuel (p2After s E w) true
@@ -90,10 +95,49 @@ theorem execute_p2_pair (s : MachineState) (p E : Nat) (r : P2PairReady s p E) (
   have bd := r.bound
   obtain ⟨d10, dpc, _, _, keep⟩ := p2_after_facts s p E r 0
   rw [show 2 + fuel = 1 + (fuel + 1) by omega,
-    run_seg1 s (p2Index p) 512 _ r.pc (fun u h => fetch_p2 p hp 0 (by decide) u (by simpa using h)),
+    run_seg1 s (p2Index p) 512 _ r.pc (fun u h => fetch_p2 p hp 0 (by decide) (Or.inl uniform) u (by simpa using h)),
     show seg1 s 512 = p2Draw s from rfl,
     execute_random_c (p2Draw s) (E + 30) fuel (by omega) ((keep .x5 (by decide)).2.trans r.selector) d10
-      ((keep .x11 (by decide)).2.trans r.size) (fetch_p2 p hp 1 (by decide) _ dpc)]
+      ((keep .x11 (by decide)).2.trans r.size) (fetch_p2 p hp 1 (by decide) (Or.inr (by decide)) _ dpc)]
+  simp only [bind_assoc, pure_bind, charge_charge, Nat.reduceAdd]
+  rfl
+
+/-! ### Pass 2, the first pair: `add a0,a0,s6 ; ecall` -/
+
+/-- The first pair's virtual state: the real one with `a0` 34 words before the pair's first message word. -/
+def p2Virtual (s : MachineState) (E : Nat) : MachineState := s.setReg .x10 (wordAddress (E - 34))
+
+theorem overwrite_x10 (s : MachineState) (a b : Word) : (s.setReg .x10 a).setReg .x10 b = s.setReg .x10 b := by
+  cases s
+  simp only [MachineState.setReg, MachineState.mk.injEq, and_true, true_and]
+  funext r; by_cases e : r = Reg.x10 <;> simp [e]
+
+/-- The rewind lands where the uniform pair's `addi a0,a0,512` would. -/
+theorem p2_first_draw (s : MachineState) (E : Nat) (low : 34 ≤ E)
+    (sum : s.getReg .x10 + s.getReg .x22 = wordAddress (E + 30)) :
+    execInstrBr s (.ADD .x10 .x10 .x22) = p2Draw (p2Virtual s E) := by
+  have e : wordAddress (E - 34) + signExtend12 512 = wordAddress (E + 30) := by
+    rw [imm512, address_up]; congr 1; omega
+  rw [show execInstrBr s (.ADD .x10 .x10 .x22) = (s.setReg .x10 (s.getReg .x10 + s.getReg .x22)).setPC (s.pc + 4)
+      from rfl, sum,
+    show p2Draw (p2Virtual s E) = ((s.setReg .x10 (wordAddress (E - 34))).setReg .x10
+      (wordAddress (E - 34) + signExtend12 512)).setPC (s.pc + 4) from rfl, overwrite_x10, e]
+
+theorem execute_p2_first (s : MachineState) (E : Nat) (r : P2PairReady (p2Virtual s E) 0 E)
+    (sum : s.getReg .x10 + s.getReg .x22 = wordAddress (E + 30)) (fuel : Nat) :
+    execute packedWideCommitImage (2 + fuel) s true =
+      (do let w ← liftM ($ᵗ BitVec 256 : ProbComp (BitVec 256))
+          let res ← execute packedWideCommitImage fuel (p2After (p2Virtual s E) E w) true
+          return res.charge 6 0) := by
+  have bd := r.bound
+  have low := r.low
+  obtain ⟨d10, dpc, _, _, keep⟩ := p2_after_facts (p2Virtual s E) 0 E r 0
+  have spc : s.pc = cpc (p2Index 0) := r.pc
+  rw [show 2 + fuel = 1 + (fuel + 1) by omega,
+    ordinary_c s (execInstrBr s (.ADD .x10 .x10 .x22)) _ _ (fetch_p2_first s spc) rfl rfl,
+    p2_first_draw s E low sum,
+    execute_random_c (p2Draw (p2Virtual s E)) (E + 30) fuel (by omega) ((keep .x5 (by decide)).2.trans r.selector)
+      d10 ((keep .x11 (by decide)).2.trans r.size) (fetch_p2 0 (by decide) 1 (by decide) (Or.inr (by decide)) _ dpc)]
   simp only [bind_assoc, pure_bind, charge_charge, Nat.reduceAdd]
   rfl
 
@@ -238,34 +282,32 @@ theorem p3w1_pc (s : MachineState) (p E D : Nat) (r : P3PairReady s p E D) (y1 :
 
 attribute [local irreducible] p3w1 p3w2
 
-theorem execute_p3_pair (s : MachineState) (p E D : Nat) (r : P3PairReady s p E D) (fuel : Nat) :
-    execute packedWideCommitImage (8 + fuel) s true =
+/-- Words 3..7 of a pair (the same in every pair), from the state after its first three words. -/
+theorem execute_p3_rest (s : MachineState) (p E D : Nat) (r : P3PairReady s p E D) (fuel : Nat) :
+    execute packedWideCommitImage (5 + fuel) (p3a s) true =
       (do let t ← p3PairTrace s E D
           let res ← execute packedWideCommitImage fuel t true
-          return res.charge 66 2) := by
+          return res.charge 63 2) := by
   have hp := r.pair
   have bd := r.bound
   have bdD := r.boundD
-  have F (k : Nat) (hk : k < 8) (u : MachineState) (h : u.pc = cpc (p3Index p + k)) :
-      fetch packedWideCommitImage u = some (.base (opAt p3Ops k)) := fetch_p3 p hp k hk u h
+  have F (k : Nat) (hk : k < 8) (late : 3 ≤ k) (u : MachineState) (h : u.pc = cpc (p3Index p + k)) :
+      fetch packedWideCommitImage u = some (.base (opAt p3Ops k)) :=
+    fetch_p3 p hp k hk (Or.inr ⟨by omega, by omega⟩) u h
   have P := p3_facts s p E D r
-  rw [show 8 + fuel = 3 + ((3 + (fuel + 1)) + 1) by omega,
-    run_tag3 s (p3Index p) 312 168 _ r.pc (fun u h => F 0 (by decide) u (by simpa using h))
-      (F 1 (by decide)) (F 2 (by decide))
-      (by rw [(P 0 0).2.2.2.2.2.2.2.2.2.2.1, imm168]; exact word_access (E + 7) 21 (by omega)),
-    show execInstrBr (execInstrBr (seg1 s 312) (.SD .x10 .x10 168)) (.ADDI .x12 .x12 200) = p3a s from rfl,
+  rw [show 5 + fuel = (3 + (fuel + 1)) + 1 by omega,
     execute_permutation_call _ (3 + (fuel + 1)) (p3a s) true (E + 7) D (by omega) (by omega)
       (P 0 0).1 (P 0 0).2.1
       (((P 0 0).2.2.2.2.2.2.2.2.2.1 .x5 (by decide) (by decide)).1.trans r.selector)
       (((P 0 0).2.2.2.2.2.2.2.2.2.1 .x11 (by decide) (by decide)).1.trans r.size)
       (((P 0 0).2.2.2.2.2.2.2.2.2.1 .x13 (by decide) (by decide)).1.trans r.primitive)
-      (F 3 (by decide) _ (P 0 0).2.2.1)]
+      (F 3 (by decide) (by decide) _ (P 0 0).2.2.1)]
   simp only [p3PairTrace, bind_assoc, pure_bind]
   apply bind_congr_of_forall_mem_support
   intro y1 _
   rw [p3w1_eq,
-    run_tag3 (p3w1 s D y1) (p3Index p + 4) 200 16 _ (p3w1_pc s p E D r y1) (F 4 (by decide))
-      (fun u h => F 5 (by decide) u (by rw [h])) (fun u h => F 6 (by decide) u (by rw [h]))
+    run_tag3 (p3w1 s D y1) (p3Index p + 4) 200 16 _ (p3w1_pc s p E D r y1) (F 4 (by decide) (by decide))
+      (fun u h => F 5 (by decide) (by decide) u (by rw [h])) (fun u h => F 6 (by decide) (by decide) u (by rw [h]))
       (by rw [(P y1 0).2.2.2.2.2.2.2.2.2.2.2, imm16]; exact word_access (E + 32) 2 (by omega)),
     show execInstrBr (execInstrBr (seg1 (p3w1 s D y1) 200) (.SD .x10 .x10 16)) (.ADDI .x12 .x12 200) = p3b s D y1
       from rfl,
@@ -274,11 +316,90 @@ theorem execute_p3_pair (s : MachineState) (p E D : Nat) (r : P3PairReady s p E 
       (((P y1 0).2.2.2.2.2.2.2.2.2.1 .x5 (by decide) (by decide)).2.1.trans r.selector)
       (((P y1 0).2.2.2.2.2.2.2.2.2.1 .x11 (by decide) (by decide)).2.1.trans r.size)
       (((P y1 0).2.2.2.2.2.2.2.2.2.1 .x13 (by decide) (by decide)).2.1.trans r.primitive)
-      (F 7 (by decide) _ (P y1 0).2.2.2.2.2.1)]
+      (F 7 (by decide) (by decide) _ (P y1 0).2.2.2.2.2.1)]
   simp only [bind_assoc, pure_bind]
   apply bind_congr_of_forall_mem_support
   intro y2 _
   rw [p3w2_eq]
+  simp only [bind_assoc, pure_bind, charge_charge, Nat.reduceAdd]
+
+theorem execute_p3_pair (s : MachineState) (p E D : Nat) (r : P3PairReady s p E D) (uniform : 0 < p) (fuel : Nat) :
+    execute packedWideCommitImage (8 + fuel) s true =
+      (do let t ← p3PairTrace s E D
+          let res ← execute packedWideCommitImage fuel t true
+          return res.charge 66 2) := by
+  have hp := r.pair
+  have bd := r.bound
+  have P := p3_facts s p E D r
+  rw [show 8 + fuel = 3 + (5 + fuel) by omega,
+    run_tag3 s (p3Index p) 312 168 _ r.pc
+      (fun u h => fetch_p3 p hp 0 (by decide) (Or.inl uniform) u (by simpa using h))
+      (fetch_p3 p hp 1 (by decide) (Or.inl uniform)) (fetch_p3 p hp 2 (by decide) (Or.inl uniform))
+      (by rw [(P 0 0).2.2.2.2.2.2.2.2.2.2.1, imm168]; exact word_access (E + 7) 21 (by omega)),
+    show execInstrBr (execInstrBr (seg1 s 312) (.SD .x10 .x10 168)) (.ADDI .x12 .x12 200) = p3a s from rfl,
+    execute_p3_rest s p E D r fuel]
+  simp only [bind_assoc, pure_bind, charge_charge, Nat.reduceAdd]
+
+/-! ### Pass 3, the first pair: `add a0,a0,s7 ; sd a0,168(a0) ; addi a2,s4,200 ; ...` -/
+
+/-- The first pair's virtual state: the real one with `a0` 32 words before the pair's first message word and `a2`
+25 words before its first reply. -/
+def p3Virtual (s : MachineState) (E D : Nat) : MachineState :=
+  (s.setReg .x10 (wordAddress (E - 32))).setReg .x12 (wordAddress (D - 25))
+
+/-- The first three words reach the uniform pair's state after its first three words. -/
+theorem p3_first_head (s : MachineState) (E D : Nat) (low : 32 ≤ E) (lowD : 25 ≤ D)
+    (sum : s.getReg .x10 + s.getReg .x23 = wordAddress (E + 7))
+    (tgt : s.getReg .x20 + signExtend12 200 = wordAddress D) :
+    execInstrBr (execInstrBr (execInstrBr s (.ADD .x10 .x10 .x23)) (.SD .x10 .x10 168)) (.ADDI .x12 .x20 200) =
+      p3a (p3Virtual s E D) := by
+  have e10 : wordAddress (E - 32) + signExtend12 312 = wordAddress (E + 7) := by
+    rw [imm312, address_up]; congr 1; omega
+  have e12 : wordAddress (D - 25) + signExtend12 200 = wordAddress D := by
+    rw [imm200, address_up]; congr 1; omega
+  cases s
+  simp only [p3a, seg1, p3Virtual, execInstrBr, MachineState.setReg, MachineState.setMem, MachineState.setPC,
+    MachineState.getReg, MachineState.mk.injEq, and_true, true_and] at sum tgt ⊢
+  simp only [beq_iff_eq, reduceCtorEq, ↓reduceIte, sum, tgt, e10, e12, and_true]
+  funext r
+  by_cases a : r = Reg.x12
+  · simp [a]
+  · by_cases b : r = Reg.x10
+    · simp [b]
+    · simp [a, b]
+
+theorem execute_p3_first (s : MachineState) (E D : Nat) (r : P3PairReady (p3Virtual s E D) 0 E D)
+    (sum : s.getReg .x10 + s.getReg .x23 = wordAddress (E + 7))
+    (tgt : s.getReg .x20 + signExtend12 200 = wordAddress D) (fuel : Nat) :
+    execute packedWideCommitImage (8 + fuel) s true =
+      (do let t ← p3PairTrace (p3Virtual s E D) E D
+          let res ← execute packedWideCommitImage fuel t true
+          return res.charge 66 2) := by
+  have low := r.low
+  have bd := r.bound
+  have spc : s.pc = cpc (p3Index 0) := r.pc
+  let a := execInstrBr s (.ADD .x10 .x10 .x23)
+  let b := execInstrBr a (.SD .x10 .x10 168)
+  let c := execInstrBr b (.ADDI .x12 .x20 200)
+  have apc : a.pc = cpc (p3Index 0 + 1) := by rw [show a.pc = s.pc + 4 from rfl, spc, cpc_next]
+  have bpc : b.pc = cpc (p3Index 0 + 2) := by rw [show b.pc = a.pc + 4 from rfl, apc, cpc_next]
+  have a10 : a.getReg .x10 = wordAddress (E + 7) := by
+    rw [show a.getReg .x10 = s.getReg .x10 + s.getReg .x23 from by
+      simp only [a, execInstrBr, Opening.getReg_setReg, MachineState.getReg_setPC, true_and, ne_eq, reduceCtorEq,
+        not_false_eq_true, ↓reduceIte]]
+    exact sum
+  have sdStep : ordinaryStep a (.base (.SD .x10 .x10 168)) = some b := by
+    change (if memoryArgumentsValid a (.SD .x10 .x10 168) = true then some (execInstrBr a (.SD .x10 .x10 168))
+      else none) = _
+    rw [show memoryArgumentsValid a (.SD .x10 .x10 168) = accessValid (a.getReg .x10 + signExtend12 168) 8 from rfl,
+      a10, imm168, word_access (E + 7) 21 (by omega)]
+    rfl
+  rw [show 8 + fuel = 1 + (1 + (1 + (5 + fuel))) by omega,
+    ordinary_c s a _ _ (fetch_p3_first0 s spc) rfl rfl,
+    ordinary_c a b _ _ (fetch_p3 0 (by decide) 1 (by decide) (Or.inr ⟨by decide, by decide⟩) a apc) sdStep rfl,
+    ordinary_c b c _ _ (fetch_p3_first2 b bpc) rfl rfl,
+    show c = p3a (p3Virtual s E D) from p3_first_head s E D low r.lowD sum tgt,
+    execute_p3_rest _ 0 E D r fuel]
   simp only [bind_assoc, pure_bind, charge_charge, Nat.reduceAdd]
 
 end TwoPermutationPrototype.RV64.C3P

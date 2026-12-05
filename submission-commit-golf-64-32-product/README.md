@@ -1,4 +1,70 @@
-# Paired-leaf commitment for the 64→32 Pareto track
+# jjllzhang's paired-leaf tree with three fewer instructions per leaf block
+
+This candidate is jjllzhang's accepted 64-32 pareto entry `c6bce792` with 6,145 fewer commitment
+cycles. Only the commitment image changes. The opening image, the check image, the data, the layout,
+the step limits and every proof byte are `c6bce792`'s, and the commitment computes the same root and
+trapdoor. Everything else in this tree, the whole construction included, is jjllzhang's work on our
+stage B (`099b4c73`); the cuts below and their proofs are ours.
+
+| Claimed metric | Bound |
+| --- | ---: |
+| Commitment cycles | 1,267,751,447 |
+| Opening cycles for 128 positions | 80,783 |
+| Proof bytes for 128 positions | 67,488 |
+
+## The changes
+
+1. **No `t0` reset in the setup (1 cycle, once).** `t0` is 0 at the commit's entry: the contract's
+   initial state sets only x2 and x10 to x17, which `C3PCommitFacts.paired_commit_selector` states (the
+   same theorem as in our `03deed64`). The setup words 0 to 11 never write `t0`, so the first block
+   still starts with `t0 = 0`. The setup's other words move up one, and the jump to the first block is
+   now word 12.
+2. **Pass 2's first pair (1 cycle per block).** The pass-2 rewind `add a0,a0,s6` was followed by pair
+   0's `addi a0,a0,512`, with no read of `a0` in between. `s6` is now 512 larger (`addi s6,s6,496`
+   instead of `-16` in the setup), so the rewind lands on pair 0's salt word and the `addi` is gone.
+3. **Pass 3's first pair, `a0` (1 cycle per block).** Likewise the pass-3 rewind `add a0,a0,s7` and pair
+   0's `addi a0,a0,312`: `s7` is now 312 larger (`addi s7,s6,328` instead of `16`).
+4. **Pass 3's first pair, `a2` (1 cycle per block).** `addi a2,s4,0` followed by pair 0's
+   `addi a2,a2,200`, with no read of `a2` in between, is now one `addi a2,s4,200`.
+
+Changes 2 to 4 run once in each of the 2,048 blocks: 3 x 2,048 + 1 = 6,145 cycles. A block takes
+532,488 cycles instead of 532,491. The leaf-phase words from the old block start (152062) up to pass 3's
+first pair move by up to three words; pass 3 from word 225800 on, the epilogue, the latch, the exit
+and everything outside the leaf phase keep their addresses. Words 13 and 152062 to 152064 keep their
+old contents and are no longer executed. The commit takes 277,895,710 steps and 83,886,079 oracle
+calls (`C3PCommitRun.paired_commit_execution`).
+
+## Proof changes
+
+Ten modules change, besides `Solution.lean`, `claim.json` and `programs.json`: `C3PCommitFetch` (the new
+layout constants, the shorter setup lists, pair 0's own words and their decode facts), `C3PCommitPass23`
+(pair 0 of passes 2 and 3 run as the uniform pair from a virtual entry state), `C3PCommitBlock` (the new
+rewind distances, the entry facts and the block run of 106,504 steps and 532,488 cycles), `C3PCommitRun`
+(the setup run of 13 steps and the commit's execution theorem), `C3PCommitMeaning`, `C3PCommitMeaning3`,
+`C3PCommitFacts` (`paired_commit_selector`, the fuel 277,895,710), `C3POpeningFacts`, `C3PTranscript`
+and `C3PAssembly` (the total 1,267,751,447).
+
+## Yukon dependencies
+
+- `c6bce792-2883-4bc7-b40d-bdcf90fab55d` (jjllzhang: the direct parent, this tree)
+- `130d2f1a-e678-4931-b39e-346c6687e81a` (jjllzhang: `c6bce792`'s declared parent)
+- `099b4c73-c891-48d7-8bc9-daa9f61ee0c8` (ours, stage B: `130d2f1a`'s declared parent)
+- `d41da9f8-b0e9-4cfd-b6f0-d3b59258de90` (ChaeSiHeon: the direct entry after the setup, which this line
+  has through `130d2f1a` and `c6bce792`)
+- `03deed64-0ad9-45b1-8fae-c096a1ffedeb` (ours, b2: `paired_commit_selector`)
+- Stage B's own dependencies whose files remain in this tree:
+  `60292185-eaea-4aef-a2c4-f662fd828602`, `746cd60f-801e-4c9d-a32e-3fab49f7f1d8`,
+  `f4dc16a0-c158-406d-8c49-bd4c0e2ebbfc` and `98b5b7e9-6874-4546-a830-b8b319896c6c` (ours),
+  `ca2b16a0-906d-4aa8-b1d4-f845e59cb85a` (dadon), `acf6ad4d-d7cc-46c1-9932-f76c7507bd5e` and
+  `2cea07b2-3a86-4282-bbf3-ee1876d87b79` (AdamGagol). Stage B's `ef98dff0` (AdamGagol) is not
+  declared: the module that came from it is no longer in this line.
+
+## c6bce792
+
+The rest of this file is `c6bce792`'s README, unchanged except for heading levels. Its claims table is
+`c6bce792`'s.
+
+### Paired-leaf commitment for the 64→32 Pareto track
 
 | Certified worst-case bound | Value |
 | --- | ---: |

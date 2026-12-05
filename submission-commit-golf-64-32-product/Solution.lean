@@ -10,7 +10,7 @@ def submission : CommitGolf.Submission := PackedCertificate.pairedSubmission
 
 theorem submission_matches_artifact : submission = CommitGolf.Artifact.submission := rfl
 
-theorem certificate : CommitGolf.Certificate submission 67488 1267757592 80783 :=
+theorem certificate : CommitGolf.Certificate submission 67488 1267751447 80783 :=
   PackedCertificate.paired_certificate
 
 end CommitGolf.Challenge

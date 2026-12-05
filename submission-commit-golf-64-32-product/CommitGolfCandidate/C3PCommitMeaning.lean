@@ -296,8 +296,8 @@ theorem pass2_fixed (oracle : Oracle) {α : Type} (E : Nat) :
 /-- One block under a fixed oracle, given its 1,024 draws. -/
 def blockDet (oracle : Oracle) (g : Nat) (s : MachineState) (ws : List (BitVec 256)) : MachineState :=
   runOpsC (pass3Det (fun x => oracle.permutation x) (E0 g) (D0 g) 4096 0
-    (runOpsC (pass2Det (E0 g) ws 0
-      (runOpsC (pass1Det oracle.compression (E0 g) 4096 0 (runOpsC s prologueOps)) p2SetupOps)) p3SetupOps))
+    (p3Entry g (pass2Det (E0 g) ws 0
+      (p2Entry g (pass1Det oracle.compression (E0 g) 4096 0 (runOpsC s prologueOps))))))
     epilogueOps
 
 theorem block_fixed (oracle : Oracle) {α : Type} (g : Nat) (s : MachineState) (k : MachineState → OracleComp World α) :
@@ -361,7 +361,7 @@ theorem commit_fixed (oracle : Oracle) (initial : MachineState) :
     fixedOracleRun oracle (commitTraceP initial) =
       ((List.range 2048).mapM (fun _ => (List.range 4096).mapM (fun _ => ($ᵗ BitVec 256 : ProbComp (BitVec 256)))) >>=
         fun wss => pure (⟨.success, rootPrefix (checkEvaluation oracle
-          (hybridParentPhase (exitState (leafDet oracle wss 0 (firstState initial))))).1 10, 1267757592, 83886079⟩ :
+          (hybridParentPhase (exitState (leafDet oracle wss 0 (firstState initial))))).1 10, 1267751447, 83886079⟩ :
             Execution)) := by
   unfold commitTraceP
   rw [leaf_fixed]

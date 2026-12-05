@@ -2,13 +2,16 @@ import CommitGolfCandidate.TwoPermutationPackedLeafFetch
 
 /-! # The paired commit loop in the delivered image
 
-Words 0..12 set up the commitment, heap, stride and leaf reply pointers. Word 13 jumps
-directly to word 152,062. A block (8,192 leaves, 4,096 pairs) is
-the prologue (152062..152063), pass 1 (16 words per pair at 152064), the pass-2 setup (217600..217602),
-pass 2 (2 words per pair at 217603), the pass-3 setup (225795..225799), pass 3 (8 words per pair at
+Words 0..11 set up the commitment, heap, stride and leaf reply pointers (`t0` is already 0 at entry, so no
+setup word writes it). Word 12 jumps directly to word 152,065. A block (8,192 leaves, 4,096 pairs) is
+the prologue (152065..152066), pass 1 (16 words per pair at 152067), the pass-2 setup (217603..217604),
+pass 2 (2 words per pair at 217605), the pass-3 setup (225797..225799), pass 3 (8 words per pair at
 225800) and the epilogue (258568), followed by the latch `beq s4,s5,<258571>` (258569) and
-`jal zero,<152062>` (258570). The exit (258571..258576) sets up parent loop 1 and jumps to 53369.
-Every decoded instruction below is checked against the artifact by the kernel. -/
+`jal zero,<152065>` (258570). The exit (258571..258576) sets up parent loop 1 and jumps to 53369.
+The first pair of pass 2 is `add a0,a0,s6 ; ecall`: the rewind `s6` includes the pair's 512-byte advance. The
+first pair of pass 3 starts `add a0,a0,s7 ; sd a0,168(a0) ; addi a2,s4,200`: the rewind `s7` includes the pair's
+312-byte advance and the reply pointer comes straight from `s4`. Every other pair is uniform (`p2OpAt`,
+`p3OpAt`). Every decoded instruction below is checked against the artifact by the kernel. -/
 namespace TwoPermutationPrototype.RV64.C3P
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 
@@ -19,19 +22,19 @@ attribute [local irreducible] ArtifactEncoding.decode
 
 def cpc (index : Nat) : Word := BitVec.ofNat 64 (4096 + 4 * index)
 
-def blockStart : Nat := 152062
-def p1Index (p : Nat) : Nat := 152064 + 16 * p
-def p2Setup : Nat := 217600
-def p2Index (p : Nat) : Nat := 217603 + 2 * p
-def p3Setup : Nat := 225795
+def blockStart : Nat := 152065
+def p1Index (p : Nat) : Nat := 152067 + 16 * p
+def p2Setup : Nat := 217603
+def p2Index (p : Nat) : Nat := 217605 + 2 * p
+def p3Setup : Nat := 225797
 def p3Index (p : Nat) : Nat := 225800 + 8 * p
 def epilogue : Nat := 258568
 
 def setupOps : List Instr :=
   [.ADDI .x8 .x11 0, .ADDI .x9 .x12 0, .LUI .x19 0x20000, .ADD .x20 .x9 .x19, .ADDI .x20 .x20 4064,
    .ADDI .x6 .x0 200, .SLLI .x6 .x6 24, .ADD .x21 .x20 .x6,
-   .ADDI .x10 .x10 3840, .ADDI .x5 .x0 0,
-   .LUI .x22 0xffe00, .ADDI .x23 .x22 16, .ADDI .x22 .x22 4080]
+   .ADDI .x10 .x10 3840,
+   .LUI .x22 0xffe00, .ADDI .x23 .x22 328, .ADDI .x22 .x22 496]
 
 def prologueOps : List Instr :=
   [.ADDI .x11 .x0 64, .ADDI .x13 .x0 0]
@@ -41,12 +44,12 @@ def p1Ops : List Instr :=
    .ADDI .x10 .x10 192, .ECALL, .ADDI .x10 .x10 64, .ADDI .x12 .x10 0, .ECALL,
    .ADDI .x10 .x10 192, .ADDI .x12 .x10 3936, .ECALL, .ADDI .x10 .x10 3904, .ECALL]
 
-def p2SetupOps : List Instr := [.ADDI .x5 .x0 2, .ADDI .x11 .x0 32, .ADD .x10 .x10 .x22]
+def p2SetupOps : List Instr := [.ADDI .x5 .x0 2, .ADDI .x11 .x0 32]
 
 def p2Ops : List Instr := [.ADDI .x10 .x10 512, .ECALL]
 
 def p3SetupOps : List Instr :=
-  [.ADDI .x5 .x0 0, .ADDI .x11 .x0 200, .ADDI .x13 .x0 1, .ADD .x10 .x10 .x23, .ADDI .x12 .x20 0]
+  [.ADDI .x5 .x0 0, .ADDI .x11 .x0 200, .ADDI .x13 .x0 1]
 
 def p3Ops : List Instr :=
   [.ADDI .x10 .x10 312, .SD .x10 .x10 168, .ADDI .x12 .x12 200, .ECALL,
@@ -58,6 +61,15 @@ def exitOps : List Instr :=
   [.ADDI .x10 .x21 4064, .ADD .x12 .x9 .x19, .ADDI .x12 .x12 4064, .ADDI .x11 .x0 64, .ADDI .x13 .x0 0]
 
 def opAt (ops : List Instr) (offset : Nat) : Instr := (ops[offset]?).getD .EBREAK
+
+/-- Pass 2's words: pair 0 starts with the rewind `add a0,a0,s6` instead of `addi a0,a0,512`. -/
+def p2OpAt (p offset : Nat) : Instr := if p = 0 ∧ offset = 0 then .ADD .x10 .x10 .x22 else opAt p2Ops offset
+
+/-- Pass 3's words: pair 0 starts with the rewind `add a0,a0,s7` instead of `addi a0,a0,312`, and its first reply
+pointer is `addi a2,s4,200` instead of `addi a2,a2,200`. -/
+def p3OpAt (p offset : Nat) : Instr :=
+  if p = 0 ∧ offset = 0 then .ADD .x10 .x10 .x23
+  else if p = 0 ∧ offset = 2 then .ADDI .x12 .x20 200 else opAt p3Ops offset
 
 theorem fetch_word (state : MachineState) (index : Nat) (inCode : index < 262071)
     (pc : state.pc = cpc index) (instruction : Instr)
@@ -73,12 +85,12 @@ private def P1TileDecodes (tile : Nat) : Prop :=
 private def P2TileDecodes (tile : Nat) : Prop :=
   ∀ slot : Fin 256, ∀ offset : Fin 2,
     Manifest.decodeBase (packed_wideCodeWord (p2Index (256 * tile + slot.val) + offset.val)) =
-      some (opAt p2Ops offset.val)
+      some (p2OpAt (256 * tile + slot.val) offset.val)
 
 private def P3TileDecodes (tile : Nat) : Prop :=
   ∀ slot : Fin 64, ∀ offset : Fin 8,
     Manifest.decodeBase (packed_wideCodeWord (p3Index (64 * tile + slot.val) + offset.val)) =
-      some (opAt p3Ops offset.val)
+      some (p3OpAt (64 * tile + slot.val) offset.val)
 
 private theorem p1_tile0 : P1TileDecodes 0 := by unfold P1TileDecodes; decide +kernel
 private theorem p1_tile1 : P1TileDecodes 1 := by unfold P1TileDecodes; decide +kernel
@@ -311,31 +323,62 @@ theorem fetch_p1 (p : Nat) (bound : p < 4096) (offset : Nat) (inside : offset < 
   simp only [Fin.val_mk, pos] at tile
   exact fetch_word state _ (by unfold p1Index; omega) pc _ tile
 
-theorem fetch_p2 (p : Nat) (bound : p < 4096) (offset : Nat) (inside : offset < 2) (state : MachineState)
+theorem fetch_p2_at (p : Nat) (bound : p < 4096) (offset : Nat) (inside : offset < 2) (state : MachineState)
     (pc : state.pc = cpc (p2Index p + offset)) :
-    fetch packedWideCommitImage state = some (.base (opAt p2Ops offset)) := by
+    fetch packedWideCommitImage state = some (.base (p2OpAt p offset)) := by
   have tile := p2_tiles (p / 256) (by omega) ⟨p % 256, by omega⟩ ⟨offset, inside⟩
   have pos : 256 * (p / 256) + p % 256 = p := by omega
   simp only [Fin.val_mk, pos] at tile
   exact fetch_word state _ (by unfold p2Index; omega) pc _ tile
 
-theorem fetch_p3 (p : Nat) (bound : p < 4096) (offset : Nat) (inside : offset < 8) (state : MachineState)
+/-- A uniform word of pass 2 (every word except the first of pair 0). -/
+theorem fetch_p2 (p : Nat) (bound : p < 4096) (offset : Nat) (inside : offset < 2) (uniform : 0 < p ∨ 0 < offset)
+    (state : MachineState) (pc : state.pc = cpc (p2Index p + offset)) :
+    fetch packedWideCommitImage state = some (.base (opAt p2Ops offset)) := by
+  have op : p2OpAt p offset = opAt p2Ops offset := by unfold p2OpAt; rw [if_neg (by omega)]
+  rw [← op]
+  exact fetch_p2_at p bound offset inside state pc
+
+/-- The first word of pass 2's pair 0: the rewind `add a0,a0,s6`. -/
+theorem fetch_p2_first (state : MachineState) (pc : state.pc = cpc (p2Index 0)) :
+    fetch packedWideCommitImage state = some (.base (.ADD .x10 .x10 .x22)) :=
+  fetch_p2_at 0 (by decide) 0 (by decide) state (by simpa using pc)
+
+theorem fetch_p3_at (p : Nat) (bound : p < 4096) (offset : Nat) (inside : offset < 8) (state : MachineState)
     (pc : state.pc = cpc (p3Index p + offset)) :
-    fetch packedWideCommitImage state = some (.base (opAt p3Ops offset)) := by
+    fetch packedWideCommitImage state = some (.base (p3OpAt p offset)) := by
   have tile := p3_tiles (p / 64) (by omega) ⟨p % 64, by omega⟩ ⟨offset, inside⟩
   have pos : 64 * (p / 64) + p % 64 = p := by omega
   simp only [Fin.val_mk, pos] at tile
   exact fetch_word state _ (by unfold p3Index; omega) pc _ tile
 
-private theorem setup_decoded : ∀ i : Fin 13,
+/-- A uniform word of pass 3 (every word except words 0 and 2 of pair 0). -/
+theorem fetch_p3 (p : Nat) (bound : p < 4096) (offset : Nat) (inside : offset < 8)
+    (uniform : 0 < p ∨ (offset ≠ 0 ∧ offset ≠ 2)) (state : MachineState) (pc : state.pc = cpc (p3Index p + offset)) :
+    fetch packedWideCommitImage state = some (.base (opAt p3Ops offset)) := by
+  have op : p3OpAt p offset = opAt p3Ops offset := by unfold p3OpAt; rw [if_neg (by omega), if_neg (by omega)]
+  rw [← op]
+  exact fetch_p3_at p bound offset inside state pc
+
+/-- Word 0 of pass 3's pair 0: the rewind `add a0,a0,s7`. -/
+theorem fetch_p3_first0 (state : MachineState) (pc : state.pc = cpc (p3Index 0)) :
+    fetch packedWideCommitImage state = some (.base (.ADD .x10 .x10 .x23)) :=
+  fetch_p3_at 0 (by decide) 0 (by decide) state (by simpa using pc)
+
+/-- Word 2 of pass 3's pair 0: the first reply pointer `addi a2,s4,200`. -/
+theorem fetch_p3_first2 (state : MachineState) (pc : state.pc = cpc (p3Index 0 + 2)) :
+    fetch packedWideCommitImage state = some (.base (.ADDI .x12 .x20 200)) :=
+  fetch_p3_at 0 (by decide) 2 (by decide) state pc
+
+private theorem setup_decoded : ∀ i : Fin 12,
     Manifest.decodeBase (packed_wideCodeWord i.val) = some (opAt setupOps i.val) := by decide +kernel
 private theorem prologue_decoded : ∀ i : Fin 2,
     Manifest.decodeBase (packed_wideCodeWord (blockStart + i.val)) = some (opAt prologueOps i.val) := by
   decide +kernel
-private theorem p2_setup_decoded : ∀ i : Fin 3,
+private theorem p2_setup_decoded : ∀ i : Fin 2,
     Manifest.decodeBase (packed_wideCodeWord (p2Setup + i.val)) = some (opAt p2SetupOps i.val) := by
   decide +kernel
-private theorem p3_setup_decoded : ∀ i : Fin 5,
+private theorem p3_setup_decoded : ∀ i : Fin 3,
     Manifest.decodeBase (packed_wideCodeWord (p3Setup + i.val)) = some (opAt p3SetupOps i.val) := by
   decide +kernel
 private theorem epilogue_decoded : ∀ i : Fin 1,
@@ -345,7 +388,7 @@ private theorem exit_decoded : ∀ i : Fin 5,
     Manifest.decodeBase (packed_wideCodeWord (258571 + i.val)) = some (opAt exitOps i.val) := by
   decide +kernel
 
-theorem fetch_setup (i : Nat) (inside : i < 13) (state : MachineState) (pc : state.pc = cpc i) :
+theorem fetch_setup (i : Nat) (inside : i < 12) (state : MachineState) (pc : state.pc = cpc i) :
     fetch packedWideCommitImage state = some (.base (opAt setupOps i)) :=
   fetch_word state _ (by omega) pc _ (setup_decoded ⟨i, inside⟩)
 
@@ -353,11 +396,11 @@ theorem fetch_prologue (i : Nat) (inside : i < 2) (state : MachineState) (pc : s
     fetch packedWideCommitImage state = some (.base (opAt prologueOps i)) :=
   fetch_word state _ (by unfold blockStart; omega) pc _ (prologue_decoded ⟨i, inside⟩)
 
-theorem fetch_p2_setup (i : Nat) (inside : i < 3) (state : MachineState) (pc : state.pc = cpc (p2Setup + i)) :
+theorem fetch_p2_setup (i : Nat) (inside : i < 2) (state : MachineState) (pc : state.pc = cpc (p2Setup + i)) :
     fetch packedWideCommitImage state = some (.base (opAt p2SetupOps i)) :=
   fetch_word state _ (by unfold p2Setup; omega) pc _ (p2_setup_decoded ⟨i, inside⟩)
 
-theorem fetch_p3_setup (i : Nat) (inside : i < 5) (state : MachineState) (pc : state.pc = cpc (p3Setup + i)) :
+theorem fetch_p3_setup (i : Nat) (inside : i < 3) (state : MachineState) (pc : state.pc = cpc (p3Setup + i)) :
     fetch packedWideCommitImage state = some (.base (opAt p3SetupOps i)) :=
   fetch_word state _ (by unfold p3Setup; omega) pc _ (p3_setup_decoded ⟨i, inside⟩)
 
@@ -369,16 +412,16 @@ theorem fetch_exit (i : Nat) (inside : i < 5) (state : MachineState) (pc : state
     fetch packedWideCommitImage state = some (.base (opAt exitOps i)) :=
   fetch_word state _ (by omega) pc _ (exit_decoded ⟨i, inside⟩)
 
-theorem fetch_first_jump (state : MachineState) (pc : state.pc = cpc 13) :
-    fetch packedWideCommitImage state = some (.base (.JAL .x0 608196)) :=
-  fetch_word state 13 (by decide) pc _ (by decide +kernel)
+theorem fetch_first_jump (state : MachineState) (pc : state.pc = cpc 12) :
+    fetch packedWideCommitImage state = some (.base (.JAL .x0 608212)) :=
+  fetch_word state 12 (by decide) pc _ (by decide +kernel)
 
 theorem fetch_latch (state : MachineState) (pc : state.pc = cpc 258569) :
     fetch packedWideCommitImage state = some (.base (.BEQ .x20 .x21 8)) :=
   fetch_word state 258569 (by decide) pc _ (by decide +kernel)
 
 theorem fetch_loop_jump (state : MachineState) (pc : state.pc = cpc 258570) :
-    fetch packedWideCommitImage state = some (.base (.JAL .x0 1671120)) :=
+    fetch packedWideCommitImage state = some (.base (.JAL .x0 1671132)) :=
   fetch_word state 258570 (by decide) pc _ (by decide +kernel)
 
 theorem fetch_exit_jump (state : MachineState) (pc : state.pc = cpc 258576) :

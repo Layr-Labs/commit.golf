@@ -66,36 +66,16 @@ theorem block_det (oracle : Oracle) (g : Nat) (s : MachineState) (r : BlockRegsP
   have m0 : memoryView (runOpsC s prologueOps) = memoryView s := memoryView_congr (prologue_mem s)
   obtain ⟨inv1, keep1, in1, out1⟩ := pass1_memory oracle.compression (E0 g) _ inv0
   let t1 := pass1Det oracle.compression (E0 g) 4096 0 (runOpsC s prologueOps)
-  obtain ⟨q5, q11, q10, qpc, qk⟩ := p2_setup_facts t1
-  have stride1 : t1.getReg .x22 = -wordAddress 262146 :=
-    (keep1 .x22 (by decide) (by decide)).trans ((keep0 .x22 (by decide) (by decide) (by decide)
-      (by decide) (by decide)).trans r.rewind1)
-  have inv2 : Loop2 (runOpsC t1 p2SetupOps) (E0 g) 0 := by
-    refine ⟨?_, ?_, by omega, by omega, q5, q11⟩
-    · rw [qpc, inv1.pc, cpc_next, cpc_next, cpc_next]; rfl
-    · rw [q10, stride1, inv1.source,
-        show E0 g + 64 * (0 + 4096) - 32 = (E0 g - 34) + 262146 by omega, rewind_words] <;> congr 1 <;> omega
-  have m2 : memoryView (runOpsC t1 p2SetupOps) = memoryView t1 := memoryView_congr (p2_setup_mem t1)
+  obtain ⟨_, _, _, _, qm, qk⟩ := p2_entry_facts g t1
+  have inv2 : Loop2 (p2Entry g t1) (E0 g) 0 := p2_entry_loop g t1 r.block inv1.pc
+  have m2 : memoryView (p2Entry g t1) = memoryView t1 := memoryView_congr (qm.trans (p2_setup_mem t1))
   obtain ⟨inv2', keep2, in2, out2⟩ := pass2_memory (E0 g) ws len _ inv2
-  let t2 := pass2Det (E0 g) ws 0 (runOpsC t1 p2SetupOps)
-  obtain ⟨u5, u11, u13, u10, u12, upc, uk⟩ := p3_setup_facts t2
-  have stride2 : t2.getReg .x23 = -wordAddress 262142 :=
-    (keep2 .x23 (by decide)).trans ((qk .x23 (by decide) (by decide) (by decide)).trans
-      ((keep1 .x23 (by decide) (by decide)).trans ((keep0 .x23 (by decide) (by decide) (by decide)
-        (by decide) (by decide)).trans r.rewind2)))
-  have t2x20 : t2.getReg .x20 = wordAddress (D0 g - 25) :=
-    (keep2 .x20 (by decide)).trans ((qk .x20 (by decide) (by decide) (by decide)).trans
-      ((keep1 .x20 (by decide) (by decide)).trans ((keep0 .x20 (by decide) (by decide) (by decide) (by decide)
-        (by decide)).trans r.reply)))
-  have inv3 : Loop3 (runOpsC t2 p3SetupOps) (E0 g) (D0 g) 0 := by
-    refine ⟨?_, ?_, ?_, by omega, by omega, by omega, by omega, u5, u11, u13⟩
-    · rw [upc, inv2'.pc, cpc_next, cpc_next, cpc_next, cpc_next, cpc_next]; rfl
-    · rw [u10, stride2, inv2'.source,
-        show E0 g + 64 * (0 + 4096) - 34 = (E0 g - 32) + 262142 by omega, rewind_words] <;> congr 1 <;> omega
-    · rw [u12, t2x20, show signExtend12 (0 : BitVec 12) = 0#64 by decide, BitVec.add_zero]; congr 1 <;> omega
-  have m3 : memoryView (runOpsC t2 p3SetupOps) = memoryView t2 := memoryView_congr (p3_setup_mem t2)
+  let t2 := pass2Det (E0 g) ws 0 (p2Entry g t1)
+  obtain ⟨_, _, _, _, _, _, um, uk⟩ := p3_entry_facts g t2
+  have inv3 : Loop3 (p3Entry g t2) (E0 g) (D0 g) 0 := p3_entry_loop g t2 r.block inv2'.pc
+  have m3 : memoryView (p3Entry g t2) = memoryView t2 := memoryView_congr (um.trans (p3_setup_mem t2))
   obtain ⟨inv3', keep3, in3, out3⟩ := pass3_memory (fun x => oracle.permutation x) (E0 g) (D0 g) _ inv3 sep
-  let t3 := pass3Det (fun x => oracle.permutation x) (E0 g) (D0 g) 4096 0 (runOpsC t2 p3SetupOps)
+  let t3 := pass3Det (fun x => oracle.permutation x) (E0 g) (D0 g) 4096 0 (p3Entry g t2)
   obtain ⟨e20, e10, epc, ek⟩ := epilogue_facts t3
   have mT : memoryView T = memoryView t3 := memoryView_congr (epilogue_mem t3)
   have eT : T = runOpsC t3 epilogueOps := rfl
