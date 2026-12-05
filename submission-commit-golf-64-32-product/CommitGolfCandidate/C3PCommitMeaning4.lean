@@ -185,31 +185,31 @@ theorem flatten_get {α : Type} (n : Nat) : ∀ (wss : List (List α)) (g p : Na
         ih g p (fun w hw => lens w (List.mem_cons_of_mem _ hw)) hp]
       rfl
 
-theorem paired_salt_at (wss : List (List (BitVec 256))) (len : wss.length = 8192) (lens : ∀ ws ∈ wss, ws.length = 1024)
+theorem paired_salt_at (wss : List (List (BitVec 256))) (len : wss.length = 2048) (lens : ∀ ws ∈ wss, ws.length = 4096)
     (j : Nat) (hj : j < 2 ^ 24) :
     pairedSaltTape wss.flatten ⟨j, hj⟩ =
-      pairSalt ((wss[j / 2 / 1024]'(by omega))[j / 2 % 1024]?.getD 0) (j.testBit 0) := by
-  have e := flatten_get 1024 wss (j / 2 / 1024) (j / 2 % 1024) lens (by omega)
-  rw [show 1024 * (j / 2 / 1024) + j / 2 % 1024 = j / 2 by omega,
-    List.getElem?_eq_getElem (show j / 2 / 1024 < wss.length by omega), Option.getD_some] at e
+      pairSalt ((wss[j / 2 / 4096]'(by omega))[j / 2 % 4096]?.getD 0) (j.testBit 0) := by
+  have e := flatten_get 4096 wss (j / 2 / 4096) (j / 2 % 4096) lens (by omega)
+  rw [show 4096 * (j / 2 / 4096) + j / 2 % 4096 = j / 2 by omega,
+    List.getElem?_eq_getElem (show j / 2 / 4096 < wss.length by omega), Option.getD_some] at e
   unfold pairedSaltTape
   simp only
   rw [e]
 
 /-- **Every leaf's reply** after the leaf phase, under a fixed oracle and given draws. -/
 theorem leaf_reply (oracle : Oracle) (x8 x9 x19 : Word) (wss : List (List (BitVec 256))) (S : MachineState)
-    (len : wss.length = 8192) (lens : ∀ ws ∈ wss, ws.length = 1024) (inv : LoopRegs S 0 x8 x9 x19)
+    (len : wss.length = 2048) (lens : ∀ ws ∈ wss, ws.length = 4096) (inv : LoopRegs S 0 x8 x9 x19)
     (j : Nat) (hj : j < 2 ^ 24) :
     (window (memoryView (leafDet oracle wss 0 S)) (replyW + 25 * j) : Words 25) =
       replyWords (oracle.permutation (c3pPermInput oracle.compression ⟨j, hj⟩
         (saltWords (pairedSaltTape wss.flatten ⟨j, hj⟩)) (window (memoryView S) (512 + 32 * j)))) := by
   obtain ⟨_, inside, _⟩ := leaf_det oracle x8 x9 x19 wss S len lens inv
-  have hg : j / 2 / 1024 < 8192 := by omega
-  have hp : j / 2 % 1024 < 1024 := by omega
-  let g := j / 2 / 1024
-  let p := j / 2 % 1024
+  have hg : j / 2 / 4096 < 2048 := by omega
+  have hp : j / 2 % 4096 < 4096 := by omega
+  let g := j / 2 / 4096
+  let p := j / 2 % 4096
   let a := (wss[g]'(by omega))[p]?.getD 0
-  have hkg : 1024 * g + p = j / 2 := by omega
+  have hkg : 4096 * g + p = j / 2 := by omega
   have hEk : E0 g + 64 * p = 512 + 64 * (j / 2) := by unfold E0; omega
   have hDk : D0 g + 50 * p = replyW + 50 * (j / 2) := by unfold D0; omega
   have sep : E0 g + 64 * p + 64 ≤ D0 g + 50 * p := by rw [hEk, hDk]; unfold replyW; omega

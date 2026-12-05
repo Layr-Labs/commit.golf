@@ -96,9 +96,9 @@ namespace TwoPermutationPrototype.PackedHonest
 open CommitGolf CommitGolfCandidate R1b Sampling
 
 theorem tagHonest (o : Oracle) (m : Message) (ps : Positions) (s : CompleteSaltTape) (batch : ps.card=BATCH)
-    (len : (PackedCertificate.wireCheckInput o m ps s).proof.length=67489) :
+    (len : (PackedCertificate.wireCheckInput o m ps s).proof.length=67487) :
     let wire:=(PackedCertificate.wireCheckInput o m ps s).proof
-    117≤(Carry.read wire 67488).toNat ∧ (Carry.read wire 67488).toNat≤128 := by
+    117≤(Carry.read wire 67486).toNat ∧ (Carry.read wire 67486).toNat≤127 := by
   let xs:=(PackedCertificate.honestCheckInput o m ps s).proof
   let f:=(Opening.openingNodes ps).length
   have size : xs.length=64000+30*f := by
@@ -111,7 +111,14 @@ theorem tagHonest (o : Oracle) (m : Message) (ps : Positions) (s : CompleteSaltT
   · omega
   · rename_i long
     rw [if_neg long]
-    have tag : (xs.length-64000)/30=f := by omega
-    simp [Carry.read,List.getElem?_append,Carry.packed_length,tag,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (show f<256 by omega)] <;> omega
+    split at len
+    · rw [Carry.packed_length] at len;omega
+    · rename_i incomplete
+      rw [if_neg incomplete]
+      have tag : (xs.length-64000)/30=f := by omega
+      simp only [Carry.read,List.getElem?_append,Carry.partialPacked_length,lt_self_iff_false,
+        if_false,Nat.sub_self,List.getElem?_cons_zero,Option.getD_some,tag,BitVec.toNat_ofNat,
+        Nat.mod_eq_of_lt (show f<256 by omega)]
+      omega
 
 end TwoPermutationPrototype.PackedHonest

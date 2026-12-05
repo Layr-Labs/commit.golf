@@ -158,7 +158,7 @@ theorem p1_mem_local (C : Compression) (M M' : Memory) (E : Nat) (h : AgreeOn (m
   rw [hr, hz, hqo, hzo]
   exact write_window_pt _ _ (write_window_pt _ _ (write_window_pt _ _ (write_window_pt _ _ (h u hu))))
 
-theorem loop1_next (s : MachineState) (E p : Nat) (inv : Loop1 s E p) (hp : p < 1024)
+theorem loop1_next (s : MachineState) (E p : Nat) (inv : Loop1 s E p) (hp : p < 4096)
     (a1 a2 a3 a4 a5 a6 : BitVec COMPRESSION_OUTPUT_LENGTH) :
     Loop1 (p1w6 s (E + 64 * p) a1 a2 a3 a4 a5 a6) E (p + 1) ∧
       (∀ g, g ≠ .x10 → g ≠ .x12 → (p1w6 s (E + 64 * p) a1 a2 a3 a4 a5 a6).getReg g = s.getReg g) := by
@@ -175,15 +175,15 @@ theorem loop1_next (s : MachineState) (E p : Nat) (inv : Loop1 s E p) (hp : p < 
 
 /-- Pass 1 of a block: every pair's words are `p1Mem` of its original words; the rest is unchanged. -/
 theorem pass1_memory (C : Compression) (E : Nat) (S : MachineState) (inv : Loop1 S E 0) :
-    let T := pass1Det C E 1024 0 S
-    Loop1 T E 1024 ∧ (∀ g, g ≠ .x10 → g ≠ .x12 → T.getReg g = S.getReg g) ∧
-      (∀ p < 1024, ∀ w, msgR (E + 64 * p) w → memoryView T w = p1Mem C (memoryView S) (E + 64 * p) w) ∧
-      (∀ w < 2 ^ 33, (∀ p < 1024, ¬ msgR (E + 64 * p) w) → memoryView T w = memoryView S w) := by
+    let T := pass1Det C E 4096 0 S
+    Loop1 T E 4096 ∧ (∀ g, g ≠ .x10 → g ≠ .x12 → T.getReg g = S.getReg g) ∧
+      (∀ p < 4096, ∀ w, msgR (E + 64 * p) w → memoryView T w = p1Mem C (memoryView S) (E + 64 * p) w) ∧
+      (∀ w < 2 ^ 33, (∀ p < 4096, ¬ msgR (E + 64 * p) w) → memoryView T w = memoryView S w) := by
   intro T
   have b := inv.bound
   have L := fold_memory (fun p s (_ : Unit) => p1Det C s (E + 64 * p)) (fun p _ M => p1Mem C M (E + 64 * p))
     (fun p u => msgR (E + 64 * p) u)
-    (fun p t => Loop1 t E p ∧ ∀ g, g ≠ .x10 → g ≠ .x12 → t.getReg g = S.getReg g) 1024 (fun _ => True)
+    (fun p t => Loop1 t E p ∧ ∀ g, g ≠ .x10 → g ≠ .x12 → t.getReg g = S.getReg g) 4096 (fun _ => True)
     (fun p _ t hp _ i => by
       obtain ⟨n1, n2⟩ : Loop1 (p1Det C t (E + 64 * p)) E (p + 1) ∧
           (∀ g : Reg, g ≠ Reg.x10 → g ≠ Reg.x12 → (p1Det C t (E + 64 * p)).getReg g = t.getReg g) := by
@@ -194,10 +194,11 @@ theorem pass1_memory (C : Compression) (E : Nat) (S : MachineState) (inv : Loop1
     (fun p _ M w _ h => p1_mem_frame C M (E + 64 * p) w (fun ⟨x, y⟩ => h ⟨by omega, by omega⟩))
     (fun p u hp h => by unfold msgR at h; omega)
     (fun p q w _ _ hp hq => by unfold msgR at hp hq; omega)
-    (List.replicate 1024 ()) 0 S (by simp) (fun _ _ => trivial) ⟨inv, fun _ _ _ => rfl⟩
+    (List.replicate 4096 ()) 0 S (Nat.le_of_eq ((Nat.zero_add _).trans (List.length_replicate ..)))
+    (fun _ _ => trivial) ⟨inv, fun _ _ _ => rfl⟩
   simp only [List.length_replicate, Nat.zero_add] at L
-  have e : T = foldG (fun p s (_ : Unit) => p1Det C s (E + 64 * p)) (List.replicate 1024 ()) 0 S :=
-    iter_c_fold _ 1024 0 S
+  have e : T = foldG (fun p s (_ : Unit) => p1Det C s (E + 64 * p)) (List.replicate 4096 ()) 0 S :=
+    iter_c_fold _ 4096 0 S
   rw [e]
   exact ⟨L.1.1, L.1.2, fun p hp w hw => L.2.1 p (by simpa using hp) w hw, L.2.2⟩
 
@@ -210,19 +211,19 @@ theorem p2_after_memory (s : MachineState) (E : Nat) (a : BitVec 256) (bound : E
     compression_write_memory _ _ _ _ (by omega) hw,
     show memoryView (p2Draw s) = memoryView s from memoryView_congr (seg1_facts s 512).2.1]
 
-theorem pass2_memory (E : Nat) (ws : List (BitVec 256)) (len : ws.length = 1024) (S : MachineState)
+theorem pass2_memory (E : Nat) (ws : List (BitVec 256)) (len : ws.length = 4096) (S : MachineState)
     (inv : Loop2 S E 0) :
     let T := pass2Det E ws 0 S
-    Loop2 T E 1024 ∧ (∀ g, g ≠ .x10 → T.getReg g = S.getReg g) ∧
-      (∀ p (hp : p < 1024), ∀ w, msgR (E + 64 * p) w →
+    Loop2 T E 4096 ∧ (∀ g, g ≠ .x10 → T.getReg g = S.getReg g) ∧
+      (∀ p (hp : p < 4096), ∀ w, msgR (E + 64 * p) w →
         memoryView T w = writeWindow (memoryView S) (E + 64 * p + 30) (digestWords ws[p]) w) ∧
-      (∀ w < 2 ^ 33, (∀ p < 1024, ¬ msgR (E + 64 * p) w) → memoryView T w = memoryView S w) := by
+      (∀ w < 2 ^ 33, (∀ p < 4096, ¬ msgR (E + 64 * p) w) → memoryView T w = memoryView S w) := by
   intro T
   have b := inv.bound
   have L := fold_memory (fun p s w => p2After s (E + 64 * p) w)
     (fun p a M => writeWindow M (E + 64 * p + 30) (digestWords a))
     (fun p u => msgR (E + 64 * p) u)
-    (fun p t => Loop2 t E p ∧ ∀ g, g ≠ .x10 → t.getReg g = S.getReg g) 1024 (fun _ => True)
+    (fun p t => Loop2 t E p ∧ ∀ g, g ≠ .x10 → t.getReg g = S.getReg g) 4096 (fun _ => True)
     (fun p a t hp _ i => by
       have n := loop2_next t E p i.1 hp a
       exact ⟨n.1, fun g h => (n.2 g h).trans (i.2 g h)⟩)
@@ -317,19 +318,19 @@ theorem p3_mem_frame (P : Sampling.Block → Sampling.Block) (M : Memory) (E D w
     write_word_off _ _ _ _ (by omega)]
 
 theorem pass3_memory (P : Sampling.Block → Sampling.Block) (E D : Nat) (S : MachineState) (inv : Loop3 S E D 0)
-    (sep : E + 65536 ≤ D) :
-    let T := pass3Det P E D 1024 0 S
-    Loop3 T E D 1024 ∧ (∀ g, g ≠ .x10 → g ≠ .x12 → T.getReg g = S.getReg g) ∧
-      (∀ p < 1024, ∀ w, pairR (E + 64 * p) (D + 50 * p) w →
+    (sep : E + 262144 ≤ D) :
+    let T := pass3Det P E D 4096 0 S
+    Loop3 T E D 4096 ∧ (∀ g, g ≠ .x10 → g ≠ .x12 → T.getReg g = S.getReg g) ∧
+      (∀ p < 4096, ∀ w, pairR (E + 64 * p) (D + 50 * p) w →
         memoryView T w = p3Mem P (memoryView S) (E + 64 * p) (D + 50 * p) w) ∧
-      (∀ w < 2 ^ 33, (∀ p < 1024, ¬ pairR (E + 64 * p) (D + 50 * p) w) → memoryView T w = memoryView S w) := by
+      (∀ w < 2 ^ 33, (∀ p < 4096, ¬ pairR (E + 64 * p) (D + 50 * p) w) → memoryView T w = memoryView S w) := by
   intro T
   have b := inv.bound
   have bD := inv.boundD
   have L := fold_memory (fun p s (_ : Unit) => p3Det P s (E + 64 * p) (D + 50 * p))
     (fun p _ M => p3Mem P M (E + 64 * p) (D + 50 * p))
     (fun p u => pairR (E + 64 * p) (D + 50 * p) u)
-    (fun p t => Loop3 t E D p ∧ ∀ g, g ≠ .x10 → g ≠ .x12 → t.getReg g = S.getReg g) 1024 (fun _ => True)
+    (fun p t => Loop3 t E D p ∧ ∀ g, g ≠ .x10 → g ≠ .x12 → t.getReg g = S.getReg g) 4096 (fun _ => True)
     (fun p _ t hp _ i => by
       obtain ⟨n1, n2⟩ : Loop3 (p3Det P t (E + 64 * p) (D + 50 * p)) E D (p + 1) ∧
           (∀ g : Reg, g ≠ Reg.x10 → g ≠ Reg.x12 → (p3Det P t (E + 64 * p) (D + 50 * p)).getReg g = t.getReg g) := by
@@ -345,10 +346,11 @@ theorem pass3_memory (P : Sampling.Block → Sampling.Block) (E D : Nat) (S : Ma
     (fun p _ M w _ h => p3_mem_frame P M _ _ w h)
     (fun p u hp h => by unfold pairR msgR at h; omega)
     (fun p q w hp hq a c => by unfold pairR msgR at a c; omega)
-    (List.replicate 1024 ()) 0 S (by simp) (fun _ _ => trivial) ⟨inv, fun _ _ _ => rfl⟩
+    (List.replicate 4096 ()) 0 S (Nat.le_of_eq ((Nat.zero_add _).trans (List.length_replicate ..)))
+    (fun _ _ => trivial) ⟨inv, fun _ _ _ => rfl⟩
   simp only [List.length_replicate, Nat.zero_add] at L
-  have e : T = foldG (fun p s (_ : Unit) => p3Det P s (E + 64 * p) (D + 50 * p)) (List.replicate 1024 ()) 0 S :=
-    iter_c_fold _ 1024 0 S
+  have e : T = foldG (fun p s (_ : Unit) => p3Det P s (E + 64 * p) (D + 50 * p)) (List.replicate 4096 ()) 0 S :=
+    iter_c_fold _ 4096 0 S
   rw [e]
   exact ⟨L.1.1, L.1.2, fun p hp w hw => L.2.1 p (by simpa using hp) w hw, L.2.2⟩
 

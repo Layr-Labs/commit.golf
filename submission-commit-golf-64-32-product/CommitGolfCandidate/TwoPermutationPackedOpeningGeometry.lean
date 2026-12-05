@@ -82,6 +82,21 @@ theorem sibling_word_geometry (index : Index) (ordinal : Nat) (level : Fin 16)
   unfold siblingAddress siblingDestination recordBase recordBytes
   omega
 
+theorem sibling_skew_geometry (index : Index) (ordinal : Nat) (level : Fin 16)
+    (skew : (siblingSite level).skew=true) :
+    siblingAddress index level.val%8=0 ∧ siblingDestination ordinal level.val%4=2 ∧
+      siblingAddress index level.val+40≤siblingDestination ordinal level.val := by
+  have offset := (show ∀ i : Fin 16, (siblingSite i).skew=true → siblingOffset i.val%4=2 by decide) level skew
+  have bound := Opening.lower_swap_bound index level.val
+  have heapEnd := Opening.heap_before_nonces
+  have tapeEnd := Opening.nonces_end_at_indices
+  have indexEnd := Opening.indices_before_records
+  have heapAligned : trapdoorBase%8=0 := by decide
+  have proofAligned : proofBase%4=0 := by decide
+  have leaves : 1≤LENGTH := by decide
+  unfold siblingAddress siblingDestination recordBase recordBytes
+  omega
+
 theorem physical_nonce_source (state : MachineState) (index : Index)
     (tape : state.getReg .x22 = BitVec.ofNat 64 nonceBase)
     (readIndex : state.getMem (state.getReg .x8) = BitVec.ofNat 64 index.val) :

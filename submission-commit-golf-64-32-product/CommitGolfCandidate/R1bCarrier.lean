@@ -29,7 +29,8 @@ theorem groupSpec (k p : Nat) (hk : k<352) (hp : p<pieces k) :
 
 def read (xs : Proof) (j : Nat) : Byte := xs[j]?.getD 0
 def chunk (v : Byte) (p : Nat) : Byte := (v >>> (2*p)) &&& 3
-def overlay (v hi : Byte) := (v &&& 63) ||| (hi <<< 6)
+/-- Each honest carrier has six payload bits, leaving its upper pair clear. -/
+def overlay (v hi : Byte) := v ||| (hi <<< 6)
 def lower (v : Byte) := v &&& 63
 def upper (v : Byte) := v >>> 6
 def packedAt (f : Nat → Byte) (a : Nat) : Byte :=
@@ -54,7 +55,7 @@ theorem wide_byte (xs : Proof) (a : Nat) (h : a<67840) :
     read (wide xs) a=wideAt (read xs) a := read_range _ _ _ h
 
 private theorem lower_overlay (a b : Byte) : lower (overlay a b)=lower a := by unfold lower overlay;apply BitVec.eq_of_getLsbD_eq <;> intro bit bounded <;> interval_cases bit <;> simp (config := {decide := true})
-private theorem upper_overlay (a b : Byte) : upper (overlay a b)=b &&& 3 := by unfold upper overlay;apply BitVec.eq_of_getLsbD_eq <;> intro bit bounded <;> interval_cases bit <;> simp (config := {decide := true})
+private theorem upper_overlay (a b : Byte) (clear : lower a = a) : upper (overlay a b)=b &&& 3 := by rw [← clear]; unfold upper overlay lower;apply BitVec.eq_of_getLsbD_eq <;> intro bit bounded <;> interval_cases bit <;> simp (config := {decide := true})
 private theorem chunk_low (a : Byte) (i : Nat) : chunk a i &&& 3=chunk a i := by
   simp [chunk,BitVec.and_assoc]
 private theorem assemble : ∀ a : Byte,chunk a 0 ||| (chunk a 1 <<< 2) ||| (chunk a 2 <<< 4) ||| (chunk a 3 <<< 6)=a := by decide
@@ -65,16 +66,16 @@ structure Canonical (f : Nat→Byte) : Prop where
   spare : ∀ c<1396,lower (f (carrier c))=f (carrier c)
   finalByte : ∀ k<352,(k+8)%30=29 → lower (f (67488+k))=f (67488+k)
 
-theorem fragment (f : Nat→Byte) (k p : Nat) (hk : k<352) (hp : p<pieces k) :
+theorem fragment (f : Nat→Byte) (k p : Nat) (hk : k<352) (hp : p<pieces k) (can : Canonical f) :
     upper (packedAt f (carrier (group k p)))=chunk (f (67488+k)) p := by
   obtain ⟨hc,hs,ht⟩:=groupSpec k p hk hp
-  simp only [packedAt,if_pos (usedCarrier _ hc),(location _ hc).1,hs,ht,upper_overlay,chunk_low]
+  simp only [packedAt,if_pos (usedCarrier _ hc),(location _ hc).1,hs,ht,upper_overlay _ _ (can.spare _ hc),chunk_low]
 
 theorem restore_pack (xs : Proof) (can : Canonical (read xs)) (k : Nat) (hk : k<352) :
     restored (read (packed xs)) k=read xs (67488+k) := by
   have atPart (p : Nat) (hp : p<pieces k) :
       upper (read (packed xs) (carrier (group k p)))=chunk (read xs (67488+k)) p := by
-    rw [packed_byte _ _ (location _ (groupSpec _ _ hk hp).1).2,fragment _ _ _ hk hp]
+    rw [packed_byte _ _ (location _ (groupSpec _ _ hk hp).1).2,fragment _ _ _ hk hp can]
   unfold restored
   dsimp only
   by_cases last : (k+8)%30=29
@@ -102,64 +103,147 @@ theorem inverse (xs : Proof) (len : xs.length=67840) (can : Canonical (read xs))
     simpa only [read,List.getElem?_eq_getElem hl,List.getElem?_eq_getElem hr,Option.getD_some] using e
 
 
-/-- The full codec zero-pads up to 128 frontier digests. The extra byte of the
-short wire carries the actual number of frontier digests for the wide checker. -/
+/-- A shorter packed packet borrows two bytes from its absent final frontier digest. -/
+def partialSource (f : Nat → Byte) (a : Nat) : Byte :=
+  if a=67836 then f 67486 else if a=67837 then f 67487 else f a
+
+def restoredPrefix (f : Nat → Byte) (a : Nat) : Byte :=
+  if a=67486 then f 67836 else if a=67487 then f 67837 else f a
+
+def partialPacked (xs : Proof) : Proof :=
+  (List.range 67486).map (packedAt (partialSource (read xs)))
+
+@[simp] theorem partialPacked_length (xs : Proof) : (partialPacked xs).length=67486 := by
+  simp [partialPacked]
+
+def frontierCount (xs : Proof) : Nat :=
+  if xs.length=67488 then 128 else (read xs 67486).toNat
+
+def decodedWide (xs : Proof) : Proof :=
+  if xs.length=67487 then (List.range 67840).map (restoredPrefix (read (wide xs))) else wide xs
+
+theorem decodedWide_length (xs : Proof) : (decodedWide xs).length=67840 := by
+  unfold decodedWide; split <;> simp [wide_length]
+
+theorem decodedWide_byte (xs : Proof) (i : Nat) (hi : i<67840) :
+    read (decodedWide xs) i =
+      if xs.length=67487 then restoredPrefix (read (wide xs)) i else read (wide xs) i := by
+  unfold decodedWide; split
+  · exact read_range _ _ _ hi
+  · rfl
+
 def batchEncode (xs : Proof) : Proof :=
-  if xs.length ≤ 67488 then xs else packed xs ++ [BitVec.ofNat 8 ((xs.length-64000)/30)]
+  if xs.length ≤ 67488 then xs else if xs.length=67840 then packed xs
+  else partialPacked xs ++ [BitVec.ofNat 8 ((xs.length-64000)/30)]
 
 def batchDecode (xs : Proof) : Proof :=
-  if xs.length = 67489 then
-    (wide xs).take (64000+30*(read xs 67488).toNat)
+  if xs.length=67488 ∨ xs.length=67487 then
+    (decodedWide xs).take (64000+30*frontierCount xs)
   else xs
+
+private theorem retained (c : Nat) (hc : c<1396) : carrier c<67486 :=
+  (show ∀ i : Fin 1396,carrier i.val<67486 by decide) ⟨c,hc⟩
+
+private theorem augmentedCanonical {f : Nat → Byte} (can : Canonical f) :
+    Canonical (partialSource f) := by
+  constructor
+  · intro c hc
+    have low:=retained c hc
+    simpa only [partialSource,if_neg (show carrier c≠67836 by omega),
+      if_neg (show carrier c≠67837 by omega)] using can.spare c hc
+  · intro k hk special
+    have a : 67488+k≠67836 := by omega
+    have b : 67488+k≠67837 := by omega
+    simpa only [partialSource,if_neg a,if_neg b] using can.finalByte k hk special
+
+private theorem recoveredByte (f g : Nat → Byte) (can : Canonical f)
+    (keptBytes : ∀ a, a<67486 → g a=packedAt f a) (j : Nat)
+    (range : j<67486 ∨ 67488≤j ∧ j<67840) : wideAt g j=f j := by
+  rcases range with lo|⟨lo,hi⟩
+  · simp only [wideAt,if_pos (show j<67488 by omega),keptBytes j lo,packedAt]
+    by_cases u : used j
+    · rw [if_pos u,if_pos u,lower_overlay]
+      exact u.2 ▸ can.spare _ u.1
+    · simp [u]
+  · rw [wideAt,if_neg (by omega)]
+    let k:=j-67488
+    have hk : k<352 := by dsimp [k];omega
+    have idx : 67488+k=j := by dsimp [k];omega
+    have parts (p : Nat) (hp : p<pieces k) :
+        upper (g (carrier (group k p)))=chunk (f j) p := by
+      rw [keptBytes _ (retained _ (groupSpec _ _ hk hp).1),fragment _ _ _ hk hp can,idx]
+    change restored g k=_
+    unfold restored;dsimp only
+    by_cases last : (k+8)%30=29
+    · simp only [if_pos last]
+      rw [parts 0 (by simp [pieces,last]),parts 1 (by simp [pieces,last]),parts 2 (by simp [pieces,last])]
+      exact assembleFinal _ (idx ▸ can.finalByte k hk last)
+    · simp only [if_neg last]
+      rw [parts 0 (by simp [pieces,last]),parts 1 (by simp [pieces,last]),parts 2 (by simp [pieces,last]),
+        parts 3 (by simp [pieces,last])]
+      exact assemble _
+
+private theorem partialInverse (xs : Proof) (tag : Byte) (can : Canonical (read xs))
+    (len : xs.length ≤ 67810) (i : Nat) (hi : i<xs.length) :
+    let ys:=partialPacked xs++[tag]
+    read (decodedWide ys) i=read xs i := by
+  let ys:=partialPacked xs++[tag]
+  have size : ys.length=67487 := by simp [ys]
+  have keptBytes (a : Nat) (ha : a<67486) : read ys a=packedAt (partialSource (read xs)) a := by
+    change ((partialPacked xs ++ [tag])[a]?).getD 0=_
+    rw [List.getElem?_append_left (show a<(partialPacked xs).length by simpa)]
+    exact read_range (packedAt (partialSource (read xs))) a 67486 ha
+  have recovered (a : Nat) (h : a<67486 ∨ 67488≤a ∧ a<67840) :
+      read (wide ys) a=partialSource (read xs) a := by
+    rw [wide_byte _ _ (by omega)]
+    exact recoveredByte _ _ (augmentedCanonical can) keptBytes a h
+  change read (decodedWide ys) i=_
+  rw [decodedWide_byte _ _ (by omega),if_pos size]
+  by_cases first : i=67486
+  · subst i;rw [restoredPrefix,if_pos rfl,recovered 67836 (by omega)];rfl
+  by_cases second : i=67487
+  · subst i;rw [restoredPrefix,if_neg (by decide),if_pos rfl,recovered 67837 (by omega)];rfl
+  rw [restoredPrefix,if_neg first,if_neg second,recovered i (by omega),partialSource,if_neg (by omega),if_neg (by omega)]
 
 theorem canonical_roundtrip (xs : Proof) (f : Nat) (hf : f≤128)
     (len : xs.length=64000+30*f) (can : Canonical (read xs)) :
     batchDecode (batchEncode xs)=xs := by
   unfold batchEncode
   split
-  · rename_i h
+  · rename_i short
     rw [batchDecode,if_neg (by omega)]
-  · rename_i h
-    have size := packed_length xs
-    let tag := BitVec.ofNat 8 ((xs.length-64000)/30)
-    have tagNat : tag.toNat=f := by
-      dsimp [tag]
-      rw [len,show (64000+30*f-64000)/30=f by omega,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega)]
-    let ys := packed xs ++ [tag]
-    have ylen : ys.length=67489 := by simp [ys,size]
-    have last : read ys 67488=tag := by
-      simp [ys,read,List.getElem?_append,size]
-    change batchDecode ys=xs
-    rw [batchDecode,if_pos ylen,last,tagNat,←len]
-    apply List.ext_getElem
-    · simp [wide_length];omega
-    · intro i hi hx
-      have small : i<67840 := by omega
-      have eqf (j : Nat) (hj : j<67488) : read ys j=read (packed xs) j := by
-        simp [ys,read,List.getElem?_append,size,hj]
-      have same : wideAt (read ys) i=wideAt (read (packed xs)) i := by
-        unfold wideAt
-        split
-        · rename_i h';rw [eqf i h']
-        · rename_i h'
-          unfold restored
-          have p (j : Nat) (bound : j<pieces (i-67488)) :
-              upper (read ys (carrier (group (i-67488) j))) =
-              upper (read (packed xs) (carrier (group (i-67488) j))) := by
-            rw [eqf _ (location _ (groupSpec _ _ (by omega) bound).1).2]
-          dsimp only
-          by_cases final : ((i-67488+8)%30)=29
-          · simp only [final,if_true];rw [p 0 (by simp [pieces,final]),p 1 (by simp [pieces,final]),p 2 (by simp [pieces,final])]
-          · simp only [final,if_false];rw [p 0 (by simp [pieces,final]),p 1 (by simp [pieces,final]),p 2 (by simp [pieces,final]),p 3 (by simp [pieces,final])]
-      have eq := byte_inverse xs can i small
-      rw [wide_byte _ _ small,←same,←wide_byte _ _ small] at eq
-      simpa only [List.getElem_take, read, List.getElem?_eq_getElem hx,
-        List.getElem?_eq_getElem (show i<(wide ys).length by rw [wide_length];omega), Option.getD_some] using eq
+  · rename_i long
+    split
+    · rename_i full
+      have size:=packed_length xs
+      rw [batchDecode,if_pos (Or.inl size),decodedWide,if_neg (by omega),frontierCount,
+        if_pos size,inverse xs full can]
+      apply List.take_of_length_le;omega
+    · rename_i incomplete
+      let tag:=BitVec.ofNat 8 ((xs.length-64000)/30)
+      let ys:=partialPacked xs++[tag]
+      have size : ys.length=67487 := by simp [ys]
+      have count : frontierCount ys=f := by
+        have tagNat : tag.toNat=f := by
+          dsimp [tag];rw [show (xs.length-64000)/30=f by omega,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega)]
+        unfold frontierCount
+        rw [if_neg (by omega)]
+        convert tagNat using 2
+        simp [ys,read,List.getElem?_append]
+      change batchDecode ys=xs
+      rw [batchDecode,if_pos (Or.inr size),count,←len]
+      apply List.ext_getElem
+      · rw [List.length_take,decodedWide_length,Nat.min_eq_left (by omega)]
+      · intro i hi hx
+        have e:=partialInverse xs tag can (by omega) i hx
+        change read (decodedWide ys) i=_ at e
+        simpa only [List.getElem_take,read,List.getElem?_eq_getElem hx,
+          List.getElem?_eq_getElem (show i<(decodedWide ys).length by rw [decodedWide_length];omega),Option.getD_some] using e
 
-theorem encoded_bound (xs : Proof) : (batchEncode xs).length≤67489 := by
+theorem encoded_bound (xs : Proof) : (batchEncode xs).length≤67488 := by
   unfold batchEncode
   split
   · omega
-  · simp [packed_length]
+  · split <;> simp [packed_length]
 
 end CommitGolfCandidate.R1b.Carry

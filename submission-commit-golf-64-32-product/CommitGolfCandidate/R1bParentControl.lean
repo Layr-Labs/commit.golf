@@ -47,38 +47,38 @@ theorem dispatch (s : MachineState) (n fuel : Nat) (hn : 0<n) (bound : n≤83886
           return out.charge (controlSteps n) 0) := by
   have noop (same : s.pc=nodeIP (n-1)) : s.setPC (nodeIP (n-1))=s := by rw [←same];cases s;rfl
   by_cases low : n<524288
-  · by_cases edge : n%1024=1
-    · have here : s.pc=ip 10269 := by rw [pc];unfold site width;rw [if_pos low,if_pos low,edge] <;> rfl
+  · by_cases edge : n%2048=1
+    · have here : s.pc=ip 53277 := by rw [pc];unfold site width;rw [if_pos low,if_pos low,edge] <;> rfl
       have cmp : s.getReg .x12=s.getReg .x9 ↔ n=1 := by
         rw [regs.target,regs.heap,ptrEq (by omega) (by decide)];omega
       rw [controlSteps,if_pos low,if_pos edge]
       by_cases last : n=1
       · subst n
-        exact latch s .x9 10269 10271 262060 1007156 here (by decide) (by decide) (by decide)
+        exact latch s .x9 53277 53279 262060 835124 here (by decide) (by decide) (by decide)
           (by rw [if_pos (cmp.mpr rfl)] <;> rfl) (by decide) (by decide) fuel
-      · have next : nodeIP (n-1)=ip 4125 := by
-          unfold nodeIP site;rw [if_neg (by omega),if_pos (by omega),show (n-1)%1024=0 by omega] <;> rfl
+      · have next : nodeIP (n-1)=ip 40989 := by
+          unfold nodeIP site;rw [if_neg (by omega),if_pos (by omega),show (n-1)%2048=0 by omega] <;> rfl
         rw [next]
-        exact latch s .x9 10269 10270 4125 (BitVec.ofInt 21 (-24580)) here (by decide) (by decide)
+        exact latch s .x9 53277 53278 40989 (BitVec.ofInt 21 (-49156)) here (by decide) (by decide)
           (by decide) (by rw [if_neg (mt cmp.mp last)] <;> rfl) (by decide) (by decide) fuel
     · have same : s.pc=nodeIP (n-1) := by
         rw [pc];unfold nodeIP;apply congrArg ip
         unfold site width;split_ifs <;> omega
       rw [controlSteps,if_pos low,if_neg edge,noop same]
       simp [Execution.charge]
-  · by_cases edge : n%1024=0
-    · have here : s.pc=ip 4122 := by rw [pc];unfold site width;rw [if_neg low,if_neg low,edge] <;> rfl
+  · by_cases edge : (n+8192)%10240=0
+    · have here : s.pc=ip 40986 := by rw [pc];unfold site width;rw [if_neg low,if_neg low,edge] <;> rfl
       have cmp : s.getReg .x12=s.getReg .x18 ↔ n=524288 := by
         rw [regs.target,stop,ptrEq (by omega) (by decide)];omega
       rw [controlSteps,if_neg low,if_pos edge]
       by_cases last : n=524288
       · subst n
-        exact latch s .x18 4122 4124 4131 28 here (by decide) (by decide) (by decide)
+        exact latch s .x18 40986 40988 40995 28 here (by decide) (by decide) (by decide)
           (by rw [if_pos (cmp.mpr rfl)] <;> rfl) (by decide) (by decide) fuel
       · have next : nodeIP (n-1)=ip 26 := by
-          unfold nodeIP site;rw [if_neg (by omega),if_neg (by omega),show (n-1)%1024=1023 by omega] <;> rfl
+          unfold nodeIP site;rw [if_neg (by omega),if_neg (by omega),show (n-1+8192)%10240=10239 by omega] <;> rfl
         rw [next]
-        exact latch s .x18 4122 4123 26 (BitVec.ofInt 21 (-16388)) here (by decide) (by decide)
+        exact latch s .x18 40986 40987 26 (BitVec.ofInt 21 (-163844)) here (by decide) (by decide)
           (by decide) (by rw [if_neg (mt cmp.mp last)] <;> rfl) (by decide) (by decide) fuel
     · have same : s.pc=nodeIP (n-1) := by
         rw [pc];unfold nodeIP;apply congrArg ip

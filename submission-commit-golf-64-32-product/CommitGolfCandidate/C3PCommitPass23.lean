@@ -60,7 +60,7 @@ structure P2PairReady (s : MachineState) (p E : Nat) : Prop where
   bound : E + 64 ≤ 2 ^ 33
   selector : s.getReg .x5 = 2
   size : s.getReg .x11 = 32
-  pair : p < 1024
+  pair : p < 4096
 
 private theorem imm512 : signExtend12 (512 : BitVec 12) = BitVec.ofNat 64 (8 * 64) := by decide
 
@@ -127,7 +127,7 @@ structure P3PairReady (s : MachineState) (p E D : Nat) : Prop where
   selector : s.getReg .x5 = 0
   size : s.getReg .x11 = 200
   primitive : s.getReg .x13 = 1
-  pair : p < 1024
+  pair : p < 4096
 
 private theorem imm312 : signExtend12 (312 : BitVec 12) = BitVec.ofNat 64 (8 * 39) := by decide
 private theorem imm200 : signExtend12 (200 : BitVec 12) = BitVec.ofNat 64 (8 * 25) := by decide

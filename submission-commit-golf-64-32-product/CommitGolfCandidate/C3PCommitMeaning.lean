@@ -295,14 +295,14 @@ theorem pass2_fixed (oracle : Oracle) {α : Type} (E : Nat) :
 
 /-- One block under a fixed oracle, given its 1,024 draws. -/
 def blockDet (oracle : Oracle) (g : Nat) (s : MachineState) (ws : List (BitVec 256)) : MachineState :=
-  runOpsC (pass3Det (fun x => oracle.permutation x) (E0 g) (D0 g) 1024 0
+  runOpsC (pass3Det (fun x => oracle.permutation x) (E0 g) (D0 g) 4096 0
     (runOpsC (pass2Det (E0 g) ws 0
-      (runOpsC (pass1Det oracle.compression (E0 g) 1024 0 (runOpsC s prologueOps)) p2SetupOps)) p3SetupOps))
+      (runOpsC (pass1Det oracle.compression (E0 g) 4096 0 (runOpsC s prologueOps)) p2SetupOps)) p3SetupOps))
     epilogueOps
 
 theorem block_fixed (oracle : Oracle) {α : Type} (g : Nat) (s : MachineState) (k : MachineState → OracleComp World α) :
     fixedOracleRun oracle (blockTrace g s >>= k) =
-      ((List.range 1024).mapM (fun _ => ($ᵗ BitVec 256 : ProbComp (BitVec 256))) >>= fun ws =>
+      ((List.range 4096).mapM (fun _ => ($ᵗ BitVec 256 : ProbComp (BitVec 256))) >>= fun ws =>
         fixedOracleRun oracle (k (blockDet oracle g s ws))) := by
   simp only [blockTrace, bind_assoc, pure_bind]
   rw [pass1_fixed, pass2_fixed]
@@ -329,7 +329,7 @@ def leafDet (oracle : Oracle) : List (List (BitVec 256)) → Nat → MachineStat
 theorem leaf_fixed (oracle : Oracle) {α : Type} :
     ∀ n g s (k : MachineState → OracleComp World α),
       fixedOracleRun oracle (leafPhaseP n g s >>= k) =
-        ((List.range n).mapM (fun _ => (List.range 1024).mapM (fun _ => ($ᵗ BitVec 256 : ProbComp (BitVec 256)))) >>=
+        ((List.range n).mapM (fun _ => (List.range 4096).mapM (fun _ => ($ᵗ BitVec 256 : ProbComp (BitVec 256)))) >>=
           fun wss => fixedOracleRun oracle (k (leafDet oracle wss g s))) := by
   intro n
   induction n with
@@ -359,9 +359,9 @@ theorem fixed_public_bind (oracle : Oracle) {α β : Type} (p : OracleComp World
 /-- The whole commit under a fixed oracle: the draws, then one deterministic end state. -/
 theorem commit_fixed (oracle : Oracle) (initial : MachineState) :
     fixedOracleRun oracle (commitTraceP initial) =
-      ((List.range 8192).mapM (fun _ => (List.range 1024).mapM (fun _ => ($ᵗ BitVec 256 : ProbComp (BitVec 256)))) >>=
+      ((List.range 2048).mapM (fun _ => (List.range 4096).mapM (fun _ => ($ᵗ BitVec 256 : ProbComp (BitVec 256)))) >>=
         fun wss => pure (⟨.success, rootPrefix (checkEvaluation oracle
-          (hybridParentPhase (exitState (leafDet oracle wss 0 (firstState initial))))).1 10, 1267859988, 83886079⟩ :
+          (hybridParentPhase (exitState (leafDet oracle wss 0 (firstState initial))))).1 10, 1267757592, 83886079⟩ :
             Execution)) := by
   unfold commitTraceP
   rw [leaf_fixed]

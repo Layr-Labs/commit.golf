@@ -55,7 +55,7 @@ abbrev ckPC (k : Nat) : Word := BitVec.ofNat 64 (4096 + 4 * k)
 theorem ck_pc_next (k : Nat) : ckPC k + 4 = ckPC (k + 1) := by
   rw [show (4 : Word) = BitVec.ofNat 64 4 by rfl, ← BitVec.ofNat_add]; congr 1
 
-theorem ck_fetch (st : MachineState) (k : Nat) (instr : Instr) (bounded : k < 10624) (pc : st.pc = ckPC k)
+theorem ck_fetch (st : MachineState) (k : Nat) (instr : Instr) (bounded : k < 10639) (pc : st.pc = ckPC k)
     (decoded : decodeInstruction (R1b.Machine.Code.word .check k) = some (.base instr)) :
     fetch packedImage st = some (.base instr) := by
   rw [← delivered_check_image]

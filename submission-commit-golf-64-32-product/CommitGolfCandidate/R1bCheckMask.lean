@@ -36,7 +36,7 @@ theorem runMask (cap : Bool) (s : MachineState) (target : Nat)
     cases cap <;> interval_cases k <;> simp [maskState,maskOps,List.foldl,execInstrBr,pc,pcAt,maskPC,MachineState.setPC]
   have limit : maskPC cap+k<Code.check.count := by
     have h : maskPC cap<10538 := by cases cap <;> decide
-    change maskPC cap+k<10624;omega
+    change maskPC cap+k<10639;omega
   have v2 : accessValid (s.getReg (if cap then .x12 else .x23)+signExtend12 28) 2=true := by rw [pa];exact safe2
   have v4 : accessValid (s.getReg (if cap then .x12 else .x23)+signExtend12 28) 4=true := by rw [pa];exact safe4
   refine ⟨.base (maskOps cap)[k],(fetched .check (maskPC cap+k) limit _ atPC).trans (decoded k inside),?_,?_⟩

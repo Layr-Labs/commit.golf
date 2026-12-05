@@ -1,5 +1,6 @@
 import CommitGolfCandidate.TwoPermutationPackedOpeningImage
 import CommitGolfCandidate.OpeningWordCopyFinish
+import CommitGolfCandidate.OpeningSkewCopyRun
 
 namespace TwoPermutationPrototype.PackedOpening
 open CommitGolf CommitGolf.Riscv CommitGolfCandidate RiscvZkvm.Rv64
@@ -12,8 +13,12 @@ def CopySite.fast : CopySite → Bool
   | .sibling level => decide (level.val=0 ∨ level.val%2=1)
   | .cap => false
 
+def CopySite.skew : CopySite → Bool
+  | .sibling level => decide (0 < level.val ∧ level.val%2=0)
+  | _ => false
+
 def CopySite.cycles (site : CopySite) : Nat :=
-  if site.fast then site.halfwords+2 else 2*site.halfwords
+  if site.fast then site.halfwords+1+site.halfwords%2 else if site.skew then 23 else 2*site.halfwords
 
 def WordPairDecodes (site : CopySite) (offset : Nat) : Prop :=
   (openingImage.code[site.start+2*offset]?).bind Opening.decodeBase =
@@ -64,8 +69,8 @@ private instance (site : CopySite) (offset : Nat) : Decidable (SuffixDecodes sit
 theorem fast_suffix_decoded (site : CopySite) (fast : site.fast=true)
     (offset : Fin (finishInstructions site.halfwords).length) : SuffixDecodes site offset.val := by
   cases site with
-  | nonce => exact (show ∀ i : Fin 2, SuffixDecodes .nonce i.val by decide) offset
-  | firstSibling => exact (show ∀ i : Fin 2, SuffixDecodes .firstSibling i.val by decide) offset
+  | nonce => exact (show ∀ i : Fin 1, SuffixDecodes .nonce i.val by decide) offset
+  | firstSibling => exact (show ∀ i : Fin 1, SuffixDecodes .firstSibling i.val by decide) offset
   | sibling level =>
     exact (show ∀ j : Fin 15, (CopySite.sibling j).fast=true →
       ∀ i : Fin (finishInstructions (CopySite.sibling j).halfwords).length,
@@ -97,14 +102,38 @@ private instance (site : CopySite) (offset : Nat) : Decidable (ActualPairDecodes
   unfold ActualPairDecodes
   infer_instance
 
-theorem slow_pairs_decoded (site : CopySite) (slow : site.fast=false)
+theorem slow_pairs_decoded (site : CopySite) (slow : site.fast=false) (plain : site.skew=false)
     (offset : Fin site.halfwords) : ActualPairDecodes site offset.val := by
   cases site with
   | nonce => simp [CopySite.fast] at slow
   | firstSibling => simp [CopySite.fast] at slow
   | sibling level =>
-    exact (show ∀ j : Fin 15, (CopySite.sibling j).fast=false →
-      ∀ i : Fin (CopySite.sibling j).halfwords, ActualPairDecodes (.sibling j) i.val by decide) level slow offset
+    exact False.elim ((show ∀ j : Fin 15, (CopySite.sibling j).fast=false →
+      (CopySite.sibling j).skew=false → False by decide) level slow plain)
   | cap => exact (show ∀ i : Fin 15, ActualPairDecodes .cap i.val by decide) offset
+
+theorem skew_width (site : CopySite) (active : site.skew=true) : site.halfwords=15 := by
+  cases site <;> try contradiction
+  rename_i j
+  exact (show ∀ k : Fin 15, (CopySite.sibling k).skew=true → (CopySite.sibling k).halfwords=15 by decide) j active
+
+private def SkewDecoded (site : CopySite) (i : Fin 23) : Prop :=
+  (openingImage.code[site.start+i.val]?).bind Opening.decodeBase = some (OpeningSkewCopy.instr i)
+
+private instance (site : CopySite) (i : Fin 23) : Decidable (SkewDecoded site i) := by
+  unfold SkewDecoded
+  infer_instance
+
+theorem skew_fetch (site : CopySite) (active : site.skew=true) (i : Fin 23)
+    (s : MachineState) (pc : s.pc=BitVec.ofNat 64 (4096+4*(site.start+i.val))) :
+    fetch openingImage s=some (.base (OpeningSkewCopy.instr i)) := by
+  have inside : site.start+i.val<667 := by
+    have bound := copy_site_inside site ⟨14, by rw [skew_width site active]; decide⟩
+    change site.start+2*14+1<667 at bound
+    omega
+  apply packed_fetch_base s (site.start+i.val) _ inside pc
+  cases site <;> try contradiction
+  rename_i j
+  exact (show ∀ k : Fin 15, (CopySite.sibling k).skew=true → ∀ i : Fin 23, SkewDecoded (.sibling k) i by decide) j active i
 
 end TwoPermutationPrototype.PackedOpening

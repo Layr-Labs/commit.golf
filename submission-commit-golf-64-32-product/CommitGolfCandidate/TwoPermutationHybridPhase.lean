@@ -53,14 +53,14 @@ theorem hybrid_skip_run (s : MachineState) (pc : s.pc=610804) (fuel : Nat) :
   rfl
 
 theorem hybrid_upper_run (s : MachineState) (fuel : Nat) (regs : ParentRegs s hybridCut) (pc : s.pc=4180) :
-    execute packedWideCommitImage (34619391+fuel) s true =
+    execute packedWideCommitImage (34605055+fuel) s true =
       (do let out ← hybridUpper s
           let res ← execute packedWideCommitImage fuel out true
-          return res.charge 93339640 hybridCut) := by
+          return res.charge 93325304 hybridCut) := by
   have ready:=R1bParents.setupReady s pc regs
   have trace:=R1bParents.trace_run R1bParents.node_execution hybridCut fuel _ (by decide) ready
-  change execute packedWideCommitImage (34619386+fuel) _ true=_ at trace
-  rw [show 34619391+fuel=5+(34619386+fuel) by omega,R1bParents.setupRun s pc,trace]
+  change execute packedWideCommitImage (34605050+fuel) _ true=_ at trace
+  rw [show 34605055+fuel=5+(34605050+fuel) by omega,R1bParents.setupRun s pc,trace]
   simp [hybridUpper,Execution.charge,←Nat.add_assoc,R1bParents.remainingSteps,hybridCut]
 
 theorem hybrid_upper_post (s : MachineState) (regs : ParentRegs s hybridCut) (pc : s.pc=4180)
@@ -74,13 +74,13 @@ private theorem fixedLowerCode : HybridLowerCodeP packedWideCommitImage :=
 
 theorem hybrid_parent_phase (state : MachineState) (fuel : Nat) (regs : ParentRegsP state (2^24-1))
     (pc : state.pc=217572) (output : state.getReg .x8=4294971392) :
-    execute packedWideCommitImage (59785729+fuel) state true =
+    execute packedWideCommitImage (59771393+fuel) state true =
       (do let next ← hybridParentPhase state
           let result ← execute packedWideCommitImage fuel next true
-          return result.charge 177226234 16777215) := by
+          return result.charge 177211898 16777215) := by
   have start : (hybridStart state).pc=217580 := by change state.pc+4+4=_;rw [pc];rfl
   have regs' := hybrid_start_regsP state _ regs
-  rw [show 59785729+fuel=2+(lowerCost 3 256+(1+(34619391+fuel))) by change 59785729+fuel=2+(25166335+(1+(34619391+fuel)));omega,hybrid_start_run state pc,
+  rw [show 59771393+fuel=2+(lowerCost 3 256+(1+(34605055+fuel))) by change 59771393+fuel=2+(25166335+(1+(34605055+fuel)));omega,hybrid_start_run state pc,
     lower_runP packedWideCommitImage fixedLowerCode 256 _ _ (by decide) regs' (fun _ => start) (hybrid_threshold state output)]
   simp only [hybridParentPhase,bind_assoc]
   apply bind_congr_of_forall_mem_support

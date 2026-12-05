@@ -57,7 +57,7 @@ theorem execute_sibling (state : MachineState) (index : Index) (ordinal : Nat) (
   have field : FieldInputs site prepared (siblingAddress index level.val)
       (siblingDestination ordinal level.val) := by
     refine ⟨before, physical_sibling_source state index _ cursor.heap cursor.node,
-      (head.2.2.2 .x21 (by decide)).trans cursor.dest, ?_, ?_, ordinalFit.1, ordinalFit.2.1, ?_, ?_, ?_⟩
+      (head.2.2.2 .x21 (by decide)).trans cursor.dest, ?_, ?_, ordinalFit.1, ordinalFit.2.1, ?_, ?_, ?_, fun skew => sibling_skew_geometry index ordinal level skew⟩
     · simpa only [site, sibling_width_exact] using ordinalFit.2.2.1
     · simpa only [site, sibling_width_exact] using ordinalFit.2.2.2
     · exact fun fast => (sibling_word_geometry index ordinal level fast).1

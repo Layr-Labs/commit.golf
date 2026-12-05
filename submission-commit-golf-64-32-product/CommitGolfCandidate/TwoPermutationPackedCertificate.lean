@@ -22,7 +22,7 @@ structure OpeningFacts (s : Submission) : Prop where
   runs : ∀ (trapdoor : s.scheme.Trapdoor) (positions : Positions) (result : Execution),
     result ∈ support (s.run .opening (trapdoor, positions)) → result.exit = .success ∧
     s.openingSucceeded result = true ∧ result.oracleCalls ≤ OPEN_BUDGET positions.card ∧
-    (positions.card = BATCH → result.cycles ≤ 91600 ∧ (s.readProof result).length ≤ 67489)
+    (positions.card = BATCH → result.cycles ≤ 80783 ∧ (s.readProof result).length ≤ 67488)
   refines : C3PTranscriptRefines s.scheme Hybrid.wireBuilder
 
 def honestCheckInput (oracle : Oracle) (message : Message) (positions : Positions)
@@ -91,7 +91,7 @@ private theorem scheme_commit_budget (oracle : Oracle) (message : Message)
 private theorem opening_run (opens : OpeningFacts s) (trapdoor : s.scheme.Trapdoor) (positions : Positions)
     (opened : Execution) (reached : opened ∈ support (s.run .opening (trapdoor,positions))) :
     opened.exit = .success ∧ s.openingSucceeded opened = true ∧
-    (positions.card = BATCH → opened.cycles ≤ 91600 ∧ (s.readProof opened).length ≤ 67489) := by
+    (positions.card = BATCH → opened.cycles ≤ 80783 ∧ (s.readProof opened).length ≤ 67488) := by
   obtain ⟨success, succeeded, _, scored⟩ := opens.runs trapdoor positions opened reached
   exact ⟨success, succeeded, scored⟩
 
@@ -99,7 +99,7 @@ private theorem opening_run (opens : OpeningFacts s) (trapdoor : s.scheme.Trapdo
 private theorem scheme_open_budget (opens : OpeningFacts s) (oracle : Oracle) (trapdoor : s.scheme.Trapdoor)
     (positions : Positions) (opened : Proof × Nat)
     (reached : opened ∈ support (oracle.run (s.scheme.opening trapdoor positions))) :
-    opened.2 ≤ OPEN_BUDGET positions.card ∧ (positions.card = BATCH → opened.1.length ≤ 67489) := by
+    opened.2 ≤ OPEN_BUDGET positions.card ∧ (positions.card = BATCH → opened.1.length ≤ 67488) := by
   change opened ∈ support (oracle.run (s.readProof <$> s.run .opening (trapdoor,positions))) at reached
   rw [oracle_run_map oracle s.readProof, support_map] at reached
   obtain ⟨execution, execReached, same⟩ := reached
@@ -117,7 +117,7 @@ include commit in
 private theorem honest_machine_resources (opens : OpeningFacts s) (message : Message) (positions : Positions)
     (result : MachineResult) (reached : result ∈ support (s.honestMachine message positions)) :
     result.success = true ∧
-      (positions.card = BATCH → result.commitCycles ≤ commitCycles ∧ result.openingCycles ≤ 91600) := by
+      (positions.card = BATCH → result.commitCycles ≤ commitCycles ∧ result.openingCycles ≤ 80783) := by
   change result ∈ support (do
     let committed ← s.run .commit message
     let opened ← s.run .opening ((s.readCommit committed).2,positions)
@@ -141,7 +141,7 @@ theorem machine_success (opens : OpeningFacts s) : s.MachineSuccess := by
     (writer_support (oracle.world.withAddCost Oracle.callCost) _ result reached)).1
 
 include commit in
-theorem prover_cycles (opens : OpeningFacts s) : s.ProverCycles commitCycles 91600 := by
+theorem prover_cycles (opens : OpeningFacts s) : s.ProverCycles commitCycles 80783 := by
   intro oracle message positions batch
   apply (OracleComp.prEvent_eq_one_iff _ _).mpr
   intro result reached
@@ -184,7 +184,7 @@ theorem honest_budgets (opens : OpeningFacts s) (checks : CheckerFacts s) : s.sc
     exact checks.queryBudget oracle input
   exact ⟨scheme_commit_budget commit oracle message _ committed,opened.1,checked⟩
 
-theorem proof_size (opens : OpeningFacts s) : s.scheme.ProofSize 67489 := by
+theorem proof_size (opens : OpeningFacts s) : s.scheme.ProofSize 67488 := by
   intro oracle message positions batch
   apply (OracleComp.prEvent_eq_one_iff _ _).mpr
   intro result reached
@@ -223,7 +223,7 @@ theorem completeness (opens : OpeningFacts s) (checks : CheckerFacts s) : s.sche
 include commit in
 theorem certificate_of_facts (admitted : s.Admission) (opens : OpeningFacts s) (checks : CheckerFacts s)
     (privateView : s.scheme.Hiding (fun _ budget => min 1 (((budget : ℝ) + 1) / 2 ^ 120))) :
-    Certificate s 67489 commitCycles 91600 where
+    Certificate s 67488 commitCycles 80783 where
   admission := admitted
   machineSuccess := machine_success commit opens
   termination := termination commit opens checks

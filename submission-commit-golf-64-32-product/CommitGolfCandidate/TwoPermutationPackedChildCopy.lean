@@ -62,7 +62,7 @@ theorem execute_child_copy (state : MachineState) (start : Nat)
   · have addr : (copyPrefix state start i).pc=R1bPC.pcAt (start+i) := by
       rcases location with rfl | rfl | rfl | rfl <;> interval_cases i <;>
         simp [copyPrefix,copyCode,execInstrBr,pc,MachineState.setPC,R1bPC.pcAt]
-    have bound : start+i<10624 := by rcases location with rfl | rfl | rfl | rfl <;> omega
+    have bound : start+i<10639 := by rcases location with rfl | rfl | rfl | rfl <;> omega
     rw [←delivered_check_image]
     apply (R1b.Machine.fetched .check (start+i) bound _ addr).trans
     rcases location with rfl | rfl | rfl | rfl <;> interval_cases i <;> apply R1b.Machine.stood <;> decide

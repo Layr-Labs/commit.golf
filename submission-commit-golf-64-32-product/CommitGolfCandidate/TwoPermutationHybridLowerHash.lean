@@ -59,13 +59,13 @@ theorem maskReg_keeps (s : MachineState) (n : Nat) (v : BitVec 256) (r : Reg) (h
 theorem maskReg_mem (s : MachineState) (n : Nat) (v : BitVec 256) : (withMaskReg s n v).mem=s.mem := by
   unfold withMaskReg;split <;> rfl
 
-private theorem extFetch (s : MachineState) (i : Nat) (op : Instr) (hi : i<10624)
+private theorem extFetch (s : MachineState) (i : Nat) (op : Instr) (hi : i<10639)
     (pc : s.pc=R1bPC.pcAt i) (enc : R1b.Machine.stands .check i op) :
     fetch packedImage s = some (.base op) := by
   rw [←delivered_check_image]
   exact (R1b.Machine.fetched .check i hi s pc).trans (R1b.Machine.stood enc)
 
-private theorem extJump (s : MachineState) (i j : Nat) (off : BitVec 21) (bound : i<10624)
+private theorem extJump (s : MachineState) (i j : Nat) (off : BitVec 21) (bound : i<10639)
     (pc : s.pc=R1bPC.pcAt i) (enc : R1b.Machine.stands .check i (.JAL .x0 off))
     (eq : R1bPC.pcAt i+signExtend21 off=R1bPC.pcAt j) : GroupHop s (s.setPC (R1bPC.pcAt j)) 1 := by
   apply one _ _ _ (extFetch _ _ _ bound pc enc) _ rfl

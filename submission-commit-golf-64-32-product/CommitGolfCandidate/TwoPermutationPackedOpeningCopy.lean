@@ -1,4 +1,5 @@
 import CommitGolfCandidate.TwoPermutationPackedOpeningFastCopy
+import CommitGolfCandidate.OpeningSkewCopyField
 import CommitGolfCandidate.TwoPermutationPackedOpeningCapMoves
 import CommitGolfCandidate.TwoPermutationPackedOpeningBytes
 import CommitGolfCandidate.TwoPermutationPackedCopy
@@ -24,7 +25,7 @@ def fieldCode (site : CopySite) : CopyCode where
     simpa only [Nat.zero_add, copyStore] using fetch_copy_store site ⟨offset, inside⟩ state pc
 
 /-- Slow sites still use the unchanged halfword instructions in the actual image. -/
-def slowFieldCode (site : CopySite) (slow : site.fast=false) : CopyCode where
+def slowFieldCode (site : CopySite) (slow : site.fast=false) (plain : site.skew=false) : CopyCode where
   image := openingImage
   start := site.start
   count := site.halfwords
@@ -37,15 +38,16 @@ def slowFieldCode (site : CopySite) (slow : site.fast=false) : CopyCode where
   load := fun j inside state pc => by
     exact packed_fetch_base state (site.start+2*j) _
       (by have h : site.start+2*j+1 < 667 := copy_site_inside site ⟨j,inside⟩; omega) pc
-      (slow_pairs_decoded site slow ⟨j,inside⟩).1
+      (slow_pairs_decoded site slow plain ⟨j,inside⟩).1
   store := fun j inside state pc => by
     simpa only [Nat.zero_add, copyStore] using
       packed_fetch_base state (site.start+2*j+1) _ (copy_site_inside site ⟨j,inside⟩) pc
-        (slow_pairs_decoded site slow ⟨j,inside⟩).2
+        (slow_pairs_decoded site slow plain ⟨j,inside⟩).2
 
 def copyState (site : CopySite) (state : MachineState) : MachineState :=
   if fast : site.fast=true then fastCopyState site fast state
-  else copyField (slowFieldCode site (by cases h : site.fast <;> simp_all)) state
+  else if skew : site.skew=true then OpeningSkewCopy.copyPrefix state 23
+  else copyField (slowFieldCode site (by simpa using fast) (by simpa using skew)) state
 
 structure FieldInputs (site : CopySite) (state : MachineState) (source target : Nat) : Prop where
   pc : state.pc = BitVec.ofNat 64 (4096+4*site.start)
@@ -58,10 +60,11 @@ structure FieldInputs (site : CopySite) (state : MachineState) (source target : 
   sourceFour : site.fast=true → source % 4 = 0
   targetFour : site.fast=true → target % 4 = 0
   sourceGap : site.fast=true → source+2*site.halfwords+8 ≤ target
+  skewGeometry : site.skew=true → source%8=0 ∧ target%4=2 ∧ source+40≤target
 
 private theorem FieldInputs.ready {site : CopySite} {state : MachineState} {source target : Nat}
-    (input : FieldInputs site state source target) (slow : site.fast=false) :
-    CopyReady (slowFieldCode site slow) state source target 0 := by
+    (input : FieldInputs site state source target) (slow : site.fast=false) (plain : site.skew=false) :
+    CopyReady (slowFieldCode site slow plain) state source target 0 := by
   refine ⟨?_, input.sourceReg, ?_, ?_, input.targetFit, input.sourceEven, input.targetEven⟩
   · simpa [slowFieldCode] using input.pc
   · simpa [slowFieldCode] using input.targetReg
@@ -81,9 +84,18 @@ theorem FieldInputs.run {site : CopySite} {state : MachineState} {source target 
   · rename_i fast
     exact fun fuel coins => (input.fastReady fast).execute fast fuel coins
   · rename_i slow
-    have h : site.fast=false := by cases h : site.fast <;> simp_all
-    simpa only [CopySite.cycles,h,Bool.false_eq_true,ite_false,RunsOpeningBlock,slowFieldCode] using
-      copy_field_execute (slowFieldCode site h) state source target (input.ready h)
+    have noFast : site.fast=false := by simpa using slow
+    split
+    · rename_i skew
+      have geometry := input.skewGeometry skew
+      have fit : target+30≤MEMORY_BYTES := by simpa [skew_width site skew] using input.targetFit
+      simpa [CopySite.cycles,noFast,skew,RunsOpeningBlock] using
+        OpeningSkewCopy.run openingImage site.start state source target input.pc input.sourceReg input.targetReg
+          geometry.1 geometry.2.1 geometry.2.2 fit (skew_fetch site skew)
+    · rename_i normal
+      have plain : site.skew=false := by simpa using normal
+      simpa [CopySite.cycles,noFast,plain,RunsOpeningBlock,slowFieldCode] using
+        copy_field_execute (slowFieldCode site noFast plain) state source target (input.ready noFast plain)
 
 theorem FieldInputs.final_pc {site : CopySite} {state : MachineState} {source target : Nat}
     (input : FieldInputs site state source target) :
@@ -93,8 +105,15 @@ theorem FieldInputs.final_pc {site : CopySite} {state : MachineState} {source ta
   · rename_i fast
     exact (input.fastReady fast).final_pc fast
   · rename_i slow
-    have h : site.fast=false := by cases h : site.fast <;> simp_all
-    exact copy_field_pc (slowFieldCode site h) state source target (input.ready h)
+    split
+    · rename_i skew
+      rw [OpeningSkewCopy.final_pc,input.pc,show (120:Word)=BitVec.ofNat 64 120 by rfl,
+        ←BitVec.ofNat_add,skew_width site skew]
+      congr 1
+    · rename_i normal
+      have noFast : site.fast=false := by simpa using slow
+      have plain : site.skew=false := by simpa using normal
+      exact copy_field_pc (slowFieldCode site noFast plain) state source target (input.ready noFast plain)
 
 theorem copy_register (site : CopySite) (state : MachineState) (reg : Reg) (kept : reg ≠ .x31) :
     (copyState site state).getReg reg = state.getReg reg := by
@@ -102,7 +121,9 @@ theorem copy_register (site : CopySite) (state : MachineState) (reg : Reg) (kept
   split
   · rename_i fast
     exact fast_copy_register site fast state reg kept
-  · exact copy_field_register _ state reg kept
+  · split
+    · exact OpeningSkewCopy.prefix_reg state 23 (by decide) reg kept
+    · exact copy_field_register _ state reg kept
 
 theorem FieldInputs.memory {site : CopySite} {state : MachineState} {source target : Nat}
     (input : FieldInputs site state source target) :
@@ -114,8 +135,17 @@ theorem FieldInputs.memory {site : CopySite} {state : MachineState} {source targ
   · rename_i fast
     exact (input.fastReady fast).memory fast
   · rename_i slow
-    have h : site.fast=false := by cases h : site.fast <;> simp_all
-    exact copy_field_memory (slowFieldCode site h) state source target (input.ready h)
+    split
+    · rename_i skew
+      have geometry := input.skewGeometry skew
+      have fit : target+30≤MEMORY_BYTES := by simpa [skew_width site skew] using input.targetFit
+      rw [skew_width site skew]
+      exact OpeningSkewCopy.field_memory state source target input.sourceReg input.targetReg
+        geometry.1 geometry.2.1 geometry.2.2 fit
+    · rename_i normal
+      have noFast : site.fast=false := by simpa using slow
+      have plain : site.skew=false := by simpa using normal
+      exact copy_field_memory (slowFieldCode site noFast plain) state source target (input.ready noFast plain)
 
 theorem FieldInputs.bytes {site : CopySite} {state : MachineState} {source target : Nat}
     (input : FieldInputs site state source target) :

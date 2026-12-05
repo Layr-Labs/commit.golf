@@ -9,35 +9,39 @@ open R1bPC (pcAt)
 set_option maxHeartbeats 1600000
 set_option maxRecDepth 8192
 
-inductive Route | count | length | low | high | packed deriving DecidableEq
+inductive Route | count | length | low | high | packed | full deriving DecidableEq
 
-def frontierCount (x : CheckInput) := (Carry.read x.proof 67488).toNat
+def frontierCount (x : CheckInput) := (Carry.read x.proof 67486).toNat
 def Route.ofInput (x : CheckInput) : Route :=
-  if x.positions.card≠128 then .count else if x.proof.length≠67489 then .length
-  else if frontierCount x<117 then .low else if 128<frontierCount x then .high else .packed
+  if x.positions.card≠128 then .count else if x.proof.length≠67487 then
+    (if x.proof.length=67488 then .full else .length)
+  else if frontierCount x<117 then .low else if 127<frontierCount x then .high else .packed
 
 def Route.code (r : Route) : List (Nat×Instr) :=
   [(0,.JAL .x0 1488),(372,.ADDI .x6 .x0 128),(373,.BEQ .x16 .x6 8)] ++
-  (if r=.count then [(374,.JAL .x0 40604)] else
-   [(375,.LUI .x6 16),(376,.ADDI .x6 .x6 1953),(377,.BEQ .x17 .x6 8)] ++
-   (if r=.length then [(378,.JAL .x0 40588)] else
-    [(379,.ADDI .x8 .x15 0),(380,.LUI .x6 16),(381,.ADDI .x6 .x6 1952),
+  (if r=.count then [(374,.JAL .x0 41000)] else
+   [(375,.LUI .x6 16),(376,.ADDI .x6 .x6 1951),(377,.BEQ .x17 .x6 8)] ++
+   (if r=.length ∨ r=.full then
+    [(378,.JAL .x0 40992),(10626,.ADDI .x6 .x6 1),(10627,.BEQ .x17 .x6 8)] ++
+      (if r=.length then [(10628,.JAL .x0 (BitVec.ofInt 21 (-16)))] else
+        [(10629,.ADDI .x17 .x17 352),(10630,.JAL .x0 (BitVec.ofInt 21 (-40940))),(395,.ADDI .x18 .x15 0)]) else
+    [(379,.ADDI .x8 .x15 0),(380,.LUI .x6 16),(381,.ADDI .x6 .x6 1950),
      (382,.ADD .x9 .x8 .x6),(383,.LBU .x7 .x9 0),(384,.ADDI .x6 .x0 117),(385,.BGEU .x7 .x6 8)] ++
-    (if r=.low then [(386,.JAL .x0 40564)] else [(387,.ADDI .x6 .x0 128),(388,.BGEU .x6 .x7 8)] ++
+    (if r=.low then [(386,.JAL .x0 40564)] else [(387,.ADDI .x6 .x0 127),(388,.BGEU .x6 .x7 8)] ++
      (if r=.high then [(389,.JAL .x0 40552)] else [(390,.ADDI .x6 .x0 30),(391,.MUL .x17 .x7 .x6),
      (392,.LUI .x6 16),(393,.ADDI .x6 .x6 2560),(394,.ADD .x17 .x17 .x6),(395,.ADDI .x18 .x15 0)]))))
 
 def Route.next (r : Route) : Nat := match r with
-  | .count|.length=>10525 | .low|.high=>10527 | .packed=>396
+  | .count|.length=>10624 | .low|.high=>10527 | .packed|.full=>396
 
 
-private theorem jump (s : MachineState) (i j : Nat) (d : BitVec 21) (hi : i<10624)
+theorem checkJump (s : MachineState) (i j : Nat) (d : BitVec 21) (hi : i<10639)
     (pc : s.pc=pcAt i) (enc : Machine.stands .check i (.JAL .x0 d))
     (toPC : pcAt i+signExtend21 d=pcAt j) : Runs .check s (s.setPC (pcAt j)) 1 1 := by
   apply one hi pc _ (stood enc)
   simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,MachineState.setReg,pc,toPC]
 
-private theorem eqBranch (s : MachineState) (i j : Nat) (a b : Reg) (hi : i<10624)
+private theorem eqBranch (s : MachineState) (i j : Nat) (a b : Reg) (hi : i<10639)
     (pc : s.pc=pcAt i) (enc : Machine.stands .check i (.BEQ a b 8))
     (toPC : (if s.getReg a=s.getReg b then pcAt i+signExtend13 8 else pcAt i+4)=pcAt j) :
     Runs .check s (s.setPC (pcAt j)) 1 1 := by
@@ -45,7 +49,7 @@ private theorem eqBranch (s : MachineState) (i j : Nat) (a b : Reg) (hi : i<1062
   by_cases cond : s.getReg a=s.getReg b <;> simp [cond] at toPC <;>
     simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,cond,pc,toPC]
 
-private theorem geBranch (s : MachineState) (i j : Nat) (a b : Reg) (hi : i<10624)
+private theorem geBranch (s : MachineState) (i j : Nat) (a b : Reg) (hi : i<10639)
     (pc : s.pc=pcAt i) (enc : Machine.stands .check i (.BGEU a b 8))
     (toPC : (if (s.getReg a).ult (s.getReg b) then pcAt i+4 else pcAt i+signExtend13 8)=pcAt j) :
     Runs .check s (s.setPC (pcAt j)) 1 1 := by
@@ -60,8 +64,8 @@ structure RouteResult (x : CheckInput) (r : Route) (s t : MachineState) : Prop w
   run : Runs .check s t r.code.length (cost r)
   pc : t.pc=pcAt r.next
   mem : t.mem=s.mem
-  len : t.getReg .x17=W (if r=.packed then 64000+30*frontierCount x else x.proof.length)
-  ptr : r=.packed → t.getReg .x18=W proofBase
+  len : t.getReg .x17=W (if r=.packed then 64000+30*frontierCount x else if r=.full then 67840 else x.proof.length)
+  ptr : (r=.packed ∨ r=.full) → t.getReg .x18=W proofBase
   keep : ∀ reg,reg∈[Reg.x11,.x13,.x14,.x15,.x16] → t.getReg reg=s.getReg reg
 
 private theorem entryLength (s : MachineState) :
@@ -70,16 +74,16 @@ private theorem entryLength (s : MachineState) :
 private theorem routeState (x : CheckInput) (s : MachineState) (fits : x.proof.length≤8388615680)
     (pc : s.pc=pcAt 0) (count : s.getReg .x16=W x.positions.card) (len : s.getReg .x17=W x.proof.length)
     (packet : s.getReg .x15=W proofBase)
-    (readTag : x.proof.length=67489 → s.getByte (W (proofBase+67488))=Carry.read x.proof 67488) :
+    (readTag : x.proof.length=67487 → s.getByte (W (proofBase+67486))=Carry.read x.proof 67486) :
     ∃ t,RouteResult x (Route.ofInput x) s t := by
   have cb:=TwoPermutationPrototype.Checker.checker_positions_bound x
   have countEq : s.getReg .x16=128 ↔ x.positions.card=128 := by
     rw [count];constructor
     · exact Machine.wordNumber (by omega) (by decide : 128<2^64)
     · intro h;rw [h] <;> rfl
-  have lenEq : s.getReg .x17=67489 ↔ x.proof.length=67489 := by
+  have lenEq : s.getReg .x17=67487 ↔ x.proof.length=67487 := by
     rw [len];constructor
-    · exact Machine.wordNumber (by omega) (by decide : 67489<2^64)
+    · exact Machine.wordNumber (by omega) (by decide : 67487<2^64)
     · intro h;rw [h] <;> rfl
   let q372:=s.setPC (pcAt 372)
   have run372 : Runs .check s q372 1 1:=Codec.checkEnter s pc
@@ -94,13 +98,13 @@ private theorem routeState (x : CheckInput) (s : MachineState) (fits : x.proof.l
     have e374:=eqBranch q373 373 374 .x16 .x6 (by decide) rfl (by decide) (by
       rw [if_neg (mt cmp373.mp batch)] <;> decide)
     have run374:=run373.trans e374
-    let t:=q374.setPC (pcAt 10525)
-    have last:=jump q374 374 10525 40604 (by decide) rfl (by decide) (by decide)
+    let t:=q374.setPC (pcAt 10624)
+    have last:=checkJump q374 374 10624 41000 (by decide) rfl (by decide) (by decide)
     have classify : Route.ofInput x=.count := by simp [Route.ofInput,batch]
     rw [classify]
     refine ⟨t,⟨run374.trans last,rfl,rfl,?_,?_,?_⟩⟩
     · exact len
-    · intro bad;cases bad
+    · simp
     · intro reg hr;simp only [List.mem_cons,List.not_mem_nil,or_false] at hr
       rcases hr with rfl|rfl|rfl|rfl|rfl <;> rfl
   case pos =>
@@ -112,26 +116,59 @@ private theorem routeState (x : CheckInput) (s : MachineState) (fits : x.proof.l
     have e376:=one (c:=.check) (n:=375) (by decide) (show q375.pc=pcAt 375 from rfl) (.LUI .x6 16) (stood (by decide))
       (show ordinaryStep q375 _=some q376 from rfl)
     have run376:=run375.trans e376
-    let q377:=execInstrBr q376 (.ADDI .x6 .x6 1953)
-    have e377:=one (c:=.check) (n:=376) (by decide) (show q376.pc=pcAt 376 from rfl) (.ADDI .x6 .x6 1953) (stood (by decide))
+    let q377:=execInstrBr q376 (.ADDI .x6 .x6 1951)
+    have e377:=one (c:=.check) (n:=376) (by decide) (show q376.pc=pcAt 376 from rfl) (.ADDI .x6 .x6 1951) (stood (by decide))
       (show ordinaryStep q376 _=some q377 from rfl)
     have run377:=run376.trans e377
-    have cmp377 : q377.getReg .x17=q377.getReg .x6 ↔ x.proof.length=67489 := lenEq
-    by_cases size : x.proof.length=67489
+    have cmp377 : q377.getReg .x17=q377.getReg .x6 ↔ x.proof.length=67487 := lenEq
+    by_cases size : x.proof.length=67487
     case neg =>
       let q378:=q377.setPC (pcAt 378)
       have e378:=eqBranch q377 377 378 .x17 .x6 (by decide) rfl (by decide) (by
         rw [if_neg (mt cmp377.mp size)] <;> decide)
       have run378:=run377.trans e378
-      let t:=q378.setPC (pcAt 10525)
-      have last:=jump q378 378 10525 40588 (by decide) rfl (by decide) (by decide)
-      have classify : Route.ofInput x=.length := by simp [Route.ofInput,batch,size]
-      rw [classify]
-      refine ⟨t,⟨run378.trans last,rfl,rfl,?_,?_,?_⟩⟩
-      · exact len
-      · intro bad;cases bad
-      · intro reg hr;simp only [List.mem_cons,List.not_mem_nil,or_false] at hr
-        rcases hr with rfl|rfl|rfl|rfl|rfl <;> rfl
+      let probe := q378.setPC (pcAt 10626)
+      have jumpProbe := checkJump q378 378 10626 40992 (by decide) rfl (by decide) (by decide)
+      let compared := execInstrBr probe (.ADDI .x6 .x6 1)
+      have bump := one (c:=.check) (n:=10626) (by decide) (show probe.pc=pcAt 10626 from rfl)
+        (.ADDI .x6 .x6 1) (stood (by decide)) (show ordinaryStep probe _=some compared from rfl)
+      have tail := (run378.trans jumpProbe).trans bump
+      have fullEq : compared.getReg .x17=compared.getReg .x6 ↔ x.proof.length=67488 := by
+        change s.getReg .x17 = 67488 ↔ _
+        rw [len]
+        exact ⟨Machine.wordNumber (by omega) (by decide : 67488<2^64), fun h => by rw [h]; rfl⟩
+      by_cases full : x.proof.length=67488
+      · let toFull := compared.setPC (pcAt 10629)
+        have branch := eqBranch compared 10627 10629 .x17 .x6 (by decide) rfl (by decide)
+          (by rw [if_pos (fullEq.mpr full)]; decide)
+        let expanded := execInstrBr toFull (.ADDI .x17 .x17 352)
+        have expand := one (c:=.check) (n:=10629) (by decide) (show toFull.pc=pcAt 10629 from rfl)
+          (.ADDI .x17 .x17 352) (stood (by decide)) (show ordinaryStep toFull _=some expanded from rfl)
+        let resume := expanded.setPC (pcAt 395)
+        have resumeRun := checkJump expanded 10630 395 (BitVec.ofInt 21 (-40940)) (by decide) rfl (by decide) (by decide)
+        let final := execInstrBr resume (.ADDI .x18 .x15 0)
+        have base := one (c:=.check) (n:=395) (by decide) (show resume.pc=pcAt 395 from rfl)
+          (.ADDI .x18 .x15 0) (stood (by decide)) (show ordinaryStep resume _=some final from rfl)
+        rw [show Route.ofInput x=.full by simp [Route.ofInput,batch,size,full]]
+        refine ⟨final,⟨((((tail.trans branch).trans expand).trans resumeRun).trans base),rfl,rfl,?_,?_,?_⟩⟩
+        · change s.getReg .x17+352=67840
+          rw [len,full]; rfl
+        · intro _
+          exact (BitVec.add_zero _).trans packet
+        · intro reg hr
+          simp only [List.mem_cons,List.not_mem_nil,or_false] at hr
+          rcases hr with rfl|rfl|rfl|rfl|rfl <;> rfl
+      · let miss := compared.setPC (pcAt 10628)
+        have branch := eqBranch compared 10627 10628 .x17 .x6 (by decide) rfl (by decide)
+          (by rw [if_neg (mt fullEq.mp full)]; decide)
+        have finish := checkJump miss 10628 10624 (BitVec.ofInt 21 (-16)) (by decide) rfl (by decide) (by decide)
+        rw [show Route.ofInput x=.length by simp [Route.ofInput,batch,size,full]]
+        refine ⟨_,⟨(tail.trans branch).trans finish,rfl,rfl,?_,?_,?_⟩⟩
+        · exact len
+        · simp
+        · intro reg hr
+          simp only [List.mem_cons,List.not_mem_nil,or_false] at hr
+          rcases hr with rfl|rfl|rfl|rfl|rfl <;> rfl
     case pos =>
       let q379:=q377.setPC (pcAt 379)
       have e379:=eqBranch q377 377 379 .x17 .x6 (by decide) rfl (by decide) (by
@@ -145,18 +182,18 @@ private theorem routeState (x : CheckInput) (s : MachineState) (fits : x.proof.l
       have e381:=one (c:=.check) (n:=380) (by decide) (show q380.pc=pcAt 380 from rfl) (.LUI .x6 16) (stood (by decide))
         (show ordinaryStep q380 _=some q381 from rfl)
       have run381:=run380.trans e381
-      let q382:=execInstrBr q381 (.ADDI .x6 .x6 1952)
-      have e382:=one (c:=.check) (n:=381) (by decide) (show q381.pc=pcAt 381 from rfl) (.ADDI .x6 .x6 1952) (stood (by decide))
+      let q382:=execInstrBr q381 (.ADDI .x6 .x6 1950)
+      have e382:=one (c:=.check) (n:=381) (by decide) (show q381.pc=pcAt 381 from rfl) (.ADDI .x6 .x6 1950) (stood (by decide))
         (show ordinaryStep q381 _=some q382 from rfl)
       have run382:=run381.trans e382
       let q383:=execInstrBr q382 (.ADD .x9 .x8 .x6)
       have e383:=one (c:=.check) (n:=382) (by decide) (show q382.pc=pcAt 382 from rfl) (.ADD .x9 .x8 .x6) (stood (by decide))
         (show ordinaryStep q382 _=some q383 from rfl)
       have run383:=run382.trans e383
-      have addr : q383.getReg .x9+0=W (proofBase+67488) := by
-        change s.getReg .x15+0+W 67488+0=_
+      have addr : q383.getReg .x9+0=W (proofBase+67486) := by
+        change s.getReg .x15+0+W 67486+0=_
         rw [packet] <;> decide
-      have safe : accessValid (W (proofBase+67488)) 1=true := by decide
+      have safe : accessValid (W (proofBase+67486)) 1=true := by decide
       let q384:=execInstrBr q383 (.LBU .x7 .x9 0)
       have e384:=one (c:=.check) (n:=383) (by decide) (show q383.pc=pcAt 383 from rfl) (.LBU .x7 .x9 0) (stood (by decide))
         (show ordinaryStep q383 _=some q384 by
@@ -168,10 +205,10 @@ private theorem routeState (x : CheckInput) (s : MachineState) (fits : x.proof.l
         rw [addr];change (s.getByte _).zeroExtend 64=_;rw [readTag size]
         apply BitVec.eq_of_toNat_eq
         rw [BitVec.toNat_setWidth_of_le (by decide : 8≤64),BitVec.toNat_ofNat]
-        have bound : frontierCount x<256 := (Carry.read x.proof 67488).isLt
+        have bound : frontierCount x<256 := (Carry.read x.proof 67486).isLt
         exact (Nat.mod_eq_of_lt (by omega : frontierCount x<2^64)).symm
       have natural : (W (frontierCount x)).toNat=frontierCount x := by
-        have bound : frontierCount x<256 := (Carry.read x.proof 67488).isLt
+        have bound : frontierCount x<256 := (Carry.read x.proof 67486).isLt
         rw [W,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega : frontierCount x<2^64)]
       let q385:=execInstrBr q384 (.ADDI .x6 .x0 117)
       have e385:=one (c:=.check) (n:=384) (by decide) (show q384.pc=pcAt 384 from rfl) (.ADDI .x6 .x0 117) (stood (by decide))
@@ -186,12 +223,12 @@ private theorem routeState (x : CheckInput) (s : MachineState) (fits : x.proof.l
           rw [cmp385,if_pos (decide_eq_true low)] <;> decide)
         have run386:=run385.trans e386
         let t:=q386.setPC (pcAt 10527)
-        have last:=jump q386 386 10527 40564 (by decide) rfl (by decide) (by decide)
+        have last:=checkJump q386 386 10527 40564 (by decide) rfl (by decide) (by decide)
         have classify : Route.ofInput x=.low := by simp [Route.ofInput,batch,size,low]
         rw [classify]
         refine ⟨t,⟨run386.trans last,rfl,rfl,?_,?_,?_⟩⟩
         · exact len
-        · intro bad;cases bad
+        · simp
         · intro reg hr;simp only [List.mem_cons,List.not_mem_nil,or_false] at hr
           rcases hr with rfl|rfl|rfl|rfl|rfl <;> rfl
       case neg =>
@@ -199,25 +236,25 @@ private theorem routeState (x : CheckInput) (s : MachineState) (fits : x.proof.l
         have e387:=geBranch q385 385 387 .x7 .x6 (by decide) rfl (by decide) (by
           rw [cmp385,if_neg (by simpa using low)] <;> decide)
         have run387:=run385.trans e387
-        let q388:=execInstrBr q387 (.ADDI .x6 .x0 128)
-        have e388:=one (c:=.check) (n:=387) (by decide) (show q387.pc=pcAt 387 from rfl) (.ADDI .x6 .x0 128) (stood (by decide))
+        let q388:=execInstrBr q387 (.ADDI .x6 .x0 127)
+        have e388:=one (c:=.check) (n:=387) (by decide) (show q387.pc=pcAt 387 from rfl) (.ADDI .x6 .x0 127) (stood (by decide))
           (show ordinaryStep q387 _=some q388 from rfl)
         have run388:=run387.trans e388
-        have cmp388 : (q388.getReg .x6).ult (q388.getReg .x7)=decide (128<frontierCount x) := by
-          change decide (128<(q384.getReg .x7).toNat)=_;rw [tag,natural]
-        by_cases high : 128<frontierCount x
+        have cmp388 : (q388.getReg .x6).ult (q388.getReg .x7)=decide (127<frontierCount x) := by
+          change decide (127<(q384.getReg .x7).toNat)=_;rw [tag,natural]
+        by_cases high : 127<frontierCount x
         case pos =>
           let q389:=q388.setPC (pcAt 389)
           have e389:=geBranch q388 388 389 .x6 .x7 (by decide) rfl (by decide) (by
             rw [cmp388,if_pos (decide_eq_true high)] <;> decide)
           have run389:=run388.trans e389
           let t:=q389.setPC (pcAt 10527)
-          have last:=jump q389 389 10527 40552 (by decide) rfl (by decide) (by decide)
+          have last:=checkJump q389 389 10527 40552 (by decide) rfl (by decide) (by decide)
           have classify : Route.ofInput x=.high := by simp [Route.ofInput,batch,size,low,high]
           rw [classify]
           refine ⟨t,⟨run389.trans last,rfl,rfl,?_,?_,?_⟩⟩
           · exact len
-          · intro bad;cases bad
+          · simp
           · intro reg hr;simp only [List.mem_cons,List.not_mem_nil,or_false] at hr
             rcases hr with rfl|rfl|rfl|rfl|rfl <;> rfl
         case neg =>
@@ -273,8 +310,8 @@ theorem routeRun (x : CheckInput) (fits : x.proof.length≤8388615680) :
     ∃ t,RouteResult x (Route.ofInput x) (initial x) t := by
   apply routeState x (initial x) fits rfl rfl rfl rfl
   intro len
-  have bound : 67488<x.proof.length:=by omega
-  exact (TwoPermutationPrototype.Checker.check_input_proof_byte x (by change _≤8858378240;omega) 67488 bound).trans
+  have bound : 67486<x.proof.length:=by omega
+  exact (TwoPermutationPrototype.Checker.check_input_proof_byte x (by change _≤8858378240;omega) 67486 bound).trans
     (by simp [Carry.read,List.getElem?_eq_getElem bound])
 
 end TwoPermutationPrototype.Packed.Checker

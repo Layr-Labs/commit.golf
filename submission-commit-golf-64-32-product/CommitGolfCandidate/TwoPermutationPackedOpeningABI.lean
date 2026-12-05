@@ -120,7 +120,7 @@ theorem wide_prefix_empty (s : Submission) (abi : OpeningABI s)
 
 /-- Cycles of R1b's records, cap preparation, cap walk and root exit, from word 13 to the codec. -/
 def restCycles (positions : Positions) : Nat :=
-  (467*positions.card-1)+770+capSubtreeCycles (groupsBefore positions positions.card) 1 8+5
+  (415*positions.card-1)+770+capSubtreeCycles (groupsBefore positions positions.card) 1 8+5
 
 /-- What the records, the cap and the root exit leave in memory. -/
 structure RestPhysical (s : Submission) (trapdoor : BitVec (8*s.sizes.trapdoor))
@@ -181,8 +181,8 @@ theorem wide_prefix_from (recordsExecute : RecordsExecute) (s : Submission) (abi
   obtain ⟨after, ranCap, afterPC, endPosition, footerBytes⟩ :=
     cap_subtree grouped prepared 1 8 dest Opening.cap_span_root root rootPC above aligned room
   let final := exitPrefix (advanceUp after) 1
-  have ranRecords : RunsOpeningBlock begin lower (467*positions.card-1) := by
-    have charged : recordsCost positions.card 0 positions.card = 467*positions.card-1 := by
+  have ranRecords : RunsOpeningBlock begin lower (415*positions.card-1) := by
+    have charged : recordsCost positions.card 0 positions.card = 415*positions.card-1 := by
       simp [recordsCost, positive]
     exact charged ▸ assembled.run
   have ranPrep : RunsOpeningBlock lower prepared 770 :=
@@ -204,10 +204,10 @@ theorem wide_prefix_from (recordsExecute : RecordsExecute) (s : Submission) (abi
     have rExit := (root_exit after afterPC endPosition.nodeWord fuel coins).1
     have same : capSubtreeCycles (groupsBefore positions positions.card) 1 8 = capSubtreeCycles grouped 1 8 := rfl
     have amount : restCycles positions+fuel =
-        (467*positions.card-1)+770+capSubtreeCycles grouped 1 8+(5+fuel) := by unfold restCycles; omega
+        (415*positions.card-1)+770+capSubtreeCycles grouped 1 8+(5+fuel) := by unfold restCycles; omega
     have prefixTrace := ((ranRecords.next ranPrep).next ranCap) (5+fuel) coins
     rw [amount,prefixTrace,rExit]
-    have cost : restCycles positions=(467*positions.card-1)+770+capSubtreeCycles grouped 1 8+5 := by
+    have cost : restCycles positions=(415*positions.card-1)+770+capSubtreeCycles grouped 1 8+5 := by
       unfold restCycles; omega
     simp [Execution.charge,bind_assoc,cost,Nat.add_assoc,final]
   · exact (root_prefix_fields after afterPC endPosition.nodeWord).1
@@ -291,7 +291,7 @@ theorem opening_success (s : Submission) (abi : OpeningABI s)
 theorem opening_scored_limits (s : Submission) (trapdoor : BitVec (8*s.sizes.trapdoor))
     (positions : Positions) (result : Execution) (physical : OpenPhysical s trapdoor positions result)
     (count : positions.card = BATCH) :
-    result.cycles ≤ 69767 ∧ (result.state.getReg .x11).toNat ≤ 67840 := by
+    result.cycles ≤ 63111 ∧ (result.state.getReg .x11).toNat ≤ 67840 := by
   rw [physical.cycles, physical.length]
   exact scheduled_scored_limits positions count
 

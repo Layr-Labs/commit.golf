@@ -14,7 +14,7 @@ set_option maxHeartbeats 8000000
 
 theorem commit_trace_resources (initial : RiscvZkvm.Rv64.MachineState) (r : Execution)
     (h : r ∈ support (RV64.C3P.commitTraceP initial)) :
-    r.exit = .success ∧ r.cycles = 1267859988 ∧ r.oracleCalls = 83886079 := by
+    r.exit = .success ∧ r.cycles = 1267757592 ∧ r.oracleCalls = 83886079 := by
   unfold RV64.C3P.commitTraceP at h
   simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at h
   obtain ⟨_, _, _, _, rfl⟩ := h
@@ -22,19 +22,18 @@ theorem commit_trace_resources (initial : RiscvZkvm.Rv64.MachineState) (r : Exec
 
 theorem commit_resources_of (s : Submission) (lay : RV64.C3P.PairedCommitLayout s) (message : Message)
     (result : Execution) (reachable : result ∈ support (s.run .commit message)) :
-    result.exit = .success ∧ result.cycles = 1267859988 ∧ result.oracleCalls = 83886079 := by
+    result.exit = .success ∧ result.cycles = 1267757592 ∧ result.oracleCalls = 83886079 := by
   have run : s.run .commit message = RV64.C3P.commitTraceP (s.initialState .commit message) := by
     change execute (s.image .commit) (s.steps .commit) (s.initialState .commit message) true = _
-    rw [lay.image, show s.steps .commit = 278004251 + (s.steps .commit - 278004251) by
+    rw [lay.image, show s.steps .commit = 277901855 + (s.steps .commit - 277901855) by
       have := lay.fuel; omega]
-    exact RV64.C3P.paired_commit_execution _ (RV64.C3P.paired_commit_entry _ lay message)
-      (RV64.C3P.paired_commit_selector _ message) _
+    exact RV64.C3P.paired_commit_execution _ (RV64.C3P.paired_commit_entry _ lay message) _
   rw [run] at reachable
   exact commit_trace_resources _ result reachable
 
 theorem paired_commit_resources (message : Message) (result : Execution)
     (reachable : result ∈ support (pairedSubmission.run .commit message)) :
-    result.exit = .success ∧ result.cycles = 1267859988 ∧ result.oracleCalls = 83886079 :=
+    result.exit = .success ∧ result.cycles = 1267757592 ∧ result.oracleCalls = 83886079 :=
   commit_resources_of pairedSubmission paired_commit_layout message result reachable
 
 theorem paired_read_proof_length (s : Submission) (result : Execution) (succeeded : s.openingSucceeded result = true) :
@@ -63,15 +62,21 @@ theorem paired_opening_facts : OpeningFacts pairedSubmission where
       have size : positions.card = 128 := batch
       refine ⟨?_, ?_⟩
       · rw [cycles]
-        have extra : CommitGolfCandidate.R1b.Opening.extra positions.card
-            (PackedOpening.proofFromTrapdoor (s := pairedSubmission) (PackedOpening.trapdoorOf pairedSubmission P)
-              positions).length ≤ 11192 := by
-          unfold CommitGolfCandidate.R1b.Opening.extra; split_ifs <;> omega
-        unfold PackedOpening.scheduledCycles at cyc
+        let xs:=PackedOpening.proofFromTrapdoor (s:=pairedSubmission) (PackedOpening.trapdoorOf pairedSubmission P) positions
+        have nonempty : positions.card≠0 := by omega
+        have length : xs.length=64000+30*(capFrontierNodes
+            (Opening.groupsBefore positions positions.card) 1 8).length := by
+          simp [xs,PackedOpening.proofFromTrapdoor,List.length_flatMap,Hybrid.record_bytes,proof_digest_length,
+            Opening.openingNodes,nonempty,size,Nat.mul_comm]
+        have frontier:=PackedOpening.opening_cap_cycles_frontier (Opening.groupsBefore positions positions.card)
+        have cap:=PackedOpening.opening_cap_cycles_bound (Opening.groupsBefore positions positions.card)
+        have amount:=Opening.opening_nodes_bound positions
+        rw [Opening.openingNodes,if_neg nonempty,size] at amount
+        change 12+(PackedOpening.Prepass.prepassCycles positions.card + PackedOpening.restCost positions xs.length) ≤ _
         unfold PackedOpening.restCost PackedOpening.restCycles PackedOpening.Prepass.prepassCycles
-        rw [ite_eq_right (by omega)] at cyc
-        rw [size] at cyc extra ⊢
-        omega
+          CommitGolfCandidate.R1b.Opening.extra
+        rw [size] at length frontier cap ⊢
+        split_ifs <;> omega
       · rw [shape, rest.proof]
         exact Hybrid.wireBound positions _ batch
   refines := PackedOpening.paired_transcript_refines pairedSubmission paired_commit_layout paired_opening_abi

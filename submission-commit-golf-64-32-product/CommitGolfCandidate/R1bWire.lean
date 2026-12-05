@@ -16,7 +16,7 @@ def wireBuilder : TranscriptBuilder := fun compress positions salts leaves =>
   (view.1, wireProof positions view.2)
 
 theorem wireBound (positions : Positions) (xs : Proof) (batch : positions.card=BATCH) :
-    (wireProof positions xs).length≤67489 := by
+    (wireProof positions xs).length≤67488 := by
   rw [wireProof,if_pos batch]
   exact Carry.encoded_bound xs
 

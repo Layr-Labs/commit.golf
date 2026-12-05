@@ -125,7 +125,7 @@ private theorem badNotHonest (x : CheckInput) (invalid : bad x) (o : Oracle) (m 
     unfold Route.ofInput at h
     split_ifs at h <;> try contradiction
     have batch : x.positions.card=BATCH := by change _=128;omega
-    have len : (PackedCertificate.wireCheckInput o m x.positions s).proof.length=67489 := by rw [←honest];omega
+    have len : (PackedCertificate.wireCheckInput o m x.positions s).proof.length=67487 := by rw [←honest];omega
     have tag:=PackedHonest.tagHonest o m x.positions s batch len
     rw [←honest] at tag
     unfold frontierCount at *;omega
@@ -161,7 +161,7 @@ theorem checker_complete_observation (record : Oracle → Nat → Index → Mach
       have fits : x.proof.length≤8388615680 := by
         change (Hybrid.wideProof _ _).length≤_
         unfold Hybrid.wideProof R1b.Carry.batchDecode
-        split_ifs <;> first | exact admitted | (simp only [List.length_take,R1b.Carry.wide_length]; omega)
+        split_ifs <;> first | exact admitted | (simp only [List.length_take,R1b.Carry.decodedWide_length]; omega)
       have actual:=raw_checker_observation record verified cap oracle x header (34628239360-steps) (by omega) fits
       have hop : Hop (initial input) st steps cycles := by
         intro f

@@ -1,1 +1,5 @@
-{"commitCycles": 1267859988, "openingCycles": 91600, "proofBytes": 67489}
+{
+  "proofBytes": 67488,
+  "commitCycles": 1267757592,
+  "openingCycles": 80783
+}

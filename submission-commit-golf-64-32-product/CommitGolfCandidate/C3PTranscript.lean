@@ -289,9 +289,9 @@ theorem mapM_support {α β : Type} (f : α → ProbComp β) :
       exact ⟨x', List.mem_cons_of_mem _ hx', hy'⟩
 
 theorem draws_lengths (wss : List (List (BitVec 256)))
-    (h : wss ∈ support ((List.range 8192).mapM (fun _ =>
-      (List.range 1024).mapM (fun _ => ($ᵗ BitVec 256 : ProbComp (BitVec 256)))))) :
-    wss.length = 8192 ∧ ∀ ws ∈ wss, ws.length = 1024 := by
+    (h : wss ∈ support ((List.range 2048).mapM (fun _ =>
+      (List.range 4096).mapM (fun _ => ($ᵗ BitVec 256 : ProbComp (BitVec 256)))))) :
+    wss.length = 2048 ∧ ∀ ws ∈ wss, ws.length = 4096 := by
   obtain ⟨l, m⟩ := mapM_support _ _ wss h
   refine ⟨by simpa using l, fun ws hws => ?_⟩
   obtain ⟨_, _, hws'⟩ := m ws hws
@@ -306,8 +306,8 @@ def pairedEnd (s : Submission) (oracle : Oracle) (msg : Message) (wss : List (Li
 
 theorem paired_commit_distribution' (s : Submission) (lay : PairedCommitLayout s) (oracle : Oracle) (msg : Message) :
     fixedOracleRun oracle (s.scheme.commit msg) =
-      ((List.range 8192).mapM (fun _ => (List.range 1024).mapM (fun _ => ($ᵗ BitVec 256 : ProbComp (BitVec 256)))) >>=
-        fun wss => pure (asTrapdoor s (s.readCommit ⟨.success, pairedEnd s oracle msg wss, 1267859988, 83886079⟩))) :=
+      ((List.range 2048).mapM (fun _ => (List.range 4096).mapM (fun _ => ($ᵗ BitVec 256 : ProbComp (BitVec 256)))) >>=
+        fun wss => pure (asTrapdoor s (s.readCommit ⟨.success, pairedEnd s oracle msg wss, 1267757592, 83886079⟩))) :=
   paired_commit_distribution s lay oracle msg
 
 theorem empty_builder (compress : Compression) (positions : Positions) (salts : OpenedSalts positions)
@@ -326,8 +326,8 @@ set_option maxHeartbeats 400000 in
 /-- One draw sequence: the opening against the commit's trapdoor gives the honest view of the paired
 salt tape. -/
 theorem transcript_at (s : Submission) (lay : PairedCommitLayout s) (abi : OpeningABI s) (oracle : Oracle)
-    (msg : Message) (positions : Positions) (wss : List (List (BitVec 256))) (len : wss.length = 8192)
-    (lens : ∀ ws ∈ wss, ws.length = 1024) :
+    (msg : Message) (positions : Positions) (wss : List (List (BitVec 256))) (len : wss.length = 2048)
+    (lens : ∀ ws ∈ wss, ws.length = 4096) :
     fixedOracleRun oracle (s.scheme.opening (readBuffer (pairedEnd s oracle msg wss) s.layout.trapdoor s.sizes.trapdoor)
         positions >>= fun opening => pure (readBuffer (pairedEnd s oracle msg wss) s.layout.commitment DIGEST_BYTES,
           opening)) =
@@ -387,11 +387,11 @@ theorem paired_transcript_refines (s : Submission) (lay : PairedCommitLayout s) 
   case step =>
     intro wss hw
     exact transcript_at s lay abi oracle msg positions wss (draws_lengths wss hw).1 (draws_lengths wss hw).2
-  have flat := map_tiles_flatten (m := ProbComp) (List.range 8192) (List.range 1024)
+  have flat := map_tiles_flatten (m := ProbComp) (List.range 2048) (List.range 4096)
     ($ᵗ BitVec 256 : ProbComp (BitVec 256))
-  have e : ((List.range 8192).mapM (fun _ => (List.range 1024).mapM (fun _ => ($ᵗ BitVec 256 : ProbComp (BitVec 256)))) >>=
+  have e : ((List.range 2048).mapM (fun _ => (List.range 4096).mapM (fun _ => ($ᵗ BitVec 256 : ProbComp (BitVec 256)))) >>=
         fun wss => (pure (V (pairedSaltTape wss.flatten)) : ProbComp _)) =
-      (((List.range 8192).flatMap (fun _ => List.range 1024)).mapM (fun _ => ($ᵗ BitVec 256 : ProbComp (BitVec 256))) >>=
+      (((List.range 2048).flatMap (fun _ => List.range 4096)).mapM (fun _ => ($ᵗ BitVec 256 : ProbComp (BitVec 256))) >>=
         fun words => pure (V (pairedSaltTape words))) := by
     rw [← flat, bind_assoc]
     simp only [pure_bind]

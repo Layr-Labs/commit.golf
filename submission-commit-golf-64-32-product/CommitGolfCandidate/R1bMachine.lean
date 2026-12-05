@@ -15,7 +15,7 @@ open R1bPC (pcAt pc_succ)
 
 inductive Code | opening | check deriving DecidableEq
 def Code.image : Code→Image | .opening=>Artifact.submission.image .opening | .check=>Artifact.submission.image .check
-def Code.count : Code→Nat | .opening=>12697 | .check=>10624
+def Code.count : Code→Nat | .opening=>12697 | .check=>10639
 def Code.payload : (c : Code) → ArtifactEncoding.Packed c.count
   | .opening=>Artifact.openingCode
   | .check=>Artifact.checkCode

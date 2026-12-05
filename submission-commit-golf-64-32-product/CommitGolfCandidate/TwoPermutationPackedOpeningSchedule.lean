@@ -41,6 +41,35 @@ private theorem cap_subtree_sharp_bound (groups : List Nat) (node height : Nat) 
     rw [capSubtreeCycles, capWorst]
     split <;> omega
 
+private theorem cap_worst_scale (h : Nat) : 57*2^h≤capWorst h := by
+  induction h with
+  | zero => decide
+  | succ h ih => rw [capWorst,Nat.pow_succ];omega
+
+/-- A missing frontier digest also saves at least four traversal cycles. -/
+private theorem cap_cost_frontier (groups : List Nat) (node h : Nat) :
+    capSubtreeCycles groups node (h+1) + 4*2^h ≤
+      capWorst h + 4*(capFrontierNodes groups node (h+1)).length := by
+  induction h generalizing node with
+  | zero =>
+    rw [capSubtreeCycles,capFrontierNodes,cap_marked_children]
+    cases left : capIsMarked groups (2*node) 0 <;>
+      cases right : capIsMarked groups (2*node+1) 0 <;>
+      simp [capSubtreeCycles,capFrontierNodes,capWorst,left,right]
+  | succ h ih =>
+    have left:=ih (2*node)
+    have right:=ih (2*node+1)
+    have scale:=cap_worst_scale h
+    have positive : 0<2^h := by positivity
+    rw [capSubtreeCycles,capFrontierNodes,capWorst,Nat.pow_succ]
+    split
+    · rw [List.length_append];omega
+    · simp only [List.length_singleton];omega
+
+theorem opening_cap_cycles_frontier (groups : List Nat) :
+    capSubtreeCycles groups 1 8 + 512 ≤ 9201 + 4*(capFrontierNodes groups 1 8).length :=
+  cap_cost_frontier groups 1 7
+
 /-- A marked height-one subtree must contain at least one occupied leaf. Its
 worst case is 57 cycles, which yields the tight bound at the production cap. -/
 theorem opening_cap_cycles_bound (groups : List Nat) :
@@ -49,13 +78,13 @@ theorem opening_cap_cycles_bound (groups : List Nat) :
 
 def scheduledCycles (positions : Positions) : Nat :=
   if positions.card = 0 then 7 else
-    13 + (467*positions.card-1) + 769 +
+    13 + (415*positions.card-1) + 769 +
       (capSubtreeCycles (Opening.groupsBefore positions positions.card) 1 8 + 5) + 4
 
 def siblingWidth (level : Nat) : Nat := if level < 2 then 32 else 30
 
 def siblingCopyCycles (level : Nat) : Nat :=
-  if level < 2 then 18 else if level%2=0 then 17 else 30
+  if level < 2 then 17 else if level%2=0 then 17 else 23
 
 def siblingOffset (level : Nat) : Nat :=
   if level < 2 then 16+32*level else 80+30*(level-2)
@@ -101,7 +130,7 @@ theorem scheduled_fuel_fits (positions : Positions) : scheduledCycles positions 
     omega
 
 theorem scheduled_scored_limits (positions : Positions) (count : positions.card = BATCH) :
-    scheduledCycles positions ≤ 69767 ∧ proofLength positions ≤ 67840 := by
+    scheduledCycles positions ≤ 63111 ∧ proofLength positions ≤ 67840 := by
   have size : positions.card = 128 := count
   have cap := opening_cap_cycles_bound (Opening.groupsBefore positions positions.card)
   have bytes := Opening.opening_nodes_bound positions
@@ -130,7 +159,7 @@ set_option maxHeartbeats 800000 in
 /-- One request per even cap group attains both sharp scored opening bounds. -/
 theorem scheduled_scored_attainment :
     ∃ positions : Positions, positions.card = BATCH ∧
-      scheduledCycles positions = 69767 ∧ proofLength positions = 67840 := by
+      scheduledCycles positions = 63111 ∧ proofLength positions = 67840 := by
   have count : scattered128.card = 128 := by decide
   let groups := ((List.finRange 128).map scatteredIndex).map capGroup
   have order : scattered128.sort (· ≤ ·) = (List.finRange 128).map scatteredIndex := by

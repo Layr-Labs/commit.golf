@@ -174,7 +174,7 @@ structure WireResult (s : Submission) (trapdoor : BitVec (8*s.sizes.trapdoor)) (
   exit : result.exit=.success
   success : s.openingSucceeded result=true
   bytes : s.readProof result=Hybrid.wireProof ps (proofFromTrapdoor (s:=s) trapdoor ps)
-  scored : ps.card=BATCH → result.cycles≤80959 ∧ (s.readProof result).length≤67489
+  scored : ps.card=BATCH → result.cycles≤80959 ∧ (s.readProof result).length≤67488
   calls : result.oracleCalls=0
 
 theorem opening_physical_empty (s : Submission) (abi : OpeningABI s)
@@ -208,12 +208,14 @@ theorem opening_physical_empty (s : Submission) (abi : OpeningABI s)
       · have small : i<67840:=h.resolve_left inside
         have z:=wide.padding (Opening.proofBase+i) (by omega) (by change 12616474720+i<68719476736;omega)
         rw [R1b.Carry.read,List.getElem?_eq_none (Nat.le_of_not_gt inside),Option.getD_none]
-        exact z) max
+        exact z) max (fun batch => by
+      refine ⟨(Opening.openingNodes ps).length, ?_⟩
+      rw [len, proofLength, batch] <;> rfl)
   let wire:=Hybrid.wireProof ps xs
   let result : Execution:=⟨.success,t,scheduledCycles ps+R1b.Opening.extra ps.card xs.length,0⟩
   have wireFit : wire.length ≤ s.sizes.proof := by
     by_cases batch : ps.card=BATCH
-    · exact (Hybrid.wireBound ps xs batch).trans ((by decide : 67489 ≤ capacity).trans abi.capacity)
+    · exact (Hybrid.wireBound ps xs batch).trans ((by decide : 67488 ≤ capacity).trans abi.capacity)
     · simpa [wire,Hybrid.wireProof,batch,len] using fits
   have wire64 : wire.length<2^64 := by
     by_cases batch : ps.card=BATCH
@@ -306,12 +308,14 @@ theorem opening_rest_run (records : RecordsExecute) (s : Submission) (abi : Open
       · have small : i<67840:=h.resolve_left inside
         have z:=wide.padding (Opening.proofBase+i) (by omega) (by change 12616474720+i<68719476736;omega)
         rw [R1b.Carry.read,List.getElem?_eq_none (Nat.le_of_not_gt inside),Option.getD_none]
-        exact z) max
+        exact z) max (fun batch => by
+      refine ⟨(Opening.openingNodes ps).length, ?_⟩
+      rw [len, proofLength, batch] <;> rfl)
   let wire:=Hybrid.wireProof ps xs
   let result : Execution:=⟨.success,t,0,0⟩
   have wireFit : wire.length ≤ s.sizes.proof := by
     by_cases batch : ps.card=BATCH
-    · exact (Hybrid.wireBound ps xs batch).trans ((by decide : 67489 ≤ capacity).trans abi.capacity)
+    · exact (Hybrid.wireBound ps xs batch).trans ((by decide : 67488 ≤ capacity).trans abi.capacity)
     · simpa [wire,Hybrid.wireProof,batch,len] using fits
   have wire64 : wire.length<2^64 := by
     by_cases batch : ps.card=BATCH

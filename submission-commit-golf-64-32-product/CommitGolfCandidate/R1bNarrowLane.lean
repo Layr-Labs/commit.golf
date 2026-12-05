@@ -9,19 +9,19 @@ private theorem ip_succ (n : Nat) : ip (n+1)=ip n+4 := by
   unfold ip
   rw [show 4096+4*(n+1)=4096+4*n+4 by omega,BitVec.ofNat_add] <;> rfl
 
-theorem fetchLane (slot k : Nat) (hs : slot<1024) (hk : k<6) (s : MachineState)
-    (pc : s.pc=ip (4125+6*slot+k)) :
+theorem fetchLane (slot k : Nat) (hs : slot<2048) (hk : k<6) (s : MachineState)
+    (pc : s.pc=ip (40989+6*slot+k)) :
     fetch packedWideCommitImage s=some (.base (narrowOps[k]?.getD .EBREAK)) := by
-  have dec:= decodedBlock (slot/64) (by omega) true
+  have dec:= decodedNarrowBlock (slot/64) (by omega)
     ⟨slot%64,by omega⟩ ⟨k,hk⟩
-  change Manifest.decodeBase (packed_wideCodeWord (4125+6*(64*(slot/64)+slot%64)+k))=some narrowOps[k] at dec
+  change Manifest.decodeBase (packed_wideCodeWord (40989+6*(64*(slot/64)+slot%64)+k))=some narrowOps[k] at dec
   rw [show 64*(slot/64)+slot%64=slot by omega] at dec
-  have word : Manifest.decodeBase (packed_wideCodeWord (4125+6*slot+k))=some (narrowOps[k]?.getD .EBREAK) := by
+  have word : Manifest.decodeBase (packed_wideCodeWord (40989+6*slot+k))=some (narrowOps[k]?.getD .EBREAK) := by
     rw [List.getElem?_eq_getElem (show k<narrowOps.length from hk)];exact dec
-  exact packed_wide_fetch_decoded s (4125+6*slot+k) (by omega) pc _ word
+  exact packed_wide_fetch_decoded s (40989+6*slot+k) (by omega) pc _ word
 
 theorem narrowSuffix {s : MachineState} {n slot : Nat} (v : BitVec 256) (hn : n<8388608)
-    (hs : slot<1024) (regs : ParentRegs s n) (pc : s.pc=ip (4125+6*slot)) (fuel : Nat) :
+    (hs : slot<2048) (regs : ParentRegs s n) (pc : s.pc=ip (40989+6*slot)) (fuel : Nat) :
     let raw:=parentWritten s n v
     execute packedWideCommitImage (5+fuel) raw true =
     (do let out ← execute packedWideCommitImage fuel (suffixState raw 5) true
@@ -30,8 +30,8 @@ theorem narrowSuffix {s : MachineState} {n slot : Nat} (v : BitVec 256) (hn : n<
   let addr:=8*treeWord n+28
   have here : raw.pc=s.pc+4 := written_pc .. 
   have hereK (k : Nat) (hk : k<5) :
-      (suffixState raw k).pc=ip (4125+6*slot+(k+1)) := by
-    have start : raw.pc=ip (4125+6*slot+1) := here.trans ((congrArg (·+4) pc).trans (ip_succ _).symm)
+      (suffixState raw k).pc=ip (40989+6*slot+(k+1)) := by
+    have start : raw.pc=ip (40989+6*slot+1) := here.trans ((congrArg (·+4) pc).trans (ip_succ _).symm)
     interval_cases k
     · exact start
     · change raw.pc+4=_;rw [start,←ip_succ] <;> rfl

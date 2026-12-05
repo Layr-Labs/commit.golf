@@ -15,7 +15,7 @@ def stable (r : Reg) := controlReg r ∧ r≠.x22
 instance (r : Reg) : Decidable (stable r) := inferInstanceAs (Decidable (_ ∧ _))
 structure Common (d : Bool) (s t : MachineState) (k c : Nat) : Prop where
   memory : Mem d s t k c
-  ptr : t.getReg .x21=W (proofBase+Carry.prev c)
+  ptr : t.getReg .x21=W (proofBase+cursor d (Carry.prev c))
   tail : t.getReg .x22=W (proofBase+67488)
   keep : ∀ r,stable r → t.getReg r=s.getReg r
 structure Fields (d : Bool) (s t : MachineState) (k p : Nat) extends Common d s t k (group k p) : Prop where

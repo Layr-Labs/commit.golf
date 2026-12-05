@@ -6,15 +6,15 @@ set_option maxRecDepth 8192
 set_option maxHeartbeats 2000000
 attribute [local irreducible] execute writeBits
 
-private theorem wideFetch (slot : Nat) (hs : slot<1024) (k : Fin 4) (s : MachineState)
+private theorem wideFetch (slot : Nat) (hs : slot<10240) (k : Fin 4) (s : MachineState)
     (pc : s.pc=ip (26+4*slot+k.val)) :
     fetch packedWideCommitImage s=some (.base wideOps[k.val]) := by
-  have dec:=decodedBlock (slot/64) (by omega) false ⟨slot%64,by omega⟩ k
+  have dec:=decodedWideBlock (slot/64) (by omega) ⟨slot%64,by omega⟩ k
   change Manifest.decodeBase (packed_wideCodeWord (26+4*(64*(slot/64)+slot%64)+k.val))=some wideOps[k.val] at dec
   rw [show 64*(slot/64)+slot%64=slot by omega] at dec
   exact packed_wide_fetch_decoded s (26+4*slot+k.val) (by omega) pc _ dec
 
-private theorem wideWords (slot : Nat) (hs : slot<1024) :
+private theorem wideWords (slot : Nat) (hs : slot<10240) :
     PackedParentWordsAt packedWideCommitImage (ip (26+4*slot)) := by
   have offset (k : Fin 4) : ip (26+4*slot+k.val)=ip (26+4*slot)+BitVec.ofNat 64 (4*k.val) := by
     unfold ip;rw [←BitVec.ofNat_add];congr 1;omega
@@ -33,17 +33,17 @@ theorem laneRun (s : MachineState) (n fuel : Nat) (bound : n<8388607) (r : Ready
   have advance (w : Nat) : s.pc+BitVec.ofNat 64 (4*w)=ip (site (n+1)+w) := by
     rw [here];unfold ip;rw [←BitVec.ofNat_add];congr 1;omega
   by_cases low : n+1<524288
-  · let slot := (1024-(n+1)%1024)%1024
-    have hs : slot<1024 := Nat.mod_lt _ (by decide)
-    have sitePC : s.pc=ip (4125+6*slot) := by simpa [site,low,slot] using here
+  · let slot := (2048-(n+1)%2048)%2048
+    have hs : slot<2048 := Nat.mod_lt _ (by decide)
+    have sitePC : s.pc=ip (40989+6*slot) := by simpa [site,low,slot] using here
     have call:=parent_call_at packedWideCommitImage s (n+1) (5+fuel) (by omega) r.toParentRegs (fetchLane _ 0 hs (by decide) s sitePC)
     rw [width,if_pos low,show 6+fuel=(5+fuel)+1 by omega,call]
     apply bind_congr_of_forall_mem_support
     intro v _
     rw [narrowSuffix v (by omega) hs r.toParentRegs sitePC fuel]
     simp [laneState,low,Execution.charge,bind_assoc,←Nat.add_assoc]
-  · let slot := 1023-(n+1)%1024
-    have hs : slot<1024 := by unfold slot;omega
+  · let slot := 10239-(n+1+8192)%10240
+    have hs : slot<10240 := by unfold slot;omega
     have sitePC : s.pc=ip (26+4*slot) := by simpa [site,low,slot] using here
     rw [width,if_neg low,packed_parent_step _ _ _ _ _ sitePC (by omega) r.toParentRegs (wideWords slot hs)]
     apply bind_congr_of_forall_mem_support

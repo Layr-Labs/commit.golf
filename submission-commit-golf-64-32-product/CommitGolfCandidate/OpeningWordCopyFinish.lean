@@ -5,13 +5,12 @@ open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp
 set_option maxHeartbeats 1100000
 attribute [local irreducible] execute
 
-/-- The suffix either copies the last halfword or restores the old x31 value,
-then jumps over the unused slots to the original field boundary. -/
+/-- Copy the optional trailing halfword, then jump to the original field boundary. -/
 def finishInstructions (halfwords : Nat) : List Instr :=
   let words := halfwords/2
-  let body := 2*words+(if halfwords%2=0 then 1 else 2)
+  let body := 2*words+(if halfwords%2=0 then 0 else 2)
   let jump := Instr.JAL .x0 (BitVec.ofNat 21 (4*(2*halfwords-body)))
-  if halfwords%2=0 then [.SRLI .x31 .x31 16, jump] else
+  if halfwords%2=0 then [jump] else
     [.LHU .x31 .x7 (BitVec.ofNat 12 (4*words)),
       .SH .x21 .x31 (BitVec.ofNat 12 (4*words)), jump]
 
@@ -24,7 +23,7 @@ def finishState (halfwords : Nat) (state : MachineState) :=
 def FieldWidth (halfwords : Nat) : Prop := halfwords=8 ∨ halfwords=15 ∨ halfwords=16
 
 theorem finish_cost (halfwords : Nat) (width : FieldWidth halfwords) :
-    2*(halfwords/2)+(finishInstructions halfwords).length=halfwords+2 := by
+    2*(halfwords/2)+(finishInstructions halfwords).length=halfwords+1+halfwords%2 := by
   rcases width with rfl | rfl | rfl <;> decide
 
 theorem finish_prefix_pc (halfwords : Nat) (width : FieldWidth halfwords) (state : MachineState)
@@ -32,7 +31,7 @@ theorem finish_prefix_pc (halfwords : Nat) (width : FieldWidth halfwords) (state
     (finishPrefix halfwords state count).pc=state.pc+BitVec.ofNat 64 (4*count) := by
   rcases width with rfl | rfl | rfl <;>
     norm_num [finishInstructions] at inside <;>
-    interval_cases count <;>
+    (first | subst count | interval_cases count) <;>
     simp [finishPrefix, finishInstructions, execInstrBr, MachineState.setPC, MachineState.setReg, BitVec.add_assoc]
 
 theorem finish_pc (halfwords : Nat) (width : FieldWidth halfwords) (state : MachineState) :
@@ -83,7 +82,7 @@ theorem finish_execute (image : Image) (start halfwords : Nat) (width : FieldWid
     omega
   · rcases width with rfl | rfl | rfl <;>
       norm_num [finishInstructions] at inside <;>
-      interval_cases i <;>
+      (first | subst i | interval_cases i) <;>
       simp [finishPrefix,finishInstructions,ordinaryStep,memoryArgumentsValid,memAccess,
         execInstrBr,signExtend12,
         MachineState.setPC,MachineState.setReg,MachineState.getReg] <;>
@@ -92,6 +91,6 @@ theorem finish_execute (image : Image) (start halfwords : Nat) (width : FieldWid
       | simpa [MachineState.getReg] using target rfl
   · rcases width with rfl | rfl | rfl <;>
       norm_num [finishInstructions] at inside <;>
-      interval_cases i <;> rfl
+      (first | subst i | interval_cases i) <;> rfl
 
 end CommitGolfCandidate.OpeningWordCopy
