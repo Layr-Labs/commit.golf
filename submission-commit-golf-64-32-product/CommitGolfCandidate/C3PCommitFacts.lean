@@ -30,7 +30,7 @@ def commitEnd (oracle : Oracle) (initial : MachineState) (wss : List (List (BitV
 /-- What the paired commit needs from a submission. -/
 structure PairedCommitLayout (s : Submission) : Prop where
   image : s.image .commit = packedWideCommitImage
-  fuel : 277895710 ≤ s.steps .commit
+  fuel : 277895708 ≤ s.steps .commit
   message : s.layout.message = 4096
   commitment : s.layout.commitment = 4294971392
   trapdoor : s.layout.trapdoor = 4294971424
@@ -50,12 +50,12 @@ theorem paired_commit_selector (s : Submission) (msg : Message) :
 theorem paired_commit_distribution (s : Submission) (lay : PairedCommitLayout s) (oracle : Oracle) (msg : Message) :
     fixedOracleRun oracle (s.scheme.commit msg) =
       ((List.range 2048).mapM (fun _ => (List.range 4096).mapM (fun _ => ($ᵗ BitVec 256 : ProbComp (BitVec 256)))) >>=
-        fun wss => pure (s.readCommit ⟨.success, commitEnd oracle (s.initialState .commit msg) wss, 1267751447,
+        fun wss => pure (s.readCommit ⟨.success, commitEnd oracle (s.initialState .commit msg) wss, 1267751445,
           83886079⟩)) := by
   change fixedOracleRun oracle (s.readCommit <$> s.run .commit msg) = _
   have run : s.run .commit msg = commitTraceP (s.initialState .commit msg) := by
     change execute (s.image .commit) (s.steps .commit) (s.initialState .commit msg) true = _
-    rw [lay.image, show s.steps .commit = 277895710 + (s.steps .commit - 277895710) by have := lay.fuel; omega]
+    rw [lay.image, show s.steps .commit = 277895708 + (s.steps .commit - 277895708) by have := lay.fuel; omega]
     exact paired_commit_execution _ (paired_commit_entry s lay msg) (paired_commit_selector s msg) _
   rw [run, fixed_oracle_run_map, commit_fixed, map_bind]
   simp only [map_pure]
@@ -86,7 +86,7 @@ theorem commit_end_facts (s : Submission) (lay : PairedCommitLayout s) (oracle :
   let L := leafDet oracle wss 0 S
   have lend := (leaf_det oracle _ _ _ wss S len lens inv0).1
   let X := exitState L
-  obtain ⟨pregs, ppc, p8⟩ := exit_regs L lend.x5 lend.stop lend.heap lend.stride
+  obtain ⟨pregs, ppc, p8⟩ := exit_regs L lend.x5 lend.stop lend.out lend.heap lend.stride
   have X8 : X.getReg .x8 = 4294971392 := p8.trans lend.out
   let F := (checkEvaluation oracle (hybridParentPhase X)).1
   have hit : F ∈ support (hybridParentPhase X) := check_evaluation_support oracle _

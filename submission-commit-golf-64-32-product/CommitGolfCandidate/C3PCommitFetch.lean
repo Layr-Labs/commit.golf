@@ -2,12 +2,12 @@ import CommitGolfCandidate.TwoPermutationPackedLeafFetch
 
 /-! # The paired commit loop in the delivered image
 
-Words 0..11 set up the commitment, heap, stride and leaf reply pointers (`t0` is already 0 at entry, so no
-setup word writes it). Word 12 jumps directly to word 152,065. A block (8,192 leaves, 4,096 pairs) is
+Words 0..10 set up the commitment, heap, stride and leaf reply pointers (`t0` is already 0 at entry, so no
+setup word writes it). Word 11 jumps directly to word 152,065. A block (8,192 leaves, 4,096 pairs) is
 the prologue (152065..152066), pass 1 (16 words per pair at 152067), the pass-2 setup (217603..217604),
 pass 2 (2 words per pair at 217605), the pass-3 setup (225797..225799), pass 3 (8 words per pair at
 225800) and the epilogue (258568), followed by the latch `beq s4,s5,<258571>` (258569) and
-`jal zero,<152065>` (258570). The exit (258571..258576) sets up parent loop 1 and jumps to 53369.
+`jal zero,<152065>` (258570). The exit (258571..258575) sets up parent loop 1 and jumps to 53369.
 The first pair of pass 2 is `add a0,a0,s6 ; ecall`: the rewind `s6` includes the pair's 512-byte advance. The
 first pair of pass 3 starts `add a0,a0,s7 ; sd a0,168(a0) ; addi a2,s4,200`: the rewind `s7` includes the pair's
 312-byte advance and the reply pointer comes straight from `s4`. Every other pair is uniform (`p2OpAt`,
@@ -30,8 +30,9 @@ def p3Setup : Nat := 225797
 def p3Index (p : Nat) : Nat := 225800 + 8 * p
 def epilogue : Nat := 258568
 
+/-- `s0` is the commitment buffer, 32 bytes before the heap in `s1`. -/
 def setupOps : List Instr :=
-  [.ADDI .x8 .x11 0, .ADDI .x9 .x12 0, .LUI .x19 0x20000, .ADD .x20 .x9 .x19, .ADDI .x20 .x20 4064,
+  [.ADDI .x8 .x11 0, .ADDI .x9 .x12 0, .LUI .x19 0x20000, .ADD .x20 .x8 .x19,
    .ADDI .x6 .x0 200, .SLLI .x6 .x6 24, .ADD .x21 .x20 .x6,
    .ADDI .x10 .x10 3840,
    .LUI .x22 0xffe00, .ADDI .x23 .x22 328, .ADDI .x22 .x22 496]
@@ -57,8 +58,9 @@ def p3Ops : List Instr :=
 
 def epilogueOps : List Instr := [.ADDI .x20 .x12 0]
 
+/-- The parent output begins at the commitment base plus the heap stride. -/
 def exitOps : List Instr :=
-  [.ADDI .x10 .x21 4064, .ADD .x12 .x9 .x19, .ADDI .x12 .x12 4064, .ADDI .x11 .x0 64, .ADDI .x13 .x0 0]
+  [.ADDI .x10 .x21 4064, .ADD .x12 .x8 .x19, .ADDI .x11 .x0 64, .ADDI .x13 .x0 0]
 
 def opAt (ops : List Instr) (offset : Nat) : Instr := (ops[offset]?).getD .EBREAK
 
@@ -370,7 +372,7 @@ theorem fetch_p3_first2 (state : MachineState) (pc : state.pc = cpc (p3Index 0 +
     fetch packedWideCommitImage state = some (.base (.ADDI .x12 .x20 200)) :=
   fetch_p3_at 0 (by decide) 2 (by decide) state pc
 
-private theorem setup_decoded : ∀ i : Fin 12,
+private theorem setup_decoded : ∀ i : Fin 11,
     Manifest.decodeBase (packed_wideCodeWord i.val) = some (opAt setupOps i.val) := by decide +kernel
 private theorem prologue_decoded : ∀ i : Fin 2,
     Manifest.decodeBase (packed_wideCodeWord (blockStart + i.val)) = some (opAt prologueOps i.val) := by
@@ -384,11 +386,11 @@ private theorem p3_setup_decoded : ∀ i : Fin 3,
 private theorem epilogue_decoded : ∀ i : Fin 1,
     Manifest.decodeBase (packed_wideCodeWord (epilogue + i.val)) = some (opAt epilogueOps i.val) := by
   decide +kernel
-private theorem exit_decoded : ∀ i : Fin 5,
+private theorem exit_decoded : ∀ i : Fin 4,
     Manifest.decodeBase (packed_wideCodeWord (258571 + i.val)) = some (opAt exitOps i.val) := by
   decide +kernel
 
-theorem fetch_setup (i : Nat) (inside : i < 12) (state : MachineState) (pc : state.pc = cpc i) :
+theorem fetch_setup (i : Nat) (inside : i < 11) (state : MachineState) (pc : state.pc = cpc i) :
     fetch packedWideCommitImage state = some (.base (opAt setupOps i)) :=
   fetch_word state _ (by omega) pc _ (setup_decoded ⟨i, inside⟩)
 
@@ -408,13 +410,13 @@ theorem fetch_epilogue (i : Nat) (inside : i < 1) (state : MachineState) (pc : s
     fetch packedWideCommitImage state = some (.base (opAt epilogueOps i)) :=
   fetch_word state _ (by unfold epilogue; omega) pc _ (epilogue_decoded ⟨i, inside⟩)
 
-theorem fetch_exit (i : Nat) (inside : i < 5) (state : MachineState) (pc : state.pc = cpc (258571 + i)) :
+theorem fetch_exit (i : Nat) (inside : i < 4) (state : MachineState) (pc : state.pc = cpc (258571 + i)) :
     fetch packedWideCommitImage state = some (.base (opAt exitOps i)) :=
   fetch_word state _ (by omega) pc _ (exit_decoded ⟨i, inside⟩)
 
-theorem fetch_first_jump (state : MachineState) (pc : state.pc = cpc 12) :
-    fetch packedWideCommitImage state = some (.base (.JAL .x0 608212)) :=
-  fetch_word state 12 (by decide) pc _ (by decide +kernel)
+theorem fetch_first_jump (state : MachineState) (pc : state.pc = cpc 11) :
+    fetch packedWideCommitImage state = some (.base (.JAL .x0 608216)) :=
+  fetch_word state 11 (by decide) pc _ (by decide +kernel)
 
 theorem fetch_latch (state : MachineState) (pc : state.pc = cpc 258569) :
     fetch packedWideCommitImage state = some (.base (.BEQ .x20 .x21 8)) :=
@@ -424,8 +426,8 @@ theorem fetch_loop_jump (state : MachineState) (pc : state.pc = cpc 258570) :
     fetch packedWideCommitImage state = some (.base (.JAL .x0 1671132)) :=
   fetch_word state 258570 (by decide) pc _ (by decide +kernel)
 
-theorem fetch_exit_jump (state : MachineState) (pc : state.pc = cpc 258576) :
-    fetch packedWideCommitImage state = some (.base (.JAL .x0 1276324)) :=
-  fetch_word state 258576 (by decide) pc _ (by decide +kernel)
+theorem fetch_exit_jump (state : MachineState) (pc : state.pc = cpc 258575) :
+    fetch packedWideCommitImage state = some (.base (.JAL .x0 1276328)) :=
+  fetch_word state 258575 (by decide) pc _ (by decide +kernel)
 
 end TwoPermutationPrototype.RV64.C3P

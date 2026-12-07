@@ -1,3 +1,31 @@
+# Fold two commitment setup addresses
+
+This candidate starts from `0xplemonade`'s promoted product submission
+`a77a2d32-01c7-4dee-b5d1-7ac0a231424f` (`6144190589ad`). The paired-leaf
+construction and security proofs are inherited. The only machine changes are
+one ordinary instruction cut in commit setup and one at parent-loop entry.
+
+The commitment buffer starts 32 bytes before the trapdoor buffer. Both affected
+sequences computed `trapdoorBase + 2^29 - 32`. The commitment code already keeps
+the commitment base in `s0`, so `add dst,s0,s3` with `s3 = 2^29` computes the
+same address in one instruction. The two jumps move one word earlier, with
+the same targets. No loop body, oracle call, ABI field, opening byte, or checker
+byte changes. The previous jump words are retained but unreachable.
+
+| Bound | Promoted predecessor | Candidate |
+| --- | ---: | ---: |
+| Commit cycles | 1,267,751,447 | 1,267,751,445 |
+| Opening cycles | 80,783 | 80,783 |
+| Proof bytes | 67,488 | 67,488 |
+| Product | 85,563,461,538,240 | 85,563,461,403,264 |
+
+`C3PCommitFetch` checks the changed instruction encodings;
+`C3PCommitRun` checks the revised setup and parent entry register invariants and
+counts the two cycle reductions in the complete commit run. The remainder of
+this README records the predecessor's construction and credit.
+
+---
+
 # jjllzhang's paired-leaf tree with three fewer instructions per leaf block
 
 This candidate is jjllzhang's accepted 64-32 pareto entry `c6bce792` with 6,145 fewer commitment

@@ -4,10 +4,10 @@ import CommitGolfCandidate.TwoPermutationCommitSetup
 
 /-! # The whole paired commit run
 
-Twelve setup instructions and a direct jump to word 152,065 enter the first of 2,048
+Eleven setup instructions and a direct jump to word 152,065 enter the first of 2,048
 leaf blocks (`t0` is 0 in the initial state, so the setup does not write it). The last block exits to the parent
 levels and root output.
-The full run uses 277,895,710 instructions, 1,267,751,447 cycles and 83,886,079 public calls. -/
+The full run uses 277,895,708 instructions, 1,267,751,445 cycles and 83,886,079 public calls. -/
 namespace TwoPermutationPrototype.RV64.C3P
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp TwoPermutationPrototype.Sampling
 open TwoPermutationPrototype.RV64.C3Leaves (address_up address_down addi_mem addi_pc word_access)
@@ -22,25 +22,25 @@ attribute [local irreducible] execute packedWideCommitImage blockTrace hybridPar
 def firstState (s : MachineState) : MachineState := (runOpsC s setupOps).setPC (cpc blockStart)
 
 theorem setup_run (s : MachineState) (entry : CommitEntry s) (fuel : Nat) :
-    execute packedWideCommitImage (13 + fuel) s true =
-      (do let r ← execute packedWideCommitImage fuel (firstState s) true; return r.charge 13 0) := by
+    execute packedWideCommitImage (12 + fuel) s true =
+      (do let r ← execute packedWideCommitImage fuel (firstState s) true; return r.charge 12 0) := by
   have spc : s.pc = cpc 0 := entry.pc
-  have runS : ∀ X, execute packedWideCommitImage (12 + X) s true =
-      (do let r ← execute packedWideCommitImage X (runOpsC s setupOps) true; return r.charge 12 0) := fun X =>
+  have runS : ∀ X, execute packedWideCommitImage (11 + X) s true =
+      (do let r ← execute packedWideCommitImage X (runOpsC s setupOps) true; return r.charge 11 0) := fun X =>
     alu_run_c s 0 setupOps X spc
       (fun j h u hu => by rw [← op_at_eq setupOps j h]; exact fetch_setup j h u (by simpa using hu))
-      (by intro j h t; have hj : j < 11 := (by change j + 1 < 12 at h; omega); interval_cases j <;> rfl)
-      (by intro j h t; change j < 12 at h; interval_cases j <;> rfl)
-      (by intro j h; change j < 12 at h; interval_cases j <;> rfl)
-  have jumpPC : (runOpsC s setupOps).pc = cpc 12 := by
-    rw [show (runOpsC s setupOps).pc = s.pc + 4 + 4 + 4 + 4 + 4 + 4 + 4 + 4 + 4 + 4 + 4 + 4 from rfl, spc]; decide
-  have jump : ordinaryStep (runOpsC s setupOps) (.base (.JAL .x0 608212)) = some (firstState s) := by
+      (by intro j h t; have hj : j < 10 := (by change j + 1 < 11 at h; omega); interval_cases j <;> rfl)
+      (by intro j h t; change j < 11 at h; interval_cases j <;> rfl)
+      (by intro j h; change j < 11 at h; interval_cases j <;> rfl)
+  have jumpPC : (runOpsC s setupOps).pc = cpc 11 := by
+    rw [show (runOpsC s setupOps).pc = s.pc + 4 + 4 + 4 + 4 + 4 + 4 + 4 + 4 + 4 + 4 + 4 from rfl, spc]; decide
+  have jump : ordinaryStep (runOpsC s setupOps) (.base (.JAL .x0 608216)) = some (firstState s) := by
     simp only [ordinaryStep, memoryArgumentsValid, memAccess, execInstrBr, jumpPC, firstState]
     simp only [↓reduceIte, Option.some.injEq]
-    have : cpc 12 + signExtend21 608212 = cpc blockStart := by decide
+    have : cpc 11 + signExtend21 608216 = cpc blockStart := by decide
     rw [this]
     rfl
-  rw [show 13 + fuel = 12 + (1 + fuel) by omega, runS,
+  rw [show 12 + fuel = 11 + (1 + fuel) by omega, runS,
     ordinary_c _ (firstState s) _ _ (fetch_first_jump _ jumpPC) jump rfl]
   simp only [bind_assoc, pure_bind, charge_charge, Nat.reduceAdd]
 
@@ -55,11 +55,11 @@ theorem first_regs (s : MachineState) (entry : CommitEntry s) (x5 : s.getReg .x5
       reduceCtorEq, false_and, true_and, ne_eq, not_false_eq_true, not_true_eq_false, and_false, ↓reduceIte,
       and_self, reg_zero_c]
   · rw [entry.message]; decide
-  · rw [entry.heap]; decide
+  · rw [entry.commitment]; decide
   · exact x5
   · decide
   · decide
-  · rw [entry.heap]; decide
+  · rw [entry.commitment]; decide
   · rw [entry.commitment]; decide
   · rw [entry.heap]; decide
   · decide
@@ -208,29 +208,29 @@ theorem blocks_post (x8 x9 x19 : Word) : ∀ n g (s : MachineState), g + n = 204
 def exitState (t : MachineState) : MachineState := (runOpsC t exitOps).setPC 217572
 
 theorem exit_run (t : MachineState) (pc : t.pc = cpc 258571) (fuel : Nat) :
-    execute packedWideCommitImage (6 + fuel) t true =
-      (do let r ← execute packedWideCommitImage fuel (exitState t) true; return r.charge 6 0) := by
-  have runX : ∀ X, execute packedWideCommitImage (5 + X) t true =
-      (do let r ← execute packedWideCommitImage X (runOpsC t exitOps) true; return r.charge 5 0) := fun X =>
+    execute packedWideCommitImage (5 + fuel) t true =
+      (do let r ← execute packedWideCommitImage fuel (exitState t) true; return r.charge 5 0) := by
+  have runX : ∀ X, execute packedWideCommitImage (4 + X) t true =
+      (do let r ← execute packedWideCommitImage X (runOpsC t exitOps) true; return r.charge 4 0) := fun X =>
     alu_run_c t 258571 exitOps X pc
       (fun j h u hu => by rw [← op_at_eq exitOps j h]; exact fetch_exit j h u hu)
-      (by intro j h t; have hj : j < 4 := (by change j + 1 < 5 at h; omega); interval_cases j <;> rfl)
-      (by intro j h t; change j < 5 at h; interval_cases j <;> rfl)
-      (by intro j h; change j < 5 at h; interval_cases j <;> rfl)
-  have xpc : (runOpsC t exitOps).pc = cpc 258576 := by
-    rw [show (runOpsC t exitOps).pc = t.pc + 4 + 4 + 4 + 4 + 4 from rfl, pc]; decide
-  have jump : ordinaryStep (runOpsC t exitOps) (.base (.JAL .x0 1276324)) = some (exitState t) := by
+      (by intro j h t; have hj : j < 3 := (by change j + 1 < 4 at h; omega); interval_cases j <;> rfl)
+      (by intro j h t; change j < 4 at h; interval_cases j <;> rfl)
+      (by intro j h; change j < 4 at h; interval_cases j <;> rfl)
+  have xpc : (runOpsC t exitOps).pc = cpc 258575 := by
+    rw [show (runOpsC t exitOps).pc = t.pc + 4 + 4 + 4 + 4 from rfl, pc]; decide
+  have jump : ordinaryStep (runOpsC t exitOps) (.base (.JAL .x0 1276328)) = some (exitState t) := by
     simp only [ordinaryStep, memoryArgumentsValid, memAccess, execInstrBr, xpc, exitState]
     simp only [↓reduceIte, Option.some.injEq]
-    have : cpc 258576 + signExtend21 1276324 = 217572 := by decide
+    have : cpc 258575 + signExtend21 1276328 = 217572 := by decide
     rw [this]
     rfl
-  rw [show 6 + fuel = 5 + (1 + fuel) by omega, runX,
+  rw [show 5 + fuel = 4 + (1 + fuel) by omega, runX,
     ordinary_c _ (exitState t) _ _ (fetch_exit_jump _ xpc) jump rfl]
   simp only [bind_assoc, pure_bind, charge_charge, Nat.reduceAdd]
 
 theorem exit_regs (t : MachineState) (x5 : t.getReg .x5 = 0) (x21 : t.getReg .x21 = wordAddress (D0 2048 - 25))
-    (x9 : t.getReg .x9 = 4294971424) (x19 : t.getReg .x19 = 536870912) :
+    (x8 : t.getReg .x8 = 4294971392) (x9 : t.getReg .x9 = 4294971424) (x19 : t.getReg .x19 = 536870912) :
     ParentRegsP (exitState t) (2 ^ 24 - 1) ∧ (exitState t).pc = 217572 ∧
       (exitState t).getReg .x8 = t.getReg .x8 := by
   have regs (g : Reg) : (exitState t).getReg g = (runOpsC t exitOps).getReg g := by
@@ -240,7 +240,7 @@ theorem exit_regs (t : MachineState) (x5 : t.getReg .x5 = 0) (x21 : t.getReg .x2
       reduceCtorEq, false_and, true_and, ne_eq, not_false_eq_true, not_true_eq_false, and_false, ↓reduceIte,
       and_self, reg_zero_c]
   · rw [x21]; decide
-  · rw [x9, x19]; decide
+  · rw [x8, x19]; decide
   · exact x5
   · decide
   · decide
@@ -250,21 +250,21 @@ theorem exit_regs (t : MachineState) (x5 : t.getReg .x5 = 0) (x21 : t.getReg .x2
 def commitTraceP (initial : MachineState) : OracleComp World Execution := do
   let leaves ← leafPhaseP 2048 0 (firstState initial)
   let parents ← hybridParentPhase (exitState leaves)
-  return ⟨.success, rootPrefix parents 10, 1267751447, 83886079⟩
+  return ⟨.success, rootPrefix parents 10, 1267751445, 83886079⟩
 
 theorem paired_commit_execution (initial : MachineState) (entry : CommitEntry initial)
     (x5 : initial.getReg .x5 = 0) (fuel : Nat) :
-    execute packedWideCommitImage (277895710 + fuel) initial true = commitTraceP initial := by
+    execute packedWideCommitImage (277895708 + fuel) initial true = commitTraceP initial := by
   obtain ⟨regs0, x21, x8, x9, x19⟩ := first_regs initial entry x5
   have inv0 : LoopRegs (firstState initial) 0 4294971392 4294971424 536870912 := ⟨regs0, x21, x8, x9, x19⟩
-  rw [show 277895710 + fuel = 13 + (blocksSteps 2048 + (6 + (59771393 + (11 + fuel)))) by
+  rw [show 277895708 + fuel = 12 + (blocksSteps 2048 + (5 + (59771393 + (11 + fuel)))) by
       unfold blocksSteps; omega,
     setup_run initial entry, blocks_run _ _ _ 2048 0 _ (by omega) inv0]
   simp only [commitTraceP, bind_assoc, pure_bind]
   apply bind_congr_of_forall_mem_support
   intro leaves reached
   obtain ⟨lpc, l5, l21, l8, l9, l19⟩ := blocks_post _ _ _ 2048 0 _ (by omega) (by omega) inv0 leaves reached
-  obtain ⟨pregs, ppc, p8⟩ := exit_regs leaves l5 l21 l9 l19
+  obtain ⟨pregs, ppc, p8⟩ := exit_regs leaves l5 l21 l8 l9 l19
   rw [exit_run leaves lpc, hybrid_parent_phase (exitState leaves) _ pregs ppc (p8.trans l8)]
   simp only [bind_assoc, pure_bind]
   apply bind_congr_of_forall_mem_support
