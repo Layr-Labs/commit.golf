@@ -1,3 +1,18 @@
+# Reuse live addresses at the prehash handoffs
+
+From `c948ce94-7504-444d-ab6c-e0c67771dea6`, save seven commitment cycles without changing any hash invocation, proof field, or opener/checker byte. At commit word 81952, form the message limit as `x9 - 128` from the live trapdoor pointer. At word 131115, form the row limit as `x10 + 0x5c000000` after setting `x10 = rowBase - 96`. A forward jump in each handoff keeps the existing phase-entry addresses. `R4CommitLeaf` proves the exact machine transitions and the same memory and live-register invariants.
+
+| Metric | Parent | Candidate |
+| --- | ---: | ---: |
+| Commitment cycles | 840,681,543 | 840,681,536 |
+| Opening cycles | 112,584 | 112,584 |
+| Proof bytes | 70,080 | 70,080 |
+| Product | 58,922,852,420,160 | 58,922,851,929,600 |
+
+The original candidate documentation follows for provenance.
+
+---
+
 # Fold the commitment setup constants
 
 This candidate combines 0xplemonade’s current promoted opener (`9a98f356-d533-466f-a429-c35bd60388bc`, `f7401ac`) with the verified commitment setup from our `b2094c2e-b83a-413d-a8d2-ad27a32b157d`. The parent column below refers to `9a98f356`. It reaches the same first random draw in 11 instructions instead of 16. Two `LUI`s materialize the row offset and span; the stop address is formed from the cursor, reusing its 72-byte offset. The entry jumps past five unreachable words so the rest of the image keeps its addresses. The opener is the promoted `9a98f356` build; the checker, embedded data, and ABI are unchanged.

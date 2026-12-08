@@ -229,12 +229,12 @@ def commitMid1AInstr : Nat → Instruction
   | 81951 => .base (.ADDI .x0 .x0 0)
   | 81952 => .base (.ADDI .x10 .x8 (4000#12))
   | 81953 => .base (.ADDI .x12 .x18 (4064#12))
-  | 81954 => .base (.ADDI .x6 .x0 (1023#12))
-  | 81955 => .base (.SLLI .x6 .x6 (11#6))
-  | 81956 => .base (.ADDI .x6 .x6 (2047#12))
-  | 81957 => .base (.SLLI .x6 .x6 (11#6))
-  | 81958 => .base (.ADDI .x6 .x6 (1952#12))
-  | 81959 => .base (.ADD .x19 .x8 .x6)
+  | 81954 => .base (.ADDI .x19 .x9 (3968#12))
+  | 81955 => .base (.JAL .x0 20)
+  | 81956 => .base (.ADDI .x0 .x0 0)
+  | 81957 => .base (.ADDI .x0 .x0 0)
+  | 81958 => .base (.ADDI .x0 .x0 0)
+  | 81959 => .base (.ADDI .x0 .x0 0)
   | _ => .base .EBREAK
 
 private theorem decode_commitMid1AInstr (i : Fin 9) :
@@ -254,12 +254,12 @@ def commitMid1BInstr : Nat → Instruction
   | 131114 => .base (.ADDI .x0 .x0 0)
   | 131115 => .base (.ADDI .x10 .x18 (4000#12))
   | 131116 => .base (.ADDI .x12 .x9 (4064#12))
-  | 131117 => .base (.ADDI .x6 .x0 (367#12))
-  | 131118 => .base (.SLLI .x6 .x6 (11#6))
-  | 131119 => .base (.ADDI .x6 .x6 (2047#12))
-  | 131120 => .base (.SLLI .x6 .x6 (11#6))
-  | 131121 => .base (.ADDI .x6 .x6 (1952#12))
-  | 131122 => .base (.ADD .x19 .x18 .x6)
+  | 131117 => .base (.LUI .x6 0x5c000)
+  | 131118 => .base (.ADD .x19 .x10 .x6)
+  | 131119 => .base (.JAL .x0 16)
+  | 131120 => .base (.ADDI .x0 .x0 0)
+  | 131121 => .base (.ADDI .x0 .x0 0)
+  | 131122 => .base (.ADDI .x0 .x0 0)
   | _ => .base .EBREAK
 
 private theorem decode_commitMid1BInstr (i : Fin 9) :

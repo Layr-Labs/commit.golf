@@ -14,7 +14,7 @@ structure Inputs (o : Oracle) (m : Message) (r : Tape) (s : MachineState) : Prop
   fresh : ∀ a, a<MEMORY_BYTES → (a<C_MSG ∨ a≥C_TD ∧ (a<C_ROW ∨ C_ROW+1543503872≤a)) → s.getByte (Z a)=0
 
 theorem prefixRun (oracle : Oracle) (msg : Message) (rand : Tape) (s0 : MachineState) (sd : AfterDraw msg rand s0) :
-    ∃ s2, MRun oracle s0 151001104 s2 503322640 50331648 ∧
+    ∃ s2, MRun oracle s0 151001097 s2 503322633 50331648 ∧
       s2.pc=pcAt 131123 ∧ Env s2 ∧ Inputs oracle msg rand s2 := by
   have cm : C_MSG=4096:=rfl
   have td0 : C_TD=4294971424:=rfl

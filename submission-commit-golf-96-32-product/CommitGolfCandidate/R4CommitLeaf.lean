@@ -13,28 +13,36 @@ open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp OracleSpec
 /-! ### 2. Phase 1A: `leaf0_loop` + Mid1A Setup (words `32797..81959`) -/
 
 private def commitMid1AInstrs : List Instr :=
-  [.ADDI .x10 .x8 (4000#12), .ADDI .x12 .x18 (4064#12),
-   .ADDI .x6 .x0 (1023#12), .SLLI .x6 .x6 (11#6), .ADDI .x6 .x6 (2047#12),
-   .SLLI .x6 .x6 (11#6), .ADDI .x6 .x6 (1952#12), .ADD .x19 .x8 .x6]
+  [.ADDI .x10 .x8 (4000#12), .ADDI .x12 .x18 (4064#12), .ADDI .x19 .x9 (3968#12)]
+
+private def commitMid1AState (s : MachineState) : MachineState :=
+  (commitMid1AInstrs.foldl execInstrBr s).setPC (lpc 81960)
 
 private theorem commit_mid1A_run (oracle : Oracle) (s0 : MachineState)
-    (hpc : s0.pc = BitVec.ofNat 64 (0x1000 + 4 * 81952)) :
-    DetRun oracle (submission.image .commit) s0 8 (commitMid1AInstrs.foldl execInstrBr s0) 8 0 := by
+    (hpc : s0.pc = lpc 81952) :
+    DetRun oracle (submission.image .commit) s0 4 (commitMid1AState s0) 4 0 := by
   have hall : ∀ ins ∈ commitMid1AInstrs, isPureAlu ins = true := by decide
-  apply exec_alu_list commitMid1AInstrs s0
-  intro i hi
-  have hi' : i < 8 := hi
-  have hpc_i : ((commitMid1AInstrs.take i).foldl execInstrBr s0).pc =
-      BitVec.ofNat 64 (0x1000 + 4 * (81952 + i)) := by
-    have h := foldl_pureAlu_pc (commitMid1AInstrs.take i) s0 (0x1000 + 4 * 81952)
-      (fun ins hmem => hall ins (List.mem_of_mem_take hmem)) hpc
-    rw [List.length_take_of_le (by omega)] at h
-    rw [h]; exact congrArg (BitVec.ofNat 64) (by omega)
-  interval_cases i <;>
-    exact ⟨commit_fetch_commitMid1AInstr _ _ (by omega) (by omega) hpc_i, rfl, rfl⟩
+  have run : DetRun oracle (submission.image .commit) s0 3
+      (commitMid1AInstrs.foldl execInstrBr s0) 3 0 := by
+    apply exec_alu_list commitMid1AInstrs s0
+    intro i hi
+    have hi' : i < 3 := hi
+    have hpc_i : ((commitMid1AInstrs.take i).foldl execInstrBr s0).pc = lpc (81952 + i) := by
+      have h := foldl_pureAlu_pc (commitMid1AInstrs.take i) s0 (0x1000 + 4 * 81952)
+        (fun ins hmem => hall ins (List.mem_of_mem_take hmem)) hpc
+      rw [List.length_take_of_le (by omega)] at h
+      rw [h]; exact congrArg (BitVec.ofNat 64) (by omega)
+    interval_cases i <;>
+      exact ⟨commit_fetch_commitMid1AInstr _ _ (by omega) (by omega) hpc_i, rfl, rfl⟩
+  have atJump : (commitMid1AInstrs.foldl execInstrBr s0).pc = lpc 81955 :=
+    (foldl_pureAlu_pc commitMid1AInstrs s0 (0x1000 + 4 * 81952) hall hpc).trans rfl
+  refine run.trans (DetRun.step1
+    (commit_fetch_commitMid1AInstr _ 81955 (by decide) (by decide) atJump) ?_)
+  change some ((commitMid1AInstrs.foldl execInstrBr s0).setPC
+    ((commitMid1AInstrs.foldl execInstrBr s0).pc + signExtend21 20)) = some (commitMid1AState s0)
+  rw [atJump]; rfl
 
 private theorem commit_mid1A_spec (s0 : MachineState)
-    (hpc : s0.pc = BitVec.ofNat 64 (0x1000 + 4 * 81952))
     (hx2 : s0.getReg .x2 = BitVec.ofNat 64 C_DB)
     (hx5 : s0.getReg .x5 = 0#64)
     (hx8 : s0.getReg .x8 = BitVec.ofNat 64 C_MSG)
@@ -43,7 +51,7 @@ private theorem commit_mid1A_spec (s0 : MachineState)
     (hx13 : s0.getReg .x13 = 0#64)
     (hx18 : s0.getReg .x18 = BitVec.ofNat 64 C_ROW)
     (hx26 : s0.getReg .x26 = BitVec.ofNat 64 C_CMT) :
-    let s1 := commitMid1AInstrs.foldl execInstrBr s0
+    let s1 := commitMid1AState s0
     s1.pc = BitVec.ofNat 64 (0x1000 + 4 * 81960) ∧
     s1.mem = s0.mem ∧
     s1.getReg .x2 = BitVec.ofNat 64 C_DB ∧
@@ -58,11 +66,10 @@ private theorem commit_mid1A_spec (s0 : MachineState)
     s1.getReg .x19 = BitVec.ofNat 64 (C_MSG + 2 ^ 32 - 96) ∧
     s1.getReg .x26 = BitVec.ofNat 64 C_CMT := by
   have hall : ∀ ins ∈ commitMid1AInstrs, isPureAlu ins = true := by decide
-  refine ⟨?_, foldl_pureAlu_mem commitMid1AInstrs s0 hall,
+  refine ⟨rfl, (c_mem_setPC ..).trans (foldl_pureAlu_mem commitMid1AInstrs s0 hall),
     ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · exact (foldl_pureAlu_pc commitMid1AInstrs s0 (0x1000 + 4 * 81952) hall hpc).trans (by decide)
   all_goals (
-    simp only [commitMid1AInstrs, List.foldl, execInstrBr,
+    simp only [commitMid1AState, commitMid1AInstrs, List.foldl, execInstrBr,
       MachineState.getReg_setPC, MachineState.getReg_setReg_eq,
       MachineState.getReg_setReg_ne, c_getReg_x0, ne_eq, not_false_eq_true, reduceCtorEq,
       hx2, hx5, hx8, hx9, hx11, hx13, hx18, hx26]
@@ -243,7 +250,7 @@ private theorem commit_phase1A_chunk (h768 : COMPRESSION_INPUT_LENGTH = 768)
        (readBuffer_of_mem_eq hmem_bne _ _).trans hb⟩,
     (hpres256.mono (le_refl _) (by omega)).trans (MemPreservedOutside.of_mem_eq hmem_bne _ _)⟩
 
-/-- Full Phase 1A (`words 32797..81959`): `50,333,704` steps, `167,774,216` cycles, `16,777,216` calls. -/
+/-- Full Phase 1A (`words 32797..81959`): `50,333,700` steps, `167,774,212` cycles, `16,777,216` calls. -/
 theorem commit_phase1A (h768 : COMPRESSION_INPUT_LENGTH = 768)
     (oracle : Oracle) (msg : Message) (s0 : MachineState)
     (hpc : s0.pc = BitVec.ofNat 64 (0x1000 + 4 * 32797))
@@ -259,7 +266,7 @@ theorem commit_phase1A (h768 : COMPRESSION_INPUT_LENGTH = 768)
       s0.getByte (BitVec.ofNat 64 (C_MSG + 256 * i.val + j)) = (msg i).extractLsb' (8 * j) 8) :
     let c96 : Comp96 := fun x => oracle.compression (x.cast h768.symm)
     ∃ s1,
-      DetRun oracle (submission.image .commit) s0 50333704 s1 167774216 16777216 ∧
+      DetRun oracle (submission.image .commit) s0 50333700 s1 167774212 16777216 ∧
       s1.pc = BitVec.ofNat 64 (0x1000 + 4 * 81960) ∧
       s1.getReg .x2 = BitVec.ofNat 64 C_DB ∧ s1.getReg .x5 = 0#64 ∧
       s1.getReg .x8 = BitVec.ofNat 64 C_MSG ∧ s1.getReg .x9 = BitVec.ofNat 64 C_TD ∧
@@ -326,11 +333,11 @@ theorem commit_phase1A (h768 : COMPRESSION_INPUT_LENGTH = 768)
   obtain ⟨sb, hrun_loop, hpc_b, hreg_b, _, hres_b, hpres_b⟩ := hloop 1024 (le_refl _)
   have hpc_b' : sb.pc = BitVec.ofNat 64 (0x1000 + 4 * 81952) := by
     simpa only [Nat.lt_irrefl, ite_false] using hpc_b
-  let s1 := commitMid1AInstrs.foldl execInstrBr sb
-  have hmid_run : DetRun oracle (submission.image .commit) sb 8 s1 8 0 :=
+  let s1 := commitMid1AState sb
+  have hmid_run : DetRun oracle (submission.image .commit) sb 4 s1 4 0 :=
     commit_mid1A_run oracle sb hpc_b'
   obtain ⟨hs1_pc, hs1_mem, hs1_x2, hs1_x5, hs1_x8, hs1_x9, hs1_x10, hs1_x11, hs1_x12,
-    hs1_x13, hs1_x18, hs1_x19, hs1_x26⟩ := commit_mid1A_spec sb hpc_b'
+    hs1_x13, hs1_x18, hs1_x19, hs1_x26⟩ := commit_mid1A_spec sb
       ((hreg_b .x2 (by decide) (by decide)).trans hx2)
       ((hreg_b .x5 (by decide) (by decide)).trans hx5)
       ((hreg_b .x8 (by decide) (by decide)).trans hx8)
@@ -349,28 +356,36 @@ theorem commit_phase1A (h768 : COMPRESSION_INPUT_LENGTH = 768)
 /-! ### 3. Phase 1B: `leaf12_loop` + Mid1B Setup (words `81960..131122`) -/
 
 private def commitMid1BInstrs : List Instr :=
-  [.ADDI .x10 .x18 (4000#12), .ADDI .x12 .x9 (4064#12),
-   .ADDI .x6 .x0 (367#12), .SLLI .x6 .x6 (11#6), .ADDI .x6 .x6 (2047#12),
-   .SLLI .x6 .x6 (11#6), .ADDI .x6 .x6 (1952#12), .ADD .x19 .x18 .x6]
+  [.ADDI .x10 .x18 (4000#12), .ADDI .x12 .x9 (4064#12), .LUI .x6 0x5c000, .ADD .x19 .x10 .x6]
+
+private def commitMid1BState (s : MachineState) : MachineState :=
+  (commitMid1BInstrs.foldl execInstrBr s).setPC (lpc 131123)
 
 private theorem commit_mid1B_run (oracle : Oracle) (s0 : MachineState)
-    (hpc : s0.pc = BitVec.ofNat 64 (0x1000 + 4 * 131115)) :
-    DetRun oracle (submission.image .commit) s0 8 (commitMid1BInstrs.foldl execInstrBr s0) 8 0 := by
+    (hpc : s0.pc = lpc 131115) :
+    DetRun oracle (submission.image .commit) s0 5 (commitMid1BState s0) 5 0 := by
   have hall : ∀ ins ∈ commitMid1BInstrs, isPureAlu ins = true := by decide
-  apply exec_alu_list commitMid1BInstrs s0
-  intro i hi
-  have hi' : i < 8 := hi
-  have hpc_i : ((commitMid1BInstrs.take i).foldl execInstrBr s0).pc =
-      BitVec.ofNat 64 (0x1000 + 4 * (131115 + i)) := by
-    have h := foldl_pureAlu_pc (commitMid1BInstrs.take i) s0 (0x1000 + 4 * 131115)
-      (fun ins hmem => hall ins (List.mem_of_mem_take hmem)) hpc
-    rw [List.length_take_of_le (by omega)] at h
-    rw [h]; exact congrArg (BitVec.ofNat 64) (by omega)
-  interval_cases i <;>
-    exact ⟨commit_fetch_commitMid1BInstr _ _ (by omega) (by omega) hpc_i, rfl, rfl⟩
+  have run : DetRun oracle (submission.image .commit) s0 4
+      (commitMid1BInstrs.foldl execInstrBr s0) 4 0 := by
+    apply exec_alu_list commitMid1BInstrs s0
+    intro i hi
+    have hi' : i < 4 := hi
+    have hpc_i : ((commitMid1BInstrs.take i).foldl execInstrBr s0).pc = lpc (131115 + i) := by
+      have h := foldl_pureAlu_pc (commitMid1BInstrs.take i) s0 (0x1000 + 4 * 131115)
+        (fun ins hmem => hall ins (List.mem_of_mem_take hmem)) hpc
+      rw [List.length_take_of_le (by omega)] at h
+      rw [h]; exact congrArg (BitVec.ofNat 64) (by omega)
+    interval_cases i <;>
+      exact ⟨commit_fetch_commitMid1BInstr _ _ (by omega) (by omega) hpc_i, rfl, rfl⟩
+  have atJump : (commitMid1BInstrs.foldl execInstrBr s0).pc = lpc 131119 :=
+    (foldl_pureAlu_pc commitMid1BInstrs s0 (0x1000 + 4 * 131115) hall hpc).trans rfl
+  refine run.trans (DetRun.step1
+    (commit_fetch_commitMid1BInstr _ 131119 (by decide) (by decide) atJump) ?_)
+  change some ((commitMid1BInstrs.foldl execInstrBr s0).setPC
+    ((commitMid1BInstrs.foldl execInstrBr s0).pc + signExtend21 16)) = some (commitMid1BState s0)
+  rw [atJump]; rfl
 
 private theorem commit_mid1B_spec (s0 : MachineState)
-    (hpc : s0.pc = BitVec.ofNat 64 (0x1000 + 4 * 131115))
     (hx2 : s0.getReg .x2 = BitVec.ofNat 64 C_DB)
     (hx5 : s0.getReg .x5 = 0#64)
     (hx9 : s0.getReg .x9 = BitVec.ofNat 64 C_TD)
@@ -378,7 +393,7 @@ private theorem commit_mid1B_spec (s0 : MachineState)
     (hx13 : s0.getReg .x13 = 0#64)
     (hx18 : s0.getReg .x18 = BitVec.ofNat 64 C_ROW)
     (hx26 : s0.getReg .x26 = BitVec.ofNat 64 C_CMT) :
-    let s1 := commitMid1BInstrs.foldl execInstrBr s0
+    let s1 := commitMid1BState s0
     s1.pc = BitVec.ofNat 64 (0x1000 + 4 * 131123) ∧
     s1.mem = s0.mem ∧
     s1.getReg .x2 = BitVec.ofNat 64 C_DB ∧
@@ -392,11 +407,10 @@ private theorem commit_mid1B_spec (s0 : MachineState)
     s1.getReg .x19 = BitVec.ofNat 64 (C_ROW + rowBytes - 96) ∧
     s1.getReg .x26 = BitVec.ofNat 64 C_CMT := by
   have hall : ∀ ins ∈ commitMid1BInstrs, isPureAlu ins = true := by decide
-  refine ⟨?_, foldl_pureAlu_mem commitMid1BInstrs s0 hall,
+  refine ⟨rfl, (c_mem_setPC ..).trans (foldl_pureAlu_mem commitMid1BInstrs s0 hall),
     ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · exact (foldl_pureAlu_pc commitMid1BInstrs s0 (0x1000 + 4 * 131115) hall hpc).trans (by decide)
   all_goals (
-    simp only [commitMid1BInstrs, List.foldl, execInstrBr,
+    simp only [commitMid1BState, commitMid1BInstrs, List.foldl, execInstrBr,
       MachineState.getReg_setPC, MachineState.getReg_setReg_eq,
       MachineState.getReg_setReg_ne, c_getReg_x0, ne_eq, not_false_eq_true, reduceCtorEq,
       hx2, hx5, hx9, hx11, hx13, hx18, hx26, rowBytes_eq]
@@ -724,7 +738,7 @@ private theorem commit_phase1B_chunk (h768 : COMPRESSION_INPUT_LENGTH = 768)
        (readBuffer_of_mem_eq hmem_bne _ _).trans h3⟩,
     fun q hq hout => (getByte_of_mem_eq hmem_bne _).trans (hpres64 q hq hout)⟩
 
-/-- Full Phase 1B (`words 81960..131122`): `100,667,400` steps, `335,548,424` cycles, `33,554,432` calls. -/
+/-- Full Phase 1B (`words 81960..131122`): `100,667,397` steps, `335,548,421` cycles, `33,554,432` calls. -/
 theorem commit_phase1B (h768 : COMPRESSION_INPUT_LENGTH = 768)
     (oracle : Oracle) (msg : Message) (s1 : MachineState)
     (hpc : s1.pc = BitVec.ofNat 64 (0x1000 + 4 * 81960))
@@ -743,7 +757,7 @@ theorem commit_phase1B (h768 : COMPRESSION_INPUT_LENGTH = 768)
       readBuffer s1 (C_MSG + 256 * i.val + 160) 96 = leafBInput (msg i)) :
     let c96 : Comp96 := fun x => oracle.compression (x.cast h768.symm)
     ∃ s2,
-      DetRun oracle (submission.image .commit) s1 100667400 s2 335548424 33554432 ∧
+      DetRun oracle (submission.image .commit) s1 100667397 s2 335548421 33554432 ∧
       s2.pc = BitVec.ofNat 64 (0x1000 + 4 * 131123) ∧
       s2.getReg .x2 = BitVec.ofNat 64 C_DB ∧ s2.getReg .x5 = 0#64 ∧
       s2.getReg .x9 = BitVec.ofNat 64 C_TD ∧
@@ -836,11 +850,11 @@ theorem commit_phase1B (h768 : COMPRESSION_INPUT_LENGTH = 768)
   obtain ⟨sb, hrun_loop, hpc_b, hreg_b, _, _, hres_b, hpres_b⟩ := hloop 2048 (le_refl _)
   have hpc_b' : sb.pc = BitVec.ofNat 64 (0x1000 + 4 * 131115) := by
     simpa only [Nat.lt_irrefl, ite_false] using hpc_b
-  let s2 := commitMid1BInstrs.foldl execInstrBr sb
-  have hmid_run : DetRun oracle (submission.image .commit) sb 8 s2 8 0 :=
+  let s2 := commitMid1BState sb
+  have hmid_run : DetRun oracle (submission.image .commit) sb 5 s2 5 0 :=
     commit_mid1B_run oracle sb hpc_b'
   obtain ⟨hs2_pc, hs2_mem, hs2_x2, hs2_x5, hs2_x9, hs2_x10, hs2_x11, hs2_x12,
-    hs2_x13, hs2_x18, hs2_x19, hs2_x26⟩ := commit_mid1B_spec sb hpc_b'
+    hs2_x13, hs2_x18, hs2_x19, hs2_x26⟩ := commit_mid1B_spec sb
       ((hreg_b .x2 (by decide) (by decide)).trans hx2)
       ((hreg_b .x5 (by decide) (by decide)).trans hx5)
       ((hreg_b .x9 (by decide) (by decide)).trans hx9)
