@@ -1,21 +1,66 @@
-# Fold the commitment setup constants
+# a2c5 with a shorter batch writer: cheaper record addresses and fewer encoder masks
 
-This candidate starts from 0xplemonade’s promoted `e48d1476-cec2-40ce-933d-c05e27fc81c9` (`af0566c`). It reaches the same first random draw in 11 instructions instead of 16. Two `LUI`s materialize the row offset and span; the stop address is formed from the cursor, reusing its 72-byte offset. The entry jumps past five unreachable words so the rest of the image keeps its addresses. The opener, checker, embedded data, and ABI are unchanged.
+This tree is our accepted a2c5 (`e48d1476-cec2-40ce-933d-c05e27fc81c9`) with 2,410 fewer opening cycles
+at 128 positions. The commitment image, the check image, all embedded data and every proof byte are
+a2c5's. 8,849 opening words change, all in words 5884 to 18022. The claim is 840,681,548 commitment
+cycles, 112,584 opening cycles at 128 positions and 70,080 proof bytes: 58,922,852,770,560.
 
-| Metric | Parent | Candidate |
-| --- | ---: | ---: |
-| Commitment cycles | 840,681,548 | 840,681,543 |
-| Opening cycles | 114,994 | 114,994 |
-| Proof bytes | 70,080 | 70,080 |
-| Product | 58,923,021,663,360 | 58,923,021,312,960 |
+## The changes
 
-`R4Image` decodes the modified words; `R4CommitBase` proves setup execution, memory preservation, and the same first-draw register invariant. The remainder is the parent’s README, for construction details and prior credit.
+All five are on the batch writer's path, which every 128-position set takes; other set sizes run as
+in a2c5.
 
----
+| | Change | Cycles at 128 |
+| --- | --- | ---: |
+| A | Record field q = 1 (level-1 siblings), per record: `divu; remu; mul (x 96); add` (13 cycles) becomes `divu; slli; add; sub; slli; add` (9): i mod 3 = i - 3(i/3) and 96(i/3) = 32 x 3(i/3) | -512 |
+| B | Record fields q = 3 and q = 10, per record: `mul (x 6144)` becomes `slli; add; slli` | -256 |
+| C | Batch entry: the constants 96 and 6144 have no reader left (three instructions, once) | -3 |
+| D | Encoder, first piece of each omitted byte: `slli s0,t2,6; andi s0,s0,192` becomes `slli s0,t2,6`, since a byte store keeps only the low eight bits | -330 |
+| E | Encoder, every piece: no `andi t1,t1,63` on the loaded carrier. An honest proof's carriers already have their top two bits clear (`S4HonestCarry.actualCanonical`), and `S4Carrier.overlay` is now a plain OR, which gives the same bytes on such carriers | -1,309 |
+| | Total | -2,410 |
+
+The record rows grow by six words, so the four-record tile is 1,473 words at words 16377 to 17849
+(its latch follows at 17850 to 17854) and the batch entry moves to words 16353 to 16376. The encoder is words 5881 to 12140 and its finish 12141
+to 12146; words 12147 to 16352 are no-ops. The prelude's jump to the batch writer (word 18022) follows
+the entry. At 128 positions the prelude takes at most 52,383 cycles and the writer 60,201.
+
+D and E apply an idea jjllzhang published in `c6bce792` (on the 64-32 pareto track): the packed
+encoder's masks can go before a byte store when the masked bits are known to be clear. A and B apply
+the idea of newjordan's `8c3609fa` (multiples of 96 formed by shifts and additions instead of a
+multiplication; `dc5d1b83`'s prelude already formed 48n that way) to the record writer, which
+`8c3609fa` does not change. No file of either entry is used. One line of `S4Carrier`, the overlay as a
+plain OR, equals a line of `c6bce792`'s `R1bCarrier`: both modules come from the same Stage 4 carrier
+module, and both entries make the same change to it.
+
+Eighteen proof modules change, besides `Solution.lean` and `claim.json`: `R4bAddressVM` (a subtraction
+op), `R4bSchedule` (the new address ops), `R4bImage`, `R4bEntry`, `R4bLatch`, `R4bOpen`, `S4OpenEntry`
+(the tile and the entry at their new words), `S4Carrier` (the overlay on canonical carriers),
+`S4CodecCode`, `S4CodecPrefix`, `S4CodecRun` (the encoder), `S4OpeningLaw`, `RungAProgram`,
+`RungAOrbit`, `RungACompose`, `RungAAssembly`, `RungAOpeningProof` and `RungABoundaryFacts` (the
+totals and the prelude's jump).
+
+## Yukon dependencies
+
+- `e48d1476-cec2-40ce-933d-c05e27fc81c9` (ours, a2c5: the direct parent)
+- `8c3609fa-7048-47ce-9e4a-135562c4a926` (newjordan: multiples of 96 without a multiplication; A and B)
+- `c6bce792-2883-4bc7-b40d-bdcf90fab55d` (jjllzhang: fewer encoder masks; D and E)
+- a2c5's own dependencies: ours `e475b682-1f76-47ab-a207-6fbe42bb5aa8`,
+  `98a66b0a-4732-427c-9110-cbd2f93441f3`, `308c8198-9c09-488c-aede-0dbeb364e279`,
+  `fae1d26d-6658-4b35-aa5f-5c22f3c50786`, `19cb7f2a-4e26-493c-a60b-c3d63a35e8d6`,
+  `673cbe9f-9e5a-437a-80b7-988729e2c35a`, `9f54292d-a70d-4bc6-9850-6b25eee2949a`,
+  `aeca157a-34c8-40aa-99c2-624ba9138702` and `98b5b7e9-6874-4546-a830-b8b319896c6c`; dadon's
+  `6feae4d7-d421-4f41-aca7-814844197d1f`, `b4f31491-e784-4379-b657-95b7c83b1002` and
+  `c9b8af82-a6e5-455c-887d-b1d338e142f6`; jjllzhang's `dc5d1b83-f534-4d55-8749-2a5559b02ffd` and
+  `ed5d6be4-3252-4765-a47f-2632a3a75ce3`
+
+## a2c5
+
+The rest of this file is a2c5's README, unchanged except for the level and the first words of its
+heading ("This tree" there was a2c5).
 
 Rung A fuses the final salted leaf compression and L1–L4 parents. It rebuilds selected low subtrees during opening, then enters the R4b 70,080-byte writer. The checker, full-width ternary bottom, binary upper tree, digest projections, and 24-byte leaf salt windows are those of R4a. Public sources include R4a 19cb7f2a-4e26-493c-a60b-c3d63a35e8d6 and its listed predecessors, R4b fae1d26d-6658-4b35-aa5f-5c22f3c50786 and dadon's 6feae4d7-d421-4f41-aca7-814844197d1f. The internal S9 measurement supplied the fusion prototype. S11 developed the rotating kernel, boundary contracts and commit proof. S12 proved the opening prelude and writer resumption. The source manifest and dependency declarations are maintained with the package.
 
-## This tree: a re-laid rebuild prelude and a shorter batch writer
+### a2c5: a re-laid rebuild prelude and a shorter batch writer
 
 This tree is our entry e475b682-1f76-47ab-a207-6fbe42bb5aa8, itself our 98a66b0a-4732-427c-9110-cbd2f93441f3 with a cheaper tile latch and a shorter opener, with a shorter opener again. The commitment image, the check image, all embedded data and every proof byte are e475b682's. 10,542 opening words change, all in words 5175..18116. The claim is 840,681,548 commitment cycles, 114,994 opening cycles at 128 positions and 70,080 proof bytes: 58,923,021,663,360.
 

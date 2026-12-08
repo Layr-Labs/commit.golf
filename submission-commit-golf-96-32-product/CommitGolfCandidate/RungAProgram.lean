@@ -93,7 +93,7 @@ def restoreOps : List Op := [.shl .x6 .x16 3,
   .pos .x6 .x0 128]
 theorem restoreSite : Site 18018 restoreOps 3 3 := by decide +kernel
 theorem modeSite : S4.Machine.conditional .opening 18021 18023 .x16 .x6 false := by decide
-theorem batchJump : S4.Machine.directs .opening 18022 16374 := by decide
+theorem batchJump : S4.Machine.directs .opening 18022 16353 := by decide
 theorem ordinaryJump : S4.Machine.directs .opening 18023 5275 := by decide
 
 /-- Cells per stage: every cell of a regular group (`fin = false`), the in-range cells of the final group. -/

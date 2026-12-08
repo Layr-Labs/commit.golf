@@ -33,7 +33,7 @@ theorem memoryReads {s : MachineState} {td : Late.Trapdoor} {ps : Positions} (r 
 def fixed (tile : Nat) : NRegs
   | .x1=>some tableBase | .x2=>some (tableBase+8192)
   | .x3=>some (Late.rowBase+72) | .x4=>some tdBase | .x5=>some 184
-  | .x10=>some 96 | .x11=>some 6144 | .x13=>some (indexBase+32*tile)
+  | .x13=>some (indexBase+32*tile)
   | .x16=>some (tableBase+16384) | .x27=>some 3 | _=>none
 def high (i h : Nat) := (blockIndex i (group h)/128)*6144/2^(part h)
 def pointer (i h : Nat) := tableBase+8192*group h+64*(blockIndex i (group h)%128)
@@ -50,14 +50,14 @@ def env (tile i q : Nat) : NRegs := fun r => (locals i q r).or (fixed tile r)
 def addressOps (lane q : Nat) : List Op :=
   if q=0 then [.ld .x8 .x13 (8*lane) 0,.shr .x6 .x8 1,.mul .x6 .x6 .x5,.add .x12 .x3 .x6,
                .mask .x6 .x8 1,.shl .x6 .x6 4,.add .x12 .x12 .x6]
-  else if q=1 then [.div3 .x28 .x8,.mod3 .x7 .x8,.mul .x21 .x28 .x10,.add .x21 .x21 .x4,
-               .shl .x7 .x7 3,.add .x22 .x16 .x7,.ld .x14 .x22 0 1,.add .x12 .x21 .x14]
+  else if q=1 then [.div3 .x28 .x8,.shl .x21 .x28 1,.add .x21 .x21 .x28,.sub .x7 .x8 .x21,.shl .x21 .x21 5,
+               .add .x21 .x21 .x4,.shl .x7 .x7 3,.add .x22 .x16 .x7,.ld .x14 .x22 0 1,.add .x12 .x21 .x14]
   else if q=2 then [.ld .x14 .x22 24 2,.add .x12 .x21 .x14]
   else
     let h:=q-3;let j:=part h;let g:=group h
     (if j=0 then (if g=0 then [] else [Op.shr .x28 .x28 7])++
       [.mask .x6 .x28 7,.shl .x6 .x6 6,.add .x14 (if g=0 then .x1 else .x2) .x6,
-       .shr .x21 .x28 7,.mul .x21 .x21 .x11] else [])++
+       .shr .x21 .x28 7,.shl .x6 .x21 1,.add .x21 .x21 .x6,.shl .x21 .x21 11] else [])++
     [.ld .x12 .x14 (8*j) q,.add .x12 .x12 .x21]++(if j<6 then [.shr .x21 .x21 1] else [])
 
 def logicalSource (i q : Nat) :=

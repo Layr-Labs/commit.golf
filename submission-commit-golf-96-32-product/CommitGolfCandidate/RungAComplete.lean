@@ -12,7 +12,7 @@ attribute [local irreducible] execute readBuffer DetRun
 inductive Schedule where | compact | rotating deriving DecidableEq
 def fusedSteps : Schedule → Nat | .compact=>79866578 | .rotating=>79405844
 def fusedCycles (k : Schedule) := fusedSteps k + 7*27262978
-def commitPrice : Schedule → Nat | .compact=>841142277 | .rotating=>840681543
+def commitPrice : Schedule → Nat | .compact=>841142282 | .rotating=>840681548
 def FusedPhase (k : Schedule) := ∀ (o : Oracle) (m : Message) (r : Tape) (s : MachineState),
     Env s → s.pc=pcAt 131123 → Inputs o m r s →
     ∃ t,MRun o s (fusedSteps k) t (fusedCycles k) 27262978 ∧ t.pc=pcAt 238455 ∧ Env t ∧
@@ -39,9 +39,9 @@ theorem suffix_of_phase (k : Schedule) (fused : FusedPhase k) :
   obtain ⟨t,finish,ipc,mode,zero,root,fr⟩:=R4.exit o w wp (ptr rfl) ew.root
   have run:=(((pre.trans group).trans upper).trans finish).finish
     (hasOp_sound (by decide : hasOp 262122 .ECALL) t ipc) mode zero
-  have fit : 151001104+fusedSteps k+3497481+10+1≤2^40-16778261:=by cases k <;> decide
-  have answer:=run (2^40-16778261) fit
-  have price : 503322640+fusedCycles k+8390901+10+1=commitPrice k-58721301:=by cases k <;> decide
+  have fit : 151001104+fusedSteps k+3497481+10+1≤2^40-16778266:=by cases k <;> decide
+  have answer:=run (2^40-16778266) fit
+  have price : 503322640+fusedCycles k+8390901+10+1=commitPrice k-58721306:=by cases k <;> decide
   rw [price] at answer
   refine ⟨t,?_,answer⟩
   have ext:=ground.kept (fun a n _ hi range=>frame a n hi range) gaps

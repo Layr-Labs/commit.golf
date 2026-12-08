@@ -10,11 +10,14 @@ open Machine
 open Late (pcAt pc_succ)
 
 def controlReg (r : Reg) := r∉[Reg.x21,.x6,.x7,.x8]
-/-- a2c4: the encoder's top bits of piece `p` taken from the whole omitted byte `z`. -/
-def pieceBits (p : Nat) (z : Word) : Word := if p=3 then z &&& 192 else (z <<< (6-2*p)) &&& 192
+/-- a2c4: the encoder's top bits of piece `p` taken from the whole omitted byte `z`; a2c6: piece 0 without the mask
+(bits 0..5 of `z <<< 6` are zero and the byte store drops bits 8 and up). -/
+def pieceBits (p : Nat) (z : Word) : Word :=
+  if p=3 then z &&& 192 else if p=0 then z <<< (6-2*p) else (z <<< (6-2*p)) &&& 192
+/-- a2c6: the encoder ors the bits into the carrier as loaded (no `andi x6,x6,63`). -/
 def loadedField (dec : Bool) (old : Byte) (z : Word) (p : Nat) : Word :=
   let a:=old.zeroExtend 64
-  if dec then a &&& 63 else (a &&& 63) ||| pieceBits p z
+  if dec then a &&& 63 else a ||| pieceBits p z
 def highWord (v : Byte) : Word := v.zeroExtend 64 >>> 6
 def preValue (dec : Bool) (old : Byte) (z : Word) : Word := if dec then highWord old else z
 /-- a2c5: the piece's prefix: its lead (0 or 1 words), the carrier `lbu`, the bit work. -/
@@ -43,7 +46,7 @@ private theorem computeFacts (d : Bool) (p : Nat) (hp : p<4) :
     Sym.price (compute d p)=(compute d p).length ∧ registersPreserved (compute d p) [.x6,.x7,.x8] := by
   interval_cases p <;> cases d <;> exact ⟨rfl,rfl,rfl,by decide⟩
 private theorem computeX6 (p : Nat) (hp : p<4) (v : MachineState) :
-    (Sym.evaluated (compute false p) v).getReg .x6=(v.getReg .x6 &&& 63) ||| pieceBits p (v.getReg .x7) := by
+    (Sym.evaluated (compute false p) v).getReg .x6=v.getReg .x6 ||| pieceBits p (v.getReg .x7) := by
   interval_cases p <;> rfl
 private theorem computeX7 (p : Nat) (hp : p<4) (v : MachineState) :
     (Sym.evaluated (compute false p) v).getReg .x7=v.getReg .x7 := by

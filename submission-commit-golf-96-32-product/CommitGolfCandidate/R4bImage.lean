@@ -27,20 +27,23 @@ private theorem scanSound (p : Nat) (xs : List Instr) (h : scan p xs) : Machine.
     | succ j=>
       have e:=ih (p+1) b j (by simpa using hj)
       exact (show p+1+j=p+(j+1) by omega) ▸ e
-private theorem row0 : scan 16401 (rowCode 0) ∧ (rowCode 0).length=320 := by decide +kernel
-private theorem row1 : scan 16721 (rowCode 1) ∧ (rowCode 1).length=377 := by decide +kernel
-private theorem row2 : scan 17098 (rowCode 2) ∧ (rowCode 2).length=377 := by decide +kernel
-private theorem row3 : scan 17475 (rowCode 3) ∧ (rowCode 3).length=375 := by decide +kernel
-theorem tileShape : tileCode.length=1449 ∧ clocks tileCode=1521 ∧ Machine.Matches .opening 16401 tileCode := by
+/-- a2c6: each row is 6 words longer (q = 1 without `remu`/`mul`, the two `x 6144` products as shifts), so the tile
+(1,473 words) starts at 16377 and still ends at 17849. -/
+private theorem row0 : scan 16377 (rowCode 0) ∧ (rowCode 0).length=326 := by decide +kernel
+private theorem row1 : scan 16703 (rowCode 1) ∧ (rowCode 1).length=383 := by decide +kernel
+private theorem row2 : scan 17086 (rowCode 2) ∧ (rowCode 2).length=383 := by decide +kernel
+private theorem row3 : scan 17469 (rowCode 3) ∧ (rowCode 3).length=381 := by decide +kernel
+theorem tileShape : tileCode.length=1473 ∧ clocks tileCode=1497 ∧ Machine.Matches .opening 16377 tileCode := by
   refine ⟨by decide +kernel,by decide +kernel,scanSound _ _ ?_⟩
-  change scan 16401 (rowCode 0 ++ (rowCode 1 ++ (rowCode 2 ++ (rowCode 3 ++ []))))
+  change scan 16377 (rowCode 0 ++ (rowCode 1 ++ (rowCode 2 ++ (rowCode 3 ++ []))))
   apply scanAppend _ _ _ row0.1;rw [row0.2]
   apply scanAppend _ _ _ row1.1;rw [row1.2]
   apply scanAppend _ _ _ row2.1;rw [row2.2]
   simpa using row3.1
 
 /-- a2c3: the batch entry's constants in 23 instructions (was 36): `x1`, `x2`, `x16` = `2^36 - 16432`, `- 8240`, `- 48`
-as `addi -c; slli 32; srli 28`, `x3 = x4 + 3*2^29 + 72`. -/
+as `addi -c; slli 32; srli 28`, `x3 = x4 + 3*2^29 + 72`. a2c6: 20 instructions; `x10 = 96` and `x11 = 6144` are gone
+(the record rows no longer read them). -/
 def initOps : List Machine.Sym.Calc := [
   .addi .x1 .x0 (-1027),
   .slli .x1 .x1 32,
@@ -51,8 +54,6 @@ def initOps : List Machine.Sym.Calc := [
   .addi .x16 .x0 (-3),
   .slli .x16 .x16 32,
   .srli .x16 .x16 28,
-  .addi .x11 .x0 3,
-  .slli .x11 .x11 11,
   .addi .x4 .x0 1024,
   .slli .x4 .x4 11,
   .addi .x4 .x4 2,
@@ -63,18 +64,17 @@ def initOps : List Machine.Sym.Calc := [
   .addi .x3 .x3 72,
   .add .x3 .x3 .x4,
   .addi .x5 .x0 184,
-  .addi .x10 .x0 96,
   .addi .x9 .x0 32]
 def setupValue : Reg→Machine.Sym.Expr
   | .x0=>.lit 0
   | .x1=>.lit (W tableBase) | .x2=>.lit (W (tableBase+8192))
   | .x3=>.lit (W (Late.rowBase+72)) | .x4=>.lit (W Open.tdBase) | .x5=>.lit (W 184)
-  | .x10=>.lit (W 96) | .x11=>.lit (W 6144) | .x16=>.lit (W (tableBase+16384))
+  | .x16=>.lit (W (tableBase+16384))
   | .x9=>.lit (W 32) | r=>.reg r
 
 theorem initRegs (r : Reg) : (initOps.foldl Machine.Sym.bump Machine.Sym.original) r=setupValue r := by
   cases r <;> decide +kernel
-theorem initValid : (Machine.Fragment.arithmetic initOps).valid .opening 16378 16401 ∧
+theorem initValid : (Machine.Fragment.arithmetic initOps).valid .opening 16357 16377 ∧
     initOps.all (fun i=>i.dst != .x0) ∧ Machine.Sym.requirements Machine.Sym.original initOps=[] ∧
-    initOps.length=23 ∧ Machine.Sym.price initOps=23 := by decide +kernel
+    initOps.length=20 ∧ Machine.Sym.price initOps=20 := by decide +kernel
 end CommitGolfCandidate.R4b

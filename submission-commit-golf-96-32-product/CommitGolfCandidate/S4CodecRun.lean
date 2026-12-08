@@ -37,7 +37,7 @@ private theorem enter (d : Bool) (s : MachineState) (pc : s.pc=pcAt (entry d)) (
   · have price : Sym.price (firstOps d)=5:=by cases d <;> rfl
     simpa only [len,price] using run
 
-def bodySteps (d : Bool) := if d then 9498 else 7904
+def bodySteps (d : Bool) := if d then 9498 else 6265
 theorem run (law : CodeLaw) (d : Bool) (s : MachineState) (pc : s.pc=pcAt (entry d)) (args : Input d s) :
     ∃ t,Common d s t 330 1309 ∧ t.pc=pcAt (donePC d) ∧
       Runs (program d) s t (bodySteps d) (bodySteps d) := by

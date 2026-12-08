@@ -90,13 +90,13 @@ theorem restored (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (s : Machine
     rw [entry .x16 ps.card rfl,entry .x6 128 rfl,S4.Machine.eqNatural _ _ (by omega) (by decide)]
     by_cases b:ps.card=128 <;> simp [b]
   rw [cmp] at ctrl
-  let t:=u.setPC (pcAt (if ps.card=128 then 16374 else 5275))
+  let t:=u.setPC (pcAt (if ps.card=128 then 16353 else 5275))
   have far : DetRun o image u 2 t 2 0:=by
     apply liftRun
     by_cases b:ps.card=128
     · have c1 : S4.Machine.Runs .opening u (u.setPC (pcAt 18022)) 1 1:=by simpa [b] using ctrl
-      have c2:=S4.Machine.jump .opening 18022 16374 (u.setPC (pcAt 18022)) rfl batchJump
-      have e : t=(u.setPC (pcAt 18022)).setPC (pcAt 16374):=by simp only [t,b,ite_true];rfl
+      have c2:=S4.Machine.jump .opening 18022 16353 (u.setPC (pcAt 18022)) rfl batchJump
+      have e : t=(u.setPC (pcAt 18022)).setPC (pcAt 16353):=by simp only [t,b,ite_true];rfl
       rw [e];exact c1.trans c2
     · have c1 : S4.Machine.Runs .opening u (u.setPC (pcAt 18023)) 1 1:=by simpa [b] using ctrl
       have c2:=S4.Machine.jump .opening 18023 5275 (u.setPC (pcAt 18023)) rfl ordinaryJump

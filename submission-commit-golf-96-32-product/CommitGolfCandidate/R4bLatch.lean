@@ -5,7 +5,7 @@ open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 open CommitGolfCandidate.S4
 open Machine (W Runs proofBase indexBase)
 open Late (pcAt)
-def nextSite (t : Nat) := if t=32 then 4892 else 16401
+def nextSite (t : Nat) := if t=32 then 4892 else 16377
 
 private theorem fixedOther (t : Nat) (r : Reg) (h : r≠.x13) : fixed t r=fixed (t+1) r := by
   cases r <;> first | exact False.elim (h rfl) | rfl
@@ -35,7 +35,7 @@ theorem latch (td : Late.Trapdoor) (ps : Positions) (t : Nat) (bt : t<32) (s : M
     have h:=Machine.getAfterAdd v .x9 .x9 4095 (by decide)
     rw [Machine.keepAdd u .x19 .x19 .x9 2040 (by decide),Machine.keepAdd s .x13 .x13 .x9 32 (by decide),f.count] at h
     exact h.trans ((Machine.prev (32-t) (by omega)).trans (congrArg W (by omega)))
-  have branch:=Machine.alternate .opening 17853 17855 16401 .x9 .x0 true (by decide) (by decide) rfl w iw
+  have branch:=Machine.alternate .opening 17853 17855 16377 .x9 .x0 true (by decide) (by decide) rfl w iw
   have test : ((w.getReg .x9==w.getReg .x0)==true)=decide (32-(t+1)=0):=by
     rw [cnt];change ((W _==W 0)==true)=_;rw [Machine.eqNatural _ _ (by omega) (by decide)];simp
   rw [test] at branch

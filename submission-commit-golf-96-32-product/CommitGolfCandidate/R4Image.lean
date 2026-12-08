@@ -167,22 +167,22 @@ theorem commit_fetch_leaf12 (state : MachineState) (k j : Nat) (hk : k < 4096) (
 
 
 def commitPrefixInstr : Nat → Instruction
-  | 0 => .base (.JAL .x0 24)
+  | 0 => .base (.ADDI .x8 .x10 (0#12))
   | 1 => .base (.ADDI .x26 .x11 (0#12))
   | 2 => .base (.ADDI .x9 .x12 (0#12))
   | 3 => .base (.ADDI .x6 .x0 (384#12))
   | 4 => .base (.SLLI .x6 .x6 (11#6))
   | 5 => .base (.SLLI .x6 .x6 (11#6))
-  | 6 => .base (.ADDI .x8 .x10 0)
-  | 7 => .base (.ADDI .x26 .x11 0)
-  | 8 => .base (.ADDI .x9 .x12 0)
-  | 9 => .base (.LUI .x6 0x60000)
-  | 10 => .base (.ADD .x18 .x9 .x6)
-  | 11 => .base (.ADDI .x5 .x0 2)
-  | 12 => .base (.ADDI .x10 .x18 72)
-  | 13 => .base (.ADDI .x11 .x0 40)
-  | 14 => .base (.LUI .x6 0x5c000)
-  | 15 => .base (.ADD .x19 .x10 .x6)
+  | 6 => .base (.ADDI .x6 .x6 (0#12))
+  | 7 => .base (.ADD .x18 .x9 .x6)
+  | 8 => .base (.ADDI .x5 .x0 (2#12))
+  | 9 => .base (.ADDI .x10 .x18 (72#12))
+  | 10 => .base (.ADDI .x11 .x0 (40#12))
+  | 11 => .base (.ADDI .x6 .x0 (368#12))
+  | 12 => .base (.SLLI .x6 .x6 (11#6))
+  | 13 => .base (.SLLI .x6 .x6 (11#6))
+  | 14 => .base (.ADDI .x6 .x6 (72#12))
+  | 15 => .base (.ADD .x19 .x18 .x6)
   | _ => .base .EBREAK
 
 private theorem decode_commitPrefixInstr (i : Fin 16) :

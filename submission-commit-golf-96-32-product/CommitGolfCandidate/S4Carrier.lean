@@ -36,7 +36,9 @@ theorem groupSpec (k p : Nat) (hk : k<330) (hp : p<pieces k) :
 
 def read (xs : Proof) (j : Nat) : Byte := xs[j]?.getD 0
 def chunk (v : Byte) (p : Nat) : Byte := (v >>> (2*p)) &&& 3
-def overlay (v hi : Byte) := (v &&& 63) ||| (hi <<< 6)
+/-- a2c6: the carrier's top two bits are set by `or` alone: on a canonical carrier (top bits clear, `Canonical.spare`)
+this is the old `(v &&& 63) ||| (hi <<< 6)`, and `lower` of it is `lower v` for every `v`. -/
+def overlay (v hi : Byte) := v ||| (hi <<< 6)
 def lower (v : Byte) := v &&& 63
 def upper (v : Byte) := v >>> 6
 def packedAt (f : Nat → Byte) (a : Nat) : Byte :=
@@ -61,7 +63,7 @@ theorem wide_byte (xs : Proof) (a : Nat) (h : a<70410) :
     read (wide xs) a=wideAt (read xs) a := read_range _ _ _ h
 
 private theorem lower_overlay (a b : Byte) : lower (overlay a b)=lower a := by unfold lower overlay;apply BitVec.eq_of_getLsbD_eq <;> intro bit bounded <;> interval_cases bit <;> simp (config := {decide := true})
-private theorem upper_overlay (a b : Byte) : upper (overlay a b)=b &&& 3 := by unfold upper overlay;apply BitVec.eq_of_getLsbD_eq <;> intro bit bounded <;> interval_cases bit <;> simp (config := {decide := true})
+private theorem upper_overlay (a b : Byte) (h : lower a=a) : upper (overlay a b)=b &&& 3 := by rw [←h];unfold upper overlay lower;apply BitVec.eq_of_getLsbD_eq <;> intro bit bounded <;> interval_cases bit <;> simp (config := {decide := true})
 private theorem chunk_low (a : Byte) (i : Nat) : chunk a i &&& 3=chunk a i := by
   simp [chunk,BitVec.and_assoc]
 private theorem assemble : ∀ a : Byte,chunk a 0 ||| (chunk a 1 <<< 2) ||| (chunk a 2 <<< 4) ||| (chunk a 3 <<< 6)=a := by decide
@@ -72,16 +74,17 @@ structure Canonical (f : Nat→Byte) : Prop where
   spare : ∀ c<1309,lower (f (carrier c))=f (carrier c)
   finalByte : ∀ k<330,k%30=29 → lower (f (70080+k))=f (70080+k)
 
-theorem fragment (f : Nat→Byte) (k p : Nat) (hk : k<330) (hp : p<pieces k) :
+theorem fragment (f : Nat→Byte) (can : Canonical f) (k p : Nat) (hk : k<330) (hp : p<pieces k) :
     upper (packedAt f (carrier (group k p)))=chunk (f (70080+k)) p := by
   obtain ⟨hc,hs,ht⟩:=groupSpec k p hk hp
-  simp only [packedAt,if_pos (usedCarrier _ hc),(location _ hc).1,hs,ht,upper_overlay,chunk_low]
+  simp only [packedAt,if_pos (usedCarrier _ hc),(location _ hc).1,hs,ht]
+  rw [upper_overlay _ _ (can.spare _ hc),chunk_low]
 
 theorem restore_pack (xs : Proof) (can : Canonical (read xs)) (k : Nat) (hk : k<330) :
     restored (read (packed xs)) k=read xs (70080+k) := by
   have atPart (p : Nat) (hp : p<pieces k) :
       upper (read (packed xs) (carrier (group k p)))=chunk (read xs (70080+k)) p := by
-    rw [packed_byte _ _ (location _ (groupSpec _ _ hk hp).1).2,fragment _ _ _ hk hp]
+    rw [packed_byte _ _ (location _ (groupSpec _ _ hk hp).1).2,fragment _ can _ _ hk hp]
   unfold restored
   dsimp only
   by_cases last : k%30=29

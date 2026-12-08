@@ -9,8 +9,8 @@ attribute [local irreducible] execute readBuffer
 
 theorem draw (o : Oracle) (m : Message) (extra : Nat) :
     ∃ init : Tape→MachineState,
-      (o.run (execute (R4.submission.image .commit) (16778261+extra) (R4.submission.initialState .commit m) true) =ᵈ
-        (($ᵗ Tape) >>= fun r=>(fun x : Execution×Nat=>(x.1.charge 58721301 0,x.2)) <$> o.run (execute (R4.submission.image .commit) extra (init r) true))) ∧
+      (o.run (execute (R4.submission.image .commit) (16778266+extra) (R4.submission.initialState .commit m) true) =ᵈ
+        (($ᵗ Tape) >>= fun r=>(fun x : Execution×Nat=>(x.1.charge 58721306 0,x.2)) <$> o.run (execute (R4.submission.image .commit) extra (init r) true))) ∧
       ∀ r, AfterDraw m r (init r) := by
   obtain ⟨init,run,ok⟩:=R4.commit_phase0 o m extra
   refine ⟨init,run,?_⟩;intro r

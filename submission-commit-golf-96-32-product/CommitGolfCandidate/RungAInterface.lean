@@ -80,11 +80,11 @@ structure AfterDraw (m : Message) (r : Tape) (s : MachineState) : Prop where
     s.getByte (BitVec.ofNat 64 q) = (Late.submission.initialState .commit m).getByte (BitVec.ofNat 64 q)
 
 /-- Commit prover's deterministic obligation at R4a's post-random boundary, PC word 32797.
-The prefix used 16,778,261 steps, 58,721,301 cycles, and zero public queries. -/
+The prefix used 16,778,266 steps, 58,721,306 cycles, and zero public queries. -/
 def FixedTapeCommit (g : Group) (commit : Image) (price : Nat) : Prop :=
   ∀ o m r s, AfterDraw m r s → ∃ t, Final g o m r t ∧
-    o.run (execute commit (2^40-16778261) s true) =
-      pure (commitExec (price-58721301) t, commitCalls)
+    o.run (execute commit (2^40-16778266) s true) =
+      pure (commitExec (price-58721306) t, commitCalls)
 
 /-- Public commit-side result after assembling the unchanged uniform tape draw. -/
 def CommitLaw (g : Group) (commit opening : Image) (price : Nat) : Prop :=
@@ -194,8 +194,8 @@ def OpeningLaw.withCommit {g c op price} (law : OpeningLaw g c op price) (c' : I
   price := law.price
   bytes := law.bytes
 
-abbrev CompactSuffix (commit : Image) := FixedTapeCommit .twentyFour commit 841142277
-abbrev RotatingSuffix (commit : Image) := FixedTapeCommit .twentyFour commit 840681543
+abbrev CompactSuffix (commit : Image) := FixedTapeCommit .twentyFour commit 841142282
+abbrev RotatingSuffix (commit : Image) := FixedTapeCommit .twentyFour commit 840681548
 
 /-- Assembly uses this per-tape equality with R4a's canonical opener encodings. -/
 theorem sameTranscript {g commit opening price} (op : OpeningLaw g commit opening price)

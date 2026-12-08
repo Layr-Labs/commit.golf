@@ -19,7 +19,7 @@ private def finishOps : List Machine.Sym.Calc :=
 
 private theorem finishPacked (s : MachineState) (pc : s.pc=pcAt 5268) (dest : s.getReg .x19=W (proofBase+70410))
     (xs : Proof) (len : xs.length=70410) (data : Contains s proofBase xs) :
-    ∃ t, (∀ fuel,execute Machine.Code.opening.image (fuel+7916) s true=pure ⟨.success,t,7916,0⟩) ∧
+    ∃ t, (∀ fuel,execute Machine.Code.opening.image (fuel+6277) s true=pure ⟨.success,t,6277,0⟩) ∧
       t.getReg .x11=W 70080 ∧ Contains t proofBase (Carry.packed xs) := by
   obtain ⟨pre,regs,mem,ip⟩:=Machine.evalMath .opening batchExitOps 5268 5273 s pc exitCode
     (fun c h=>bne_iff_ne.mp (List.all_eq_true.mp (by decide : batchExitOps.all (fun c=>c.dst != .x0)=true) c h))
@@ -30,16 +30,16 @@ private theorem finishPacked (s : MachineState) (pc : s.pc=pcAt 5268) (dest : s.
   have input : Codec.Input false v:=⟨(regs .x19).trans dest,(regs .x11).trans rfl⟩
   obtain ⟨w,frame,endPC,body⟩:=Codec.run Codec.byteSites false v rfl input
   have output:=Codec.packedProof v w xs len (data.mem mem) frame.memory
-  obtain ⟨post,lastRegs,finalMem,haltPC⟩:=Machine.evalMath .opening finishOps 13780 13785 w endPC (by decide)
+  obtain ⟨post,lastRegs,finalMem,haltPC⟩:=Machine.evalMath .opening finishOps 12141 12146 w endPC (by decide)
     (fun c h=>bne_iff_ne.mp (List.all_eq_true.mp (by decide : finishOps.all (fun c=>c.dst != .x0)=true) c h))
     (fun _ h=>by cases h)
   let t:=Machine.Sym.evaluated finishOps w
-  have trace : Runs .opening s t 7915 7915:=((pre.trans go).trans body).trans post
+  have trace : Runs .opening s t 6276 6276:=((pre.trans go).trans body).trans post
   refine ⟨t,?_,(lastRegs .x11).trans rfl,output.mem finalMem⟩
   intro fuel
-  have halt:=Machine.stop (by decide : 13785<Machine.Code.opening.count) haltPC (by rfl) ((lastRegs .x5).trans rfl) fuel true
+  have halt:=Machine.stop (by decide : 12146<Machine.Code.opening.count) haltPC (by rfl) ((lastRegs .x5).trans rfl) fuel true
   rw [show (Machine.Sym.evaluated finishOps w).getReg .x10=0 from (lastRegs .x10).trans rfl,if_pos rfl] at halt
-  rw [show fuel+7916=(fuel+1)+7915 by omega,trace,halt,pure_bind];rfl
+  rw [show fuel+6277=(fuel+1)+6276 by omega,trace,halt,pure_bind];rfl
 
 set_option maxRecDepth 3000 in
 private theorem capPrices : rowTotal fullTilePrice 21=5733 ∧ slotSum 3=92 ∧ slotPC true 3=5268 := by decide
@@ -49,7 +49,7 @@ theorem donePayload (td : Trapdoor) (ps : Positions) (batch : ps.card=128) : bat
   unfold rawOutput batchPayload;dsimp only;rw [if_pos (show ps.card=BATCH from batch),returnedRecords,List.take_of_length_le bound];rfl
 
 private theorem batchTrace (td : Trapdoor) (ps : Positions) (batch : ps.card=128) (start : MachineState) (ready : ReadyAtOne td ps start) :
-    ∃ t,Runs .opening start t 52391 54695 ∧ t.pc=pcAt 5268 ∧ t.getReg .x19=W (proofBase+70410) ∧ Contains t proofBase (rawOutput td ps) := by
+    ∃ t,Runs .opening start t 53156 53924 ∧ t.pc=pcAt 5268 ∧ t.getReg .x19=W (proofBase+70410) ∧ Contains t proofBase (rawOutput td ps) := by
   obtain ⟨v,rowEnd,records⟩:=R4b.allRows td ps batch start ready
   obtain ⟨setupDone,setup⟩:=slotEntry td ps v batch rowEnd
   obtain ⟨u,tailStart,tiles⟩:=slotTiles td ps batch _ setupDone 21 le_rfl
@@ -65,18 +65,18 @@ private theorem abi (c : Submission) (td : BitVec (8*c.sizes.trapdoor)) (ps : Po
 attribute [local irreducible] execute
 
 set_option maxRecDepth 10000 in
-theorem batchResumed (td : Trapdoor) (ps : Positions) (batch : ps.card=128) (start : MachineState) (ready : ReadyAtOne td ps start) (fuel : Nat) (enough : 60307≤fuel) :
-    ∃ e,Resumed td ps start fuel e ∧ e.cycles=62611 := by
+theorem batchResumed (td : Trapdoor) (ps : Positions) (batch : ps.card=128) (start : MachineState) (ready : ReadyAtOne td ps start) (fuel : Nat) (enough : 59433≤fuel) :
+    ∃ e,Resumed td ps start fuel e ∧ e.cycles=60201 := by
   obtain ⟨s,path,pc,dest,data⟩:=batchTrace td ps batch start ready
   have size : (rawOutput td ps).length=70410:=by rw [←donePayload td ps batch,batchPayloadSize td ps batch] <;> decide
   obtain ⟨t,halt,len,bytes⟩:=finishPacked s pc dest _ size data
-  let e : Execution:=⟨.success,t,62611,0⟩
-  let slack:=fuel-60307
+  let e : Execution:=⟨.success,t,60201,0⟩
+  let slack:=fuel-59433
   refine ⟨e,⟨?_,rfl,rfl,?_,?_⟩,rfl⟩
-  · rw [show fuel=(slack+7916)+52391 by dsimp [slack];omega,path (slack+7916) true,halt slack,pure_bind];rfl
+  · rw [show fuel=(slack+6277)+53156 by dsimp [slack];omega,path (slack+6277) true,halt slack,pure_bind];rfl
   · change true && decide ((t.getReg .x11).toNat≤17179869184)=true;rw [len];decide
   · rw [codedOutput,if_pos (show ps.card=BATCH from batch)]
-    apply reportBytes t _ 62611 _ _ bytes
+    apply reportBytes t _ 60201 _ _ bytes
     · rw [Carry.packed_length];exact len
     · rw [Carry.packed_length];decide
 

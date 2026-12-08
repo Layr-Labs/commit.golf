@@ -28,20 +28,21 @@ def lead (d : Bool) (c : Nat) : List Sym.Calc :=
   if d then [.addi .x21 .x21 (BitVec.ofNat 12 (delta c))] else if moves c then [.addi .x21 .x21 2040] else []
 /-- The carrier's offset from `x21` in the piece's `lbu`/`sb`. -/
 def offImm (d : Bool) (c : Nat) : BitVec 12 := if d then 0 else BitVec.ofNat 12 (offsetOf c)
-/-- a2c5: an encoder byte is its `lbu` and 6 words per piece (the fourth piece 5), plus the anchor moves, so byte `k`
-of the opening's encoder starts `6 group(k,0) + k/30 + movesBefore (group k 0)` words after the first byte (the bytes
-with `k % 30 = 29` have three pieces). -/
-def bytePC (d : Bool) (k : Nat) := entry d+5+(if d then 7*group k 0+k else 6*group k 0+k/30+movesBefore (group k 0))
+/-- a2c6: an encoder byte is its `lbu` and its pieces (4, 5, 5, 4 words), plus the anchor moves: 19 words for a
+4-piece byte, 15 for a 3-piece byte (`k % 30 = 29`), so byte `k` of the opening's encoder starts
+`566 (k/30) + 19 (k%30) + movesBefore (group k 0)` words after the first byte. -/
+def bytePC (d : Bool) (k : Nat) := entry d+5+(if d then 7*group k 0+k else 566*(k/30)+19*(k%30)+movesBefore (group k 0))
 def beginByte (d : Bool) (k : Nat) : Sym.Calc := if d then .addi .x8 .x0 0 else .lbu .x7 .x22 (BitVec.ofNat 12 k)
 def piecePC (d : Bool) (k p : Nat) :=
-  bytePC d k+1+(if d then 7*p-(if p=0 then 0 else 1) else 6*p+(movesBefore (group k p)-movesBefore (group k 0)))
+  bytePC d k+1+(if d then 7*p-(if p=0 then 0 else 1) else 5*p-(if p=0 then 0 else 1)+(movesBefore (group k p)-movesBefore (group k 0)))
 /-- The piece's work after its lead and carrier `lbu`. Decoder: `srli x7,x6,6; andi x6,x6,63`. Encoder (a2c4): the omitted
 byte stays whole in `x7`; piece `p` moves its bits `2p, 2p+1` to bits 6, 7 (`slli x8,x7,6-2p; andi x8,x8,192`, for
-`p = 3` only the `andi`), then `andi x6,x6,63; or x6,x6,x8`. -/
+`p = 3` only the `andi`; a2c6: for `p = 0` only the `slli`), then (a2c6) `or x6,x6,x8` without clearing the carrier's
+top bits (they are clear in an honest wide proof). -/
 def compute (d : Bool) (p : Nat) : List Sym.Calc :=
   if d then [.srli .x7 .x6 6,.andi .x6 .x6 63] else
-    (if p=3 then [.andi .x8 .x7 192] else [.slli .x8 .x7 (BitVec.ofNat 6 (6-2*p)),.andi .x8 .x8 192])++
-      [.andi .x6 .x6 63,.bor .x6 .x6 .x8]
+    (if p=3 then [.andi .x8 .x7 192] else if p=0 then [.slli .x8 .x7 (BitVec.ofNat 6 (6-2*p))]
+      else [.slli .x8 .x7 (BitVec.ofNat 6 (6-2*p)),.andi .x8 .x8 192])++[.bor .x6 .x6 .x8]
 def before (d : Bool) (c p : Nat) : List Sym.Calc :=
   lead d c++[.lbu .x6 .x21 (offImm d c)]++compute d p
 /-- After the store: the decoder's accumulation; the encoder has nothing left to do (a2c4: no `srli x7,x7,2`). -/
