@@ -4,11 +4,12 @@ open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 R4 Late
 set_option Elab.async false
 set_option maxRecDepth 12000
 theorem layer (o : Oracle) (s : MachineState) (d : Width) (env : Env s) (pc : s.pc=pcAt (stagePC d))
-    (mask : d.val≠0 → s.getReg .x28=16383) (base : Nat→Digest)
+    (mask : d.val≠0 → s.getReg .x28=16383)
+    (carry : 4<d.val → s.getReg .x10=Z (rowAddress d 0)) (base : Nat→Digest)
     (low : 4≤d.val) (lev : Levels o.compression base d s) (gaps : Gaps s) :
     ∃ t,MRun o s (layerSteps d) t (layerCycles d) (nodes d) ∧ t.pc=pcAt (endPC d) ∧
       Pointers d (nodes d) t ∧ Levels o.compression base (d.val+1) t ∧ Gaps t ∧ Outside s t := by
-  obtain ⟨u,entry,mem,ip,f,lim⟩:=enter o d s pc env mask
+  obtain ⟨u,entry,mem,ip,f,lim⟩:=enter o d s pc env mask carry
   obtain ⟨v,bulk,done,atTail⟩:=bulkRun o s u d (blocks d) le_rfl ip ⟨f,lim,mem⟩
   simp only [lt_self_iff_false,ite_false] at done
   have even : bulkCount d%2=0:=by dsimp [bulkCount];rw [Nat.mul_mod,((show ∀ x : Width, groupSize x%2=0 by decide) d),Nat.mul_zero,Nat.zero_mod]
@@ -33,15 +34,15 @@ theorem suffixChain (o : Oracle) (base : Nat→Digest) (s : MachineState) (env :
     (pc : s.pc=pcAt (R4.nextPC 4)) (mask : s.getReg .x28=16383)
     (leaf : Levels o.compression base 4 s) (gap : Gaps s) (k : Nat) (limit : k≤20) :
     ∃ t,MRun o s (bill layerSteps k) t (bill layerCycles k) (bill nodes k) ∧ t.pc=pcAt (R4.nextPC (4+k)) ∧
-    Env t ∧ t.getReg .x28=16383 ∧ finishedPtr (4+k) t ∧ Levels o.compression base (4+k) t ∧ Gaps t ∧ Outside s t := by
+    Env t ∧ t.getReg .x28=16383 ∧ carriedSource (4+k) t ∧ finishedPtr (4+k) t ∧ Levels o.compression base (4+k) t ∧ Gaps t ∧ Outside s t := by
   induction k with
-  | zero=>exact ⟨s,DetRun.refl o (R4.submission.image .commit) s,pc,env,mask,fun h=>by omega,leaf,gap,fun _ _ _ _=>rfl⟩
+  | zero=>exact ⟨s,DetRun.refl o (R4.submission.image .commit) s,pc,env,mask,fun h=>by omega,fun h=>by omega,leaf,gap,fun _ _ _ _=>rfl⟩
   | succ k ih=>
     have lt : 4+k<24:=by omega
     have eqn : (idx (4+k)).val=4+k:=Nat.mod_eq_of_lt lt
-    obtain ⟨u,run,ip,eu,mu,_,known,g,old⟩:=ih (by omega)
+    obtain ⟨u,run,ip,eu,mu,carry,_,known,g,old⟩:=ih (by omega)
     rw [R4.nextPC,if_pos lt] at ip
-    obtain ⟨t,pass,ed,f,new,g',fr⟩:=layer o u (idx (4+k)) eu ip (fun _=>mu) base (by omega) (eqn.symm ▸ known) g
+    obtain ⟨t,pass,ed,f,new,g',fr⟩:=layer o u (idx (4+k)) eu ip (fun _=>mu) (fun h=>by rw [eqn] at h ⊢; exact carry h) base (by omega) (eqn.symm ▸ known) g
     have dest : ∀ d : Width,endPC d=R4.nextPC (d.val+1):=by decide +kernel
     have ptr : finishedPtr (4+k+1) t:=by
       intro fin
@@ -50,6 +51,6 @@ theorem suffixChain (o : Oracle) (base : Nat→Digest) (s : MachineState) (env :
       rw [last] at pos;exact pos
     rw [eqn] at new
     have dn:=dest (idx (4+k));rw [eqn] at dn
-    exact ⟨t,run.trans pass,ed.trans (congrArg pcAt dn),f.toEnv,f.mask,ptr,new,g',
+    exact ⟨t,run.trans pass,ed.trans (congrArg pcAt dn),f.toEnv,f.mask,fun _=>by rw [f.src,nextSource,eqn,Nat.add_assoc],ptr,new,g',
       fun a n fs rg=>(fr a n fs rg).trans (old a n fs rg)⟩
 end CommitGolfCandidate.RungA.Upper

@@ -1,3 +1,16 @@
+# Carry the source cursor between upper-tree stages
+
+Once an upper layer has consumed its rows, x10 already points to the
+first input row of the next layer. Levels 5–23 use this cursor to skip
+three setup instructions each. Level 4 still initializes it. All body
+PCs, hash inputs and outputs, and opener and checker bytes are unchanged.
+
+Compared with `3f0f54b9-225f-4111-816b-8a2d9b625d8d`: commitment
+840,681,396 → 840,681,339 cycles; opening 112,584 cycles; proof 70,080
+bytes. Product: **58,922,838,123,840** (3,994,560 lower).
+
+---
+
 # Shorten the 20 upper-tree setup blocks
 
 Each upper stage derives its addresses from the live commitment pointer

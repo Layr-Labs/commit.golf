@@ -8,14 +8,20 @@ open Late (pcAt rowAddress nodeAddress)
 open RungA.Setup
 /-- Upper headers jump over padding; the first four (unused by Rung A) retain fallthrough. -/
 def headerALULength (d : Width) :=
-  if d.val < 4 then bodyPC d-stagePC d else if d.val < 18 then 7 else if d.val=18 then 6 else 4
+  if d.val < 4 then bodyPC d-stagePC d else if d.val=4 then 7 else if d.val<18 then 4 else if d.val=18 then 3 else 1
 def header (d : Width) :=
   (List.range (headerALULength d)).map fun j=>match getOp (stagePC d+j) with | some (.base i)=>i | _=>Instr.EBREAK
 def postALU (d : Width) := stagePC d+(header d).length
 def headerSteps (d : Width) := (header d).length+(if d.val<4 then 0 else 1)
 def headerJump (d : Width) : BitVec 21 := BitVec.ofNat 21 (4*(bodyPC d-postALU d))
+/-- A completed layer consumes exactly the rows up to the next layer base. -/
+theorem nextSource (d : Width) : rowAddress d (nodes d)=rowAddress (d.val+1) 0 := by
+  have h : d.val<23+1 := d.isLt
+  simp only [rowAddress, nodes, Late.level_adjacent d.val h, Nat.mul_zero, Nat.add_zero, Nat.add_assoc]
+
 def seed (d : Width) : KnownRegs
   | .x0 | .x5 | .x13=>some 0
+  | .x10=>if 4<d.val then some (Z (rowAddress d 0)) else none
   | .x11=>some 96
   | .x26=>some 4294971392
   | .x28=>if d.val=0 then none else some 16383
@@ -37,7 +43,8 @@ theorem plusPC (p k : Nat) : pcAt p+Z (4*k)=pcAt (p+k) := by unfold pcAt;rw [←
 attribute [local irreducible] header DetRun execute
 
 theorem enter (o : Oracle) (d : Width) (s : MachineState) (pc : s.pc=pcAt (stagePC d)) (env : Env s)
-    (mask : d.val≠0 → s.getReg .x28=16383) :
+    (mask : d.val≠0 → s.getReg .x28=16383)
+    (carry : 4<d.val → s.getReg .x10=Z (rowAddress d 0)) :
     ∃ t,MRun o s (headerSteps d) t (headerSteps d) 0 ∧ t.mem=s.mem ∧ t.pc=pcAt (bodyPC d) ∧
       Pointers d 0 t ∧ (0<bulkCount d → t.getReg .x19=Z (rowAddress d (bulkCount d))) := by
   obtain ⟨safe,code,last,a,b,c,k,w,rt,m,lim⟩:=facts d
@@ -47,6 +54,7 @@ theorem enter (o : Oracle) (d : Width) (s : MachineState) (pc : s.pc=pcAt (stage
   have seeds : Agrees (seed d) s:=by
     intro r v e
     cases r <;> simp only [seed,Option.some.injEq,reduceCtorEq] at e
+    case x10 => split at e <;> simp_all
     case x28 => split at e <;> simp_all
     all_goals subst v;first | rfl | exact env.mode | exact env.kind | exact env.width | exact env.root
   have known:=known_header ops (seed d) s all seeds
