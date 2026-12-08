@@ -6,8 +6,8 @@ namespace CommitGolfCandidate.R4
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 open Late (pcAt rowAddress nodeAddress layerHash fillLevel levelCount LevelsThrough Gaps)
 
-def layerSteps (d : Width) := headerSteps d+blocks d*blockSteps d+tailSize d*laneWidth d
-def layerCycles (d : Width) := headerSteps d+blocks d*blockCycles d+tailSize d*(laneWidth d+7)
+def layerSteps (d : Width) := headerSteps d+bulkSteps d (blocks d)+tailSize d*laneWidth d
+def layerCycles (d : Width) := headerSteps d+bulkCycles d (blocks d)+tailSize d*(laneWidth d+7)
 def SaltMemory (s : MachineState) (salts : Late.SaltTape) := ∀ i : Index,readBuffer s (Late.sharedSaltAddr i) 24=salts i
 
 theorem layer (o : Oracle) (s : MachineState) (d : Width) (env : Env s) (pc : s.pc=pcAt (stagePC d))

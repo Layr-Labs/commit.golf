@@ -194,8 +194,8 @@ def OpeningLaw.withCommit {g c op price} (law : OpeningLaw g c op price) (c' : I
   price := law.price
   bytes := law.bytes
 
-abbrev CompactSuffix (commit : Image) := FixedTapeCommit .twentyFour commit 841142083
-abbrev RotatingSuffix (commit : Image) := FixedTapeCommit .twentyFour commit 840681339
+abbrev CompactSuffix (commit : Image) := FixedTapeCommit .twentyFour commit 841141985
+abbrev RotatingSuffix (commit : Image) := FixedTapeCommit .twentyFour commit 840681241
 
 /-- Assembly uses this per-tape equality with R4a's canonical opener encodings. -/
 theorem sameTranscript {g commit opening price} (op : OpeningLaw g commit opening price)

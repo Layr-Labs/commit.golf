@@ -1,3 +1,16 @@
+# Branch directly on upper-tree loop continuation
+
+Eight upper levels (10–17) fit the signed RV64 branch range. Their bulk
+latches now branch directly to the existing loop body on continuation.
+On the final block a short jump reaches the original tail. The 98 taken
+back edges each save one cycle. No hash, mask, proof byte, or other image
+changes.
+
+Commitment: 840,681,241 cycles; opening: 112,584 cycles; proof: 70,080
+bytes. Product: **58,922,831,256,000**, down 6,867,840 from `4746419`.
+
+---
+
 # Carry the source cursor between upper-tree stages
 
 Once an upper layer has consumed its rows, x10 already points to the
