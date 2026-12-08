@@ -1,3 +1,28 @@
+# Reuse the batch-writer table origin
+
+The 128-position writer derives its three table bases from one origin
+and one 8192-byte offset. A signed LUI also replaces the shift sequence
+for the salt-row base. The entry saves three opening cycles and jumps
+to the original writer body. No proof or checker bytes change.
+
+Commitment 840,681,239 cycles; opening 112,581 cycles; proof 70,080 bytes.
+Product: **58,922,830,905,600**, down **350,400** from the promoted `d82f0d01`.
+
+---
+
+# Seed the first rotating wheel from the live row pointer
+
+The prehash pass leaves the final-row base in x18. The rotating kernel
+uses `addi x21,x18,1984` in place of three instructions that synthesized
+the same pointer from x26. The forward jump still enters the original
+first tile. This saves two commitment cycles without altering any hash
+input, proof byte, opener, or checker.
+
+Commitment 840,681,239 cycles; opening 112,584 cycles; proof 70,080 bytes.
+Product: **58,922,831,115,840**, down **140,160** from `2e57779`.
+
+---
+
 # Branch directly on upper-tree loop continuation
 
 Eight upper levels (10–17) fit the signed RV64 branch range. Their bulk

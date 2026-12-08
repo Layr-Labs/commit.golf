@@ -41,28 +41,22 @@ theorem tileShape : tileCode.length=1473 ∧ clocks tileCode=1497 ∧ Machine.Ma
   apply scanAppend _ _ _ row2.1;rw [row2.2]
   simpa using row3.1
 
-/-- a2c3: the batch entry's constants in 23 instructions (was 36): `x1`, `x2`, `x16` = `2^36 - 16432`, `- 8240`, `- 48`
-as `addi -c; slli 32; srli 28`, `x3 = x4 + 3*2^29 + 72`. a2c6: 20 instructions; `x10 = 96` and `x11 = 6144` are gone
-(the record rows no longer read them). -/
+/-- Batch addresses use the shared table origin and one LUI offset. -/
 def initOps : List Machine.Sym.Calc := [
   .addi .x1 .x0 (-1027),
   .slli .x1 .x1 32,
   .srli .x1 .x1 28,
-  .addi .x2 .x0 (-515),
-  .slli .x2 .x2 32,
-  .srli .x2 .x2 28,
-  .addi .x16 .x0 (-3),
-  .slli .x16 .x16 32,
-  .srli .x16 .x16 28,
+  .lui .x16 2,
+  .add .x2 .x1 .x16,
+  .add .x16 .x2 .x16,
   .addi .x4 .x0 1024,
   .slli .x4 .x4 11,
   .addi .x4 .x4 2,
   .slli .x4 .x4 11,
   .addi .x4 .x4 32,
-  .addi .x3 .x0 3,
-  .slli .x3 .x3 29,
-  .addi .x3 .x3 72,
+  .lui .x3 393216,
   .add .x3 .x3 .x4,
+  .addi .x3 .x3 72,
   .addi .x5 .x0 184,
   .addi .x9 .x0 32]
 def setupValue : Reg→Machine.Sym.Expr
@@ -74,7 +68,7 @@ def setupValue : Reg→Machine.Sym.Expr
 
 theorem initRegs (r : Reg) : (initOps.foldl Machine.Sym.bump Machine.Sym.original) r=setupValue r := by
   cases r <;> decide +kernel
-theorem initValid : (Machine.Fragment.arithmetic initOps).valid .opening 16357 16377 ∧
+theorem initValid : (Machine.Fragment.arithmetic initOps).valid .opening 16357 16373 ∧
     initOps.all (fun i=>i.dst != .x0) ∧ Machine.Sym.requirements Machine.Sym.original initOps=[] ∧
-    initOps.length=20 ∧ Machine.Sym.price initOps=20 := by decide +kernel
+    initOps.length=16 ∧ Machine.Sym.price initOps=16 := by decide +kernel
 end CommitGolfCandidate.R4b

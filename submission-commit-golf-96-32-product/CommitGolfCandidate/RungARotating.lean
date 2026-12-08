@@ -8,8 +8,8 @@ set_option maxHeartbeats 1500000
 attribute [local irreducible] execute readBuffer DetRun
 
 theorem rotatingPhase : FusedPhase .rotating := by
-  intro o m r s e pc data
-  obtain ⟨u,go,ip,mem,eu,regs⟩:=Rot.header o s pc e
+  intro o m r s e pc row data
+  obtain ⟨u,go,ip,mem,eu,regs⟩:=Rot.header o s pc e row
   have same (a n : Nat):=readBuffer_of_mem_eq mem a n
   have begin_ : Rot.State o m r 0 u := by
     refine ⟨eu,(beginGround data).kept (fun a n _ _ _=>same a n)
@@ -37,6 +37,6 @@ theorem rotatingPhase : FusedPhase .rotating := by
   change i<699051 at bi;exact (keep _ _).trans (sz.roots i (by change i<699051;exact bi))
 
 theorem rotatingSuffix : RotatingSuffix (R4.submission.image .commit) := suffix_of_phase .rotating rotatingPhase
-theorem rotatingCommitLaw : CommitLaw .twentyFour (R4.submission.image .commit) (Late.submission.image .opening) 840681241 :=
-  commitLaw_of_suffix 840681241 (by decide) rotatingSuffix
+theorem rotatingCommitLaw : CommitLaw .twentyFour (R4.submission.image .commit) (Late.submission.image .opening) 840681239 :=
+  commitLaw_of_suffix 840681239 (by decide) rotatingSuffix
 end CommitGolfCandidate.RungA

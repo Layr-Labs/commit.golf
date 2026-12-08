@@ -10,11 +10,11 @@ set_option maxRecDepth 14000
 set_option maxHeartbeats 1400000
 attribute [local irreducible] execute readBuffer DetRun
 inductive Schedule where | compact | rotating deriving DecidableEq
-def fusedSteps : Schedule → Nat | .compact=>79866578 | .rotating=>79405834
+def fusedSteps : Schedule → Nat | .compact=>79866578 | .rotating=>79405832
 def fusedCycles (k : Schedule) := fusedSteps k + 7*27262978
-def commitPrice : Schedule → Nat | .compact=>841141985 | .rotating=>840681241
+def commitPrice : Schedule → Nat | .compact=>841141985 | .rotating=>840681239
 def FusedPhase (k : Schedule) := ∀ (o : Oracle) (m : Message) (r : Tape) (s : MachineState),
-    Env s → s.pc=pcAt 131123 → Inputs o m r s →
+    Env s → s.pc=pcAt 131123 → s.getReg .x18=Z C_ROW → Inputs o m r s →
     ∃ t,MRun o s (fusedSteps k) t (fusedCycles k) 27262978 ∧ t.pc=pcAt 238455 ∧ Env t ∧
       t.getReg .x28=16383 ∧ Ground o m r t ∧
       Upper.Levels o.compression (Kernel.baseLeaf o m r) 4 t
@@ -31,8 +31,8 @@ private theorem sliceRead (s : MachineState) (a n : Nat) (lo : tdAddress≤a) (h
 theorem suffix_of_phase (k : Schedule) (fused : FusedPhase k) :
     FixedTapeCommit .twentyFour (R4.submission.image .commit) (commitPrice k) := by
   intro o m r s seed
-  obtain ⟨u,pre,ip,eu,input⟩:=prefixRun o m r s seed
-  obtain ⟨v,group,vp,ev,mask,ground,nodes4⟩:=fused o m r u eu ip input
+  obtain ⟨u,pre,ip,eu,row,input⟩:=prefixRun o m r s seed
+  obtain ⟨v,group,vp,ev,mask,ground,nodes4⟩:=fused o m r u eu ip row input
   obtain ⟨w,upper,wp,ew,_,_,ptr,known,gaps,frame⟩:=
     Upper.suffixChain o (Kernel.baseLeaf o m r) v ev vp mask nodes4 ground.gaps 20 le_rfl
   rw [schedule.1,schedule.2.1,schedule.2.2] at upper

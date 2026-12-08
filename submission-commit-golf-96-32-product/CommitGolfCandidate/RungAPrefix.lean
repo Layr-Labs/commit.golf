@@ -15,7 +15,7 @@ structure Inputs (o : Oracle) (m : Message) (r : Tape) (s : MachineState) : Prop
 
 theorem prefixRun (oracle : Oracle) (msg : Message) (rand : Tape) (s0 : MachineState) (sd : AfterDraw msg rand s0) :
     ∃ s2, MRun oracle s0 151001097 s2 503322633 50331648 ∧
-      s2.pc=pcAt 131123 ∧ Env s2 ∧ Inputs oracle msg rand s2 := by
+      s2.pc=pcAt 131123 ∧ Env s2 ∧ s2.getReg .x18=Z C_ROW ∧ Inputs oracle msg rand s2 := by
   have cm : C_MSG=4096:=rfl
   have td0 : C_TD=4294971424:=rfl
   have row0 : C_ROW=5905584160:=rfl
@@ -60,7 +60,7 @@ theorem prefixRun (oracle : Oracle) (msg : Message) (rand : Tape) (s0 : MachineS
     hx18_1, hx19_1, hx26_1, h1A, hp1A⟩ :=
     commit_phase1A h768 oracle msg s0 hpc hx2 hx5 hx8 hx9 hx10 hx11 hx13 hx18 hx19 hx26 hmsg0
   obtain ⟨s2, hr1B, hpc2, hx2_2, hx5_2, hx9_2, hx10_2, hx11_2, hx12_2, hx13_2,
-    _, hx19_2, hx26_2, h1B, hp1B⟩ :=
+    hx18_2, hx19_2, hx26_2, h1B, hp1B⟩ :=
     commit_phase1B h768 oracle msg s1 hpc1 hx2_1 hx5_1 hx9_1 hx10_1 hx11_1 hx12_1 hx13_1
       hx18_1 hx19_1 hx26_1 h1A
   have hrow2 : ∀ p : Fin (LENGTH / 2),
@@ -94,7 +94,7 @@ theorem prefixRun (oracle : Oracle) (msg : Message) (rand : Tape) (s0 : MachineS
       (hmid_pres 88 24 (by omega) (by omega)).trans (hsalt0 p).2,
       (hmid_pres 112 8 (by omega) (by omega)).trans (hgap0 p).2,
       ha1, hb1⟩
-  refine ⟨s2,hr1A.trans hr1B,hpc2,⟨hx5_2,hx13_2,hx11_2,hx26_2⟩,?_,?_,?_⟩
+  refine ⟨s2,hr1A.trans hr1B,hpc2,⟨hx5_2,hx13_2,hx11_2,hx26_2⟩,hx18_2,?_,?_,?_⟩
   · intro i
     have ib : i.val<16777216:=i.isLt
     let p : Fin (LENGTH/2):=⟨i.val/2,by change i.val/2<8388608;omega⟩

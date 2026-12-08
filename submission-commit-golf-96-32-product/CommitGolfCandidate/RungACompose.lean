@@ -19,7 +19,7 @@ private structure Complete (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (e
   exit : e.exit=.success
   succeeded : sub.openingSucceeded e=true
   counted : e.oracleCalls=publicCalls .twentyFour ps
-  price : ps.card=BATCH → e.cycles≤112584
+  price : ps.card=BATCH → e.cycles≤112581
   bytes : ∀ m r,FusedTrapdoor .twentyFour o m r td → sub.readProof e=S4.actualOpening (tree o m r) (R4.pairSalts r) ps
 
 private theorem rawABI (td : Late.Trapdoor) (ps : Positions) :
@@ -34,7 +34,7 @@ private theorem complete {o td ps} (pre : RebuildRun o td ps) : ∃ e, Complete 
   have k : ps.card≤16777216:=by change ps.card≤LENGTH;simpa using Finset.card_le_univ ps
   let remaining:=1099511627776-n
   have fuel : 1099511627776=n+remaining:=by dsimp [remaining];omega
-  have suffix : ∃ e,Resumed after ps s remaining e ∧ (ps.card=BATCH → e.cycles≤60201):=by
+  have suffix : ∃ e,Resumed after ps s remaining e ∧ (ps.card=BATCH → e.cycles≤60198):=by
     by_cases batch:ps.card=BATCH
     · obtain ⟨e,run,cy⟩:=S4.Open.batchResumed after ps batch s entry remaining (by omega)
       exact ⟨e,run,fun _=>cy.le⟩
@@ -45,10 +45,10 @@ private theorem complete {o td ps} (pre : RebuildRun o td ps) : ∃ e, Complete 
   refine ⟨e.charge c q,⟨?_,tail.exit,tail.success,?_,?_,?_⟩⟩
   · rw [rawABI,fuel,path remaining,tail.run,oracle_run_pure,map_pure];simp only [Nat.add_zero];rfl
   · change q+e.oracleCalls=q;rw [tail.noCalls,Nat.add_zero]
-  · intro batch;change c+e.cycles≤112584;have:=price batch;have:=cy batch;omega
+  · intro batch;change c+e.cycles≤112581;have:=price batch;have:=cy batch;omega
   · intro m r h;exact tail.bytes.trans (writerBytes h built)
 
-noncomputable def openingOfPrelude (run : ∀ o td ps, RebuildRun o td ps) : OpeningLaw .twentyFour commit image 112584 where
+noncomputable def openingOfPrelude (run : ∀ o td ps, RebuildRun o td ps) : OpeningLaw .twentyFour commit image 112581 where
   result o td ps := (complete (run o td ps)).choose
   run o td ps := (complete (run o td ps)).choose_spec.run
   exit o td ps := (complete (run o td ps)).choose_spec.exit
