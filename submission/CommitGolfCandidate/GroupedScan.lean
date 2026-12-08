@@ -8,8 +8,8 @@ set_option maxRecDepth 18000
 set_option maxHeartbeats 2000000
 
 abbrev N : Nat := 16777216
-def startPC (i : Nat) := if i=N then wordPC 181040 else wordPC (firstWord4 (i%16384))
-/-- The latch after slot 16383: `bgeu x10,x15,+12` against `x15 = 2^32` (1 cycle on final exit, + `jal` = 2 on
+def startPC (i : Nat) := if i=N then wordPC 181042 else wordPC (firstWord4 (i%16384))
+/-- The latch after slot 16383: `bgeu x10,x15,+20` against `x15 = 2^32` (1 cycle on final exit, + `jal` = 2 on
 loop). -/
 def edgeCost (i : Nat) := if i%16384=16383 then (if i+1=N then 1 else 2) else 0
 /-- Instructions (steps) before slot `i`: 181,002 per 4-tile pass, minus 1 on final exit. -/
@@ -142,7 +142,7 @@ theorem edge_run (s : MachineState) (i fuel : Nat) (hi : i<N)
   · have e4 : i%4096=4095 := by omega
     have pc : s.pc=wordPC 181037 := by
       rw [start,show (i%16384)/4096=3 by omega,e4,show firstWord (4095+1)=45287 by decide]
-    have fetchB : fetch image s=some (.base (.BGEU .x10 .x15 12)) :=
+    have fetchB : fetch image s=some (.base (.BGEU .x10 .x15 20)) :=
       fetch_decoded s 181037 (by decide) pc _ (by decide +kernel)
     have head : entryWord (i+1)=msgWord (i+1)+7 := by
       have r0 : rank (i+1)=0 := by unfold rank;rw [show (i+1)%4096=0 by omega]
@@ -152,7 +152,7 @@ theorem edge_run (s : MachineState) (i fuel : Nat) (hi : i<N)
     by_cases last : i+1=N
     · have geq : BitVec.ult (s.getReg .x10) (s.getReg .x15)=false := by
         rw [x10v,hl];unfold msgWord;rw [last];decide
-      have op : ordinaryStep s (.base (.BGEU .x10 .x15 12))=some ((latchReg s i).setPC (wordPC 181040)) := by
+      have op : ordinaryStep s (.base (.BGEU .x10 .x15 20))=some ((latchReg s i).setPC (wordPC 181042)) := by
         rw [lr];simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,pc,geq,wordPC,signExtend13]
       rw [edgeCost,if_pos edge,if_pos last,startPC,if_pos last,
         show 1+fuel=fuel+1 by omega,execute_ordinary_step _ _ _ _ _ _ fetchB op]
@@ -165,7 +165,7 @@ theorem edge_run (s : MachineState) (i fuel : Nat) (hi : i<N)
         omega
       let mid := s.setPC (wordPC 181038)
       have next : (i+1)%16384=0 := by omega
-      have op : ordinaryStep s (.base (.BGEU .x10 .x15 12))=some mid := by
+      have op : ordinaryStep s (.base (.BGEU .x10 .x15 20))=some mid := by
         simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,pc,lt,mid] <;> rfl
       have fj : fetch image mid=some (.base (.JAL .x0 1373148)) := fetch_decoded mid 181038 (by decide) rfl _ (by decide +kernel)
       have jump : ordinaryStep mid (.base (.JAL .x0 1373148))=some ((latchReg s i).setPC (wordPC 37)) := by

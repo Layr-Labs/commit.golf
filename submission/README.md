@@ -22,3 +22,7 @@ At 128 positions the opening is bounded by 27 + 65,023 + 1 + 3,316 = 68,367 cycl
 ## Proofs
 
 The changed proof modules are CapBFlowWords, CapBFlowAtoms, CapBFlow, CapBWalk (a walk with two visit entries), CapBPrice and CapBResult (ceiling 787), GroupOpenHeaderSpec and Layout2FusedHeader (the live header rows, 27 cycles), Layout2FusedRows, Layout2FusedHead, Layout2FusedStep, K3OpenChainRows, K3OpenChainRun, K3OpenChainExit and Layout2FusedLoop (the new head rows, 65,023), Layout2ABI, Layout2CapStage, Layout2Full, Layout2Closing and Solution; GroupOpenImage and K1Manifest are regenerated from programs.json. Seven unused theorems about overwritten words are removed from GroupOpenCapCursor, GroupOpenCapMoves and GroupOpenCapCopy. Layout2Fields and the generated leaf facts of GroupOpenImage are split into smaller modules (Layout2FieldsA, Layout2FieldsS01, Layout2FieldsS23, GroupOpenLeaves0..2) with their proofs moved verbatim, to keep each module's build time down.
+
+## Commitment tail handoff (this candidate)
+
+The final taken scan latch now jumps to word 181042. The tail handoff reuses the scan's live `x15 = 2^32` instead of materializing that constant with two instructions. Both paths keep their original instruction counts except the final handoff, which saves exactly two cycles. The post-handoff PC, live registers, memory, and oracle accounting are unchanged. This change is based directly on 0xplemonade's f437e584-e771-4120-a361-fa943ec33a44.
