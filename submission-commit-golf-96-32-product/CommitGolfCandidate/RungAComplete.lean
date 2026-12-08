@@ -10,9 +10,9 @@ set_option maxRecDepth 14000
 set_option maxHeartbeats 1400000
 attribute [local irreducible] execute readBuffer DetRun
 inductive Schedule where | compact | rotating deriving DecidableEq
-def fusedSteps : Schedule → Nat | .compact=>79866578 | .rotating=>79405844
+def fusedSteps : Schedule → Nat | .compact=>79866578 | .rotating=>79405834
 def fusedCycles (k : Schedule) := fusedSteps k + 7*27262978
-def commitPrice : Schedule → Nat | .compact=>841142266 | .rotating=>840681532
+def commitPrice : Schedule → Nat | .compact=>841142266 | .rotating=>840681522
 def FusedPhase (k : Schedule) := ∀ (o : Oracle) (m : Message) (r : Tape) (s : MachineState),
     Env s → s.pc=pcAt 131123 → Inputs o m r s →
     ∃ t,MRun o s (fusedSteps k) t (fusedCycles k) 27262978 ∧ t.pc=pcAt 238455 ∧ Env t ∧

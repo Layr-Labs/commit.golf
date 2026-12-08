@@ -1,3 +1,16 @@
+# Shorten the rotating kernel setup
+
+Derive the rotating kernel's three address constants from the live
+commitment pointer in x26. The mode, width and kind already hold the
+required values. The setup now executes 15 ALU instructions and one
+jump, down from 26 instructions. The jump preserves the first tile PC.
+
+Commitment: 840,681,522 cycles. Opening: 112,584 cycles, 70,080 bytes.
+Product: **58,922,850,948,480**. The opener, checker, data and ABI are
+unchanged from `256f3451-ce1e-43d9-bcde-392900d09f38`.
+
+---
+
 # Shorten the draw-to-prehash handoff
 
 The U-pass limit is the live trapdoor pointer minus 288. Replacing its

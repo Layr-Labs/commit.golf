@@ -37,6 +37,6 @@ theorem rotatingPhase : FusedPhase .rotating := by
   change i<699051 at bi;exact (keep _ _).trans (sz.roots i (by change i<699051;exact bi))
 
 theorem rotatingSuffix : RotatingSuffix (R4.submission.image .commit) := suffix_of_phase .rotating rotatingPhase
-theorem rotatingCommitLaw : CommitLaw .twentyFour (R4.submission.image .commit) (Late.submission.image .opening) 840681532 :=
-  commitLaw_of_suffix 840681532 (by decide) rotatingSuffix
+theorem rotatingCommitLaw : CommitLaw .twentyFour (R4.submission.image .commit) (Late.submission.image .opening) 840681522 :=
+  commitLaw_of_suffix 840681522 (by decide) rotatingSuffix
 end CommitGolfCandidate.RungA

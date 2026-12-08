@@ -35,21 +35,32 @@ theorem envOk {s} (e : Env s) : Agrees envRegs s := by
   intro q v h;cases q <;> simp only [envRegs,Option.some.injEq,reduceCtorEq] at h
   all_goals subst v;first | rfl | exact e.mode | exact e.kind | exact e.width | exact e.root
 
-def headOps := opsAt 131123 26
+-- Seed the rotating kernel from the live commitment pointer in x26.
+def headOps := opsAt 131123 15
 def headRegs := headOps.foldl knownStep envRegs
-private theorem facts : headOps.all setupOp=true ∧ listed 131123 headOps=true ∧ headOps.length=26 ∧
+private theorem facts : headOps.all setupOp=true ∧ listed 131123 headOps=true ∧ headOps.length=15 ∧
     (∀ w : Wheel,headRegs w.reg=some (Z (wheelAddr 0 ((start 0).get w)))) ∧
     headRegs .x25=some 12144 ∧ headRegs .x22=some (Z (dstBase 0)) ∧ headRegs .x20=some (Z (dstBase 10591)) ∧ headRegs .x29=some 3168 ∧
-    headRegs .x5=some 0 ∧ headRegs .x13=some 0 ∧ headRegs .x11=some 96 ∧ headRegs .x26=some 4294971392 :=by
-  refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩ <;> first | decide +kernel | (intro w;cases w <;> decide +kernel)
+    headRegs .x5=some 0 ∧ headRegs .x13=some 0 ∧ headRegs .x11=some 96 ∧ headRegs .x26=some 4294971392 ∧
+    hasOp 131138 (.JAL .x0 44)=true :=by
+  refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩ <;> first | decide +kernel | (intro w;cases w <;> decide +kernel)
+
+attribute [local irreducible] headOps DetRun execute
 
 theorem header (o : Oracle) (s : MachineState) (pc : s.pc=pcAt 131123) (e : Env s) :
-    ∃ t,MRun o s 26 t 26 0 ∧ t.pc=pcAt 131149 ∧ t.mem=s.mem ∧ Env t ∧ Regs 0 (start 0) t := by
-  obtain ⟨v,enc,len,w,stride,dst,stop,strideOut,mode,kind,width,root⟩:=facts
+    ∃ t,MRun o s 16 t 16 0 ∧ t.pc=pcAt 131149 ∧ t.mem=s.mem ∧ Env t ∧ Regs 0 (start 0) t := by
+  obtain ⟨v,enc,len,w,stride,dst,stop,strideOut,mode,kind,width,root,jump⟩:=facts
+  let u:=headOps.foldl execInstrBr s
   obtain ⟨run,mem,ip⟩:=runSetup _ headOps o s pc v enc
   have reg:=known_header headOps envRegs s (List.all_eq_true.mp v) (envOk e)
   rw [len] at run ip
-  exact ⟨_,run,ip,mem,⟨reg .x5 0 mode,reg .x13 0 kind,reg .x11 96 width,reg .x26 _ root⟩,
+  let t:=u.setPC (pcAt 131149)
+  have go : MRun o u 1 t 1 0 := by
+    apply DetRun.step1 (hasOp_sound jump u ip)
+    change some (u.setPC (u.pc+_))=some t
+    rw [show u.pc=pcAt 131138 from ip];rfl
+  have full : MRun o s 16 t 16 0 := run.trans go
+  refine ⟨t,full,rfl,mem,⟨reg .x5 0 mode,reg .x13 0 kind,reg .x11 96 width,reg .x26 _ root⟩,
       ⟨fun k=>reg k.reg _ (w k),reg .x25 _ stride,reg .x22 _ dst,reg .x20 _ stop,reg .x29 _ strideOut⟩⟩
 
 def finishOps := opsAt 143738 2
