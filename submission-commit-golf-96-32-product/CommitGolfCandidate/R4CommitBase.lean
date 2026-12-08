@@ -809,11 +809,13 @@ private def commitPrefixInstrs : List Instr :=
 private def commitPrefixState (s : MachineState) : MachineState :=
   commitPrefixInstrs.foldl execInstrBr (s.setPC (lpc 6))
 
+-- Trapdoor starts 32 bytes past the message array, so x9 - 288 is the U-pass limit.
 private def commitMid0Instrs : List Instr :=
-  [.ADDI .x5 .x0 (0#12), .ADDI .x11 .x0 (96#12), .ADDI .x13 .x0 (0#12),
-   .ADDI .x10 .x8 (3840#12),
-   .ADDI .x6 .x0 (1023#12), .SLLI .x6 .x6 (11#6), .ADDI .x6 .x6 (2047#12),
-   .SLLI .x6 .x6 (11#6), .ADDI .x6 .x6 (1792#12), .ADD .x19 .x8 .x6]
+  [.ADDI .x5 .x0 0, .ADDI .x11 .x0 96, .ADDI .x13 .x0 0,
+   .ADDI .x10 .x8 (3840#12), .ADDI .x19 .x9 (3808#12)]
+
+private def commitMid0State (s : MachineState) : MachineState :=
+  (commitMid0Instrs.foldl execInstrBr s).setPC (lpc 32797)
 
 private theorem commit_prefix_run (oracle : Oracle) (s0 : MachineState)
     (hpc : s0.pc = lpc 0) :
@@ -868,29 +870,36 @@ private theorem commit_prefix_spec (s0 : MachineState)
     try decide)
 
 private theorem commit_mid0_run (oracle : Oracle) (s2 : MachineState)
-    (hpc : s2.pc = BitVec.ofNat 64 (0x1000 + 4 * 32787)) :
-    DetRun oracle (submission.image .commit) s2 10 (commitMid0Instrs.foldl execInstrBr s2) 10 0 := by
+    (hpc : s2.pc = lpc 32787) :
+    DetRun oracle (submission.image .commit) s2 6 (commitMid0State s2) 6 0 := by
   have hall : ∀ ins ∈ commitMid0Instrs, isPureAlu ins = true := by decide
-  apply exec_alu_list commitMid0Instrs s2
-  intro i hi
-  have hi' : i < 10 := hi
-  have hpc_i : ((commitMid0Instrs.take i).foldl execInstrBr s2).pc =
-      BitVec.ofNat 64 (0x1000 + 4 * (32787 + i)) := by
-    have h := foldl_pureAlu_pc (commitMid0Instrs.take i) s2 (0x1000 + 4 * 32787)
-      (fun ins hmem => hall ins (List.mem_of_mem_take hmem)) hpc
-    rw [List.length_take_of_le (by omega)] at h
-    rw [h]; exact congrArg (BitVec.ofNat 64) (by omega)
-  interval_cases i <;>
-    exact ⟨commit_fetch_commitMid0Instr _ _ (by omega) (by omega) hpc_i, rfl, rfl⟩
+  have run : DetRun oracle (submission.image .commit) s2 5
+      (commitMid0Instrs.foldl execInstrBr s2) 5 0 := by
+    apply exec_alu_list commitMid0Instrs s2
+    intro i hi
+    have hi' : i < 5 := hi
+    have hpc_i : ((commitMid0Instrs.take i).foldl execInstrBr s2).pc = lpc (32787 + i) := by
+      have h := foldl_pureAlu_pc (commitMid0Instrs.take i) s2 (0x1000 + 4 * 32787)
+        (fun ins hmem => hall ins (List.mem_of_mem_take hmem)) hpc
+      rw [List.length_take_of_le (by omega)] at h
+      exact h.trans (congrArg (BitVec.ofNat 64) (by omega))
+    interval_cases i <;>
+      exact ⟨commit_fetch_commitMid0Instr _ _ (by omega) (by omega) hpc_i, rfl, rfl⟩
+  have atJump : (commitMid0Instrs.foldl execInstrBr s2).pc = lpc 32792 :=
+    (foldl_pureAlu_pc commitMid0Instrs s2 (0x1000 + 4 * 32787) hall hpc).trans rfl
+  refine run.trans (DetRun.step1
+    (commit_fetch_commitMid0Instr _ 32792 (by decide) (by decide) atJump) ?_)
+  change some ((commitMid0Instrs.foldl execInstrBr s2).setPC
+    ((commitMid0Instrs.foldl execInstrBr s2).pc + signExtend21 20)) = some (commitMid0State s2)
+  rw [atJump]; rfl
 
 private theorem commit_mid0_spec (s2 : MachineState)
-    (hpc : s2.pc = BitVec.ofNat 64 (0x1000 + 4 * 32787))
     (hx2 : s2.getReg .x2 = BitVec.ofNat 64 C_DB)
     (hx8 : s2.getReg .x8 = BitVec.ofNat 64 C_MSG)
     (hx9 : s2.getReg .x9 = BitVec.ofNat 64 C_TD)
     (hx18 : s2.getReg .x18 = BitVec.ofNat 64 C_ROW)
     (hx26 : s2.getReg .x26 = BitVec.ofNat 64 C_CMT) :
-    let s3 := commitMid0Instrs.foldl execInstrBr s2
+    let s3 := commitMid0State s2
     s3.pc = BitVec.ofNat 64 (0x1000 + 4 * 32797) ∧
     s3.mem = s2.mem ∧
     s3.getReg .x2 = BitVec.ofNat 64 C_DB ∧
@@ -904,11 +913,10 @@ private theorem commit_mid0_spec (s2 : MachineState)
     s3.getReg .x19 = BitVec.ofNat 64 (C_MSG + 2 ^ 32 - 256) ∧
     s3.getReg .x26 = BitVec.ofNat 64 C_CMT := by
   have hall : ∀ ins ∈ commitMid0Instrs, isPureAlu ins = true := by decide
-  refine ⟨?_, foldl_pureAlu_mem commitMid0Instrs s2 hall,
+  refine ⟨rfl, (c_mem_setPC ..).trans (foldl_pureAlu_mem commitMid0Instrs s2 hall),
     ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · exact (foldl_pureAlu_pc commitMid0Instrs s2 (0x1000 + 4 * 32787) hall hpc).trans (by decide)
   all_goals (
-    simp only [commitMid0Instrs, List.foldl, execInstrBr,
+    simp only [commitMid0State, commitMid0Instrs, List.foldl, execInstrBr,
       MachineState.getReg_setPC, MachineState.getReg_setReg_eq,
       MachineState.getReg_setReg_ne, c_getReg_x0, ne_eq, not_false_eq_true, reduceCtorEq,
       hx2, hx8, hx9, hx18, hx26]
@@ -1442,14 +1450,14 @@ private theorem commit_rand_loop (oracle : Oracle) (s1 : MachineState)
       exact hpres2 q hq (fun j hj => hout j (by omega))
 
 /-- Full Phase 0 (`words 0..32796`): prefix (`0..15`) + `8,388,608` paired `RANDOM(40)` draws
-(`16..32786`) + Phase 1A setup (`32787..32796`). Exact `16,778,261` steps, `58,721,301` cycles,
+(`16..32786`) + Phase 1A setup (`32787..32796`). Exact `16,778,257` steps, `58,721,297` cycles,
 `0` public oracle calls, collapsing in distribution (`=ᵈ`) to `$ᵗ (Fin (LENGTH / 2) → PairRand)`. -/
 theorem commit_phase0 (oracle : Oracle) (message : Message) (extra : Nat) :
     ∃ (postState : (Fin (LENGTH / 2) → PairRand) → MachineState),
-      oracle.run (execute (submission.image .commit) (16778261 + extra)
+      oracle.run (execute (submission.image .commit) (16778257 + extra)
           (submission.initialState .commit message) true) =ᵈ
         (($ᵗ (Fin (LENGTH / 2) → PairRand)) >>= fun rand =>
-          (fun p : Execution × Nat => (p.1.charge 58721301 0, p.2)) <$>
+          (fun p : Execution × Nat => (p.1.charge 58721297 0, p.2)) <$>
             oracle.run (execute (submission.image .commit) extra (postState rand) true)) ∧
       ∀ rand,
         let s := postState rand
@@ -1480,32 +1488,32 @@ theorem commit_phase0 (oracle : Oracle) (message : Message) (extra : Nat) :
   obtain ⟨hloop_run, hloop_spec⟩ :=
     commit_rand_loop oracle s1 hs1_pc hs1_x5 hs1_x10 hs1_x11 hs1_x19
   let postState (rand : Fin (LENGTH / 2) → PairRand) : MachineState :=
-    commitMid0Instrs.foldl execInstrBr (randChunksState s1 512 (castHalfLen rand))
+    commitMid0State (randChunksState s1 512 (castHalfLen rand))
   refine ⟨postState, ?_, ?_⟩
-  · have hsplit : 16778261 + extra = 11 + (16778240 + (10 + extra)) := by omega
-    rw [hsplit, hpre (16778240 + (10 + extra))]
-    refine ((hloop_run (10 + extra)).map _).trans ?_
+  · have hsplit : 16778257 + extra = 11 + (16778240 + (6 + extra)) := by omega
+    rw [hsplit, hpre (16778240 + (6 + extra))]
+    refine ((hloop_run (6 + extra)).map _).trans ?_
     rw [map_bind]
     apply EvalDistEq.bind_right; intro rand
     obtain ⟨hpc2, _, _, _⟩ := hloop_spec rand
     have hmid : DetRun oracle (submission.image .commit)
-        (randChunksState s1 512 (castHalfLen rand)) 10 (postState rand) 10 0 :=
+        (randChunksState s1 512 (castHalfLen rand)) 6 (postState rand) 6 0 :=
       commit_mid0_run oracle _ hpc2
     rw [hmid extra, Functor.map_map, Functor.map_map]
     have hfn :
         (fun a : Execution × Nat =>
-          (((a.1.charge 10 0, 0 + a.2).1.charge 58721280 0, (a.1.charge 10 0, 0 + a.2).2).1.charge 11 0,
-            0 + ((a.1.charge 10 0, 0 + a.2).1.charge 58721280 0, (a.1.charge 10 0, 0 + a.2).2).2)) =
-        (fun p : Execution × Nat => (p.1.charge 58721301 0, p.2)) := by
+          (((a.1.charge 6 0, 0 + a.2).1.charge 58721280 0, (a.1.charge 6 0, 0 + a.2).2).1.charge 11 0,
+            0 + ((a.1.charge 6 0, 0 + a.2).1.charge 58721280 0, (a.1.charge 6 0, 0 + a.2).2).2)) =
+        (fun p : Execution × Nat => (p.1.charge 58721297 0, p.2)) := by
       funext ⟨⟨ex, st, cy, ca⟩, n⟩
       simp only [Execution.charge, Nat.zero_add, Prod.mk.injEq, Execution.mk.injEq]
       exact ⟨⟨trivial, trivial, by omega, trivial⟩, trivial⟩
     rw [hfn]
   · intro rand
     let s2 := randChunksState s1 512 (castHalfLen rand)
-    obtain ⟨hpc2, hreg2, hsalt2, hpres2⟩ := hloop_spec rand
+    obtain ⟨_, hreg2, hsalt2, hpres2⟩ := hloop_spec rand
     obtain ⟨hpc3, hmem3, hx2_3, hx5_3, hx8_3, hx9_3, hx10_3, hx11_3, hx13_3, hx18_3, hx19_3, hx26_3⟩ :=
-      commit_mid0_spec s2 hpc2
+      commit_mid0_spec s2
         ((hreg2 .x2 (by decide)).trans hs1_x2)
         ((hreg2 .x8 (by decide)).trans hs1_x8)
         ((hreg2 .x9 (by decide)).trans hs1_x9)

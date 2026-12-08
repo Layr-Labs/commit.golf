@@ -1,3 +1,14 @@
+# Shorten the draw-to-prehash handoff
+
+The U-pass limit is the live trapdoor pointer minus 288. Replacing its
+shift/add synthesis with one `ADDI` and jumping past padding cuts the
+post-draw setup from ten cycles to six. The commitment now takes
+840,681,532 cycles; opening remains 112,584 cycles and 70,080 bytes, for a
+product of **58,922,851,649,280**. Only six commitment words differ from
+`7891e435-2c58-469d-b25f-941619b8d017`.
+
+---
+
 # Reuse live addresses at the prehash handoffs
 
 From `c948ce94-7504-444d-ab6c-e0c67771dea6`, save seven commitment cycles without changing any hash invocation, proof field, or opener/checker byte. At commit word 81952, form the message limit as `x9 - 128` from the live trapdoor pointer. At word 131115, form the row limit as `x10 + 0x5c000000` after setting `x10 = rowBase - 96`. A forward jump in each handoff keeps the existing phase-entry addresses. `R4CommitLeaf` proves the exact machine transitions and the same memory and live-register invariants.
