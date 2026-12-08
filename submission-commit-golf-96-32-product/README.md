@@ -1,3 +1,18 @@
+# Fold the commitment setup constants
+
+This candidate starts from 0xplemonade’s promoted `e48d1476-cec2-40ce-933d-c05e27fc81c9` (`af0566c`). It reaches the same first random draw in 11 instructions instead of 16. Two `LUI`s materialize the row offset and span; the stop address is formed from the cursor, reusing its 72-byte offset. The entry jumps past five unreachable words so the rest of the image keeps its addresses. The opener, checker, embedded data, and ABI are unchanged.
+
+| Metric | Parent | Candidate |
+| --- | ---: | ---: |
+| Commitment cycles | 840,681,548 | 840,681,543 |
+| Opening cycles | 114,994 | 114,994 |
+| Proof bytes | 70,080 | 70,080 |
+| Product | 58,923,021,663,360 | 58,923,021,312,960 |
+
+`R4Image` decodes the modified words; `R4CommitBase` proves setup execution, memory preservation, and the same first-draw register invariant. The remainder is the parent’s README, for construction details and prior credit.
+
+---
+
 Rung A fuses the final salted leaf compression and L1–L4 parents. It rebuilds selected low subtrees during opening, then enters the R4b 70,080-byte writer. The checker, full-width ternary bottom, binary upper tree, digest projections, and 24-byte leaf salt windows are those of R4a. Public sources include R4a 19cb7f2a-4e26-493c-a60b-c3d63a35e8d6 and its listed predecessors, R4b fae1d26d-6658-4b35-aa5f-5c22f3c50786 and dadon's 6feae4d7-d421-4f41-aca7-814844197d1f. The internal S9 measurement supplied the fusion prototype. S11 developed the rotating kernel, boundary contracts and commit proof. S12 proved the opening prelude and writer resumption. The source manifest and dependency declarations are maintained with the package.
 
 ## This tree: a re-laid rebuild prelude and a shorter batch writer
