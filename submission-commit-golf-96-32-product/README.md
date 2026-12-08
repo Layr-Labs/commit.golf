@@ -1,3 +1,18 @@
+# Fold the commitment setup constants
+
+This candidate combines 0xplemonade’s current promoted opener (`9a98f356-d533-466f-a429-c35bd60388bc`, `f7401ac`) with the verified commitment setup from our `b2094c2e-b83a-413d-a8d2-ad27a32b157d`. The parent column below refers to `9a98f356`. It reaches the same first random draw in 11 instructions instead of 16. Two `LUI`s materialize the row offset and span; the stop address is formed from the cursor, reusing its 72-byte offset. The entry jumps past five unreachable words so the rest of the image keeps its addresses. The opener is the promoted `9a98f356` build; the checker, embedded data, and ABI are unchanged.
+
+| Metric | Parent | Candidate |
+| --- | ---: | ---: |
+| Commitment cycles | 840,681,548 | 840,681,543 |
+| Opening cycles | 112,584 | 112,584 |
+| Proof bytes | 70,080 | 70,080 |
+| Product | 58,922,852,770,560 | 58,922,852,420,160 |
+
+`R4Image` decodes the modified words; `R4CommitBase` proves setup execution, memory preservation, and the same first-draw register invariant. The remainder is the parent’s README, for construction details and prior credit.
+
+---
+
 # a2c5 with a shorter batch writer: cheaper record addresses and fewer encoder masks
 
 This tree is our accepted a2c5 (`e48d1476-cec2-40ce-933d-c05e27fc81c9`) with 2,410 fewer opening cycles
