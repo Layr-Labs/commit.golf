@@ -1,3 +1,15 @@
+# Shorten the 20 upper-tree setup blocks
+
+Each upper stage derives its addresses from the live commitment pointer
+or one of the addresses just computed. A short jump preserves the
+original body PC. The 20 headers save 126 commitment cycles.
+
+Commitment: 840,681,396 cycles. Opening: 112,584 cycles, 70,080 bytes.
+Product: **58,922,842,118,400**. Only the 20 commitment headers differ
+from `35ac45e9-dd92-484a-ad7b-23b7a418e0c4`.
+
+---
+
 # Shorten the rotating kernel setup
 
 Derive the rotating kernel's three address constants from the live

@@ -12,14 +12,14 @@ attribute [local irreducible] execute readBuffer DetRun
 inductive Schedule where | compact | rotating deriving DecidableEq
 def fusedSteps : Schedule → Nat | .compact=>79866578 | .rotating=>79405834
 def fusedCycles (k : Schedule) := fusedSteps k + 7*27262978
-def commitPrice : Schedule → Nat | .compact=>841142266 | .rotating=>840681522
+def commitPrice : Schedule → Nat | .compact=>841142140 | .rotating=>840681396
 def FusedPhase (k : Schedule) := ∀ (o : Oracle) (m : Message) (r : Tape) (s : MachineState),
     Env s → s.pc=pcAt 131123 → Inputs o m r s →
     ∃ t,MRun o s (fusedSteps k) t (fusedCycles k) 27262978 ∧ t.pc=pcAt 238455 ∧ Env t ∧
       t.getReg .x28=16383 ∧ Ground o m r t ∧
       Upper.Levels o.compression (Kernel.baseLeaf o m r) 4 t
 
-private theorem schedule : Upper.bill layerSteps 20=3497481 ∧ Upper.bill layerCycles 20=8390901 ∧
+private theorem schedule : Upper.bill layerSteps 20=3497355 ∧ Upper.bill layerCycles 20=8390775 ∧
     Upper.bill nodes 20=699060 := by decide +kernel
 
 private theorem sliceRead (s : MachineState) (a n : Nat) (lo : tdAddress≤a) (hi : a+n≤7650414624) :
@@ -39,9 +39,9 @@ theorem suffix_of_phase (k : Schedule) (fused : FusedPhase k) :
   obtain ⟨t,finish,ipc,mode,zero,root,fr⟩:=R4.exit o w wp (ptr rfl) ew.root
   have run:=(((pre.trans group).trans upper).trans finish).finish
     (hasOp_sound (by decide : hasOp 262122 .ECALL) t ipc) mode zero
-  have fit : 151001097+fusedSteps k+3497481+10+1≤2^40-16778257:=by cases k <;> decide
+  have fit : 151001097+fusedSteps k+3497355+10+1≤2^40-16778257:=by cases k <;> decide
   have answer:=run (2^40-16778257) fit
-  have price : 503322633+fusedCycles k+8390901+10+1=commitPrice k-58721297:=by cases k <;> decide
+  have price : 503322633+fusedCycles k+8390775+10+1=commitPrice k-58721297:=by cases k <;> decide
   rw [price] at answer
   refine ⟨t,?_,answer⟩
   have ext:=ground.kept (fun a n _ hi range=>frame a n hi range) gaps

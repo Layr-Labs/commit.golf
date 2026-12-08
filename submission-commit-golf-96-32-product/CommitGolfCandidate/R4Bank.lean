@@ -10,7 +10,7 @@ def tailSize (d : Width) := nodes d%groupSize d
 def branchPC (d : Width) := bodyPC d + groupSize d*laneWidth d
 def branchImm (d : Width) := BitVec.ofInt 13 (-((4*(groupSize d*laneWidth d) : Nat) : Int))
 def closedPC (d : Width) := bank d true
-def endSize (d : Width) := (header d).length
+def endSize (d : Width) := headerSteps d
 
 structure Frame (o : Oracle) (base : MachineState) (d : Width) (p : Nat) (s : MachineState) extends Pointers d p s : Prop where
   limit : 0<bulkCount d → s.getReg .x19=Z (rowAddress d (bulkCount d))
