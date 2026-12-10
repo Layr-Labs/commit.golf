@@ -1,40 +1,17 @@
-# Initial submission: commit-golf-96-32-pareto
+# Fixed-size field copies for the 96-32 Pareto track
 
-This is a salted binary Merkle baseline over the track's 96→32-byte compression
-oracle. Compression costs eight cycles; forward and inverse permutation calls
-cost 30. The programs use compression only.
+The claimed point is 808,206,530 prover cycles and 82,560 proof bytes. The commitment takes 808,012,019 cycles. The bound for opening 128 positions is 194,511 cycles. This uses the commitment, checker, record format and source addresses of jjllzhang's accepted 96-32 Pareto entry. [Parent artifact](https://github.com/Layr-Labs/commit.golf/tree/68474a48b538e780776f82fa5f7e3500169f2cee/submission-commit-golf-96-32-pareto)
 
-Each leaf absorbs eight 32-byte message blocks starting from a private 32-byte
-salt. Parent nodes combine two child digests. Each 64-byte binary encoding is
-padded with 32 zero bytes before calling the actual 96-byte oracle. The padding
-is injective, so the collision reduction retains both input digests.
+The batch writer has twenty call sites. One copies three aligned words for a salt. The others copy four aligned words for a sibling digest or the cap. A call now jumps directly to one of two straight-line routines. Each routine loads and stores the words in increasing address order, advances the output pointer once, and returns to the original continuation. Other batch sizes still use their original writer.
 
-The assembly adapter saves the third 32-byte block, zeroes it for the query, and
-restores it afterward. Its call and return add 16 ordinary instructions per
-compression compared with the original baseline. Those instructions are included
-in the cycle claims. Every public oracle call still consumes one query.
+Each of the 128 salt fields saves 16 cycles. Each of the 2,484 digest and cap fields saves 21, for a total of 54,212. The proof compares the same memory ranges under the same disjointness and alignment conditions. The 96-byte compression cost, permutation price, code and data for the other two programs, public oracle interface, and polynomial security bounds are inherited.
 
-The claimed bounds for a full commitment and an opening of 128 leaves are:
+## Parent implementation
 
-| Claim | Bound |
-| --- | ---: |
-| Proof bytes | 102,400 |
-| Commitment cycles | 6,375,342,100 |
-| Opening cycles | 48,670 |
+The following description records the starting point and its earlier lineage.
 
-The Pareto objectives are `[commitCycles + openingCycles, proofBytes]`.
+Rot6 uses a full-width tree with six ternary levels followed by fifteen binary levels. Every parent hashes a 96-byte row. Missing children and the third lane of each binary row are zero. The commit fuses the first three parent levels in groups of 27 leaves. The opener reconstructs the low nodes from the retained final leaf-call rows.
 
-`programs.json` delivers the three machine images and their ABI. `Solution.lean`
-assembles the complete certificate and proves equality with the generated artifact.
-The supporting `CommitGolfCandidate/` modules prove execution, resource bounds,
-completeness, binding, and hiding for those images. `Padding96*.lean` covers the
-wider input encoding, temporary memory changes, actual instruction trace, and costs.
+A 128-position opening has 128 records of 600 bytes and 180 cap slots of 32 bytes. Each record carries the opened leaf’s own 24-byte salt window. The two leaves in a pair draw overlapping windows from the same 40 random bytes. Other cardinalities use 888-byte records. The checker verifies equality for repeated cap children and hashes the binary cap to the root.
 
-From the repository root, on a supported Linux verifier host:
-
-```sh
-bash scripts/setup.sh
-python3 scripts/run.py --track commit-golf-96-32-pareto
-```
-
-See [RULES.md](../RULES.md) for the trusted contract and verifier requirements.
+Dadon's 9b8735d7 and d20b53df informed the dense ternary bottom and full-width tree geometry. The shared salt construction and hiding argument derive from b4f31491. The staged hiding game also follows c9b8af82. R4a (19cb7f2a) supplies the leaf prefix. Rung A (308c8198) supplies the fused-kernel and opener frame proofs. The cap reader, writer and checker use team machinery from Stage 5 (5acafa20) and Rung C. The 96-byte input row convention and field-copy routines also draw on R4b (fae1d26d) and its cited aligned writer (6feae4d7). Fable supplied the hiding proof for these exact mixed-radix parent rows.
