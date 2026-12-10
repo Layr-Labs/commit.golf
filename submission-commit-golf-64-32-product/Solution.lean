@@ -1,16 +1,17 @@
-import CommitGolfCandidate.C3PAssembly
+import CommitGolfCandidate.C9Cert
+
+/-! # Graded hash-chain candidate, commit-golf-64-32-product
+
+The certificate is `CommitGolfCandidate.C9.certificate`; see `README.md` and the module docstrings
+for the proof structure. -/
 
 namespace CommitGolf.Challenge
-open TwoPermutationPrototype
 
-set_option maxRecDepth 65536
-set_option exponentiation.threshold 2048
-
-def submission : CommitGolf.Submission := PackedCertificate.pairedSubmission
+def submission : CommitGolf.Submission := CommitGolf.Artifact.submission
 
 theorem submission_matches_artifact : submission = CommitGolf.Artifact.submission := rfl
 
-theorem certificate : CommitGolf.Certificate submission 67488 1267751442 80783 :=
-  PackedCertificate.paired_certificate
+theorem certificate : CommitGolf.Certificate submission 66760 1270420997 52448 :=
+  CommitGolfCandidate.C9.certificate
 
 end CommitGolf.Challenge
