@@ -1,0 +1,82 @@
+import CommitGolfCandidate.GroupOpenStep
+import CommitGolfCandidate.GroupOpenModel
+
+namespace CommitGolfCandidate.W64.Replay
+open CommitGolf TwoPermutationPrototype.GroupedOpening
+
+set_option Elab.async false
+set_option autoImplicit false
+
+/-- g is the absolute depth-16 group root. Width counts descendants at a level. -/
+def InRow (g width n : Nat) : Prop := width*g ≤ n ∧ n < width*(g+1)
+instance (g w n : Nat) : Decidable (InRow g w n) := by unfold InRow; infer_instance
+
+def Covered (g n : Nat) := InRow g 32 n ∨ InRow g 16 n ∨ InRow g 8 n ∨ InRow g 4 n ∨ InRow g 2 n
+instance (g n : Nat) : Decidable (Covered g n) := by unfold Covered; infer_instance
+
+def row {α : Type} (g width : Nat) (value mem : Nat → α) (n : Nat) :=
+  if InRow g width n then value n else mem n
+
+def level {α : Type} (join : Nat → α → α → α) (g w : Nat) (mem : Nat → α) :=
+  row g w (fun n => join n (mem (2*n)) (mem (2*n+1))) mem
+
+def group {α : Type} (first : Nat → α) (join : Nat → α → α → α) (g : Nat) (mem : Nat → α) :=
+  level join g 2 (level join g 4 (level join g 8 (level join g 16 (row g 32 first mem))))
+
+private theorem next {α : Type} (g w : Nat) (mem heap : Nat → α) (join : Nat → α → α → α)
+    (ready : ∀ n, InRow g (2*w) n → mem n = heap n)
+    (eqn : ∀ n, InRow g w n → join n (heap (2*n)) (heap (2*n+1)) = heap n) :
+    level join g w mem = row g w heap mem := by
+  funext n
+  by_cases h : InRow g w n
+  · have a : InRow g (2*w) (2*n) := by
+      unfold InRow at *; rw [Nat.mul_assoc,Nat.mul_assoc];omega
+    have b : InRow g (2*w) (2*n+1) := by
+      unfold InRow at *; rw [Nat.mul_assoc,Nat.mul_assoc];omega
+    simp [level,row,h, ready _ a, ready _ b, eqn _ h]
+  · simp [level,row,h]
+
+theorem group_eq {α : Type} (first heap mem : Nat → α) (join : Nat → α → α → α)
+    (g : Nat) (pairs : ∀ n, InRow g 32 n → first n=heap n)
+    (parents : ∀ n, Covered g n → join n (heap (2*n)) (heap (2*n+1))=heap n) :
+    group first join g mem = fun n => if Covered g n then heap n else mem n := by
+  let bottom := row g 32 first mem
+  have b : ∀ n, InRow g 32 n → bottom n=heap n := by intro n h; simp [bottom,row,h,pairs _ h]
+  have s16 := next g 16 bottom heap join b (fun n h => parents n (Or.inr (Or.inl h)))
+  have s8 := next g 8 (row g 16 heap bottom) heap join
+    (by intro n h; simp [row,show InRow g 16 n from h])
+    (fun n h => parents n (Or.inr (Or.inr (Or.inl h))))
+  have s4 := next g 4 (row g 8 heap (row g 16 heap bottom)) heap join
+    (by intro n h; simp [row,show InRow g 8 n from h])
+    (fun n h => parents n (Or.inr (Or.inr (Or.inr (Or.inl h)))))
+  have s2 := next g 2 (row g 4 heap (row g 8 heap (row g 16 heap bottom))) heap join
+    (by intro n h; simp [row,show InRow g 4 n from h])
+    (fun n h => parents n (Or.inr (Or.inr (Or.inr (Or.inr h)))))
+  unfold group
+  change level join g 2 (level join g 4 (level join g 8 (level join g 16 bottom))) = _
+  rw [s16,s8,s4,s2]
+  funext n
+  dsimp only [row,bottom,Covered]
+  split_ifs <;> first | rfl | exact pairs _ (by assumption) | tauto
+
+def groupOf (i : Index) := 65536+i.val/256
+
+theorem lower_sibling (i : Index) (l : Nat) (lo : 1 ≤ l) (hi : l≤5) :
+    Covered (groupOf i) (upperNode i l ^^^ 1) := by
+  rw [upper_node_heap_index, TwoPermutationPrototype.Sampling.Quartet.xor_one_cases]
+  unfold Covered groupOf InRow
+  interval_cases l <;> norm_num <;> split <;> omega
+
+theorem upper_sibling (i : Index) (l : Nat) (lo : 6 ≤ l) (hi : l≤13) :
+    0 < (upperNode i l ^^^ 1) ∧ (upperNode i l ^^^ 1) < 131072 := by
+  have bound : i.val<16777216 := i.isLt
+  rw [upper_node_heap_index, TwoPermutationPrototype.Sampling.Quartet.xor_one_cases]
+  interval_cases l <;> norm_num <;> split <;> omega
+
+theorem retained_disjoint (i : Index) (n : Nat) (small : n<131072) : ¬ Covered (groupOf i) n := by
+  unfold Covered InRow groupOf;omega
+
+theorem replay_calls (k : Nat) : (32+16+8+4+2)*k + 35*k = 97*k := by omega
+theorem batch_cycles : 69615 + (717*128+12) = 161403 := by decide
+
+end CommitGolfCandidate.W64.Replay
