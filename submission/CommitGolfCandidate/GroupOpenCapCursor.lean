@@ -78,8 +78,48 @@ theorem cursor_visit_pc (state : MachineState) (pc : state.pc = 0x1a54) :
 def cursorKnownPrefix (state : MachineState) (count : Nat) : MachineState :=
   ((capWalkInstructions.drop 5).take count).foldl execInstrBr state
 
-/- (o2: `execute_cursor_descend`, `cursor_descend_post`, `execute_cursor_chunk` and `cursor_chunk_post`, about the old
-descent and chunk branch at 665..667, were removed: those words now hold the rotated walk, proved in `CapBFlow`.
-Nothing used them.) -/
+/-- An occupied cap node above level 5 descends to its left child in three cycles. -/
+theorem execute_cursor_descend (state : MachineState) (pc : state.pc = 0x1a64)
+    (fuel : Nat) (allowCoins : Bool)
+    (inside : BitVec.ult (state.getReg .x16) (state.getReg .x27) = true) :
+    execute openingImage (3 + fuel) state allowCoins =
+      (do let result ← execute openingImage fuel (cursorKnownPrefix state 3) allowCoins
+          return result.charge 3 0) := by
+  apply execute_unit_steps (states := cursorKnownPrefix state)
+  intro i bounded
+  refine ⟨.base ((capWalkInstructions.drop 5)[i]?.getD .EBREAK), ?_, ?_, ?_⟩
+  · apply packed_fetch_base _ (665 + i) _ (by omega)
+    · interval_cases i <;>
+        simp [cursorKnownPrefix, capWalkInstructions, execInstrBr, pc, inside]
+    · interval_cases i <;> rfl
+  · interval_cases i <;> rfl
+  · interval_cases i <;> rfl
+
+theorem cursor_descend_post (state : MachineState) (pc : state.pc = 0x1a64)
+    (inside : BitVec.ult (state.getReg .x16) (state.getReg .x27) = true) :
+    let next := cursorKnownPrefix state 3
+    next.pc = 0x1a54 ∧ next.getReg .x6 = state.getReg .x6 <<< 1 ∧
+    next.getReg .x21 = state.getReg .x21 ∧ next.mem = state.mem := by
+  simp [MachineState.getReg] at inside
+  simp [cursorKnownPrefix, capWalkInstructions, execInstrBr, signExtend21, pc, inside,
+    MachineState.setPC, MachineState.setReg, MachineState.getReg]
+
+/-- An occupied level-5 node branches to the chunk dispatch at 668 in one cycle. -/
+theorem execute_cursor_chunk (state : MachineState) (pc : state.pc = 0x1a64)
+    (fuel : Nat) (allowCoins : Bool) :
+    execute openingImage (1 + fuel) state allowCoins =
+      (do let result ← execute openingImage fuel (cursorKnownPrefix state 1) allowCoins
+          return result.charge 1 0) := by
+  apply execute_unit_steps (states := cursorKnownPrefix state)
+  intro i bounded
+  have zero : i = 0 := by omega
+  subst i
+  refine ⟨.base (.BGEU .x16 .x27 12), ?_, rfl, rfl⟩
+  exact packed_fetch_base _ 665 _ (by decide) pc rfl
+
+theorem cursor_chunk_post (state : MachineState) (pc : state.pc = 0x1a64)
+    (level : BitVec.ult (state.getReg .x16) (state.getReg .x27) = false) :
+    cursorKnownPrefix state 1 = state.setPC 0x1a70 := by
+  simp [cursorKnownPrefix, capWalkInstructions, execInstrBr, signExtend13, pc, level]
 
 end TwoPermutationPrototype.GroupedOpening

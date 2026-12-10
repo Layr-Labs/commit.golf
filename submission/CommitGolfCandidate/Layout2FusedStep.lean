@@ -41,12 +41,12 @@ private theorem charge_comm (e : Execution) (a b c d : Nat) :
 theorem chain_entry_regs (s : MachineState) (i : Index) (ord left : Nat) (r : Entry s i ord left) (hj : ord ≤ 16777216)
     (y : BitVec 1600) (t : MachineState) (hit : t ∈ support (chainTrace (headed s ord y) i (ord%4))) :
     Regs t ord left ∧ t.getReg .x21=BitVec.ofNat 64 (destOf ord) ∧ t.getReg .x4=s.getReg .x4 := by
-  obtain ⟨_,_,_,_,_,_,tkeep,_⟩ := chain_regs s i ord left r hj y t hit
+  obtain ⟨_,_,_,t12,t13,_,tkeep,_⟩ := chain_regs s i ord left r hj y t hit
   have k (x : Reg) (h3 : x≠.x3 := by decide) (h6 : x≠.x6 := by decide) (h7 : x≠.x7 := by decide)
       (h10 : x≠.x10 := by decide) (h12 : x≠.x12 := by decide) (h13 : x≠.x13 := by decide) (h18 : x≠.x18 := by decide)
       (h28 : x≠.x28 := by decide) (h30 : x≠.x30 := by decide) (h31 : x≠.x31 := by decide) :=
     tkeep x h3 h6 h7 h10 h12 h13 h18 h28 h30 h31
-  exact ⟨⟨(k .x5).trans r.selector,(k .x11).trans r.width,(k .x8).trans r.index,(k .x17).trans r.endReg,
+  exact ⟨⟨t12,(k .x5).trans r.selector,(k .x11).trans r.width,t13,(k .x8).trans r.index,(k .x17).trans r.endReg,
     (k .x22).trans r.salt,(k .x26).trans r.base,(k .x9).trans r.heap,(k .x25).trans r.capHeap,(k .x19).trans r.leaves,
     (k .x20).trans r.start,(k .x23).trans r.mark,(k .x24).trans r.slots,(k .x27).trans r.capLeaves,
     (k .x2).trans r.sp,(k .x1).trans r.mask⟩,(k .x21).trans r.cursor,k .x4⟩
@@ -60,9 +60,9 @@ theorem per_run (s : MachineState) (i : Index) (ord left fuel : Nat) (l : 0<left
   have hp : ord%4<4 := Nat.mod_lt _ (by decide)
   obtain ⟨l1,apc,amem,a10,a12,a13,_,_,_,_,_,_,akeep⟩ := head_run s i ord left r
   have k (x : Reg) (h6 : x≠.x6 := by decide) (h7 : x≠.x7 := by decide) (h10 : x≠.x10 := by decide)
-      (h12 : x≠.x12 := by decide) (h13 : x≠.x13 := by decide) (h31 : x≠.x31 := by decide)
+      (h12 : x≠.x12 := by decide) (h13 : x≠.x13 := by decide) (h28 : x≠.x28 := by decide)
       (h30 : x≠.x30 := by decide) (h18 : x≠.x18 := by decide) (h3 : x≠.x3 := by decide) :=
-    akeep x h6 h7 h10 h12 h13 h31 h30 h18 h3
+    akeep x h6 h7 h10 h12 h13 h28 h30 h18 h3
   have room := block_room ord hj
   have hix : i.val<16777216 := i.isLt
   have src : replyWord (i.val/4)+25≤2^33 := by unfold replyWord blockWord; omega

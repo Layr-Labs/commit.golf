@@ -41,10 +41,10 @@ theorem setup_pc (state : MachineState) (pc : state.pc = 0x1000)
     (setupPrefix state 15).pc = 0x103c := by
   simp [setupPrefix, setupInstructions, execInstrBr, pc, beq_iff_eq, nonempty]
 
-/-- The delivered entry rows 0..3: word 2 branches to the header at 716 for a nonempty opening (it stands for
+/-- The delivered entry rows 0..3: word 2 branches to the header at 713 for a nonempty opening (it stands for
 the entry test at index 2 of `setupInstructions`), word 3 jumps to the exit block at 709. -/
 def emptyInstructions : List Instr :=
-  [.ADDI .x20 .x15 0, .ADDI .x21 .x15 0, .BNE .x16 .x0 2856, .JAL .x0 2824]
+  [.ADDI .x20 .x15 0, .ADDI .x21 .x15 0, .BNE .x16 .x0 2844, .JAL .x0 2824]
 
 def emptyPrefix (state : MachineState) (count : Nat) : MachineState :=
   (emptyInstructions.take count).foldl execInstrBr state

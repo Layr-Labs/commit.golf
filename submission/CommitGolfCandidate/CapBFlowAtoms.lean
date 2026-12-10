@@ -30,88 +30,42 @@ theorem leaf664 (s : MachineState) (here : s.pc=pc 664) :
   simp only [execInstrBr,yes,no ,show s.getReg .x0=0#64 from rfl] <;> split <;> simp_all
 
 theorem leaf665 (s : MachineState) (here : s.pc=pc 665) :
-    ∃ t,Run openingImage s t 1 1 ∧ t.pc=(if BitVec.ult (s.getReg .x16) (s.getReg .x27) then pc 671 else pc 666) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(s.getReg r) := by
-  apply branchNav s 665 671 (.BLTU .x16 .x27 24) (BitVec.ult (s.getReg .x16) (s.getReg .x27)) here (by decide) word665 rfl rfl
-  have yes : s.pc+signExtend13 24=pc 671 := (congrArg (fun a : Word=>a+signExtend13 24) here).trans (by decide +kernel)
+    ∃ t,Run openingImage s t 1 1 ∧ t.pc=(if !(BitVec.ult (s.getReg .x16) (s.getReg .x27)) then pc 668 else pc 666) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(s.getReg r) := by
+  apply branchNav s 665 668 (.BGEU .x16 .x27 12) (!(BitVec.ult (s.getReg .x16) (s.getReg .x27))) here (by decide) word665 rfl rfl
+  have yes : s.pc+signExtend13 12=pc 668 := (congrArg (fun a : Word=>a+signExtend13 12) here).trans (by decide +kernel)
   have no : s.pc+4=pc 666 := (congrArg (fun a : Word=>a+4) here).trans (pc_add 665)
-  simp only [execInstrBr,yes,no ,show s.getReg .x0=0#64 from rfl] <;> split <;> simp_all
+  simp only [execInstrBr,yes,no,Bool.not_eq_true',Bool.eq_false_iff ,show s.getReg .x0=0#64 from rfl] <;> split <;> simp_all
 
 theorem leaf666 (s : MachineState) (here : s.pc=pc 666) :
-    ∃ t,Run openingImage s t 1 1 ∧ t.pc=pc 667 ∧ t.mem=s.mem ∧
-      ∀ r,t.getReg r=(if .x11=r then s.getReg .x28+578#64 else s.getReg r) := by
-  apply assignNav s 666 (.ADDI .x11 .x28 578) .x11 (s.getReg .x28+578#64) here
-    (by decide) word666 rfl rfl _ (by decide)
-  rfl
+    ∃ t,Run openingImage s t 1 1 ∧ t.pc=(pc 667) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(if .x6=r then ((s.getReg .x6) <<< (1:Nat)) else s.getReg r) := by
+  apply assignNav s 666 (.SLLI .x6 .x6 1) .x6 (((s.getReg .x6) <<< (1:Nat))) here (by decide) word666 rfl rfl _ (by decide)
+  simp only [execInstrBr,show signExtend12 0=0#64 from rfl,BitVec.add_zero] <;> rfl
 
 theorem leaf667 (s : MachineState) (here : s.pc=pc 667) :
-    ∃ t,Run openingImage s t 1 1 ∧ t.pc=pc 668 ∧ t.mem=s.mem ∧
-      ∀ r,t.getReg r=(if .x11=r then s.getReg .x11 <<< (6:Nat) else s.getReg r) := by
-  apply assignNav s 667 (.SLLI .x11 .x11 6) .x11 (s.getReg .x11 <<< (6:Nat)) here
-    (by decide) word667 rfl rfl _ (by decide)
-  rfl
+    ∃ t,Run openingImage s t 1 1 ∧ t.pc=(pc 661) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(s.getReg r) := by
+  apply jumpNav s 667 (.JAL .x0 2097128) (pc 661) here (by decide) word667 rfl rfl
+  have eq : s.pc+signExtend21 2097128=pc 661 := (congrArg (fun v : Word=>v+signExtend21 2097128) here).trans (by decide +kernel)
+  change s.setPC _=s.setPC _;rw [eq]
 
 theorem leaf668 (s : MachineState) (here : s.pc=pc 668) :
-    ∃ t,Run openingImage s t 1 1 ∧ t.pc=(s.getReg .x11 &&& ~~~1#64) ∧ t.mem=s.mem ∧
-      ∀ r,t.getReg r=s.getReg r := by
-  apply jumpNav s 668 (.JALR .x0 .x11 0) _ here (by decide) word668 rfl rfl
-  simp [execInstrBr, signExtend12, MachineState.setReg]
+    ∃ t,Run openingImage s t 1 1 ∧ t.pc=(pc 669) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(if .x28=r then ((s.getReg .x28) <<< (6:Nat)) else s.getReg r) := by
+  apply assignNav s 668 (.SLLI .x28 .x28 6) .x28 (((s.getReg .x28) <<< (6:Nat))) here (by decide) word668 rfl rfl _ (by decide)
+  simp only [execInstrBr,show signExtend12 0=0#64 from rfl,BitVec.add_zero] <;> rfl
+
+theorem leaf669 (s : MachineState) (here : s.pc=pc 669) :
+    ∃ t,Run openingImage s t 1 1 ∧ t.pc=(pc 670) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(if .x11=r then 36864#64 else s.getReg r) := by
+  apply assignNav s 669 (.LUI .x11 9) .x11 (36864#64) here (by decide) word669 rfl rfl _ (by decide)
+  simp only [execInstrBr,show signExtend12 0=0#64 from rfl,BitVec.add_zero] <;> rfl
+
+theorem leaf670 (s : MachineState) (here : s.pc=pc 670) :
+    ∃ t,Run openingImage s t 1 1 ∧ t.pc=(pc 671) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(if .x11=r then ((s.getReg .x11)+(s.getReg .x28)) else s.getReg r) := by
+  apply assignNav s 670 (.ADD .x11 .x11 .x28) .x11 (((s.getReg .x11)+(s.getReg .x28))) here (by decide) word670 rfl rfl _ (by decide)
+  simp only [execInstrBr,show signExtend12 0=0#64 from rfl,BitVec.add_zero] <;> rfl
 
 theorem leaf671 (s : MachineState) (here : s.pc=pc 671) :
-    ∃ t,Run openingImage s t 1 1 ∧ t.pc=(pc 672) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(if .x6=r then ((s.getReg .x6) <<< (1:Nat)) else s.getReg r) := by
-  apply assignNav s 671 (.SLLI .x6 .x6 1) .x6 (((s.getReg .x6) <<< (1:Nat))) here (by decide) word671 rfl rfl _ (by decide)
-  simp only [execInstrBr,show signExtend12 0=0#64 from rfl,BitVec.add_zero] <;> rfl
-
-theorem leaf672 (s : MachineState) (here : s.pc=pc 672) :
-    ∃ t,Run openingImage s t 1 1 ∧ t.pc=(pc 673) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(if .x16=r then ((s.getReg .x6) <<< (3:Nat)) else s.getReg r) := by
-  apply assignNav s 672 (.SLLI .x16 .x6 3) .x16 (((s.getReg .x6) <<< (3:Nat))) here (by decide) word672 rfl rfl _ (by decide)
-  simp only [execInstrBr,show signExtend12 0=0#64 from rfl,BitVec.add_zero] <;> rfl
-
-theorem leaf673 (s : MachineState) (here : s.pc=pc 673) :
-    ∃ t,Run openingImage s t 1 1 ∧ t.pc=(pc 674) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(if .x7=r then ((s.getReg .x26)+(s.getReg .x16)) else s.getReg r) := by
-  apply assignNav s 673 (.ADD .x7 .x26 .x16) .x7 (((s.getReg .x26)+(s.getReg .x16))) here (by decide) word673 rfl rfl _ (by decide)
-  simp only [execInstrBr,show signExtend12 0=0#64 from rfl,BitVec.add_zero] <;> rfl
-
-theorem leaf674 (s : MachineState) (here : s.pc=pc 674) (valid : accessValid (s.getReg .x7) 8=true) :
-    ∃ t,Run openingImage s t 1 1 ∧ t.pc=(pc 675) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(if .x28=r then (s.getMem (s.getReg .x7)) else s.getReg r) := by
-  have ok : ordinaryStep s (.base (.LD .x28 .x7 0))=some (execInstrBr s (.LD .x28 .x7 0)) := by
-    have a : memoryArgumentsValid s (.LD .x28 .x7 0)=true := by simpa [memoryArgumentsValid,memAccess,signExtend12] using valid
-    simp only [ordinaryStep,a,ite_true]
-  apply assignNav s 674 (.LD .x28 .x7 0) .x28 ((s.getMem (s.getReg .x7))) here (by decide) word674 ok rfl _ (by decide)
-  simp only [execInstrBr,show signExtend12 0=0#64 from rfl,BitVec.add_zero] <;> rfl
-
-theorem leaf675 (s : MachineState) (here : s.pc=pc 675) :
-    ∃ t,Run openingImage s t 1 1 ∧ t.pc=(if (s.getReg .x28) == 0#64 then pc 702 else pc 676) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(s.getReg r) := by
-  apply branchNav s 675 702 (.BEQ .x28 .x0 108) ((s.getReg .x28) == 0#64) here (by decide) word675 rfl rfl
-  have yes : s.pc+signExtend13 108=pc 702 := (congrArg (fun a : Word=>a+signExtend13 108) here).trans (by decide +kernel)
-  have no : s.pc+4=pc 676 := (congrArg (fun a : Word=>a+4) here).trans (pc_add 675)
-  simp only [execInstrBr,yes,no ,show s.getReg .x0=0#64 from rfl] <;> split <;> simp_all
-
-theorem leaf676 (s : MachineState) (here : s.pc=pc 676) :
-    ∃ t,Run openingImage s t 1 1 ∧ t.pc=(if BitVec.ult (s.getReg .x16) (s.getReg .x27) then pc 671 else pc 677) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(s.getReg r) := by
-  apply branchNav s 676 671 (.BLTU .x16 .x27 8172) (BitVec.ult (s.getReg .x16) (s.getReg .x27)) here (by decide) word676 rfl rfl
-  have yes : s.pc+signExtend13 8172=pc 671 := (congrArg (fun a : Word=>a+signExtend13 8172) here).trans (by decide +kernel)
-  have no : s.pc+4=pc 677 := (congrArg (fun a : Word=>a+4) here).trans (pc_add 676)
-  simp only [execInstrBr,yes,no ,show s.getReg .x0=0#64 from rfl] <;> split <;> simp_all
-
-theorem leaf677 (s : MachineState) (here : s.pc=pc 677) :
-    ∃ t,Run openingImage s t 1 1 ∧ t.pc=pc 678 ∧ t.mem=s.mem ∧
-      ∀ r,t.getReg r=(if .x11=r then s.getReg .x28+578#64 else s.getReg r) := by
-  apply assignNav s 677 (.ADDI .x11 .x28 578) .x11 (s.getReg .x28+578#64) here
-    (by decide) word677 rfl rfl _ (by decide)
-  rfl
-
-theorem leaf678 (s : MachineState) (here : s.pc=pc 678) :
-    ∃ t,Run openingImage s t 1 1 ∧ t.pc=pc 679 ∧ t.mem=s.mem ∧
-      ∀ r,t.getReg r=(if .x11=r then s.getReg .x11 <<< (6:Nat) else s.getReg r) := by
-  apply assignNav s 678 (.SLLI .x11 .x11 6) .x11 (s.getReg .x11 <<< (6:Nat)) here
-    (by decide) word678 rfl rfl _ (by decide)
-  rfl
-
-theorem leaf679 (s : MachineState) (here : s.pc=pc 679) :
-    ∃ t,Run openingImage s t 1 1 ∧ t.pc=(s.getReg .x11 &&& ~~~1#64) ∧ t.mem=s.mem ∧
-      ∀ r,t.getReg r=s.getReg r := by
-  apply jumpNav s 679 (.JALR .x0 .x11 0) _ here (by decide) word679 rfl rfl
-  simp [execInstrBr, signExtend12, MachineState.setReg]
+    ∃ t,Run openingImage s t 1 1 ∧ t.pc=(((s.getReg .x11)+128#64) &&& ~~~1#64) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(s.getReg r) := by
+  apply jumpNav s 671 (.JALR .x0 .x11 128) _ here (by decide) word671 rfl rfl
+  simp [execInstrBr,signExtend12,MachineState.setReg]
 
 theorem leaf703 (s : MachineState) (here : s.pc=pc 703) :
     ∃ t,Run openingImage s t 1 1 ∧ t.pc=(pc 704) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(if .x7=r then ((s.getReg .x6) &&& 1#64) else s.getReg r) := by
@@ -278,6 +232,12 @@ theorem leaf6670 (s : MachineState) (here : s.pc=pc 6670) :
     ∃ t,Run openingImage s t 1 1 ∧ t.pc=(pc 6671) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(if .x21=r then (s.getReg .x14) else s.getReg r) := by
   apply assignNav s 6670 (.ADDI .x21 .x14 0) .x21 ((s.getReg .x14)) here (by decide) word6670 rfl rfl _ (by decide)
   simp only [execInstrBr,show signExtend12 0=0#64 from rfl,BitVec.add_zero] <;> rfl
+
+theorem leaf6671 (s : MachineState) (here : s.pc=pc 6671) :
+    ∃ t,Run openingImage s t 1 1 ∧ t.pc=(pc 12320) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(s.getReg r) := by
+  apply jumpNav s 6671 (.JAL .x0 22596) (pc 12320) here (by decide) word6671 rfl rfl
+  have eq : s.pc+signExtend21 22596=pc 12320 := (congrArg (fun v : Word=>v+signExtend21 22596) here).trans (by decide +kernel)
+  change s.setPC _=s.setPC _;rw [eq]
 
 theorem leaf709 (s : MachineState) (here : s.pc=pc 709) :
     ∃ t,Run openingImage s t 1 1 ∧ t.pc=(pc 710) ∧ t.mem=s.mem ∧ ∀ r,t.getReg r=(if .x11=r then ((s.getReg .x21)-(s.getReg .x20)) else s.getReg r) := by

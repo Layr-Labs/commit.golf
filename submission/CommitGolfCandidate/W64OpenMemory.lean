@@ -1,0 +1,69 @@
+import CommitGolfCandidate.W64ReplayMachine
+import CommitGolfCandidate.W64OpenSnapshot
+import CommitGolfCandidate.W64WriterContext
+import CommitGolfCandidate.TwoPermutationPackedCapBytes
+
+set_option pp.maxSteps 180
+
+-- W64ReplayInitial
+namespace CommitGolfCandidate.W64.Initial
+open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp TwoPermutationPrototype TwoPermutationPrototype.RV64
+open TwoPermutationPrototype.GroupedOpening
+open ReplayStep
+set_option Elab.async false
+set_option autoImplicit false
+set_option maxHeartbeats 400000
+attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.decode
+
+def orig (td : TD) (p : Positions) := K1Artifact.submission.initialState .opening (td,p)
+def beginAt (td : TD) (p : Positions) := OpeningCode.entryState (orig td p) 14
+
+theorem nonzero (td : TD) (p : Positions) (pos : 0< p.card) : (orig td p).getReg .x16≠0 := by
+  exact nonempty_count p pos
+
+theorem above (td : TD) (p : Positions) (pos : 0< p.card) (a len : Nat) (lo : 112≤ a) (hi : a+len≤2^64) :
+    readBuffer (beginAt td p) a len=readBuffer (orig td p) a len := by
+  apply Packed.Checker.read_buffer_above _ _ _ _ 14 (by omega) hi
+  intro q l h
+  refine entry_outside _ (nonzero td p pos) _ ?_
+  have value : (wordAddress q).toNat=8*q := Nat.mod_eq_of_lt (by omega)
+  have avoid (j : Nat) (bound : j<112) : wordAddress q≠BitVec.ofNat 64 j := by
+    intro eq;have same:=congrArg BitVec.toNat eq
+    rw [value,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega)] at same;omega
+  exact avoid 96 (by decide)
+
+theorem cells (td : TD) (p : Positions) (pos : 0< p.card) :
+    MemoryAt (beginAt td p) (beginAt td p) (Opening.trapdoorHeap (s:=GroupedOpening.actual) td) := by
+  have length : LENGTH=16777216 := rfl
+  constructor
+  · intro n hi
+    unfold nodeDigest
+    rw [above td p pos (8*treeWord n) 32 (by unfold treeWord;omega) (by unfold treeWord;omega),
+      show 8*treeWord n=trapdoorBase+32*n by unfold treeWord trapdoorBase;omega]
+    have h:=input_trapdoor_slice _ actual_layout td p (32*n) 32 (by change 32*n+32≤5100273664;omega)
+    simpa only [orig,GroupedOpening.actual,Opening.trapdoorHeap,show 8*(32*n)=256*n by omega] using h
+  · intro a len hi sep;rfl
+
+theorem pairs (td : TD) (p : Positions) (pos : 0< p.card) : PairsAt (beginAt td p) td := by
+  intro g j hg hj
+  have length : LENGTH=16777216 := rfl
+  rw [above td p pos _ 64 (by unfold pairOffset;omega) (by unfold pairOffset;omega)]
+  let off:=536870912+2048*(32*g+j)+136
+  have eq : pairOffset g j=trapdoorBase+off := by dsimp [off,pairOffset,trapdoorBase];omega
+  rw [eq];exact input_trapdoor_slice _ actual_layout td p off 64 (by change off+64≤5100273664;dsimp [off];omega)
+
+theorem index (td : TD) (p : Positions) (pos : 0< p.card) (s : MachineState) (heap : Heap)
+    (m : MemoryAt (beginAt td p) s heap) (j : Nat) (hj : j< p.card) :
+    s.getMem (indexAt j)=BitVec.ofNat 64 (Layout2.posAt p j).val := by
+  let a:=9395245088+8*j
+  have bound : p.card≤16777216:=Layout2.card_bound p
+  have alg : a%8=0 := by dsimp [a];omega
+  have data_:=m.outside a 8 (by dsimp [a];omega) (Or.inr (by dsimp [a,treeWord];omega))
+  have orig_ := Layout2.index_word K1Artifact.submission actual_layout td p (orig td p)
+    (fun _ _ _ _ => rfl) j hj
+  change s.getMem (BitVec.ofNat 64 a)=_
+  rw [←word_at s a alg,data_,above td p pos a 8 (by dsimp [a];omega) (by dsimp [a];omega),
+    word_at _ a alg]
+  exact orig_
+
+end CommitGolfCandidate.W64.Initial

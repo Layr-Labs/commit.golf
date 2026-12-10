@@ -120,8 +120,18 @@ theorem word_path (s : MachineState) (S T : Nat)
     (by omega) (by omega) (by decide) apart (by omega)
   exact ⟨_, by simpa using h⟩
 
-/- (o2: `dword_path`, the old emitter copy at words 674..696, was removed: words 671..679 now hold the second copy
-of the cap walk visit. Nothing used it.) -/
+theorem dword_path (s : MachineState) (S T : Nat)
+    (pc : s.pc=BitVec.ofNat 64 (4096+4*674))
+    (src : s.getReg .x7=BitVec.ofNat 64 S) (dst : s.getReg .x21=BitVec.ofNat 64 T)
+    (sa : S%8=0) (ta : T%8=0) (apart : S+28 ≤ T) (room : T+28 ≤ MEMORY_BYTES) :
+    ∃ t, Done s t S T 28 9 696 := by
+  have a := pairs s S T 674 0 8 3 (by omega) (by decide +kernel) (by decide) pc src dst
+    (by omega) (by omega) (by decide) (by omega) (by omega)
+  have landed := jump (targetWord := 694) a 56 (by decide) (by decide +kernel) (by decide)
+  have b := pairs _ S T 694 24 4 1 (by omega) (by decide +kernel) (by decide) landed.pc
+    ((landed.regs _ (by decide)).trans src) ((landed.regs _ (by decide)).trans dst)
+    (by omega) (by omega) (by decide) apart (by omega)
+  exact ⟨_, by simpa using append landed b (by omega) (by omega)⟩
 
 theorem shifted_path (s : MachineState) (S T : Nat)
     (pc : s.pc=BitVec.ofNat 64 (4096+4*1890))

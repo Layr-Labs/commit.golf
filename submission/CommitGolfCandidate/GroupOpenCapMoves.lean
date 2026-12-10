@@ -45,8 +45,55 @@ private theorem context_memory {groups : List Nat} {before after : MachineState}
     (memory : after.mem = before.mem) : CapContext groups after :=
   context.of_preserved register (fun n _ _ => congrFun memory (BitVec.ofNat 64 (markBase+8*n)))
 
-/- (o2: `cap_chunk_step` and `cap_descend_step`, the V1 steps over the old descent words 665..667, were removed with
-the cursor theorems they used; nothing used them.) -/
+/-- A marked level-5 node (`x16 = 8 node ≥ 256`) leaves the walk for the chunk dispatch at 668. -/
+theorem cap_chunk_step (groups : List Nat) (state : MachineState) (node dest : Nat)
+    (position : CapPosition groups state node dest) (span : CapSpan node 3)
+    (level : state.getReg .x16 = BitVec.ofNat 64 (8 * node)) (pc : state.pc = 0x1a64) :
+    RunsOpeningBlock state (state.setPC 0x1a70) 1 ∧
+    CapPosition groups (state.setPC 0x1a70) node dest ∧
+    (state.setPC 0x1a70).getReg .x16 = BitVec.ofNat 64 (8 * node) := by
+  have bounded := (cap_span_node node 3 span).2
+  have low := span.start
+  have comparison : BitVec.ult (state.getReg .x16) (state.getReg .x27) = false := by
+    rw [level, position.context.capLeavesWord, BitVec.ult_eq_decide]
+    simp only [BitVec.toNat_ofNat]
+    rw [Nat.mod_eq_of_lt (by omega : 8 * node < 2 ^ 64)]
+    simp only [decide_eq_false_iff_not, Nat.reducePow, Nat.reduceMod] at low ⊢
+    omega
+  have next := cursor_chunk_post state pc comparison
+  refine ⟨fun fuel coins => by rw [← next]; exact execute_cursor_chunk _ pc fuel coins, ?_, level⟩
+  exact ⟨context_memory position.context (fun _ _ => rfl) rfl, position.nodeWord, position.destWord⟩
+
+/-- A marked internal node descends to the left child with no output. -/
+theorem cap_descend_step (groups : List Nat) (state : MachineState) (node height dest : Nat)
+    (position : CapPosition groups state node dest) (span : CapSpan node (height + 4))
+    (level : state.getReg .x16 = BitVec.ofNat 64 (8 * node)) (pc : state.pc = 0x1a64) :
+    RunsOpeningBlock state (cursorKnownPrefix state 3) 3 ∧
+    (cursorKnownPrefix state 3).pc = 0x1a54 ∧
+    CapPosition groups (cursorKnownPrefix state 3) (2 * node) dest ∧
+    (cursorKnownPrefix state 3).mem = state.mem := by
+  have high : node < 32 := by
+    have finish := span.finish
+    have pow : 16 ≤ 2 ^ (height + 4) := by
+      rw [pow_add]; have := Nat.one_le_two_pow (n := height); norm_num; omega
+    have : (node + 1) * 16 ≤ (node + 1) * 2 ^ (height + 4) := Nat.mul_le_mul_left _ pow
+    omega
+  have comparison : BitVec.ult (state.getReg .x16) (state.getReg .x27) = true := by
+    rw [level, position.context.capLeavesWord, BitVec.ult_eq_decide]
+    simp only [BitVec.toNat_ofNat]
+    rw [Nat.mod_eq_of_lt (by omega : 8 * node < 2 ^ 64)]
+    simp only [decide_eq_true_eq, Nat.reducePow, Nat.reduceMod]
+    omega
+  have ⟨target, nodeAfter, destAfter, memAfter⟩ := cursor_descend_post state pc comparison
+  refine ⟨fun fuel coins => execute_cursor_descend _ pc fuel coins comparison, target, ⟨?_, ?_, ?_⟩, memAfter⟩
+  · apply context_memory position.context _ memAfter
+    intro r member
+    have notNode : r ≠ .x6 := by intro same; subst r; simp at member
+    simp [cursorKnownPrefix, capWalkInstructions, execInstrBr, comparison, Ne.symm notNode]
+  · rw [nodeAfter, position.nodeWord, BitVec.shiftLeft_eq_mul_twoPow]
+    change BitVec.ofNat 64 node * BitVec.ofNat 64 2 = _
+    rw [← BitVec.ofNat_mul, Nat.mul_comm node]
+  · exact destAfter.trans position.destWord
 
 private theorem parity_check_mem (state : MachineState) :
     (advancePrefix state 43 2).mem = state.mem := by

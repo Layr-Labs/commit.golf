@@ -13,7 +13,7 @@ open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp
 set_option maxRecDepth 65536
 set_option maxHeartbeats 6000000
 
-def tailStart : Nat := 181046
+def tailStart : Nat := 181047
 def l21SetupLen : Nat := 7
 def l21Span : Nat := 8192
 def l21Passes : Nat := 256
@@ -21,13 +21,13 @@ def bandASpan : Nat := 10240
 def bandAPasses : Nat := 192
 def bandBSpan : Nat := 2570
 def bandBPasses : Nat := 51
-def l21Base : Word := 728308
-def heapSetupPC : Word := 826620
-def bandABase : Word := 826648
-def midPC : Word := 990496
-def bandBBase : Word := 990500
-def rootParentPC : Word := 1052188
-def rootPC : Word := 1052204
+def l21Base : Word := 728312
+def heapSetupPC : Word := 826624
+def bandABase : Word := 826652
+def midPC : Word := 990500
+def bandBBase : Word := 990504
+def rootParentPC : Word := 1052192
+def rootPC : Word := 1052208
 
 def l21SetupOps : List Instr :=
   [.ADDI .x11 .x0 64,.ADDI .x13 .x0 0,.ADDI .x7 .x21 2184,.ADDI .x10 .x24 2184,.LUI .x12 32768,.ADD .x12 .x12 .x9,.ADDI .x12 .x12 4064]
@@ -43,20 +43,20 @@ private def bandBWord (phase : Nat) : BitVec 32 :=
 private def lit0Words : List (BitVec 32) := [0x04000593,0x00000693,0x888a8393,0x888c0513,0x08000637,0x00960633,0xfe060613]
 private def lit1Words : List (BitVec 32) := [0x00750463,0xffde706f,0x40960533,0x00c50533,0x004003b7,0x009383b3,0xfe038393,0x00004337,0xfff30313]
 private def lit2Words : List (BitVec 32) := [0x00760463,0xffdd706f,0x02048393]
-private def lit3Words : List (BitVec 32) := [0x00760463,0xf0df006f,0x00000073,0x01c65f83,0x006fffb3,0x01f62e23,0x0204bf83,0x01f43023,0x0284bf83,0x01f43423,0x0304bf83,0x01f43823,0x0384bf83,0x01f43c23,0x00100293,0x00000513,0x00000073,0x00000013]
+private def lit3Words : List (BitVec 32) := [0x00760463,0xf0df006f,0x00000073,0x01c65f83,0x006fffb3,0x01f62e23,0x0204bf83,0x01f43023,0x0284bf83,0x01f43423,0x0304bf83,0x01f43823,0x0384bf83,0x01f43c23,0x00100293,0x00000513,0x00000073]
 
 private def expectedWord (index : Nat) : BitVec 32 :=
-  if index<181053 then lit0Words.getD (index-181046) 0
-  else if index<205629 then l21Word (index-181053)
-  else if index<205638 then lit1Words.getD (index-205629) 0
-  else if index<246598 then bandAWord (index-205638)
-  else if index<246601 then lit2Words.getD (index-246598) 0
-  else if index<262021 then bandBWord (index-246601)
-  else if index<262039 then lit3Words.getD (index-262021) 0
+  if index<181054 then lit0Words.getD (index-181047) 0
+  else if index<205630 then l21Word (index-181054)
+  else if index<205639 then lit1Words.getD (index-205630) 0
+  else if index<246599 then bandAWord (index-205639)
+  else if index<246602 then lit2Words.getD (index-246599) 0
+  else if index<262022 then bandBWord (index-246602)
+  else if index<262039 then lit3Words.getD (index-262022) 0
   else 0
 
 private def ParentRangeMatches {count : Nat} (packed : ArtifactEncoding.Packed count) (offset : Nat) : Prop :=
-  ∀ i : Fin count, 181046≤offset+i.val → offset+i.val<262039 → packed.get 32 i=expectedWord (offset+i.val)
+  ∀ i : Fin count, 181047≤offset+i.val → offset+i.val<262039 → packed.get 32 i=expectedWord (offset+i.val)
 
 private theorem parent_range_join {leftCount rightCount : Nat}
     (left : ArtifactEncoding.Packed leftCount) (right : ArtifactEncoding.Packed rightCount)
@@ -74,61 +74,61 @@ private theorem parent_range_join {leftCount rightCount : Nat}
     simpa only [position] using equal
 
 private theorem l21_periodic_window (packed : ArtifactEncoding.Packed 512)
-    (offset phase : Nat) (alignment : (offset-181053)%3=phase%3)
-    (inside : 181053≤offset) (ends : offset+512≤205629)
+    (offset phase : Nat) (alignment : (offset-181054)%3=phase%3)
+    (inside : 181054≤offset) (ends : offset+512≤205630)
     (decode : ∀ i : Fin 512, packed.get 32 i=l21Word (phase+i.val)) :
     ParentRangeMatches packed offset := by
   intro i _ _
   have before := i.isLt
   rw [expectedWord,if_neg (by omega),if_pos (by omega),decode]
   simp only [l21Word]
-  have same : (phase+i.val)%3=(offset+i.val-181053)%3 := by omega
+  have same : (phase+i.val)%3=(offset+i.val-181054)%3 := by omega
   rw [same]
 
 private theorem bandA_periodic_window (packed : ArtifactEncoding.Packed 512)
-    (offset phase : Nat) (alignment : (offset-205638)%4=phase%4)
-    (inside : 205638≤offset) (ends : offset+512≤246598)
+    (offset phase : Nat) (alignment : (offset-205639)%4=phase%4)
+    (inside : 205639≤offset) (ends : offset+512≤246599)
     (decode : ∀ i : Fin 512, packed.get 32 i=bandAWord (phase+i.val)) :
     ParentRangeMatches packed offset := by
   intro i _ _
   have before := i.isLt
   rw [expectedWord,if_neg (by omega),if_neg (by omega),if_neg (by omega),if_pos (by omega),decode]
   simp only [bandAWord]
-  have same : (phase+i.val)%4=(offset+i.val-205638)%4 := by omega
+  have same : (phase+i.val)%4=(offset+i.val-205639)%4 := by omega
   rw [same]
 
 private theorem bandB_periodic_window (packed : ArtifactEncoding.Packed 512)
-    (offset phase : Nat) (alignment : (offset-246601)%6=phase%6)
-    (inside : 246601≤offset) (ends : offset+512≤262021)
+    (offset phase : Nat) (alignment : (offset-246602)%6=phase%6)
+    (inside : 246602≤offset) (ends : offset+512≤262022)
     (decode : ∀ i : Fin 512, packed.get 32 i=bandBWord (phase+i.val)) :
     ParentRangeMatches packed offset := by
   intro i _ _
   have before := i.isLt
   rw [expectedWord,if_neg (by omega),if_neg (by omega),if_neg (by omega),if_neg (by omega),if_neg (by omega),if_pos (by omega),decode]
   simp only [bandBWord]
-  have same : (phase+i.val)%6=(offset+i.val-246601)%6 := by omega
+  have same : (phase+i.val)%6=(offset+i.val-246602)%6 := by omega
   rw [same]
 
 private theorem l21_periodic_0 (i : Fin 512) :
-    K1Artifact.commitCode_0_356.get 32 i = l21Word (1+i.val) := by
+    K1Artifact.commitCode_0_356.get 32 i = l21Word (0+i.val) := by
   revert i; decide +kernel
 private theorem l21_periodic_1 (i : Fin 512) :
-    K1Artifact.commitCode_0_355.get 32 i = l21Word (2+i.val) := by
+    K1Artifact.commitCode_0_355.get 32 i = l21Word (1+i.val) := by
   revert i; decide +kernel
 private theorem l21_periodic_2 (i : Fin 512) :
-    K1Artifact.commitCode_0_354.get 32 i = l21Word (0+i.val) := by
+    K1Artifact.commitCode_0_354.get 32 i = l21Word (2+i.val) := by
   revert i; decide +kernel
 private theorem bandA_periodic_1 (i : Fin 512) :
-    K1Artifact.commitCode_0_402.get 32 i = bandAWord (2+i.val) := by
+    K1Artifact.commitCode_0_402.get 32 i = bandAWord (1+i.val) := by
   revert i; decide +kernel
 private theorem bandB_periodic_0 (i : Fin 512) :
-    K1Artifact.commitCode_0_484.get 32 i = bandBWord (1+i.val) := by
+    K1Artifact.commitCode_0_484.get 32 i = bandBWord (0+i.val) := by
   revert i; decide +kernel
 private theorem bandB_periodic_2 (i : Fin 512) :
-    K1Artifact.commitCode_0_482.get 32 i = bandBWord (3+i.val) := by
+    K1Artifact.commitCode_0_482.get 32 i = bandBWord (2+i.val) := by
   revert i; decide +kernel
 private theorem bandB_periodic_4 (i : Fin 512) :
-    K1Artifact.commitCode_0_483.get 32 i = bandBWord (5+i.val) := by
+    K1Artifact.commitCode_0_483.get 32 i = bandBWord (4+i.val) := by
   revert i; decide +kernel
 
 private theorem win0 : ParentRangeMatches K1Artifact.commitCode_0_0 0 := by
@@ -840,319 +840,319 @@ private theorem win352 : ParentRangeMatches K1Artifact.commitCode_0_352 180224 :
 private theorem win353 : ParentRangeMatches K1Artifact.commitCode_0_353 180736 := by
   intro i lo hi; revert i lo hi; decide +kernel
 private theorem win354 : ParentRangeMatches K1Artifact.commitCode_0_354 181248 :=
-  l21_periodic_window K1Artifact.commitCode_0_354 181248 0 (by decide) (by decide) (by decide) l21_periodic_2
+  l21_periodic_window K1Artifact.commitCode_0_354 181248 2 (by decide) (by decide) (by decide) l21_periodic_2
 private theorem win355 : ParentRangeMatches K1Artifact.commitCode_0_355 181760 :=
-  l21_periodic_window K1Artifact.commitCode_0_355 181760 2 (by decide) (by decide) (by decide) l21_periodic_1
+  l21_periodic_window K1Artifact.commitCode_0_355 181760 1 (by decide) (by decide) (by decide) l21_periodic_1
 private theorem win356 : ParentRangeMatches K1Artifact.commitCode_0_356 182272 :=
-  l21_periodic_window K1Artifact.commitCode_0_356 182272 1 (by decide) (by decide) (by decide) l21_periodic_0
+  l21_periodic_window K1Artifact.commitCode_0_356 182272 0 (by decide) (by decide) (by decide) l21_periodic_0
 private theorem win357 : ParentRangeMatches K1Artifact.commitCode_0_357 182784 :=
-  l21_periodic_window K1Artifact.commitCode_0_357 182784 0 (by decide) (by decide) (by decide) l21_periodic_2
+  l21_periodic_window K1Artifact.commitCode_0_357 182784 2 (by decide) (by decide) (by decide) l21_periodic_2
 private theorem win358 : ParentRangeMatches K1Artifact.commitCode_0_358 183296 :=
-  l21_periodic_window K1Artifact.commitCode_0_358 183296 2 (by decide) (by decide) (by decide) l21_periodic_1
+  l21_periodic_window K1Artifact.commitCode_0_358 183296 1 (by decide) (by decide) (by decide) l21_periodic_1
 private theorem win359 : ParentRangeMatches K1Artifact.commitCode_0_359 183808 :=
-  l21_periodic_window K1Artifact.commitCode_0_359 183808 1 (by decide) (by decide) (by decide) l21_periodic_0
+  l21_periodic_window K1Artifact.commitCode_0_359 183808 0 (by decide) (by decide) (by decide) l21_periodic_0
 private theorem win360 : ParentRangeMatches K1Artifact.commitCode_0_360 184320 :=
-  l21_periodic_window K1Artifact.commitCode_0_360 184320 0 (by decide) (by decide) (by decide) l21_periodic_2
+  l21_periodic_window K1Artifact.commitCode_0_360 184320 2 (by decide) (by decide) (by decide) l21_periodic_2
 private theorem win361 : ParentRangeMatches K1Artifact.commitCode_0_361 184832 :=
-  l21_periodic_window K1Artifact.commitCode_0_361 184832 2 (by decide) (by decide) (by decide) l21_periodic_1
+  l21_periodic_window K1Artifact.commitCode_0_361 184832 1 (by decide) (by decide) (by decide) l21_periodic_1
 private theorem win362 : ParentRangeMatches K1Artifact.commitCode_0_362 185344 :=
-  l21_periodic_window K1Artifact.commitCode_0_362 185344 1 (by decide) (by decide) (by decide) l21_periodic_0
+  l21_periodic_window K1Artifact.commitCode_0_362 185344 0 (by decide) (by decide) (by decide) l21_periodic_0
 private theorem win363 : ParentRangeMatches K1Artifact.commitCode_0_363 185856 :=
-  l21_periodic_window K1Artifact.commitCode_0_363 185856 0 (by decide) (by decide) (by decide) l21_periodic_2
+  l21_periodic_window K1Artifact.commitCode_0_363 185856 2 (by decide) (by decide) (by decide) l21_periodic_2
 private theorem win364 : ParentRangeMatches K1Artifact.commitCode_0_364 186368 :=
-  l21_periodic_window K1Artifact.commitCode_0_364 186368 2 (by decide) (by decide) (by decide) l21_periodic_1
+  l21_periodic_window K1Artifact.commitCode_0_364 186368 1 (by decide) (by decide) (by decide) l21_periodic_1
 private theorem win365 : ParentRangeMatches K1Artifact.commitCode_0_365 186880 :=
-  l21_periodic_window K1Artifact.commitCode_0_365 186880 1 (by decide) (by decide) (by decide) l21_periodic_0
+  l21_periodic_window K1Artifact.commitCode_0_365 186880 0 (by decide) (by decide) (by decide) l21_periodic_0
 private theorem win366 : ParentRangeMatches K1Artifact.commitCode_0_366 187392 :=
-  l21_periodic_window K1Artifact.commitCode_0_366 187392 0 (by decide) (by decide) (by decide) l21_periodic_2
+  l21_periodic_window K1Artifact.commitCode_0_366 187392 2 (by decide) (by decide) (by decide) l21_periodic_2
 private theorem win367 : ParentRangeMatches K1Artifact.commitCode_0_367 187904 :=
-  l21_periodic_window K1Artifact.commitCode_0_367 187904 2 (by decide) (by decide) (by decide) l21_periodic_1
+  l21_periodic_window K1Artifact.commitCode_0_367 187904 1 (by decide) (by decide) (by decide) l21_periodic_1
 private theorem win368 : ParentRangeMatches K1Artifact.commitCode_0_368 188416 :=
-  l21_periodic_window K1Artifact.commitCode_0_368 188416 1 (by decide) (by decide) (by decide) l21_periodic_0
+  l21_periodic_window K1Artifact.commitCode_0_368 188416 0 (by decide) (by decide) (by decide) l21_periodic_0
 private theorem win369 : ParentRangeMatches K1Artifact.commitCode_0_369 188928 :=
-  l21_periodic_window K1Artifact.commitCode_0_369 188928 0 (by decide) (by decide) (by decide) l21_periodic_2
+  l21_periodic_window K1Artifact.commitCode_0_369 188928 2 (by decide) (by decide) (by decide) l21_periodic_2
 private theorem win370 : ParentRangeMatches K1Artifact.commitCode_0_370 189440 :=
-  l21_periodic_window K1Artifact.commitCode_0_370 189440 2 (by decide) (by decide) (by decide) l21_periodic_1
+  l21_periodic_window K1Artifact.commitCode_0_370 189440 1 (by decide) (by decide) (by decide) l21_periodic_1
 private theorem win371 : ParentRangeMatches K1Artifact.commitCode_0_371 189952 :=
-  l21_periodic_window K1Artifact.commitCode_0_371 189952 1 (by decide) (by decide) (by decide) l21_periodic_0
+  l21_periodic_window K1Artifact.commitCode_0_371 189952 0 (by decide) (by decide) (by decide) l21_periodic_0
 private theorem win372 : ParentRangeMatches K1Artifact.commitCode_0_372 190464 :=
-  l21_periodic_window K1Artifact.commitCode_0_372 190464 0 (by decide) (by decide) (by decide) l21_periodic_2
+  l21_periodic_window K1Artifact.commitCode_0_372 190464 2 (by decide) (by decide) (by decide) l21_periodic_2
 private theorem win373 : ParentRangeMatches K1Artifact.commitCode_0_373 190976 :=
-  l21_periodic_window K1Artifact.commitCode_0_373 190976 2 (by decide) (by decide) (by decide) l21_periodic_1
+  l21_periodic_window K1Artifact.commitCode_0_373 190976 1 (by decide) (by decide) (by decide) l21_periodic_1
 private theorem win374 : ParentRangeMatches K1Artifact.commitCode_0_374 191488 :=
-  l21_periodic_window K1Artifact.commitCode_0_374 191488 1 (by decide) (by decide) (by decide) l21_periodic_0
+  l21_periodic_window K1Artifact.commitCode_0_374 191488 0 (by decide) (by decide) (by decide) l21_periodic_0
 private theorem win375 : ParentRangeMatches K1Artifact.commitCode_0_375 192000 :=
-  l21_periodic_window K1Artifact.commitCode_0_375 192000 0 (by decide) (by decide) (by decide) l21_periodic_2
+  l21_periodic_window K1Artifact.commitCode_0_375 192000 2 (by decide) (by decide) (by decide) l21_periodic_2
 private theorem win376 : ParentRangeMatches K1Artifact.commitCode_0_376 192512 :=
-  l21_periodic_window K1Artifact.commitCode_0_376 192512 2 (by decide) (by decide) (by decide) l21_periodic_1
+  l21_periodic_window K1Artifact.commitCode_0_376 192512 1 (by decide) (by decide) (by decide) l21_periodic_1
 private theorem win377 : ParentRangeMatches K1Artifact.commitCode_0_377 193024 :=
-  l21_periodic_window K1Artifact.commitCode_0_377 193024 1 (by decide) (by decide) (by decide) l21_periodic_0
+  l21_periodic_window K1Artifact.commitCode_0_377 193024 0 (by decide) (by decide) (by decide) l21_periodic_0
 private theorem win378 : ParentRangeMatches K1Artifact.commitCode_0_378 193536 :=
-  l21_periodic_window K1Artifact.commitCode_0_378 193536 0 (by decide) (by decide) (by decide) l21_periodic_2
+  l21_periodic_window K1Artifact.commitCode_0_378 193536 2 (by decide) (by decide) (by decide) l21_periodic_2
 private theorem win379 : ParentRangeMatches K1Artifact.commitCode_0_379 194048 :=
-  l21_periodic_window K1Artifact.commitCode_0_379 194048 2 (by decide) (by decide) (by decide) l21_periodic_1
+  l21_periodic_window K1Artifact.commitCode_0_379 194048 1 (by decide) (by decide) (by decide) l21_periodic_1
 private theorem win380 : ParentRangeMatches K1Artifact.commitCode_0_380 194560 :=
-  l21_periodic_window K1Artifact.commitCode_0_380 194560 1 (by decide) (by decide) (by decide) l21_periodic_0
+  l21_periodic_window K1Artifact.commitCode_0_380 194560 0 (by decide) (by decide) (by decide) l21_periodic_0
 private theorem win381 : ParentRangeMatches K1Artifact.commitCode_0_381 195072 :=
-  l21_periodic_window K1Artifact.commitCode_0_381 195072 0 (by decide) (by decide) (by decide) l21_periodic_2
+  l21_periodic_window K1Artifact.commitCode_0_381 195072 2 (by decide) (by decide) (by decide) l21_periodic_2
 private theorem win382 : ParentRangeMatches K1Artifact.commitCode_0_382 195584 :=
-  l21_periodic_window K1Artifact.commitCode_0_382 195584 2 (by decide) (by decide) (by decide) l21_periodic_1
+  l21_periodic_window K1Artifact.commitCode_0_382 195584 1 (by decide) (by decide) (by decide) l21_periodic_1
 private theorem win383 : ParentRangeMatches K1Artifact.commitCode_0_383 196096 :=
-  l21_periodic_window K1Artifact.commitCode_0_383 196096 1 (by decide) (by decide) (by decide) l21_periodic_0
+  l21_periodic_window K1Artifact.commitCode_0_383 196096 0 (by decide) (by decide) (by decide) l21_periodic_0
 private theorem win384 : ParentRangeMatches K1Artifact.commitCode_0_384 196608 :=
-  l21_periodic_window K1Artifact.commitCode_0_384 196608 0 (by decide) (by decide) (by decide) l21_periodic_2
+  l21_periodic_window K1Artifact.commitCode_0_384 196608 2 (by decide) (by decide) (by decide) l21_periodic_2
 private theorem win385 : ParentRangeMatches K1Artifact.commitCode_0_385 197120 :=
-  l21_periodic_window K1Artifact.commitCode_0_385 197120 2 (by decide) (by decide) (by decide) l21_periodic_1
+  l21_periodic_window K1Artifact.commitCode_0_385 197120 1 (by decide) (by decide) (by decide) l21_periodic_1
 private theorem win386 : ParentRangeMatches K1Artifact.commitCode_0_386 197632 :=
-  l21_periodic_window K1Artifact.commitCode_0_386 197632 1 (by decide) (by decide) (by decide) l21_periodic_0
+  l21_periodic_window K1Artifact.commitCode_0_386 197632 0 (by decide) (by decide) (by decide) l21_periodic_0
 private theorem win387 : ParentRangeMatches K1Artifact.commitCode_0_387 198144 :=
-  l21_periodic_window K1Artifact.commitCode_0_387 198144 0 (by decide) (by decide) (by decide) l21_periodic_2
+  l21_periodic_window K1Artifact.commitCode_0_387 198144 2 (by decide) (by decide) (by decide) l21_periodic_2
 private theorem win388 : ParentRangeMatches K1Artifact.commitCode_0_388 198656 :=
-  l21_periodic_window K1Artifact.commitCode_0_388 198656 2 (by decide) (by decide) (by decide) l21_periodic_1
+  l21_periodic_window K1Artifact.commitCode_0_388 198656 1 (by decide) (by decide) (by decide) l21_periodic_1
 private theorem win389 : ParentRangeMatches K1Artifact.commitCode_0_389 199168 :=
-  l21_periodic_window K1Artifact.commitCode_0_389 199168 1 (by decide) (by decide) (by decide) l21_periodic_0
+  l21_periodic_window K1Artifact.commitCode_0_389 199168 0 (by decide) (by decide) (by decide) l21_periodic_0
 private theorem win390 : ParentRangeMatches K1Artifact.commitCode_0_390 199680 :=
-  l21_periodic_window K1Artifact.commitCode_0_390 199680 0 (by decide) (by decide) (by decide) l21_periodic_2
+  l21_periodic_window K1Artifact.commitCode_0_390 199680 2 (by decide) (by decide) (by decide) l21_periodic_2
 private theorem win391 : ParentRangeMatches K1Artifact.commitCode_0_391 200192 :=
-  l21_periodic_window K1Artifact.commitCode_0_391 200192 2 (by decide) (by decide) (by decide) l21_periodic_1
+  l21_periodic_window K1Artifact.commitCode_0_391 200192 1 (by decide) (by decide) (by decide) l21_periodic_1
 private theorem win392 : ParentRangeMatches K1Artifact.commitCode_0_392 200704 :=
-  l21_periodic_window K1Artifact.commitCode_0_392 200704 1 (by decide) (by decide) (by decide) l21_periodic_0
+  l21_periodic_window K1Artifact.commitCode_0_392 200704 0 (by decide) (by decide) (by decide) l21_periodic_0
 private theorem win393 : ParentRangeMatches K1Artifact.commitCode_0_393 201216 :=
-  l21_periodic_window K1Artifact.commitCode_0_393 201216 0 (by decide) (by decide) (by decide) l21_periodic_2
+  l21_periodic_window K1Artifact.commitCode_0_393 201216 2 (by decide) (by decide) (by decide) l21_periodic_2
 private theorem win394 : ParentRangeMatches K1Artifact.commitCode_0_394 201728 :=
-  l21_periodic_window K1Artifact.commitCode_0_394 201728 2 (by decide) (by decide) (by decide) l21_periodic_1
+  l21_periodic_window K1Artifact.commitCode_0_394 201728 1 (by decide) (by decide) (by decide) l21_periodic_1
 private theorem win395 : ParentRangeMatches K1Artifact.commitCode_0_395 202240 :=
-  l21_periodic_window K1Artifact.commitCode_0_395 202240 1 (by decide) (by decide) (by decide) l21_periodic_0
+  l21_periodic_window K1Artifact.commitCode_0_395 202240 0 (by decide) (by decide) (by decide) l21_periodic_0
 private theorem win396 : ParentRangeMatches K1Artifact.commitCode_0_396 202752 :=
-  l21_periodic_window K1Artifact.commitCode_0_396 202752 0 (by decide) (by decide) (by decide) l21_periodic_2
+  l21_periodic_window K1Artifact.commitCode_0_396 202752 2 (by decide) (by decide) (by decide) l21_periodic_2
 private theorem win397 : ParentRangeMatches K1Artifact.commitCode_0_397 203264 :=
-  l21_periodic_window K1Artifact.commitCode_0_397 203264 2 (by decide) (by decide) (by decide) l21_periodic_1
+  l21_periodic_window K1Artifact.commitCode_0_397 203264 1 (by decide) (by decide) (by decide) l21_periodic_1
 private theorem win398 : ParentRangeMatches K1Artifact.commitCode_0_398 203776 :=
-  l21_periodic_window K1Artifact.commitCode_0_398 203776 1 (by decide) (by decide) (by decide) l21_periodic_0
+  l21_periodic_window K1Artifact.commitCode_0_398 203776 0 (by decide) (by decide) (by decide) l21_periodic_0
 private theorem win399 : ParentRangeMatches K1Artifact.commitCode_0_399 204288 :=
-  l21_periodic_window K1Artifact.commitCode_0_399 204288 0 (by decide) (by decide) (by decide) l21_periodic_2
+  l21_periodic_window K1Artifact.commitCode_0_399 204288 2 (by decide) (by decide) (by decide) l21_periodic_2
 private theorem win400 : ParentRangeMatches K1Artifact.commitCode_0_400 204800 :=
-  l21_periodic_window K1Artifact.commitCode_0_400 204800 2 (by decide) (by decide) (by decide) l21_periodic_1
+  l21_periodic_window K1Artifact.commitCode_0_400 204800 1 (by decide) (by decide) (by decide) l21_periodic_1
 private theorem win401 : ParentRangeMatches K1Artifact.commitCode_0_401 205312 := by
   intro i lo hi; revert i lo hi; decide +kernel
 private theorem win402 : ParentRangeMatches K1Artifact.commitCode_0_402 205824 :=
-  bandA_periodic_window K1Artifact.commitCode_0_402 205824 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_402 205824 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win403 : ParentRangeMatches K1Artifact.commitCode_0_403 206336 :=
-  bandA_periodic_window K1Artifact.commitCode_0_403 206336 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_403 206336 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win404 : ParentRangeMatches K1Artifact.commitCode_0_404 206848 :=
-  bandA_periodic_window K1Artifact.commitCode_0_404 206848 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_404 206848 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win405 : ParentRangeMatches K1Artifact.commitCode_0_405 207360 :=
-  bandA_periodic_window K1Artifact.commitCode_0_405 207360 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_405 207360 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win406 : ParentRangeMatches K1Artifact.commitCode_0_406 207872 :=
-  bandA_periodic_window K1Artifact.commitCode_0_406 207872 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_406 207872 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win407 : ParentRangeMatches K1Artifact.commitCode_0_407 208384 :=
-  bandA_periodic_window K1Artifact.commitCode_0_407 208384 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_407 208384 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win408 : ParentRangeMatches K1Artifact.commitCode_0_408 208896 :=
-  bandA_periodic_window K1Artifact.commitCode_0_408 208896 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_408 208896 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win409 : ParentRangeMatches K1Artifact.commitCode_0_409 209408 :=
-  bandA_periodic_window K1Artifact.commitCode_0_409 209408 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_409 209408 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win410 : ParentRangeMatches K1Artifact.commitCode_0_410 209920 :=
-  bandA_periodic_window K1Artifact.commitCode_0_410 209920 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_410 209920 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win411 : ParentRangeMatches K1Artifact.commitCode_0_411 210432 :=
-  bandA_periodic_window K1Artifact.commitCode_0_411 210432 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_411 210432 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win412 : ParentRangeMatches K1Artifact.commitCode_0_412 210944 :=
-  bandA_periodic_window K1Artifact.commitCode_0_412 210944 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_412 210944 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win413 : ParentRangeMatches K1Artifact.commitCode_0_413 211456 :=
-  bandA_periodic_window K1Artifact.commitCode_0_413 211456 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_413 211456 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win414 : ParentRangeMatches K1Artifact.commitCode_0_414 211968 :=
-  bandA_periodic_window K1Artifact.commitCode_0_414 211968 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_414 211968 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win415 : ParentRangeMatches K1Artifact.commitCode_0_415 212480 :=
-  bandA_periodic_window K1Artifact.commitCode_0_415 212480 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_415 212480 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win416 : ParentRangeMatches K1Artifact.commitCode_0_416 212992 :=
-  bandA_periodic_window K1Artifact.commitCode_0_416 212992 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_416 212992 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win417 : ParentRangeMatches K1Artifact.commitCode_0_417 213504 :=
-  bandA_periodic_window K1Artifact.commitCode_0_417 213504 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_417 213504 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win418 : ParentRangeMatches K1Artifact.commitCode_0_418 214016 :=
-  bandA_periodic_window K1Artifact.commitCode_0_418 214016 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_418 214016 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win419 : ParentRangeMatches K1Artifact.commitCode_0_419 214528 :=
-  bandA_periodic_window K1Artifact.commitCode_0_419 214528 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_419 214528 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win420 : ParentRangeMatches K1Artifact.commitCode_0_420 215040 :=
-  bandA_periodic_window K1Artifact.commitCode_0_420 215040 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_420 215040 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win421 : ParentRangeMatches K1Artifact.commitCode_0_421 215552 :=
-  bandA_periodic_window K1Artifact.commitCode_0_421 215552 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_421 215552 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win422 : ParentRangeMatches K1Artifact.commitCode_0_422 216064 :=
-  bandA_periodic_window K1Artifact.commitCode_0_422 216064 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_422 216064 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win423 : ParentRangeMatches K1Artifact.commitCode_0_423 216576 :=
-  bandA_periodic_window K1Artifact.commitCode_0_423 216576 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_423 216576 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win424 : ParentRangeMatches K1Artifact.commitCode_0_424 217088 :=
-  bandA_periodic_window K1Artifact.commitCode_0_424 217088 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_424 217088 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win425 : ParentRangeMatches K1Artifact.commitCode_0_425 217600 :=
-  bandA_periodic_window K1Artifact.commitCode_0_425 217600 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_425 217600 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win426 : ParentRangeMatches K1Artifact.commitCode_0_426 218112 :=
-  bandA_periodic_window K1Artifact.commitCode_0_426 218112 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_426 218112 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win427 : ParentRangeMatches K1Artifact.commitCode_0_427 218624 :=
-  bandA_periodic_window K1Artifact.commitCode_0_427 218624 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_427 218624 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win428 : ParentRangeMatches K1Artifact.commitCode_0_428 219136 :=
-  bandA_periodic_window K1Artifact.commitCode_0_428 219136 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_428 219136 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win429 : ParentRangeMatches K1Artifact.commitCode_0_429 219648 :=
-  bandA_periodic_window K1Artifact.commitCode_0_429 219648 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_429 219648 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win430 : ParentRangeMatches K1Artifact.commitCode_0_430 220160 :=
-  bandA_periodic_window K1Artifact.commitCode_0_430 220160 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_430 220160 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win431 : ParentRangeMatches K1Artifact.commitCode_0_431 220672 :=
-  bandA_periodic_window K1Artifact.commitCode_0_431 220672 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_431 220672 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win432 : ParentRangeMatches K1Artifact.commitCode_0_432 221184 :=
-  bandA_periodic_window K1Artifact.commitCode_0_432 221184 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_432 221184 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win433 : ParentRangeMatches K1Artifact.commitCode_0_433 221696 :=
-  bandA_periodic_window K1Artifact.commitCode_0_433 221696 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_433 221696 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win434 : ParentRangeMatches K1Artifact.commitCode_0_434 222208 :=
-  bandA_periodic_window K1Artifact.commitCode_0_434 222208 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_434 222208 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win435 : ParentRangeMatches K1Artifact.commitCode_0_435 222720 :=
-  bandA_periodic_window K1Artifact.commitCode_0_435 222720 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_435 222720 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win436 : ParentRangeMatches K1Artifact.commitCode_0_436 223232 :=
-  bandA_periodic_window K1Artifact.commitCode_0_436 223232 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_436 223232 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win437 : ParentRangeMatches K1Artifact.commitCode_0_437 223744 :=
-  bandA_periodic_window K1Artifact.commitCode_0_437 223744 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_437 223744 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win438 : ParentRangeMatches K1Artifact.commitCode_0_438 224256 :=
-  bandA_periodic_window K1Artifact.commitCode_0_438 224256 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_438 224256 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win439 : ParentRangeMatches K1Artifact.commitCode_0_439 224768 :=
-  bandA_periodic_window K1Artifact.commitCode_0_439 224768 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_439 224768 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win440 : ParentRangeMatches K1Artifact.commitCode_0_440 225280 :=
-  bandA_periodic_window K1Artifact.commitCode_0_440 225280 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_440 225280 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win441 : ParentRangeMatches K1Artifact.commitCode_0_441 225792 :=
-  bandA_periodic_window K1Artifact.commitCode_0_441 225792 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_441 225792 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win442 : ParentRangeMatches K1Artifact.commitCode_0_442 226304 :=
-  bandA_periodic_window K1Artifact.commitCode_0_442 226304 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_442 226304 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win443 : ParentRangeMatches K1Artifact.commitCode_0_443 226816 :=
-  bandA_periodic_window K1Artifact.commitCode_0_443 226816 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_443 226816 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win444 : ParentRangeMatches K1Artifact.commitCode_0_444 227328 :=
-  bandA_periodic_window K1Artifact.commitCode_0_444 227328 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_444 227328 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win445 : ParentRangeMatches K1Artifact.commitCode_0_445 227840 :=
-  bandA_periodic_window K1Artifact.commitCode_0_445 227840 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_445 227840 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win446 : ParentRangeMatches K1Artifact.commitCode_0_446 228352 :=
-  bandA_periodic_window K1Artifact.commitCode_0_446 228352 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_446 228352 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win447 : ParentRangeMatches K1Artifact.commitCode_0_447 228864 :=
-  bandA_periodic_window K1Artifact.commitCode_0_447 228864 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_447 228864 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win448 : ParentRangeMatches K1Artifact.commitCode_0_448 229376 :=
-  bandA_periodic_window K1Artifact.commitCode_0_448 229376 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_448 229376 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win449 : ParentRangeMatches K1Artifact.commitCode_0_449 229888 :=
-  bandA_periodic_window K1Artifact.commitCode_0_449 229888 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_449 229888 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win450 : ParentRangeMatches K1Artifact.commitCode_0_450 230400 :=
-  bandA_periodic_window K1Artifact.commitCode_0_450 230400 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_450 230400 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win451 : ParentRangeMatches K1Artifact.commitCode_0_451 230912 :=
-  bandA_periodic_window K1Artifact.commitCode_0_451 230912 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_451 230912 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win452 : ParentRangeMatches K1Artifact.commitCode_0_452 231424 :=
-  bandA_periodic_window K1Artifact.commitCode_0_452 231424 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_452 231424 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win453 : ParentRangeMatches K1Artifact.commitCode_0_453 231936 :=
-  bandA_periodic_window K1Artifact.commitCode_0_453 231936 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_453 231936 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win454 : ParentRangeMatches K1Artifact.commitCode_0_454 232448 :=
-  bandA_periodic_window K1Artifact.commitCode_0_454 232448 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_454 232448 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win455 : ParentRangeMatches K1Artifact.commitCode_0_455 232960 :=
-  bandA_periodic_window K1Artifact.commitCode_0_455 232960 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_455 232960 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win456 : ParentRangeMatches K1Artifact.commitCode_0_456 233472 :=
-  bandA_periodic_window K1Artifact.commitCode_0_456 233472 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_456 233472 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win457 : ParentRangeMatches K1Artifact.commitCode_0_457 233984 :=
-  bandA_periodic_window K1Artifact.commitCode_0_457 233984 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_457 233984 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win458 : ParentRangeMatches K1Artifact.commitCode_0_458 234496 :=
-  bandA_periodic_window K1Artifact.commitCode_0_458 234496 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_458 234496 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win459 : ParentRangeMatches K1Artifact.commitCode_0_459 235008 :=
-  bandA_periodic_window K1Artifact.commitCode_0_459 235008 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_459 235008 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win460 : ParentRangeMatches K1Artifact.commitCode_0_460 235520 :=
-  bandA_periodic_window K1Artifact.commitCode_0_460 235520 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_460 235520 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win461 : ParentRangeMatches K1Artifact.commitCode_0_461 236032 :=
-  bandA_periodic_window K1Artifact.commitCode_0_461 236032 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_461 236032 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win462 : ParentRangeMatches K1Artifact.commitCode_0_462 236544 :=
-  bandA_periodic_window K1Artifact.commitCode_0_462 236544 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_462 236544 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win463 : ParentRangeMatches K1Artifact.commitCode_0_463 237056 :=
-  bandA_periodic_window K1Artifact.commitCode_0_463 237056 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_463 237056 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win464 : ParentRangeMatches K1Artifact.commitCode_0_464 237568 :=
-  bandA_periodic_window K1Artifact.commitCode_0_464 237568 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_464 237568 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win465 : ParentRangeMatches K1Artifact.commitCode_0_465 238080 :=
-  bandA_periodic_window K1Artifact.commitCode_0_465 238080 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_465 238080 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win466 : ParentRangeMatches K1Artifact.commitCode_0_466 238592 :=
-  bandA_periodic_window K1Artifact.commitCode_0_466 238592 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_466 238592 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win467 : ParentRangeMatches K1Artifact.commitCode_0_467 239104 :=
-  bandA_periodic_window K1Artifact.commitCode_0_467 239104 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_467 239104 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win468 : ParentRangeMatches K1Artifact.commitCode_0_468 239616 :=
-  bandA_periodic_window K1Artifact.commitCode_0_468 239616 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_468 239616 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win469 : ParentRangeMatches K1Artifact.commitCode_0_469 240128 :=
-  bandA_periodic_window K1Artifact.commitCode_0_469 240128 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_469 240128 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win470 : ParentRangeMatches K1Artifact.commitCode_0_470 240640 :=
-  bandA_periodic_window K1Artifact.commitCode_0_470 240640 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_470 240640 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win471 : ParentRangeMatches K1Artifact.commitCode_0_471 241152 :=
-  bandA_periodic_window K1Artifact.commitCode_0_471 241152 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_471 241152 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win472 : ParentRangeMatches K1Artifact.commitCode_0_472 241664 :=
-  bandA_periodic_window K1Artifact.commitCode_0_472 241664 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_472 241664 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win473 : ParentRangeMatches K1Artifact.commitCode_0_473 242176 :=
-  bandA_periodic_window K1Artifact.commitCode_0_473 242176 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_473 242176 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win474 : ParentRangeMatches K1Artifact.commitCode_0_474 242688 :=
-  bandA_periodic_window K1Artifact.commitCode_0_474 242688 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_474 242688 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win475 : ParentRangeMatches K1Artifact.commitCode_0_475 243200 :=
-  bandA_periodic_window K1Artifact.commitCode_0_475 243200 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_475 243200 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win476 : ParentRangeMatches K1Artifact.commitCode_0_476 243712 :=
-  bandA_periodic_window K1Artifact.commitCode_0_476 243712 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_476 243712 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win477 : ParentRangeMatches K1Artifact.commitCode_0_477 244224 :=
-  bandA_periodic_window K1Artifact.commitCode_0_477 244224 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_477 244224 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win478 : ParentRangeMatches K1Artifact.commitCode_0_478 244736 :=
-  bandA_periodic_window K1Artifact.commitCode_0_478 244736 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_478 244736 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win479 : ParentRangeMatches K1Artifact.commitCode_0_479 245248 :=
-  bandA_periodic_window K1Artifact.commitCode_0_479 245248 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_479 245248 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win480 : ParentRangeMatches K1Artifact.commitCode_0_480 245760 :=
-  bandA_periodic_window K1Artifact.commitCode_0_480 245760 2 (by decide) (by decide) (by decide) bandA_periodic_1
+  bandA_periodic_window K1Artifact.commitCode_0_480 245760 1 (by decide) (by decide) (by decide) bandA_periodic_1
 private theorem win481 : ParentRangeMatches K1Artifact.commitCode_0_481 246272 := by
   intro i lo hi; revert i lo hi; decide +kernel
 private theorem win482 : ParentRangeMatches K1Artifact.commitCode_0_482 246784 :=
-  bandB_periodic_window K1Artifact.commitCode_0_482 246784 3 (by decide) (by decide) (by decide) bandB_periodic_2
+  bandB_periodic_window K1Artifact.commitCode_0_482 246784 2 (by decide) (by decide) (by decide) bandB_periodic_2
 private theorem win483 : ParentRangeMatches K1Artifact.commitCode_0_483 247296 :=
-  bandB_periodic_window K1Artifact.commitCode_0_483 247296 5 (by decide) (by decide) (by decide) bandB_periodic_4
+  bandB_periodic_window K1Artifact.commitCode_0_483 247296 4 (by decide) (by decide) (by decide) bandB_periodic_4
 private theorem win484 : ParentRangeMatches K1Artifact.commitCode_0_484 247808 :=
-  bandB_periodic_window K1Artifact.commitCode_0_484 247808 1 (by decide) (by decide) (by decide) bandB_periodic_0
+  bandB_periodic_window K1Artifact.commitCode_0_484 247808 0 (by decide) (by decide) (by decide) bandB_periodic_0
 private theorem win485 : ParentRangeMatches K1Artifact.commitCode_0_485 248320 :=
-  bandB_periodic_window K1Artifact.commitCode_0_485 248320 3 (by decide) (by decide) (by decide) bandB_periodic_2
+  bandB_periodic_window K1Artifact.commitCode_0_485 248320 2 (by decide) (by decide) (by decide) bandB_periodic_2
 private theorem win486 : ParentRangeMatches K1Artifact.commitCode_0_486 248832 :=
-  bandB_periodic_window K1Artifact.commitCode_0_486 248832 5 (by decide) (by decide) (by decide) bandB_periodic_4
+  bandB_periodic_window K1Artifact.commitCode_0_486 248832 4 (by decide) (by decide) (by decide) bandB_periodic_4
 private theorem win487 : ParentRangeMatches K1Artifact.commitCode_0_487 249344 :=
-  bandB_periodic_window K1Artifact.commitCode_0_487 249344 1 (by decide) (by decide) (by decide) bandB_periodic_0
+  bandB_periodic_window K1Artifact.commitCode_0_487 249344 0 (by decide) (by decide) (by decide) bandB_periodic_0
 private theorem win488 : ParentRangeMatches K1Artifact.commitCode_0_488 249856 :=
-  bandB_periodic_window K1Artifact.commitCode_0_488 249856 3 (by decide) (by decide) (by decide) bandB_periodic_2
+  bandB_periodic_window K1Artifact.commitCode_0_488 249856 2 (by decide) (by decide) (by decide) bandB_periodic_2
 private theorem win489 : ParentRangeMatches K1Artifact.commitCode_0_489 250368 :=
-  bandB_periodic_window K1Artifact.commitCode_0_489 250368 5 (by decide) (by decide) (by decide) bandB_periodic_4
+  bandB_periodic_window K1Artifact.commitCode_0_489 250368 4 (by decide) (by decide) (by decide) bandB_periodic_4
 private theorem win490 : ParentRangeMatches K1Artifact.commitCode_0_490 250880 :=
-  bandB_periodic_window K1Artifact.commitCode_0_490 250880 1 (by decide) (by decide) (by decide) bandB_periodic_0
+  bandB_periodic_window K1Artifact.commitCode_0_490 250880 0 (by decide) (by decide) (by decide) bandB_periodic_0
 private theorem win491 : ParentRangeMatches K1Artifact.commitCode_0_491 251392 :=
-  bandB_periodic_window K1Artifact.commitCode_0_491 251392 3 (by decide) (by decide) (by decide) bandB_periodic_2
+  bandB_periodic_window K1Artifact.commitCode_0_491 251392 2 (by decide) (by decide) (by decide) bandB_periodic_2
 private theorem win492 : ParentRangeMatches K1Artifact.commitCode_0_492 251904 :=
-  bandB_periodic_window K1Artifact.commitCode_0_492 251904 5 (by decide) (by decide) (by decide) bandB_periodic_4
+  bandB_periodic_window K1Artifact.commitCode_0_492 251904 4 (by decide) (by decide) (by decide) bandB_periodic_4
 private theorem win493 : ParentRangeMatches K1Artifact.commitCode_0_493 252416 :=
-  bandB_periodic_window K1Artifact.commitCode_0_493 252416 1 (by decide) (by decide) (by decide) bandB_periodic_0
+  bandB_periodic_window K1Artifact.commitCode_0_493 252416 0 (by decide) (by decide) (by decide) bandB_periodic_0
 private theorem win494 : ParentRangeMatches K1Artifact.commitCode_0_494 252928 :=
-  bandB_periodic_window K1Artifact.commitCode_0_494 252928 3 (by decide) (by decide) (by decide) bandB_periodic_2
+  bandB_periodic_window K1Artifact.commitCode_0_494 252928 2 (by decide) (by decide) (by decide) bandB_periodic_2
 private theorem win495 : ParentRangeMatches K1Artifact.commitCode_0_495 253440 :=
-  bandB_periodic_window K1Artifact.commitCode_0_495 253440 5 (by decide) (by decide) (by decide) bandB_periodic_4
+  bandB_periodic_window K1Artifact.commitCode_0_495 253440 4 (by decide) (by decide) (by decide) bandB_periodic_4
 private theorem win496 : ParentRangeMatches K1Artifact.commitCode_0_496 253952 :=
-  bandB_periodic_window K1Artifact.commitCode_0_496 253952 1 (by decide) (by decide) (by decide) bandB_periodic_0
+  bandB_periodic_window K1Artifact.commitCode_0_496 253952 0 (by decide) (by decide) (by decide) bandB_periodic_0
 private theorem win497 : ParentRangeMatches K1Artifact.commitCode_0_497 254464 :=
-  bandB_periodic_window K1Artifact.commitCode_0_497 254464 3 (by decide) (by decide) (by decide) bandB_periodic_2
+  bandB_periodic_window K1Artifact.commitCode_0_497 254464 2 (by decide) (by decide) (by decide) bandB_periodic_2
 private theorem win498 : ParentRangeMatches K1Artifact.commitCode_0_498 254976 :=
-  bandB_periodic_window K1Artifact.commitCode_0_498 254976 5 (by decide) (by decide) (by decide) bandB_periodic_4
+  bandB_periodic_window K1Artifact.commitCode_0_498 254976 4 (by decide) (by decide) (by decide) bandB_periodic_4
 private theorem win499 : ParentRangeMatches K1Artifact.commitCode_0_499 255488 :=
-  bandB_periodic_window K1Artifact.commitCode_0_499 255488 1 (by decide) (by decide) (by decide) bandB_periodic_0
+  bandB_periodic_window K1Artifact.commitCode_0_499 255488 0 (by decide) (by decide) (by decide) bandB_periodic_0
 private theorem win500 : ParentRangeMatches K1Artifact.commitCode_0_500 256000 :=
-  bandB_periodic_window K1Artifact.commitCode_0_500 256000 3 (by decide) (by decide) (by decide) bandB_periodic_2
+  bandB_periodic_window K1Artifact.commitCode_0_500 256000 2 (by decide) (by decide) (by decide) bandB_periodic_2
 private theorem win501 : ParentRangeMatches K1Artifact.commitCode_0_501 256512 :=
-  bandB_periodic_window K1Artifact.commitCode_0_501 256512 5 (by decide) (by decide) (by decide) bandB_periodic_4
+  bandB_periodic_window K1Artifact.commitCode_0_501 256512 4 (by decide) (by decide) (by decide) bandB_periodic_4
 private theorem win502 : ParentRangeMatches K1Artifact.commitCode_0_502 257024 :=
-  bandB_periodic_window K1Artifact.commitCode_0_502 257024 1 (by decide) (by decide) (by decide) bandB_periodic_0
+  bandB_periodic_window K1Artifact.commitCode_0_502 257024 0 (by decide) (by decide) (by decide) bandB_periodic_0
 private theorem win503 : ParentRangeMatches K1Artifact.commitCode_0_503 257536 :=
-  bandB_periodic_window K1Artifact.commitCode_0_503 257536 3 (by decide) (by decide) (by decide) bandB_periodic_2
+  bandB_periodic_window K1Artifact.commitCode_0_503 257536 2 (by decide) (by decide) (by decide) bandB_periodic_2
 private theorem win504 : ParentRangeMatches K1Artifact.commitCode_0_504 258048 :=
-  bandB_periodic_window K1Artifact.commitCode_0_504 258048 5 (by decide) (by decide) (by decide) bandB_periodic_4
+  bandB_periodic_window K1Artifact.commitCode_0_504 258048 4 (by decide) (by decide) (by decide) bandB_periodic_4
 private theorem win505 : ParentRangeMatches K1Artifact.commitCode_0_505 258560 :=
-  bandB_periodic_window K1Artifact.commitCode_0_505 258560 1 (by decide) (by decide) (by decide) bandB_periodic_0
+  bandB_periodic_window K1Artifact.commitCode_0_505 258560 0 (by decide) (by decide) (by decide) bandB_periodic_0
 private theorem win506 : ParentRangeMatches K1Artifact.commitCode_0_506 259072 :=
-  bandB_periodic_window K1Artifact.commitCode_0_506 259072 3 (by decide) (by decide) (by decide) bandB_periodic_2
+  bandB_periodic_window K1Artifact.commitCode_0_506 259072 2 (by decide) (by decide) (by decide) bandB_periodic_2
 private theorem win507 : ParentRangeMatches K1Artifact.commitCode_0_507 259584 :=
-  bandB_periodic_window K1Artifact.commitCode_0_507 259584 5 (by decide) (by decide) (by decide) bandB_periodic_4
+  bandB_periodic_window K1Artifact.commitCode_0_507 259584 4 (by decide) (by decide) (by decide) bandB_periodic_4
 private theorem win508 : ParentRangeMatches K1Artifact.commitCode_0_508 260096 :=
-  bandB_periodic_window K1Artifact.commitCode_0_508 260096 1 (by decide) (by decide) (by decide) bandB_periodic_0
+  bandB_periodic_window K1Artifact.commitCode_0_508 260096 0 (by decide) (by decide) (by decide) bandB_periodic_0
 private theorem win509 : ParentRangeMatches K1Artifact.commitCode_0_509 260608 :=
-  bandB_periodic_window K1Artifact.commitCode_0_509 260608 3 (by decide) (by decide) (by decide) bandB_periodic_2
+  bandB_periodic_window K1Artifact.commitCode_0_509 260608 2 (by decide) (by decide) (by decide) bandB_periodic_2
 private theorem win510 : ParentRangeMatches K1Artifact.commitCode_0_510 261120 :=
-  bandB_periodic_window K1Artifact.commitCode_0_510 261120 5 (by decide) (by decide) (by decide) bandB_periodic_4
+  bandB_periodic_window K1Artifact.commitCode_0_510 261120 4 (by decide) (by decide) (by decide) bandB_periodic_4
 private theorem win511 : ParentRangeMatches K1Artifact.commitCode_0_511 261632 := by
   intro i lo hi; revert i lo hi; decide +kernel
 
@@ -1316,7 +1316,7 @@ private theorem wide_commit_code :
 
 private theorem packed_index_fetch (state : MachineState) (index : Nat)
     (point : state.pc=BitVec.ofNat 64 (4096+4*index))
-    (lower : (181046 : Nat) ≤ index) (upper : index < 262039) :
+    (lower : (181047 : Nat) ≤ index) (upper : index < 262039) :
     fetch packedWideCommitImage state=decodeInstruction (expectedWord index) := by
   have pc : state.pc.toNat=4096+4*index := by
     rw [point,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega)]
@@ -1338,16 +1338,16 @@ private theorem l21_opcode (state : MachineState) (slot : Nat) (bounded : slot<8
     (pc : state.pc=l21PC l21Base slot+BitVec.ofNat 64 (4*part.val)) :
     fetch packedWideCommitImage state=decodeInstruction (l21Word part.val) := by
   have inside := part.isLt
-  have address : state.pc=BitVec.ofNat 64 (4096+4*(181053+3*slot+part.val)) := by
+  have address : state.pc=BitVec.ofNat 64 (4096+4*(181054+3*slot+part.val)) := by
     rw [pc]
-    change BitVec.ofNat 64 728308+BitVec.ofNat 64 (12*slot)+BitVec.ofNat 64 (4*part.val)=_
+    change BitVec.ofNat 64 728312+BitVec.ofNat 64 (12*slot)+BitVec.ofNat 64 (4*part.val)=_
     rw [←BitVec.ofNat_add,←BitVec.ofNat_add]
     congr 1
     omega
-  rw [packed_index_fetch state (181053+3*slot+part.val) address (by omega) (by omega)]
+  rw [packed_index_fetch state (181054+3*slot+part.val) address (by omega) (by omega)]
   rw [expectedWord,if_neg (by omega),if_pos (by omega)]
   simp only [l21Word]
-  have phase : ((181053+3*slot+part.val)-181053)%3=part.val%3 := by omega
+  have phase : ((181054+3*slot+part.val)-181054)%3=part.val%3 := by omega
   rw [phase]
 
 theorem l21_words (slot : Nat) (bounded : slot<8192) :
@@ -1361,16 +1361,16 @@ private theorem bandA_opcode (state : MachineState) (slot : Nat) (bounded : slot
     (pc : state.pc=kindPC recordKind bandABase slot+BitVec.ofNat 64 (4*part.val)) :
     fetch packedWideCommitImage state=decodeInstruction (bandAWord part.val) := by
   have inside := part.isLt
-  have address : state.pc=BitVec.ofNat 64 (4096+4*(205638+4*slot+part.val)) := by
+  have address : state.pc=BitVec.ofNat 64 (4096+4*(205639+4*slot+part.val)) := by
     rw [pc]
-    change BitVec.ofNat 64 826648+BitVec.ofNat 64 (16*slot)+BitVec.ofNat 64 (4*part.val)=_
+    change BitVec.ofNat 64 826652+BitVec.ofNat 64 (16*slot)+BitVec.ofNat 64 (4*part.val)=_
     rw [←BitVec.ofNat_add,←BitVec.ofNat_add]
     congr 1
     omega
-  rw [packed_index_fetch state (205638+4*slot+part.val) address (by omega) (by omega)]
+  rw [packed_index_fetch state (205639+4*slot+part.val) address (by omega) (by omega)]
   rw [expectedWord,if_neg (by omega),if_neg (by omega),if_neg (by omega),if_pos (by omega)]
   simp only [bandAWord]
-  have phase : ((205638+4*slot+part.val)-205638)%4=part.val%4 := by omega
+  have phase : ((205639+4*slot+part.val)-205639)%4=part.val%4 := by omega
   rw [phase]
 
 theorem bandA_words (slot : Nat) (bounded : slot<10240) :
@@ -1385,16 +1385,16 @@ private theorem bandB_opcode (state : MachineState) (slot : Nat) (bounded : slot
     (pc : state.pc=kindPC t238Kind bandBBase slot+BitVec.ofNat 64 (4*part.val)) :
     fetch packedWideCommitImage state=decodeInstruction (bandBWord part.val) := by
   have inside := part.isLt
-  have address : state.pc=BitVec.ofNat 64 (4096+4*(246601+6*slot+part.val)) := by
+  have address : state.pc=BitVec.ofNat 64 (4096+4*(246602+6*slot+part.val)) := by
     rw [pc]
-    change BitVec.ofNat 64 990500+BitVec.ofNat 64 (24*slot)+BitVec.ofNat 64 (4*part.val)=_
+    change BitVec.ofNat 64 990504+BitVec.ofNat 64 (24*slot)+BitVec.ofNat 64 (4*part.val)=_
     rw [←BitVec.ofNat_add,←BitVec.ofNat_add]
     congr 1
     omega
-  rw [packed_index_fetch state (246601+6*slot+part.val) address (by omega) (by omega)]
+  rw [packed_index_fetch state (246602+6*slot+part.val) address (by omega) (by omega)]
   rw [expectedWord,if_neg (by omega),if_neg (by omega),if_neg (by omega),if_neg (by omega),if_neg (by omega),if_pos (by omega)]
   simp only [bandBWord]
-  have phase : ((246601+6*slot+part.val)-246601)%6=part.val%6 := by omega
+  have phase : ((246602+6*slot+part.val)-246602)%6=part.val%6 := by omega
   rw [phase]
 
 theorem bandB_words (slot : Nat) (bounded : slot<2570) :
@@ -1410,28 +1410,28 @@ theorem bandB_words (slot : Nat) (bounded : slot<2570) :
 def l21Control : L21Control packedWideCommitImage l21Base 8192 where
   backOffset := 1998844
   backTarget := by decide
-  branch state pc := packed_index_fetch state 205629 pc (by decide) (by decide)
-  jump state pc := packed_index_fetch state 205630 pc (by decide) (by decide)
+  branch state pc := packed_index_fetch state 205630 pc (by decide) (by decide)
+  jump state pc := packed_index_fetch state 205631 pc (by decide) (by decide)
 
 def bandAControl : BandControl packedWideCommitImage recordKind bandABase 10240 where
   backOffset := 1933308
   backTarget := by decide
-  branch state pc := packed_index_fetch state 246598 pc (by decide) (by decide)
-  jump state pc := packed_index_fetch state 246599 pc (by decide) (by decide)
+  branch state pc := packed_index_fetch state 246599 pc (by decide) (by decide)
+  jump state pc := packed_index_fetch state 246600 pc (by decide) (by decide)
 
 def bandBControl : BandControl packedWideCommitImage t238Kind bandBBase 2570 where
   backOffset := 2035468
   backTarget := by decide
-  branch state pc := packed_index_fetch state 262021 pc (by decide) (by decide)
-  jump state pc := packed_index_fetch state 262022 pc (by decide) (by decide)
+  branch state pc := packed_index_fetch state 262022 pc (by decide) (by decide)
+  jump state pc := packed_index_fetch state 262023 pc (by decide) (by decide)
 
-theorem fetch_l21_setup (s : MachineState) (i : Fin 7) (pc : s.pc=BitVec.ofNat 64 (4096+4*(181046+i.val))) :
+theorem fetch_l21_setup (s : MachineState) (i : Fin 7) (pc : s.pc=BitVec.ofNat 64 (4096+4*(181047+i.val))) :
     fetch packedWideCommitImage s=some (.base ((l21SetupOps[i]?).getD .EBREAK)) := by
   have hi := i.isLt
   rw [packed_index_fetch s _ pc (by omega) (by omega)]
   fin_cases i <;> rfl
 
-theorem fetch_heap_setup (s : MachineState) (i : Fin 7) (pc : s.pc=BitVec.ofNat 64 (4096+4*(205631+i.val))) :
+theorem fetch_heap_setup (s : MachineState) (i : Fin 7) (pc : s.pc=BitVec.ofNat 64 (4096+4*(205632+i.val))) :
     fetch packedWideCommitImage s=some (.base ((heapSetupOps[i]?).getD .EBREAK)) := by
   have hi := i.isLt
   rw [packed_index_fetch s _ pc (by omega) (by omega)]
@@ -1439,26 +1439,26 @@ theorem fetch_heap_setup (s : MachineState) (i : Fin 7) (pc : s.pc=BitVec.ofNat 
 
 theorem fetch_mid (s : MachineState) (pc : s.pc=midPC) :
     fetch packedWideCommitImage s=some (.base (.ADDI .x7 .x9 32)) :=
-  packed_index_fetch s 246600 pc (by decide) (by decide)
+  packed_index_fetch s 246601 pc (by decide) (by decide)
 
 theorem root_parent_words (s : MachineState) :
     (s.pc=rootParentPC → fetch packedWideCommitImage s=some (.base .ECALL)) ∧
     (s.pc=rootParentPC+4 → fetch packedWideCommitImage s=some (.base (.LHU .x31 .x12 28))) ∧
     (s.pc=rootParentPC+8 → fetch packedWideCommitImage s=some (.base (.AND .x31 .x31 .x6))) ∧
     (s.pc=rootParentPC+12 → fetch packedWideCommitImage s=some (.base (.SW .x12 .x31 28))) :=
-  ⟨fun pc => packed_index_fetch s 262023 pc (by decide) (by decide),
-   fun pc => packed_index_fetch s 262024 pc (by decide) (by decide),
+  ⟨fun pc => packed_index_fetch s 262024 pc (by decide) (by decide),
    fun pc => packed_index_fetch s 262025 pc (by decide) (by decide),
-   fun pc => packed_index_fetch s 262026 pc (by decide) (by decide)⟩
+   fun pc => packed_index_fetch s 262026 pc (by decide) (by decide),
+   fun pc => packed_index_fetch s 262027 pc (by decide) (by decide)⟩
 
 private theorem wide_root_fetch (state : MachineState) (i : Nat) (inside : i < 11)
-    (pc : state.pc=BitVec.ofNat 64 (1052204+4*i)) :
+    (pc : state.pc=BitVec.ofNat 64 (1052208+4*i)) :
     fetch packedWideCommitImage state=some (.base ((rootOps[i]?).getD .ECALL)) := by
-  have address : state.pc=BitVec.ofNat 64 (4096+4*(262027+i)) := by
+  have address : state.pc=BitVec.ofNat 64 (4096+4*(262028+i)) := by
     rw [pc]
     congr 1
     omega
-  rw [packed_index_fetch state (262027+i) address (by omega) (by omega)]
+  rw [packed_index_fetch state (262028+i) address (by omega) (by omega)]
   interval_cases i <;> rfl
 
 attribute [local irreducible] execute
@@ -1472,7 +1472,7 @@ theorem l21Start_run (s : MachineState) (pc : s.pc=BitVec.ofNat 64 (4096+4*tailS
   apply CommitGolfCandidate.execute_unit_steps (states := l21StartPrefix s)
   intro i hi
   refine ⟨.base ((l21SetupOps[i]?).getD .EBREAK),?_,?_,?_⟩
-  · have here : (l21StartPrefix s i).pc=BitVec.ofNat 64 (4096+4*(181046+i)) := by
+  · have here : (l21StartPrefix s i).pc=BitVec.ofNat 64 (4096+4*(181047+i)) := by
       interval_cases i <;> simp only [l21StartPrefix,l21SetupOps,List.take,List.foldl,execInstrBr,
         MachineState.setPC,pc,tailStart] <;> rfl
     have cell := fetch_l21_setup (l21StartPrefix s i) ⟨i,hi⟩ here
@@ -1486,7 +1486,7 @@ theorem heapStart_run (s : MachineState) (pc : s.pc=heapSetupPC) (fuel : Nat) :
   apply CommitGolfCandidate.execute_unit_steps (states := heapStartPrefix s)
   intro i hi
   refine ⟨.base ((heapSetupOps[i]?).getD .EBREAK),?_,?_,?_⟩
-  · have here : (heapStartPrefix s i).pc=BitVec.ofNat 64 (4096+4*(205631+i)) := by
+  · have here : (heapStartPrefix s i).pc=BitVec.ofNat 64 (4096+4*(205632+i)) := by
       interval_cases i <;> simp only [heapStartPrefix,heapSetupOps,List.take,List.foldl,execInstrBr,
         MachineState.setPC,pc,heapSetupPC] <;> rfl
     have cell := fetch_heap_setup (heapStartPrefix s i) ⟨i,hi⟩ here
@@ -1513,7 +1513,7 @@ theorem execute_packed_root (state : MachineState) (pc : state.pc=rootPC)
     (heap : state.getReg .x9=4294971424) (out : state.getReg .x8=4294971392) (fuel : Nat) :
     execute packedWideCommitImage (11+fuel) state true = pure ⟨.success,rootPrefix state 10,11,0⟩ := by
   have prefixPC (i : Nat) (inside : i<11) :
-      (rootPrefix state i).pc=BitVec.ofNat 64 (1052204+4*i) := by
+      (rootPrefix state i).pc=BitVec.ofNat 64 (1052208+4*i) := by
     interval_cases i <;>
       simp only [rootPrefix,rootOps,List.take,List.foldl,execInstrBr,MachineState.setPC,pc,rootPC] <;> rfl
   have run (left : Nat) :

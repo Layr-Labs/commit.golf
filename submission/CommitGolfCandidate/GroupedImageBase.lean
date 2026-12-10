@@ -79,7 +79,7 @@ def rankPrefix (r : Nat) : Nat :=
   else if r=9 then 98 else if r=10 then 108 else 117
 
 /-- First code word of slot `n ≤ 4096` of the tile body (slot 4096 is the latch): both quartet calls add two words. -/
-def firstWord (n : Nat) := 37+117*(n/11)+rankPrefix (n%11)+2*((n+4)/8)+2*(n/8)-chainedBefore n
+def firstWord (n : Nat) := 38+117*(n/11)+rankPrefix (n%11)+2*((n+4)/8)+2*(n/8)-chainedBefore n
 
 /-- Increment of x10 at the end of slot `n` (no quartet call): to the next entry. -/
 def trail (n : Nat) : BitVec 12 := if rank n=0 then 368 else if rank (n+1)=0 then 256 else 200
