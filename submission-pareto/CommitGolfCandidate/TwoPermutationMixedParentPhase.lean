@@ -1,0 +1,431 @@
+import CommitGolfCandidate.TwoPermutationPackedParentImage
+
+/-! The parent phase of the delivered commit image: the prelude, 4608 groups of 3584
+240-bit level-one parents (nodes 2^24-1 down to 2^23), a jump into the 238-bit loop
+at slot 24647 for the 4032 leftover parents, then 9 full groups of 28679 parents. -/
+namespace TwoPermutationPrototype.RV64
+open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp
+
+set_option maxRecDepth 65536
+set_option maxHeartbeats 6000000
+
+private theorem wide_parent_opcode (state : MachineState) (slot : Nat)
+    (bounded : slot<28679) (part : Fin 6)
+    (pc : state.pc=packedParentPC 248252 slot+BitVec.ofNat 64 (4*part.val)) :
+    fetch packedWideCommitImage state=decodeInstruction (mixedParentWord part.val) := by
+  have inside := part.isLt
+  have address : state.pc=BitVec.ofNat 64 (4096+4*(61039+6*slot+part.val)) := by
+    rw [pc,packedParentPC]
+    change BitVec.ofNat 64 248252+BitVec.ofNat 64 (24*slot)+BitVec.ofNat 64 (4*part.val)=_
+    rw [←BitVec.ofNat_add,←BitVec.ofNat_add]
+    congr 1
+    omega
+  rw [packed_index_fetch state (61039+6*slot+part.val) address (by omega) (by omega)]
+  rw [mixedExpectedWord,if_neg (by omega),if_neg (by omega),if_neg (by omega),if_neg (by omega),
+    if_pos (by omega)]
+  simp only [mixedParentWord]
+  have phase : ((61039+6*slot+part.val)-45133)%6=part.val%6 := by omega
+  rw [phase]
+
+theorem packed_parent_words (slot : Nat) (bounded : slot<28679) :
+    PackedParentWordsAt packedWideCommitImage (packedParentPC 248252 slot) := by
+  refine ⟨fun state pc => ?_,fun state pc => ?_,fun state pc => ?_,fun state pc => ?_,
+    fun state pc => ?_,fun state pc => ?_⟩
+  · have fetched := wide_parent_opcode state slot bounded 0 (by simpa using pc)
+    exact fetched
+  · exact wide_parent_opcode state slot bounded 1 pc
+  · exact wide_parent_opcode state slot bounded 2 pc
+  · exact wide_parent_opcode state slot bounded 3 pc
+  · exact wide_parent_opcode state slot bounded 4 pc
+  · exact wide_parent_opcode state slot bounded 5 pc
+
+def fixedWideParentControl : PackedParentControl packedWideCommitImage 248252 28679 where
+  backOffset := 1408852
+  backTarget := by decide
+  branch state pc := packed_index_fetch state 233113 pc (by decide) (by decide)
+  jump state pc := packed_index_fetch state 233114 pc (by decide) (by decide)
+
+private theorem half_opcode (state : MachineState) (slot : Nat)
+    (bounded : slot<3584) (part : Fin 4)
+    (pc : state.pc=halfParentPC 184648 slot+BitVec.ofNat 64 (4*part.val)) :
+    fetch packedWideCommitImage state=decodeInstruction (mixedHalfWord part.val) := by
+  have inside := part.isLt
+  have address : state.pc=BitVec.ofNat 64 (4096+4*(45138+4*slot+part.val)) := by
+    rw [pc,halfParentPC]
+    change BitVec.ofNat 64 184648+BitVec.ofNat 64 (16*slot)+BitVec.ofNat 64 (4*part.val)=_
+    rw [←BitVec.ofNat_add,←BitVec.ofNat_add]
+    congr 1
+    omega
+  rw [packed_index_fetch state (45138+4*slot+part.val) address (by omega) (by omega)]
+  rw [mixedExpectedWord,if_neg (by omega),if_pos (by omega)]
+  simp only [mixedHalfWord]
+  have phase : ((45138+4*slot+part.val)-45138)%4=part.val%4 := by omega
+  rw [phase]
+
+theorem half_parent_words (slot : Nat) (bounded : slot<3584) :
+    HalfParentWordsAt packedWideCommitImage (halfParentPC 184648 slot) := by
+  refine ⟨fun state pc => ?_,fun state pc => ?_,fun state pc => ?_,fun state pc => ?_⟩
+  · have fetched := half_opcode state slot bounded 0 (by simpa using pc)
+    exact fetched
+  · exact half_opcode state slot bounded 1 pc
+  · exact half_opcode state slot bounded 2 pc
+  · exact half_opcode state slot bounded 3 pc
+
+def fixedHalfControl : HalfParentControl packedWideCommitImage 184648 3584 where
+  backOffset := 2039804
+  backTarget := by decide
+  branch state pc := packed_index_fetch state 59474 pc (by decide) (by decide)
+  jump state pc := packed_index_fetch state 59475 pc (by decide) (by decide)
+
+/-- The prelude: x30 := all ones >>> 18 (the 238-bit mask), x28 := the address of node 2^23-1. -/
+def parentPrelude (state : MachineState) : MachineState :=
+  execInstrBr (execInstrBr (execInstrBr (execInstrBr (execInstrBr state (.ADDI .x30 .x0 4095))
+    (.SRLI .x30 .x30 18)) (.LUI .x28 0x800)) (.ADD .x28 .x28 .x9)) (.ADDI .x28 .x28 4064)
+
+theorem parent_prelude_register (state : MachineState) (r : Reg) (kept : r ≠ .x30) (kept' : r ≠ .x28) :
+    (parentPrelude state).getReg r=state.getReg r := by
+  cases r <;> first | exact absurd rfl kept | exact absurd rfl kept' | rfl
+
+theorem parent_prelude_mask (state : MachineState) :
+    (parentPrelude state).getReg .x30=CommitGolfCandidate.ShortTree.digestMaskWord := by
+  change (BitVec.ofNat 64 0 + signExtend12 4095) >>> (18 : BitVec 6).toNat = _
+  decide
+
+theorem parent_prelude_stop (state : MachineState) (heap : state.getReg .x9=wordAddress (treeWord 0)) :
+    (parentPrelude state).getReg .x28=wordAddress (treeWord 262143) := by
+  change ((((0x800 : BitVec 20).zeroExtend 32 <<< 12).signExtend 64)+
+    state.getReg .x9)+signExtend12 4064 = _
+  rw [heap]
+  decide
+
+theorem parent_prelude_pc (state : MachineState) (pc : state.pc=184628) :
+    (parentPrelude state).pc=BitVec.ofNat 64 184648 := by
+  change state.pc+4+4+4+4+4=_
+  rw [pc]
+  decide
+
+theorem parent_prelude_memory (state : MachineState) : (parentPrelude state).mem=state.mem := rfl
+
+theorem parent_prelude_regs (state : MachineState) (n : Nat) (regs : ParentRegs state n) :
+    ParentRegs (parentPrelude state) n :=
+  ⟨(parent_prelude_register _ _ (by decide) (by decide)).trans regs.source,
+   (parent_prelude_register _ _ (by decide) (by decide)).trans regs.target,
+   (parent_prelude_register _ _ (by decide) (by decide)).trans regs.selector,
+   (parent_prelude_register _ _ (by decide) (by decide)).trans regs.size,
+   (parent_prelude_register _ _ (by decide) (by decide)).trans regs.primitive,
+   (parent_prelude_register _ _ (by decide) (by decide)).trans regs.heap⟩
+
+private theorem execute_parent_prelude (state : MachineState) (pc : state.pc=184628) (fuel : Nat) :
+    execute packedWideCommitImage (5+fuel) state true =
+      (do let result ← execute packedWideCommitImage fuel (parentPrelude state) true
+          return result.charge 5 0) := by
+  let a := execInstrBr state (.ADDI .x30 .x0 4095)
+  let b := execInstrBr a (.SRLI .x30 .x30 18)
+  let c := execInstrBr b (.LUI .x28 0x800)
+  let d := execInstrBr c (.ADD .x28 .x28 .x9)
+  have pa : a.pc=BitVec.ofNat 64 (4096+4*45134) := by
+    change state.pc+4=_; rw [pc]; rfl
+  have pb : b.pc=BitVec.ofNat 64 (4096+4*45135) := by
+    change a.pc+4=_; rw [pa]; rfl
+  have pc' : c.pc=BitVec.ofNat 64 (4096+4*45136) := by
+    change b.pc+4=_; rw [pb]; rfl
+  have pd : d.pc=BitVec.ofNat 64 (4096+4*45137) := by
+    change c.pc+4=_; rw [pc']; rfl
+  have f0 := packed_index_fetch state 45133 (by rw [pc]; rfl) (by decide) (by decide)
+  have f1 := packed_index_fetch a 45134 pa (by decide) (by decide)
+  have f2 := packed_index_fetch b 45135 pb (by decide) (by decide)
+  have f3 := packed_index_fetch c 45136 pc' (by decide) (by decide)
+  have f4 := packed_index_fetch d 45137 pd (by decide) (by decide)
+  have d0 : decodeInstruction (mixedExpectedWord 45133) = some (.base (.ADDI .x30 .x0 4095)) := by rfl
+  have d1 : decodeInstruction (mixedExpectedWord 45134) = some (.base (.SRLI .x30 .x30 18)) := by rfl
+  have d2 : decodeInstruction (mixedExpectedWord 45135) = some (.base (.LUI .x28 0x800)) := by rfl
+  have d3 : decodeInstruction (mixedExpectedWord 45136) = some (.base (.ADD .x28 .x28 .x9)) := by rfl
+  have d4 : decodeInstruction (mixedExpectedWord 45137) = some (.base (.ADDI .x28 .x28 4064)) := by rfl
+  rw [d0] at f0
+  rw [d1] at f1
+  rw [d2] at f2
+  rw [d3] at f3
+  rw [d4] at f4
+  rw [show 5+fuel=((((fuel+1)+1)+1)+1)+1 by omega,
+    CommitGolfCandidate.execute_ordinary_step _ _ _ _ _ _ f0 (show ordinaryStep state _=some a from rfl),
+    CommitGolfCandidate.execute_ordinary_step _ _ _ _ _ _ f1 (show ordinaryStep a _=some b from rfl),
+    CommitGolfCandidate.execute_ordinary_step _ _ _ _ _ _ f2 (show ordinaryStep b _=some c from rfl),
+    CommitGolfCandidate.execute_ordinary_step _ _ _ _ _ _ f3 (show ordinaryStep c _=some d from rfl),
+    CommitGolfCandidate.execute_ordinary_step _ _ _ _ _ _ f4
+      (show ordinaryStep d _=some (parentPrelude state) from rfl)]
+  simp [instructionCycles,Execution.charge,←Nat.add_assoc]
+
+/-- The whole parent phase as an oracle computation. -/
+def mixedParents (state : MachineState) : OracleComp World MachineState := do
+  let low ← halfParentGroups 184648 3584 262143 4608 (parentPrelude state)
+  let mid ← packedParentsTrace (28679*9) 4032 (low.setPC 839780)
+  packedParentGroups 248252 28679 9 (mid.setPC (packedParentNextPC 248252 28679 (28679*9)))
+
+private theorem jump_step (low : MachineState) (pc : low.pc=halfParentPC 184648 3584+8) (fuel : Nat) :
+    execute packedWideCommitImage (fuel+1) low true =
+      (do let result ← execute packedWideCommitImage fuel (low.setPC 839780) true
+          return result.charge 1 0) := by
+  have address : low.pc=BitVec.ofNat 64 (4096+4*59476) := by rw [pc]; decide
+  have fetched := packed_index_fetch low 59476 address (by decide) (by decide)
+  have decoded : decodeInstruction (mixedExpectedWord 59476) = some (.base (.JAL .x0 597780)) := by rfl
+  rw [decoded] at fetched
+  have target : low.pc+signExtend21 597780=839780 := by rw [address]; decide
+  have stepped : ordinaryStep low (.base (.JAL .x0 597780)) = some (low.setPC 839780) := by
+    simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,MachineState.setReg,MachineState.setPC]
+    exact target
+  rw [CommitGolfCandidate.execute_ordinary_step _ _ _ _ _ _ fetched stepped]
+  simp [instructionCycles]
+
+attribute [local irreducible] execute
+
+theorem mixed_parent_phase (state : MachineState) (fuel : Nat)
+    (regs : ParentRegs state (2^24-1)) (pc : state.pc=184628) :
+    execute packedWideCommitImage (67642386+fuel) state true =
+      (do let out ← mixedParents state
+          let result ← execute packedWideCommitImage fuel out true
+          return result.charge 185082891 16777215) := by
+  rw [show 67642386+fuel=5+(66069503+((24192+(2+(1548683+fuel)))+1)) by omega,
+    execute_parent_prelude state pc]
+  have half := half_group_execution packedWideCommitImage 184648 3584 262143 half_parent_words
+      fixedHalfControl (by decide) 4608 ((24192+(2+(1548683+fuel)))+1) (parentPrelude state) (by decide)
+      (parent_prelude_regs state _ regs) (parent_prelude_stop state regs.heap)
+      (fun _ => parent_prelude_pc state pc)
+  rw [half_count_eq _ _ _ (by decide),half_count_eq _ _ _ (by decide)] at half
+  simp only [show 4*3584*4608+(2*4608-1)=66069503 by norm_num,
+    show 11*3584*4608+(2*4608-1)=181675007 by norm_num,
+    show 3584*4608=16515072 by norm_num] at half
+  rw [half]
+  simp only [mixedParents,bind_assoc]
+  apply bind_congr_of_forall_mem_support
+  intro low reached
+  obtain ⟨lowRegs,lowPC,_,_⟩ := half_groups_post 184648 3584 262143 4608 (parentPrelude state) (by decide)
+    (fun _ => parent_prelude_pc state pc) (parent_prelude_regs state _ regs)
+    (parent_prelude_stop state regs.heap) reached
+  rw [jump_step low (lowPC (by decide))]
+  have entryRegs : ParentRegs (low.setPC 839780) (28679*9+4032) :=
+    ⟨lowRegs.source,lowRegs.target,lowRegs.selector,lowRegs.size,lowRegs.primitive,lowRegs.heap⟩
+  have entryPC : (low.setPC 839780).pc=packedParentPC 248252 24647 := by
+    change (839780 : Word)=packedParentPC 248252 24647
+    decide
+  rw [packed_parent_segment packedWideCommitImage 248252 28679 packed_parent_words (28679*9) 4032 24647
+    (2+(1548683+fuel)) (low.setPC 839780) (by decide) (by decide) entryRegs entryPC]
+  simp only [bind_assoc]
+  apply bind_congr_of_forall_mem_support
+  intro mid midReached
+  obtain ⟨midRegs,midPC⟩ := packed_parent_segment_post 248252 (28679*9) 4032 24647 _ entryRegs entryPC midReached
+  have latch := packed_parent_latch packedWideCommitImage 248252 28679 fixedWideParentControl (28679*9)
+    (1548683+fuel) mid (by decide) midRegs midPC
+  rw [show longParentLatchCost (28679*9)=2 by decide] at latch
+  rw [latch]
+  let next := mid.setPC (packedParentNextPC 248252 28679 (28679*9))
+  have nextRegs : ParentRegs next (28679*9) :=
+    ⟨midRegs.source,midRegs.target,midRegs.selector,midRegs.size,midRegs.primitive,midRegs.heap⟩
+  have nextPC : 0<9 → next.pc=248252 := fun _ => by
+    simp only [next,MachineState.setPC,packedParentNextPC,show 28679*9≠0 by decide,ite_false]
+  have groups := packed_group_execution packedWideCommitImage 248252 28679 packed_parent_words
+      fixedWideParentControl (by decide) 9 fuel next (by decide) nextRegs nextPC
+  rw [packed_count_eq _ _ _ (by decide),packed_count_eq _ _ _ (by decide)] at groups
+  simp only [show 6*28679*9+(2*9-1)=1548683 by norm_num,
+    show 13*28679*9+(2*9-1)=3355460 by norm_num] at groups
+  rw [show mid.setPC (packedParentNextPC 248252 28679 (28679*9))=next from rfl,groups]
+  simp only [bind_assoc,pure_bind,Execution.charge,←Nat.add_assoc,Nat.reduceAdd,Nat.reduceMul,Nat.zero_add]
+
+private theorem packed_sequence_keeps_output (remaining count : Nat) (state : MachineState) {out : MachineState}
+    (reached : out ∈ support (packedParentsTrace remaining count state)) :
+    out.getReg .x8=state.getReg .x8 := by
+  induction count generalizing state with
+  | zero =>
+    simp only [packedParentsTrace,support_pure,Set.mem_singleton_iff] at reached
+    rw [reached]
+  | succ count ih =>
+    simp only [packedParentsTrace,mem_support_bind_iff] at reached
+    obtain ⟨answer,_,tail⟩ := reached
+    exact (ih _ tail).trans (packed_parent_keeps_register state _ answer .x8 (by decide) (by decide) (by decide))
+
+private theorem wide_parent_full_register (base : Word) (span groups : Nat)
+    (state : MachineState) {out : MachineState}
+    (reached : out ∈ support (packedParentGroups base span groups state)) :
+    out.getReg .x8=state.getReg .x8 := by
+  induction groups generalizing state with
+  | zero =>
+    simp only [packedParentGroups,support_pure,Set.mem_singleton_iff] at reached
+    rw [reached]
+  | succ groups ih =>
+    simp only [packedParentGroups,mem_support_bind_iff] at reached
+    obtain ⟨body,path,tail⟩ := reached
+    have later := ih _ tail
+    rw [MachineState.getReg_setPC] at later
+    exact later.trans (packed_sequence_keeps_output _ _ _ (out := body) path)
+
+theorem mixed_parent_phase_post (state : MachineState)
+    (regs : ParentRegs state (2^24-1)) (pc : state.pc=184628) {out : MachineState}
+    (reached : out ∈ support (mixedParents state)) :
+    ParentRegs out 0 ∧ out.pc=936556 ∧ out.getReg .x8=state.getReg .x8 := by
+  simp only [mixedParents,mem_support_bind_iff] at reached
+  obtain ⟨low,lowReached,mid,midReached,tail⟩ := reached
+  obtain ⟨lowRegs,_,low8,_⟩ := half_groups_post 184648 3584 262143 4608 (parentPrelude state) (by decide)
+    (fun _ => parent_prelude_pc state pc) (parent_prelude_regs state _ regs)
+    (parent_prelude_stop state regs.heap) lowReached
+  have entryRegs : ParentRegs (low.setPC 839780) (28679*9+4032) :=
+    ⟨lowRegs.source,lowRegs.target,lowRegs.selector,lowRegs.size,lowRegs.primitive,lowRegs.heap⟩
+  have entryPC : (low.setPC 839780).pc=packedParentPC 248252 24647 := by
+    change (839780 : Word)=packedParentPC 248252 24647
+    decide
+  obtain ⟨midRegs,_⟩ := packed_parent_segment_post 248252 (28679*9) 4032 24647 _ entryRegs entryPC midReached
+  have mid8 := packed_sequence_keeps_output _ _ _ midReached
+  let next := mid.setPC (packedParentNextPC 248252 28679 (28679*9))
+  have nextRegs : ParentRegs next (28679*9) :=
+    ⟨midRegs.source,midRegs.target,midRegs.selector,midRegs.size,midRegs.primitive,midRegs.heap⟩
+  have nextPC : 0<9 → next.pc=248252 := fun _ => by
+    simp only [next,MachineState.setPC,packedParentNextPC,show 28679*9≠0 by decide,ite_false]
+  have step := packed_groups_post 248252 28679 9 next (by decide) nextPC nextRegs tail
+  have out8 := wide_parent_full_register _ _ _ _ tail
+  refine ⟨step.1,step.2 (by decide),?_⟩
+  rw [out8]
+  change mid.getReg .x8=_
+  rw [mid8]
+  change low.getReg .x8=_
+  rw [low8]
+  exact parent_prelude_register _ _ (by decide) (by decide)
+
+open CommitGolfCandidate (checkEvaluation check_evaluation_bind check_evaluation_support)
+
+theorem parent_prelude_content (s : MachineState) (heap : Nat → BitVec 256) (salts : Index → BitVec 128)
+    (count : Nat) (prev : ParentContent s heap salts count) : ParentContent (parentPrelude s) heap salts count := by
+  constructor
+  · intro n lo hi
+    rw [nodeDigest,CommitGolfCandidate.read_buffer_memory_congr _ s (parent_prelude_memory s)]
+    exact prev.nodes n lo hi
+  · intro i
+    rw [nonceBuffer,CommitGolfCandidate.read_buffer_memory_congr _ s (parent_prelude_memory s)]
+    exact prev.nonces i
+
+private theorem check_bind_fst (oracle : Oracle) {α β : Type} (p : OracleComp World α) (f : α → OracleComp World β) :
+    (checkEvaluation oracle (p >>= f)).1=(checkEvaluation oracle (f (checkEvaluation oracle p).1)).1 := by
+  rw [check_evaluation_bind]
+
+theorem parent_regs_setpc (s : MachineState) (pc : Word) (n : Nat) (r : ParentRegs s n) : ParentRegs (s.setPC pc) n :=
+  ⟨r.source,r.target,r.selector,r.size,r.primitive,r.heap⟩
+
+theorem mask_setpc (s : MachineState) (pc : Word) (m : s.getReg .x30=CommitGolfCandidate.ShortTree.digestMaskWord) :
+    (s.setPC pc).getReg .x30=CommitGolfCandidate.ShortTree.digestMaskWord := m
+
+attribute [local irreducible] checkEvaluation halfParentGroups packedParentsTrace packedParentGroups
+
+theorem mixed_low_facts (oracle : Oracle) (state : MachineState) (heap : Nat → BitVec 256)
+    (salts : Index → BitVec 128)
+    (low : ∀ node, 262143<node → node ≤ 262143+3584*4608 →
+      heap node=CommitGolfCandidate.ShortTree.pad240 (oracle.compression (heap (2*node+1) ++ heap (2*node))))
+    (prior : ParentContent state heap salts (262143+3584*4608)) (regs : ParentRegs state (262143+3584*4608))
+    (pc : state.pc=184628) :
+    ParentContent (checkEvaluation oracle (halfParentGroups 184648 3584 262143 4608 (parentPrelude state))).1 heap salts 262143 ∧
+    ParentRegs (checkEvaluation oracle (halfParentGroups 184648 3584 262143 4608 (parentPrelude state))).1 262143 ∧
+    (checkEvaluation oracle (halfParentGroups 184648 3584 262143 4608 (parentPrelude state))).1.getReg .x30 =
+      CommitGolfCandidate.ShortTree.digestMaskWord := by
+  have lowContent :=
+    half_parent_content oracle 184648 3584 262143 4608 (parentPrelude state) heap salts (by decide)
+      low (parent_prelude_content _ _ _ _ prior) (parent_prelude_regs state _ regs)
+  obtain ⟨lowRegs,_,_,low30⟩ := half_groups_post 184648 3584 262143 4608 (parentPrelude state) (by decide)
+    (fun _ => parent_prelude_pc state pc) (parent_prelude_regs state _ regs)
+    (parent_prelude_stop state regs.heap) (check_evaluation_support oracle _)
+  exact ⟨lowContent,lowRegs,low30.trans (parent_prelude_mask state)⟩
+
+theorem mixed_high_facts (oracle : Oracle) (lowOut : MachineState) (heap : Nat → BitVec 256)
+    (salts : Index → BitVec 128)
+    (high : ∀ node, 0<node → node ≤ 28679*9+4032 →
+      heap node=projectReply (oracle.compression (heap (2*node+1) ++ heap (2*node))))
+    (lowContent : ParentContent lowOut heap salts (28679*9+4032))
+    (lowRegs : ParentRegs lowOut (28679*9+4032))
+    (low30 : lowOut.getReg .x30=CommitGolfCandidate.ShortTree.digestMaskWord) :
+    ParentContent (checkEvaluation oracle (packedParentGroups 248252 28679 9
+      ((checkEvaluation oracle (packedParentsTrace (28679*9) 4032 (lowOut.setPC 839780))).1.setPC
+        (packedParentNextPC 248252 28679 (28679*9))))).1 heap salts 0 := by
+  have mask : (lowOut.setPC 839780).getReg .x30=CommitGolfCandidate.ShortTree.digestMaskWord := by
+    rw [MachineState.getReg_setPC]
+    exact low30
+  have entryRegs : ParentRegs (lowOut.setPC 839780) (28679*9+4032) :=
+    ⟨lowRegs.source,lowRegs.target,lowRegs.selector,lowRegs.size,lowRegs.primitive,lowRegs.heap⟩
+  have entryContent : ParentContent (lowOut.setPC 839780) heap salts (28679*9+4032) :=
+    content_setpc _ _ heap salts _ lowContent
+  have body := packed_sequence_semantics oracle (lowOut.setPC 839780) heap salts (28679*9) 4032 (by decide)
+    (fun node lo hi => high node (by omega) hi) entryContent entryRegs mask
+  exact packed_parent_content oracle 248252 28679 9 _ heap salts (by decide)
+    (fun node lo hi => high node lo (by omega)) (content_setpc _ _ heap salts _ body.1)
+    (parent_regs_setpc _ _ _ body.2.1) (mask_setpc _ _ body.2.2)
+
+theorem mixed_parent_content (oracle : Oracle) (state : MachineState) (heap : Nat → BitVec 256)
+    (salts : Index → BitVec 128)
+    (low : ∀ node, 262143<node → node ≤ 262143+3584*4608 →
+      heap node=CommitGolfCandidate.ShortTree.pad240 (oracle.compression (heap (2*node+1) ++ heap (2*node))))
+    (high : ∀ node, 0<node → node ≤ 28679*9+4032 →
+      heap node=projectReply (oracle.compression (heap (2*node+1) ++ heap (2*node))))
+    (prior : ParentContent state heap salts (262143+3584*4608)) (regs : ParentRegs state (262143+3584*4608))
+    (pc : state.pc=184628) :
+    ParentContent (checkEvaluation oracle (mixedParents state)).1 heap salts 0 := by
+  obtain ⟨c,r,m⟩ := mixed_low_facts oracle state heap salts low prior regs pc
+  unfold mixedParents
+  simp only [check_bind_fst]
+  exact mixed_high_facts oracle _ heap salts high c r m
+
+theorem counted_mixed_parents (oracle : Oracle) (state : MachineState) :
+    RunPublic oracle (mixedParents state) 16777215 := by
+  unfold mixedParents
+  rw [show 16777215=3584*4608+(4032+28679*9) by norm_num]
+  exact run_bind_public oracle _ _ _ _ (counted_half_groups ..)
+    (fun low => run_bind_public oracle _ _ _ _ (counted_packed_parents ..) (fun mid => counted_packed_groups ..))
+
+private theorem wide_root_fetch (state : MachineState) (i : Nat) (inside : i < 11)
+    (pc : state.pc=BitVec.ofNat 64 (936556+4*i)) :
+    fetch packedWideCommitImage state=some (.base ((rootOps[i]?).getD .ECALL)) := by
+  have address : state.pc=BitVec.ofNat 64 (4096+4*(233115+i)) := by
+    rw [pc]
+    congr 1
+    omega
+  rw [packed_index_fetch state (233115+i) address (by omega) (by omega)]
+  interval_cases i <;> rfl
+
+private theorem wide_root_access (state : MachineState) (heap : state.getReg .x9=4294971424)
+    (out : state.getReg .x8=4294971392) (i : Nat) (inside : i<10) :
+    memoryArgumentsValid (rootPrefix state i) ((rootOps[i]?).getD .EBREAK)=true := by
+  interval_cases i
+  · change accessValid (state.getReg .x9+32) 8=true; rw [heap]; decide
+  · change accessValid (state.getReg .x8+0) 8=true; rw [out]; decide
+  · change accessValid (state.getReg .x9+40) 8=true; rw [heap]; decide
+  · change accessValid (state.getReg .x8+8) 8=true; rw [out]; decide
+  · change accessValid (state.getReg .x9+48) 8=true; rw [heap]; decide
+  · change accessValid (state.getReg .x8+16) 8=true; rw [out]; decide
+  · change accessValid (state.getReg .x9+56) 8=true; rw [heap]; decide
+  · change accessValid (state.getReg .x8+24) 8=true; rw [out]; decide
+  · rfl
+  · rfl
+
+theorem execute_packed_root (state : MachineState) (pc : state.pc=936556)
+    (heap : state.getReg .x9=4294971424) (out : state.getReg .x8=4294971392) (fuel : Nat) :
+    execute packedWideCommitImage (11+fuel) state true = pure ⟨.success,rootPrefix state 10,11,0⟩ := by
+  have prefixPC (i : Nat) (inside : i<11) :
+      (rootPrefix state i).pc=BitVec.ofNat 64 (936556+4*i) := by
+    interval_cases i <;>
+      simp only [rootPrefix,rootOps,List.take,List.foldl,execInstrBr,MachineState.setPC,pc] <;> rfl
+  have run (left : Nat) :
+      execute packedWideCommitImage (10+left) state true =
+        (do let result ← execute packedWideCommitImage left (rootPrefix state 10) true
+            return result.charge 10 0) := by
+    apply CommitGolfCandidate.execute_unit_steps (states := rootPrefix state)
+    intro i inside
+    refine ⟨.base ((rootOps[i]?).getD .EBREAK),?_,?_,?_⟩
+    · have fetched := wide_root_fetch (rootPrefix state i) i (by omega) (prefixPC i (by omega))
+      interval_cases i <;> exact fetched
+    · have access := wide_root_access state heap out i inside
+      interval_cases i <;>
+        simp only [rootOps,List.getElem?_cons_zero,List.getElem?_cons_succ,Option.getD_some] at access ⊢ <;>
+        simp only [ordinaryStep,access,↓reduceIte] <;> rfl
+    · interval_cases i <;> rfl
+  have fetched : fetch packedWideCommitImage (rootPrefix state 10)=some (.base .ECALL) :=
+    wide_root_fetch (rootPrefix state 10) 10 (by decide) (prefixPC 10 (by decide))
+  have halt : (rootPrefix state 10).getReg .x5=1 := rfl
+  have success : (rootPrefix state 10).getReg .x10=0 := rfl
+  rw [show 11+fuel=10+(fuel+1) by omega,run,execute,fetched]
+  simp only [halt,success]
+  rfl
+
+end TwoPermutationPrototype.RV64
