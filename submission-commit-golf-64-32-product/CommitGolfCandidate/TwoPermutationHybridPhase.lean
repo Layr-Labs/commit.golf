@@ -44,28 +44,30 @@ theorem hybrid_threshold (s : MachineState) (out : s.getReg .x8=4294971392) :
 
 theorem hybrid_skip_run (s : MachineState) (pc : s.pc=610804) (fuel : Nat) :
     execute packedWideCommitImage (1+fuel) s true =
-      (do let out ← execute packedWideCommitImage fuel (s.setPC 4180) true
+      (do let out ← execute packedWideCommitImage fuel (s.setPC 4184) true
           return out.charge 1 0) := by
-  have jump : ordinaryStep s (.base (.JAL .x0 1490528)) = some (s.setPC 4180) := by
+  have jump : ordinaryStep s (.base (.JAL .x0 1490532)) = some (s.setPC 4184) := by
     simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,MachineState.setReg,MachineState.setPC,pc]
     rfl
   rw [Nat.add_comm 1 fuel,CommitGolfCandidate.execute_ordinary_step _ _ _ _ _ _ (hybrid_skip s pc) jump]
   rfl
 
-theorem hybrid_upper_run (s : MachineState) (fuel : Nat) (regs : ParentRegs s hybridCut) (pc : s.pc=4180) :
-    execute packedWideCommitImage (34605055+fuel) s true =
-      (do let out ← hybridUpper s
+theorem hybrid_upper_run (s : MachineState) (fuel : Nat) (regs : ParentRegs s hybridCut) (pc : s.pc=4184) (output : s.getReg .x8=4294971392) :
+    execute packedWideCommitImage (34605052+fuel) s true =
+      (do let out ← hybridUpper (s.setPC 4180)
           let res ← execute packedWideCommitImage fuel out true
-          return res.charge 93325304 hybridCut) := by
-  have ready:=R1bParents.setupReady s pc regs
+          return res.charge 93325301 hybridCut) := by
+  have shifted : ParentRegs (s.setPC 4180) hybridCut :=
+    ⟨regs.source,regs.target,regs.selector,regs.size,regs.primitive,regs.heap⟩
+  have ready:=R1bParents.setupReady (s.setPC 4180) rfl shifted
   have trace:=R1bParents.trace_run R1bParents.node_execution hybridCut fuel _ (by decide) ready
-  change execute packedWideCommitImage (34605050+fuel) _ true=_ at trace
-  rw [show 34605055+fuel=5+(34605050+fuel) by omega,R1bParents.setupRun s pc,trace]
+  change execute packedWideCommitImage (34605048+fuel) _ true=_ at trace
+  rw [show 34605052+fuel=4+(34605048+fuel) by omega,R1bParents.setupRun s pc output regs.heap,trace]
   simp [hybridUpper,Execution.charge,←Nat.add_assoc,R1bParents.remainingSteps,hybridCut]
 
 theorem hybrid_upper_post (s : MachineState) (regs : ParentRegs s hybridCut) (pc : s.pc=4180)
     {out : MachineState} (hit : out ∈ support (hybridUpper s)) :
-    ParentRegs out 0 ∧ out.pc=1052336 ∧ out.getReg .x8=s.getReg .x8 := by
+    ParentRegs out 0 ∧ out.pc=217212 ∧ out.getReg .x8=s.getReg .x8 := by
   obtain ⟨done,saved⟩ := R1bParents.trace_post hybridCut _ (R1bParents.setupReady s pc regs) hit
   exact ⟨done.toParentRegs,done.pc,saved⟩
 
@@ -74,28 +76,29 @@ private theorem fixedLowerCode : HybridLowerCodeP packedWideCommitImage :=
 
 theorem hybrid_parent_phase (state : MachineState) (fuel : Nat) (regs : ParentRegsP state (2^24-1))
     (pc : state.pc=217572) (output : state.getReg .x8=4294971392) :
-    execute packedWideCommitImage (59771393+fuel) state true =
+    execute packedWideCommitImage (59771390+fuel) state true =
       (do let next ← hybridParentPhase state
           let result ← execute packedWideCommitImage fuel next true
-          return result.charge 177211898 16777215) := by
+          return result.charge 177211895 16777215) := by
   have start : (hybridStart state).pc=217580 := by change state.pc+4+4=_;rw [pc];rfl
   have regs' := hybrid_start_regsP state _ regs
-  rw [show 59771393+fuel=2+(lowerCost 3 256+(1+(34605055+fuel))) by change 59771393+fuel=2+(25166335+(1+(34605055+fuel)));omega,hybrid_start_run state pc,
+  rw [show 59771390+fuel=2+(lowerCost 3 256+(1+(34605052+fuel))) by change 59771390+fuel=2+(25166335+(1+(34605052+fuel)));omega,hybrid_start_run state pc,
     lower_runP packedWideCommitImage fixedLowerCode 256 _ _ (by decide) regs' (fun _ => start) (hybrid_threshold state output)]
   simp only [hybridParentPhase,bind_assoc]
   apply bind_congr_of_forall_mem_support
   intro mid hit
   have post := lower_postP 256 _ (fun _ => start) regs' hit
   have cutRegs := regs_of_cut mid post.1
-  have next : ParentRegs (mid.setPC 4180) hybridCut := ⟨cutRegs.source,cutRegs.target,cutRegs.selector,
+  have next : ParentRegs (mid.setPC 4184) hybridCut := ⟨cutRegs.source,cutRegs.target,cutRegs.selector,
     cutRegs.size,cutRegs.primitive,cutRegs.heap⟩
-  rw [hybrid_skip_run mid (post.2.1 (by decide)),hybrid_upper_run _ fuel next rfl]
+  rw [hybrid_skip_run mid (post.2.1 (by decide)),hybrid_upper_run _ fuel next rfl (post.2.2.trans output)]
+  rw [show (mid.setPC 4184).setPC 4180 = mid.setPC 4180 from rfl]
   simp [Execution.charge,lowerCost,fullSpan,hybridCut,←Nat.add_assoc]
 
 theorem hybrid_parent_phase_post (state : MachineState) (regs : ParentRegsP state (2^24-1))
     (pc : state.pc=217572) (_output : state.getReg .x8=4294971392) {out : MachineState}
     (hit : out ∈ support (hybridParentPhase state)) :
-    ParentRegs out 0 ∧ out.pc=1052336 ∧ out.getReg .x8=state.getReg .x8 := by
+    ParentRegs out 0 ∧ out.pc=217212 ∧ out.getReg .x8=state.getReg .x8 := by
   simp only [hybridParentPhase,mem_support_bind_iff] at hit
   obtain ⟨mid,path,tail⟩ := hit
   have start : (hybridStart state).pc=217580 := by change state.pc+4+4=_;rw [pc];rfl

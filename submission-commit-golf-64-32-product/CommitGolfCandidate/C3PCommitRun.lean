@@ -250,14 +250,14 @@ theorem exit_regs (t : MachineState) (x5 : t.getReg .x5 = 0) (x21 : t.getReg .x2
 def commitTraceP (initial : MachineState) : OracleComp World Execution := do
   let leaves ← leafPhaseP 2048 0 (firstState initial)
   let parents ← hybridParentPhase (exitState leaves)
-  return ⟨.success, rootPrefix parents 10, 1267751445, 83886079⟩
+  return ⟨.success, rootPrefix parents 10, 1267751442, 83886079⟩
 
 theorem paired_commit_execution (initial : MachineState) (entry : CommitEntry initial)
     (x5 : initial.getReg .x5 = 0) (fuel : Nat) :
-    execute packedWideCommitImage (277895708 + fuel) initial true = commitTraceP initial := by
+    execute packedWideCommitImage (277895705 + fuel) initial true = commitTraceP initial := by
   obtain ⟨regs0, x21, x8, x9, x19⟩ := first_regs initial entry x5
   have inv0 : LoopRegs (firstState initial) 0 4294971392 4294971424 536870912 := ⟨regs0, x21, x8, x9, x19⟩
-  rw [show 277895708 + fuel = 12 + (blocksSteps 2048 + (5 + (59771393 + (11 + fuel)))) by
+  rw [show 277895705 + fuel = 12 + (blocksSteps 2048 + (5 + (59771390 + (11 + fuel)))) by
       unfold blocksSteps; omega,
     setup_run initial entry, blocks_run _ _ _ 2048 0 _ (by omega) inv0]
   simp only [commitTraceP, bind_assoc, pure_bind]

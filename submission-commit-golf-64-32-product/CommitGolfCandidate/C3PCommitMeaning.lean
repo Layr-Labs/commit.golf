@@ -361,7 +361,7 @@ theorem commit_fixed (oracle : Oracle) (initial : MachineState) :
     fixedOracleRun oracle (commitTraceP initial) =
       ((List.range 2048).mapM (fun _ => (List.range 4096).mapM (fun _ => ($ᵗ BitVec 256 : ProbComp (BitVec 256)))) >>=
         fun wss => pure (⟨.success, rootPrefix (checkEvaluation oracle
-          (hybridParentPhase (exitState (leafDet oracle wss 0 (firstState initial))))).1 10, 1267751445, 83886079⟩ :
+          (hybridParentPhase (exitState (leafDet oracle wss 0 (firstState initial))))).1 10, 1267751442, 83886079⟩ :
             Execution)) := by
   unfold commitTraceP
   rw [leaf_fixed]

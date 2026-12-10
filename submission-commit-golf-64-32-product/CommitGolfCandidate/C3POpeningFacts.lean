@@ -14,7 +14,7 @@ set_option maxHeartbeats 8000000
 
 theorem commit_trace_resources (initial : RiscvZkvm.Rv64.MachineState) (r : Execution)
     (h : r ∈ support (RV64.C3P.commitTraceP initial)) :
-    r.exit = .success ∧ r.cycles = 1267751445 ∧ r.oracleCalls = 83886079 := by
+    r.exit = .success ∧ r.cycles = 1267751442 ∧ r.oracleCalls = 83886079 := by
   unfold RV64.C3P.commitTraceP at h
   simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at h
   obtain ⟨_, _, _, _, rfl⟩ := h
@@ -22,10 +22,10 @@ theorem commit_trace_resources (initial : RiscvZkvm.Rv64.MachineState) (r : Exec
 
 theorem commit_resources_of (s : Submission) (lay : RV64.C3P.PairedCommitLayout s) (message : Message)
     (result : Execution) (reachable : result ∈ support (s.run .commit message)) :
-    result.exit = .success ∧ result.cycles = 1267751445 ∧ result.oracleCalls = 83886079 := by
+    result.exit = .success ∧ result.cycles = 1267751442 ∧ result.oracleCalls = 83886079 := by
   have run : s.run .commit message = RV64.C3P.commitTraceP (s.initialState .commit message) := by
     change execute (s.image .commit) (s.steps .commit) (s.initialState .commit message) true = _
-    rw [lay.image, show s.steps .commit = 277895708 + (s.steps .commit - 277895708) by
+    rw [lay.image, show s.steps .commit = 277895705 + (s.steps .commit - 277895705) by
       have := lay.fuel; omega]
     exact RV64.C3P.paired_commit_execution _ (RV64.C3P.paired_commit_entry _ lay message)
       (RV64.C3P.paired_commit_selector s message) _
@@ -34,7 +34,7 @@ theorem commit_resources_of (s : Submission) (lay : RV64.C3P.PairedCommitLayout 
 
 theorem paired_commit_resources (message : Message) (result : Execution)
     (reachable : result ∈ support (pairedSubmission.run .commit message)) :
-    result.exit = .success ∧ result.cycles = 1267751445 ∧ result.oracleCalls = 83886079 :=
+    result.exit = .success ∧ result.cycles = 1267751442 ∧ result.oracleCalls = 83886079 :=
   commit_resources_of pairedSubmission paired_commit_layout message result reachable
 
 theorem paired_read_proof_length (s : Submission) (result : Execution) (succeeded : s.openingSucceeded result = true) :

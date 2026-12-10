@@ -9,7 +9,7 @@ set_option maxHeartbeats 2000000
 attribute [local irreducible] execute writeBits
 
 def ip (i : Nat) : Word := BitVec.ofNat 64 (4096+4*i)
-def nodeIP (n : Nat) := ip (if n=0 then 262060 else site n)
+def nodeIP (n : Nat) := ip (if n=0 then 53279 else site n)
 def retained (n : Nat) (v : BitVec 256) := if n<524288 then RV64.pad238 v else projectReply v
 
 def laneState (s : MachineState) (n : Nat) (v : BitVec 256) : MachineState :=

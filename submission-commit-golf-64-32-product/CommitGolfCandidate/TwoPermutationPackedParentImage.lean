@@ -26,14 +26,15 @@ private def expectedWord (i : Nat) : BitVec 32 :=
   else if i = 53370 then 0x00890933
   else if i = 151675 then 0x01260463
   else if i = 151676 then 0xffd9f06f
-  else if i = 151677 then 0xe616b06f
+  else if i = 151677 then 0xe656b06f
   else if i = 262058 then 0x00960463
   else if i = 262059 then 0xb4c9406f
+  else if i < 53369 then rootWords.getD (i-53279) 0
   else rootWords.getD (i-262060) 0
 
 private def ParentRangeMatches {count : Nat} (packed : ArtifactEncoding.Packed count)
     (offset : Nat) : Prop :=
-  ∀ i : Fin count, (53369≤offset+i.val ∧ offset+i.val<151678 ∨ 262060≤offset+i.val) → offset+i.val<262071 →
+  ∀ i : Fin count, (53369≤offset+i.val ∧ offset+i.val<151678 ∨ (53279≤offset+i.val ∧ offset+i.val<53290) ∨ 262060≤offset+i.val) → offset+i.val<262071 →
     packed.get 32 i=expectedWord (offset+i.val)
 
 private theorem parent_range_join {leftCount rightCount : Nat}
@@ -52,7 +53,7 @@ private theorem parent_range_join {leftCount rightCount : Nat}
     simpa only [position] using equal
 
 private theorem parent_range_before {count : Nat} (packed : ArtifactEncoding.Packed count)
-    (offset : Nat) (last : offset+count ≤ 53369) : ParentRangeMatches packed offset := by
+    (offset : Nat) (last : offset+count ≤ 53279) : ParentRangeMatches packed offset := by
   intro i lower _
   have := i.isLt
   omega
@@ -689,7 +690,7 @@ private theorem wide_commit_code :
 
 theorem packed_index_fetch (state : MachineState) (index : Nat)
     (point : state.pc=BitVec.ofNat 64 (4096+4*index))
-    (lower : 53369 ≤ index ∧ index < 151678 ∨ 262060 ≤ index) (upper : index < 262071) :
+    (lower : 53369 ≤ index ∧ index < 151678 ∨ (53279 ≤ index ∧ index < 53290) ∨ 262060 ≤ index) (upper : index < 262071) :
     fetch packedWideCommitImage state=decodeInstruction (expectedWord index) := by
   have pc : state.pc.toNat=4096+4*index := by
     rw [point,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega)]
@@ -752,17 +753,17 @@ theorem hybrid_lower_back (state : MachineState) (pc : state.pc=610800) :
   packed_index_fetch state 151676 pc (by decide) (by decide)
 
 theorem hybrid_skip (state : MachineState) (pc : state.pc=610804) :
-    fetch packedWideCommitImage state=some (.base (.JAL .x0 1490528)) :=
+    fetch packedWideCommitImage state=some (.base (.JAL .x0 1490532)) :=
   packed_index_fetch state 151677 pc (by decide) (by decide)
 
 private theorem wide_root_fetch (state : MachineState) (i : Nat) (inside : i < 11)
-    (pc : state.pc=BitVec.ofNat 64 (1052336+4*i)) :
+    (pc : state.pc=BitVec.ofNat 64 (217212+4*i)) :
     fetch packedWideCommitImage state=some (.base ((rootOps[i]?).getD .ECALL)) := by
-  have address : state.pc=BitVec.ofNat 64 (4096+4*(262060+i)) := by
+  have address : state.pc=BitVec.ofNat 64 (4096+4*(53279+i)) := by
     rw [pc]
     congr 1
     omega
-  rw [packed_index_fetch state (262060+i) address (by omega) (by omega)]
+  rw [packed_index_fetch state (53279+i) address (by omega) (by omega)]
   interval_cases i <;> rfl
 
 attribute [local irreducible] execute
@@ -782,11 +783,11 @@ private theorem wide_root_access (state : MachineState) (heap : state.getReg .x9
   · rfl
   · rfl
 
-theorem execute_packed_root (state : MachineState) (pc : state.pc=1052336)
+theorem execute_packed_root (state : MachineState) (pc : state.pc=217212)
     (heap : state.getReg .x9=4294971424) (out : state.getReg .x8=4294971392) (fuel : Nat) :
     execute packedWideCommitImage (11+fuel) state true = pure ⟨.success,rootPrefix state 10,11,0⟩ := by
   have prefixPC (i : Nat) (inside : i<11) :
-      (rootPrefix state i).pc=BitVec.ofNat 64 (1052336+4*i) := by
+      (rootPrefix state i).pc=BitVec.ofNat 64 (217212+4*i) := by
     interval_cases i <;>
       simp only [rootPrefix,rootOps,List.take,List.foldl,execInstrBr,MachineState.setPC,pc] <;> rfl
   have run (left : Nat) :
