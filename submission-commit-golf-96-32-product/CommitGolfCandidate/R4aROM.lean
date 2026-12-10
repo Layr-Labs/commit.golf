@@ -49,7 +49,7 @@ def allowed (w : Nat) := w=2 ∨ w=3 ∨ w=6 ∨ w=8 ∨ w=12
 
 theorem bankRead {s e w : Nat} {word : Nat→BitVec 32} (ww : allowed w)
     (same : bankChunks s e w) (values : bankWords s e w word) (i : Nat) (lo : s ≤ i) (hi : i≤e)
-    (valid : i<262123) : Artifact.commitCode.get 32 ⟨i,valid⟩=word ((i-s)%w) := by
+    (valid : i<121069) : Artifact.commitCode.get 32 ⟨i,valid⟩=word ((i-s)%w) := by
   let b:=i/64
   let t:=tag s e w b
   let rep:=representative s e t

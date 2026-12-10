@@ -1,0 +1,98 @@
+import CommitGolfCandidate.RDPlanSpec
+import CommitGolfCandidate.RDTileModel
+import CommitGolfCandidate.S4Padding
+set_option Elab.async false
+set_option maxRecDepth 8000
+set_option maxHeartbeats 1000000
+namespace CommitGolfCandidate.RungD.Tile
+open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 R4
+def stripe (t : Nat) := Late.rowBase+8832*t
+def root (t : Nat) := Late.nodeAddress 6 t
+def Kept (t : Nat) (s u : MachineState) := ∀ a n,a+n≤2^64 → 4096≤a → Apart a n (stripe t) 8832 →
+    Apart a n (root t) 32 → readBuffer u a n=readBuffer s a n
+theorem rootAt (t : Nat) : (Addr.mk .roots (rootSlot (t%16))).atTile t=root t := by
+  change 5351936320+768*(t/16)+(96*(t%16/2)+32*(t%16%2))=5351936320+(96*(t/2)+32*(t%2));omega
+theorem rowAt (t j : Nat) : (Addr.mk .rows (rowSlot j)).atTile t=cache (96*t+j) := by
+  rw [indexedCache];simp only [Addr.atTile,rowSlot,cacheOffset,Late.rowBase];omega
+theorem saltAt (t j : Nat) : (Addr.mk .rows (saltSlot j)).atTile t=Late.sharedSaltAddr (96*t+j) := by
+  simp only [Addr.atTile,saltSlot,Late.sharedSaltAddr,Late.rowBase];omega
+theorem padAt (t j : Nat) : (Addr.mk .rows (padSlot j)).atTile t=padAddr (96*t+j) := by
+  simp only [Addr.atTile,padSlot,padAddr,Late.rowBase];omega
+theorem cacheRange (i : Nat) : stripe (i/96)≤cache i ∧ cache i+32≤stripe (i/96+1) := by
+  rw [indexedCache];unfold stripe cacheOffset;omega
+theorem saltRange (i : Nat) : stripe (i/96)≤Late.sharedSaltAddr i ∧ Late.sharedSaltAddr i+24≤stripe (i/96+1) := by
+  unfold stripe Late.sharedSaltAddr;omega
+theorem padRange (i : Nat) : stripe (i/96)≤padAddr i ∧ padAddr i+8≤stripe (i/96+1) := by
+  unfold stripe padAddr;omega
+theorem otherStripe {a n i t} (lo:stripe (i/96)≤a) (hi:a+n≤stripe (i/96+1)) (outside:i/96≠t) :
+    Apart a n (stripe t) 8832 := by unfold Apart stripe at *;omega
+private theorem coreSep {t a n} (f : Fact) (cover:coreArea f=true) (low:4096≤a) (row:Apart a n (stripe t) 8832) :
+    Apart a n (f.addr.atTile t) f.value.width := by
+  obtain ⟨covered,noroot⟩:=Bool.and_eq_true_iff.mp cover
+  rcases f with ⟨⟨space,off⟩,v⟩
+  cases space with
+  | msg=>contradiction
+  | roots=>contradiction
+  | mem=>have b:off+v.width≤4096:=of_decide_eq_true covered;change a+n≤0+off ∨ 0+off+v.width≤a;omega
+  | rows=>have b:off+v.width≤8832:=of_decide_eq_true covered
+          change a+n≤5905584160+8832*t+off ∨ 5905584160+8832*t+off+v.width≤a;unfold Apart stripe Late.rowBase at row;omega
+def finishOps (g : Nat) : List Action := [
+  .ptr false ⟨.x22,BitVec.ofNat 12 (rootSlot g),⟨.roots,rootSlot g⟩⟩,
+  .hash (.parent 5 0) ⟨.mem,768⟩ ⟨.roots,rootSlot g⟩]
+def rootFrame (n : Nat) : Frame := ⟨some ⟨.mem,768⟩,none,rootInput n⟩
+def rootFact (g : Nat) : Fact := ⟨⟨.roots,rootSlot g⟩,.node 6 0⟩
+private theorem rootChecks : ∀ g:Fin 16,∀ n:Fin 2,
+    let size:=if n.val=0 then 64 else 96
+    verify size (rootFrame size) (finishOps g)=true ∧
+    Good (finalState (rootFrame size) (finishOps g)).facts [rootFact g]=true := by decide +kernel
+private theorem keepsRetained : ∀ n:Fin 2,∀ g:Fin 16,(retained (if n.val=0 then 64 else 96)).all
+    (fun f=>decide f.fit && decide (Disjoint f.addr f.value.width (rootFact g).addr 32))=true := by decide +kernel
+theorem groupRun (o : Oracle) (d : Inputs) (t pc : Nat) (bt:t≤174762) (which:d.count=64 ∨ d.count=96)
+    (s : MachineState) (fixed:Fixed t s) (ip:s.pc=Late.pcAt pc) (xs : List Action) (ok:CheckCore d.count xs)
+    (site:listed pc (instructions xs)) (ed:listed (pc+(instructions xs).length) (instructions (finishOps (t%16))))
+    (init:Known o.compression d t s (initialFacts d.count)) :
+    let n:=if d.count=64 then 699 else 1007
+    let q:=if d.count=64 then 237 else 351
+    ∃ u,MRun o s n u (n+7*q) q ∧ u.pc=Late.pcAt (pc+n) ∧ Fixed t u ∧
+      Known o.compression d t u (finalFacts d.count (t%16)) ∧ Kept t s u := by
+  obtain ⟨valid,good,area,src,len,bill⟩:=ok
+  let f:=initFrame d.count
+  have initial:Sound o d t f s:=⟨fixed,(fun _ e=>by cases e),(fun _ e=>by cases e),live_initial init⟩
+  obtain ⟨v,go,pos,fin,frame⟩:=run o d t bt f s initial xs valid pc ip site
+  have all:=fin.data.needs _ good
+  let ix : Fin 16:=⟨t%16,by omega⟩
+  let flag : Fin 2:=if d.count=64 then 0 else 1
+  have sz:(if flag.val=0 then 64 else 96)=d.count:=by rcases which with w|w <;> simp [flag,w]
+  obtain ⟨v2,post⟩:=rootChecks ix flag
+  rw [sz] at v2 post
+  have input:Sound o d t (rootFrame d.count) v := by
+    refine ⟨fin.fixed,?_,(fun _ e=>by cases e),live_initial (fun x m=>all _ (List.mem_append_left _ m))⟩
+    intro a ha;exact fin.src a (src.trans ha)
+  obtain ⟨u,last,atEnd,st,pr⟩:=run o d t bt _ _ input (finishOps ix) v2 _ pos ed
+  have vroot:=st.data.needs _ post
+  have dstFit:(rootFact ix).fit:=(show ∀ g:Fin 16,(rootFact g).fit by decide) ix
+  have finalFrame (a n : Nat) (b:a+n≤2^64) (sep:Apart a n (root t) 32) : readBuffer u a n=readBuffer v a n := by
+    apply pr _ _ b;intro w m
+    have e:w=rootFact ix:=List.mem_singleton.mp m
+    subst w;change Apart a n ((Addr.mk .roots (rootSlot (t%16))).atTile t) 32
+    rw [rootAt];exact sep
+  have retainedData:Known o.compression d t u (retained d.count):=by
+    intro x hx
+    have h:=keepsRetained flag ix;rw [sz] at h
+    obtain ⟨fit,sep⟩:=Bool.and_eq_true_iff.mp (List.all_eq_true.mp h x hx)
+    have rf:=of_decide_eq_true fit
+    have ds:=disjoint_actual x.addr (rootFact ix).addr x.value.width 32 t bt rf dstFit (of_decide_eq_true sep)
+    change Apart _ _ ((Addr.mk .roots (rootSlot (t%16))).atTile t) _ at ds
+    rw [rootAt] at ds
+    exact (finalFrame _ _ ((inMemory _ _ t bt rf).1.trans (by decide)) ds).trans (all x (List.mem_append_right _ hx))
+  refine ⟨u,?_,?_,st.fixed,?_,?_⟩
+  · have path:=go.trans last
+    change MRun o s ((instructions xs).length+5) u ((instructions xs).length+7*queries xs+12) (queries xs+1) at path
+    rw [len,bill] at path;split_ifs at * <;> exact path
+  · change u.pc=Late.pcAt (pc+(instructions xs).length+5) at atEnd
+    rw [len] at atEnd;split_ifs at * <;> exact atEnd.trans (congrArg Late.pcAt (by omega))
+  · intro x hx;rcases List.mem_append.mp hx with h|h
+    · exact vroot x h
+    · exact retainedData x h
+  · intro a n b l row rt;exact (finalFrame _ _ b rt).trans (frame _ _ b (fun w m=>coreSep w (List.all_eq_true.mp area w m) l row))
+end CommitGolfCandidate.RungD.Tile

@@ -17,7 +17,7 @@ theorem nextField (b : Bool) (l q : Nat) : fieldPC b l (q+1)=bumpPC b l q+1 := b
   simp only [fieldPC,fieldSize,bumpPC,movePC,Nat.add_assoc]
 def totalCost (b : Bool) (l : Nat) : Nat→Nat | 0=>0 | k+1=>totalCost b l k+fieldCost b l k
 theorem fieldLimit : ∀ b : Bool,∀ l : Fin 8,∀ q : Fin 26,q.val<fieldsIn b →
-  (b=true ∨ l.val=0) → bumpPC b l q<18189 := by decide
+  (b=true ∨ l.val=0) → bumpPC b l q<Machine.Code.opening.count := by decide
 theorem recordEnd : ∀ l : Fin 8,fieldPC true l 17+2=(if l.val+1<8 then recordPC true (l.val+1) else 4888) := by decide
 theorem normalEnd : fieldPC false 0 26=5868 := by decide
 end CommitGolfCandidate.S4.Open

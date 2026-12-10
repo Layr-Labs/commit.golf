@@ -8,7 +8,7 @@ open Late (pcAt submission)
 
 inductive Code | opening | check deriving DecidableEq
 def Code.image : Code→Image | .opening=>Late.submission.image .opening | .check=>Late.submission.image .check
-def Code.count : Code→Nat | .opening=>18189 | .check=>22492
+def Code.count : Code→Nat | .opening=>37977 | .check=>2336
 def Code.payload : (c : Code) → ArtifactEncoding.Packed c.count
   | .opening=>Artifact.openingCode
   | .check=>Artifact.checkCode
@@ -28,7 +28,7 @@ theorem fetched (c : Code) (n : Nat) (hi : n<c.count) (s : MachineState) (pc : s
     cases c with
     | opening=>exact packedLookup Artifact.openingCode n hi
     | check=>exact packedLookup Artifact.checkCode n hi
-  have small : c.count<30000:=by cases c <;> decide
+  have small : c.count<40000:=by cases c <;> decide
   simp only [fetch,pc,pcAt,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (show 4096+4*n<2^64 by omega)]
   rw [if_pos (by constructor <;> omega)]
   simp only [Nat.add_sub_cancel_left,Nat.mul_div_cancel_left _ (by decide : 0<4),atWord]

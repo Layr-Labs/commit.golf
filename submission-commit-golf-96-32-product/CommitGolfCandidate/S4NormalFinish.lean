@@ -30,14 +30,18 @@ theorem normalExit (s : MachineState) (k : Nat) (pc : s.pc=pcAt 5872) (dst : s.g
 
 theorem normalEntry (td : Trapdoor) (ps : Positions) (normal : ps.card≠128) (s : MachineState) (ready : ReadyAtOne td ps s) :
     ∃ t n m,NormalCursor td ps t 0 ∧ Runs .opening s t n m ∧ n≤8 := by
-  have p : s.pc=pcAt (entrySite false):=by simpa [entrySite,normal] using ready.pc
-  obtain ⟨setupRun,at5279,mem,dst,three,_,output,_,normalRegs⟩:=entrySetup false s p
+  let u:=resumeState s ps.card
+  have modeRun:=resumeMode ps s ready.pc (ready.regs .x16) (ready.regs .x6)
+  have regs (r : Reg) (ne : r≠.x6) : u.getReg r=(initial td ps).getReg r :=
+    (ready.regs r).trans (MachineState.getReg_setReg_ne _ _ _ _ ne.symm)
+  have p : u.pc=pcAt (entrySite false):=by simp [u,resumeState,modePC,entrySite,normal,MachineState.setPC]
+  obtain ⟨setupRun,at5279,mem,dst,three,_,output,_,normalRegs⟩:=entrySetup false u p
   obtain ⟨left,positions⟩:=normalRegs rfl
-  let a:=setup false s
-  have outBase : a.getReg .x15=W proofBase:=output.trans (ready.regs .x15 (by simp))
-  have cur : a.getReg .x19=W proofBase:=dst.trans (ready.regs .x15 (by simp))
-  have cnt : a.getReg .x20=W ps.card:=left.trans (ready.regs .x16 (by simp))
-  have ix : a.getReg .x21=W indexBase:=positions.trans (ready.regs .x13 (by simp))
+  let a:=setup false u
+  have outBase : a.getReg .x15=W proofBase:=output.trans (regs .x15 (by decide))
+  have cur : a.getReg .x19=W proofBase:=dst.trans (regs .x15 (by decide))
+  have cnt : a.getReg .x20=W ps.card:=left.trans (regs .x16 (by decide))
+  have ix : a.getReg .x21=W indexBase:=positions.trans (regs .x13 (by decide))
   have edge:=Machine.alternate .opening 5279 5281 5872 .x20 .x0 false (by decide) (by decide) rfl a at5279
   have small : ps.card≤LENGTH:=by simpa using Finset.card_le_univ ps
   change ps.card≤16777216 at small
@@ -51,13 +55,14 @@ theorem normalEntry (td : Trapdoor) (ps : Positions) (normal : ps.card≠128) (s
   let t:=a.setPC (pcAt (normalEndPC ps.card 0))
   have source : Sources td ps t:=ready.sources.sameMem mem
   have st : NormalCursor td ps t 0:=⟨rfl,cur,ix,cnt,outBase,three,source,containsEmpty t proofBase⟩
+  rw [resumeSteps,if_neg normal] at modeRun
   by_cases pos : 0<ps.card
   · rw [decide_eq_true pos] at edge
     have e : Runs .opening a t 1 1:=by dsimp only [t,normalEndPC];rw [if_pos pos];exact edge
-    exact ⟨t,5,5,st,setupRun.trans e,by decide⟩
+    exact ⟨t,7,7,st,(modeRun.trans setupRun).trans e,by decide⟩
   · rw [decide_eq_false pos] at edge
     have e : Runs .opening a t 2 2:=by dsimp only [t,normalEndPC];rw [if_neg pos];exact edge
-    exact ⟨t,6,6,st,setupRun.trans e,by decide⟩
+    exact ⟨t,8,8,st,(modeRun.trans setupRun).trans e,by decide⟩
 
 structure Resumed (td : Trapdoor) (ps : Positions) (start : MachineState) (fuel : Nat) (e : Execution) : Prop where
   run : execute Machine.Code.opening.image fuel start true=pure e

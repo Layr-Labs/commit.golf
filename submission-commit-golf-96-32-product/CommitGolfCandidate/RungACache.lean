@@ -6,9 +6,9 @@ open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 R4 Late
 set_option Elab.async false
 set_option maxHeartbeats 1200000
 def Levels (H : Compression) (base : Nat→Digest) (d : Nat) (s : MachineState) :=
-  ∀ h,4≤h → h≤d → ∀ i<levelCount h, readBuffer s (nodeAddress h i) 32=treeNode H base h i
+  ∀ h,6≤h → h≤d → ∀ i<levelCount h, readBuffer s (nodeAddress h i) 32=treeNode H base h i
 def Outside (s t : MachineState) :=
-  ∀ a n, a+n≤2^64 → (a+n≤5301604576 ∨ 5368714368≤a) → readBuffer t a n=readBuffer s a n
+  ∀ a n, a+n≤2^64 → (a+n≤5351936320 ∨ 5366616544≤a) → readBuffer t a n=readBuffer s a n
 
 theorem bounds (h i : Nat) (lo : 4≤h) (hi : h≤24) (valid : i<levelCount h) :
     5301604576≤nodeAddress h i ∧ nodeAddress h i+32≤5368714368 := by
@@ -23,18 +23,22 @@ theorem bounds (h i : Nat) (lo : 4≤h) (hi : h≤24) (valid : i<levelCount h) :
       have end_:=levelOffset_mono (a:=h+1) (b:=24) (by omega)
       change levelOffset (h+1)≤1073742912 at end_;omega
 
-theorem outside_fill (o : Oracle) (s : MachineState) (d : Width) (lo : 4≤d.val) :
+theorem outside_fill (o : Oracle) (s : MachineState) (d : Width) (lo : 6≤d.val) (hi:d.val<8) :
     Outside s (fillLevel (layerHash o.compression d) d (nodes d) s) := by
   intro a n fits range
   apply fill_preserves _ _ _ _ _ _ le_rfl fits
   intro j hj
-  obtain ⟨b,e⟩:=bounds (d.val+1) j (by omega) (by have:=d.isLt;omega) hj
-  rcases range with l|r
-  · exact Or.inl (l.trans b)
-  · exact Or.inr (e.trans r)
+  have start:=levelOffset_mono (a:=6) (b:=d.val+1) (by omega)
+  have tail:=levelOffset_mono (a:=d.val+1+1) (b:=9) (by omega)
+  change 1056964896≤levelOffset (d.val+1) at start
+  change levelOffset (d.val+1+1)≤1071645120 at tail
+  have en:=nodeEnd (d.val+1) j (by omega) hj
+  rcases range with before|after
+  · left;unfold nodeAddress;omega
+  · right;omega
 
 theorem currentChild (H : Compression) (base : Nat→Digest) (h p k : Nat) (s : MachineState) (ht : h<24) (hp : p<levelCount (h+1))
-    (hk : k<3) (lo : 4≤h) (st : Levels H base h s) (g : Gaps s) :
+    (hk : k<3) (lo : 6≤h) (st : Levels H base h s) (g : Gaps s) :
     readBuffer s (unusedSlotAddr h p k) 32=if k<S4.radix h then treeNode H base h (S4.radix h*p+k) else 0 := by
   by_cases valid : k<S4.radix h
   · rw [if_pos valid]
@@ -44,7 +48,7 @@ theorem currentChild (H : Compression) (base : Nat→Digest) (h p k : Nat) (s : 
   · rw [if_neg valid];exact g h p k ⟨ht,hp,hk,Or.inl (by omega)⟩
 
 theorem retain_fill (H : Compression) (base : Nat→Digest) (s : MachineState) (d : Nat)
-    (ht : d<LOG_LENGTH) (lo : 4≤d) (st : Levels H base d s) (g : Gaps s) :
+    (ht : d<LOG_LENGTH) (lo : 6≤d) (st : Levels H base d s) (g : Gaps s) :
     Levels H base (d+1) (fillLevel (layerHash H d) d (levelCount (d+1)) s) := by
   intro h bottom limit i hi
   by_cases newRow : h=d+1

@@ -5,7 +5,7 @@ namespace CommitGolfCandidate.RungA
 open CommitGolf
 open Late (levelCount node)
 attribute [local irreducible] Late.treeNode rebuildDigest Late.initialList leafAt tree S4Hiding.tree Late.slice
-private theorem honestCalc (H : Compression) (td : Late.Trapdoor) (base : Nat→Late.Digest)
+theorem honestCalc (H : Compression) (td : Late.Trapdoor) (base : Nat→Late.Digest)
     (rows : ∀ i : Index,H (Late.slice td (finalRowAddress i.val) 96)=base i.val)
     (gaps : ∀ h p k,Late.Padding h p k → Late.slice td (Late.unusedSlotAddr h p k) 32=0)
     (h j : Nat) (bound : h≤4) : rebuildDigest H td h j=Late.treeNode H base h j := by

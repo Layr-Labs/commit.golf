@@ -119,70 +119,23 @@ theorem commit_fetch_leaf0 (state : MachineState) (k j : Nat) (hk : k < 16384) (
   rwa [show ((32797 + 3 * k + j) - 32797) % 3 = j by omega] at v
 
 
-def leaf12PairWord : Nat → BitVec 32
-  | 0 => 0x0a050513#32
-  | 1 => 0x02060613#32
-  | 2 => 0x00000073#32
-  | 3 => 0x06050513#32
-  | 4 => 0x02060613#32
-  | 5 => 0x00000073#32
-  | 6 => 0x0a050513#32
-  | 7 => 0x05860613#32
-  | 8 => 0x00000073#32
-  | 9 => 0x06050513#32
-  | 10 => 0x02060613#32
-  | 11 => 0x00000073#32
-  | _ => 0#32
-
-def leaf12PairInstr : Nat → Instruction
-  | 0 => .base (.ADDI .x10 .x10 (160#12))
-  | 1 => .base (.ADDI .x12 .x12 (32#12))
-  | 2 => .base .ECALL
-  | 3 => .base (.ADDI .x10 .x10 (96#12))
-  | 4 => .base (.ADDI .x12 .x12 (32#12))
-  | 5 => .base .ECALL
-  | 6 => .base (.ADDI .x10 .x10 (160#12))
-  | 7 => .base (.ADDI .x12 .x12 (88#12))
-  | 8 => .base .ECALL
-  | 9 => .base (.ADDI .x10 .x10 (96#12))
-  | 10 => .base (.ADDI .x12 .x12 (32#12))
-  | 11 => .base .ECALL
-  | _ => .base .EBREAK
-
-theorem decode_leaf12PairWord (j : Fin 12) :
-    decodeInstruction (leaf12PairWord j.val) = some (leaf12PairInstr j.val) := by
-  revert j; decide
-
-private theorem leaf12Chunks : ROM.bankChunks 81960 131111 12 := by decide +kernel
-private theorem leaf12Words : ROM.bankWords 81960 131111 12 leaf12PairWord := by decide +kernel
-
-theorem commit_fetch_leaf12 (state : MachineState) (k j : Nat) (hk : k < 4096) (hj : j < 12)
-    (hpc : state.pc = BitVec.ofNat 64 (0x1000 + 4 * (81960 + 12 * k + j))) :
-    fetch (submission.image .commit) state = some (leaf12PairInstr j) := by
-  apply fetch_of_packed_word Artifact.commitCode _ state (81960 + 12 * k + j) (by omega)
-    (leaf12PairWord j) hpc _ (leaf12PairInstr j) (decode_leaf12PairWord ⟨j, hj⟩)
-  have v := ROM.bankRead (word := leaf12PairWord) (by simp [ROM.allowed] : ROM.allowed 12) leaf12Chunks leaf12Words
-    (81960 + 12 * k + j) (by omega) (by omega) (by omega)
-  rwa [show ((81960 + 12 * k + j) - 81960) % 12 = j by omega] at v
-
-
 def commitPrefixInstr : Nat → Instruction
-  | 0 => .base (.JAL .x0 24)
+  | 0 => .base (.ADDI .x8 .x10 (0#12))
   | 1 => .base (.ADDI .x26 .x11 (0#12))
   | 2 => .base (.ADDI .x9 .x12 (0#12))
   | 3 => .base (.ADDI .x6 .x0 (384#12))
   | 4 => .base (.SLLI .x6 .x6 (11#6))
   | 5 => .base (.SLLI .x6 .x6 (11#6))
-  | 6 => .base (.ADDI .x8 .x10 0)
-  | 7 => .base (.ADDI .x26 .x11 0)
-  | 8 => .base (.ADDI .x9 .x12 0)
-  | 9 => .base (.LUI .x6 0x60000)
-  | 10 => .base (.ADD .x18 .x9 .x6)
-  | 11 => .base (.ADDI .x5 .x0 2)
-  | 12 => .base (.ADDI .x10 .x18 72)
-  | 13 => .base (.ADDI .x11 .x0 40)
-  | 14 => .base (.LUI .x6 0x5c000)
-  | 15 => .base (.ADD .x19 .x10 .x6)
+  | 6 => .base (.ADDI .x6 .x6 (0#12))
+  | 7 => .base (.ADD .x18 .x9 .x6)
+  | 8 => .base (.ADDI .x5 .x0 (2#12))
+  | 9 => .base (.ADDI .x10 .x18 (72#12))
+  | 10 => .base (.ADDI .x11 .x0 (40#12))
+  | 11 => .base (.ADDI .x6 .x0 (368#12))
+  | 12 => .base (.SLLI .x6 .x6 (11#6))
+  | 13 => .base (.SLLI .x6 .x6 (11#6))
+  | 14 => .base (.ADDI .x6 .x6 (72#12))
+  | 15 => .base (.ADD .x19 .x18 .x6)
   | _ => .base .EBREAK
 
 private theorem decode_commitPrefixInstr (i : Fin 16) :
@@ -204,12 +157,12 @@ def commitMid0Instr : Nat → Instruction
   | 32788 => .base (.ADDI .x11 .x0 (96#12))
   | 32789 => .base (.ADDI .x13 .x0 (0#12))
   | 32790 => .base (.ADDI .x10 .x8 (3840#12))
-  | 32791 => .base (.ADDI .x19 .x9 (3808#12))
-  | 32792 => .base (.JAL .x0 20)
-  | 32793 => .base (.ADDI .x0 .x0 0)
-  | 32794 => .base (.ADDI .x0 .x0 0)
-  | 32795 => .base (.ADDI .x0 .x0 0)
-  | 32796 => .base (.ADDI .x0 .x0 0)
+  | 32791 => .base (.ADDI .x6 .x0 (1023#12))
+  | 32792 => .base (.SLLI .x6 .x6 (11#6))
+  | 32793 => .base (.ADDI .x6 .x6 (2047#12))
+  | 32794 => .base (.SLLI .x6 .x6 (11#6))
+  | 32795 => .base (.ADDI .x6 .x6 (1792#12))
+  | 32796 => .base (.ADD .x19 .x8 .x6)
   | _ => .base .EBREAK
 
 private theorem decode_commitMid0Instr (i : Fin 11) :
@@ -225,61 +178,10 @@ theorem commit_fetch_commitMid0Instr (state : MachineState) (idx : Nat) (hlo : 3
   simp only [heq] at h
   exact fetch_of_packed Artifact.commitCode _ state idx (by omega) hpc _ h
 
-def commitMid1AInstr : Nat → Instruction
-  | 81951 => .base (.ADDI .x0 .x0 0)
-  | 81952 => .base (.ADDI .x10 .x8 (4000#12))
-  | 81953 => .base (.ADDI .x12 .x18 (4064#12))
-  | 81954 => .base (.ADDI .x19 .x9 (3968#12))
-  | 81955 => .base (.JAL .x0 20)
-  | 81956 => .base (.ADDI .x0 .x0 0)
-  | 81957 => .base (.ADDI .x0 .x0 0)
-  | 81958 => .base (.ADDI .x0 .x0 0)
-  | 81959 => .base (.ADDI .x0 .x0 0)
-  | _ => .base .EBREAK
-
-private theorem decode_commitMid1AInstr (i : Fin 9) :
-    decodeInstruction (Artifact.commitCode.get 32 ⟨81951 + i.val, by omega⟩) =
-      some (commitMid1AInstr (81951 + i.val)) := by
-  revert i; decide
-
-theorem commit_fetch_commitMid1AInstr (state : MachineState) (idx : Nat) (hlo : 81951 ≤ idx) (hhi : idx < 81960)
-    (hpc : state.pc = BitVec.ofNat 64 (0x1000 + 4 * idx)) :
-    fetch (submission.image .commit) state = some (commitMid1AInstr idx) := by
-  have h := decode_commitMid1AInstr ⟨idx - 81951, by omega⟩
-  have heq : 81951 + (idx - 81951) = idx := by omega
-  simp only [heq] at h
-  exact fetch_of_packed Artifact.commitCode _ state idx (by omega) hpc _ h
-
-def commitMid1BInstr : Nat → Instruction
-  | 131114 => .base (.ADDI .x0 .x0 0)
-  | 131115 => .base (.ADDI .x10 .x18 (4000#12))
-  | 131116 => .base (.ADDI .x12 .x9 (4064#12))
-  | 131117 => .base (.LUI .x6 0x5c000)
-  | 131118 => .base (.ADD .x19 .x10 .x6)
-  | 131119 => .base (.JAL .x0 16)
-  | 131120 => .base (.ADDI .x0 .x0 0)
-  | 131121 => .base (.ADDI .x0 .x0 0)
-  | 131122 => .base (.ADDI .x0 .x0 0)
-  | _ => .base .EBREAK
-
-private theorem decode_commitMid1BInstr (i : Fin 9) :
-    decodeInstruction (Artifact.commitCode.get 32 ⟨131114 + i.val, by omega⟩) =
-      some (commitMid1BInstr (131114 + i.val)) := by
-  revert i; decide
-
-theorem commit_fetch_commitMid1BInstr (state : MachineState) (idx : Nat) (hlo : 131114 ≤ idx) (hhi : idx < 131123)
-    (hpc : state.pc = BitVec.ofNat 64 (0x1000 + 4 * idx)) :
-    fetch (submission.image .commit) state = some (commitMid1BInstr idx) := by
-  have h := decode_commitMid1BInstr ⟨idx - 131114, by omega⟩
-  have heq : 131114 + (idx - 131114) = idx := by omega
-  simp only [heq] at h
-  exact fetch_of_packed Artifact.commitCode _ state idx (by omega) hpc _ h
-
-
 def lpc (i : Nat) := BitVec.ofNat 64 (0x1000 + 4 * i)
 def longOff (n first : Nat) := BitVec.ofInt 21 (4 * ((first : Int) - (n + 1 : Nat)))
 def longOp (n : Nat) (ins : Instr) : Bool :=
-  if h : n < 262123 then
+  if h : n < 121069 then
     match decodeInstruction (Artifact.commitCode.get 32 ⟨n,h⟩) with
     | some (.base i) => decide (i = ins)
     | _ => false

@@ -19,32 +19,31 @@ structure Reads where
   value : Nat→Nat
 
 inductive Op where
-  | add (d a b : Reg) | sub (d a b : Reg) | mul (d a b : Reg)
+  | add (d a b : Reg) | mul (d a b : Reg)
   | shl (d a : Reg) (k : Nat) | shr (d a : Reg) (k : Nat)
   | mask (d a : Reg) (k : Nat)
   | div3 (d a : Reg) | mod3 (d a : Reg)
   | ld (d a : Reg) (off key : Nat)
 deriving DecidableEq
 def Op.dest : Op→Reg
-  | .add d .. | .sub d .. | .mul d .. | .shl d .. | .shr d .. | .mask d .. | .div3 d .. | .mod3 d .. | .ld d ..=>d
+  | .add d .. | .mul d .. | .shl d .. | .shr d .. | .mask d .. | .div3 d .. | .mod3 d .. | .ld d ..=>d
 def Op.inputs : Op→List Reg
-  | .add _ a b | .sub _ a b | .mul _ a b=>[a,b]
+  | .add _ a b | .mul _ a b=>[a,b]
   | .shl _ a _ | .shr _ a _ | .mask _ a _ | .ld _ a ..=>[a]
   | .div3 _ a | .mod3 _ a=>[a,.x27]
 def Op.code : Op→Instr
-  | .add d a b=>.ADD d a b | .sub d a b=>.SUB d a b | .mul d a b=>.MUL d a b
+  | .add d a b=>.ADD d a b | .mul d a b=>.MUL d a b
   | .shl d a k=>.SLLI d a (imm6 k) | .shr d a k=>.SRLI d a (imm6 k)
   | .mask d a k=>.ANDI d a (imm12 (2^k-1))
   | .div3 d a=>.DIVU d a .x27 | .mod3 d a=>.REMU d a .x27
   | .ld d a off _=>.LD d a (imm12 off)
 def Op.val (op : Op) (x : Reads) (v : NRegs) : Nat := match op with
-  | .add _ a b=>number v a+number v b | .sub _ a b=>number v a-number v b | .mul _ a b=>number v a*number v b
+  | .add _ a b=>number v a+number v b | .mul _ a b=>number v a*number v b
   | .shl _ a k=>number v a*2^k | .shr _ a k=>number v a/2^k | .mask _ a k=>number v a%2^k
   | .div3 _ a=>number v a/3 | .mod3 _ a=>number v a%3 | .ld _ _ _ k=>x.value k
 def Op.ok (op : Op) (x : Reads) (v : NRegs) : Prop :=
   op.dest≠.x0 ∧ (∀ r∈op.inputs,(v r).isSome=true) ∧ (match op with
   | .add .. | .mul ..=>True
-  | .sub _ a b=>number v b≤number v a
   | .shl _ _ k=>k<64
   | .shr _ a k=>k<64 ∧ number v a<2^64
   | .mask _ a k=>(k=1 ∨ k=7) ∧ number v a<2^64
@@ -61,9 +60,6 @@ private theorem maskW (a k : Nat) (small : a<2^64) (width : k=1 ∨ k=7) :
     Nat.mod_eq_of_lt (show 2^k-1<2^64 by rcases width with rfl|rfl <;> decide),
     Nat.and_two_pow_sub_one_eq_mod,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (lt_of_le_of_lt (Nat.mod_le _ _) small)]
 
-private theorem subW (n k : Nat) (h : k≤n) : W n-W k=W (n-k) := by
-  rw [show W n=W (n-k)+W k from (congrArg W (show n=n-k+k by omega)).trans (BitVec.ofNat_add ..),BitVec.add_sub_cancel]
-
 theorem oneOp (s : MachineState) (op : Op) (x : Reads) (v : NRegs) (a : Agree v s) (ok : op.ok x v)
     (read : ∀ k,Safe (x.address k) 8 ∧ s.getMem (W (x.address k))=W (x.value k)) :
     let t:=alu s op.dest (W (op.val x v))
@@ -76,11 +72,6 @@ theorem oneOp (s : MachineState) (op : Op) (x : Reads) (v : NRegs) (a : Agree v 
       apply Straight.one _ rfl
       change some (alu s d (s.getReg i+s.getReg j))=_
       rw [get i (by simp [Op.inputs]),get j (by simp [Op.inputs]),←BitVec.ofNat_add]
-      rfl
-    | sub d i j =>
-      apply Straight.one _ rfl
-      change some (alu s d (s.getReg i-s.getReg j))=_
-      rw [get i (by simp [Op.inputs]),get j (by simp [Op.inputs]),subW _ _ condition]
       rfl
     | mul d i j =>
       apply Straight.one _ rfl

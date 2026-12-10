@@ -28,7 +28,6 @@ theorem eval_mkOp (s : MachineState) (b : Bin) (x y : Expr) :
     (mkOp b x y).eval s = b.apply (x.eval s) (y.eval s) := by cases x <;> cases y <;> rfl
 
 inductive Calc where
-  | lui (d : Reg) (i : BitVec 20)
   | addi (d r : Reg) (i : BitVec 12) | andi (d r : Reg) (i : BitVec 12) | xori (d r : Reg) (i : BitVec 12)
   | slli (d r : Reg) (i : BitVec 6) | srli (d r : Reg) (i : BitVec 6)
   | sub (d a b : Reg) | bor (d a b : Reg) | band (d a b : Reg) | bxor (d a b : Reg)
@@ -37,7 +36,6 @@ inductive Calc where
 deriving DecidableEq
 
 def Calc.instr : Calc → Instr
-  | .lui d i => .LUI d i
   | .sub d a b=>.SUB d a b | .bor d a b=>.OR d a b | .band d a b=>.AND d a b | .bxor d a b=>.XOR d a b
   | .divu d a b=>.DIVU d a b | .remu d a b=>.REMU d a b | .lbu d r i=>.LBU d r i
   | .addi d r i => .ADDI d r i | .andi d r i => .ANDI d r i | .xori d r i => .XORI d r i
@@ -45,10 +43,9 @@ def Calc.instr : Calc → Instr
   | .mul d a b => .MUL d a b | .ld d r i => .LD d r i
 
 def Calc.dst : Calc → Reg
-  | .lui d .. | .addi d .. | .andi d .. | .xori d .. | .slli d .. | .srli d .. | .add d .. | .mul d .. | .ld d .. | .sub d .. | .bor d .. | .band d .. | .bxor d .. | .divu d .. | .remu d .. | .lbu d .. => d
+  | .addi d .. | .andi d .. | .xori d .. | .slli d .. | .srli d .. | .add d .. | .mul d .. | .ld d .. | .sub d .. | .bor d .. | .band d .. | .bxor d .. | .divu d .. | .remu d .. | .lbu d .. => d
 
 def Calc.value (f : Reg → Expr) : Calc → Expr
-  | .lui _ i => .lit (((i.zeroExtend 32) <<< (12 : Nat)).signExtend 64)
   | .sub _ a b=>mkOp .sub (f a) (f b) | .bor _ a b=>mkOp .bor (f a) (f b)
   | .band _ a b=>mkOp .and (f a) (f b) | .bxor _ a b=>mkOp .xor (f a) (f b)
   | .divu _ a b=>mkOp .divu (f a) (f b) | .remu _ a b=>mkOp .remu (f a) (f b)

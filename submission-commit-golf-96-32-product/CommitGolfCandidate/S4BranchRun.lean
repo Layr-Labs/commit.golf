@@ -1,5 +1,4 @@
-import CommitGolfCandidate.S4EdgeSites
-import CommitGolfCandidate.S4CheckSystem
+import CommitGolfCandidate.S4Edges
 namespace CommitGolfCandidate.S4.Machine
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 open Late (pcAt)

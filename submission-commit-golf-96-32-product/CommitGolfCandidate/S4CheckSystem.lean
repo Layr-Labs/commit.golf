@@ -15,30 +15,6 @@ theorem CheckRuns.finish {o : Oracle} {s t : MachineState} {a b m n : Nat} {ex :
   intro fuel
   rw [show 7*(a+b)+fuel=k+(7*b+(7*a-k+fuel)) by omega,h,y]
 
-def verdictPC : Bool→Nat | true=>4852 | false=>4855
-private theorem exitCode (ok : Bool) :
-    decodeInstruction (Code.check.word (verdictPC ok))=some (.base (.ADDI .x5 .x0 1)) ∧
-    decodeInstruction (Code.check.word (verdictPC ok+1))=some (.base (.ADDI .x10 .x0 (if ok then 0 else 1))) ∧
-    decodeInstruction (Code.check.word (verdictPC ok+2))=some (.base .ECALL) := by
-  cases ok <;> exact ⟨rfl,rfl,rfl⟩
-
-theorem verdict (ok : Bool) (s : MachineState) (o : Oracle) (pc : s.pc=pcAt (verdictPC ok)) :
-    Finishes o s 3 0 (if ok then .success else .failure) := by
-  let n:=verdictPC ok
-  have nbound : n+3≤Code.check.count:=by cases ok <;> decide
-  let t:=execInstrBr s (.ADDI .x5 .x0 1)
-  let u:=execInstrBr t (.ADDI .x10 .x0 (if ok then 0 else 1))
-  have next : t.pc=pcAt (n+1) := (congrArg (·+4) pc).trans ((pc_succ n).symm)
-  have last : u.pc=pcAt (n+2):=(congrArg (·+4) next).trans ((pc_succ (n+1)).symm)
-  obtain ⟨first,second,third⟩:=exitCode ok
-  have a : Runs .check s t 1 1:=one (by omega) pc _ first rfl
-  have b : Runs .check t u 1 1:=one (by omega) next _ second rfl
-  have tail : Finishes o u 1 0 (if ok then .success else .failure) := by
-    intro fuel;unfold obs
-    rw [show 7*1+fuel=(6+fuel)+1 by omega,stop (by omega) last third (by rfl),check_evaluation_pure]
-    cases ok <;> rfl
-  exact ((ofRuns o a).trans (ofRuns o b)).finish tail
-
 def AddrOK (a n : Nat) := a%8=0 ∧ a+n≤MEMORY_BYTES
 
 theorem call (o : Oracle) {s : MachineState} {n src dst : Nat} (bound : n<Code.check.count)
