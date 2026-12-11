@@ -1,0 +1,253 @@
+import CommitGolfCandidate.GradedFusion.FusionControlTiles0
+import CommitGolfCandidate.GradedFusion.FusionControlTiles1
+import CommitGolfCandidate.GradedFusion.FusionControlTiles2
+import CommitGolfCandidate.GradedFusion.FusionControlTiles3
+import CommitGolfCandidate.GradedFusion.FusionControlTiles4
+import CommitGolfCandidate.GradedFusion.FusionControlTiles5
+import CommitGolfCandidate.GradedFusion.FusionControlTiles6
+import CommitGolfCandidate.GradedFusion.FusionControlTiles7
+import CommitGolfCandidate.GradedFusion.FusionControlTiles8
+import CommitGolfCandidate.GradedFusion.FusionControlTiles9
+import CommitGolfCandidate.GradedFusion.FusionControlTiles10
+import CommitGolfCandidate.GradedFusion.FusionControlTiles11
+import CommitGolfCandidate.GradedFusion.FusionControlTiles12
+import CommitGolfCandidate.GradedFusion.FusionControlTiles13
+import CommitGolfCandidate.GradedFusion.FusionControlTiles14
+namespace GradedFusion.Upper
+set_option maxRecDepth 20000
+set_option maxHeartbeats 4000000
+theorem checkedTiles (t : Nat) (h : t < 227) : tileOK t := by
+  interval_cases t
+  · exact checkedTile0
+  · exact checkedTile1
+  · exact checkedTile2
+  · exact checkedTile3
+  · exact checkedTile4
+  · exact checkedTile5
+  · exact checkedTile6
+  · exact checkedTile7
+  · exact checkedTile8
+  · exact checkedTile9
+  · exact checkedTile10
+  · exact checkedTile11
+  · exact checkedTile12
+  · exact checkedTile13
+  · exact checkedTile14
+  · exact checkedTile15
+  · exact checkedTile16
+  · exact checkedTile17
+  · exact checkedTile18
+  · exact checkedTile19
+  · exact checkedTile20
+  · exact checkedTile21
+  · exact checkedTile22
+  · exact checkedTile23
+  · exact checkedTile24
+  · exact checkedTile25
+  · exact checkedTile26
+  · exact checkedTile27
+  · exact checkedTile28
+  · exact checkedTile29
+  · exact checkedTile30
+  · exact checkedTile31
+  · exact checkedTile32
+  · exact checkedTile33
+  · exact checkedTile34
+  · exact checkedTile35
+  · exact checkedTile36
+  · exact checkedTile37
+  · exact checkedTile38
+  · exact checkedTile39
+  · exact checkedTile40
+  · exact checkedTile41
+  · exact checkedTile42
+  · exact checkedTile43
+  · exact checkedTile44
+  · exact checkedTile45
+  · exact checkedTile46
+  · exact checkedTile47
+  · exact checkedTile48
+  · exact checkedTile49
+  · exact checkedTile50
+  · exact checkedTile51
+  · exact checkedTile52
+  · exact checkedTile53
+  · exact checkedTile54
+  · exact checkedTile55
+  · exact checkedTile56
+  · exact checkedTile57
+  · exact checkedTile58
+  · exact checkedTile59
+  · exact checkedTile60
+  · exact checkedTile61
+  · exact checkedTile62
+  · exact checkedTile63
+  · exact checkedTile64
+  · exact checkedTile65
+  · exact checkedTile66
+  · exact checkedTile67
+  · exact checkedTile68
+  · exact checkedTile69
+  · exact checkedTile70
+  · exact checkedTile71
+  · exact checkedTile72
+  · exact checkedTile73
+  · exact checkedTile74
+  · exact checkedTile75
+  · exact checkedTile76
+  · exact checkedTile77
+  · exact checkedTile78
+  · exact checkedTile79
+  · exact checkedTile80
+  · exact checkedTile81
+  · exact checkedTile82
+  · exact checkedTile83
+  · exact checkedTile84
+  · exact checkedTile85
+  · exact checkedTile86
+  · exact checkedTile87
+  · exact checkedTile88
+  · exact checkedTile89
+  · exact checkedTile90
+  · exact checkedTile91
+  · exact checkedTile92
+  · exact checkedTile93
+  · exact checkedTile94
+  · exact checkedTile95
+  · exact checkedTile96
+  · exact checkedTile97
+  · exact checkedTile98
+  · exact checkedTile99
+  · exact checkedTile100
+  · exact checkedTile101
+  · exact checkedTile102
+  · exact checkedTile103
+  · exact checkedTile104
+  · exact checkedTile105
+  · exact checkedTile106
+  · exact checkedTile107
+  · exact checkedTile108
+  · exact checkedTile109
+  · exact checkedTile110
+  · exact checkedTile111
+  · exact checkedTile112
+  · exact checkedTile113
+  · exact checkedTile114
+  · exact checkedTile115
+  · exact checkedTile116
+  · exact checkedTile117
+  · exact checkedTile118
+  · exact checkedTile119
+  · exact checkedTile120
+  · exact checkedTile121
+  · exact checkedTile122
+  · exact checkedTile123
+  · exact checkedTile124
+  · exact checkedTile125
+  · exact checkedTile126
+  · exact checkedTile127
+  · exact checkedTile128
+  · exact checkedTile129
+  · exact checkedTile130
+  · exact checkedTile131
+  · exact checkedTile132
+  · exact checkedTile133
+  · exact checkedTile134
+  · exact checkedTile135
+  · exact checkedTile136
+  · exact checkedTile137
+  · exact checkedTile138
+  · exact checkedTile139
+  · exact checkedTile140
+  · exact checkedTile141
+  · exact checkedTile142
+  · exact checkedTile143
+  · exact checkedTile144
+  · exact checkedTile145
+  · exact checkedTile146
+  · exact checkedTile147
+  · exact checkedTile148
+  · exact checkedTile149
+  · exact checkedTile150
+  · exact checkedTile151
+  · exact checkedTile152
+  · exact checkedTile153
+  · exact checkedTile154
+  · exact checkedTile155
+  · exact checkedTile156
+  · exact checkedTile157
+  · exact checkedTile158
+  · exact checkedTile159
+  · exact checkedTile160
+  · exact checkedTile161
+  · exact checkedTile162
+  · exact checkedTile163
+  · exact checkedTile164
+  · exact checkedTile165
+  · exact checkedTile166
+  · exact checkedTile167
+  · exact checkedTile168
+  · exact checkedTile169
+  · exact checkedTile170
+  · exact checkedTile171
+  · exact checkedTile172
+  · exact checkedTile173
+  · exact checkedTile174
+  · exact checkedTile175
+  · exact checkedTile176
+  · exact checkedTile177
+  · exact checkedTile178
+  · exact checkedTile179
+  · exact checkedTile180
+  · exact checkedTile181
+  · exact checkedTile182
+  · exact checkedTile183
+  · exact checkedTile184
+  · exact checkedTile185
+  · exact checkedTile186
+  · exact checkedTile187
+  · exact checkedTile188
+  · exact checkedTile189
+  · exact checkedTile190
+  · exact checkedTile191
+  · exact checkedTile192
+  · exact checkedTile193
+  · exact checkedTile194
+  · exact checkedTile195
+  · exact checkedTile196
+  · exact checkedTile197
+  · exact checkedTile198
+  · exact checkedTile199
+  · exact checkedTile200
+  · exact checkedTile201
+  · exact checkedTile202
+  · exact checkedTile203
+  · exact checkedTile204
+  · exact checkedTile205
+  · exact checkedTile206
+  · exact checkedTile207
+  · exact checkedTile208
+  · exact checkedTile209
+  · exact checkedTile210
+  · exact checkedTile211
+  · exact checkedTile212
+  · exact checkedTile213
+  · exact checkedTile214
+  · exact checkedTile215
+  · exact checkedTile216
+  · exact checkedTile217
+  · exact checkedTile218
+  · exact checkedTile219
+  · exact checkedTile220
+  · exact checkedTile221
+  · exact checkedTile222
+  · exact checkedTile223
+  · exact checkedTile224
+  · exact checkedTile225
+  · exact checkedTile226
+theorem checkedIndex (n : Nat) (hn : n<14494) : goodAt (upperIndex n) = true := by
+  have eq := Nat.div_add_mod n 64
+  have h := checkedTiles (n/64) (by omega) ⟨n%64,by omega⟩ (by change 64*(n/64)+n%64 < 14494; omega)
+  change goodAt (upperIndex (64*(n/64)+n%64)) = true at h
+  simpa only [eq] using h
+end GradedFusion.Upper
