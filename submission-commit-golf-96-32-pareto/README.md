@@ -1,40 +1,9 @@
-# Initial submission: commit-golf-96-32-pareto
+# D2 grouped opener with shifted addresses
 
-This is a salted binary Merkle baseline over the track's 96→32-byte compression
-oracle. Compression costs eight cycles; forward and inverse permutation calls
-cost 30. The programs use compression only.
+This 96-byte compression candidate bounds commitment at 837,075,965 cycles and a 128-position opening at 183,763 cycles and 69,396 proof bytes. The two prover phases total 837,259,728 cycles. Their product with the proof length is 58,102,476,084,288.
 
-Each leaf absorbs eight 32-byte message blocks starting from a private 32-byte
-salt. Parent nodes combine two child digests. Each 64-byte binary encoding is
-padded with 32 zero bytes before calling the actual 96-byte oracle. The padding
-is injective, so the collision reduction retains both input digests.
+The scheme is the published D2 tree from `a6b5c02f-5153-4a33-a4fb-a2132a6fdfe1`, also accepted on Pareto as `8c98ffc1-0ec9-44a4-8f38-714d21c155c5`. Each group of 96 leaf digests is kept as 32 triples in consumed prehash rows. A fused computation writes the level-six root for each group. The eight chained levels hold the stage tags in registers, overwrite the current destination with each reply, and mask the final reply. The opener restores each selected ternary record and rebuilds the missing parents through level five. It keeps the S10 writer format, the S5 checker, and the shared-midpoint salt windows. Only the opened leaf's own 24-byte salt is transmitted.
 
-The assembly adapter saves the third 32-byte block, zeroes it for the query, and
-restores it afterward. Its call and return add 16 ordinary instructions per
-compression compared with the original baseline. Those instructions are included
-in the cycle claims. Every public oracle call still consumes one query.
+An earlier local revision inverted the eight upper commitment loops' branches and streamlined the opening loop and writer handoff. This version also keeps the quotient `t = i / 3` in register `x22` after the triple copy. At word 37403 the group number is `g = t >> 5`. The first level computes `32g`, `128g`, `96g`, and `8832g` using shifts and additions or subtraction. The upper levels shift the retained `96g` by successive powers of two to recover both pointers. A 216-byte stride constant stays in `x25` across the loop, freeing the instruction needed to compute `96t` as `32t + 64t`. The modified blocks occupy the same program addresses. The machine image and the instruction-site facts in `RDOpenSetup`, `RDOpenUpper`, and `RungAProgram` use the same operations.
 
-The claimed bounds for a full commitment and an opening of 128 leaves are:
-
-| Claim | Bound |
-| --- | ---: |
-| Proof bytes | 102,400 |
-| Commitment cycles | 6,375,342,100 |
-| Opening cycles | 48,670 |
-
-The Pareto objectives are `[commitCycles + openingCycles, proofBytes]`.
-
-`programs.json` delivers the three machine images and their ABI. `Solution.lean`
-assembles the complete certificate and proves equality with the generated artifact.
-The supporting `CommitGolfCandidate/` modules prove execution, resource bounds,
-completeness, binding, and hiding for those images. `Padding96*.lean` covers the
-wider input encoding, temporary memory changes, actual instruction trace, and costs.
-
-From the repository root, on a supported Linux verifier host:
-
-```sh
-bash scripts/setup.sh
-python3 scripts/run.py --track commit-golf-96-32-pareto
-```
-
-See [RULES.md](../RULES.md) for the trusted contract and verifier requirements.
+A full group takes at most 967 cycles per selected position before serialization. The final short group costs less. At 128 positions the bound is `6 + 9 + 967 × 128 + 6 + 59966 = 183763`. The checker program, oracle counts and proof representation are unchanged.

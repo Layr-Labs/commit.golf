@@ -1,0 +1,124 @@
+import CommitGolfCandidate.D2Node
+import CommitGolfCandidate.D2StageRegs
+set_option Elab.async false
+set_option maxRecDepth 8000
+set_option maxHeartbeats 950000
+namespace CommitGolfCandidate.RungD.Stream
+open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp
+open Chained (Height Output calls)
+open S5Machine (pcAt srcAddr dstAddr count TreeState)
+open S4.Machine (W)
+theorem rows (o : Oracle) (l : Layer) (tail : Bool) (b k : Nat) (len:k≤validLanes l tail) (room:20*b+k≤count (height l))
+    (s salt : MachineState) (base : Nat→Output) (ip:s.pc=pcAt (origin l tail)) (regs:LaneRegs (height l) b s)
+    (st:State o base salt (height l) (20*b) s) :
+    let d:=height l;let n:=span d k
+    ∃ t, Run o s t n (n+7*(k*calls d)) (k*calls d) ∧ t.pc=pcAt (lanePC l tail k) ∧ LaneRegs d b t ∧
+      State o base salt d (20*b+k) t ∧ (0<k → t.getReg .x12=W (dstAddr d (20*b+(k-1)))) := by
+  induction k with
+  | zero=>
+    refine ⟨s,?_,ip,regs,st,fun bad=>by omega⟩
+    simpa only [span,Nat.mul_zero,Nat.zero_div,Nat.add_zero,Nat.zero_mul] using S5Machine.runs_id .commit true o s
+  | succ k ih=>
+    obtain ⟨a,head,pa,ra,sa,_⟩:=ih (by omega) (by omega)
+    obtain ⟨t,run,pt,rt,ss,ptr⟩:=node o l tail b k (by omega) a salt base (by omega) ra pa sa
+    let d:=height l
+    have total:=S5Machine.runs_comp head run
+    have amt:span d (k+1)=span d k+(6+2*calls d+k%2):=by unfold span;rw [Nat.mul_succ];omega
+    refine ⟨t,?_,pt,rt,ss,fun _=>ptr⟩
+    change Run o s t (span d (k+1)) _ _
+    rw [amt];convert total using 1 <;> dsimp only [d] at * <;> simp only [Nat.succ_mul,Nat.add_mul,Nat.one_mul] at * <;> omega
+def loopSteps (l : Layer) (k : Nat) :=
+  (span (height l) 20+4)*k+(if k=count (height l)/20 then 1 else 0)
+theorem bulk (o : Oracle) (l : Layer) (k : Nat) (bk:k≤count (height l)/20)
+    (s salt : MachineState) (base : Nat→Output) (pc:s.pc=pcAt (loop l)) (r:LaneRegs (height l) 0 s)
+    (init:State o base salt (height l) 0 s) :
+    let d:=height l;let n:=loopSteps l k;let full:=count (height l)/20
+    ∃ t,Run o s t n (n+7*((20*k)*calls (height l))) ((20*k)*calls (height l)) ∧ t.pc=pcAt (if k<full then loop l else latch l+2) ∧
+      LaneRegs d k t ∧ State o base salt d (20*k) t := by
+  have enough:1<count (height l)/20:=(shape l).1
+  induction k with
+  | zero=>
+    have none:loopSteps l 0=0:=by simp [loopSteps,show ¬0=count (height l)/20 by omega]
+    refine ⟨s,?_,?_,r,init⟩
+    · simp only [none,Nat.mul_zero,Nat.zero_mul,Nat.add_zero];exact S5Machine.runs_id .commit true o s
+    · simpa only [if_pos (by omega : 0<count (height l)/20)] using pc
+  | succ k ih=>
+    have more:k<count (height l)/20:=by omega
+    obtain ⟨a,pre,pa,ra,sa⟩:=ih more.le
+    rw [if_pos more] at pa
+    obtain ⟨b,bank,pb,rb,sb,_⟩:=rows o l false k 20 le_rfl (by omega) a salt base pa ra sa
+    rw [(allSites l).2.2.2.1] at pb
+    obtain ⟨c,inc,pc',mc,rc⟩:=bump o l k b more pb rb
+    obtain ⟨t,edge,pt,mt,rt⟩:=branch o l (k+1) c bk pc' rc
+    have total:=S5Machine.runs_comp (S5Machine.runs_comp (S5Machine.runs_comp pre bank) inc) edge
+    change Run o s t (loopSteps l k+span (height l) 20+3+(if decide (k+1<count (height l)/20) then 1 else 2)) _ _ at total
+    have amt:loopSteps l (k+1)=loopSteps l k+span (height l) 20+3+(if decide (k+1<count (height l)/20) then 1 else 2):=by
+      unfold loopSteps;rw [Nat.mul_succ,if_neg (by omega : ¬k=count (height l)/20)];simp only [Nat.add_zero,decide_eq_true_eq];split_ifs <;> omega
+    have q:20*(k+1)*calls (height l)=20*k*calls (height l)+20*calls (height l):=by ring
+    refine ⟨t,?_,by simpa only [decide_eq_true_eq] using pt,rt,?_⟩
+    · rw [amt,q];convert total using 1 <;> omega
+    · rw [Nat.mul_succ];exact sb.same (mt.trans mc)
+private theorem moveTree {o : Oracle} {base salt d g u} (old:TreeState o.compression base salt d g) (dBound:d≤24)
+    (eq:Models u (words g)) : TreeState o.compression base salt d u := by
+  have same (a n : Nat) (b:a+n≤2^36) := eq.all (Models.start g) a n b
+  constructor
+  · intro h b i bi;exact (same _ _ ((S5Machine.parent_below_salts h i bi).trans (by decide))).trans (old.nodes h b i bi)
+  · intro a n lo hi;exact (same _ _ (hi.trans (by decide))).trans (old.salts a n lo hi)
+  · exact old.deep
+  · intro h p k pad
+    have lim:=S5Machine.padValid h p k pad
+    obtain ⟨hi,lo⟩:=old.pads h p k pad
+    refine ⟨(same _ _ (by change _+32≤5905584160 at lim;omega)).trans hi,fun b=>(same _ _ (by change _+32≤5905584160 at lim;omega)).trans (lo b)⟩
+def stageSteps (l : Layer) := let d:=height l;(header l).length+(span d 20+4)*(count d/20)+span d (count d%20)+2
+theorem stage (o : Oracle) (l : Layer) (s salt : MachineState) (base : Nat→Output) (ip:s.pc=pcAt (entry l)) (mode:Mode s)
+    (known:TreeState o.compression base salt (height l).val s) (blank:Fresh (words s) (floorAt (height l) 0)) :
+    let d:=height l;let steps:=stageSteps l;let q:=count d*calls d
+    ∃ t,Run o s t steps (steps+7*q) q ∧ t.pc=pcAt (ending l) ∧ Mode t ∧ TreeState o.compression base salt (d.val+1) t ∧
+      Fresh (words t) (floorAt (d.val+1) 0) := by
+  intro d steps q
+  let full:=count d/20;let tail:=count d%20
+  have sum:20*full+tail=count d:=Nat.div_add_mod (count d) 20
+  have non:0<tail:=(shape l).2.1
+  obtain ⟨a,head,p0,m0,r0⟩:=enter o l s ip mode
+  have init:State o base salt d 0 s:=⟨⟨s,0,known,fun _ bad=>by omega,blank,Models.start s⟩⟩
+  obtain ⟨b,blocks,p1,r1,s1⟩:=bulk o l full le_rfl a salt base p0 r0 (init.same m0)
+  rw [if_neg (by dsimp [full];omega : ¬full<count d/20)] at p1
+  obtain ⟨c,body,cp,rc,sc,pointer⟩:=rows o l true full tail le_rfl sum.le b salt base p1 r1 s1
+  change c.pc=pcAt (lanePC l true (validLanes l true)) at cp
+  rw [(allSites l).2.2.2.2.1] at cp
+  change State o base salt d (20*full+tail) c at sc
+  rw [sum] at sc
+  obtain ⟨g,tag,prev,out,fresh,view⟩:=sc.witness
+  have hcount:0<count d:=by omega
+  let j:=count d-1
+  let addr:=floorAt d j+64
+  have lim:=range d j (chained l) (by dsimp [j];omega)
+  have dst:c.getReg .x12=W (floorAt d j):=by have val:=pointer non;rw [dst_floor] at val;exact val.trans (congrArg (fun i=>W (floorAt d i)) (by dsimp [j];omega))
+  obtain ⟨done_,pc',regs,mem⟩:=singleStore o c (ending l-1) addr .x12 .x0 64 0 cp (R4.hasOp_sound (allSites l).2.2.1)
+    (by rw [dst];exact (BitVec.ofNat_add ..).symm) rfl (by dsimp [addr];omega) (by change _≤2^36;dsimp [addr];unfold Ceiling at lim;omega)
+  let t:=(c.setMem (W addr) 0).setPC (c.pc+4)
+  have zero:Models t (words g):=by
+    have endMem:Models t (put (pending (words g) d (count d) tag) addr 0):=(view.word addr 0 (by dsimp [addr];unfold Ceiling at lim;omega)).mem mem
+    intro i bi;rw [endMem _ bi]
+    by_cases same:8*i=addr
+    · rw [put,if_pos same]
+      have loc:=pending_cell (d:=d.val) hcount
+      have valid:floorAt d (count d)≤addr:=by dsimp [addr,j];split at loc <;> omega
+      exact (fresh i (by omega) (by dsimp [addr] at same;omega)).symm
+    · simp only [put,if_neg same,pending,if_neg (by omega : ¬count d=0)]
+      exact if_neg same
+  have ep:0<ending l:=(show ∀ l:Layer,0<ending l by decide) l
+  refine ⟨t,?_,pc'.trans (congrArg pcAt (by omega)),rc.toMode.stable (fun h _ _ _=>regs h),
+    moveTree (S5Machine.close_level prev out) (by have:=(height l).isLt;omega) zero,?_⟩
+  · have run:=S5Machine.runs_comp (S5Machine.runs_comp (S5Machine.runs_comp head blocks) body) done_
+    have divpos:0<full:=(by dsimp [full,d];have:=(shape l).1;omega)
+    have bill:loopSteps l full=(span d 20+4)*full+1:=by simp [loopSteps,full,d]
+    have queries:20*full*calls d+tail*calls d=q:=by dsimp [q];rw [←Nat.add_mul,sum]
+    change Run o s t ((header l).length+loopSteps l full+span d tail+1)
+      ((header l).length+(loopSteps l full+7*(20*full*calls d))+(span d tail+7*(tail*calls d))+1)
+      (0+20*full*calls d+tail*calls d+0) at run
+    change Run o s t ((header l).length+(span d 20+4)*full+span d tail+2) (((header l).length+(span d 20+4)*full+span d tail+2)+7*q) q
+    rw [bill] at run;convert run using 1 <;> omega
+  · intro i lo hi;rw [zero _ (by unfold Ceiling at hi;omega)]
+    exact fresh _ ((end_floor d (chained l)).trans lo) hi
+end CommitGolfCandidate.RungD.Stream
