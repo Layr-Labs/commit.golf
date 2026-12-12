@@ -1,0 +1,132 @@
+import CommitGolfCandidate.W64GroupRow
+import CommitGolfCandidate.GroupedEval
+
+namespace CommitGolfCandidate.W64.Group
+open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp TwoPermutationPrototype
+open TwoPermutationPrototype.RV64 TwoPermutationPrototype.Grouped TwoPermutationPrototype.Sampling
+open Slots Pointers Seg Node
+set_option autoImplicit false
+set_option Elab.async false
+set_option maxHeartbeats 800000
+set_option maxRecDepth 6000
+attribute [local irreducible] execute writeBits readBuffer ArtifactEncoding.decode
+
+def body (l : Nat) (prev : Option Op) : List Op → List Instr
+  | [] => []
+  | op::more => emitted l prev op ++ body l (some op) more
+
+theorem instructions_split (l : Nat) (prev : Option Op) (ops : List Op) :
+    instructions l prev ops = body l prev ops ++ [.ADD .x14 .x14 .x16] := by
+  induction ops generalizing prev with
+  | nil => rfl
+  | cons op more ih => simp only [instructions,body,ih,List.append_assoc]
+
+def walk (g l : Nat) (prev : Option Op) (ops : List Op) (s : MachineState) : Trace :=
+  match ops with
+  | [] => pure s
+  | op::more => row s g l prev op >>= walk g l (some op) more
+
+def applyRow (o : Oracle) (s : MachineState) (g l : Nat) (prev : Option Op) (op : Op) :=
+  respond s g l prev op (o.compression (ask s g op))
+
+def fixed (o : Oracle) (g l : Nat) (prev : Option Op) (ops : List Op) (s : MachineState) : MachineState :=
+  match ops with
+  | [] => s
+  | op::more => fixed o g l (some op) more (applyRow o s g l prev op)
+
+theorem fixed_row (o : Oracle) (s : MachineState) (g l : Nat) (prev : Option Op) (op : Op) :
+    o.run (row s g l prev op)=pure (applyRow o s g l prev op,1) := by
+  simp only [row,applyRow,oracle_run_public_bind,oracle_run_pure,pure_bind];rfl
+
+theorem fixed_walk (o : Oracle) (g l : Nat) (prev : Option Op) (ops : List Op) (s : MachineState) :
+    o.run (walk g l prev ops s)=pure (fixed o g l prev ops s,ops.length) := by
+  induction ops generalizing s prev with
+  | nil => exact oracle_run_pure ..
+  | cons op more ih =>
+    rw [walk,oracle_run_bind,fixed_row,pure_bind]
+    simp only [ih,pure_bind,fixed,List.length_cons,Nat.add_comm 1]
+
+private theorem witness {s g l prev op t} (hit : t ∈ support (row s g l prev op)) :
+    ∃ y : BitVec 256, t=respond s g l prev op y := by
+  simp only [row,mem_support_bind_iff,support_pure,Set.mem_singleton_iff] at hit
+  obtain ⟨y,_,h⟩ := hit
+  exact ⟨y,h⟩
+
+structure Effect (g : Nat) (s t : MachineState) (steps : Nat) : Prop where
+  pc : t.pc=s.pc+BitVec.ofNat 64 (4*steps)
+  regs : ∀ r : Reg, Reg.x10≠r → Reg.x12≠r → t.getReg r=s.getReg r
+  outside : ∀ a n, a+n≤2^64 → (a+n≤8*treeWord g ∨ 8*(treeWord g+72)≤a) →
+    readBuffer t a n=readBuffer s a n
+
+theorem Effect.refl (g : Nat) (s : MachineState) : Effect g s s 0 := ⟨by simp,fun _ _ _ => rfl,fun _ _ _ _ => rfl⟩
+
+theorem Effect.trans {g s t u n m} (h : Effect g s t n) (k : Effect g t u m) : Effect g s u (n+m) := by
+  refine ⟨?_,fun r a b => (k.regs r a b).trans (h.regs r a b), fun a len hi sep =>
+    (k.outside a len hi sep).trans (h.outside a len hi sep)⟩
+  rw [k.pc,h.pc,Nat.mul_add,BitVec.ofNat_add,BitVec.add_assoc]
+
+theorem row_effect (s : MachineState) (g l : Nat) (prev : Option Op) (op : Op) (y : BitVec 256)
+    (bound : g<131072) (shape : inRange op) (r : Entry s g l prev) (ok : valid l prev op=true) :
+    Effect g s (respond s g l prev op y) (emitted l prev op).length := by
+  refine ⟨response_pc ..,response_keep s g l prev op y,?_⟩
+  intro a n fit apart
+  have mem := response_mem s g l prev op y bound shape r ok
+  rw [read_buffer_memory_congr _ _ mem]
+  apply write_bits_read_outside
+  · have := dst_lt op shape;unfold treeWord;omega
+  · exact fit
+  · have := dst_lt op shape;unfold treeWord at *;omega
+
+theorem walk_effect (g l : Nat) (prev : Option Op) (ops : List Op) (s t : MachineState)
+    (bound : g<131072) (shape : ∀ op∈ops,inRange op) (r : Entry s g l prev)
+    (ok : block l prev ops=true) (hit : t∈support (walk g l prev ops s)) : Effect g s t (body l prev ops).length := by
+  induction ops generalizing prev s with
+  | nil =>
+    simp only [walk,support_pure,Set.mem_singleton_iff] at hit
+    subst t;exact Effect.refl ..
+  | cons op more ih =>
+    rw [walk,mem_support_bind_iff] at hit
+    obtain ⟨u,hu,rest⟩ := hit
+    obtain ⟨y,rfl⟩ := witness hu
+    simp only [block,Bool.and_eq_true] at ok
+    obtain ⟨one,tail⟩ := ok
+    rw [body,List.length_append]
+    exact (row_effect s g l prev op y bound (shape op (by simp)) r one).trans
+      (ih (some op) _ (fun a h => shape a (by simp [h])) (response_entry _ _ _ _ _ _ r one) tail rest)
+
+theorem walk_run (im : Image) (g l : Nat) (prev : Option Op) (ops : List Op) (s : MachineState)
+    (bound : g<131072) (shape : ∀ op∈ops,inRange op) (r : Entry s g l prev)
+    (ok : block l prev ops=true) (listed : Listed im s.pc (body l prev ops)) :
+    Runs im s (walk g l prev ops s) (body l prev ops).length ops.length := by
+  induction ops generalizing s prev with
+  | nil => simp [body,walk,Runs,Execution.charge]
+  | cons op more ih =>
+    simp only [block,Bool.and_eq_true] at ok
+    obtain ⟨one,tail⟩ := ok
+    have c := listed_append (show Listed im s.pc (emitted l prev op ++ body l (some op) more) from listed)
+    rw [walk,body,List.length_append,List.length_cons, Nat.add_comm more.length 1]
+    apply compose (row_run im s g l prev op bound (shape op (by simp)) r one c.1)
+    intro t reach;obtain ⟨y,rfl⟩ := witness reach
+    apply ih _ _ (fun a h => shape a (by simp [h])) (response_entry _ _ _ _ _ _ r one) tail
+    rw [response_pc]
+    exact c.2
+
+theorem listed_schedule (lane : Fin 64) :
+    Listed (Artifact.submission.image .commit) (wordPC (GroupCode.startWord lane.val))
+      (instructions lane.val none schedule) := by
+  have length : ∀ l : Fin 64, (instructions l.val none schedule).length=197 := by decide +kernel
+  intro j bound s pc
+  have hj : j<197 := length lane ▸ bound
+  let ix := GroupCode.startWord lane.val+j
+  have inside : ix<236900 := by have := lane.isLt;dsimp [ix,GroupCode.startWord];omega
+  have addr : s.pc=wordPC ix := by
+    rw [pc,wordPC,wordPC,←BitVec.ofNat_add];apply congrArg;dsimp [ix];omega
+  rw [W64.fetched (Artifact.submission.image .commit) Artifact.commitCode rfl s ix inside (by omega) addr]
+  have dec := decoded lane j hj
+  change Manifest.decodeBase (if h : ix<236900 then Artifact.commitCode.get 32 ⟨ix,h⟩ else 0)=_ at dec
+  simp only [dite_eq_left inside,List.getElem?_eq_getElem bound,Option.getD_some,Manifest.decodeBase] at dec
+  cases e : decodeInstruction (Artifact.commitCode.get 32 ⟨ix,inside⟩) with
+  | none => simp [e] at dec
+  | some a => cases a <;> simp_all
+
+end CommitGolfCandidate.W64.Group
