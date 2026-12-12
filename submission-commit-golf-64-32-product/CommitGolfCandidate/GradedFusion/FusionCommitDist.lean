@@ -21,7 +21,7 @@ noncomputable def endState (o : Oracle) (m : Message) (w : List (List PairWord))
   rootPrefix (checkEvaluation o (upperTrace (upperState o m w))).1 10
 
 private theorem measuredResult (s : MachineState) : totalResult s =
-    (⟨.success,rootPrefix s 10,1263938827,84186367⟩ : Execution) := rfl
+    (⟨.success,rootPrefix s 10,1263920395,84186367⟩ : Execution) := rfl
 
 private theorem publicResult (o : Oracle) (p : OracleComp World MachineState) (count : Nat)
     (run : RunPublic o p count) :
@@ -31,7 +31,7 @@ private theorem publicResult (o : Oracle) (p : OracleComp World MachineState) (c
 
 theorem fixedCommit (o : Oracle) (msg : Message) :
     GradedParent.fixedOracleRun o (CommitGolf.Artifact.submission.run .commit msg) =
-      (pairDraws >>= fun w => pure (⟨.success,endState o msg w,1263938827,84186367⟩ : Execution)) := by
+      (pairDraws >>= fun w => pure (⟨.success,endState o msg w,1263920395,84186367⟩ : Execution)) := by
   unfold GradedParent.fixedOracleRun
   rw [commitRun,map_bind]
   apply bind_congr; intro w

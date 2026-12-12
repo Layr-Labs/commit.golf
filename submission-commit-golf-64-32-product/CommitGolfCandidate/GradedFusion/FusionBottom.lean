@@ -14,11 +14,11 @@ attribute [local irreducible] execute ArtifactEncoding.decode List.range List.ma
 /-- Execution of the frozen image from the benchmark's ABI to the completed
     level-six roots. The continuation can inspect every register and memory byte. -/
 theorem bottomRun (o : Oracle) (msg : Message) (fuel : Nat) :
-    o.run (execute trialCommit (269840403+fuel) (CommitGolf.Artifact.submission.initialState .commit msg) true) =
+    o.run (execute trialCommit (269821971+fuel) (CommitGolf.Artifact.submission.initialState .commit msg) true) =
       (pairDraws >>= fun w =>
-        (fun p : Execution × Nat => (p.1.charge 1257861139 83623936, 83623936+p.2)) <$>
+        (fun p : Execution × Nat => (p.1.charge 1257842707 83623936, 83623936+p.2)) <$>
           o.run (execute trialCommit fuel (BBottom.bottomState o msg w) true)) := by
-  rw [show 269840403+fuel = 20+(Loop.remSteps 2048+fuel) by unfold Loop.remSteps; omega,
+  rw [show 269821971+fuel = 20+(Loop.remSteps 2048+fuel) by unfold Loop.remSteps; omega,
     trialSetup o msg _,
     Loop.macro_loop_run o (macroRun o) (fun m hm s inv ws hn => (BBottom.macroStep_regs o m hm s inv ws hn).1)
       2048 0 rfl (by decide) (BBottom.setupState msg) (BBottom.setup_regs msg) fuel, map_bind]
