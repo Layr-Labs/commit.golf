@@ -70,11 +70,11 @@ def narrowCycles (n stop : Nat) := narrowSteps n - narrowSteps stop + 7*(n-stop)
 theorem measuredAccounting :
     1257857043 + 2*2048 + 10 + 3 + narrowCycles 262143 65537 + 16 + 3518261 +
       narrowCycles 255 1 + 17 + 11 = 1263938827 ∧
-    52448 + 38 + 689*128 = 140678 ∧
-    (1263938827 + 140678) * 66760 = 84389947753800 ∧
+    52448 + 39 + 686*128 = 140295 ∧
+    (1263938827 + 140295) * 66760 = 84389922184720 ∧
     (1270420997 + (52448-128)) * 66760 = 84816798642920 := by decide +kernel
 
 theorem openingBudget (k : Nat) (bound : k ≤ 2^24) :
-    62*k + k ≤ 100*k ∧ 7000000000 + 38 + 252*k < 17179934720 := by omega
+    62*k + k ≤ 100*k ∧ 7000000000 + 39 + 249*k < 17179934720 := by omega
 
 end GradedFusionTrial

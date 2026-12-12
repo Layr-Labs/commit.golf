@@ -91,9 +91,9 @@ structure RebuildLaw (g : Rung) (im : Image) where
   post : ∀ o ps pre, RebuildEntry g ps pre →
     Rebuilt g (parent g o.compression) ps pre (finish o ps pre)
   run : ∀ (o : Oracle) ps pre fuel, RebuildEntry g ps pre →
-    o.run (execute im ((10+252*ps.card)+fuel) pre true) =
+    o.run (execute im ((11+249*ps.card)+fuel) pre true) =
       (do let (e,n) ← o.run (execute im fuel (finish o ps pre) true)
-          pure (e.charge (10+689*ps.card) (62*ps.card), n+62*ps.card))
+          pure (e.charge (11+686*ps.card) (62*ps.card), n+62*ps.card))
 
 theorem rebuiltLeaves {w r o m salts} {td : BitVec w} (h : Stored r o m salts td) (i : Index) :
     rawLeaf td i.val = c3pDigestWindow i (reply o m salts i) := by

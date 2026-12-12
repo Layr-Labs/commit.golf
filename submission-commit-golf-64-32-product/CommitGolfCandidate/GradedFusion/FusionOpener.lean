@@ -89,7 +89,7 @@ theorem restoredABI (td : TD) (ps : Positions) (o : Oracle) (t : MachineState)
     the selected low nodes reconstructed and the rest of memory framed. -/
 theorem nonemptyPrefix (o : Oracle) (td : TD) (ps : Positions) (pos : 0 < ps.card) :
     let s := init td ps
-    ∃ t, DetRun o trialOpening s (39+252*ps.card) (writerState t) (39+689*ps.card) (62*ps.card) ∧
+    ∃ t, DetRun o trialOpening s (40+249*ps.card) (writerState t) (40+686*ps.card) (62*ps.card) ∧
       Rebuilt .B (parent .B o.compression) ps (savedState s) t ∧
       (writerState t).pc = cpc 1 ∧ (writerState t).mem = t.mem ∧
       ∀ r, (writerState t).getReg r = (donorHead s).getReg r := by
@@ -100,7 +100,7 @@ theorem nonemptyPrefix (o : Oracle) (td : TD) (ps : Positions) (pos : 0 < ps.car
   obtain ⟨t,run,ok⟩ := GradedRebuild.rebuildExists o ps _ (prepared td ps pos)
   have whole := ((nonemptyEntry o s rfl nz).trans run).trans (restore o t ok.next)
   refine ⟨t,?_,ok,writerPC t ok.next,writerMemory t,restoredABI td ps o t ok⟩
-  simpa only [Nat.zero_add,Nat.add_zero,show 9+(10+252*ps.card)+20 = 39+252*ps.card by omega,
-    show 9+(10+689*ps.card)+20 = 39+689*ps.card by omega] using whole
+  simpa only [Nat.zero_add,Nat.add_zero,show 9+(11+249*ps.card)+20 = 40+249*ps.card by omega,
+    show 9+(11+686*ps.card)+20 = 40+686*ps.card by omega] using whole
 
 end GradedFusion.Opening

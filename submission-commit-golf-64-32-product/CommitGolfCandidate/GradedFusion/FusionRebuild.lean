@@ -14,7 +14,7 @@ attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.deco
 
 structure LoopInv (o : Oracle) (ps : Positions) (pre u : MachineState) (iter : Nat) : Prop where
   x14 : u.getReg .x14 = W (8187289632 + 8 * iter)
-  x17 : u.getReg .x17 = W (ps.card - iter)
+  x17 : u.getReg .x17 = W (8187289632 + 8 * ps.card)
   x5 : u.getReg .x5 = 0
   x9 : u.getReg .x9 = W tdBase
   x11 : u.getReg .x11 = 64
@@ -32,7 +32,8 @@ structure LoopInv (o : Oracle) (ps : Positions) (pre u : MachineState) (iter : N
 private theorem oneIteration (o : Oracle) (ps : Positions) (pre s : MachineState)
     (entry : RebuildEntry .B ps pre) (iter : Nat) (hiter : iter < ps.card)
     (hpc : s.pc = pc 12707) (inv : LoopInv o ps pre s iter) :
-    ∃ t, DetRun o opImg s 252 t 689 62 ∧
+    ∃ t, DetRun o opImg s (if iter + 1 = ps.card then 250 else 249) t
+        (if iter + 1 = ps.card then 687 else 686) 62 ∧
       t.pc = (if iter + 1 = ps.card then pc 12626 else pc 12707) ∧
       LoopInv o ps pre t (iter + 1) := by
   have hlen : (ps.sort (· ≤ ·)).length = ps.card := Finset.length_sort _
@@ -47,8 +48,8 @@ private theorem oneIteration (o : Oracle) (ps : Positions) (pre s : MachineState
   have hmem : ∃ i ∈ ps, i.val / 64 = g :=
     ⟨item, (Finset.mem_sort (· ≤ ·)).mp (List.getElem_mem hjlen), rfl⟩
   -- Split batchBody into coords, levels 1..5, and latch
-  have bodyEq : batchBody .B = coords ++ (level .B 1 ++ (level .B 2 ++ (level .B 3 ++ (level .B 4 ++ (level .B 5 ++
-      [.ADDI .x14 .x14 8, .ADDI .x17 .x17 4095, .BEQ .x17 .x0 8, .JAL .x0 (BitVec.ofInt 21 (-1004))]))))) := by
+  have bodyEq : batchBody .B = coords ++ (level .B 1 ++ (level .B 2 ++ (level .B 3 ++ (level .B 4 ++ (levelLast .B 5 ++
+      [.ADDI .x14 .x14 8, .BNE .x14 .x17 (BitVec.ofInt 13 (-992))]))))) := by
     simp [batchBody, List.append_assoc]
   have bl := batchListed
   rw [bodyEq] at bl
@@ -63,7 +64,7 @@ private theorem oneIteration (o : Oracle) (ps : Positions) (pre s : MachineState
   have hl2 : (level .B 2).length = 67 := by decide
   have hl3 : (level .B 3).length = 35 := by decide
   have hl4 : (level .B 4).length = 19 := by decide
-  have hl5 : (level .B 5).length = 11 := by decide
+  have hl5 : (levelLast .B 5).length = 10 := by decide
   -- Coords
   have hidxRead : readBuffer s (8187289632 + 8 * iter) 8 = W item.val :=
     (frameOutside_indices inv.frame iter (by omega)).trans (entry.sorted iter hjlen)
@@ -106,8 +107,8 @@ private theorem oneIteration (o : Oracle) (ps : Positions) (pre s : MachineState
       ((s3Keep .x13 (by decide) (by decide) (by decide) (by decide) (by decide)).trans ((s2Keep .x13 (by decide) (by decide) (by decide) (by decide) (by decide)).trans ((s1Keep .x13 (by decide) (by decide) (by decide) (by decide) (by decide)).trans s0Keep13)))
       s3_28 (by simpa using s3_7) fr3 (fun _ => s3Nodes) l4C
   rw [hl4] at pc4 l5C latchC
-  obtain ⟨s5, rL5, pc5, _, _, s5Keep, fr5, s5Nodes, s5Other⟩ :=
-    runLevel o ps pre s4 12944 g 5 hg (by decide) (by decide) hmem pc4
+  obtain ⟨s5, rL5, pc5, s5Keep, fr5, s5Nodes, s5Other⟩ :=
+    runLevelLast o ps pre s4 12944 g 5 hg (by decide) (by decide) hmem pc4
       ((s4Keep .x5 (by decide) (by decide) (by decide) (by decide) (by decide)).trans ((s3Keep .x5 (by decide) (by decide) (by decide) (by decide) (by decide)).trans ((s2Keep .x5 (by decide) (by decide) (by decide) (by decide) (by decide)).trans ((s1Keep .x5 (by decide) (by decide) (by decide) (by decide) (by decide)).trans s0Keep5))))
       ((s4Keep .x9 (by decide) (by decide) (by decide) (by decide) (by decide)).trans ((s3Keep .x9 (by decide) (by decide) (by decide) (by decide) (by decide)).trans ((s2Keep .x9 (by decide) (by decide) (by decide) (by decide) (by decide)).trans ((s1Keep .x9 (by decide) (by decide) (by decide) (by decide) (by decide)).trans s0Keep9))))
       ((s4Keep .x11 (by decide) (by decide) (by decide) (by decide) (by decide)).trans ((s3Keep .x11 (by decide) (by decide) (by decide) (by decide) (by decide)).trans ((s2Keep .x11 (by decide) (by decide) (by decide) (by decide) (by decide)).trans ((s1Keep .x11 (by decide) (by decide) (by decide) (by decide) (by decide)).trans s0Keep11))))
@@ -119,91 +120,74 @@ private theorem oneIteration (o : Oracle) (ps : Positions) (pre s : MachineState
     (s5Keep q h7 h10 h12 h28 h29).trans ((s4Keep q h7 h10 h12 h28 h29).trans
       ((s3Keep q h7 h10 h12 h28 h29).trans ((s2Keep q h7 h10 h12 h28 h29).trans
         ((s1Keep q h7 h10 h12 h28 h29).trans (s0Keep q h6 h7 h28 h29)))))
-  -- Latch: addi x14,x14,8 ; addi x17,x17,-1 ; beq x17,x0,8 ; jal ...
+  -- Latch: addi x14,x14,8 ; bne x14,x17,<12707> ; (after the last position) jal <12626>
   let u1 := (s5.setReg .x14 (s5.getReg .x14 + signExtend12 8)).setPC (s5.pc + 4)
-  let u2 := (u1.setReg .x17 (u1.getReg .x17 + signExtend12 4095)).setPC (u1.pc + 4)
   have r14 : DetRun o opImg s5 1 u1 1 0 := DetRun.step1 (latchC 0 (by decide) s5 pc5) rfl rfl
-  have pc14 : u1.pc = pc 12956 := addPC pc5 1
-  have r17 : DetRun o opImg u1 1 u2 1 0 := DetRun.step1 (latchC 1 (by decide) u1 pc14) rfl rfl
-  have pc17 : u2.pc = pc 12957 := addPC pc14 1
-  have u2_14 : u2.getReg .x14 = W (8187289632 + 8 * (iter + 1)) := by
-    have : u2.getReg .x14 = u1.getReg .x14 := by
-      simp only [u2, MachineState.getReg_setPC, MachineState.getReg_setReg_ne _ _ _ _ (by decide : Reg.x17 ≠ .x14)]
-    rw [this]; change s5.getReg .x14 + signExtend12 8 = _
+  have pc14 : u1.pc = pc 12955 := addPC pc5 1
+  have u1_14 : u1.getReg .x14 = W (8187289632 + 8 * (iter + 1)) := by
+    change s5.getReg .x14 + signExtend12 8 = _
     rw [keep5 .x14 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide), inv.x14,
         show signExtend12 (8 : BitVec 12) = W 8 by decide, ← BitVec.ofNat_add]
     congr 1 <;> omega
-  have u2_17 : u2.getReg .x17 = W (ps.card - (iter + 1)) := by
-    change u1.getReg .x17 + signExtend12 4095 = _
-    have : u1.getReg .x17 = s5.getReg .x17 := by
-      simp only [u1, MachineState.getReg_setPC, MachineState.getReg_setReg_ne _ _ _ _ (by decide : Reg.x14 ≠ .x17)]
-    rw [this, keep5 .x17 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide), inv.x17]
-    rw [show signExtend12 (4095 : BitVec 12) = -1#64 by decide]
-    have decrement (k : Nat) : W (k+1) + -1#64 = W k := by
-      unfold W
-      rw [BitVec.ofNat_add, ← BitVec.sub_eq_add_neg, BitVec.add_sub_cancel]
-    rw [show ps.card - iter = (ps.card - (iter+1))+1 by omega]
-    exact decrement _
-  have u2Keep : ∀ q : Reg, q ≠ .x14 → q ≠ .x17 → u2.getReg q = s5.getReg q := by
-    intro q h14 h17
-    simp only [u2, u1, MachineState.getReg_setPC,
-      MachineState.getReg_setReg_ne _ _ _ _ h17.symm, MachineState.getReg_setReg_ne _ _ _ _ h14.symm]
-  have branchAndJump : ∃ t, DetRun o opImg u2 2 t 2 0 ∧
+  have u1Keep : ∀ q : Reg, q ≠ .x14 → u1.getReg q = s5.getReg q := by
+    intro q h14
+    simp only [u1, MachineState.getReg_setPC, MachineState.getReg_setReg_ne _ _ _ _ h14.symm]
+  have u1_17 : u1.getReg .x17 = W (8187289632 + 8 * ps.card) :=
+    (u1Keep .x17 (by decide)).trans ((keep5 .x17 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans inv.x17)
+  have branchAndJump : ∃ t, DetRun o opImg u1 (if iter + 1 = ps.card then 2 else 1) t
+      (if iter + 1 = ps.card then 2 else 1) 0 ∧
       t.pc = (if iter + 1 = ps.card then pc 12626 else pc 12707) ∧
-      t.mem = u2.mem ∧ (∀ q : Reg, t.getReg q = u2.getReg q) := by
+      t.mem = u1.mem ∧ (∀ q : Reg, t.getReg q = u1.getReg q) := by
     by_cases last : iter + 1 = ps.card
-    · have z : u2.getReg .x17 = u2.getReg .x0 := by
-        rw [u2_17, show ps.card - (iter + 1) = 0 by omega]; rfl
-      let u3 := u2.setPC (pc 12959)
-      have st3 : ordinaryStep u2 (.base (.BEQ .x17 .x0 8)) = some u3 := by
-        simp only [ordinaryStep, memoryArgumentsValid, memAccess, ite_true, execInstrBr, z, pc17]
-        exact congrArg (some ∘ u2.setPC) (by decide)
-      have r3 : DetRun o opImg u2 1 u3 1 0 := DetRun.step1 (latchC 2 (by decide) u2 pc17) st3 rfl
+    · have z : u1.getReg .x14 = u1.getReg .x17 := by rw [u1_14, u1_17, last]
+      let u3 := u1.setPC (pc 12956)
+      have st3 : ordinaryStep u1 (.base (.BNE .x14 .x17 (BitVec.ofInt 13 (-992)))) = some u3 := by
+        have test : (u1.getReg .x14 != u1.getReg .x17) = false := by rw [z]; simp
+        simp only [ordinaryStep, memoryArgumentsValid, memAccess, ite_true, execInstrBr, test, Bool.false_eq_true,
+          ite_false, pc14, u3]
+        exact congrArg (some ∘ u1.setPC) (by decide)
+      have r3 : DetRun o opImg u1 1 u3 1 0 := DetRun.step1 (latchC 1 (by decide) u1 pc14) st3 rfl
       let t := u3.setPC (pc 12626)
-      have st4 : ordinaryStep u3 (.base (.JAL .x0 (BitVec.ofInt 21 (4 * ((Rung.B.inverseStart : Int) - (Rung.B.rebuildStart + 262 : Nat)))))) = some t := by
+      have st4 : ordinaryStep u3 (.base (.JAL .x0 (BitVec.ofInt 21 (4 * ((Rung.B.inverseStart : Int) - (Rung.B.rebuildStart + exitIndex .B : Nat)))))) = some t := by
         simp only [ordinaryStep, memoryArgumentsValid, memAccess, ite_true, execInstrBr, u3, t,
           MachineState.setReg, MachineState.setPC]
-        exact congrArg (some ∘ u2.setPC) (by decide)
+        exact congrArg (some ∘ u1.setPC) (by decide)
       have r4 : DetRun o opImg u3 1 t 1 0 := DetRun.step1 (exitJumpSite u3 rfl) st4 rfl
-      exact ⟨t, r3.trans r4, by simp only [last, t, ite_true, ite_false, MachineState.setPC], rfl, fun _ => rfl⟩
-    · have nz : u2.getReg .x17 ≠ u2.getReg .x0 := by
-        rw [u2_17]
+      refine ⟨t, ?_, by simp only [last, t, ite_true, MachineState.setPC], rfl, fun _ => rfl⟩
+      simpa only [last, ite_true] using r3.trans r4
+    · have nz : u1.getReg .x14 ≠ u1.getReg .x17 := by
+        rw [u1_14, u1_17]
         intro h0
-        have eq0 : (W (ps.card - (iter + 1))).toNat = (u2.getReg .x0).toNat := congrArg BitVec.toNat h0
-        have x0z : (u2.getReg .x0).toNat = 0 := rfl
-        rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), x0z] at eq0
+        have eq0 := congrArg BitVec.toNat h0
+        rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at eq0
         omega
-      let u3 := u2.setPC (pc 12958)
-      have st3 : ordinaryStep u2 (.base (.BEQ .x17 .x0 8)) = some u3 := by
-        have test : (u2.getReg .x17 == u2.getReg .x0) = false := by simpa using nz
-        simp only [ordinaryStep, memoryArgumentsValid, memAccess, ite_true, execInstrBr, test, Bool.false_eq_true, ite_false, pc17, u3] <;> rfl
-      have r3 : DetRun o opImg u2 1 u3 1 0 := DetRun.step1 (latchC 2 (by decide) u2 pc17) st3 rfl
-      let t := u3.setPC (pc 12707)
-      have st4 : ordinaryStep u3 (.base (.JAL .x0 (BitVec.ofInt 21 (-1004)))) = some t := by
-        simp only [ordinaryStep, memoryArgumentsValid, memAccess, ite_true, execInstrBr, u3, t,
-          MachineState.setReg, MachineState.setPC]
-        exact congrArg (some ∘ u2.setPC) (by decide)
-      have r4 : DetRun o opImg u3 1 t 1 0 := DetRun.step1 (latchC 3 (by decide) u3 rfl) st4 rfl
-      exact ⟨t, r3.trans r4, by simp only [last, t, ite_true, ite_false, MachineState.setPC], rfl, fun _ => rfl⟩
+      let t := u1.setPC (pc 12707)
+      have st3 : ordinaryStep u1 (.base (.BNE .x14 .x17 (BitVec.ofInt 13 (-992)))) = some t := by
+        have test : (u1.getReg .x14 != u1.getReg .x17) = true := by simpa using nz
+        simp only [ordinaryStep, memoryArgumentsValid, memAccess, ite_true, execInstrBr, test, pc14, t]
+        exact congrArg (some ∘ u1.setPC) (by decide)
+      have r3 : DetRun o opImg u1 1 t 1 0 := DetRun.step1 (latchC 1 (by decide) u1 pc14) st3 rfl
+      refine ⟨t, ?_, by simp only [last, t, ite_false, MachineState.setPC], rfl, fun _ => rfl⟩
+      simpa only [last, ite_false] using r3
   obtain ⟨t, rBJ, pcT, memT, regT⟩ := branchAndJump
-  have rTotal := ((((((rCoords.trans rL1).trans rL2).trans rL3).trans rL4).trans rL5).trans (r14.trans r17)).trans rBJ
+  have rTotal := ((((((rCoords.trans rL1).trans rL2).trans rL3).trans rL4).trans rL5).trans r14).trans rBJ
   have tMem5 : t.mem = s5.mem := memT
   refine ⟨t, ?_, pcT, ?_⟩
   · rw [hl1, hl2, hl3, hl4, hl5] at rTotal
-    convert rTotal using 1 <;> omega
-  · refine ⟨(regT .x14).trans u2_14, (regT .x17).trans u2_17,
-      (regT .x5).trans ((u2Keep .x5 (by decide) (by decide)).trans ((keep5 .x5 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans inv.x5)),
-      (regT .x9).trans ((u2Keep .x9 (by decide) (by decide)).trans ((keep5 .x9 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans inv.x9)),
-      (regT .x11).trans ((u2Keep .x11 (by decide) (by decide)).trans ((keep5 .x11 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans inv.x11)),
-      (regT .x13).trans ((u2Keep .x13 (by decide) (by decide)).trans ((keep5 .x13 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans inv.x13)),
-      (regT .x30).trans ((u2Keep .x30 (by decide) (by decide)).trans ((keep5 .x30 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans inv.x30)),
-      (regT .x31).trans ((u2Keep .x31 (by decide) (by decide)).trans ((keep5 .x31 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans inv.x31)),
+    split_ifs at rTotal ⊢ <;> convert rTotal using 1 <;> omega
+  · refine ⟨(regT .x14).trans u1_14, (regT .x17).trans u1_17,
+      (regT .x5).trans ((u1Keep .x5 (by decide)).trans ((keep5 .x5 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans inv.x5)),
+      (regT .x9).trans ((u1Keep .x9 (by decide)).trans ((keep5 .x9 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans inv.x9)),
+      (regT .x11).trans ((u1Keep .x11 (by decide)).trans ((keep5 .x11 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans inv.x11)),
+      (regT .x13).trans ((u1Keep .x13 (by decide)).trans ((keep5 .x13 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans inv.x13)),
+      (regT .x30).trans ((u1Keep .x30 (by decide)).trans ((keep5 .x30 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans inv.x30)),
+      (regT .x31).trans ((u1Keep .x31 (by decide)).trans ((keep5 .x31 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans inv.x31)),
       ?_, ?_, ?_⟩
     · intro a ha out; exact (byte_of_same_memory tMem5 (W a)).trans (fr5 a ha out)
     · intro q hq
       have ne : q ≠ .x6 ∧ q ≠ .x7 ∧ q ≠ .x10 ∧ q ≠ .x12 ∧ q ≠ .x14 ∧ q ≠ .x17 ∧ q ≠ .x28 ∧ q ≠ .x29 := by
         cases q <;> simp_all
-      exact (regT q).trans ((u2Keep q ne.2.2.2.2.1 ne.2.2.2.2.2.1).trans
+      exact (regT q).trans ((u1Keep q ne.2.2.2.2.1).trans
         ((keep5 q ne.1 ne.2.1 ne.2.2.1 ne.2.2.2.1 ne.2.2.2.2.2.2.1 ne.2.2.2.2.2.2.2).trans (inv.kept q hq)))
     · intro m hm hmLen g' h j hlo hhi hj
       rw [read_buffer_memory_congr t s5 tMem5]
@@ -245,7 +229,7 @@ private theorem loopIterations (o : Oracle) (ps : Positions) (pre : MachineState
     (entry : RebuildEntry .B ps pre) :
     ∀ rem iter (s : MachineState), iter + rem = ps.card → 0 < rem →
       s.pc = pc 12707 → LoopInv o ps pre s iter →
-      ∃ t, DetRun o opImg s (252 * rem) t (689 * rem) (62 * rem) ∧
+      ∃ t, DetRun o opImg s (249 * rem + 1) t (686 * rem + 1) (62 * rem) ∧
         t.pc = pc 12626 ∧ LoopInv o ps pre t ps.card := by
   intro rem
   induction rem with
@@ -257,10 +241,12 @@ private theorem loopIterations (o : Oracle) (ps : Positions) (pre : MachineState
     · subst hrem
       have hlast : iter + 1 = ps.card := by omega
       rw [if_pos hlast] at pc1
+      rw [if_pos hlast, if_pos hlast] at r1
       rw [hlast] at inv1
       refine ⟨u, by simpa using r1, pc1, inv1⟩
     · have hnot : iter + 1 ≠ ps.card := by omega
       rw [if_neg hnot] at pc1
+      rw [if_neg hnot, if_neg hnot] at r1
       obtain ⟨t, rRest, pcT, invT⟩ := ih (iter + 1) u (by omega) (by omega) pc1 inv1
       refine ⟨t, ?_, pcT, invT⟩
       have rJoin := r1.trans rRest
@@ -268,7 +254,7 @@ private theorem loopIterations (o : Oracle) (ps : Positions) (pre : MachineState
 
 theorem rebuildExists (o : Oracle) (ps : Positions) (pre : MachineState)
     (entry : RebuildEntry .B ps pre) :
-    ∃ post, DetRun o opImg pre (10 + 252 * ps.card) post (10 + 689 * ps.card) (62 * ps.card) ∧
+    ∃ post, DetRun o opImg pre (11 + 249 * ps.card) post (11 + 686 * ps.card) (62 * ps.card) ∧
       Rebuilt .B (parent .B o.compression) ps pre post := by
   obtain ⟨rHead, pcHead, memHead, x14, x17, x5, x13, x11, x30, x31⟩ := startB o ps pre entry
   let s0 := Straight.states pre (header .B) 10
@@ -278,7 +264,7 @@ theorem rebuildExists (o : Oracle) (ps : Positions) (pre : MachineState)
     ⟨by simpa using x14, by simpa using x17, x5, hx9, x11, x13, x30, x31,
      fun a _ _ => byte_of_same_memory memHead (W a), hkept0, fun m hm => by omega⟩
   obtain ⟨post, rLoop, pcPost, invEnd⟩ := loopIterations o ps pre entry ps.card 0 s0 (by omega) entry.nonempty pcHead inv0
-  refine ⟨post, by simpa only [Nat.zero_add] using rHead.trans rLoop, pcPost, ?_, invEnd.frame, invEnd.kept⟩
+  refine ⟨post, by have r := rHead.trans rLoop; convert r using 1 <;> omega, pcPost, ?_, invEnd.frame, invEnd.kept⟩
   intro h j sel
   obtain ⟨hlo, hhi, i, hiPs, hdiv⟩ := sel
   have hmemSort : i ∈ ps.sort (· ≤ ·) := (Finset.mem_sort _).mpr hiPs

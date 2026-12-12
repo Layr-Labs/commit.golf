@@ -17,7 +17,7 @@ structure OpeningFacts (s : Submission) : Prop where
   runs : ∀ (oracle : Oracle) (trapdoor : s.scheme.Trapdoor) (positions : Positions) (result : Execution × Nat),
     result ∈ support (oracle.run (s.run .opening (trapdoor, positions))) → result.1.exit = .success ∧
     s.openingSucceeded result.1 = true ∧ result.1.oracleCalls ≤ OPEN_BUDGET positions.card ∧
-    (positions.card = BATCH → result.1.cycles ≤ 140678 ∧ (s.readProof result.1).length ≤ 66760)
+    (positions.card = BATCH → result.1.cycles ≤ 140295 ∧ (s.readProof result.1).length ≤ 66760)
 
 structure CheckerFacts (s : Submission) : Prop where
   terminates : ∀ (o : Oracle) (i : CheckInput) (p : Execution × Nat), p ∈ support (o.run (s.run .check i)) →
@@ -48,7 +48,7 @@ private theorem scheme_commit_budget (oracle : Oracle) (message : Message)
 private theorem opening_run (opens : OpeningFacts s) (oracle : Oracle) (trapdoor : s.scheme.Trapdoor) (positions : Positions)
     (opened : Execution × Nat) (reached : opened ∈ support (oracle.run (s.run .opening (trapdoor,positions)))) :
     opened.1.exit = .success ∧ s.openingSucceeded opened.1 = true ∧
-    (positions.card = BATCH → opened.1.cycles ≤ 140678 ∧ (s.readProof opened.1).length ≤ 66760) := by
+    (positions.card = BATCH → opened.1.cycles ≤ 140295 ∧ (s.readProof opened.1).length ≤ 66760) := by
   obtain ⟨success, succeeded, _, scored⟩ := opens.runs oracle trapdoor positions opened reached
   exact ⟨success, succeeded, scored⟩
 
@@ -73,7 +73,7 @@ include commit in
 private theorem honest_machine_resources (opens : OpeningFacts s) (oracle : Oracle) (message : Message) (positions : Positions)
     (result : MachineResult × Nat) (reached : result ∈ support (oracle.run (s.honestMachine message positions))) :
     result.1.success = true ∧
-      (positions.card = BATCH → result.1.commitCycles ≤ commitCycles ∧ result.1.openingCycles ≤ 140678) := by
+      (positions.card = BATCH → result.1.commitCycles ≤ commitCycles ∧ result.1.openingCycles ≤ 140295) := by
   change result ∈ support (oracle.run (do
     let committed ← s.run .commit message
     let opened ← s.run .opening ((s.readCommit committed).2,positions)
@@ -101,7 +101,7 @@ theorem machine_success (opens : OpeningFacts s) : s.MachineSuccess := by
   exact (honest_machine_resources commit opens oracle message positions result reached).1
 
 include commit in
-theorem prover_cycles (opens : OpeningFacts s) : s.ProverCycles commitCycles 140678 := by
+theorem prover_cycles (opens : OpeningFacts s) : s.ProverCycles commitCycles 140295 := by
   intro oracle message positions batch
   apply (OracleComp.prEvent_eq_one_iff _ _).mpr
   intro result reached

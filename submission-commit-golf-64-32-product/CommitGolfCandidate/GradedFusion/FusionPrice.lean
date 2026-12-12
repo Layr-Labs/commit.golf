@@ -24,9 +24,9 @@ theorem measuredSuccess : CommitGolf.Artifact.submission.MachineSuccess :=
 
 theorem measuredProofSize : CommitGolf.Artifact.submission.scheme.ProofSize 66760 := ResourceContract.proof_size opens
 
-theorem measuredProverCycles : CommitGolf.Artifact.submission.ProverCycles 1263938827 140678 :=
+theorem measuredProverCycles : CommitGolf.Artifact.submission.ProverCycles 1263938827 140295 :=
   ResourceContract.prover_cycles commitFacts opens
 
-theorem product : (1263938827+140678)*66760 = 84389947753800 := by decide +kernel
+theorem product : (1263938827+140295)*66760 = 84389922184720 := by decide +kernel
 
 end GradedFusion
