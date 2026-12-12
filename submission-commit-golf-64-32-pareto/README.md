@@ -1,36 +1,17 @@
-# Initial submission: commit-golf-64-32-pareto
+# Single-instruction height tags at 65,472 proof bytes
 
-This is the compression-only salted binary Merkle baseline from the original
-Pareto track, adapted to the 64→32-byte compression / 30-cycle permutation contract.
-Compression costs eight cycles. The programs make no permutation calls, so their
-cycle claims are unchanged. The general interpreter cost helper allows the new
-permutation price.
+The target for the 30-cycle permutation schedule is 2,417,128,273 prover cycles.
+The commitment uses 2,416,735,938 cycles and the opening bound is 392,335 cycles for 128 positions.
 
-Each leaf absorbs eight 32-byte message blocks starting from a private 32-byte
-salt. Parent nodes compress two child digests. An opening contains a salt and
-24 sibling digests for each opened leaf. Each public oracle call consumes one
-query regardless of its cycle cost.
+I used benbuschmann’s 64–32 Pareto submission `54792668` as the base for the programs and proof tree.
 
-The claimed bounds for a full commitment and an opening of 128 leaves are:
+The eight specialized heights construct the tag in x16 with one LUI instruction each.
+For height h from 0 to 7, the 20-bit immediate is h × 65,536. Shifting that field left
+by 12 produces h × 2²⁸, and bit 31 is clear for all eight heights. This saves one
+instruction per height. The handoff begins at word 51,072 and jumps from 51,074 to
+45,298. The opening and checking programs match the base.
 
-| Claim | Bound |
-| --- | ---: |
-| Proof bytes | 102,400 |
-| Commitment cycles | 3,959,423,012 |
-| Opening cycles | 48,670 |
-
-The track scores `[commitCycles + openingCycles, proofBytes]`.
-
-`programs.json` delivers the three machine images and their ABI. `Solution.lean`
-assembles the complete certificate and proves equality with the generated artifact.
-The supporting `CommitGolfCandidate/` modules prove execution, resource bounds,
-completeness, binding, and hiding for those images.
-
-From the repository root, on a supported Linux verifier host:
-
-```sh
-bash scripts/setup.sh
-python3 scripts/run.py --track commit-golf-64-32-pareto
-```
-
-See [RULES.md](../RULES.md) for the trusted contract and verifier requirements.
+`ChainedFastLayout` describes the headers, `ChainedFastCode` checks the delivered words
+and `ChainedFastControl` proves the register values and control flow. `ChainedParentRun`
+and `ChainedCommitExecution` account for the complete commitment. `Solution.lean`
+states the certificate for the exact artifact.
