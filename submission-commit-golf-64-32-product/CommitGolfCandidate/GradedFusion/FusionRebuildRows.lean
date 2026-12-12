@@ -377,4 +377,66 @@ theorem runLevel (o : Oracle) (ps : Positions) (pre s : MachineState)
   · rw [read_buffer_memory_congr t u3 rfl, u3Other h' g' j' lo' hi' hg' hj' ne,
       read_buffer_memory_congr u2 s rfl]
 
+/-- The last level without the trailing copy `ADDI x7,x29,0` (dead: `coords` reloads x7). -/
+theorem runLevelLast (o : Oracle) (ps : Positions) (pre s : MachineState)
+    (ip g h : Nat) (hg : g < 2 ^ 18) (lo : 1 ≤ h) (hi : h ≤ 5) (mem_i : ∃ i ∈ ps, i.val / 64 = g)
+    (hpc : s.pc = pc ip)
+    (hx5 : s.getReg .x5 = 0) (hx9 : s.getReg .x9 = W tdBase) (hx11 : s.getReg .x11 = 64) (hx13 : s.getReg .x13 = 0)
+    (hx28 : s.getReg .x28 = W (levelBytes g (h - 1)))
+    (hx7 : s.getReg .x7 = (if h = 1 then W (pairSource (32 * g) + 400) else W (nodeTarget g (h - 1) 0)))
+    (hfr : FrameOutside ps pre s)
+    (hprev : h ≥ 2 → ∀ j < 2 ^ (7 - h),
+      readBuffer s (nodeTarget g (h - 1) j) 32 =
+        node (parent .B o.compression) (rawLeaf (readBuffer pre tdBase tdBytes)) (h - 1) (g * 2 ^ (7 - h) + j))
+    (code : Listed opImg ip (levelLast .B h)) :
+    let n := (levelLast .B h).length
+    ∃ t, DetRun o opImg s n t (n + 7 * 2 ^ (6 - h)) (2 ^ (6 - h)) ∧
+      t.pc = pc (ip + n) ∧
+      (∀ q : Reg, q ≠ .x7 → q ≠ .x10 → q ≠ .x12 → q ≠ .x28 → q ≠ .x29 → t.getReg q = s.getReg q) ∧
+      FrameOutside ps pre t ∧
+      (∀ j < 2 ^ (6 - h), readBuffer t (nodeTarget g h j) 32 =
+        node (parent .B o.compression) (rawLeaf (readBuffer pre tdBase tdBytes)) h (g * 2 ^ (6 - h) + j)) ∧
+      (∀ h' g' j', 1 ≤ h' → h' ≤ 5 → g' < 2 ^ 18 → j' < 2 ^ (6 - h') → (h' ≠ h ∨ g' ≠ g) →
+        readBuffer t (nodeTarget g' h' j') 32 = readBuffer s (nodeTarget g' h' j') 32) := by
+  intro n
+  have levEq : levelLast .B h = [.SRLI .x28 .x28 1, .ADD .x29 .x9 .x28] ++
+      (List.range (2 ^ (6 - h))).flatMap (row .B h) := by
+    simp only [levelLast, heapReg]
+  rw [levEq] at code
+  obtain ⟨headC, rowsC⟩ := listedAppend code
+  let u1 := (s.setReg .x28 (s.getReg .x28 >>> (1 : BitVec 6).toNat)).setPC (s.pc + 4)
+  let u2 := (u1.setReg .x29 (u1.getReg .x9 + u1.getReg .x28)).setPC (u1.pc + 4)
+  have r1 : DetRun o opImg s 1 u1 1 0 := DetRun.step1 (headC 0 (by decide) s hpc) rfl rfl
+  have pc1 : u1.pc = pc (ip + 1) := addPC hpc 1
+  have r2 : DetRun o opImg u1 1 u2 1 0 := DetRun.step1 (headC 1 (by decide) u1 pc1) rfl rfl
+  have pc2 : u2.pc = pc (ip + 2) := addPC pc1 1
+  have u2Keep : ∀ q : Reg, q ≠ .x28 → q ≠ .x29 → u2.getReg q = s.getReg q := by
+    intro q h28 h29
+    simp only [u2, u1, MachineState.getReg_setPC,
+      MachineState.getReg_setReg_ne _ _ _ _ h29.symm, MachineState.getReg_setReg_ne _ _ _ _ h28.symm]
+  have u2_29 : u2.getReg .x29 = W (nodeTarget g h 0) := by
+    change u1.getReg .x9 + u1.getReg .x28 = _
+    have h9 : u1.getReg .x9 = W tdBase :=
+      (by simp only [u1, MachineState.getReg_setPC, MachineState.getReg_setReg_ne _ _ _ _ (by decide : Reg.x28 ≠ .x9)] : u1.getReg .x9 = s.getReg .x9).trans hx9
+    have h28 : u1.getReg .x28 = W (levelBytes g h) := by
+      change s.getReg .x28 >>> (1 : BitVec 6).toNat = _; rw [hx28]; exact srli1_levelBytes g h hg lo hi
+    rw [h9, h28, ← BitVec.ofNat_add]; unfold nodeTarget; congr 1 <;> omega
+  obtain ⟨u3, rRows, pc3, _, u3Keep, fr3, u3Nodes, u3Other⟩ :=
+    runLevelRows o ps pre g h hg lo hi mem_i (ip + 2) (2 ^ (6 - h)) le_rfl u2 pc2
+      ((u2Keep .x5 (by decide) (by decide)).trans hx5)
+      ((u2Keep .x11 (by decide) (by decide)).trans hx11)
+      ((u2Keep .x13 (by decide) (by decide)).trans hx13)
+      u2_29 ((u2Keep .x7 (by decide) (by decide)).trans hx7) hfr (fun ge j hj => by
+        rw [read_buffer_memory_congr u2 s rfl]; exact hprev ge j hj) rowsC
+  have nLen : n = 2 + ((List.range (2 ^ (6 - h))).flatMap (row .B h)).length := by
+    dsimp [n]; rw [levEq]; simp only [List.length_append] <;> rfl
+  have pcT : u3.pc = pc (ip+n) := by
+    rw [pc3]; apply congrArg pc; omega
+  have rAll := (r1.trans r2).trans rRows
+  refine ⟨u3, ?_, pcT, ?_, fr3, fun j hj => u3Nodes j hj, fun h' g' j' lo' hi' hg' hj' ne => ?_⟩
+  · convert rAll using 1 <;> omega
+  · intro q h7 h10 h12 h28 h29
+    exact (u3Keep q h7 h10 h12).trans (u2Keep q h28 h29)
+  · rw [u3Other h' g' j' lo' hi' hg' hj' ne, read_buffer_memory_congr u2 s rfl]
+
 end CommitGolfCandidate.F64.GradedRebuild

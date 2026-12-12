@@ -26,9 +26,9 @@ theorem openFetch {i : Nat} {s : MachineState} (fit : i < 12960) (hp : BSites.si
 private theorem equalRebuild : ∀ i : Fin 263,
     trialOpenWord (12697+i.val) = BOpen.newWord (12697+i.val) := by decide +kernel
 
-theorem trialFetchB (i : Nat) (hi : i<263) (s : MachineState) (hp : s.pc = pc (12697+i)) :
+theorem trialFetchB (i : Nat) (hi : i<260) (s : MachineState) (hp : s.pc = pc (12697+i)) :
     fetch trialOpening s = some (.base (OpenProgram.expected .B i)) := by
-  rw [openFetch (by omega) hp,equalRebuild ⟨i,hi⟩,← BOpen.fetchedNew (by omega) hp]
+  rw [openFetch (by omega) hp,equalRebuild ⟨i, Nat.lt_trans hi (by decide : 260 < 263)⟩,← BOpen.fetchedNew (by omega) hp]
   exact OpenProgram.bFetch i hi s hp
 
 end CommitGolfCandidate.F64.GradedRebuild

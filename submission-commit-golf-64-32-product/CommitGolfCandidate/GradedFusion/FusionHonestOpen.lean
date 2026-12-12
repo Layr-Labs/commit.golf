@@ -70,8 +70,8 @@ private theorem fromSeed (o : Oracle) (v : GradedParent.C8.TD) (P : Positions)
   exact fusion_opening_tdProof o v P seed sim entry (1+tail) enough pos canon
 
 private theorem fuelForBatch (n : Nat) (hn : n ≤ 16777216) (cost : Nat) (hc : cost ≤ 7000000000) :
-    let tail := 17179934720-(39+252*n)
-    17179934720=(39+252*n)+tail ∧ cost ≤ 1+tail := by intro tail; dsimp [tail]; omega
+    let tail := 17179934720-(40+249*n)
+    17179934720=(40+249*n)+tail ∧ cost ≤ 1+tail := by intro tail; dsimp [tail]; omega
 
 theorem honestNonempty (o : Oracle) (msg : Message) (w : List (List PairWord)) (R : MachineState)
     (high : ∀ n, 0<n → n<524288 → readBuffer R (tdBase+32*n) 32 = realTree o msg w n)
@@ -83,7 +83,7 @@ theorem honestNonempty (o : Oracle) (msg : Message) (w : List (List PairWord)) (
       pure (GradedParent.C8.c4Proof (realTree o msg w) P (fun i => (pairedSaltTape w.flatten) i.val)) := by
   intro td
   obtain ⟨t,run,ok,pc,_,_⟩ := nonemptyPrefix o td P pos
-  let tail := 17179934720-(39+252*P.card)
+  let tail := 17179934720-(40+249*P.card)
   obtain ⟨fuel,enough⟩ := fuelForBatch _ (GradedParent.C8.cardO_le P) _ (GradedParent.C8.oCyc_le P)
   obtain ⟨reads,reps⟩ := observedNodes o msg w R high replies P t ok
   obtain ⟨canon,bytes⟩ := honestFields o msg w P (virtualTD t) pos reads reps

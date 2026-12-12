@@ -45,7 +45,7 @@ theorem rebuildHash (o : Oracle) (im : Image) (s : MachineState) (ip src dst : N
 
 private theorem allListed : Listed opImg 12697 (ops .B) := by
   intro j hj t ip
-  have bound := (OpenProgram.layout .B).2.2
+  have bound := OpenProgram.layout.2.2
   exact (show fetch opImg t = some (.base (ops .B)[j]) by
     simpa only [expected, List.getElem?_eq_getElem hj, Option.getD_some] using trialFetchB j (by omega) t ip)
 
@@ -53,12 +53,12 @@ theorem batchListed : Listed opImg 12707 (batchBody .B) := by
   have allOps := allListed
   simp only [ops, List.append_assoc] at allOps
   have bodySites := (listedAppend (listedAppend allOps).2).1
-  simpa only [(OpenProgram.layout .B).1] using bodySites
+  simpa only [OpenProgram.layout.1] using bodySites
 
 theorem exitJumpSite :
-    Site opImg 12959 (.JAL .x0 (BitVec.ofInt 21 (4 * ((Rung.B.inverseStart : Int) - (Rung.B.rebuildStart + 262 : Nat))))) := by
+    Site opImg 12956 (.JAL .x0 (BitVec.ofInt 21 (4 * ((Rung.B.inverseStart : Int) - (Rung.B.rebuildStart + exitIndex .B : Nat))))) := by
   intro s ip
-  exact trialFetchB 262 (by decide) s ip
+  exact trialFetchB 259 (by decide) s ip
 
 private theorem andi_mask64 (idx : Nat) (h : idx < 2 ^ 24) :
     W idx &&& signExtend12 4032 = W (64 * (idx / 64)) := by

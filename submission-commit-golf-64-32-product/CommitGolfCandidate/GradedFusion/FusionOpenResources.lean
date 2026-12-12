@@ -50,9 +50,9 @@ private theorem physicalHit (o : Oracle) (td : TD) (P : Positions) (p : Executio
     p ∈ support (o.run (execute trialOpening 17179934720 (init td P) true)) :=
   (congrArg (fun op => p ∈ support (o.run op)) (openingRun CommitGolf.Artifact.submission td P)).mp hit
 
-private theorem batchSpace (k : Nat) (hk : k≤16777216) : 39+252*k+7000000000 ≤ 17179934720 := by omega
+private theorem batchSpace (k : Nat) (hk : k≤16777216) : 40+249*k+7000000000 ≤ 17179934720 := by omega
 
-def extraOpeningCycles (P : Positions) := if P.card=0 then 3 else 38+689*P.card
+def extraOpeningCycles (P : Positions) := if P.card=0 then 3 else 39+686*P.card
 
 theorem openingMeasured (o : Oracle) (td : TD) (P : Positions) (p : Execution × Nat)
     (hit : p ∈ support (o.run (CommitGolf.Artifact.submission.run .opening (td,P)))) :
@@ -72,7 +72,7 @@ theorem openingMeasured (o : Oracle) (td : TD) (P : Positions) (p : Execution ×
     simp only [extraOpeningCycles,ite_eq_left zero]; omega
   · obtain ⟨t,run,ok,pc,_,_⟩ := nonemptyPrefix o td P (by omega)
     obtain ⟨a,b,c,d⟩ := fromPrefix o (virtualTD t) P (init td P) (writerState t) (writerSeed (writerState t))
-      (39+252*P.card) (39+689*P.card) (62*P.card) 17179934720 (batchSpace _ bound) run pc (seedSim o td P t ok) rfl
+      (40+249*P.card) (40+686*P.card) (62*P.card) 17179934720 (batchSpace _ bound) run pc (seedSim o td P t ok) rfl
       (referenceFirst _ pc (writerPair o td P t ok)) p real
     refine ⟨a,by omega,?_,d⟩
     simp only [extraOpeningCycles,ite_eq_right zero]; omega
@@ -80,7 +80,7 @@ theorem openingMeasured (o : Oracle) (td : TD) (P : Positions) (p : Execution ×
 theorem openingResources (o : Oracle) (td : TD) (P : Positions) (p : Execution × Nat)
     (hit : p ∈ support (o.run (CommitGolf.Artifact.submission.run .opening (td,P)))) :
     p.1.exit=.success ∧ CommitGolf.Artifact.submission.openingSucceeded p.1=true ∧ p.1.oracleCalls ≤ OPEN_BUDGET P.card ∧
-      (P.card=BATCH → p.1.cycles ≤ 140678 ∧ (CommitGolf.Artifact.submission.readProof p.1).length ≤ 66760) := by
+      (P.card=BATCH → p.1.cycles ≤ 140295 ∧ (CommitGolf.Artifact.submission.readProof p.1).length ≤ 66760) := by
   obtain ⟨exit,calls,cycles,len⟩ := openingMeasured o td P p hit
   have bytes := GradedParent.C8.oLen_le P
   have readLen : (p.1.state.getReg .x11).toNat = oLen P := by
