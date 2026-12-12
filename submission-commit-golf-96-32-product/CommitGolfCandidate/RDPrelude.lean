@@ -17,17 +17,16 @@ theorem countBatch (ps : Positions) : batchCount (indices ps)=RungD.publicCalls 
   rw [eq];change _=(ps.val.map per).sum;rw [←eqv];rfl
 theorem loopRun (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (non:0<ps.card) (s : MachineState)
     (pc:s.pc=pcAt 37365) (ag : Agree (baseRegs ps.card 0) s) (mem:Opener.View o td ps (Opener.seen []) s) :
-    ∃ t n c,DetRun o image s n t c (RungD.publicCalls 6 ps) ∧ n≤526*ps.card ∧ c+1≤1011*ps.card ∧
-       t.pc=pcAt 37953 ∧ Agree (finishRegs ps.card) t ∧ Opener.View o td ps (Opener.seen (indices ps)) t := by
+    ∃ t n c,DetRun o image s n t c (RungD.publicCalls 6 ps) ∧ n≤524*ps.card ∧ c≤967*ps.card ∧
+       t.pc=pcAt 37951 ∧ Agree (finishRegs ps.card) t ∧ Opener.View o td ps (Opener.seen (indices ps)) t := by
   let k:=ps.card;let xs:=indices ps
-  have ind (r : Nat) (br:r≤k) : ∃ t n c,DetRun o image s n t c (batchCount (xs.take r)) ∧ n≤526*r ∧
-      c+(if r=k then 1 else 0)≤1011*r ∧ t.pc=pcAt (Opener.edgePC k r) ∧ Agree (baseRegs k r) t ∧
+  have ind (r : Nat) (br:r≤k) : ∃ t n c,DetRun o image s n t c (batchCount (xs.take r)) ∧ n≤524*r ∧
+      c≤967*r ∧ t.pc=pcAt (Opener.edgePC k r) ∧ Agree (baseRegs k r) t ∧
       Opener.View o td ps (Opener.seen (xs.take r)) t := by
     induction r with
     | zero=>
-      refine ⟨s,0,0,DetRun.refl o image s,by decide,?_,?_,ag,mem⟩
-      · simp only [k,if_neg (by omega : ¬0=ps.card)];omega
-      · simpa only [Opener.edgePC,k,if_neg (by omega : ¬0=ps.card)] using pc
+      refine ⟨s,0,0,DetRun.refl o image s,by decide,by decide,?_,ag,mem⟩
+      simpa only [Opener.edgePC,k,if_neg (by omega : ¬0=ps.card)] using pc
     | succ r ih=>
       obtain ⟨u,n,c,pre,ns,cs,ip,regs,known⟩:=ih (by omega)
       have lt:r<k:=by omega
@@ -41,17 +40,16 @@ theorem loopRun (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (non:0<ps.car
       rw [nextCount]
       refine ⟨_,_,_,pre.trans step,?_,?_,out,ready,view⟩
       · have a:bodySteps (i.val/96)≤521:=by unfold bodySteps;split <;> decide
-        have b:edgeCost k r≤2:=by unfold edgeCost;split <;> decide
-        change n+(1+bodySteps (i.val/96)+2+edgeCost k r)≤526*(r+1)
+        change n+(1+bodySteps (i.val/96)+1+1)≤524*(r+1)
         omega
-      · have a:bodyCycles (i.val/96)≤1006:=by unfold bodyCycles;split <;> decide
-        change c+(1+bodyCycles (i.val/96)+2+edgeCost k r)+(if r+1=k then 1 else 0)≤1011*(r+1)
-        unfold edgeCost;split <;> omega
+      · have a:bodyCycles (i.val/96)≤964:=by unfold bodyCycles;split <;> decide
+        change c+(1+bodyCycles (i.val/96)+1+1)≤967*(r+1)
+        omega
   obtain ⟨t,n,c,whole,ns,cs,atEnd,ready,known⟩:=ind k le_rfl
   have len:xs.length=k:=Finset.length_sort ..
   rw [List.take_of_length_le len.le,countBatch] at whole
   rw [List.take_of_length_le len.le] at known
-  exact ⟨t,n,c,whole,ns,by simpa using cs,by simpa [Opener.edgePC] using atEnd,Agree.weaken ready (lastOK k),known⟩
+  exact ⟨t,n,c,whole,ns,cs,by simpa [Opener.edgePC] using atEnd,Agree.weaken ready (lastOK k),known⟩
 
 private theorem abiValue (td : Late.Trapdoor) (ps : Positions) (r : Reg) :
     (initial td ps).getReg r=W ((abi ps.card r).getD 0) := by
@@ -61,46 +59,61 @@ private theorem abiValue (td : Late.Trapdoor) (ps : Positions) (r : Reg) :
 
 
 theorem boot (o : Oracle) (td : Late.Trapdoor) (ps : Positions) :
-    let k:=ps.card;let s:=initial td ps;let n:=if k=0 then 6 else 5
-    ∃ t,DetRun o image s n t n 0 ∧ t.mem=s.mem ∧ t.pc=pcAt (if k=0 then 37953 else 37355) ∧
+    let k:=ps.card;let s:=initial td ps
+    ∃ t,DetRun o image s 6 t 6 0 ∧ t.mem=s.mem ∧ t.pc=pcAt (if k=0 then 37951 else 37356) ∧
       Agree (finalRegs (abi k) initOps) t := by
-  intro k s n
+  intro k s
   have ag : Agree (abi k) s:=by intro reg n h;change abi ps.card reg=some n at h;change (initial td ps).getReg reg=W n;simpa only [h,Option.getD_some] using abiValue td ps reg
-  have first:=liftRun o (S4.Machine.jump .opening 0 37350 s rfl (by decide))
-  let u:=s.setPC (pcAt 37350)
-  obtain ⟨v,setup,ip,m,regs,_⟩:=arithRun o 37350 3 3 initOps (abi k) u rfl ag (setupOK k) (by decide +kernel)
-  have ctrl:=S4.Machine.alternate .opening 37353 37355 37953 .x18 .x0 false (by decide) (by decide) rfl v ip
+  have first:=liftRun o (S4.Machine.jump .opening 0 37351 s rfl (by decide))
+  let u:=s.setPC (pcAt 37351)
+  obtain ⟨v,setup,ip,m,regs,_⟩:=arithRun o 37351 4 4 initOps (abi k) u rfl ag (setupOK k) (by decide +kernel)
+  have ctrl:=S4.Machine.branch .opening 37355 37951 .x16 .x0 true (by decide) v ip
   rw [regs _ _ (testInit k)] at ctrl
   have bound:k≤16777216:=by change ps.card≤LENGTH;simpa using Finset.card_le_univ ps
-  have cmp:((W k==v.getReg .x0)==false)=decide (k≠0):=by
-    change ((W k==W 0)==false)=_;rw [S4.Machine.eqNatural _ _ (by omega) (by decide)];simp
+  have cmp:((W k==v.getReg .x0)==true)=decide (k=0):=by
+    change ((W k==W 0)==true)=_;rw [S4.Machine.eqNatural _ _ (by omega) (by decide)];simp
   rw [cmp] at ctrl
-  by_cases z:k=0
-  · simp only [n,if_pos z]
-    simp only [z,ne_self_iff_false,decide_false,Bool.false_eq_true,ite_false] at ctrl
-    exact ⟨_,(first.trans setup).trans (liftRun o ctrl),m,rfl,regs⟩
-  · simp only [n,if_neg z]
-    simp only [decide_eq_true z,ite_true] at ctrl
-    exact ⟨_,(first.trans setup).trans (liftRun o ctrl),m,rfl,regs⟩
+  let t:=v.setPC (pcAt (if k=0 then 37951 else 37356))
+  have one : DetRun o image v 1 t 1 0:=by
+    apply liftRun;by_cases ek:k=0 <;> simpa [t,ek] using ctrl
+  exact ⟨t,(first.trans setup).trans one,m,rfl,regs⟩
+
+/-- Restore x12 and x13, test the mode (word 1's test) and enter the S10 batch writer (18197) or the ordinary writer. -/
 theorem restore (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (s : MachineState)
-    (pc:s.pc=pcAt 37953) (ag:Agree (finishRegs ps.card) s) (view:Opener.View o td ps (Opener.seen (indices ps)) s) :
-    ∃ t,DetRun o image s 24 t 24 0 ∧ ReadyAtOne (savedTD t) ps t ∧ ∀ m r,Cached 6 o m r td → Reads o m r (savedTD t) ps := by
+    (pc:s.pc=pcAt 37951) (ag:Agree (finishRegs ps.card) s) (view:Opener.View o td ps (Opener.seen (indices ps)) s) :
+    ∃ t,DetRun o image s 6 t 6 0 ∧ ReadyAtOne (savedTD t) ps t ∧ ∀ m r,Cached 6 o m r td → Reads o m r (savedTD t) ps := by
   have bk:ps.card≤16777216:=by change ps.card≤LENGTH;simpa using Finset.card_le_univ ps
   obtain ⟨ok,back⟩:=restoreOK ps.card bk
-  obtain ⟨u,math,ip,mem,regs,_⟩:=arithRun o 37953 23 23 restoreOps _ s pc ag ok (by decide +kernel)
-  have far:=liftRun o (S4.Machine.jump .opening 37976 1 u ip (by decide))
-  let t:=u.setPC (pcAt 1)
+  obtain ⟨u,math,ip,mem,regs,_⟩:=arithRun o 37951 4 4 restoreOps _ s pc ag ok (by decide +kernel)
+  have entry : Agree (entryRegs ps.card) u:=Agree.weaken regs back
+  have ctrl:=S4.Machine.branch .opening 37955 37957 .x16 .x6 false (by decide) u ip
+  have cmp : ((u.getReg .x16==u.getReg .x6)==false)=decide (ps.card≠128):=by
+    rw [entry .x16 ps.card rfl,entry .x6 128 rfl,S4.Machine.eqNatural _ _ (by omega) (by decide)]
+    by_cases b:ps.card=128 <;> simp [b]
+  rw [cmp] at ctrl
+  let t:=u.setPC (pcAt (if ps.card=128 then 18197 else 5275))
+  have far : DetRun o image u 2 t 2 0:=by
+    apply liftRun
+    by_cases b:ps.card=128
+    · have c1 : S4.Machine.Runs .opening u (u.setPC (pcAt 37956)) 1 1:=by simpa [b] using ctrl
+      have c2:=S4.Machine.jump .opening 37956 18197 (u.setPC (pcAt 37956)) rfl (by decide)
+      have e : t=(u.setPC (pcAt 37956)).setPC (pcAt 18197):=by simp only [t,b,ite_true];rfl
+      rw [e];exact c1.trans c2
+    · have c1 : S4.Machine.Runs .opening u (u.setPC (pcAt 37957)) 1 1:=by simpa [b] using ctrl
+      have c2:=S4.Machine.jump .opening 37957 5275 (u.setPC (pcAt 37957)) rfl (by decide)
+      have e : t=(u.setPC (pcAt 37957)).setPC (pcAt 5275):=by simp only [t,b,ite_false];rfl
+      rw [e];exact c1.trans c2
   have same:t.mem=s.mem:=mem
   have v:=view.same same
-  have finalRegs : Agree (original ps.card) t:=Agree.weaken regs back
   refine ⟨t,math.trans far,⟨rfl,?_,Opener.savedBytes v⟩,fun m r f=>reads v f⟩
-  intro reg
-  change t.getReg reg=((initial (savedTD t) ps).setReg .x6 128).getReg reg
-  by_cases e:reg=.x6
-  · subst reg;exact (finalRegs .x6 128 rfl).trans (MachineState.getReg_setReg_eq (by decide)).symm
-  · rw [MachineState.getReg_setReg_ne _ _ _ _ (Ne.symm e),abiValue]
-    apply finalRegs
-    simp only [original,if_neg e];cases reg <;> rfl
+  intro reg sel
+  change u.getReg reg=_
+  rw [abiValue]
+  rcases sel with rfl|rfl|rfl|rfl
+  · exact entry .x12 _ rfl
+  · exact entry .x13 _ rfl
+  · exact entry .x15 _ rfl
+  · exact entry .x16 _ rfl
 
 
 theorem prelude (o : Oracle) (td : Late.Trapdoor) (ps : Positions) : RebuildRun o td ps := by
@@ -108,7 +121,7 @@ theorem prelude (o : Oracle) (td : Late.Trapdoor) (ps : Positions) : RebuildRun 
   have empty : Opener.View o td ps (Opener.seen []) (initial td ps):=by
     refine ⟨?_,?_,fun _ _ _=>rfl⟩ <;> intro h j hit <;> rcases hit with ⟨i,im,_⟩ <;> cases im
   by_cases zero:ps.card=0
-  · rw [if_pos zero] at ip front
+  · rw [if_pos zero] at ip
     rw [zero] at base
     have reg:Agree (finishRegs ps.card) u:=by rw [zero];exact Agree.weaken base emptyOK
     have xs:indices ps=[]:=by apply List.length_eq_zero_iff.mp;simpa only [indices,Finset.length_sort] using zero
@@ -116,13 +129,13 @@ theorem prelude (o : Oracle) (td : Late.Trapdoor) (ps : Positions) : RebuildRun 
     obtain ⟨t,finish,ready,proof⟩:=restore o td ps u ip reg view
     have calls:RungD.publicCalls 6 ps=0:=by rw [←countBatch,xs];rfl
     rw [RebuildRun,calls]
-    exact ⟨t,30,30,savedTD t,front.trans finish,by omega,fun _=>by decide,ready,proof⟩
-  · rw [if_neg zero] at ip front
+    exact ⟨t,12,12,savedTD t,front.trans finish,by omega,fun _=>by decide,ready,proof⟩
+  · rw [if_neg zero] at ip
     obtain ⟨ok,form⟩:=constantsOK ps.card
-    obtain ⟨a,init,pa,ma,ru,_⟩:=arithRun o 37355 10 10 constantsOps _ u ip base ok (by decide +kernel)
+    obtain ⟨a,init,pa,ma,ru,_⟩:=arithRun o 37356 9 9 constantsOps _ u ip base ok (by decide +kernel)
     obtain ⟨w,n,c,body,ns,cs,last,reg,v⟩:=Opener.loopRun o td ps (by omega) a pa (Agree.weaken ru form) (empty.same (ma.trans mem))
     obtain ⟨t,done,ready,proof⟩:=restore o td ps w last reg v
-    refine ⟨t,15+n+24,15+c+24,savedTD t,?_,by omega,?_,ready,proof⟩
+    refine ⟨t,15+n+6,15+c+6,savedTD t,?_,by omega,?_,ready,proof⟩
     · simpa only [Nat.zero_add,Nat.add_zero] using ((front.trans init).trans body).trans done
     · intro batch;change ps.card=128 at batch;omega
 end CommitGolfCandidate.RungD.Opener

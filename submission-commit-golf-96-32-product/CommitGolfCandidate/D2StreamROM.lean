@@ -49,7 +49,10 @@ def HeaderCheck (l : Layer) : Prop :=
 instance (l : Layer) : Decidable (HeaderCheck l):=inferInstanceAs (Decidable (_∧_∧_∧_∧_∧_∧_∧_∧_∧_))
 theorem headers : ∀ l,HeaderCheck l := by decide +kernel
 def Sites (l : Layer) : Prop :=
-  R4.listed (latch l-3) closeOps=true ∧ S5Machine.Gate true (loop l) (latch l+2) ∧
+  R4.listed (latch l-3) closeOps=true ∧
+  (S5Machine.Gate false (loop l) (latch l+1) ∧ latch l+1<121069 ∧
+    S5Machine.decoded (latch l+1)=some (.base (.JAL .x0 (S5Machine.disp21 (latch l+1) (latch l+2)))) ∧
+    pcAt (latch l+1)+signExtend21 (S5Machine.disp21 (latch l+1) (latch l+2))=pcAt (latch l+2)) ∧
   R4.hasOp (ending l-1) (.SD .x12 .x0 64)=true ∧
   lanePC l false 20=latch l-3 ∧ lanePC l true (validLanes l true)=ending l-1 ∧
   ∀ tail : Bool,∀ j:Fin 20,j.val<validLanes l tail →

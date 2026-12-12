@@ -12,8 +12,9 @@ open Late (rowBase nodeAddress levelCount pcAt)
 def beforeParity (k r i : Nat) : NRegs := fun q=>match q with
   | .x22=>some (i/3) | .x20=>some (rowBase+552*(i/3/2)) | _=>loaded k r i q
 def afterParity (k r i : Nat) : NRegs := fun q=>if q=.x6 then some (i/3%2) else beforeParity k r i q
+def quotientRegs (k r i : Nat) : NRegs := fun q=>if q=.x22 then some (i/3) else loaded k r i q
 def copyRegs (k r i : Nat) : NRegs := fun q=>match q with
-  | .x20=>some (triple (i/3)-120) | .x21=>some (tdAddress+96*(i/3)) | _=>loaded k r i q
+  | .x22=>some (i/3) | .x20=>some (triple (i/3)-120) | .x21=>some (tdAddress+96*(i/3)) | _=>loaded k r i q
 def endOnes (k r g : Nat) : NRegs := fun q=>match q with
   | .x22=>some (32*g) | .x19=>some (96*g) | _=>baseRegs k r q
 def onesRegs (k r g n : Nat) : NRegs := fun q=>match q with
@@ -25,20 +26,20 @@ theorem copyIndexFacts (k r i : Nat) (bi:i<16777216) (bk:k≤16777216) :
   constructor
   · simp [copyIndex,okList,Op.ok,Op.inputs,Op.dst,Op.put,Op.val,finalRegs,number,baseRegs,zeroRegs,loaded,tdAddress,indexBase,proofBase,valueBase,rowBase, beforeParity,afterParity,copyRegs,onesRegs,endOnes,triple, Late.levelOffset,nodeAddress,levelCount,Late.gapOffset,S4.layerOffset,S4.rowCount,S4.radix,S4.width,S4.span,LENGTH,LOG_LENGTH] <;> omega
   · intro q v e;cases q <;> simp [copyIndex,okList,Op.ok,Op.inputs,Op.dst,Op.put,Op.val,finalRegs,number,baseRegs,zeroRegs,loaded,tdAddress,indexBase,proofBase,valueBase,rowBase, beforeParity,afterParity,copyRegs,onesRegs,endOnes,triple, Late.levelOffset,nodeAddress,levelCount,Late.gapOffset,S4.layerOffset,S4.rowCount,S4.radix,S4.width,S4.span,LENGTH,LOG_LENGTH] at e ⊢ <;> omega
-def copyPointers : List Op := [.pos .x28 .x0 216, .mul .x6 .x6 .x28, .add .x20 .x20 .x6, .pos .x6 .x0 96, .mul .x7 .x22 .x6, .add .x21 .x8 .x7]
-theorem copyPointersSite : Site 37373 copyPointers 6 12 := by decide +kernel
+def copyPointers : List Op := [.mul .x6 .x6 .x25, .add .x20 .x20 .x6, .shl .x6 .x22 5, .shl .x7 .x22 6, .add .x7 .x6 .x7, .add .x21 .x8 .x7]
+theorem copyPointersSite : Site 37373 copyPointers 6 9 := by decide +kernel
 theorem copyPointersFacts (k r i : Nat) (bi:i<16777216) (bk:k≤16777216) :
     okList (afterParity k r i) copyPointers ∧ Includes (copyRegs k r i) (finalRegs (afterParity k r i) copyPointers) := by
   constructor
   · simp [copyPointers,okList,Op.ok,Op.inputs,Op.dst,Op.put,Op.val,finalRegs,number,baseRegs,zeroRegs,loaded,tdAddress,indexBase,proofBase,valueBase,rowBase, beforeParity,afterParity,copyRegs,onesRegs,endOnes,triple, Late.levelOffset,nodeAddress,levelCount,Late.gapOffset,S4.layerOffset,S4.rowCount,S4.radix,S4.width,S4.span,LENGTH,LOG_LENGTH] <;> omega
   · intro q v e;cases q <;> simp [copyPointers,okList,Op.ok,Op.inputs,Op.dst,Op.put,Op.val,finalRegs,number,baseRegs,zeroRegs,loaded,tdAddress,indexBase,proofBase,valueBase,rowBase, beforeParity,afterParity,copyRegs,onesRegs,endOnes,triple, Late.levelOffset,nodeAddress,levelCount,Late.gapOffset,S4.layerOffset,S4.rowCount,S4.radix,S4.width,S4.span,LENGTH,LOG_LENGTH] at e ⊢ <;> omega
-def oneHead : List Op := [.div .x19 .x19 .x23, .mul .x19 .x19 .x23, .pos .x6 .x0 3, .div .x22 .x19 .x6, .shr .x7 .x22 1, .pos .x28 .x0 552, .mul .x6 .x7 .x28, .add .x20 .x24 .x6, .pos .x28 .x0 96, .mul .x7 .x7 .x28, .hi .x6 131072, .pos .x6 .x6 64, .add .x6 .x8 .x6, .add .x21 .x6 .x7, .hi .x6 1365, .pos .x6 .x6 1366]
-theorem oneHeadSite : Site 37403 oneHead 16 31 := by decide +kernel
+def oneHead : List Op := [.shr .x19 .x22 5, .shl .x22 .x19 5, .shl .x7 .x22 2, .sub .x19 .x7 .x22, .shl .x6 .x7 2, .add .x6 .x6 .x7, .shl .x7 .x7 6, .add .x6 .x6 .x7, .add .x20 .x24 .x6, .shl .x7 .x19 4, .hi .x6 131072, .pos .x6 .x6 64, .add .x6 .x8 .x6, .add .x21 .x6 .x7, .hi .x6 1365, .pos .x6 .x6 1366]
+theorem oneHeadSite : Site 37403 oneHead 16 16 := by decide +kernel
 theorem oneHeadFacts (k r i : Nat) (bi:i<16777216) (bk:k≤16777216) :
-    okList (loaded k r i) oneHead ∧ Includes (onesRegs k r (i/96) 0) (finalRegs (loaded k r i) oneHead) := by
+    okList (quotientRegs k r i) oneHead ∧ Includes (onesRegs k r (i/96) 0) (finalRegs (quotientRegs k r i) oneHead) := by
   constructor
-  · simp [oneHead,okList,Op.ok,Op.inputs,Op.dst,Op.put,Op.val,finalRegs,number,baseRegs,zeroRegs,loaded,tdAddress,indexBase,proofBase,valueBase,rowBase, beforeParity,afterParity,copyRegs,onesRegs,endOnes,triple, Late.levelOffset,nodeAddress,levelCount,Late.gapOffset,S4.layerOffset,S4.rowCount,S4.radix,S4.width,S4.span,LENGTH,LOG_LENGTH] <;> omega
-  · intro q v e;cases q <;> simp [oneHead,okList,Op.ok,Op.inputs,Op.dst,Op.put,Op.val,finalRegs,number,baseRegs,zeroRegs,loaded,tdAddress,indexBase,proofBase,valueBase,rowBase, beforeParity,afterParity,copyRegs,onesRegs,endOnes,triple, Late.levelOffset,nodeAddress,levelCount,Late.gapOffset,S4.layerOffset,S4.rowCount,S4.radix,S4.width,S4.span,LENGTH,LOG_LENGTH] at e ⊢ <;> omega
+  · simp [oneHead,quotientRegs,okList,Op.ok,Op.inputs,Op.dst,Op.put,Op.val,finalRegs,number,baseRegs,zeroRegs,loaded,tdAddress,indexBase,proofBase,valueBase,rowBase, beforeParity,afterParity,copyRegs,onesRegs,endOnes,triple, Late.levelOffset,nodeAddress,levelCount,Late.gapOffset,S4.layerOffset,S4.rowCount,S4.radix,S4.width,S4.span,LENGTH,LOG_LENGTH] <;> omega
+  · intro q v e;cases q <;> simp [oneHead,quotientRegs,okList,Op.ok,Op.inputs,Op.dst,Op.put,Op.val,finalRegs,number,baseRegs,zeroRegs,loaded,tdAddress,indexBase,proofBase,valueBase,rowBase, beforeParity,afterParity,copyRegs,onesRegs,endOnes,triple, Late.levelOffset,nodeAddress,levelCount,Late.gapOffset,S4.layerOffset,S4.rowCount,S4.radix,S4.width,S4.span,LENGTH,LOG_LENGTH] at e ⊢ <;> omega
 
 theorem parity (o : Oracle) (s : MachineState) (k r i : Nat) (pc:s.pc=pcAt 37372) (a:Agree (beforeParity k r i) s) :
     ∃ t,DetRun o image s 1 t 1 0 ∧ t.pc=pcAt 37373 ∧ t.mem=s.mem ∧ Agree (afterParity k r i) t := by
@@ -56,7 +57,7 @@ theorem parity (o : Oracle) (s : MachineState) (k r i : Nat) (pc:s.pc=pcAt 37372
   next neq=>exact (R4b.aluKeep _ _ _ _ (Ne.symm neq)).trans (a _ _ h)
 theorem copyHead (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (i : Index) (C : Cover) (r : Nat)
     (s : MachineState) (pc:s.pc=pcAt 37366) (ag:Agree (loaded ps.card r i.val) s) (v:Opener.View o td ps C s) :
-    ∃ u,DetRun o image s 37 u 49 0 ∧ u.pc=pcAt 37403 ∧ Agree (loaded ps.card r i.val) u ∧ Opener.View o td ps (Opener.copied C i) u := by
+    ∃ u,DetRun o image s 37 u 46 0 ∧ u.pc=pcAt 37403 ∧ Agree (quotientRegs ps.card r i.val) u ∧ Opener.View o td ps (Opener.copied C i) u := by
   have bk:ps.card≤16777216:=by change ps.card≤LENGTH;simpa using Finset.card_le_univ ps
   obtain ⟨ok,form⟩:=copyIndexFacts ps.card r i.val i.isLt bk
   obtain ⟨a,x,pa,ma,ra,_⟩:=arithRun o _ _ _ _ _ s pc ag ok copyIndexSite

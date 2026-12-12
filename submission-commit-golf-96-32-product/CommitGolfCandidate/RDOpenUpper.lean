@@ -19,7 +19,7 @@ private def Sites (h n : Nat) : Prop :=
     p+5+hashLength h=cellUp h (n+1)
 private instance (h n : Nat) : Decidable (Sites h n):=inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _ ∧ _))
 private theorem sites : ∀ h:Fin 6, 2≤h.val → ∀ n:Fin 16,n.val<sizeAt h → Sites h n := by decide +kernel
-private theorem headSite : ∀ h:Fin 6, 2≤h.val → Site (headUp h) (headOps h) 16 22 := by decide +kernel
+private theorem headSite : ∀ h:Fin 6, 2≤h.val → Site (headUp h) (headOps h) 16 16 := by decide +kernel
 private theorem tailSite : ∀ h:Fin 6, 2≤h.val → cellUp h (sizeAt h)=(if h.val<5 then headUp (h.val+1) else 37949) := by decide
 theorem upperCell (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (C : Cover) (k r g h n : Nat)
     (bg:g≤174762) (bl:2≤h) (bh:h<6) (bn:n<sizeAt h) (s : MachineState)
@@ -92,7 +92,7 @@ theorem upperPhase (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (C : Cover
     (bk:k≤16777216) (bi:i<16777216) (bl:2≤h) (bh:h<6) (s : MachineState) (ip:s.pc=pcAt (headUp h))
     (a:Agree (priorUp k r (i/96) h) s) (v:Opener.View o td ps (bank C (i/96) h 0) s) :
     let g:=i/96
-    ∃ t,DetRun o image s (16+sumN (cellSteps g h) (sizeAt h)) t (22+sumN (cellCycles g h) (sizeAt h)) (levelCalls g h) ∧
+    ∃ t,DetRun o image s (16+sumN (cellSteps g h) (sizeAt h)) t (16+sumN (cellCycles g h) (sizeAt h)) (levelCalls g h) ∧
       t.pc=pcAt (if h<5 then headUp (h+1) else 37949) ∧ Agree (stageRegs k r g h) t ∧ Opener.View o td ps (bank C g (h+1) 0) t := by
   intro g
   obtain ⟨ok,forms⟩:=startFacts k r i h bk bi bl bh

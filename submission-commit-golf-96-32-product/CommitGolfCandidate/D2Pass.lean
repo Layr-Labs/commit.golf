@@ -28,7 +28,7 @@ theorem rows (o : Oracle) (l : Layer) (tail : Bool) (b k : Nat) (len:k≤validLa
     change Run o s t (span d (k+1)) _ _
     rw [amt];convert total using 1 <;> dsimp only [d] at * <;> simp only [Nat.succ_mul,Nat.add_mul,Nat.one_mul] at * <;> omega
 def loopSteps (l : Layer) (k : Nat) :=
-  (span (height l) 20+5)*k-(if k=count (height l)/20 then 1 else 0)
+  (span (height l) 20+4)*k+(if k=count (height l)/20 then 1 else 0)
 theorem bulk (o : Oracle) (l : Layer) (k : Nat) (bk:k≤count (height l)/20)
     (s salt : MachineState) (base : Nat→Output) (pc:s.pc=pcAt (loop l)) (r:LaneRegs (height l) 0 s)
     (init:State o base salt (height l) 0 s) :
@@ -51,9 +51,9 @@ theorem bulk (o : Oracle) (l : Layer) (k : Nat) (bk:k≤count (height l)/20)
     obtain ⟨c,inc,pc',mc,rc⟩:=bump o l k b more pb rb
     obtain ⟨t,edge,pt,mt,rt⟩:=branch o l (k+1) c bk pc' rc
     have total:=S5Machine.runs_comp (S5Machine.runs_comp (S5Machine.runs_comp pre bank) inc) edge
-    change Run o s t (loopSteps l k+span (height l) 20+3+(if decide (k+1<count (height l)/20) then 2 else 1)) _ _ at total
-    have amt:loopSteps l (k+1)=loopSteps l k+span (height l) 20+3+(if decide (k+1<count (height l)/20) then 2 else 1):=by
-      unfold loopSteps;rw [Nat.mul_succ,if_neg (by omega : ¬k=count (height l)/20)];simp only [Nat.sub_zero,decide_eq_true_eq];split_ifs <;> omega
+    change Run o s t (loopSteps l k+span (height l) 20+3+(if decide (k+1<count (height l)/20) then 1 else 2)) _ _ at total
+    have amt:loopSteps l (k+1)=loopSteps l k+span (height l) 20+3+(if decide (k+1<count (height l)/20) then 1 else 2):=by
+      unfold loopSteps;rw [Nat.mul_succ,if_neg (by omega : ¬k=count (height l)/20)];simp only [Nat.add_zero,decide_eq_true_eq];split_ifs <;> omega
     have q:20*(k+1)*calls (height l)=20*k*calls (height l)+20*calls (height l):=by ring
     refine ⟨t,?_,by simpa only [decide_eq_true_eq] using pt,rt,?_⟩
     · rw [amt,q];convert total using 1 <;> omega
@@ -69,7 +69,7 @@ private theorem moveTree {o : Oracle} {base salt d g u} (old:TreeState o.compres
     have lim:=S5Machine.padValid h p k pad
     obtain ⟨hi,lo⟩:=old.pads h p k pad
     refine ⟨(same _ _ (by change _+32≤5905584160 at lim;omega)).trans hi,fun b=>(same _ _ (by change _+32≤5905584160 at lim;omega)).trans (lo b)⟩
-def stageSteps (l : Layer) := let d:=height l;(header l).length+(span d 20+5)*(count d/20)+span d (count d%20)
+def stageSteps (l : Layer) := let d:=height l;(header l).length+(span d 20+4)*(count d/20)+span d (count d%20)+2
 theorem stage (o : Oracle) (l : Layer) (s salt : MachineState) (base : Nat→Output) (ip:s.pc=pcAt (entry l)) (mode:Mode s)
     (known:TreeState o.compression base salt (height l).val s) (blank:Fresh (words s) (floorAt (height l) 0)) :
     let d:=height l;let steps:=stageSteps l;let q:=count d*calls d
@@ -112,13 +112,12 @@ theorem stage (o : Oracle) (l : Layer) (s salt : MachineState) (base : Nat→Out
     moveTree (S5Machine.close_level prev out) (by have:=(height l).isLt;omega) zero,?_⟩
   · have run:=S5Machine.runs_comp (S5Machine.runs_comp (S5Machine.runs_comp head blocks) body) done_
     have divpos:0<full:=(by dsimp [full,d];have:=(shape l).1;omega)
-    have positive:0<(span d 20+5)*full:=Nat.mul_pos (by omega) divpos
-    have bill:loopSteps l full=(span d 20+5)*full-1:=by simp [loopSteps,full,d]
+    have bill:loopSteps l full=(span d 20+4)*full+1:=by simp [loopSteps,full,d]
     have queries:20*full*calls d+tail*calls d=q:=by dsimp [q];rw [←Nat.add_mul,sum]
     change Run o s t ((header l).length+loopSteps l full+span d tail+1)
       ((header l).length+(loopSteps l full+7*(20*full*calls d))+(span d tail+7*(tail*calls d))+1)
       (0+20*full*calls d+tail*calls d+0) at run
-    change Run o s t ((header l).length+(span d 20+5)*full+span d tail) (((header l).length+(span d 20+5)*full+span d tail)+7*q) q
+    change Run o s t ((header l).length+(span d 20+4)*full+span d tail+2) (((header l).length+(span d 20+4)*full+span d tail+2)+7*q) q
     rw [bill] at run;convert run using 1 <;> omega
   · intro i lo hi;rw [zero _ (by unfold Ceiling at hi;omega)]
     exact fresh _ ((end_floor d (chained l)).trans lo) hi

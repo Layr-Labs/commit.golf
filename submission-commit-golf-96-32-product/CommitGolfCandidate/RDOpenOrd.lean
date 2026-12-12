@@ -12,11 +12,11 @@ open S4.Open (indices)
 open Late (pcAt)
 def per (i : Index) := 62-(if i.val≥16777152 then 18 else 0)
 def bodySteps (g : Nat) := if g=174762 then 430 else 521
-def bodyCycles (g : Nat) := if g=174762 then 789 else 1006
+def bodyCycles (g : Nat) := if g=174762 then 747 else 964
 private theorem costs (g : Nat) (bg:g≤174762) :
     let n:=onesCount g;let skip:=if n=32 then 0 else 3
     37+16+(7*n+skip)+levelSteps g 2+levelSteps g 3+levelSteps g 4+levelSteps g 5=bodySteps g ∧
-    49+31+(14*n+skip)+levelCycles g 2+levelCycles g 3+levelCycles g 4+levelCycles g 5=bodyCycles g ∧
+    46+16+(14*n+skip)+levelCycles g 2+levelCycles g 3+levelCycles g 4+levelCycles g 5=bodyCycles g ∧
     n+levelCalls g 2+levelCalls g 3+levelCalls g 4+levelCalls g 5=(if g=174762 then 44 else 62) := by
   by_cases last:g=174762
   · subst g;decide +kernel
@@ -54,10 +54,10 @@ theorem body (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (xs : List Index
   obtain ⟨steps,cycles,calls⟩:=costs g bg
   have p:(if g=174762 then 44 else 62)=per i:=by unfold per;dsimp [g];split_ifs <;> omega
   simp only [Nat.zero_add] at run
-  change DetRun o image s (37+16+_+levelSteps g 2+levelSteps g 3+levelSteps g 4+levelSteps g 5) u (49+31+_+levelCycles g 2+levelCycles g 3+levelCycles g 4+levelCycles g 5) (onesCount g+levelCalls g 2+levelCalls g 3+levelCalls g 4+levelCalls g 5) at run
+  change DetRun o image s (37+16+_+levelSteps g 2+levelSteps g 3+levelSteps g 4+levelSteps g 5) u (46+16+_+levelCycles g 2+levelCycles g 3+levelCycles g 4+levelCycles g 5) (onesCount g+levelCalls g 2+levelCalls g 3+levelCalls g 4+levelCalls g 5) at run
   rw [steps,cycles,calls,p] at run
   exact ⟨u,run,up,ru,vu.equiv (allDone xs i)⟩
-def edgePC (k r : Nat) := if r=k then 37953 else 37365
+def edgePC (k r : Nat) := if r=k then 37951 else 37365
 private theorem indexLoad (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (r : Nat) (br:r<ps.card)
     (s : MachineState) (C : Cover) (mem : Opener.View o td ps C s) (ag : Agree (baseRegs ps.card r) s) (pc:s.pc=pcAt 37365) :
     let i:=S4.recordIndex ps r
@@ -77,30 +77,31 @@ private theorem indexLoad (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (r 
 
 theorem iteration (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (r : Nat) (br:r<ps.card) (s : MachineState)
     (pc:s.pc=pcAt 37365) (ag : Agree (baseRegs ps.card r) s) (mem : Opener.View o td ps (Opener.seen ((indices ps).take r)) s) :
-    let i:=S4.recordIndex ps r;let c:=edgeCost ps.card r
-    ∃ t,DetRun o image s (1+bodySteps (i.val/96)+2+c) t (1+bodyCycles (i.val/96)+2+c) (per i) ∧
+    let i:=S4.recordIndex ps r
+    ∃ t,DetRun o image s (1+bodySteps (i.val/96)+1+1) t (1+bodyCycles (i.val/96)+1+1) (per i) ∧
       t.pc=pcAt (Opener.edgePC ps.card (r+1)) ∧ Agree (baseRegs ps.card (r+1)) t ∧ Opener.View o td ps (Opener.seen ((indices ps).take (r+1))) t := by
-  intro i c
+  intro i
   let u:=alu s .x19 (W i.val)
   obtain ⟨first,ip,same,loaded⟩:=indexLoad o td ps r br s _ mem ag pc
   obtain ⟨v,body,atEnd,state,updated⟩:=body o td ps ((indices ps).take r) r i u ip loaded (mem.same same)
   obtain ⟨ok,forms⟩:=nextOK ps.card r (i.val/96) br
-  obtain ⟨w,inc,edge,nm,post,_⟩:=arithRun o 37949 2 2 updateOps _ v atEnd state ok (by decide +kernel : Site 37949 updateOps 2 2)
+  obtain ⟨w,inc,edge,nm,post,_⟩:=arithRun o 37949 1 1 updateOps _ v atEnd state ok (by decide +kernel : Site 37949 updateOps 1 1)
   have ready:=Agree.weaken post forms
-  have ctrl:=S4.Machine.alternate .opening 37951 37953 37365 .x18 .x0 true (by decide) (by decide) rfl w edge
+  have ctrl:=S4.Machine.branch .opening 37950 37365 .x9 .x18 false (by decide) w edge
   have len : ps.card≤16777216:=by change ps.card≤LENGTH;simpa using Finset.card_le_univ ps
-  have cnt:=ready .x18 (ps.card-(r+1)) rfl
-  have cmp : ((w.getReg .x18==w.getReg .x0)==true)=decide (r+1=ps.card):=by
-    rw [cnt];change ((W _==W 0)==true)=_
-    rw [S4.Machine.eqNatural _ _ (by omega) (by decide)]
+  have cur:=ready .x9 (indexBase+8*(r+1)) rfl
+  have fin:=ready .x18 (ps.card*2^3+indexBase) rfl
+  rw [show ps.card*2^3+indexBase=indexBase+8*ps.card by rw [show (2:Nat)^3=8 from rfl];omega] at fin
+  have cmp : ((w.getReg .x9==w.getReg .x18)==false)=decide (r+1≠ps.card):=by
+    rw [cur,fin,S4.Machine.eqNatural _ _ (by unfold indexBase;omega) (by unfold indexBase;omega)]
     by_cases last:r+1=ps.card
-    · simp only [decide_eq_true last,decide_eq_true (by omega : ps.card-(r+1)=0)];rfl
-    · simp only [decide_eq_false last,decide_eq_false (by omega : ¬ps.card-(r+1)=0)];rfl
+    · rw [decide_eq_true (show indexBase+8*(r+1)=indexBase+8*ps.card by omega)];simp [last]
+    · rw [decide_eq_false (show ¬indexBase+8*(r+1)=indexBase+8*ps.card by omega)];simp [last]
   rw [cmp] at ctrl
   let z:=w.setPC (pcAt (Opener.edgePC ps.card (r+1)))
-  have last : DetRun o image w c z c 0:=by
+  have last : DetRun o image w 1 z 1 0:=by
     apply liftRun
-    by_cases e:r+1=ps.card <;> simp [z,c,Opener.edgePC,edgeCost,e] at ctrl ⊢ <;> exact ctrl
+    by_cases e:r+1=ps.card <;> simp [z,Opener.edgePC,e] at ctrl ⊢ <;> exact ctrl
   have hr:r<(indices ps).length:=by simpa [indices] using br
   have xs : ((indices ps).take r)++[i]=(indices ps).take (r+1):=by
     rw [List.take_succ_eq_append_getElem hr];change _++[(indices ps)[r]?.getD _]=_

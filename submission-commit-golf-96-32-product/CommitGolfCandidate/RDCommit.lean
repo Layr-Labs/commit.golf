@@ -9,7 +9,7 @@ set_option Elab.async false
 set_option maxRecDepth 14000
 set_option maxHeartbeats 2000000
 attribute [local irreducible] execute readBuffer
-abbrev issued (s : MachineState) : Execution := ⟨.success,s,837078123,78427694⟩
+abbrev issued (s : MachineState) : Execution := ⟨.success,s,837075965,78427694⟩
 def Final (o : Oracle) (m : Message) (r : Tape) (t : MachineState) :=
   readBuffer t 4294971392 32=Late.node (RungC.tree o m r) 24 0 ∧
   Cached 6 o m r (readBuffer t tdAddress 3355443200)
@@ -72,21 +72,21 @@ private theorem extend {o : Oracle} {img : Image} {s w : MachineState} {n c q ta
   exact (pre tail).trans ((congrArg (fun z : ProbComp (Execution×Nat) =>
     (fun x : Execution×Nat=>(x.1.charge c q,q+x.2)) <$> z) post).trans (by rw [map_pure]))
 private theorem charge_draw (t : MachineState) :
-    ((⟨.success,t,778356817,78427694⟩ : Execution).charge 58721306 0,0+78427694)=(issued t,78427694) := by
+    ((⟨.success,t,778354659,78427694⟩ : Execution).charge 58721306 0,0+78427694)=(issued t,78427694) := by
   unfold Execution.charge issued
-  simp only [show 58721306+778356817=837078123 by decide,Nat.zero_add]
+  simp only [show 58721306+778354659=837075965 by decide,Nat.zero_add]
 private theorem charge_high (t : MachineState) :
-    ((⟨.success,t,1894473,177706⟩ : Execution).charge 776462344 78249988,78249988+177706)=
-    ((⟨.success,t,778356817,78427694⟩ : Execution),78427694) := by
+    ((⟨.success,t,1892315,177706⟩ : Execution).charge 776462344 78249988,78249988+177706)=
+    ((⟨.success,t,778354659,78427694⟩ : Execution),78427694) := by
   unfold Execution.charge
-  simp only [show 776462344+1894473=778356817 by decide,show 78249988+177706=78427694 by decide]
+  simp only [show 776462344+1892315=778354659 by decide,show 78249988+177706=78427694 by decide]
 private theorem uniform {o : Oracle} {image : Image} {init : MachineState} {fuel : Nat}
     (seed end_ : Tape→MachineState)
     (draw : o.run (execute image (16778266+fuel) init true) =ᵈ
       (($ᵗ Tape) >>= fun r=>(fun x : Execution×Nat=>(x.1.charge 58721306 0,x.2)) <$>
         o.run (execute image fuel (seed r) true)))
     (done_ : ∀ r,o.run (execute image fuel (seed r) true)=
-      pure ((⟨.success,end_ r,778356817,78427694⟩ : Execution),78427694)) :
+      pure ((⟨.success,end_ r,778354659,78427694⟩ : Execution),78427694)) :
     o.run (execute image (16778266+fuel) init true) =ᵈ (($ᵗ Tape) >>= fun r=>pure (issued (end_ r),78427694)) := by
   refine draw.trans ?_
   apply EvalDistEq.bind_right
@@ -94,19 +94,19 @@ private theorem uniform {o : Oracle} {image : Image} {init : MachineState} {fuel
   rw [done_ r,map_pure,charge_draw]
 private theorem joined (o : Oracle) (s w z : MachineState)
     (low : MRun o s 228712428 w 776462344 78249988)
-    (high : ∀ k,o.run (execute (R4.submission.image .commit) (650531+k) w true)=
-      pure ((⟨.success,z,1894473,177706⟩ : Execution),177706)) :
+    (high : ∀ k,o.run (execute (R4.submission.image .commit) (648373+k) w true)=
+      pure ((⟨.success,z,1892315,177706⟩ : Execution),177706)) :
     o.run (execute (R4.submission.image .commit) (2^40-16778266) s true)=
-      pure ((⟨.success,z,778356817,78427694⟩ : Execution),78427694) := by
-  let fuel:=2^40-16778266-228712428-650531
-  have split0 : 2^40-16778266=228712428+(650531+fuel):=by decide
+      pure ((⟨.success,z,778354659,78427694⟩ : Execution),78427694) := by
+  let fuel:=2^40-16778266-228712428-648373
+  have split0 : 2^40-16778266=228712428+(648373+fuel):=by decide
   have run:=extend low (high fuel) split0
   rw [charge_high] at run
   exact run
 
 private theorem suffix (law : LowPhase) (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (seed:AfterDraw m r s) :
     ∃ t,Final o m r t ∧ o.run (execute (R4.submission.image .commit) (2^40-16778266) s true)=
-      pure ((⟨.success,t,778356817,78427694⟩ : Execution),78427694) := by
+      pure ((⟨.success,t,778354659,78427694⟩ : Execution),78427694) := by
   obtain ⟨w,low,pc,ground,st,blank⟩:=throughEight law o m r s seed
   obtain ⟨z,ctx,full,path,root⟩:=RungC.High.computed o _ w pc st blank
   exact ⟨S5Machine.exited z,contents o m r w z ground ctx full root,joined o s w _ low path⟩

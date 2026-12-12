@@ -12,14 +12,14 @@ private abbrev commit := Late.submission.image .commit
 private abbrev sub := RungA.program commit image
 def RebuildRun (o : Oracle) (td : Late.Trapdoor) (ps : Positions) : Prop :=
   ∃ s n c after, DetRun o image (initial td ps) n s c (publicCalls 6 ps) ∧
-    n≤600*ps.card+64 ∧ (ps.card=BATCH → c≤129446) ∧ ReadyAtOne after ps s ∧
+    n≤600*ps.card+64 ∧ (ps.card=BATCH → c≤123797) ∧ ReadyAtOne after ps s ∧
     ∀ m r,Cached 6 o m r td → Reads o m r after ps
 structure Complete (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (e : Execution) : Prop where
   run : o.run (sub.run .opening (td,ps))=pure (e,publicCalls 6 ps)
   exit : e.exit=.success
   succeeded : sub.openingSucceeded e=true
   counted : e.oracleCalls=publicCalls 6 ps
-  price : ps.card=BATCH → e.cycles≤189414
+  price : ps.card=BATCH → e.cycles≤183763
   bytes : ∀ m r,Cached 6 o m r td → sub.readProof e=S5.opening (tree o m r) (R4.pairSalts r) ps
 
 private theorem rawABI (td : Late.Trapdoor) (ps : Positions) :
@@ -35,7 +35,7 @@ theorem complete {o td ps} (pre : RebuildRun o td ps) : ∃ e, Complete o td ps 
   let remaining:=1099511627776-n
   have fuel : 1099511627776=n+remaining:=by dsimp [remaining];omega
   have suffix : ∃ e,execute image remaining s true=pure e ∧ e.exit=.success ∧ sub.openingSucceeded e=true ∧ e.oracleCalls=0 ∧
-      (ps.card=BATCH → e.cycles≤59968) ∧ ∀ m r,Cached 6 o m r td → sub.readProof e=S5.opening (tree o m r) (R4.pairSalts r) ps := by
+      (ps.card=BATCH → e.cycles≤59966) ∧ ∀ m r,Cached 6 o m r td → sub.readProof e=S5.opening (tree o m r) (R4.pairSalts r) ps := by
     by_cases batch:ps.card=BATCH
     · obtain ⟨e,run,ex,ok,q,cy,bytes⟩:=S10.batchResumed after ps _ _ (S10.rawStorage after) batch s entry remaining (by omega)
       exact ⟨e,run,ex,ok,q,fun _=>cy.le,fun _ _ f=>bytes.trans (batchBytes (built _ _ f) batch)⟩
@@ -46,7 +46,7 @@ theorem complete {o td ps} (pre : RebuildRun o td ps) : ∃ e, Complete o td ps 
   refine ⟨e.charge c q,⟨?_,ex,success,?_,?_,?_⟩⟩
   · rw [rawABI,fuel,path remaining,tail,oracle_run_pure,map_pure];simp only [Nat.add_zero];rfl
   · change q+e.oracleCalls=q;rw [calls,Nat.add_zero]
-  · intro batch;change c+e.cycles≤189414;have:=price batch;have:=cy batch;omega
+  · intro batch;change c+e.cycles≤183763;have:=price batch;have:=cy batch;omega
   · intro m r h;exact bytes m r h
 
 end CommitGolfCandidate.RungD

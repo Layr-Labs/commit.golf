@@ -9,8 +9,8 @@ attribute [local irreducible] execute readBuffer treeNode
 theorem computed (o : Oracle) (base : Nat→Output) (s : MachineState) (pc:s.pc=pcAt 114652)
     (st:TreeState o.compression base s 8 s) (blank:∀ a n,5366616544≤a → a+n≤5905584160 → readBuffer s a n=0) :
     ∃ z,Common z ∧ TreeState o.compression base s 24 z ∧
-      (∀ fuel, o.run (execute commitImage (650531+fuel) s true)=
-        pure (⟨.success,exited z,1894473,177706⟩,177706)) ∧
+      (∀ fuel, o.run (execute commitImage (648373+fuel) s true)=
+        pure (⟨.success,exited z,1892315,177706⟩,177706)) ∧
       readBuffer (exited z) rootDestination 32=treeNode o.compression base 24 0 := by
   obtain ⟨w,high,atPlain,hs⟩:=RungD.Stream.high o base s pc st blank
   obtain ⟨cm,mem,ip⟩:=R5.prologue_common w atPlain
@@ -22,7 +22,7 @@ theorem computed (o : Oracle) (base : Nat→Output) (s : MachineState) (pc:s.pc=
   refine ⟨z,ctx,full,?_,?_⟩
   · intro fuel
     have run:=total (fuel+14)
-    rw [show fuel+14+(649044+(19+1454))=650531+fuel by omega,halt fuel,oracle_run_pure,pure_bind] at run
+    rw [show fuel+14+(646886+(19+1454))=648373+fuel by omega,halt fuel,oracle_run_pure,pure_bind] at run
     exact run
   · have node:=full.nodes 24 le_rfl 0 (by decide)
     have copy:=exited_root z ctx

@@ -54,10 +54,12 @@ theorem bump (o : Oracle) (l : Layer) (b : Nat) (s : MachineState) (more:b<count
   · intro j b;obtain ⟨a,c,d⟩:=tagDifferent j;exact (keep _ a c d).trans (z.tag j b)
   · change s.getReg .x20+signExtend12 4095=_
     rw [z.count,subOne _ (by omega)];apply congrArg W;omega
+/-- The layer latch: `BNE x20,x0,<loop>` (one instruction while tiles remain); after the last tile it falls through
+to a jump to the tail. -/
 theorem branch (o : Oracle) (l : Layer) (b : Nat) (s : MachineState) (limit:b≤count (height l)/20)
     (pc:s.pc=pcAt (latch l)) (z:LaneRegs (height l) b s) :
     let more:=decide (b<count (height l)/20)
-    let k:=if more then 2 else 1
+    let k:=if more then 1 else 2
     ∃ u,Run o s u k k 0 ∧ u.pc=pcAt (if more then loop l else latch l+2) ∧ u.mem=s.mem ∧ LaneRegs (height l) b u := by
   intro more k;let d:=height l
   have eq:(s.getReg .x20 !=0)=more:=by
@@ -67,8 +69,17 @@ theorem branch (o : Oracle) (l : Layer) (b : Nat) (s : MachineState) (limit:b≤
       simpa [more,d,e] using (show (W (count d/20-b)!=0)=true from bne_iff_ne.mpr ne)
     · have zero:count d/20-b=0:=by omega
       change (W (count d/20-b)!=0)=decide (b<count d/20);rw [zero,decide_eq_false e];rfl
-  have ip:s.pc=pcAt (S5Machine.gatePos true (latch l+2)):=by simpa [S5Machine.gatePos] using pc
-  have run:=S5Machine.gate_run true more _ _ s o ip (allSites l).2.1 eq
-  cases m:more <;> simp only [S5Machine.gateWords,S5Machine.gatePC,k,m,Bool.and_true,Bool.and_false,ite_true,ite_false,Bool.false_eq_true] at run ⊢
-  all_goals exact ⟨_,run,rfl,rfl,z.stable (fun _ _ _ _=>rfl)⟩
+  have ip:s.pc=pcAt (S5Machine.gatePos false (latch l+1)):=by simpa [S5Machine.gatePos] using pc
+  obtain ⟨gate,small,jal,land⟩:=(allSites l).2.1
+  have run:=S5Machine.gate_run false more _ _ s o ip gate eq
+  cases m:more
+  · simp only [S5Machine.gateWords,S5Machine.gatePC,k,m,Bool.and_false,ite_false,Bool.false_eq_true] at run ⊢
+    let t:=s.setPC (pcAt (latch l+1))
+    have found:=S5Machine.decoded_site (pc:=latch l+1) small jal t rfl
+    have step : ordinaryStep t (.base (.JAL .x0 (S5Machine.disp21 (latch l+1) (latch l+2))))=some (s.setPC (pcAt (latch l+2))) := by
+      change some (s.setPC (pcAt (latch l+1)+signExtend21 (S5Machine.disp21 (latch l+1) (latch l+2))))=_
+      rw [land]
+    exact ⟨_,S5Machine.runs_comp run (S5Machine.runs_step found step),rfl,rfl,z.stable (fun _ _ _ _=>rfl)⟩
+  · simp only [S5Machine.gateWords,S5Machine.gatePC,k,m,Bool.and_true,Bool.and_false,ite_true,ite_false,Bool.false_eq_true] at run ⊢
+    exact ⟨_,run,rfl,rfl,z.stable (fun _ _ _ _=>rfl)⟩
 end CommitGolfCandidate.RungD.Stream
