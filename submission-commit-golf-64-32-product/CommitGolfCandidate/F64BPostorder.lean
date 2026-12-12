@@ -222,7 +222,7 @@ theorem runPostorderAndLatch (o : Oracle) (m : Nat) (hm : m < 2048) (leaves : Na
     (hrep : ∀ g < 128, ∀ i < 32, readBuffer s (groupRep m g + 400 * i) 64 =
       leaves (64 * g + 2 * i + 1) ++ leaves (64 * g + 2 * i)) :
     let latchSteps := if m + 1 = 2048 then 2 else 3
-    ∃ t, DetRun o commitImg s (25248 + latchSteps) t (81696 + latchSteps) 8064 ∧
+    ∃ t, DetRun o commitImg s (25239 + latchSteps) t (81687 + latchSteps) 8064 ∧
       t.pc = (if m + 1 = 2048 then cpc 142047 else cpc 10291) ∧
       t.getReg .x8 = 4294971392 ∧ t.getReg .x9 = 4294971424 ∧
       t.getReg .x10 = wordAddress (E0 (4 * (m + 1))) ∧

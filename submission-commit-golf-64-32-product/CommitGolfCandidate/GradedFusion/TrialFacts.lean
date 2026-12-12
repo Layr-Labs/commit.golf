@@ -66,12 +66,12 @@ theorem markMemory (s : MachineState) (base : s.getReg .x20 = 2048) :
 def narrowSteps (n : Nat) := 6*n + 2*((n+2047)/2048)
 def narrowCycles (n stop : Nat) := narrowSteps n - narrowSteps stop + 7*(n-stop)
 
--- Arithmetic composition of the two published component charges.
+-- Updated donor after shortening each of its 2048 setup blocks by nine cycles.
 theorem measuredAccounting :
-    1257857043 + 2*2048 + 10 + 3 + narrowCycles 262143 65537 + 16 + 3518261 +
-      narrowCycles 255 1 + 17 + 11 = 1263938827 ∧
+    (1257857043 - 9*2048) + 2*2048 + 10 + 3 + narrowCycles 262143 65537 + 16 + 3518261 +
+      narrowCycles 255 1 + 17 + 11 = 1263920395 ∧
     52448 + 39 + 686*128 = 140295 ∧
-    (1263938827 + 140295) * 66760 = 84389922184720 ∧
+    (1263920395 + 140295) * 66760 = 84388691664400 ∧
     (1270420997 + (52448-128)) * 66760 = 84816798642920 := by decide +kernel
 
 theorem openingBudget (k : Nat) (bound : k ≤ 2^24) :
