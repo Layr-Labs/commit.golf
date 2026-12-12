@@ -53,17 +53,17 @@ def block (b : Nat) (s : MachineState) : Trace := do
 def lastState (o : Oracle) (b : Nat) (s : MachineState) := atNext (endParents o b (Tile.fixedLeaves o b s)) b
 
 theorem block_run (s : MachineState) (b : Nat) (hb : b<1024) (r : At s b) :
-    Runs Group.img s (block b s) (193676+price b) 42388 := by
+    Runs Group.img s (block b s) (193670+price b) 42388 := by
   have live := toLive _ _ hb r
   have a : Runs Group.img s (Tile.leaves b s) 181000 38356 := Tile.execute_leaves b hb s live
-  rw [show 193676+price b=181000+(12676+price b) by omega]
+  rw [show 193670+price b=181000+(12670+price b) by omega]
   change Runs Group.img s (block b s) _ (38356+(4032+0))
   apply compose a;intro t reach
   have pc := Tile.entry_pc b hb s live t reach
   have regs := Tile.final_regs b hb s t live reach
   apply compose (parents_run b hb t pc regs)
   intro u hit
-  have st := post b hb t u pc regs hit
+  have st := post b hb t u regs hit
   exact edge_run u b hb st.pc st.regs
 
 theorem block_post (s t : MachineState) (b : Nat) (hb : b<1024) (r : At s b)
@@ -71,7 +71,7 @@ theorem block_post (s t : MachineState) (b : Nat) (hb : b<1024) (r : At s b)
   simp only [block,mem_support_bind_iff,support_pure,Set.mem_singleton_iff] at hit
   obtain ⟨v,entered,u,ran,rfl⟩:=hit
   have live := toLive _ _ hb r
-  have st := post b hb v u (Tile.entry_pc b hb s live v entered) (Tile.final_regs b hb s v live entered) ran
+  have st := post b hb v u (Tile.final_regs b hb s v live entered) ran
   have ix : Tile.first (b+1)=Tile.boundary b := by dsimp [Tile.first,Tile.boundary];omega
   refine ⟨?_,rfl⟩
   rw [ix]
@@ -103,7 +103,7 @@ theorem block_content (o : Oracle) (msg : Message) (key : Key) (b : Nat) (hb : b
   let v := Tile.fixedLeaves o b s
   let u := endParents o b v
   have leafOK := Tile.fixed_supported o b hb s
-  have content := parent_content o msg key b hb v (Tile.entry_pc b hb s live v leafOK)
+  have content := parent_content o msg key b hb v
     (Tile.final_regs b hb s v live leafOK) (Tile.final_good o msg key b hb s live good)
     (fun g lo hi => (Tile.keep_root o b hb s live g lo (by dsimp [firstG] at hi;omega)).trans (built g lo hi))
   exact advance_content o msg key b u content
@@ -114,10 +114,10 @@ def outer (b n : Nat) (s : MachineState) : Trace := match n with
 def fixedOuter (o : Oracle) (b n : Nat) (s : MachineState) : MachineState := match n with
   | 0 => s
   | k+1 => fixedOuter o (b+1) k (lastState o b s)
-def steps (b n : Nat) := 193678*n-(if b+n=1024 ∧ n≠0 then 1 else 0)
+def steps (b n : Nat) := 193672*n-(if b+n=1024 ∧ n≠0 then 1 else 0)
 
 private theorem steps_succ (b k : Nat) (hi : b+(k+1)≤1024) :
-    steps b (k+1)=(193676+price b)+steps (b+1) k := by
+    steps b (k+1)=(193670+price b)+steps (b+1) k := by
   unfold steps price;split_ifs <;> omega
 
 theorem outer_run (b n : Nat) (s : MachineState) (hi : b+n≤1024) (r : At s b) :

@@ -11,7 +11,7 @@ attribute [local irreducible] ArtifactEncoding.decode execute writeBits
 
 def width (row : Fin 5) := 32 / 2^row.val
 def base (row : Fin 5) : Nat := match row.val with
-  | 0 => 12355 | 1 => 12457 | 2 => 12527 | 3 => 12565 | _ => 12587
+  | 0 => 12363 | 1 => 12460 | 2 => 12525 | 3 => 12558 | _ => 12576
 def groupStride (row : Fin 5) := if row.val=0 then 3 else 4
 def ip (row : Fin 5) (j : Nat) := base row+groupStride row*j
 def move (first : Bool) := if first then Instr.ADD .x10 .x10 .x19 else .ADDI .x10 .x10 64

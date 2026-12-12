@@ -14,11 +14,11 @@ set_option maxRecDepth 6000
 attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.decode
 
 def parents (b : Nat) (s : MachineState) : Trace := do
-  let t ← Group.laneTrace (firstG b) 0 64 (seq s prologue)
+  let t ← Group.laneTrace (firstG b) 0 64 (prepared s)
   return seq t restore
 
 def endParents (o : Oracle) (b : Nat) (s : MachineState) :=
-  seq (Group.laneEnd o (firstG b) 0 64 (seq s prologue)) restore
+  seq (Group.laneEnd o (firstG b) 0 64 (prepared s)) restore
 
 theorem counted_parents (o : Oracle) (b : Nat) (s : MachineState) :
     o.run (parents b s)=Pure.pure (endParents o b s,4032) := by
@@ -31,29 +31,29 @@ theorem msg_value (b : Nat) : wordAddress (entryWord (Tile.boundary b))=W (4152+
   rw [entryWord,ite_eq_left (by omega : rank (Tile.boundary b)≤1)]
   unfold wordAddress W;apply congrArg;dsimp [Tile.boundary,Tile.first,msgWord];omega
 
-private theorem start_pc (s : MachineState) (pc : s.pc=wordPC 181038) :
-    (seq s prologue).pc=wordPC (GroupCode.startWord 0) := by rw [seq_pc,pc];rfl
+private theorem start_pc (s : MachineState) :
+    (prepared s).pc=wordPC (GroupCode.startWord 0) := by unfold prepared; rw [seq_pc]; rfl
 
-private theorem last_pc (b : Nat) (s t : MachineState) (pc : s.pc=wordPC 181038)
-    (post : Group.ManyPost (firstG b) 64 (seq s prologue) t) : t.pc=wordPC 193697 := by
-  rw [post.pc,start_pc s pc];rfl
+private theorem last_pc (b : Nat) (s t : MachineState)
+    (post : Group.ManyPost (firstG b) 64 (prepared s) t) : t.pc=wordPC 193697 := by
+  rw [post.pc,start_pc s];rfl
 
 theorem parents_run (b : Nat) (hb : b<1024) (s : MachineState) (pc : s.pc=wordPC 181038)
-    (r : PacketRegs s (Tile.boundary b)) : Runs Group.img s (parents b s) 12676 4032 := by
-  let t := seq s prologue
-  have ready := prologue_regs s b hb (r.msg.trans (msg_value b)) r.selector
+    (r : PacketRegs s (Tile.boundary b)) : Runs Group.img s (parents b s) 12670 4032 := by
+  let t := prepared s
+  have ready := prologue_regs (prologueInput s) b hb (r.msg.trans (msg_value b)) r.selector
   have hi : firstG b+64≤131072 := by unfold firstG;omega
   have lo : 65536≤firstG b := by unfold firstG;omega
-  have start := Group.lane_run (firstG b) 0 64 t lo hi (by decide) ready.1 ready.2 (start_pc s pc)
+  have start := Group.lane_run (firstG b) 0 64 t lo hi (by decide) ready.1 ready.2 (start_pc s)
   have tail (u : MachineState) (hit : u∈support (Group.laneTrace (firstG b) 0 64 t)) :
       Runs Group.img u (Pure.pure (seq u restore)) restore.length 0 := by
     have post := Group.lane_post (firstG b) 0 64 t u lo hi (by decide) ready.1 ready.2 hit
-    exact Straight.run _ _ _ ((last_pc b s u pc post) ▸ restore_site)
+    exact Straight.run _ _ _ ((last_pc b s u post) ▸ restore_site)
   have inner := Seg.compose start tail
-  have prep := Straight.run _ s prologue (pc ▸ prologue_site)
+  have prep := prepare_run s pc
   have both := Seg.compose (next:=fun u => do let v ← Group.laneTrace (firstG b) 0 64 u;pure (seq v restore))
     prep (by intro u eq;simp only [support_pure,Set.mem_singleton_iff] at eq;subst u;exact inner)
-  have cost : prologue.length+(197*64+restore.length)=12676 := by decide
+  have cost : (1+prologue.length)+(197*64+restore.length)=12670 := by decide
   simpa only [pure_bind,cost,parents] using both
 
 theorem restore_readonly : ∀ r j, Cmd.save r j ∉ restore := by intro r j;simp [restore,loadOps,saved,nextOps]
@@ -73,12 +73,12 @@ private theorem read32 (a b : MachineState) (g : Nat)
   have w := read_digest_word b (8*treeWord g) j (by omega) hj
   simpa only [memoryView,wordAddress,Nat.mul_add] using w.symm
 
-theorem post (b : Nat) (hb : b<1024) (s t : MachineState) (pc : s.pc=wordPC 181038)
+theorem post (b : Nat) (hb : b<1024) (s t : MachineState)
     (r : PacketRegs s (Tile.boundary b)) (hit : t∈support (parents b s)) : ParentsPost b s t := by
   simp only [parents,mem_support_bind_iff,support_pure,Set.mem_singleton_iff] at hit
   obtain ⟨u,hit,rfl⟩ := hit
-  let p := seq s prologue
-  have ready := prologue_regs s b hb (r.msg.trans (msg_value b)) r.selector
+  let p := prepared s
+  have ready := prologue_regs (prologueInput s) b hb (r.msg.trans (msg_value b)) r.selector
   have lo : 65536≤firstG b := by unfold firstG;omega
   have hi : firstG b+64≤131072 := by unfold firstG;omega
   have gp := Group.lane_post (firstG b) 0 64 p u lo hi (by decide) ready.1 ready.2 hit
@@ -86,7 +86,7 @@ theorem post (b : Nat) (hb : b<1024) (s t : MachineState) (pc : s.pc=wordPC 1810
   have restored : Saved s u := by
     intro x hx
     have j := x.2.isLt
-    have before := saved_prologue s x hx
+    have before := saved_prologue (prologueInput s) x hx
     change memoryView u x.2.val=_
     rw [←read_word,gp.outside _ _ (by omega) (Or.inl (by unfold treeWord;omega)),read_word]
     exact before
@@ -97,9 +97,9 @@ theorem post (b : Nat) (hb : b<1024) (s t : MachineState) (pc : s.pc=wordPC 1810
       exact (restored_saved u x hx).trans (restored x hx)
     · have safe : ∀ rr∈stable, Reg.x10≠rr ∧ Reg.x12≠rr ∧ Reg.x14≠rr := by decide +kernel
       obtain ⟨a,b,c⟩ := safe _ h
-      exact (stable_restore u rr h).trans ((gp.regs rr a b c).trans (stable_prologue s rr h))
+      exact (stable_restore u rr h).trans ((gp.regs rr a b c).trans (stable_prologue (prologueInput s) rr h))
   refine ⟨?_,?_,?_,?_⟩
-  · rw [seq_pc,last_pc b s u pc gp];rfl
+  · rw [seq_pc,last_pc b s u gp];rfl
   · constructor
     · exact (regs .x10 (by decide)).trans r.msg
     · exact (regs .x20 (by decide)).trans r.s0
@@ -133,11 +133,11 @@ theorem post (b : Nat) (hb : b<1024) (s t : MachineState) (pc : s.pc=wordPC 1810
     rw [flat]
     change memoryView u w=_
     rw [←read_word,gp.outside _ _ (by omega) (by unfold firstG treeWord at *;omega),read_word]
-    exact outside s prologue w low top
+    exact outside (prologueInput s) prologue w low top
   · intro n lower upper
     rw [nodeDigest,read_buffer_memory_congr _ u flat,gp.outside _ _ (by unfold treeWord firstG at *;omega)
       (Or.inl (by unfold treeWord;omega))]
     apply read32 p s n
-    intro j hj;exact outside s prologue _ (by unfold treeWord;omega) (by unfold treeWord firstG at *;omega)
+    intro j hj;exact outside (prologueInput s) prologue _ (by unfold treeWord;omega) (by unfold treeWord firstG at *;omega)
 
 end CommitGolfCandidate.W64.Block

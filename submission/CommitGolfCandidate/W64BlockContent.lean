@@ -19,19 +19,20 @@ theorem parents_supported (o : Oracle) (b : Nat) (s : MachineState) : endParents
   change (_,_)∈support (o.run (parents b s));rw [counted_parents];simp
 
 theorem parent_content (o : Oracle) (msg : Message) (key : Key) (b : Nat) (hb : b<1024) (s : MachineState)
-    (pc : s.pc=wordPC 181038) (r : PacketRegs s (Tile.boundary b))
+    (r : PacketRegs s (Tile.boundary b))
     (good : Good o key msg s.getReg (memoryView s) (Tile.boundary b)) (old : Built o msg key b s) :
     let t:=endParents o b s
     Good o key msg t.getReg (memoryView t) (Tile.boundary b) ∧ Built o msg key (b+1) t := by
   intro t
-  have atEnd := post b hb s t pc r (parents_supported o b s)
+  have atEnd := post b hb s t r (parents_supported o b s)
   have atB : Tile.boundary b≤16777216 := by dsimp [Tile.first,Tile.boundary];omega
   have align : Tile.boundary b%16384=0 := by dsimp [Tile.first,Tile.boundary];omega
   refine ⟨good_after_parents _ _ _ _ _ _ _ _ atB align good atEnd.frame,?_⟩
-  let p := seq s prologue
-  have hand := prologue_regs s b hb (r.msg.trans (msg_value b)) r.selector
+  let p := prepared s
+  have hand := prologue_regs (prologueInput s) b hb (r.msg.trans (msg_value b)) r.selector
   have cleaned : Good o key msg p.getReg (memoryView p) (Tile.boundary b) :=
-    good_after_parents _ _ _ _ _ _ _ _ atB align good (fun w top low _ => outside s prologue w low top)
+    good_after_parents _ _ _ _ _ _ _ _ atB align good
+      (fun w top low _ => outside (prologueInput s) prologue w low top)
   have atLeaf : Tile.boundary b=16384*(b+1) := by dsimp [Tile.first,Tile.boundary];omega
   rw [atLeaf] at cleaned
   have new_ := Group.lane_content o msg (chainSalts o key) (firstG b) 0 64 p

@@ -25,7 +25,7 @@ theorem counted (o : Oracle) (td : TD) (p : Positions) :
   rw [rebuilding,oracle_run_bind,counted_positions,pure_bind];simp only [oracle_run_pure,pure_bind,Nat.add_zero,rebuilt]
 
 theorem replay_run (td : TD) (p : Positions) (nz : 0< p.card) :
-    Runs image (orig td p) (rebuilding td p) (18+251*p.card) (62*p.card) := by
+    Runs image (orig td p) (rebuilding td p) (31+226*p.card) (62*p.card) := by
   let st:=Handoff.start td p nz
   have cm:=cells td p nz
   have ind : IndexWords (beginAt td p) p:=index td p nz
@@ -37,7 +37,7 @@ theorem replay_run (td : TD) (p : Positions) (nz : 0< p.card) :
     exact return_run t done_.pc)
   have d:=compose (next:=fun _ => rebuilding td p) a (by
     intro t hit;simp only [support_pure,Set.mem_singleton_iff] at hit;subst t;exact c)
-  simpa only [pure_bind,Nat.zero_add,Nat.add_zero,show 14+(251*p.card+4)=18+251*p.card by omega] using d
+  simpa only [pure_bind,Nat.zero_add,Nat.add_zero,show 27+(226*p.card+4)=31+226*p.card by omega] using d
 
 theorem exit (td : TD) (p : Positions) (nz : 0< p.card) (t : MachineState) (hit : t∈support (rebuilding td p)) :
     GroupedOpening.legal WriterFrame.tailRows t ∧ Ready (virtualTd t) p (keyOf (virtualTd t)) (WriterFrame.writerStart t) 0 := by
@@ -46,14 +46,14 @@ theorem exit (td : TD) (p : Positions) (nz : 0< p.card) (t : MachineState) (hit 
   obtain ⟨_,keep,heap,m⟩:=post_positions _ _ u p p.card 0 (by omega) (Handoff.start td p nz) _ (cells td p nz) (index td p nz) ran
   exact WriterFrame.begin (virtualTd (returned u)) p nz _ (Handoff.relation td p nz u heap m keep)
 
-def rest (p : Positions) := 549755813888-(18+251*p.card+25+loopSteps p p.card 0)
+def rest (p : Positions) := 549755813888-(31+226*p.card+25+loopSteps p p.card 0)
 private theorem allowance (p : Positions) :
-    W64.actual.steps .opening=(18+251*p.card)+(25+(loopSteps p p.card 0+rest p)) ∧ 5+2^30≤ rest p := by
+    W64.actual.steps .opening=(31+226*p.card)+(25+(loopSteps p p.card 0+rest p)) ∧ 5+2^30≤ rest p := by
   have n:=GroupedOpening.Layout2.card_bound p
   have q:=GroupedOpening.Layout2F.loop_steps_bound p p.card 0
   change 549755813888=_ ∧ _;unfold rest;omega
 
-def price (p : Positions) := 43+685*p.card+loopCycles p p.card 0
+def price (p : Positions) := 56+660*p.card+loopCycles p p.card 0
 def calls (p : Positions) := 62*p.card+loopCalls p p.card 0
 def writer (t : MachineState) (p : Positions) := loopTrace p p.card 0 (WriterFrame.writerStart t)
 
@@ -71,7 +71,7 @@ private theorem open_run_from (a : Submission) (td : BitVec (8*a.sizes.trapdoor)
     a.run .opening (td,p)=execute (a.image .opening) (a.steps .opening) (a.initialState .opening (td,p)) true := rfl
 
 private theorem at_loader (td : TD) (p : Positions) (nz : 0< p.card) :
-    execute image ((18+251*p.card)+(25+(loopSteps p p.card 0+rest p))) (orig td p) true =
+    execute image ((31+226*p.card)+(25+(loopSteps p p.card 0+rest p))) (orig td p) true =
       (do let t ← rebuilding td p;let u ← writer t p;let z ← execute image (rest p) u true
           return z.charge (price p) (calls p)) := by
   rw [replay_run td p nz _]

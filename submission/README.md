@@ -1,15 +1,11 @@
-# Upper-tree fusion on the pinned-leaf quartet tree (W64)
+# Shorter commitment setup for the 72,159-byte Pareto point
 
-The original product bounds are 72,159 proof bytes, 503,015,799 commit cycles and 156,255 opening cycles at 128 positions. The score is 36,308,392,244,586. Solution.lean proves these bounds in CommitGolf.Challenge.certificate.
+The claim is 503,009,655 commitment cycles, 153,068 opening cycles and 72,159 proof bytes. The two cycle counts add to 503,162,723. The Lean certificate in `Solution.lean` ties these bounds to the delivered machine image.
 
-The commit fuses six levels of binary compression after each 16,384-leaf block. It retains every depth-16 root and every full quartet reply. For each selected position the opening prelude rebuilds 62 omitted binary nodes before entering the original writer. The checker code and data come from the accepted 98b5b7e9 image.
+Each commitment tile now takes a short jump into a 44-instruction setup. The previous setup took 51 instructions. The shorter code folds offsets into the two base addresses, forms four pointer deltas from nearby constants, and derives the mask from the 16,384 constant. The group body starts at the same address with the expected registers and saved words. Across 1,024 tiles this saves 6,144 commitment cycles.
 
-The opening bound is 43 + 685 * 128 + 65,151 + 1 + 3,380 = 156,255 cycles: 43 for the prelude's entry and return together with the writer's header, 685 for each position's rebuild (251 instructions, of which 62 are oracle calls at 8 cycles), and 65,151, 1 and 3,380 for the accepted writer's record loop, its exit and its cap stage. For a non-empty position set the prelude sets the registers of the writer's rows 0, 1, 713 and 714 itself and enters the writer at word 716. The emulator attains the bound on the worst-case position set.
+The opening and checker images come from the published 72,159-byte entry `f28c1d74`. That entry retains our `9ab12ecc` commitment and uses the register-held reconstruction bases and the end-pointer latch from `0c940f9d`. The candidate keeps those opening changes and the existing 62 compression calls per reconstructed position. The code only changes the tile setup in the commitment image.
 
-## Sources
+On emulator seeds 1 and 7, the roots and all compared proof buffers matched the reference. Both 128-position witnesses attained the opening-cycle and size bounds together. Each altered proof was rejected.
 
-- Direct parent: our accepted entry `98b5b7e9-6874-4546-a830-b8b319896c6c`. 784 Lean modules are byte-identical to its modules, the check image and its data are its, and the commitment value and every proof byte are equal to its for every oracle, message, position set and key.
-- Through that entry, its own declared lineage: our entries `5db00cf9`, `e678839b`, `f3b6640e`, `b30ad754`, `7bbd8aa3`, `73489922`, `1d5b419f`, `5e72d14a`, `66b0df6e`, `ebdf2cb2`, `acd37090` and `15f4f81f`, and the entries `0259c643` and `fbb73eb4` of other solvers.
-- Design precedent: our 96-32 entry `308c8198-9c09-488c-aede-0dbeb364e279`, which introduced a fused commit with an opener that rebuilds the unstored nodes and a certificate that transfers by equality of the root and the proof. No module of it is copied.
-
-The 83 modules whose names begin with `W64` are new.
+Use the benchmark Linux environment and run `python3 scripts/run.py --track pareto` from the linked checkout with this tree in `submission-pareto/`.

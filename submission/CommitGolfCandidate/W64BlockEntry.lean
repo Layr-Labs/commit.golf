@@ -66,9 +66,9 @@ theorem prologue_regs (s : MachineState) (b : Nat) (hb : b<1024)
   let t := seq s prologue
   have reply0 : t.getReg .x14=W 4831873192+(s.getReg .x10-4198456)  := Sym.reg s prologue .x14
     (.plus (.val 4831873192) (.minus (.reg .x10) (.val 4198456))) (by decide +kernel)
-  have arena0 : t.getReg .x17=(W 4297068576+((s.getReg .x10-4198456) >>> (11:Nat)))+1024 :=
+  have arena0 : t.getReg .x17=W 4297069600+((s.getReg .x10-4198456) >>> (11:Nat)) :=
     Sym.reg s prologue .x17
-      (.plus (.plus (.val 4297068576) (.shr (.minus (.reg .x10) (.val 4198456)) 11)) (.val 1024)) (by decide +kernel)
+      (.plus (.val 4297069600) (.shr (.minus (.reg .x10) (.val 4198456)) 11)) (by decide +kernel)
   rw [msg,subBase] at reply0 arena0
   rw [scaled b hb] at arena0
   have reply : t.getReg .x14=wordAddress (replyStart (firstG b))+30720 := by
@@ -78,7 +78,13 @@ theorem prologue_regs (s : MachineState) (b : Nat) (hb : b<1024)
     apply congrArg;unfold replyStart firstG unitBase unitFirst cellFirst unitStride;omega
   have ea : W 4297068576+W (2048*b)=wordAddress (treeWord (firstG b)) := by
     unfold W wordAddress;rw [←BitVec.ofNat_add];apply congrArg;unfold treeWord firstG;omega
-  have arena' := arena0.trans (congrArg (fun w : Word => w+1024) ea)
+  have arena' : t.getReg .x17 = wordAddress (treeWord (firstG b)) + 1024 := by
+    calc
+      _ = W 4297069600 + W (2048*b) := arena0
+      _ = (W 4297068576 + W (2048*b)) + 1024 := by
+        rw [show W 4297069600 = W 4297068576 + 1024 from rfl,
+          BitVec.add_assoc, BitVec.add_comm (1024 : Word) (W (2048*b)), ← BitVec.add_assoc]
+      _ = _ := congrArg (fun w : Word => w+1024) ea
   have constant (q : Reg) (v : Word) (check : (Sym.sym prologue).reg q=.val v) : t.getReg q=v := Sym.reg s prologue q (.val v) check
   refine ⟨⟨?_,(stable_prologue s .x5 (by decide)).trans sel,?_,?_,?_⟩,?_⟩
   · intro r v hit

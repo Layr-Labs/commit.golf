@@ -33,13 +33,13 @@ theorem counted_positions (o : Oracle) (p : Positions) (k j : Nat) (s : MachineS
 
 theorem run_positions (origin s : MachineState) (p : Positions) (k j : Nat) (room : j+k≤ p.card)
     (st : LoopAt j k s) (heap : Heap) (mem : MemoryAt origin s heap) (indices : IndexWords origin p) :
-    Runs image s (positions p k j s) (251*k) (62*k) := by
+    Runs image s (positions p k j s) (226*k) (62*k) := by
   induction k generalizing j s heap with
   | zero => simp [Runs,positions,Execution.charge]
   | succ k ih =>
     have card:=GroupedOpening.Layout2.card_bound p
     have ix:=indices s heap mem j (by omega)
-    rw [show 251*(k+1)=251+251*k by omega,show 62*(k+1)=62+62*k by omega,positions]
+    rw [show 226*(k+1)=226+226*k by omega,show 62*(k+1)=62+62*k by omega,positions]
     apply compose (one_run _ s j k (by omega) st ix)
     intro t h
     obtain ⟨next,_⟩:=one_post _ s t j k st ix h

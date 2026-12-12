@@ -13,9 +13,29 @@ set_option autoImplicit false
 set_option maxHeartbeats 350000
 attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.decode virtualTd
 
+theorem end_pointer (n : Nat) (bound : n≤16777216) :
+    (BitVec.ofNat 64 n <<< (3:Nat))+GroupedOpening.indexAt 0=GroupedOpening.indexAt (0+n) := by
+  have pow : BitVec.twoPow 64 3=BitVec.ofNat 64 (2^3) := by
+    apply BitVec.eq_of_toNat_eq;rw [BitVec.toNat_twoPow,BitVec.toNat_ofNat]
+  unfold GroupedOpening.indexAt
+  rw [BitVec.shiftLeft_eq_mul_twoPow,pow,←BitVec.ofNat_mul,←BitVec.ofNat_add]
+  apply congrArg (BitVec.ofNat 64);omega
+
+theorem initial_count (td : TD) (p : Positions) : (orig td p).getReg .x16=BitVec.ofNat 64 p.card := rfl
+theorem initial_index (td : TD) (p : Positions) : (orig td p).getReg .x13=GroupedOpening.indexAt 0 := rfl
+
 theorem start (td : TD) (p : Positions) (nz : 0< p.card) : LoopAt 0 p.card (beginAt td p) := by
-  have ⟨pc,base,stride,counter,index_,size,kind,mode⟩:=OpeningCode.entry_regs (orig td p) rfl (nonzero td p nz)
-  exact ⟨by simpa only [beginAt,loopPC,ite_eq_right (Nat.ne_of_gt nz)] using pc,index_,counter,base,stride,mode,size,kind⟩
+  have ⟨pc,base,b18,b22,b23,b24,b25,stride,e31,index_,size,kind,mode⟩:=OpeningCode.entry_regs (orig td p) rfl (nonzero td p nz)
+  refine ⟨by simpa only [beginAt,loopPC,ite_eq_right (Nat.ne_of_gt nz)] using pc,index_,?_,base,stride,mode,size,kind,?_⟩
+  · have c16 : (orig td p).getReg .x16=BitVec.ofNat 64 p.card := initial_count td p
+    have c13 : (orig td p).getReg .x13=GroupedOpening.indexAt 0 := initial_index td p
+    unfold beginAt;rw [e31,c16,c13];exact end_pointer _ (GroupedOpening.Layout2.card_bound p)
+  intro i;fin_cases i
+  · exact b22.trans (by decide +kernel)
+  · exact b23.trans (by decide +kernel)
+  · exact b24.trans (by decide +kernel)
+  · exact b25.trans (by decide +kernel)
+  · exact b18.trans (by decide +kernel)
 
 private theorem discharge_regs (q : Reg) (w : q∉wild) (s20 : q≠.x20) (s21 : q≠.x21) : q∉positionWrites :=
   (show ∀ q : Reg, q∉wild → q≠.x20 → q≠.x21 → q∉positionWrites by intro x;cases x <;> decide +kernel) q w s20 s21
@@ -54,7 +74,7 @@ theorem relation (td : TD) (p : Positions) (nz : 0< p.card) (s : MachineState) (
   refine ⟨?_,?_,fun a h => ?_⟩
   · rw [WriterFrame.pre6_pc _ rfl (nonzero vt p nz)];rfl
   · intro q out
-    have w : q∉wild := fun h => out (List.mem_cons_of_mem _ h)
+    have w : q∉wild := (show ∀ x : Reg, x∉WriterFrame.dirty → x∉wild by intro x;cases x <;> decide) q out
     have n18 : q≠.x18 := fun e => out (e ▸ List.mem_cons_self ..)
     rw [return_regs _ _ (abi_at td p nz s heap m keep) q w,WriterFrame.pre6_regs _ q n18]
     have same : ∀ x, (orig td p).getReg x=(orig vt p).getReg x := initial_regs K1Artifact.submission td vt p

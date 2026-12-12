@@ -183,14 +183,18 @@ theorem roll_counted (o : Oracle) (r : Fin 5) (g k j : Nat) (s : MachineState) :
 structure Cursor (r : Fin 5) (g j : Nat) (s : MachineState) : Prop where
   pc : s.pc=wordPC (here r j)
   live : j< width r → Entry r g j s
+  last : j=width r → s.getReg .x12=wordAddress (target r g (j-1))
 
 theorem Cursor.start {r g s} (e : Entry r g 0 s) : Cursor r g 0 s := by
   have pos : ∀ i : Fin 5, 0< width i := by decide +kernel
-  exact ⟨by simpa only [here,ite_eq_left (pos r)] using e.pc,fun _ => e⟩
+  exact ⟨by simpa only [here,ite_eq_left (pos r)] using e.pc,fun _ => e,fun h => absurd h (Nat.ne_of_lt (pos r))⟩
 
 theorem cursor_after {r g j s} (cur : Cursor r g j s) (hj : j< width r) (y : BitVec 256) :
     Cursor r g (j+1) (after r g j s y) :=
-  ⟨step_pc r g j s y hj (cur.live hj),fun more => next r g j s y more (cur.live hj)⟩
+  ⟨step_pc r g j s y hj (cur.live hj),fun more => next r g j s y more (cur.live hj),fun eq => by
+    have e:=cur.live hj
+    have stay : advance r j=false := by unfold advance;simp;omega
+    unfold after;rw [stay];unfold postMove;rw [if_neg (by decide),hash_regs,e.dst,show j+1-1=j by omega]⟩
 
 theorem roll_run (r : Fin 5) (g k j : Nat) (s : MachineState) (small : g<65536)
     (room : j+k≤ width r) (cur : Cursor r g j s) : Runs image s (roll r g k j s) (steps r k j) k := by

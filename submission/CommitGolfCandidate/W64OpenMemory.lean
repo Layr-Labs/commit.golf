@@ -16,7 +16,7 @@ set_option maxHeartbeats 400000
 attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.decode
 
 def orig (td : TD) (p : Positions) := K1Artifact.submission.initialState .opening (td,p)
-def beginAt (td : TD) (p : Positions) := OpeningCode.entryState (orig td p) 14
+def beginAt (td : TD) (p : Positions) := OpeningCode.entryState (orig td p) 27
 
 theorem nonzero (td : TD) (p : Positions) (pos : 0< p.card) : (orig td p).getReg .x16≠0 := by
   exact nonempty_count p pos

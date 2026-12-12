@@ -24,7 +24,7 @@ theorem checkerFacts : QuartetCertificate.CheckerFactsEnc Layout2V2.obEnc actual
 theorem assemble {stash : Oracle → Message → Grouped.Key → TD}
     {proofOf : Oracle → TD → Positions → Proof}
     (commit : CommitLaw stash) (opening : OpeningLaw proofOf) :
-    Certificate actual 72159 503015799 156255 := by
+    Certificate actual 72159 503009655 153068 := by
   apply QuartetCounterCertificate.certificate_of_linked_enc (enc := Layout2V2.obEnc) _ admission _ checkerFacts
   · intro m z hit
     obtain ⟨ex, cost, calls⟩ := commit.runs m z hit

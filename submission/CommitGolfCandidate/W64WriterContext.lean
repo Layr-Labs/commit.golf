@@ -273,7 +273,7 @@ theorem pre6_regs (s : MachineState) (q : Reg) (h : q≠.x18) : (pre6 s).getReg 
 
 /-- The registers W64 leaves out of the relation at row 716: those of `ReplayStep.wild` (`W64ReplayMachine`) and `s2`, which donor row
 715 sets to 8192 and nothing reads before the loop writes it. -/
-abbrev dirty : List Reg := [.x18,.x7,.x10,.x11,.x12,.x13,.x19,.x28,.x29,.x30]
+abbrev dirty : List Reg := [.x18,.x7,.x10,.x11,.x12,.x13,.x19,.x22,.x23,.x24,.x25,.x28,.x29,.x30,.x31]
 
 /-- The registers `RelOn` leaves out after donor rows 716..739 and 4096: none of them is in `Ready`. -/
 abbrev outAfter : List Reg := [.x18,.x7,.x28,.x29,.x30]
