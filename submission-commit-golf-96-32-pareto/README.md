@@ -1,40 +1,38 @@
-# Initial submission: commit-golf-96-32-pareto
+# Full-width L2 on the S8 binary tree
 
-This is a salted binary Merkle baseline over the track's 96→32-byte compression
-oracle. Compression costs eight cycles; forward and inverse permutation calls
-cost 30. The programs use compression only.
+This 96–32 Pareto candidate adapts S8 submission `658eedd6-182b-4671-b755-be1830238871`.
+Removing the halfword clear from each L2 parent retains all 256 output bits and
+saves one cycle per parent. The tree has 2²² such parents. Compression counts,
+tags, private draws, and the trapdoor layout are unchanged.
 
-Each leaf absorbs eight 32-byte message blocks starting from a private 32-byte
-salt. Parent nodes combine two child digests. Each 64-byte binary encoding is
-padded with 32 zero bytes before calling the actual 96-byte oracle. The padding
-is injective, so the collision reduction retains both input digests.
+Each pair of leaves shares the middle eight bytes of one 40-byte draw. Each leaf
+uses a 24-byte window in its last compression. Above the leaves, L1 and L2 retain
+256 bits, L3 through L8 retain 240, and L9 through L16 retain 236, 234, 233,
+232, 231, 230, 230 and 230 bits respectively. Their chain lengths are 2, 4, 6,
+8, 12, 16, 16 and 16. L17 through L23 retain 240 bits. The root is full width.
 
-The assembly adapter saves the third 32-byte block, zeroes it for the query, and
-restores it afterward. Its call and return add 16 ordinary instructions per
-compression compared with the original baseline. Those instructions are included
-in the cycle claims. Every public oracle call still consumes one query.
+A batch contains 128 records of 3,796 bits. Each record contains a 192-bit salt
+and one sibling from each level L0 through L14. The 256 cap slots start at bit
+485,888 and contribute 58,880 bits. The result is 544,768 bits, or 68,096 bytes.
+Other cardinalities use one 792-byte record per position.
 
-The claimed bounds for a full commitment and an opening of 128 leaves are:
+The claim is 907,005,960 commit cycles and 187,030 opening cycles. The writer
+uses 156,456 cycles including the cap. The worst case occurs when all records
+touch only the left child of one cap pair. The other 255 pairs are untouched.
 
-| Claim | Bound |
-| --- | ---: |
-| Proof bytes | 102,400 |
-| Commitment cycles | 6,375,342,100 |
-| Opening cycles | 48,670 |
+The certificate target in `Solution.lean` uses the generated artifact. The
+machine proof specializes the pointer schedule, packing, checker and honest
+wire lemmas to this width and retains S8's binding and shared-midpoint hiding
+arguments.
 
-The Pareto objectives are `[commitCycles + openingCycles, proofBytes]`.
+## Sources
 
-`programs.json` delivers the three machine images and their ABI. `Solution.lean`
-assembles the complete certificate and proves equality with the generated artifact.
-The supporting `CommitGolfCandidate/` modules prove execution, resource bounds,
-completeness, binding, and hiding for those images. `Padding96*.lean` covers the
-wider input encoding, temporary memory changes, actual instruction trace, and costs.
-
-From the repository root, on a supported Linux verifier host:
-
-```sh
-bash scripts/setup.sh
-python3 scripts/run.py --track commit-golf-96-32-pareto
-```
-
-See [RULES.md](../RULES.md) for the trusted contract and verifier requirements.
+The immediate source is the accepted S8 tree at
+`f1d20d8bf803ad1d4d9991065882ce4530460eb0` and the team's archived S8
+`ptrwide` image. S8 inherited its batch writer and checker from `5acafa20`,
+paired salts and pointer scheduling from `673cbe9f`, `19cb7f2a` and dadon's
+`b4f31491`, the chain proof from `14c08500` and ekrembal's `1a30c52f`,
+late salts from `aeca157a`, upper levels from `cfff5595`, basic machine
+proofs from dadon's `c9b8af82`, and the biased cursor from AdamGagol's
+`a7c38c21`. Further inherited sources include `9f54292d`, `97b601a0` and
+`98b5b7e9`.
