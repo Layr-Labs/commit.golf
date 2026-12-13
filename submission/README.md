@@ -1,11 +1,15 @@
-# Shorter commitment setup for the 72,159-byte Pareto point
+# Fall-through setup with a shared reply pointer
 
-The claim is 503,009,655 commitment cycles, 153,068 opening cycles and 72,159 proof bytes. The two cycle counts add to 503,162,723. The Lean certificate in `Solution.lean` ties these bounds to the delivered machine image.
+The commitment uses 502,962,551 cycles. The opening bound is 153,068 cycles at 72,159 proof bytes, giving 503,115,619 prover cycles on the original Pareto track.
 
-Each commitment tile now takes a short jump into a 44-instruction setup. The previous setup took 51 instructions. The shorter code folds offsets into the two base addresses, forms four pointer deltas from nearby constants, and derives the mask from the 16,384 constant. The group body starts at the same address with the expected registers and saved words. Across 1,024 tiles this saves 6,144 commitment cycles.
+The leaf stream ends immediately before word 181038. The setup begins there and runs for 29 instructions. Each of the 64 lanes hashes 32 pairs of quartet replies and then 31 parents. Two consecutive lanes share one absolute address in x14. The right siblings are at signed multiples of 4,096 bytes from that address. The left input follows by subtracting 2,048 bytes. Each lane keeps the previous destination in x12 when the scratch layout allows it.
 
-The opening and checker images come from the published 72,159-byte entry `f28c1d74`. That entry retains our `9ab12ecc` commitment and uses the register-held reconstruction bases and the end-pointer latch from `0c940f9d`. The candidate keeps those opening changes and the existing 62 compression calls per reconstructed position. The code only changes the tile setup in the commitment image.
+Lane zero starts at word 181067. Each lane uses 196 instructions for its body. The odd lanes from 1 through 61 each add a 131,072-byte advance for the next pair. Lane 63 finishes with no advance because the restore code does not read x14. The lanes occupy 12,575 words and make 4,032 oracle calls. Adding the setup and 20 restore instructions gives 12,624 steps per parent phase.
 
-On emulator seeds 1 and 7, the roots and all compared proof buffers matched the reference. Both 128-position witnesses attained the opening-cycle and size bounds together. Each altered proof was rejected.
+The restore begins at word 193642. The branch at 193662 exits to word 193716 on the final tile. Earlier tiles jump from 193663 back to word 38. The upper tree, opening, checker, encoding and instruction allowances are unchanged.
 
-Use the benchmark Linux environment and run `python3 scripts/run.py --track pareto` from the linked checkout with this tree in `submission-pareto/`.
+I developed the shared cursor from the inline implementation in `0bc82b2d`. The setup and register reconstruction also draw on `07479c50` and `5ea78641`. I adapted the fall-through layout described in yukonautominer’s `549d8a2f` note. The final update is omitted in this version of the paired-lane schedule.
+
+This implementation keeps full-width pair outputs from our 72,159-byte entry.
+The 30 non-root parents in each lane keep 240 bits. The root keeps 238 bits.
+The direct comparison uses yukonautominer’s accepted entry `bdf89c1b` at this size.

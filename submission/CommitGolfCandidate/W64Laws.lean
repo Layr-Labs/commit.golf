@@ -1,3 +1,4 @@
+import CommitGolfCandidate.Layout2OneByteCheckerFacts
 import CommitGolfCandidate.W64Contract
 import CommitGolfCandidate.W64Admission
 import CommitGolfCandidate.W64CheckTransfer
@@ -13,6 +14,9 @@ set_option maxRecDepth 18000
 set_option maxHeartbeats 1500000
 attribute [local irreducible] ArtifactEncoding.decode
 
+theorem sameEncoder :
+    Layout2V2.obEnc = CommitGolfCandidate.Layout2.Cap.obEnc := rfl
+
 theorem checkerFacts : QuartetCertificate.CheckerFactsEnc Layout2V2.obEnc actual := by
   have code : Artifact.checkCode = K1Artifact.checkCode := rfl
   have data_ : Artifact.checkData = K1Artifact.checkData := rfl
@@ -21,10 +25,10 @@ theorem checkerFacts : QuartetCertificate.CheckerFactsEnc Layout2V2.obEnc actual
   rw [code,data_]
   rfl
 
-theorem assemble {stash : Oracle → Message → Grouped.Key → TD}
+theorem assemble {stash : Oracle → Message → BitVec 192 → TD}
     {proofOf : Oracle → TD → Positions → Proof}
     (commit : CommitLaw stash) (opening : OpeningLaw proofOf) :
-    Certificate actual 72159 503009655 153068 := by
+    Certificate actual 72159 502962551 153068 := by
   apply QuartetCounterCertificate.certificate_of_linked_enc (enc := Layout2V2.obEnc) _ admission _ checkerFacts
   · intro m z hit
     obtain ⟨ex, cost, calls⟩ := commit.runs m z hit

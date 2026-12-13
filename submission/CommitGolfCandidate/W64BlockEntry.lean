@@ -34,7 +34,7 @@ theorem restored_saved (s : MachineState) :
   intro p h
   exact Sym.reg s restore p.1 (.mem p.2) (check p h)
 
-def stable : List Reg := [.x2,.x3,.x4,.x5,.x6,.x7,.x15,.x28,.x29,.x30,.x31]
+def stable : List Reg := [.x2,.x3,.x5,.x15,.x24,.x28,.x31]
 
 theorem stable_prologue (s : MachineState) (r : Reg) (h : r∈stable) :
     (seq s prologue).getReg r=s.getReg r := by
@@ -46,45 +46,47 @@ theorem stable_restore (s : MachineState) (r : Reg) (h : r∈stable) :
   apply keep
   exact (show ∀ r∈stable, ∀ c∈restore, dest c≠some r by decide +kernel) r h
 
-private theorem subBase (b : Nat) :
-    W (4152+4194304*(b+1))-4198456=W (4194304*b) := by
-  rw [show 4152+4194304*(b+1)=4194304*b+4198456 by omega]
-  unfold W;rw [BitVec.ofNat_add];exact BitVec.add_sub_cancel ..
-
 private theorem scaled (b : Nat) (hb : b<1024) :
-    W (4194304*b) >>> (11:Nat) = W (2048*b) := by
+    W (4152 + 4194304*(b+1)) >>> (11:Nat) = W (2050 + 2048*b) := by
   apply BitVec.eq_of_toNat_eq
-  have x : 4194304*b<2^64 := by omega
-  have y : 2048*b<2^64 := by omega
-  simp only [W,BitVec.toNat_ushiftRight,BitVec.toNat_ofNat,Nat.mod_eq_of_lt x,Nat.mod_eq_of_lt y,Nat.shiftRight_eq_div_pow]
+  have x : 4152 + 4194304*(b+1) < 2^64 := by omega
+  have y : 2050 + 2048*b < 2^64 := by omega
+  simp only [W,BitVec.toNat_ushiftRight,BitVec.toNat_ofNat,Nat.mod_eq_of_lt x,
+    Nat.mod_eq_of_lt y,Nat.shiftRight_eq_div_pow]
   omega
 
 theorem prologue_regs (s : MachineState) (b : Nat) (hb : b<1024)
-    (msg : s.getReg .x10=W (4152+4194304*(b+1))) (sel : s.getReg .x5=0) :
+    (msg : s.getReg .x10=W (4152+4194304*(b+1))) (sel : s.getReg .x5=0)
+    (limit : s.getReg .x15=4294967296) :
     let t := seq s prologue
-    Entry t (firstG b) 0 none ∧ t.getReg .x16=65536 := by
+    Entry t (firstG b) 0 none ∧ t.getReg .x16=131072 := by
   let t := seq s prologue
-  have reply0 : t.getReg .x14=W 4831873192+(s.getReg .x10-4198456)  := Sym.reg s prologue .x14
-    (.plus (.val 4831873192) (.minus (.reg .x10) (.val 4198456))) (by decide +kernel)
-  have arena0 : t.getReg .x17=W 4297069600+((s.getReg .x10-4198456) >>> (11:Nat)) :=
+  have reply0 : t.getReg .x14=W 532744304 + s.getReg .x15 + s.getReg .x10 :=
+    Sym.reg s prologue .x14
+      (.plus (.plus (.val 532744304) (.reg .x15)) (.reg .x10)) (by decide +kernel)
+  have arena0 : t.getReg .x17=W 2101248 + s.getReg .x15 + (s.getReg .x10 >>> (11:Nat)) :=
     Sym.reg s prologue .x17
-      (.plus (.val 4297069600) (.shr (.minus (.reg .x10) (.val 4198456)) 11)) (by decide +kernel)
-  rw [msg,subBase] at reply0 arena0
+      (.plus (.plus (.val 2101248) (.reg .x15)) (.shr (.reg .x10) 11)) (by decide +kernel)
+  rw [msg,limit] at reply0 arena0
   rw [scaled b hb] at arena0
-  have reply : t.getReg .x14=wordAddress (replyStart (firstG b))+30720 := by
+  have reply : t.getReg .x14=wordAddress (replyStart (firstG b))+67584 := by
     rw [reply0]
-    change W 4831873192 + W (4194304*b) = W (8*replyStart (firstG b)) + W 30720
-    unfold W;rw [←BitVec.ofNat_add,←BitVec.ofNat_add]
-    apply congrArg;unfold replyStart firstG unitBase unitFirst cellFirst unitStride;omega
-  have ea : W 4297068576+W (2048*b)=wordAddress (treeWord (firstG b)) := by
-    unfold W wordAddress;rw [←BitVec.ofNat_add];apply congrArg;unfold treeWord firstG;omega
-  have arena' : t.getReg .x17 = wordAddress (treeWord (firstG b)) + 1024 := by
-    calc
-      _ = W 4297069600 + W (2048*b) := arena0
-      _ = (W 4297068576 + W (2048*b)) + 1024 := by
-        rw [show W 4297069600 = W 4297068576 + 1024 from rfl,
-          BitVec.add_assoc, BitVec.add_comm (1024 : Word) (W (2048*b)), ← BitVec.add_assoc]
-      _ = _ := congrArg (fun w : Word => w+1024) ea
+    change W 532744304 + W 4294967296 + W (4152+4194304*(b+1)) =
+      W (8*replyStart (firstG b)) + W 67584
+    unfold W
+    rw [←BitVec.ofNat_add,←BitVec.ofNat_add,←BitVec.ofNat_add]
+    apply congrArg
+    unfold replyStart firstG unitBase unitFirst cellFirst unitStride
+    omega
+  have arena' : t.getReg .x17 = wordAddress (treeWord (firstG b)) + 2018 := by
+    rw [arena0]
+    change W 2101248 + W 4294967296 + W (2050+2048*b) =
+      W (8*treeWord (firstG b)) + W 2018
+    unfold W
+    rw [←BitVec.ofNat_add,←BitVec.ofNat_add,←BitVec.ofNat_add]
+    apply congrArg
+    unfold treeWord firstG
+    omega
   have constant (q : Reg) (v : Word) (check : (Sym.sym prologue).reg q=.val v) : t.getReg q=v := Sym.reg s prologue q (.val v) check
   refine ⟨⟨?_,(stable_prologue s .x5 (by decide)).trans sel,?_,?_,?_⟩,?_⟩
   · intro r v hit
@@ -93,20 +95,24 @@ theorem prologue_regs (s : MachineState) (b : Nat) (hb : b<1024)
     case x14 => exact reply
     case x17 => exact arena'
     case x8 => exact constant .x8 4096 (by decide +kernel)
-    case x9 => exact constant .x9 6144 (by decide +kernel)
-    case x18 => exact constant .x18 8192 (by decide +kernel)
-    case x19 => exact constant .x19 10240 (by decide +kernel)
-    case x20 => exact constant .x20 12288 (by decide +kernel)
-    case x21 => exact constant .x21 16384 (by decide +kernel)
-    case x22 => exact constant .x22 20480 (by decide +kernel)
-    case x23 => exact constant .x23 22528 (by decide +kernel)
-    case x24 => exact constant .x24 24576 (by decide +kernel)
-    case x25 => exact constant .x25 26624 (by decide +kernel)
-    case x26 => exact constant .x26 28672 (by decide +kernel)
-    case x27 => exact constant .x27 32768 (by decide +kernel)
+    case x9 => exact constant .x9 8192 (by decide +kernel)
+    case x18 => exact constant .x18 12288 (by decide +kernel)
+    case x19 => exact constant .x19 16384 (by decide +kernel)
+    case x20 => exact constant .x20 20480 (by decide +kernel)
+    case x21 => exact constant .x21 24576 (by decide +kernel)
+    case x22 => exact constant .x22 28672 (by decide +kernel)
+    case x23 => exact constant .x23 32768 (by decide +kernel)
+    case x25 => exact constant .x25 36864 (by decide +kernel)
+    case x26 => exact constant .x26 40960 (by decide +kernel)
+    case x27 => exact constant .x27 45056 (by decide +kernel)
+    case x29 => exact constant .x29 49152 (by decide +kernel)
+    case x30 => exact constant .x30 53248 (by decide +kernel)
+    case x4 => exact constant .x4 57344 (by decide +kernel)
+    case x7 => exact constant .x7 61440 (by decide +kernel)
+    case x6 => exact constant .x6 65536 (by decide +kernel)
   · exact constant .x11 64 (by decide +kernel)
   · exact constant .x13 0 (by decide +kernel)
   · exact constant .x1 16383 (by decide +kernel)
-  · exact constant .x16 65536 (by decide +kernel)
+  · exact constant .x16 131072 (by decide +kernel)
 
 end CommitGolfCandidate.W64.Block

@@ -16,7 +16,7 @@ def body (l : Nat) (prev : Option Op) : List Op → List Instr
   | op::more => emitted l prev op ++ body l (some op) more
 
 theorem instructions_split (l : Nat) (prev : Option Op) (ops : List Op) :
-    instructions l prev ops = body l prev ops ++ [.ADD .x14 .x14 .x16] := by
+    instructions l prev ops = body l prev ops ++ trailer l := by
   induction ops generalizing prev with
   | nil => rfl
   | cons op more ih => simp only [instructions,body,ih,List.append_assoc]
@@ -114,11 +114,17 @@ theorem walk_run (im : Image) (g l : Nat) (prev : Option Op) (ops : List Op) (s 
 theorem listed_schedule (lane : Fin 64) :
     Listed (Artifact.submission.image .commit) (wordPC (GroupCode.startWord lane.val))
       (instructions lane.val none schedule) := by
-  have length : ∀ l : Fin 64, (instructions l.val none schedule).length=197 := by decide +kernel
+  have length : ∀ l : Fin 64, (instructions l.val none schedule).length=GroupCode.width l.val := by decide +kernel
   intro j bound s pc
-  have hj : j<197 := length lane ▸ bound
+  have hj : j<GroupCode.width lane.val := length lane ▸ bound
   let ix := GroupCode.startWord lane.val+j
-  have inside : ix<236900 := by have := lane.isLt;dsimp [ix,GroupCode.startWord];omega
+  have inside : ix<236900 := by
+    have := lane.isLt
+    have bump_bound : GroupCode.bump lane.val ≤ 1 := by
+      unfold GroupCode.bump
+      split <;> omega
+    unfold GroupCode.width at hj
+    dsimp [ix,GroupCode.startWord];omega
   have addr : s.pc=wordPC ix := by
     rw [pc,wordPC,wordPC,←BitVec.ofNat_add];apply congrArg;dsimp [ix];omega
   rw [W64.fetched (Artifact.submission.image .commit) Artifact.commitCode rfl s ix inside (by omega) addr]

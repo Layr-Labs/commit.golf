@@ -1,4 +1,4 @@
-import CommitGolfCandidate.W64Laws
+import CommitGolfCandidate.W64Contract
 import CommitGolfCandidate.W64Writer
 import CommitGolfCandidate.W64Pairs
 
@@ -60,7 +60,7 @@ theorem virtual_reply (o : Oracle) (td : TD) (p : Positions) (g : Nat) (h : g<41
 theorem virtual_key (o : Oracle) (td : TD) (p : Positions) :
     keyOf (virtual o td p)=keyOf td := virtual_high _ _ _ _ _ (by decide) (by decide)
 
-theorem tagRows (o : Oracle) (m : Message) (k : Grouped.Key) (td : TD)
+theorem tagRows (o : Oracle) (m : Message) (k : BitVec 192) (td : TD)
     (v : Retained o m k td) (xs : List Index) (n : Nat) :
     replayHeap o td xs n =
       if xs.any (fun i => decide (Replay.Covered (Replay.groupOf i) n)) then
@@ -75,7 +75,7 @@ theorem tagRows (o : Oracle) (m : Message) (k : Grouped.Key) (td : TD)
     have hi : i.val<16777216 := i.isLt
     unfold Replay.InRow Replay.groupOf at inside
     have pair := pairHeap td o m (Grouped.chainSalts o k)
-      (fun g hg => (v.replies g hg).trans ((Grouped.physical_results o m k).2.2.1 g hg)) (q-2097152) (by omega)
+      (fun g hg => v.replies g hg) (q-2097152) (by omega)
     rwa [show 2097152+(q-2097152)=q by omega] at pair
   have applyGroup : (fun (mem : Nat → BitVec 256) (i : Index) =>
       Replay.group rep (Replay.parent o) (Replay.groupOf i) mem) =

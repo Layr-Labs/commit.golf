@@ -8,7 +8,7 @@ set_option autoImplicit false
 set_option maxHeartbeats 80000
 set_option maxRecDepth 1800
 
-attribute [local irreducible] virtual replayHeap QuartetCommit.physicalHeap Grouped.packedOutput Grouped.seededLeaves Layout2V2.passEnd Layout2V2.obProofFromPass
+attribute [local irreducible] virtual replayHeap QuartetCommit.physicalHeap Layout2V2.passEnd Layout2V2.obProofFromPass
 
 private theorem keyFromWords {w : Nat} (td : BitVec w) (k : BitVec 192)
     (words : ∀ j : Fin 3, Grouped.savedKey td j=k.extractLsb' (64*j.val) 64) :
@@ -24,7 +24,7 @@ private theorem keyFromWords {w : Nat} (td : BitVec w) (k : BitVec 192)
   simpa only [BitVec.getLsbD_extractLsb',Nat.mod_lt bit (by decide : 0<64),decide_true,Bool.true_and,
     j,Fin.val_mk,Nat.div_add_mod] using e
 
-theorem virtualHonest (o : Oracle) (m : Message) (k : Grouped.Key) (td : TD) (p : Positions)
+theorem virtualHonest (o : Oracle) (m : Message) (k : BitVec 192) (td : TD) (p : Positions)
     (v : Retained o m k td) : Writer.Virtual o m k p (virtual o td p) := by
   constructor
   · intro n pos small vis
@@ -41,7 +41,7 @@ theorem virtualHonest (o : Oracle) (m : Message) (k : Grouped.Key) (td : TD) (p 
     exact (virtual_node o td p n small).trans ((tagRows o m k td v xs n).trans h)
   · intro g hg
     exact (group_reply_eq (virtual o td p) g).symm.trans ((virtual_reply o td p g hg).trans
-      ((v.replies g hg).trans ((Grouped.physical_results o m k).2.2.1 g hg)))
+      (v.replies g hg))
   · exact (virtual_key o td p).trans (keyFromWords td k v.key)
 
 noncomputable def proofOf (o : Oracle) (td : TD) (p : Positions) : Proof :=
@@ -54,7 +54,7 @@ theorem donor_open (o : Oracle) (td : TD) (p : Positions) :
   exact Layout2V2.fixed_open CapB.capRaw
     (Layout2CapStage.cap_stage_of (fun ds _ clean => CapB.cap_raw_honest ds clean)) o _ p
 
-theorem proofOf_honest (o : Oracle) (m : Message) (k : Grouped.Key) (td : TD) (p : Positions)
+theorem proofOf_honest (o : Oracle) (m : Message) (k : BitVec 192) (td : TD) (p : Positions)
     (v : Retained o m k td) :
     proofOf o td p = Layout2V2.obEnc p (Quartet.honestView Quartet.builder
       o.compression (BiPermutation.equiv Block o.permutation) m p

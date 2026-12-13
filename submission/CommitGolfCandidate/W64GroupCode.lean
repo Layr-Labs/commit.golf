@@ -11,28 +11,26 @@ set_option maxHeartbeats 600000
 
 /-- Emit an ADDI address within the register-biased window of 64 roots. -/
 private def localPtr (rd lane slot : Nat) : BitVec 32 :=
-  BitVec.ofNat 32 (((32*(lane+slot)+3072)%4096)*2^20 + 17*2^15 + rd*2^7 + 19)
+  BitVec.ofNat 32 (((32*(lane+slot)+2078)%4096)*2^20 + 17*2^15 + rd*2^7 + 19)
 
-/-- For depth 21, x14 is 15 pairs past the start of this group.
-Register offsets for the other pairs are initialized at words 181067–181082. -/
+/-- x14 points to pair 33 of the two consecutive lanes. All right
+siblings differ from it by a multiple of 4096 bytes. -/
 private def pairReg (delta : Nat) : Nat :=
   match delta with
-  | 2 => 8 | 3 => 9 | 4 => 18 | 5 => 19 | 6 => 20 | 8 => 21
-  | 10 => 22 | 11 => 23 | 12 => 24 | 13 => 25 | 14 => 26 | 16 => 27 | _ => 0
+  | 2 => 8 | 4 => 9 | 6 => 18 | 8 => 19 | 10 => 20 | 12 => 21
+  | 14 => 22 | 16 => 23 | 18 => 25 | 20 => 26 | 22 => 27
+  | 24 => 29 | 26 => 30 | 28 => 4 | 30 => 7 | 32 => 6 | _ => 0
 
-private def pairPtr (q : Nat) (prev : Option Op) : BitVec 32 :=
-  let consecutive := match prev with
-    | some (.pair n _) => q+33 == n
-    | _ => false
-  if consecutive then 0x80050513
-  else if q=14 then 0x80070513
-  else if q=15 then 0x00070513
-  else BitVec.ofNat 32 ((if q<15 then 2^30 else 0) +
-    pairReg ((q-15)+(15-q))*2^20 + 14*2^15 + 10*2^7 + 51)
+private def pairPtr (lane n : Nat) : BitVec 32 :=
+  let q := n-32+32*(lane%2)
+  if n%2=0 then 0x80050513
+  else if q=33 then 0x00070513
+  else BitVec.ofNat 32 ((if q<33 then 2^30 else 0) +
+    pairReg ((q-33)+(33-q))*2^20 + 14*2^15 + 10*2^7 + 51)
 
 private def parts (lane : Nat) (prev : Option Op) (op : Op) : List (BitVec 32) :=
   let input := match op with
-    | .pair n _ => pairPtr (n-32) prev
+    | .pair n _ => pairPtr lane n
     | .parent _ r _ => localPtr 10 lane r
   let output := if prev.map dst = some (dst op) then [] else [localPtr 12 lane (dst op)]
   let mask : List (BitVec 32) := match op with
@@ -41,12 +39,22 @@ private def parts (lane : Nat) (prev : Option Op) (op : Op) : List (BitVec 32) :
     | .parent .. => [0x00061f23]
   [input] ++ output ++ [0x73] ++ mask
 
+/-- There is no following pair of lanes after lane 63. -/
+def bump (lane : Nat) : Nat := if lane=63 then 0 else lane%2
+
+theorem bump_one (l : Nat) (nz : bump l ≠ 0) : bump l=1 := by
+  by_cases h : l=63
+  · simp [bump,h] at nz
+  · simp only [bump,ite_eq_right h] at nz ⊢
+    omega
+
 private def emit (lane : Nat) (prev : Option Op) : List Op → List (BitVec 32)
-  | [] => [0x01070733]
+  | [] => if bump lane=0 then [] else [0x01070733]
   | op::rest => parts lane prev op ++ emit lane (some op) rest
 
 def groupWords (lane : Nat) := emit lane none schedule
-def startWord (lane : Nat) := 181089+197*lane
+def width (lane : Nat) := 196+bump lane
+def startWord (lane : Nat) := 181067+196*lane+(lane/2-(if 64≤lane then 1 else 0))
 
 def delivered (lane j : Nat) : BitVec 32 :=
   let n := startWord lane+j
@@ -54,7 +62,7 @@ def delivered (lane j : Nat) : BitVec 32 :=
 
 private def tested (lane : Nat) : Bool :=
   let words := groupWords lane
-  words.length == 197 && (List.range 197).all fun j => delivered lane j == words[j]?.getD 0
+  words.length == width lane && (List.range (width lane)).all fun j => delivered lane j == words[j]?.getD 0
 
 private theorem lane0 : tested 0 = true := by decide +kernel
 private theorem lane1 : tested 1 = true := by decide +kernel
@@ -190,7 +198,7 @@ theorem listed (lane : Fin 64) : tested lane.val = true := by
   · exact lane62
   · exact lane63
 
-theorem group_word (lane : Fin 64) (j : Nat) (hj : j<197) :
+theorem group_word (lane : Fin 64) (j : Nat) (hj : j<width lane.val) :
     delivered lane.val j=(groupWords lane.val)[j]?.getD 0 := by
   have ok := listed lane
   simp only [tested,Bool.and_eq_true,List.all_eq_true,beq_iff_eq] at ok

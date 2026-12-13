@@ -240,13 +240,12 @@ def pre6 (s : MachineState) := walkRows s headRows
 theorem pre6_pc (s : MachineState) (pc : s.pc=address 0) (nz : s.getReg .x16≠0#64) : (pre6 s).pc=address 716 := by
   have z (t : MachineState) : t.getReg .x0=0 := rfl
   rw [pre6,head_rows]
-  simp [walkRows,execInstrBr,Opening.getReg_setReg,MachineState.getReg_setPC,pc,nz,z,address]
-  decide
+  simp [walkRows,execInstrBr,Opening.getReg_setReg,MachineState.getReg_setPC,pc_of_set,pc,nz,z,address] <;> decide
 
 theorem pre6_mem (s : MachineState) : (pre6 s).mem=s.mem := by
   rw [pre6,head_rows]
   simp only [walkRows,List.foldl_cons,List.foldl_nil,execInstrBr,mem_of_set,mem_of_reg]
-  split <;> simp [mem_of_set]
+  split <;> simp only [mem_of_set,mem_of_reg]
 
 private theorem addi0_regs (t : MachineState) (d a q : Reg) :
     (execInstrBr t (.ADDI d a 0)).getReg q=if d=q ∧ d≠.x0 then t.getReg a else t.getReg q := by

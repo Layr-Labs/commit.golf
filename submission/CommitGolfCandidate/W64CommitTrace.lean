@@ -11,7 +11,7 @@ set_option Elab.async false
 set_option autoImplicit false
 set_option maxRecDepth 5000
 set_option pp.maxSteps 150
-set_option maxHeartbeats 200000
+set_option maxHeartbeats 202048
 attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.decode QuartetCommit.physicalHeap
 attribute [local irreducible] Outer.outer Outer.fixedOuter Upper.levels Upper.finalState Grouped.readyState rootPrefix
 
@@ -19,7 +19,7 @@ def phase (s : MachineState) := Upper.levels 16 (upperStart s)
 def body (m : Message) (k : Key) : Trace := Outer.outer 0 1024 (start m k) >>= phase
 def stage (o : Oracle) (m : Message) (k : Key) := Outer.fixedOuter o 0 1024 (start m k)
 def terminal (o : Oracle) (m : Message) (k : Key) := Upper.finalState o 16 (upperStart (stage o m k))
-def output (s : MachineState) : Execution := ⟨.success,rootPrefix s 10,503009655,43470847⟩
+def output (s : MachineState) : Execution := ⟨.success,rootPrefix s 10,502962551,43470847⟩
 
 private theorem phase_run (s : MachineState) (r : Outer.At s 1024) :
     Runs Group.img s (phase s) (10+Upper.stepTotal 16) (Upper.callTotal 16) := by
@@ -29,10 +29,10 @@ private theorem phase_run (s : MachineState) (r : Outer.At s 1024) :
   simpa only [Nat.zero_add,pure_bind,phase] using c
 
 theorem body_run (m : Message) (k : Key) :
-    Runs Group.img (start m k) (body m k) 198713674 43470847 := by
+    Runs Group.img (start m k) (body m k) 198666570 43470847 := by
   have a:=Outer.outer_run 0 1024 (start m k) (by decide) (begin_regs m k)
   have b := compose a (fun t h => phase_run t (Outer.outer_post 0 1024 (start m k) t (by decide) (begin_regs m k) h))
-  rw [Upper.totals.1,Upper.totals.2,show Outer.steps 0 1024=198320127 by decide] at b
+  rw [Upper.totals.1,Upper.totals.2,show Outer.steps 0 1024=198273023 by decide] at b
   exact b
 
 theorem body_post (m : Message) (k : Key) (t : MachineState) (hit : t∈support (body m k)) :

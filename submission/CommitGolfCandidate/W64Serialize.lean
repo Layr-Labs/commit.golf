@@ -9,11 +9,11 @@ set_option autoImplicit false
 set_option maxRecDepth 1800
 set_option maxHeartbeats 30000
 attribute [local irreducible] readBuffer ArtifactEncoding.decode rootPrefix
-attribute [local irreducible] QuartetCommit.physicalHeap Grouped.packedOutput Grouped.seededLeaves Grouped.fixedScan
+attribute [local irreducible] QuartetCommit.physicalHeap
 
 /-- Intermediate heap nodes can contain arbitrary leftovers, even after the final group.
 Complete the auxiliary heap with the actual leftovers to reuse the accepted serializer. -/
-theorem serialize (parents : MachineState) (o : Oracle) (m : Message) (k : Grouped.Key)
+theorem serialize (parents : MachineState) (o : Oracle) (m : Message) (k : BitVec 192)
     (res : Execution) (state : res.state=rootPrefix parents 10)
     (heapReg : parents.getReg .x9=4294971424) (outReg : parents.getReg .x8=4294971392)
     (lower : ∀ n, 0<n → n<131072 →
@@ -25,10 +25,6 @@ theorem serialize (parents : MachineState) (o : Oracle) (m : Message) (k : Group
   have facts := serializeAux parents (QuartetCommit.physicalHeap o m (Grouped.chainSalts o k))
     o d k res state heapReg outReg lower ready
   let out := Grouped.actual.readCommit res
-  have original (g : Nat) (hg : g<4194304) :
-      Grouped.trapdoorGroupReply (GroupedOpening.Layout2V2.stash o m k) g =
-        o.permutation (quartetEncode (Quartet.quartetPayload d g)) :=
-    (Grouped.physical_results o m k).2.2.1 g hg
   have node (n : Nat) (pos : 0<n) (hi : n<131072) :
       out.2.extractLsb' (256*n) 256 = QuartetCommit.physicalHeap o m (Grouped.chainSalts o k) n :=
     facts.2.1 n pos hi
@@ -40,6 +36,6 @@ theorem serialize (parents : MachineState) (o : Oracle) (m : Message) (k : Group
     rfl
   refine ⟨(congrArg Prod.fst report).trans facts.1, ?_⟩
   exact (congrArg Prod.snd report).symm ▸
-    (show Retained o m k out.2 from ⟨node,fun g hg => (facts.2.2.1 g hg).trans (original g hg).symm,facts.2.2.2⟩)
+    (show Retained o m k out.2 from ⟨node,facts.2.2.1,facts.2.2.2⟩)
 
 end CommitGolfCandidate.W64

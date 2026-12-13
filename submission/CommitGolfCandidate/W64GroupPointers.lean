@@ -26,17 +26,25 @@ def output (op : Op) : Ptr := ⟨.arena,BitVec.ofNat 64 (32*dst op)⟩
 def afterInput (op : Op) : Option Ptr :=
   if node op = 1 then none else some (input op)
 
+/-- The two lanes use one absolute address. Its offset from the lane's
+first input drops by 64 KiB in the second lane. -/
+def replyBias (lane : Nat) : Nat :=
+  -- The terminal state keeps the last pair's address, 63488 bytes behind the next lane.
+  if lane=64 then 2^64-63488 else if lane%2=0 then 67584 else 2048
+
 def table (lane : Nat) (prev : Option Op) : Reg → Option Ptr
   | .x10 => prev.bind afterInput
   | .x12 => prev.map output
-  | .x17 => some ⟨.arena,1024-BitVec.ofNat 64 (32*lane)⟩
-  | .x14 => some ⟨.reply,30720⟩
-  | .x8 => some ⟨.num,4096⟩ | .x9 => some ⟨.num,6144⟩
-  | .x18 => some ⟨.num,8192⟩ | .x19 => some ⟨.num,10240⟩
-  | .x20 => some ⟨.num,12288⟩ | .x21 => some ⟨.num,16384⟩
-  | .x22 => some ⟨.num,20480⟩ | .x23 => some ⟨.num,22528⟩
-  | .x24 => some ⟨.num,24576⟩ | .x25 => some ⟨.num,26624⟩
-  | .x26 => some ⟨.num,28672⟩ | .x27 => some ⟨.num,32768⟩
+  | .x17 => some ⟨.arena,2018-BitVec.ofNat 64 (32*lane)⟩
+  | .x14 => some ⟨.reply,BitVec.ofNat 64 (replyBias lane)⟩
+  | .x8 => some ⟨.num,4096⟩ | .x9 => some ⟨.num,8192⟩
+  | .x18 => some ⟨.num,12288⟩ | .x19 => some ⟨.num,16384⟩
+  | .x20 => some ⟨.num,20480⟩ | .x21 => some ⟨.num,24576⟩
+  | .x22 => some ⟨.num,28672⟩ | .x23 => some ⟨.num,32768⟩
+  | .x25 => some ⟨.num,36864⟩ | .x26 => some ⟨.num,40960⟩
+  | .x27 => some ⟨.num,45056⟩ | .x29 => some ⟨.num,49152⟩
+  | .x30 => some ⟨.num,53248⟩ | .x4 => some ⟨.num,57344⟩
+  | .x7 => some ⟨.num,61440⟩ | .x6 => some ⟨.num,65536⟩
   | _ => none
 
 inductive Move where | imm (r : Reg) (k : BitVec 12) | regs (a b : Reg) (subtract : Bool)
@@ -84,19 +92,19 @@ theorem value_sound (s : MachineState) (a p : Word) (tab : Reg → Option Ptr) (
         · simp [eval,left,right,number] at ok
 
 def far (n : Nat) : Reg := match n with
-  | 2 => .x8 | 3 => .x9 | 4 => .x18 | 5 => .x19 | 6 => .x20 | 8 => .x21
-  | 10 => .x22 | 11 => .x23 | 12 => .x24 | 13 => .x25 | 14 => .x26 | _ => .x27
+  | 2 => .x8 | 4 => .x9 | 6 => .x18 | 8 => .x19 | 10 => .x20 | 12 => .x21
+  | 14 => .x22 | 16 => .x23 | 18 => .x25 | 20 => .x26 | 22 => .x27
+  | 24 => .x29 | 26 => .x30 | 28 => .x4 | 30 => .x7 | _ => .x6
 
-def cell (lane slot : Nat) := Move.imm .x17 (BitVec.ofNat 12 (32*(lane+slot)+3072))
+def cell (lane slot : Nat) := Move.imm .x17 (BitVec.ofNat 12 (32*(lane+slot)+2078))
 
-def src (lane : Nat) (prev : Option Op) : Op → Move
+def src (lane : Nat) (_prev : Option Op) : Op → Move
   | .parent _ r _ => cell lane r
   | .pair n _ =>
-    let q := n-32
-    if (match prev with | some (.pair last _) => q+33 == last | _ => false) then .imm .x10 2048
-    else if q=14 then .imm .x14 2048
-    else if q=15 then .imm .x14 0
-    else .regs .x14 (far ((q-15)+(15-q))) (q<15)
+    let q := n-32+32*(lane%2)
+    if n%2=0 then .imm .x10 2048
+    else if q=33 then .imm .x14 0
+    else .regs .x14 (far ((q-33)+(33-q))) (q<33)
 
 def setDst (prev : Option Op) (op : Op) := prev.map dst != some (dst op)
 
@@ -121,13 +129,16 @@ def emitted (lane : Nat) (prev : Option Op) (op : Op) : List Instr :=
     | .parent .. => [.SH .x12 .x0 30]
   [(src lane prev op).instr .x10] ++ d ++ [.ECALL] ++ mask
 
+def trailer (lane : Nat) : List Instr :=
+  if GroupCode.bump lane=0 then [] else [.ADD .x14 .x14 .x16]
+
 def instructions (lane : Nat) (prev : Option Op) : List Op → List Instr
-  | [] => [.ADD .x14 .x14 .x16]
+  | [] => trailer lane
   | op::rest => emitted lane prev op ++ instructions lane (some op) rest
 
 private def testedLane (lane : Nat) :=
   let ops := instructions lane none schedule
-  ops.length == 197 && (List.range 197).all fun j =>
+  ops.length == GroupCode.width lane && (List.range (GroupCode.width lane)).all fun j =>
     Manifest.decodeBase (GroupCode.delivered lane j) == some (ops[j]?.getD .EBREAK)
 
 private theorem lane0 : testedLane 0=true := by decide +kernel
@@ -195,7 +206,7 @@ private theorem lane61 : testedLane 61=true := by decide +kernel
 private theorem lane62 : testedLane 62=true := by decide +kernel
 private theorem lane63 : testedLane 63=true := by decide +kernel
 
-theorem decoded (l : Fin 64) (j : Nat) (hj : j<197) :
+theorem decoded (l : Fin 64) (j : Nat) (hj : j<GroupCode.width l.val) :
     Manifest.decodeBase (GroupCode.delivered l.val j) =
       some ((instructions l.val none schedule)[j]?.getD .EBREAK) := by
   have yes : testedLane l.val=true := by

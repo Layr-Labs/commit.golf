@@ -14,26 +14,27 @@ attribute [local irreducible] ArtifactEncoding.decode
 
 abbrev actual := CommitGolf.Artifact.submission
 abbrev TD := BitVec (8 * actual.sizes.trapdoor)
-noncomputable abbrev root (o : Oracle) (m : Message) (k : Grouped.Key) :=
+noncomputable abbrev root (o : Oracle) (m : Message) (k : BitVec 192) :=
   QuartetCommit.physicalHeap o m (Grouped.chainSalts o k) 1
 
-structure Retained (o : Oracle) (m : Message) (k : Grouped.Key) (td : TD) : Prop where
+structure Retained (o : Oracle) (m : Message) (k : BitVec 192) (td : TD) : Prop where
   nodes : ∀ n, 0 < n → n < 131072 →
     Opening.trapdoorHeap (s := actual) td n =
       QuartetCommit.physicalHeap o m (Grouped.chainSalts o k) n
   replies : ∀ g, g < 4194304 → Grouped.trapdoorGroupReply td g =
-    Grouped.trapdoorGroupReply (Layout2V2.stash o m k) g
+    o.permutation (quartetEncode (Quartet.quartetPayload
+      (pinnedFullLeafDigests (BiPermutation.equiv Block o.permutation) m (Grouped.chainSalts o k)) g))
   key : ∀ j : Fin 3, Grouped.savedKey td j = k.extractLsb' (64 * j.val) 64
 
 local instance {α : Type} : MeasurableSpace α := ⊤
 
-structure CommitLaw (stash : Oracle → Message → Grouped.Key → TD) : Prop where
+structure CommitLaw (stash : Oracle → Message → BitVec 192 → TD) : Prop where
   retained : ∀ o m k, Retained o m k (stash o m k)
   distribution : ∀ o m, fixedOracleRun o (actual.scheme.commit m) =ᵈ
-    (do let k ← $ᵗ Grouped.Key
+    (do let k ← $ᵗ BitVec 192
         pure (root o m k, stash o m k))
   runs : ∀ m z, z ∈ support (actual.run .commit m) →
-    z.exit = .success ∧ z.cycles = 503009655 ∧ z.oracleCalls = 43470847
+    z.exit = .success ∧ z.cycles = 502962551 ∧ z.oracleCalls = 43470847
 
 structure OpeningLaw (proofOf : Oracle → TD → Positions → Proof) : Prop where
   fixed : ∀ o td p, fixedOracleRun o (actual.scheme.opening td p) = pure (proofOf o td p)

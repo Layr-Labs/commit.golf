@@ -10,23 +10,22 @@ set_option Elab.async false
 set_option maxHeartbeats 900000
 set_option maxRecDepth 8000
 attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.decode
-def saved : List (Reg × Fin 32) := [(.x8,8), (.x9,9), (.x18,18), (.x19,19), (.x20,20), (.x21,21), (.x22,22), (.x23,23), (.x24,24), (.x25,25), (.x26,26), (.x27,27), (.x1,1), (.x10,10)]
+def saved : List (Reg × Fin 32) := [(.x10,10)]
 def saveOps := saved.map fun (r,i) => Cmd.save r i
 def loadOps := saved.map fun (r,i) => Cmd.load r i
 
 def biasOps : List Cmd := [
-  .lui .x16 1025, .addi .x16 .x16 56, .sub .x16 .x10 .x16,
-  .lui .x14 288, .addi .x14 .x14 9, .slli .x14 .x14 12,
-  .addi .x14 .x14 2216, .add .x14 .x14 .x16,
-  .srli .x16 .x16 11, .lui .x17 256, .addi .x17 .x17 513,
-  .slli .x17 .x17 12, .addi .x17 .x17 1056, .add .x17 .x17 .x16]
+  .lui .x14 130065, .addi .x14 .x14 2160,
+  .add .x14 .x14 .x15, .add .x14 .x14 .x10,
+  .srli .x16 .x10 11, .lui .x17 513,
+  .add .x17 .x17 .x15, .add .x17 .x17 .x16]
 
 def constOps : List Cmd := [
-  .lui .x8 1, .lui .x18 2, .addi .x9 .x18 2048,
-  .lui .x20 3, .addi .x19 .x20 2048, .lui .x21 4, .lui .x22 5,
-  .lui .x24 6, .addi .x23 .x24 2048, .lui .x26 7, .addi .x25 .x26 2048,
-  .lui .x27 8, .addi .x1 .x21 4095,
-  .lui .x16 16, .addi .x11 .x0 64, .addi .x13 .x0 0]
+  .lui .x8 1, .lui .x9 2, .lui .x18 3, .lui .x19 4,
+  .lui .x20 5, .lui .x21 6, .lui .x22 7, .lui .x23 8,
+  .lui .x25 9, .lui .x26 10, .lui .x27 11, .lui .x29 12,
+  .lui .x30 13, .lui .x4 14, .lui .x7 15, .lui .x6 16,
+  .addi .x1 .x19 4095, .lui .x16 32, .addi .x11 .x0 64, .addi .x13 .x0 0]
 
 def nextOps : List Cmd := [
   .addi .x11 .x0 200, .addi .x13 .x0 1]
@@ -38,9 +37,27 @@ def upInit : List Cmd := [
   .addi .x6 .x6 4095]
 
 def prologue := saveOps ++ biasOps ++ constOps
-def prologueInput (s : MachineState) := s.setPC (wordPC 181045)
+def prologueInput (s : MachineState) := s.setPC (wordPC 181038)
 def prepared (s : MachineState) := seq (prologueInput s) prologue
-def restore := [.addi .x17 .x17 1024] ++ loadOps ++ nextOps
+def deriveOps : List Cmd := [
+  .addi .x20 .x28 112,
+  .addi .x23 .x28 3984,
+  .addi .x25 .x28 3760,
+  .addi .x26 .x28 3536,
+  .addi .x27 .x28 224,
+  .addi .x8 .x28 2984,
+  .addi .x9 .x28 2760,
+  .addi .x18 .x28 2536,
+  .addi .x19 .x28 2312,
+  .addi .x21 .x28 3096,
+  .addi .x22 .x28 2872,
+  .addi .x29 .x28 3872,
+  .addi .x30 .x28 3648,
+  .addi .x4 .x28 2648,
+  .addi .x7 .x28 2424,
+  .addi .x6 .x31 56,
+  .addi .x1 .x2 4040]
+def restore := loadOps ++ deriveOps ++ nextOps
 
 private def raw (n : Nat) := if h : n<236900 then Artifact.commitCode.get 32 ⟨n,h⟩ else 0
 private def checked (ip : Nat) (cs : List Cmd) := (List.range cs.length).all fun j =>
@@ -65,34 +82,18 @@ private theorem listed_of (ip : Nat) (cs : List Cmd) (end_ : ip+cs.length≤2369
   exact (W64.fetched (Artifact.submission.image .commit) Artifact.commitCode rfl s _ inside (by omega) pc).trans
     (decode_sound _ _ eq)
 
-theorem prologue_site : Listed (Artifact.submission.image .commit) (wordPC 181045) (ops prologue) :=
+theorem prologue_site : Listed (Artifact.submission.image .commit) (wordPC 181038) (ops prologue) :=
   listed_of _ _ (by decide) (by decide +kernel)
 
-/-- Skip the unused words left by the shorter setup and enter the unchanged group body. -/
+/-- The leaf stream falls through into the 29 setup instructions. -/
 theorem prepare_run (s : MachineState) (pc : s.pc = wordPC 181038) :
-    Runs (Artifact.submission.image .commit) s (pure (prepared s)) (1 + prologue.length) 0 := by
-  let word := Artifact.commitCode.get 32 ⟨181038, by decide⟩
-  have code : Manifest.decodeBase word = some (.JAL .x0 28) := by decide +kernel
-  have atWord : fetch (Artifact.submission.image .commit) s = decodeInstruction word :=
-    W64.fetched (Artifact.submission.image .commit) Artifact.commitCode rfl s 181038
-      (by decide) (by decide) pc
-  have fetched := atWord.trans (decode_sound word (.JAL .x0 28) code)
-  have step : ordinaryStep s (.base (.JAL .x0 28)) = some (prologueInput s) := by
-    simp [ordinaryStep, memoryArgumentsValid, memAccess, execInstrBr, MachineState.setReg, pc]
-    rfl
-  have entry : Runs (Artifact.submission.image .commit) s (pure (prologueInput s)) 1 0 := by
-    apply deterministic
-    intro fuel
-    rw [Nat.add_comm 1 fuel]
-    exact execute_ordinary_step _ _ _ _ _ true fetched step
-  have joined := compose (next := fun u => pure (seq u prologue)) entry (by
-    intro u hit
-    simp only [support_pure, Set.mem_singleton_iff] at hit
-    subst u
-    exact Straight.run _ _ _ prologue_site)
-  simpa only [pure_bind, Nat.zero_add, prepared] using joined
+    Runs (Artifact.submission.image .commit) s (pure (prepared s)) prologue.length 0 := by
+  have direct : prologueInput s = s := by unfold prologueInput; rw [← pc]; rfl
+  unfold prepared
+  rw [direct]
+  exact Straight.run _ _ _ (pc ▸ prologue_site)
 
-theorem restore_site : Listed (Artifact.submission.image .commit) (wordPC 193697) (ops restore) :=
+theorem restore_site : Listed (Artifact.submission.image .commit) (wordPC 193642) (ops restore) :=
   listed_of _ _ (by decide) (by decide +kernel)
 theorem upInit_site : Listed (Artifact.submission.image .commit) (wordPC 193716) (ops upInit) :=
   listed_of _ _ (by decide) (by decide +kernel)

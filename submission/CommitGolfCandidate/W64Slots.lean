@@ -68,21 +68,24 @@ private theorem simulation {α : Type} (heap pair : Nat → α) (parent : Nat �
     · simp only [tags,update,if_neg same] at known ⊢
       simpa only [step,update,if_neg same] using agree i known
 
+/-- Produce each pair of depth-21 siblings right first. The left input
+is then one signed ADDI from the right. The tag check below also checks
+the operand order after each scratch-slot reuse. -/
 def schedule : List Op := [
-  .pair 55 3, .pair 54 2, .parent 27 2 2, .pair 52 0,
-  .pair 53 1, .parent 26 0 1, .parent 13 1 1, .pair 49 7,
+  .pair 53 1, .pair 52 0, .parent 26 0 0, .pair 55 2,
+  .pair 54 1, .parent 27 1 1, .parent 13 0 1, .pair 49 7,
   .pair 48 6, .parent 24 6 6, .pair 51 8, .pair 50 7,
-  .parent 25 7 7, .parent 12 6 0, .parent 6 0 0, .pair 63 4,
-  .pair 62 3, .parent 31 3 3, .pair 60 1, .pair 61 2,
-  .parent 30 1 2, .parent 15 2 2, .pair 57 8, .pair 56 7,
+  .parent 25 7 7, .parent 12 6 0, .parent 6 0 0, .pair 61 2,
+  .pair 60 1, .parent 30 1 1, .pair 63 3, .pair 62 2,
+  .parent 31 2 2, .parent 15 1 2, .pair 57 8, .pair 56 7,
   .parent 28 7 7, .pair 59 9, .pair 58 8, .parent 29 8 8,
-  .parent 14 7 1, .parent 7 1 1, .parent 3 0 1, .pair 39 11,
-  .pair 38 10, .parent 19 10 10, .pair 36 8, .pair 37 9,
-  .parent 18 8 9, .parent 9 9 9, .pair 33 8, .pair 32 7,
-  .parent 16 7 7, .pair 34 13, .pair 35 14, .parent 17 13 8,
-  .parent 8 7 8, .parent 4 8 8, .pair 47 12, .pair 46 11,
-  .parent 23 11 11, .pair 44 9, .pair 45 10, .parent 22 9 10,
-  .parent 11 10 10, .pair 41 16, .pair 40 15, .parent 20 15 15,
+  .parent 14 7 1, .parent 7 1 1, .parent 3 0 1, .pair 37 9,
+  .pair 36 8, .parent 18 8 8, .pair 39 10, .pair 38 9,
+  .parent 19 9 9, .parent 9 8 9, .pair 33 7, .pair 32 6,
+  .parent 16 6 6, .pair 35 8, .pair 34 7, .parent 17 7 7,
+  .parent 8 6 8, .parent 4 8 8, .pair 45 10, .pair 44 9,
+  .parent 22 9 9, .pair 47 11, .pair 46 10, .parent 23 10 10,
+  .parent 11 9 10, .pair 41 16, .pair 40 15, .parent 20 15 15,
   .pair 43 17, .pair 42 16, .parent 21 16 16, .parent 10 15 9,
   .parent 5 9 9, .parent 2 8 0, .parent 1 0 0]
 

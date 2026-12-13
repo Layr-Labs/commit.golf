@@ -1,3 +1,4 @@
+import CommitGolfCandidate.Layout2CapOpenerSpec
 import CommitGolfCandidate.Layout2Closing
 import CommitGolfCandidate.W64Opened
 
@@ -14,7 +15,7 @@ set_option maxHeartbeats 1600000
 set_option exponentiation.threshold 2048
 set_option Elab.async false
 
-structure Virtual (o : Oracle) (m : Message) (k : Grouped.Key) (p : Positions)
+structure Virtual (o : Oracle) (m : Message) (k : BitVec 192) (p : Positions)
     (td : BitVec (8*actual.sizes.trapdoor)) : Prop where
   heap : ∀ n, 0<n → n<4194304 → Visible p n → Opening.trapdoorHeap (s:=actual) td n =
     QuartetCommit.physicalHeap o m (Grouped.chainSalts o k) n
@@ -22,7 +23,7 @@ structure Virtual (o : Oracle) (m : Message) (k : Grouped.Key) (p : Positions)
     (pinnedFullLeafDigests (BiPermutation.equiv Block o.permutation) m (Grouped.chainSalts o k)) g))
   key : keyOf td = k
 
-theorem selected_proof (o : Oracle) (m : Message) (k : Grouped.Key) (p : Positions)
+theorem selected_proof (o : Oracle) (m : Message) (k : BitVec 192) (p : Positions)
     (vtd : BitVec (8*actual.sizes.trapdoor)) (v : Virtual o m k p vtd) :
     proofFromTrapdoor (s:=actual) (refTd o vtd p) p =
       (Quartet.honestView Quartet.builder o.compression (BiPermutation.equiv Block o.permutation) m p
@@ -31,7 +32,7 @@ theorem selected_proof (o : Oracle) (m : Message) (k : Grouped.Key) (p : Positio
   rw [opened_selected o vtd p d v.heap v.replies, v.key]
   rfl
 
-theorem selected_clean (o : Oracle) (m : Message) (k : Grouped.Key) (p : Positions)
+theorem selected_clean (o : Oracle) (m : Message) (k : BitVec 192) (p : Positions)
     (vtd : BitVec (8*actual.sizes.trapdoor)) (v : Virtual o m k p vtd) :
     CleanRecords actual (refTd o vtd p) p := by
   let d := pinnedFullLeafDigests (BiPermutation.equiv Block o.permutation) m (Grouped.chainSalts o k)
@@ -57,7 +58,7 @@ theorem selected_clean (o : Oracle) (m : Message) (k : Grouped.Key) (p : Positio
     rw [heap _ r.1 (by omega) (Or.inl hv.2)]
     exact upper_heap_high _ _ _ _ r.1 r.2
 
-theorem lower_eq (o : Oracle) (m : Message) (k : Grouped.Key) (p : Positions)
+theorem lower_eq (o : Oracle) (m : Message) (k : BitVec 192) (p : Positions)
     (vtd : BitVec (8*actual.sizes.trapdoor)) (v : Virtual o m k p vtd) :
     l2ProofFromPass (s:=actual) vtd (passEnd o vtd p) p =
       l2Enc p (Quartet.honestView Quartet.builder o.compression (BiPermutation.equiv Block o.permutation) m p
@@ -88,7 +89,7 @@ private theorem frontier_node_bounds (groups : List Nat) (node height : Nat)
       subst entry
       exact Opening.cap_span_node _ _ span
 
-theorem selected_digests (o : Oracle) (m : Message) (k : Grouped.Key) (p : Positions)
+theorem selected_digests (o : Oracle) (m : Message) (k : BitVec 192) (p : Positions)
     (vtd : BitVec (8*actual.sizes.trapdoor)) (v : Virtual o m k p vtd) :
     ∀ d ∈ frontierDigests (s:=actual) vtd p, d.extractLsb' 238 18=0 := by
   intro d hd
@@ -105,7 +106,7 @@ theorem selected_digests (o : Oracle) (m : Message) (k : Grouped.Key) (p : Posit
   exact upper_heap_high _ _ _ _ r.1 (by omega)
 
 theorem cap_eq (capRaw : List (BitVec 256) → List Byte) (cap : CapStage capRaw)
-    (o : Oracle) (m : Message) (k : Grouped.Key) (p : Positions)
+    (o : Oracle) (m : Message) (k : BitVec 192) (p : Positions)
     (vtd : BitVec (8*actual.sizes.trapdoor)) (v : Virtual o m k p vtd) :
     l2bProofFromPass (s:=actual) capRaw vtd (passEnd o vtd p) p =
       l2bEnc p (Quartet.honestView Quartet.builder o.compression (BiPermutation.equiv Block o.permutation) m p
@@ -153,16 +154,35 @@ theorem cap_eq (capRaw : List (BitVec 256) → List Byte) (cap : CapStage capRaw
     rw [lhs, cap_at, nlen]
     simp only [src]
 
+theorem honest_length (o : Oracle) (m : Message) (k : BitVec 192) (p : Positions)
+    (td : BitVec (8*actual.sizes.trapdoor)) (v : Virtual o m k p td) :
+    (Quartet.honestView Quartet.builder o.compression (BiPermutation.equiv Block o.permutation) m p
+        (Permutation.LinkedSalt.salts QuartetCounterCertificate.linkedSchedule o.permutation k)).2.length=
+      QuartetOpening.proofLength p := by
+  let ld := actual.initialState .opening (td,p)
+  let pass := passEnd o td p
+  let ds := frontierDigests (s:=actual) td p
+  have rl : ((List.range p.card).flatMap (physRecord2 ld pass p) ++ physFlush ld p).length=534*p.card :=
+    prefix_length ld pass p
+  have v2a : l2ProofFromPass (s:=actual) td pass p=
+      ((List.range p.card).flatMap (physRecord2 ld pass p) ++ physFlush ld p) ++ foldNodes ds := rfl
+  have e := congrArg List.length (lower_eq o m k p td v)
+  rw [v2a, CommitGolfCandidate.Layout2.Quartet.encoder_length, List.length_append, rl, fold_nodes_length] at e
+  have dl : ds.length=(Opening.openingNodes p).length := by
+    show ((Opening.openingNodes p).map (fun n => td.extractLsb' (256*n) 256)).length=_
+    rw [List.length_map]
+  rw [← e, dl, proof_length_split]
+
 theorem proof_eq (capRaw : List (BitVec 256) → List Byte) (cap : CapStage capRaw)
-    (o : Oracle) (m : Message) (k : Grouped.Key) (p : Positions)
+    (o : Oracle) (m : Message) (k : BitVec 192) (p : Positions)
     (vtd : BitVec (8*actual.sizes.trapdoor)) (v : Virtual o m k p vtd) :
     obProofFromPass capRaw vtd (passEnd o vtd p) p =
       obEnc p (Quartet.honestView Quartet.builder o.compression (BiPermutation.equiv Block o.permutation) m p
         (Permutation.LinkedSalt.salts QuartetCounterCertificate.linkedSchedule o.permutation k)).2 := by
-  have len := (cap_encoder_length p _).trans (honest_length o m k p)
+  have len := (cap_encoder_length p _).trans (honest_length o m k p vtd v)
   have split := proof_length_split p
   have nb := Opening.opening_nodes_bound p
-  unfold obProofFromPass obEnc CommitGolfCandidate.Layout2.Cap.obEnc
+  unfold obProofFromPass obEnc
   rw [cap_eq capRaw cap o m k p vtd v, len]
   unfold CommitGolfCandidate.Layout2CapStage.dropped
   by_cases hd : p.card=128 ∧ (Opening.openingNodes p).length=128
