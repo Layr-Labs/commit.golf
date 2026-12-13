@@ -1,3 +1,4 @@
+import CommitGolfCandidate.CarrySetup
 import CommitGolfCandidate.F64GroupLoop
 import CommitGolfCandidate.F64BActionSites
 import CommitGolfCandidate.F64BPostSetup
@@ -208,7 +209,7 @@ private theorem runGroups (o : Oracle) (m : Nat) (hm : m < 2048) (leaves : Nat �
             (Or.inl (by unfold groupArena; omega))
         exact hfr.trans (rootsU g (by omega))
 
-theorem runPostorderAndLatch (o : Oracle) (m : Nat) (hm : m < 2048) (leaves : Nat → BitVec 256)
+theorem runPostorderWithCarry (o : Oracle) (m : Nat) (hm : m < 2048) (leaves : Nat → BitVec 256)
     (s : MachineState)
     (hpc : s.pc = cpc 116796)
     (hx5 : s.getReg .x5 = 0) (hx8 : s.getReg .x8 = 4294971392) (hx9 : s.getReg .x9 = 4294971424)
@@ -222,7 +223,8 @@ theorem runPostorderAndLatch (o : Oracle) (m : Nat) (hm : m < 2048) (leaves : Na
     (hrep : ∀ g < 128, ∀ i < 32, readBuffer s (groupRep m g + 400 * i) 64 =
       leaves (64 * g + 2 * i + 1) ++ leaves (64 * g + 2 * i)) :
     let latchSteps := if m + 1 = 2048 then 2 else 3
-    ∃ t, DetRun o commitImg s (25239 + latchSteps) t (81687 + latchSteps) 8064 ∧
+    ∃ t, Carry.Cached t ∧
+      (m + 1 ≠ 2048 → DetRun o commitImg s 25250 (t.setPC (cpc 142046)) 81698 8064) ∧ DetRun o commitImg s (25248 + latchSteps) t (81696 + latchSteps) 8064 ∧
       t.pc = (if m + 1 = 2048 then cpc 142047 else cpc 10291) ∧
       t.getReg .x8 = 4294971392 ∧ t.getReg .x9 = 4294971424 ∧
       t.getReg .x10 = wordAddress (E0 (4 * (m + 1))) ∧
@@ -282,7 +284,8 @@ theorem runPostorderAndLatch (o : Oracle) (m : Nat) (hm : m < 2048) (leaves : Na
         (by unfold D0 replyW; omega) (by unfold D0 replyW; omega) h
       unfold D0 at eq; omega
     · intro h; rw [h]
-  have runLatch : ∃ t, DetRun o commitImg u2 (if m + 1 = 2048 then 1 else 2) t (if m + 1 = 2048 then 1 else 2) 0 ∧
+  have runLatch : ∃ t,
+      (m + 1 ≠ 2048 → DetRun o commitImg u2 1 (t.setPC (cpc 142046)) 1 0) ∧ DetRun o commitImg u2 (if m + 1 = 2048 then 1 else 2) t (if m + 1 = 2048 then 1 else 2) 0 ∧
       t.pc = (if m + 1 = 2048 then cpc 142047 else cpc 10291) ∧
       t.mem = u2.mem ∧ (∀ q : Reg, t.getReg q = u2.getReg q) := by
     by_cases last : m + 1 = 2048
@@ -290,7 +293,7 @@ theorem runPostorderAndLatch (o : Oracle) (m : Nat) (hm : m < 2048) (leaves : Na
       have st : ordinaryStep u2 (.base (.BEQ .x20 .x21 8)) = some t := by
         have test := beq_iff_eq.mpr (cmpEq.mpr last)
         simp only [ordinaryStep, memoryArgumentsValid, memAccess, ite_true, execInstrBr, test, pc2, t] <;> rfl
-      exact ⟨t, by rw [if_pos last]; exact DetRun.step1 (codeAt 142045 (by decide) u2 _ pc2 (fetchLatch ⟨1, by decide⟩)) st rfl,
+      exact ⟨t, (fun h => (h last).elim), by rw [if_pos last]; exact DetRun.step1 (codeAt 142045 (by decide) u2 _ pc2 (fetchLatch ⟨1, by decide⟩)) st rfl,
         by simp only [last, t, ite_true, ite_false, MachineState.setPC], rfl, fun _ => rfl⟩
     · have ne : u2.getReg .x20 ≠ u2.getReg .x21 := fun h => last (cmpEq.mp h)
       let u3 := u2.setPC (cpc 142046)
@@ -305,11 +308,17 @@ theorem runPostorderAndLatch (o : Oracle) (m : Nat) (hm : m < 2048) (leaves : Na
         rfl
       have r2 : DetRun o commitImg u3 1 t 1 0 :=
         DetRun.step1 (codeAt 142046 (by decide) u3 _ rfl (fetchLatch ⟨2, by decide⟩)) st2 rfl
-      exact ⟨t, by rw [if_neg last]; exact r1.trans r2, by simp only [last, t, ite_true, ite_false, MachineState.setPC], rfl, fun _ => rfl⟩
-  obtain ⟨t, rL2, pcT, memT, regT⟩ := runLatch
+      exact ⟨t, (fun _ => r1), by rw [if_neg last]; exact r1.trans r2, by simp only [last, t, ite_true, ite_false, MachineState.setPC], rfl, fun _ => rfl⟩
+  obtain ⟨t, cut, rL2, pcT, memT, regT⟩ := runLatch
   have rTotal := ((rSet.trans rGs).trans rL1).trans rL2
   have hmemEq : t.mem = u1.mem := memT
-  refine ⟨t, ?_, pcT,
+  have carried : Carry.Cached t := Carry.after_latch m u1 t inv1 u1_20
+    (fun r hr => (regT r).trans (u2Keep r hr))
+  have prefixRun (more : m + 1 ≠ 2048) :
+      DetRun o commitImg s 25250 (t.setPC (cpc 142046)) 81698 8064 := by
+    have partialRun := ((rSet.trans rGs).trans rL1).trans (cut more)
+    convert partialRun using 1 <;> omega
+  refine ⟨t, carried, prefixRun, ?_, pcT,
     (regT .x8).trans ((u2Keep .x8 (by decide)).trans ((u1Keep .x8 (by decide)).trans hx8)),
     (regT .x9).trans ((u2Keep .x9 (by decide)).trans ((u1Keep .x9 (by decide)).trans hx9)),
     (regT .x10).trans u2_10,
@@ -324,5 +333,35 @@ theorem runPostorderAndLatch (o : Oracle) (m : Nat) (hm : m < 2048) (leaves : Na
     fun a n fit out => (read_buffer_memory_congr t u1 hmemEq a n).trans ((fr1 a n fit out).trans (read_buffer_memory_congr u0 s f0.2.1 a n)),
     fun g hg => (read_buffer_memory_congr t u1 hmemEq _ _).trans (roots1 g hg)⟩
   · by_cases last : m + 1 = 2048 <;> (simp only [latchSteps, last, ite_true, ite_false] at rTotal ⊢; convert rTotal using 1 <;> omega)
+
+theorem runPostorderAndLatch (o : Oracle) (m : Nat) (hm : m < 2048) (leaves : Nat → BitVec 256)
+    (s : MachineState)
+    (hpc : s.pc = cpc 116796)
+    (hx5 : s.getReg .x5 = 0) (hx8 : s.getReg .x8 = 4294971392) (hx9 : s.getReg .x9 = 4294971424)
+    (hx12 : s.getReg .x12 = wordAddress (D0 (4 * (m + 1)) - 25))
+    (hx17 : s.getReg .x17 = 2097152)
+    (hx18 : s.getReg .x18 = wordAddress (E0 (4 * m)))
+    (hx20 : s.getReg .x20 = wordAddress (D0 (4 * m) - 25))
+    (hx21 : s.getReg .x21 = wordAddress (D0 8192 - 25))
+    (hx22 : s.getReg .x22 = W (tdBase + 32 * (2 ^ 18 + 128 * m)))
+    (hx27 : s.getReg .x27 = 16383)
+    (hrep : ∀ g < 128, ∀ i < 32, readBuffer s (groupRep m g + 400 * i) 64 =
+      leaves (64 * g + 2 * i + 1) ++ leaves (64 * g + 2 * i)) :
+    let latchSteps := if m + 1 = 2048 then 2 else 3
+    ∃ t, DetRun o commitImg s (25248 + latchSteps) t (81696 + latchSteps) 8064 ∧
+      t.pc = (if m + 1 = 2048 then cpc 142047 else cpc 10291) ∧
+      t.getReg .x8 = 4294971392 ∧ t.getReg .x9 = 4294971424 ∧
+      t.getReg .x10 = wordAddress (E0 (4 * (m + 1))) ∧
+      t.getReg .x17 = 2097152 ∧
+      t.getReg .x20 = wordAddress (D0 (4 * (m + 1)) - 25) ∧
+      t.getReg .x21 = wordAddress (D0 8192 - 25) ∧
+      t.getReg .x22 = W (tdBase + 32 * (2 ^ 18 + 128 * (m + 1))) ∧
+      t.getReg .x5 = 0 ∧ t.getReg .x11 = 64 ∧ t.getReg .x13 = 0 ∧ t.getReg .x27 = 16383 ∧
+      (∀ a n, a + n ≤ 2 ^ 64 → (a + n ≤ groupArena m 0 ∨ groupArena m 0 + 32 * 145 ≤ a) →
+        readBuffer t a n = readBuffer s a n) ∧
+      (∀ g < 128, readBuffer t (groupArena m g) 32 =
+        node (parent .B o.compression) (fun i => leaves (64 * g + i)) 6 0) := by
+  obtain ⟨t,_,_,rest⟩:=runPostorderWithCarry o m hm leaves s hpc hx5 hx8 hx9 hx12 hx17 hx18 hx20 hx21 hx22 hx27 hrep
+  exact ⟨t,rest⟩
 
 end CommitGolfCandidate.F64.BPostorder

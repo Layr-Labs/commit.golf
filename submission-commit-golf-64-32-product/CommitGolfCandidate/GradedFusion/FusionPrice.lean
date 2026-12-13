@@ -12,7 +12,7 @@ attribute [local irreducible] execute readBuffer ArtifactEncoding.decode
 
 theorem commitFacts (o : Oracle) (msg : Message) (p : Execution × Nat)
     (hit : p ∈ support (o.run (CommitGolf.Artifact.submission.run .commit msg))) :
-    p.1.exit = .success ∧ p.1.cycles = 1263920395 ∧ p.1.oracleCalls = 84186367 := by
+    p.1.exit = .success ∧ p.1.cycles = 1263881511 ∧ p.1.oracleCalls = 84186367 := by
   obtain ⟨a,b,c,_⟩ := commitResources o msg p hit
   exact ⟨a,b,c⟩
 
@@ -24,9 +24,9 @@ theorem measuredSuccess : CommitGolf.Artifact.submission.MachineSuccess :=
 
 theorem measuredProofSize : CommitGolf.Artifact.submission.scheme.ProofSize 66760 := ResourceContract.proof_size opens
 
-theorem measuredProverCycles : CommitGolf.Artifact.submission.ProverCycles 1263920395 140295 :=
+theorem measuredProverCycles : CommitGolf.Artifact.submission.ProverCycles 1263881511 140295 :=
   ResourceContract.prover_cycles commitFacts opens
 
-theorem product : (1263920395+140295)*66760 = 84388691664400 := by decide +kernel
+theorem product : (1263881511+140295)*66760 = 84386095768560 := by decide +kernel
 
 end GradedFusion

@@ -9,7 +9,7 @@ set_option maxHeartbeats 1300000
 set_option maxRecDepth 20000
 attribute [local irreducible] execute readBuffer ArtifactEncoding.decode
 
-theorem certificate : Certificate CommitGolf.Artifact.submission 66760 1263920395 140295 where
+theorem certificate : Certificate CommitGolf.Artifact.submission 66760 1263881511 140295 where
   admission := admission
   machineSuccess := measuredSuccess
   termination := verifiedTermination

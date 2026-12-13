@@ -1,4 +1,3 @@
-import CommitGolfCandidate.F64CompactSetup
 import CommitGolfCandidate.F64DetSegment
 import CommitGolfCandidate.F64Actions
 import CommitGolfCandidate.F64Entry
@@ -39,8 +38,8 @@ def postSetupOps : List Instr :=
    .LUI .x15 2, .ADDI .x15 .x15 1848,
    .ADDI .x20 .x12 0, .ADDI .x11 .x0 64, .ADDI .x13 .x0 0]
 
-private theorem fetchPostSetup : ∀ j : Fin 19,
-    Manifest.decodeBase (BSites.actual (116796 + j.val)) = some (Compact.fast[j.val]?.getD .EBREAK) := by
+private theorem fetchPostSetup : ∀ j : Fin 28,
+    Manifest.decodeBase (BSites.actual (116796 + j.val)) = some (postSetupOps[j.val]?.getD .EBREAK) := by
   decide +kernel
 
 theorem fetchAdvanceRep : ∀ g : Fin 128,
@@ -56,28 +55,21 @@ theorem fetchLatch : ∀ j : Fin 3,
       some (([.ADD .x10 .x18 .x17, .BEQ .x20 .x21 8, .JAL .x0 (BitVec.ofInt 21 (-527020))] : List Instr)[j.val]?.getD .EBREAK) := by
   decide +kernel
 
-/-- Execute the 19 fetched words. Only the first 18 need sequential PCs.
-    The final jump lands at the old postcondition, for every continuation. -/
 theorem runPostSetup (o : Oracle) (s : MachineState) (hpc : s.pc = cpc 116796) :
-    DetRun o commitImg s 19 (Entry.runOpsC s postSetupOps) 19 0 := by
+    DetRun o commitImg s 28 (Entry.runOpsC s postSetupOps) 28 0 := by
   apply DetRun.ofSegment o
   intro fuel
-  have same : Entry.runOpsC s Compact.fast = Entry.runOpsC s postSetupOps := by
-    change Compact.fast.foldl execInstrBr s = Compact.original.foldl execInstrBr s
-    exact Compact.sameState s hpc
-  rw [← same]
-  refine Entry.alu_run_c commitImg s 116796 Compact.fast fuel hpc ?_ ?_ ?_ ?_
+  apply Entry.alu_run_c commitImg s 116796 postSetupOps fuel hpc
   · intro j hj u hu
-    have h : Manifest.decodeBase (BSites.actual (116796 + j)) =
-        some (Compact.fast[j]?.getD .EBREAK) := fetchPostSetup ⟨j, hj⟩
+    have h := fetchPostSetup ⟨j, hj⟩
     rw [List.getElem?_eq_getElem hj, Option.getD_some] at h
-    exact codeAt (116796 + j) (by change j < 19 at hj; omega) u _ hu h
+    exact codeAt _ (by change j < 28 at hj; omega) u _ hu h
   · intro j hj t
-    change j + 1 < 19 at hj
-    have bound : j < 18 := by omega
+    change j + 1 < 28 at hj
+    have bound : j < 27 := by omega
     interval_cases j <;> rfl
-  · intro j hj t; change j < 19 at hj; interval_cases j <;> rfl
-  · intro j hj; change j < 19 at hj; interval_cases j <;> rfl
+  · intro j hj t; change j < 28 at hj; interval_cases j <;> rfl
+  · intro j hj; change j < 28 at hj; interval_cases j <;> rfl
 
 theorem postSetup_facts (s : MachineState) (hpc : s.pc = cpc 116796) :
     let u := Entry.runOpsC s postSetupOps

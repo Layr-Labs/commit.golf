@@ -9,8 +9,8 @@ def Rung.cut : Rung → Nat | .B => 142047 | .C => 131775
 def Rung.setup : Rung → Nat | .B => 20 | .C => 19
 def Rung.rebuildStart : Rung → Nat | .B => 12697 | .C => 353
 def Rung.inverseStart : Rung → Nat | .B => 12626 | .C => 283
-def Rung.cutSteps (g : Rung) := g.setup + 2048*(match g with | .B => 131747 | .C => 131756)-1
-def Rung.cutCycles (g : Rung) := g.setup + 2048*(match g with | .B => 614179 | .C => 614188)-1
+def Rung.cutSteps (g : Rung) := g.setup + 2048*131756-1
+def Rung.cutCycles (g : Rung) := g.setup + 2048*614188-1
 abbrev cutCalls : Nat := 83623936
 abbrev tdBase : Nat := 4294971424
 abbrev rootBase : Nat := 4294971392

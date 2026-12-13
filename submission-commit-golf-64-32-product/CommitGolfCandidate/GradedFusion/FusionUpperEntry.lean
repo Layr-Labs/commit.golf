@@ -44,11 +44,11 @@ noncomputable def upperState (o : Oracle) (m : Message) (w : List (List PairWord
 /-- Real execution up to word 40,995 of the graded upper loop. Both private
     draws and independent public-call accounting are retained across the handoff. -/
 theorem upperEntryRun (o : Oracle) (msg : Message) (fuel : Nat) :
-    o.run (execute trialCommit (269821984+fuel) (CommitGolf.Artifact.submission.initialState .commit msg) true) =
+    o.run (execute trialCommit (269783100+fuel) (CommitGolf.Artifact.submission.initialState .commit msg) true) =
       (pairDraws >>= fun w =>
-        (fun p : Execution × Nat => (p.1.charge 1257842720 83623936,83623936+p.2)) <$>
+        (fun p : Execution × Nat => (p.1.charge 1257803836 83623936,83623936+p.2)) <$>
           o.run (execute trialCommit fuel (upperState o msg w) true)) := by
-  rw [show 269821984+fuel = 269821971+(13+fuel) by omega,bottomRun]
+  rw [show 269783100+fuel = 269783087+(13+fuel) by omega,bottomRun]
   apply bind_congr_of_forall_mem_support; intro w hw
   have post := bottomContents o msg w (pairDraws_good w hw)
   rw [handoffRun o _ post.next fuel,Functor.map_map]

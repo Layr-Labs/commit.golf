@@ -24,8 +24,8 @@ abbrev commitImg : Image := F64BImage.submission.image .commit
 
 open Classical in
 noncomputable def postStep (o : Oracle) (m : Nat) (s : MachineState) : MachineState :=
-  if h : ∃ t, DetRun o commitImg s (25239 + if m + 1 = 2048 then 2 else 3) t
-      (81687 + if m + 1 = 2048 then 2 else 3) 8064 then
+  if h : ∃ t, DetRun o commitImg s (25248 + if m + 1 = 2048 then 2 else 3) t
+      (81696 + if m + 1 = 2048 then 2 else 3) 8064 then
     Classical.choose h
   else s
 
@@ -102,7 +102,7 @@ theorem postStep_spec (o : Oracle) (m : Nat) (hm : m < 2048) (leaves : Nat → B
       leaves (64 * g + 2 * i + 1) ++ leaves (64 * g + 2 * i)) :
     let t := postStep o m s
     let latchSteps := if m + 1 = 2048 then 2 else 3
-    DetRun o commitImg s (25239 + latchSteps) t (81687 + latchSteps) 8064 ∧
+    DetRun o commitImg s (25248 + latchSteps) t (81696 + latchSteps) 8064 ∧
       LoopRegsB t (m + 1) ∧
       t.getReg .x5 = 0 ∧ t.getReg .x11 = 64 ∧ t.getReg .x13 = 0 ∧
       (∀ a n, a + n ≤ 2 ^ 64 → (a + n ≤ BPostorder.groupArena m 0 ∨ BPostorder.groupArena m 0 + 32 * 145 ≤ a) →
@@ -111,8 +111,8 @@ theorem postStep_spec (o : Oracle) (m : Nat) (hm : m < 2048) (leaves : Nat → B
         node (parent .B o.compression) (fun i => leaves (64 * g + i)) 6 0) := by
   obtain ⟨t, rT, pcT, x8T, x9T, x10T, x17T, x20T, x21T, x22T, x5T, x11T, x13T, x27T, frT, rootsT⟩ :=
     BPostorder.runPostorderAndLatch o m hm leaves s hpc hx5 hx8 hx9 hx12 hx17 hx18 hx20 hx21 hx22 hx27 hrep
-  have hex : ∃ t', DetRun o commitImg s (25239 + if m + 1 = 2048 then 2 else 3) t'
-      (81687 + if m + 1 = 2048 then 2 else 3) 8064 := ⟨t, rT⟩
+  have hex : ∃ t', DetRun o commitImg s (25248 + if m + 1 = 2048 then 2 else 3) t'
+      (81696 + if m + 1 = 2048 then 2 else 3) 8064 := ⟨t, rT⟩
   have hEq : postStep o m s = t := by
     unfold postStep
     rw [dif_pos hex]

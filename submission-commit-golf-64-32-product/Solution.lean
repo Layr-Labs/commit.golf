@@ -6,7 +6,7 @@ def submission : CommitGolf.Submission := CommitGolf.Artifact.submission
 
 theorem submission_matches_artifact : submission = CommitGolf.Artifact.submission := rfl
 
-theorem certificate : CommitGolf.Certificate submission 66760 1263920395 140295 :=
+theorem certificate : CommitGolf.Certificate submission 66760 1263881511 140295 :=
   GradedFusion.certificate
 
 end CommitGolf.Challenge

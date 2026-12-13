@@ -14,7 +14,7 @@ private def upperResult (t : MachineState) : Execution :=
   ⟨.success,GradedTwoPermutation.RV64.rootPrefix t 10,6077675,562431⟩
 
 def totalResult (final : MachineState) : Execution :=
-  ⟨.success,GradedTwoPermutation.RV64.rootPrefix final 10,1263920395,84186367⟩
+  ⟨.success,GradedTwoPermutation.RV64.rootPrefix final 10,1263881511,84186367⟩
 
 private theorem upMap (o : Oracle) (s : MachineState) (regs : GradedParent.C9.ReadyX s 262143 65536)
     (out : s.getReg .x8=4294971392) (fuel : Nat) :
@@ -32,14 +32,14 @@ private theorem sumCharge (t : MachineState) (a b c u v q : Nat) (cy : a+b=c) (c
   rw [cy,calls]
 
 private theorem upperCharge (p : MachineState × Nat) :
-    ((upperResult p.1).charge 1257842720 83623936,83623936+p.2) = (totalResult p.1,83623936+p.2) :=
+    ((upperResult p.1).charge 1257803836 83623936,83623936+p.2) = (totalResult p.1,83623936+p.2) :=
   congrArg (fun e : Execution => (e,83623936+p.2))
-    (sumCharge (GradedTwoPermutation.RV64.rootPrefix p.1 10) 1257842720 6077675 1263920395
+    (sumCharge (GradedTwoPermutation.RV64.rootPrefix p.1 10) 1257803836 6077675 1263881511
       83623936 562431 84186367 (by decide +kernel) (by decide +kernel))
 
 private theorem afterCut (o : Oracle) (s : MachineState) (regs : GradedParent.C9.ReadyX s 262143 65536)
     (out : s.getReg .x8=4294971392) (fuel : Nat) :
-    (fun p : Execution × Nat => (p.1.charge 1257842720 83623936,83623936+p.2)) <$>
+    (fun p : Execution × Nat => (p.1.charge 1257803836 83623936,83623936+p.2)) <$>
         o.run (execute trialCommit (2140658+fuel) s true) =
       (fun p : MachineState × Nat => (totalResult p.1,83623936+p.2)) <$> o.run (upperTrace s) := by
   rw [upMap o s regs out fuel,Functor.map_map]
@@ -48,10 +48,10 @@ private theorem afterCut (o : Oracle) (s : MachineState) (regs : GradedParent.C9
 attribute [local irreducible] upperState upperTrace totalResult
 
 private theorem allFuel (o : Oracle) (msg : Message) (fuel : Nat) :
-    o.run (execute trialCommit (271962642+fuel) (CommitGolf.Artifact.submission.initialState .commit msg) true) =
+    o.run (execute trialCommit (271923758+fuel) (CommitGolf.Artifact.submission.initialState .commit msg) true) =
       (pairDraws >>= fun w => (fun p : MachineState × Nat => (totalResult p.1,83623936+p.2)) <$>
         o.run (upperTrace (upperState o msg w))) := by
-  rw [show 271962642+fuel = 269821984+(2140658+fuel) by omega,upperEntryRun]
+  rw [show 271923758+fuel = 269783100+(2140658+fuel) by omega,upperEntryRun]
   apply bind_congr_of_forall_mem_support; intro w hw
   obtain ⟨regs,out⟩ := gradedReady o msg w (pairDraws_good w hw)
   exact afterCut o _ regs out fuel
@@ -59,7 +59,7 @@ private theorem allFuel (o : Oracle) (msg : Message) (fuel : Nat) :
 private theorem asRun (s : Submission) (msg : Message) : s.run .commit msg =
     execute (s.image .commit) (s.steps .commit) (s.initialState .commit msg) true := rfl
 
-private theorem remainingFuel : CommitGolf.Artifact.submission.steps .commit = 271962642+801844718 := by
+private theorem remainingFuel : CommitGolf.Artifact.submission.steps .commit = 271923758+801883602 := by
   change (1073807360:Nat)=_; norm_num
 
 theorem commitRun (o : Oracle) (msg : Message) :
@@ -68,7 +68,7 @@ theorem commitRun (o : Oracle) (msg : Message) :
         o.run (upperTrace (upperState o msg w))) := by
   exact (congrArg o.run (asRun CommitGolf.Artifact.submission msg)).trans
     ((congrArg (fun fuel => o.run (execute trialCommit fuel (CommitGolf.Artifact.submission.initialState .commit msg) true))
-        remainingFuel).trans (allFuel o msg 801844718))
+        remainingFuel).trans (allFuel o msg 801883602))
 
 private theorem countCommit (s : Submission) (o : Oracle) (msg : Message) (p : Execution × Nat)
     (hit : p ∈ support (o.run (s.run .commit msg))) : p.1.oracleCalls = p.2 := by
@@ -76,14 +76,14 @@ private theorem countCommit (s : Submission) (o : Oracle) (msg : Message) (p : E
   exact execute_counted_with_coins o _ _ _ _ p hit
 
 private theorem fields (t : MachineState) : (totalResult t).exit=.success ∧
-    (totalResult t).cycles=1263920395 ∧ (totalResult t).oracleCalls=84186367 := by
+    (totalResult t).cycles=1263881511 ∧ (totalResult t).oracleCalls=84186367 := by
   unfold totalResult; exact ⟨rfl,rfl,rfl⟩
 
 /-- Every message, all private randomness and every fixed public oracle reach a
     successful HALT at exactly the claimed commitment price. -/
 theorem commitResources (o : Oracle) (msg : Message) (p : Execution × Nat)
     (hit : p ∈ support (o.run (CommitGolf.Artifact.submission.run .commit msg))) :
-    p.1.exit=.success ∧ p.1.cycles=1263920395 ∧ p.1.oracleCalls=84186367 ∧ p.2=84186367 := by
+    p.1.exit=.success ∧ p.1.cycles=1263881511 ∧ p.1.oracleCalls=84186367 ∧ p.2=84186367 := by
   have counted := countCommit CommitGolf.Artifact.submission o msg p hit
   rw [commitRun] at hit
   simp only [mem_support_bind_iff,support_map,Set.mem_image] at hit

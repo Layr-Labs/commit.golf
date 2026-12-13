@@ -16,9 +16,9 @@ set_option pp.maxSteps 900
 
 private theorem macroStep_run (o : Oracle) (m : Nat) (hm : m < 2048) (s : MachineState) (inv : LoopRegsB s m) (fuel : Nat) :
     let latchSteps := if m + 1 = 2048 then 2 else 3
-    o.run (execute commitImg ((106505 + (25239 + latchSteps)) + fuel) s true) =
+    o.run (execute commitImg ((106505 + (25248 + latchSteps)) + fuel) s true) =
       ((List.range 4096).mapM (fun _ => ($ᵗ PairWord : ProbComp PairWord)) >>= fun ws =>
-        (fun p : Execution × Nat => (p.1.charge (532489 + (81687 + latchSteps)) 40832, 40832 + p.2)) <$>
+        (fun p : Execution × Nat => (p.1.charge (532489 + (81696 + latchSteps)) 40832, 40832 + p.2)) <$>
           o.run (execute commitImg fuel (macroStep o m s ws) true)) := by
   intro latchSteps
   have hpc : s.pc = cpc 10291 := by simpa [show m ≠ 2048 by omega] using inv.pc
@@ -74,7 +74,7 @@ noncomputable def bottomLawB : BottomLaw .B referenceB machineB where
     exact inv.regs.pc
   run := fun o msg fuel => by
     change o.run (execute commitImg (Rung.B.cutSteps + fuel) (machineB.initialState .commit msg) true) = _
-    have count : Rung.B.cutSteps = 20 + remSteps 2048 := by decide +kernel
+    have count : Rung.B.cutSteps = 20 + remSteps 2048 := by norm_num [Rung.cutSteps, Rung.setup, remSteps]
     rw [show Rung.B.cutSteps + fuel = 20 + (remSteps 2048 + fuel) by rw [count, Nat.add_assoc],
         BEntry.executeSetup (machineB.initialState .commit msg) (initialCommitPC machineB msg)]
     change o.run (do let e ← execute commitImg (remSteps 2048 + fuel) (setupState msg) true
@@ -86,6 +86,6 @@ noncomputable def bottomLawB : BottomLaw .B referenceB machineB where
     intro w
     exact addSetupCharge (o.run (execute commitImg fuel (macroStates o 0 (setupState msg) w) true))
       20 (remCycles 2048) (40832*2048) Rung.B.cutCycles cutCalls
-      (by decide +kernel) (by norm_num [cutCalls])
+      (by norm_num [remCycles, Rung.cutCycles, Rung.setup]) (by norm_num [cutCalls])
 
 end CommitGolfCandidate.F64.BBottom
