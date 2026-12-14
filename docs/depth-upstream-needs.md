@@ -27,13 +27,24 @@ preparation in the machine's work accounting.
 VCVio's current [metering API](https://github.com/Verified-zkEVM/VCVio/blob/d724b86e71b8f7bde03714759e1504be18809cf6/VCVio/OracleComp/QueryTracking/WriterCost/Meter.lean)
 relates a writer's reported cost to independently counted oracle calls. It was added
 in [VCVio #1054](https://github.com/Verified-zkEVM/VCVio/pull/1054), after the challenge's
-current pin. The preferred path is a compatible repin that includes this API, coordinated
-with [the Lean 4.36 upgrade](https://github.com/Layr-Labs/commit.golf/pull/248).
-That PR's currently selected VCVio revision also predates the metering merge, so its
-dependency selection must advance. Validate the selected toolchain and dependencies
-together and replay the affected certificates. A local equivalent is only a temporary
-fallback for a demonstrated migration blocker, with its relation to the upstream
-property made explicit.
+current pin. Land the writer-support corollary in VCVio first, then choose one reviewed,
+merged revision containing both additions. The metering merge `82e1c52` is the earliest
+reference point containing `IsMetered`; the inspected main revision `d724b86` is a
+broader candidate. Neither is automatically the final pin, which must also contain the
+merged writer-support corollary.
+
+Coordinate that update with [#248](https://github.com/Layr-Labs/commit.golf/pull/248).
+It already selects Lean 4.36.0, as do both VCVio reference points; this dependency advance
+needs no additional Lean-version change beyond #248. VCVio's lockfile changes PolyFun
+from `528b3b1` at #248's current VCVio selection to `0e115dc` at the metering merge, or
+`ecbda70` at the inspected main revision. Review the entire resolved dependency set,
+including other transitive changes, and replay all solver certificates against it.
+
+Because #248 is ready for review, change its dependency selection in a visible commit
+and add a PR note identifying the revisions, dependency delta and validation results.
+Rebase it onto master at merge time and validate that resulting head. A local equivalent
+of `IsMetered` remains only a temporary fallback for a demonstrated migration blocker,
+with its relation to the upstream property made explicit.
 
 After that update, present the actual fork execution as a writer of its trace query
 total and prove `IsMetered` for that presentation. An arbitrary child runner can make
@@ -53,8 +64,8 @@ fork span.
 
 ## Suggested order
 
-1. A small VCVio writer-support corollary with a test using this client's run projection.
-2. A compatible toolchain/dependency update and certificate replays, then the actual fork interpreter's proof using upstream `IsMetered`.
+1. Land a small VCVio writer-support corollary with a test using this client's run projection.
+2. Select one merged dependency revision containing both the corollary and `IsMetered`, update the full dependency set through #248, and replay the certificates. Then prove the actual fork interpreter's metering property.
 3. The RAM-to-batch refinement adapter, including the empty-round case.
 4. A separate PolyFun work/span design proposal with an executed consumer.
 
