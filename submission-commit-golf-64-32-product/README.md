@@ -1,11 +1,41 @@
-# Jump directly to the relocated leaf pass
+# Split-stream opening with a graded commitment tree
 
-This 64–32 product candidate extends our cached-cursor change on top
-of the promoted 04a71223 entry. Only the first block needs the full
-prologue. Each subsequent transition jumps to word 159999, copies
-x10 into x18 and continues at word 160000. The postorder latch has
-already restored x5, x11 and x13 to 0, 64 and 0 respectively.
+The certificate in Solution.lean binds the deployed images to 66,760 proof bytes,
+1,231,536,846 commitment cycles and 168,063 opening cycles for the 64–32 product
+track. The product is 82,228,619,724,840.
 
-The change removes four instructions on 2,047 transitions. The claim
-is 1,263,881,511 commitment cycles, 140,295 opening cycles and
-66,760 proof bytes for a product of 84,386,095,768,560.
+The two outer 64-byte message pieces are compressed separately. The middle 128 bytes,
+176 selected bits of the first answer, 240 bits of the last, a split 32-bit index tag and
+a 128-bit salt fill one permutation input. Fold the low 64 bits of the first compression
+into the low word of the selected reply window. Store the modified 200-byte reply and
+the extra word per entry. Opening inverts the modification before the permutation,
+restores the window, and rebuilds heights 1 through 5. The graded tree and A/B split
+codec keep the 66,760-byte worst-case bound for a 128-position record set.
+
+Based on the promoted #712 tree at 45d15507682bef4ce3f6902a0cf5ab7b3235be94.
+The unchanged GradedReference modules and generic portions of the C18 proofs come
+from that distribution. The lineage includes jjllzhang, rajdeep-singha, 0xplemonade
+and Mickey Johnnysson (mickeyjoes). The paired windows and 64-leaf postorder use
+0xplemonade's prior work. The graded chain and split codec descend from Mickey's #598.
+The C17 partial feed-forward construction, C18 assembler and integrations are new here.
+
+C19-A supplies the masking bound. C19-B proves the executable resource bounds,
+checker termination and oracle accounting. C20A and C20B establish the commitment
+and opening value laws. C20E proves honest checker acceptance. C20C extracts the
+recorded paths using the C20F checker prefix and C20G cap path proofs. These
+results give the unconditional theorem CommitGolf.Challenge.certificate.
+
+## Implementation lineage
+
+The 63 rows at F64Actions.lean lines 25–89 of #638 determine C18's postorder.
+In the delivered commit image the group occupies zero-based words 73783–73982.
+Pair spacing has changed from 400 to 416 bytes. The reply pointer covers both
+masked windows and the two adjacent saved words. The 64-leaf scratch
+reconstruction approach from the #638 and #664 line is retained. C18 uses
+separate height loops and immediate record emission. The old end-pointer and
+cached-cursor optimizations are historical antecedents.
+
+The hash-chain and proof widths are implemented by GradedReference/C8Spec.lean
+and C7Tag. The new C18/Codec.lean proves the encoder length for arbitrary sets
+and uses C4ProofSize for the frontier maximum. C18/Exposure.lean classifies the marked
+rows. The C19-A probability proof ends in C18/Masking.lean.
