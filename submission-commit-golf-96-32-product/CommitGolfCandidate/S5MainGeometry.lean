@@ -55,14 +55,14 @@ theorem run_moves (d : Height) (j : Fin 252) (high : 16≤d.val) (simple : ¬cha
   · intro i hi;rw [List.length_map] at hi
     have bound : (mainMoves d j.val).length≤2 := by unfold mainMoves;split_ifs <;> decide
     have ix : i<2:=by omega
-    have pcSmall := (by decide +kernel : ∀ h : Height, ¬chained h → ∀ t : Fin 252, t.val<tileSize h → movePC h t.val+2<121069) d simple j valid
+    have pcSmall := (by decide +kernel : ∀ h : Height, ¬chained h → ∀ t : Fin 252, t.val<tileSize h → movePC h t.val+2<183171) d simple j valid
     apply decoded_site (by omega)
     have f:=moveSites d high simple j valid ⟨i,ix⟩ hi
     simpa only [List.getElem?_eq_getElem (by rwa [List.length_map] : i<((mainMoves d j.val).map Move.op).length),Option.getD_some] using f
 
-theorem main_limit (d : Height) (j : Nat) (bound : j<tileSize d) : mainLane d j+5<121069 := by
+theorem main_limit (d : Height) (j : Nat) (bound : j<tileSize d) : mainLane d j+5<183171 := by
   have sz : tileSize d≤252 := (by decide +kernel : ∀ h : Height,tileSize h≤252) d
-  exact (by decide +kernel : ∀ h : Height,∀ k : Fin 252,k.val<tileSize h→mainLane h k.val+5<121069) d ⟨j,by omega⟩ bound
+  exact (by decide +kernel : ∀ h : Height,∀ k : Fin 252,k.val<tileSize h→mainLane h k.val+5<183171) d ⟨j,by omega⟩ bound
 structure MainFrame (d : Height) (b j counter : Nat) (s : MachineState) extends Common s where
   selectMask : wireWidth d=238 → s.getReg .x30=heldMask d
   pc : s.pc=pcAt (bodyPC d j)

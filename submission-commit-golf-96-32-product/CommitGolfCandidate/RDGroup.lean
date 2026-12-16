@@ -10,8 +10,8 @@ def stripe (t : Nat) := Late.rowBase+8832*t
 def root (t : Nat) := Late.nodeAddress 6 t
 def Kept (t : Nat) (s u : MachineState) := ∀ a n,a+n≤2^64 → 4096≤a → Apart a n (stripe t) 8832 →
     Apart a n (root t) 32 → readBuffer u a n=readBuffer s a n
-theorem rootAt (t : Nat) : (Addr.mk .roots (rootSlot (t%16))).atTile t=root t := by
-  change 5351936320+768*(t/16)+(96*(t%16/2)+32*(t%16%2))=5351936320+(96*(t/2)+32*(t%2));omega
+theorem rootAt (t : Nat) : (Addr.mk .roots (rootSlot (t%42))).atTile t=root t := by
+  change 5351936320+2016*(t/42)+(96*(t%42/2)+32*(t%42%2))=5351936320+(96*(t/2)+32*(t%2));omega
 theorem rowAt (t j : Nat) : (Addr.mk .rows (rowSlot j)).atTile t=cache (96*t+j) := by
   rw [indexedCache];simp only [Addr.atTile,rowSlot,cacheOffset,Late.rowBase];omega
 theorem saltAt (t j : Nat) : (Addr.mk .rows (saltSlot j)).atTile t=Late.sharedSaltAddr (96*t+j) := by
@@ -41,26 +41,26 @@ def finishOps (g : Nat) : List Action := [
   .hash (.parent 5 0) ⟨.mem,768⟩ ⟨.roots,rootSlot g⟩]
 def rootFrame (n : Nat) : Frame := ⟨some ⟨.mem,768⟩,none,rootInput n⟩
 def rootFact (g : Nat) : Fact := ⟨⟨.roots,rootSlot g⟩,.node 6 0⟩
-private theorem rootChecks : ∀ g:Fin 16,∀ n:Fin 2,
+private theorem rootChecks : ∀ g:Fin 42,∀ n:Fin 2,
     let size:=if n.val=0 then 64 else 96
     verify size (rootFrame size) (finishOps g)=true ∧
     Good (finalState (rootFrame size) (finishOps g)).facts [rootFact g]=true := by decide +kernel
-private theorem keepsRetained : ∀ n:Fin 2,∀ g:Fin 16,(retained (if n.val=0 then 64 else 96)).all
+private theorem keepsRetained : ∀ n:Fin 2,∀ g:Fin 42,(retained (if n.val=0 then 64 else 96)).all
     (fun f=>decide f.fit && decide (Disjoint f.addr f.value.width (rootFact g).addr 32))=true := by decide +kernel
 theorem groupRun (o : Oracle) (d : Inputs) (t pc : Nat) (bt:t≤174762) (which:d.count=64 ∨ d.count=96)
     (s : MachineState) (fixed:Fixed t s) (ip:s.pc=Late.pcAt pc) (xs : List Action) (ok:CheckCore d.count xs)
-    (site:listed pc (instructions xs)) (ed:listed (pc+(instructions xs).length) (instructions (finishOps (t%16))))
+    (site:listed pc (instructions xs)) (ed:listed (pc+(instructions xs).length) (instructions (finishOps (t%42))))
     (init:Known o.compression d t s (initialFacts d.count)) :
     let n:=if d.count=64 then 699 else 1007
     let q:=if d.count=64 then 237 else 351
     ∃ u,MRun o s n u (n+7*q) q ∧ u.pc=Late.pcAt (pc+n) ∧ Fixed t u ∧
-      Known o.compression d t u (finalFacts d.count (t%16)) ∧ Kept t s u := by
+      Known o.compression d t u (finalFacts d.count (t%42)) ∧ Kept t s u := by
   obtain ⟨valid,good,area,src,len,bill⟩:=ok
   let f:=initFrame d.count
   have initial:Sound o d t f s:=⟨fixed,(fun _ e=>by cases e),(fun _ e=>by cases e),live_initial init⟩
   obtain ⟨v,go,pos,fin,frame⟩:=run o d t bt f s initial xs valid pc ip site
   have all:=fin.data.needs _ good
-  let ix : Fin 16:=⟨t%16,by omega⟩
+  let ix : Fin 42:=⟨t%42,by omega⟩
   let flag : Fin 2:=if d.count=64 then 0 else 1
   have sz:(if flag.val=0 then 64 else 96)=d.count:=by rcases which with w|w <;> simp [flag,w]
   obtain ⟨v2,post⟩:=rootChecks ix flag
@@ -70,11 +70,11 @@ theorem groupRun (o : Oracle) (d : Inputs) (t pc : Nat) (bt:t≤174762) (which:d
     intro a ha;exact fin.src a (src.trans ha)
   obtain ⟨u,last,atEnd,st,pr⟩:=run o d t bt _ _ input (finishOps ix) v2 _ pos ed
   have vroot:=st.data.needs _ post
-  have dstFit:(rootFact ix).fit:=(show ∀ g:Fin 16,(rootFact g).fit by decide) ix
+  have dstFit:(rootFact ix).fit:=(show ∀ g:Fin 42,(rootFact g).fit by decide) ix
   have finalFrame (a n : Nat) (b:a+n≤2^64) (sep:Apart a n (root t) 32) : readBuffer u a n=readBuffer v a n := by
     apply pr _ _ b;intro w m
     have e:w=rootFact ix:=List.mem_singleton.mp m
-    subst w;change Apart a n ((Addr.mk .roots (rootSlot (t%16))).atTile t) 32
+    subst w;change Apart a n ((Addr.mk .roots (rootSlot (t%42))).atTile t) 32
     rw [rootAt];exact sep
   have retainedData:Known o.compression d t u (retained d.count):=by
     intro x hx
@@ -82,7 +82,7 @@ theorem groupRun (o : Oracle) (d : Inputs) (t pc : Nat) (bt:t≤174762) (which:d
     obtain ⟨fit,sep⟩:=Bool.and_eq_true_iff.mp (List.all_eq_true.mp h x hx)
     have rf:=of_decide_eq_true fit
     have ds:=disjoint_actual x.addr (rootFact ix).addr x.value.width 32 t bt rf dstFit (of_decide_eq_true sep)
-    change Apart _ _ ((Addr.mk .roots (rootSlot (t%16))).atTile t) _ at ds
+    change Apart _ _ ((Addr.mk .roots (rootSlot (t%42))).atTile t) _ at ds
     rw [rootAt] at ds
     exact (finalFrame _ _ ((inMemory _ _ t bt rf).1.trans (by decide)) ds).trans (all x (List.mem_append_right _ hx))
   refine ⟨u,?_,?_,st.fixed,?_,?_⟩

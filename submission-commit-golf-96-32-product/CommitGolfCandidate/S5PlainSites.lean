@@ -8,7 +8,7 @@ set_option maxRecDepth 20000
 set_option maxHeartbeats 15000000
 
 def decoded (pc : Nat) := decodeInstruction (commitWord pc)
-theorem decoded_site {pc : Nat} {op : Instr} (inside : pc<121069) (ok : decoded pc=some (.base op)) : Site .commit pc op := by
+theorem decoded_site {pc : Nat} {op : Instr} (inside : pc<183171) (ok : decoded pc=some (.base op)) : Site .commit pc op := by
   apply site (p:=.commit) inside
   have h : pc<words .commit := inside
   simpa only [decoded,commitWord,dif_pos h] using ok
@@ -21,7 +21,7 @@ def Mask238Sites (h : Height) (n : Nat) := wireWidth h=238 →
 instance (h n) : Decidable (Mask238Sites h n) := by unfold Mask238Sites;infer_instance
 def MainSites (h : Height) (j : Nat) : Prop :=
   let n:=mainLane h j
-  n+3<121069 ∧ decoded n=some (.base (.ADDI .x10 .x21 (fromDisp j))) ∧
+  n+3<183171 ∧ decoded n=some (.base (.ADDI .x10 .x21 (fromDisp j))) ∧
   decoded (n+1)=some (.base (.ADDI .x12 .x22 (toDisp j))) ∧ decoded (n+2)=some (.base .ECALL) ∧
   (mask240 h=true → decoded (n+3)=some (.base (.SH .x12 .x0 30))) ∧ Mask238Sites h (n+3)
 instance (h : Height) (j : Nat) : Decidable (MainSites h j) := by unfold MainSites;infer_instance
@@ -30,7 +30,7 @@ theorem main_table : ∀ h : Height, 16 ≤ h.val → ¬chained h → ∀ j : Fi
 
 def TailSites (h : Height) : Prop :=
   let n:=tailPC h
-  n+2<121069 ∧ decoded n=some (.base (.ADDI .x10 .x21 0)) ∧ decoded (n+1)=some (.base (.ADDI .x12 .x22 0)) ∧
+  n+2<183171 ∧ decoded n=some (.base (.ADDI .x10 .x21 0)) ∧ decoded (n+1)=some (.base (.ADDI .x12 .x22 0)) ∧
     decoded (n+2)=some (.base .ECALL) ∧ (mask240 h=true → decoded (n+3)=some (.base (.SH .x12 .x0 30))) ∧ Mask238Sites h (n+3)
 instance (h : Height) : Decidable (TailSites h) := by unfold TailSites;infer_instance
 

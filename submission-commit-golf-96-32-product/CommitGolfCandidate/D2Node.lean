@@ -8,21 +8,21 @@ open Chained (Height Output calls storeReply)
 open S5Machine (pcAt dstAddr srcAddr tagWord count)
 open S4.Machine (W)
 theorem node (o : Oracle) (l : Layer) (tail : Bool) (b j : Nat) (bj:j<validLanes l tail)
-    (s salt : MachineState) (base : Nat→Output) (hp:20*b+j<count (height l))
-    (regs:LaneRegs (height l) b s) (pos:s.pc=pcAt (lanePC l tail j)) (state:State o base salt (height l) (20*b+j) s) :
-    let d:=height l;let p:=20*b+j;let n:=6+2*calls d+j%2
+    (s salt : MachineState) (base : Nat→Output) (hp:42*b+j<count (height l))
+    (regs:LaneRegs (height l) b s) (pos:s.pc=pcAt (lanePC l tail j)) (state:State o base salt (height l) (42*b+j) s) :
+    let d:=height l;let p:=42*b+j;let n:=6+2*calls d+j%2
     ∃ u,Run o s u n (n+7*calls d) (calls d) ∧ u.pc=pcAt (lanePC l tail (j+1)) ∧ LaneRegs d b u ∧
       State o base salt d (p+1) u ∧ u.getReg .x12=W (dstAddr d p) := by
   intro d p n
   have cut:=chained l
-  have n20:j<20:=by unfold validLanes at bj;split at bj <;> omega
+  have n42:j<42:=by unfold validLanes at bj;split at bj <;> omega
   have lb:2≤calls d:=(shape l).2.2.2.1
   have ub:calls d≤16:=(shape l).2.2.2.2
   let P:=lanePC l tail j
   let a:=dstAddr d p
   obtain ⟨g,last,tree,built,empty,model⟩:=state.witness
-  obtain ⟨hs,steps⟩:=roundsROM l tail ⟨j,n20⟩ bj
-  obtain ⟨v,pre,ip,z,x,y,mem⟩:=first o d b j P cut n20 hp s g salt base last regs pos tree model empty hs
+  obtain ⟨hs,steps⟩:=roundsROM l tail ⟨j,n42⟩ bj
+  obtain ⟨v,pre,ip,z,x,y,mem⟩:=first o d b j P cut n42 hp s g salt base last regs pos tree model empty hs
   let f:=tagged d p g
   let size (k : Nat):=useSize (firstSize j) k (decide (k+1=calls d))
   let value (k : Nat):=projected d (decide (k+1=calls d)) (reply o d p g k)

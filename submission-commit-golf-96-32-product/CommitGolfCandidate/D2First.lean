@@ -9,18 +9,21 @@ open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 open S4.Machine (W)
 open S5Machine (pcAt srcAddr dstAddr tagStore tagWord count chained)
 open Chained (Height calls Output)
-theorem srcCalc (d : Height) (b j : Nat) : srcAddr d (20*b+j)=srcAddr d (20*b)+96*j := by unfold srcAddr S5Machine.rowAddress;omega
-theorem dstCalc (d : Height) (b j : Nat) : dstAddr d (20*b+j)=dstAddr d (20*b)+gap j := by
+private theorem wAdd (x y : Nat) : W (x + y) = W x + W y := BitVec.ofNat_add x y
+theorem srcCalc (d : Height) (b j : Nat) : srcAddr d (42*b+j)=srcAddr d (42*b)+96*j := by unfold srcAddr S5Machine.rowAddress;omega
+theorem dstCalc (d : Height) (b j : Nat) : dstAddr d (42*b+j)=dstAddr d (42*b)+gap j := by
   rw [dst_floor,dst_floor];unfold floorAt gap;omega
 private theorem offset (base n : Nat) (small:n<2048) : W base+signExtend12 (im n)=W (base+n) :=
   R4.add_signExtend12_ofNat_small base n small
+private theorem srcDisp0 : ∀ j:Fin 42, W 2048+signExtend12 (srcIm0 j.val)=W (96*j.val+64) := by decide +kernel
+private theorem srcDisp1 : ∀ j:Fin 42, W 2048+signExtend12 (srcIm1 j.val)=W (96*j.val) := by decide +kernel
 private theorem addStable {s t : MachineState} {reg : Reg} (one:reg=.x10 ∨ reg=.x12)
     (outside:∀ q,q≠reg → t.getReg q=s.getReg q) : Stable s t := by intro q x y z;apply outside;rcases one with rfl|rfl;exact x;exact y
-theorem first (o : Oracle) (d : Height) (b j P : Nat) (cut:S5Machine.chained d) (n:j<20) (hp:20*b+j<count d)
+theorem first (o : Oracle) (d : Height) (b j P : Nat) (cut:S5Machine.chained d) (n:j<42) (hp:42*b+j<count d)
     (s ghost salt : MachineState) (base : Nat→Output) (tag : Word) (reg:LaneRegs d b s) (ip:s.pc=pcAt P)
-    (old:S5Machine.TreeState o.compression base salt d.val ghost) (mem:Models s (pending (words ghost) d.val (20*b+j) tag))
-    (empty:Fresh (words ghost) (floorAt d.val (20*b+j))) (enc:R4.listed P (headOps d j)) :
-    let p:=20*b+j;let size:=5+(if j%2=1 then 1 else 0);let dst:=dstAddr d p
+    (old:S5Machine.TreeState o.compression base salt d.val ghost) (mem:Models s (pending (words ghost) d.val (42*b+j) tag))
+    (empty:Fresh (words ghost) (floorAt d.val (42*b+j))) (enc:R4.listed P (headOps d j)) :
+    let p:=42*b+j;let size:=5+(if j%2=1 then 1 else 0);let dst:=dstAddr d p
     ∃ u,Run o s u size (size+7) 1 ∧ u.pc=pcAt (P+size) ∧ LaneRegs d b u ∧ u.getReg .x10=W dst ∧ u.getReg .x12=W dst ∧
       Models u (rawWords (tagged d p ghost) dst (reply o d p ghost 0) none) := by
   intro p size dst
@@ -31,10 +34,10 @@ theorem first (o : Oracle) (d : Height) (b j P : Nat) (cut:S5Machine.chained d) 
   change dst+32≤MEMORY_BYTES at df
   change dst%8=0 at da
   have t0:s.getReg .x29=tagWord d 0:=reg.tag 0 (Chained.calls_positive d)
-  have xa:s.getReg .x21+signExtend12 (im (96*j+64))=W (src+64):=by
-    rw [reg.src,offset _ _ (by omega)];dsimp [src,p];rw [srcCalc,Nat.add_assoc]
-  have tagCode:R4.Site P (.SD .x21 .x29 (im (96*j+64))):=by have z:=R4.listHere enc 0 (by simp [headOps]);simpa [headOps,R4.Site,R4.Here] using z
-  have ptr1:R4.Site (P+1) (.ADDI .x10 .x21 (im (96*j))):=by have z:=R4.listHere enc 1 (by simp [headOps]);simpa [headOps,R4.Site,R4.Here] using z
+  have xa:s.getReg .x21+signExtend12 (srcIm0 j)=W (src+64):=by
+    rw [reg.src,wAdd,BitVec.add_assoc,srcDisp0 ⟨j,n⟩,←wAdd];dsimp [src,p];rw [srcCalc,Nat.add_assoc]
+  have tagCode:R4.Site P (.SD .x21 .x29 (srcIm0 j)):=by have z:=R4.listHere enc 0 (by simp [headOps]);simpa [headOps,R4.Site,R4.Here] using z
+  have ptr1:R4.Site (P+1) (.ADDI .x10 .x21 (srcIm1 j)):=by have z:=R4.listHere enc 1 (by simp [headOps]);simpa [headOps,R4.Site,R4.Here] using z
   have ptr2:R4.Site (P+2) (.ADDI .x12 .x22 (im (gap j))):=by have z:=R4.listHere enc 2 (by simp [headOps]);simpa [headOps,R4.Site,R4.Here] using z
   have call:R4.listed (P+3) (replyOps false):=by
     have h:=List.all_eq_true.mp enc ⟨3,by simp [headOps]⟩ (List.mem_finRange ..)
@@ -42,8 +45,8 @@ theorem first (o : Oracle) (d : Height) (b j P : Nat) (cut:S5Machine.chained d) 
   have mv:R4.Site (P+4) (.ADDI .x10 .x12 0):=by have z:=R4.listHere enc 4 (by simp [headOps]);simpa [headOps,R4.Site,R4.Here] using z
   let a:=(tagStore s src (tagWord d 0)).setPC (s.pc+4)
   obtain ⟨save,pa,ra,ma⟩:=singleStore o s P (src+64) .x21 .x29 _ _ ip tagCode xa t0 (by omega) (by omega)
-  have a1:a.getReg .x21+signExtend12 (im (96*j))=W src:=by
-    rw [show a.getReg .x21=s.getReg .x21 from rfl,reg.src,offset _ _ (by omega),←srcCalc]
+  have a1:a.getReg .x21+signExtend12 (srcIm1 j)=W src:=by
+    rw [show a.getReg .x21=s.getReg .x21 from rfl,reg.src,wAdd,BitVec.add_assoc,srcDisp1 ⟨j,n⟩,←wAdd];dsimp [src,p];rw [srcCalc]
   let v:=(a.setReg .x10 (W src)).setPC (a.pc+4)
   obtain ⟨in_,pv,mv',v10,rv⟩:=pointer o a (P+1) src .x10 .x21 _ (by decide) pa ptr1 a1
   have a2:v.getReg .x22+signExtend12 (im (gap j))=W dst:=by

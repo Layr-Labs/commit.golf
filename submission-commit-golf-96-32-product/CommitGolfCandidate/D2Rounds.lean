@@ -57,15 +57,15 @@ def RoundSites (l : Layer) (tail : Bool) (j : Nat) : Prop :=
   R4.listed p (headOps d j)=true ∧ ∀ i:Fin 15,i.val+1<calls d →
     R4.listed (p+firstSize j+2*i.val) (contOps (i.val+1) (decide (i.val+2=calls d)))=true
 instance (l tail j) : Decidable (RoundSites l tail j):=inferInstanceAs (Decidable (_ ∧ _))
-private theorem part0 : ∀ tail:Bool,∀ j:Fin 20,j.val<validLanes 0 tail → RoundSites 0 tail j := by decide +kernel
-private theorem part1 : ∀ tail:Bool,∀ j:Fin 20,j.val<validLanes 1 tail → RoundSites 1 tail j := by decide +kernel
-private theorem part2 : ∀ tail:Bool,∀ j:Fin 20,j.val<validLanes 2 tail → RoundSites 2 tail j := by decide +kernel
-private theorem part3 : ∀ tail:Bool,∀ j:Fin 20,j.val<validLanes 3 tail → RoundSites 3 tail j := by decide +kernel
-private theorem part4 : ∀ tail:Bool,∀ j:Fin 20,j.val<validLanes 4 tail → RoundSites 4 tail j := by decide +kernel
-private theorem part5 : ∀ tail:Bool,∀ j:Fin 20,j.val<validLanes 5 tail → RoundSites 5 tail j := by decide +kernel
-private theorem part6 : ∀ tail:Bool,∀ j:Fin 20,j.val<validLanes 6 tail → RoundSites 6 tail j := by decide +kernel
-private theorem part7 : ∀ tail:Bool,∀ j:Fin 20,j.val<validLanes 7 tail → RoundSites 7 tail j := by decide +kernel
-theorem roundsROM (l : Layer) : ∀ tail:Bool,∀ j:Fin 20,j.val<validLanes l tail → RoundSites l tail j := by
+private theorem part0 : ∀ tail:Bool,∀ j:Fin 42,j.val<validLanes 0 tail → RoundSites 0 tail j := by decide +kernel
+private theorem part1 : ∀ tail:Bool,∀ j:Fin 42,j.val<validLanes 1 tail → RoundSites 1 tail j := by decide +kernel
+private theorem part2 : ∀ tail:Bool,∀ j:Fin 42,j.val<validLanes 2 tail → RoundSites 2 tail j := by decide +kernel
+private theorem part3 : ∀ tail:Bool,∀ j:Fin 42,j.val<validLanes 3 tail → RoundSites 3 tail j := by decide +kernel
+private theorem part4 : ∀ tail:Bool,∀ j:Fin 42,j.val<validLanes 4 tail → RoundSites 4 tail j := by decide +kernel
+private theorem part5 : ∀ tail:Bool,∀ j:Fin 42,j.val<validLanes 5 tail → RoundSites 5 tail j := by decide +kernel
+private theorem part6 : ∀ tail:Bool,∀ j:Fin 42,j.val<validLanes 6 tail → RoundSites 6 tail j := by decide +kernel
+private theorem part7 : ∀ tail:Bool,∀ j:Fin 42,j.val<validLanes 7 tail → RoundSites 7 tail j := by decide +kernel
+theorem roundsROM (l : Layer) : ∀ tail:Bool,∀ j:Fin 42,j.val<validLanes l tail → RoundSites l tail j := by
   fin_cases l
   · exact part0
   · exact part1

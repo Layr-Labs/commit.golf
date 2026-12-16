@@ -35,12 +35,11 @@ theorem envOk {s} (e : Env s) : Agrees envRegs s := by
   intro q v h;cases q <;> simp only [envRegs,Option.some.injEq,reduceCtorEq] at h
   all_goals subst v;first | rfl | exact e.mode | exact e.kind | exact e.width | exact e.root
 
-
 def regValues (t : Nat) (q : Reg) : Option Word :=
   match origin q with
   | some a=>some (Z (a.atTile t))
   | none=>match q with
-    | .x15=>some 24576 | .x16=>some 8832 | .x28=>some 16383 | .x20=>some (Z (5351936320+768*10922))
+    | .x15=>some 24576 | .x16=>some 8832 | .x28=>some 16383 | .x20=>some (Z (5351936320+2016*4161))
     | _=>envRegs q
 theorem fixed_of_agrees {s t} (h : Agrees (regValues t) s) : Fixed t s :=
   ⟨⟨h _ _ rfl,h _ _ rfl,h _ _ rfl,h _ _ rfl⟩,
@@ -54,53 +53,40 @@ theorem agrees_of_fixed {s t} (f : Fixed t s) : Agrees (regValues t) s := by
     cases q <;> simp only [envRegs,Option.some.injEq,reduceCtorEq] at e
     all_goals subst v;first | rfl | exact f.env.mode | exact f.env.width | exact f.env.kind | exact f.env.root | exact f.stepMsg | exact f.stepRow | exact f.mask | exact f.endPtr
 def initOps : List Instr := [
-  .ADDI .x5 .x0 0,
-  .ADDI .x11 .x0 96,
-  .ADDI .x13 .x0 0,
   .LUI .x22 319,
   .ADDI .x22 .x22 1,
   .SLLI .x22 .x22 12,
   .ADDI .x22 .x22 320,
   .LUI .x20 320,
-  .ADDI .x20 .x20 2048,
+  .ADDI .x20 .x20 2049,
   .SLLI .x20 .x20 12,
-  .ADDI .x20 .x20 2047,
-  .ADDI .x20 .x20 1857,
+  .ADDI .x20 .x20 288,
   .LUI .x28 4,
   .ADDI .x28 .x28 4095,
+  .LUI .x15 6,
+  .LUI .x16 2,
+  .ADDI .x16 .x16 640,
+  .LUI .x3 1,
   .LUI .x21 2,
   .ADDI .x21 .x21 2048,
-  .LUI .x23 3,
-  .ADDI .x23 .x23 2048,
-  .LUI .x1 4,
-  .ADDI .x1 .x1 2048,
-  .LUI .x3 5,
-  .ADDI .x3 .x3 2048,
-  .LUI .x4 6,
-  .ADDI .x4 .x4 2048,
-  .LUI .x14 7,
-  .ADDI .x14 .x14 2048,
+  .ADD .x23 .x21 .x3,
+  .ADD .x1 .x23 .x3,
+  .ADDI .x4 .x15 2048,
+  .ADD .x14 .x4 .x3,
+  .ADD .x3 .x1 .x3,
   .LUI .x24 352,
   .ADDI .x24 .x24 1,
   .SLLI .x24 .x24 12,
   .ADDI .x24 .x24 1504,
-  .LUI .x25 352,
-  .ADDI .x25 .x25 2,
-  .SLLI .x25 .x25 12,
-  .ADDI .x25 .x25 352,
-  .LUI .x27 352,
-  .ADDI .x27 .x27 2,
-  .SLLI .x27 .x27 12,
-  .ADDI .x27 .x27 2047,
-  .ADDI .x27 .x27 1249,
-  .LUI .x15 6,
-  .LUI .x16 2,
-  .ADDI .x16 .x16 640]
-private theorem headerSites : initOps.all setupOp=true ∧ listed 81952 initOps=true ∧ initOps.length=42 ∧
+  .ADDI .x25 .x24 1472,
+  .ADDI .x25 .x25 1472,
+  .ADDI .x27 .x25 1472,
+  .ADDI .x27 .x27 1472]
+private theorem headerSites : initOps.all setupOp=true ∧ listed 81952 initOps=true ∧ initOps.length=29 ∧
     (∀ q:Reg,initOps.foldl knownStep envRegs q=regValues 0 q) := by
   refine ⟨?_,?_,?_,?_⟩ <;> first | decide +kernel | (intro q;cases q <;> decide +kernel)
 theorem setup (o : Oracle) (s : MachineState) (pc:s.pc=pcAt 81952) (env:Env s) :
-    ∃ u,MRun o s 42 u 42 0 ∧ u.pc=pcAt 81994 ∧ u.mem=s.mem ∧ Fixed 0 u := by
+    ∃ u,MRun o s 29 u 29 0 ∧ u.pc=pcAt 81981 ∧ u.mem=s.mem ∧ Fixed 0 u := by
   obtain ⟨legal,site,len,values⟩:=headerSites
   obtain ⟨run,mem,pos⟩:=runSetup 81952 initOps o s pc legal site
   rw [len] at run pos

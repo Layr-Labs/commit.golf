@@ -13,8 +13,8 @@ structure Addr where
   deriving DecidableEq, Repr
 def Addr.next (a : Addr) (k : Nat) : Addr:={a with off:=a.off+k}
 def Addr.atTile (a : Addr) (t : Nat) := (match a.space with
-  | .mem=>0 | .msg=>4096+24576*t | .rows=>5905584160+8832*t | .roots=>5351936320+768*(t/16))+a.off
-def Space.size : Space→Nat | .mem=>4096 | .msg=>24576 | .rows=>8832 | .roots=>768
+  | .mem=>0 | .msg=>4096+24576*t | .rows=>5905584160+8832*t | .roots=>5351936320+2016*(t/42))+a.off
+def Space.size : Space→Nat | .mem=>4096 | .msg=>24576 | .rows=>8832 | .roots=>2016
 def Fits (a : Addr) (n : Nat) : Prop := a.off+n≤a.space.size ∧ a.off%8=0
 instance (a n) : Decidable (Fits a n) := inferInstanceAs (Decidable (_ ∧ _))
 def Disjoint (a : Addr) (n : Nat) (b : Addr) (m : Nat) : Prop := a.space≠b.space ∨ a.off+n≤b.off ∨ b.off+m≤a.off

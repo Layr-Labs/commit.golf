@@ -19,7 +19,7 @@ def tileControl (d : Height) (more : Bool) := (tileEndOps d).length+gateWords (d
 
 private theorem end_table : ∀ d : Height,16 ≤ d.val→¬chained d→0<tileSize d→
     (tileEndOps d).all setupOp=true ∧ bodyPC d (tileSize d)+(tileEndOps d).length=tileGate d ∧
-    tileGate d<121069 ∧ ∀ (j : Fin (tileEndOps d).length),
+    tileGate d<183171 ∧ ∀ (j : Fin (tileEndOps d).length),
       decoded (bodyPC d (tileSize d)+j.val)=some (.base ((tileEndOps d).get j)) := by decide +kernel
 
 structure Boundary (d : Height) (b ctr : Nat) (s : MachineState) : Prop extends Common s where

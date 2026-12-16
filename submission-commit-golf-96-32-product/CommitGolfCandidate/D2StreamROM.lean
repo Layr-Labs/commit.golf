@@ -2,7 +2,7 @@ import CommitGolfCandidate.D2Machine
 import CommitGolfCandidate.S5Gates
 set_option Elab.async false
 set_option maxRecDepth 10000
-set_option maxHeartbeats 4000000
+set_option maxHeartbeats 6000000
 namespace CommitGolfCandidate.RungD.Stream
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 open Chained (Height calls)
@@ -14,48 +14,62 @@ theorem chained (l : Layer) : S5Machine.chained (height l):=⟨by dsimp [height]
 def span (d : Height) (j : Nat) := (6+2*calls d)*j+j/2
 def gap (j : Nat) := 96*(j/2)+32*(j%2)
 def im (v : Nat) := BitVec.ofNat 12 v
+def srcIm0 (j : Nat) := BitVec.ofNat 12 (2048+96*j+64)
+def srcIm1 (j : Nat) := BitVec.ofNat 12 (2048+96*j)
 def headOps (d : Height) (j : Nat) : List Instr := [
-  .SD .x21 .x29 (im (96*j+64)),.ADDI .x10 .x21 (im (96*j)),.ADDI .x12 .x22 (im (gap j)),.ECALL,.ADDI .x10 .x12 0]++
+  .SD .x21 .x29 (srcIm0 j),.ADDI .x10 .x21 (srcIm1 j),.ADDI .x12 .x22 (im (gap j)),.ECALL,.ADDI .x10 .x12 0]++
   (if j%2=1 then [.SD .x10 .x0 32] else [])
 def contOps (i : Nat) (final : Bool) : List Instr := [.SD .x10 (tagReg i) 64]++replyOps final
 def laneOps (d : Height) (j : Nat) := headOps d j++((List.range (calls d-1)).flatMap fun i=>contOps (i+1) (decide (i+2=calls d)))
-def closeOps : List Instr := [.ADDI .x21 .x21 1920,.ADDI .x22 .x22 960,.ADDI .x20 .x20 4095]
-def entry (l : Layer) : Nat := ([114666, 114962, 115319, 115752, 116477, 117302, 118223, 119106] : List Nat)[l.val]?.getD 0
-def loop (l : Layer) : Nat := ([114683, 114980, 115339, 115774, 116503, 117332, 118253, 119135] : List Nat)[l.val]?.getD 0
-def latch (l : Layer) : Nat := ([114896, 115273, 115712, 116227, 117116, 118105, 119026, 119908] : List Nat)[l.val]?.getD 0
-def ending (l : Layer) : Nat := ([114962, 115319, 115752, 116477, 117302, 118223, 119106, 120334] : List Nat)[l.val]?.getD 0
+def closeOps (l : Layer) : List Instr :=
+  if l.val<5 then [.ADD .x21 .x21 .x17,.ADDI .x22 .x22 2016]
+  else [.ADDI .x21 .x21 2016,.ADDI .x21 .x21 2016,.ADDI .x22 .x22 2016]
+def gateWidth (l : Layer) := if l.val<4 then 1 else 2
+def entry (l : Layer) : Nat := ([171675, 172204, 172882, 173724, 174721, 176708, 178786, 180672] : List Nat)[l.val]?.getD 0
+def loop (l : Layer) : Nat := ([171696, 172226, 172906, 173750, 174751, 176740, 178818, 180703] : List Nat)[l.val]?.getD 0
+def latch (l : Layer) : Nat := ([172139, 172837, 173685, 174697, 176034, 178360, 180438, 182323] : List Nat)[l.val]?.getD 0
+def ending (l : Layer) : Nat := ([172204, 172882, 173724, 174721, 176708, 178786, 180672, 182441] : List Nat)[l.val]?.getD 0
 def header (l : Layer) : List Instr := ([
-[.ADDI .x29 .x0 1,.SLLI .x29 .x29 63,.LUI .x6 1,.ADDI .x6 .x6 2304,.OR .x29 .x29 .x6,.ADDI .x1 .x29 1,.LUI .x30 1,.ADDI .x30 .x30 4095,.LUI .x21 320,.ADDI .x21 .x21 3073,.SLLI .x21 .x21 12,.ADDI .x21 .x21 416,.LUI .x22 320,.ADDI .x22 .x22 3585,.SLLI .x22 .x22 12,.ADDI .x22 .x22 480,.ADDI .x20 .x0 1092],
-[.ADDI .x29 .x0 1,.SLLI .x29 .x29 63,.LUI .x6 1,.ADDI .x6 .x6 2560,.OR .x29 .x29 .x6,.ADDI .x1 .x29 1,.ADDI .x3 .x29 2,.ADDI .x4 .x29 3,.ADDI .x30 .x0 1023,.LUI .x21 320,.ADDI .x21 .x21 3585,.SLLI .x21 .x21 12,.ADDI .x21 .x21 480,.LUI .x22 320,.ADDI .x22 .x22 3841,.SLLI .x22 .x22 12,.ADDI .x22 .x22 512,.ADDI .x20 .x0 546],
-[.ADDI .x29 .x0 1,.SLLI .x29 .x29 63,.LUI .x6 1,.ADDI .x6 .x6 2816,.OR .x29 .x29 .x6,.ADDI .x1 .x29 1,.ADDI .x3 .x29 2,.ADDI .x4 .x29 3,.ADDI .x6 .x29 4,.ADDI .x7 .x29 5,.ADDI .x30 .x0 511,.LUI .x21 320,.ADDI .x21 .x21 3841,.SLLI .x21 .x21 12,.ADDI .x21 .x21 512,.LUI .x22 320,.ADDI .x22 .x22 3969,.SLLI .x22 .x22 12,.ADDI .x22 .x22 576,.ADDI .x20 .x0 273],
-[.ADDI .x29 .x0 1,.SLLI .x29 .x29 63,.LUI .x6 1,.ADDI .x6 .x6 3072,.OR .x29 .x29 .x6,.ADDI .x1 .x29 1,.ADDI .x3 .x29 2,.ADDI .x4 .x29 3,.ADDI .x6 .x29 4,.ADDI .x7 .x29 5,.ADDI .x28 .x29 6,.ADDI .x8 .x29 7,.ADDI .x30 .x0 255,.LUI .x21 320,.ADDI .x21 .x21 3969,.SLLI .x21 .x21 12,.ADDI .x21 .x21 576,.LUI .x22 320,.ADDI .x22 .x22 4033,.SLLI .x22 .x22 12,.ADDI .x22 .x22 608,.ADDI .x20 .x0 136],
-[.ADDI .x29 .x0 1,.SLLI .x29 .x29 63,.LUI .x6 1,.ADDI .x6 .x6 3328,.OR .x29 .x29 .x6,.ADDI .x1 .x29 1,.ADDI .x3 .x29 2,.ADDI .x4 .x29 3,.ADDI .x6 .x29 4,.ADDI .x7 .x29 5,.ADDI .x28 .x29 6,.ADDI .x8 .x29 7,.ADDI .x9 .x29 8,.ADDI .x19 .x29 9,.ADDI .x14 .x29 10,.ADDI .x15 .x29 11,.ADDI .x30 .x0 127,.LUI .x21 320,.ADDI .x21 .x21 4033,.SLLI .x21 .x21 12,.ADDI .x21 .x21 608,.LUI .x22 320,.ADDI .x22 .x22 4065,.SLLI .x22 .x22 12,.ADDI .x22 .x22 672,.ADDI .x20 .x0 68],
-[.ADDI .x29 .x0 1,.SLLI .x29 .x29 63,.LUI .x6 1,.ADDI .x6 .x6 3584,.OR .x29 .x29 .x6,.ADDI .x1 .x29 1,.ADDI .x3 .x29 2,.ADDI .x4 .x29 3,.ADDI .x6 .x29 4,.ADDI .x7 .x29 5,.ADDI .x28 .x29 6,.ADDI .x8 .x29 7,.ADDI .x9 .x29 8,.ADDI .x19 .x29 9,.ADDI .x14 .x29 10,.ADDI .x15 .x29 11,.ADDI .x16 .x29 12,.ADDI .x17 .x29 13,.ADDI .x26 .x29 14,.ADDI .x27 .x29 15,.ADDI .x30 .x0 63,.LUI .x21 320,.ADDI .x21 .x21 4065,.SLLI .x21 .x21 12,.ADDI .x21 .x21 672,.LUI .x22 320,.ADDI .x22 .x22 4081,.SLLI .x22 .x22 12,.ADDI .x22 .x22 704,.ADDI .x20 .x0 34],
-[.ADDI .x29 .x0 1,.SLLI .x29 .x29 63,.LUI .x6 1,.ADDI .x6 .x6 3840,.OR .x29 .x29 .x6,.ADDI .x1 .x29 1,.ADDI .x3 .x29 2,.ADDI .x4 .x29 3,.ADDI .x6 .x29 4,.ADDI .x7 .x29 5,.ADDI .x28 .x29 6,.ADDI .x8 .x29 7,.ADDI .x9 .x29 8,.ADDI .x19 .x29 9,.ADDI .x14 .x29 10,.ADDI .x15 .x29 11,.ADDI .x16 .x29 12,.ADDI .x17 .x29 13,.ADDI .x26 .x29 14,.ADDI .x27 .x29 15,.ADDI .x30 .x0 63,.LUI .x21 320,.ADDI .x21 .x21 4081,.SLLI .x21 .x21 12,.ADDI .x21 .x21 704,.LUI .x22 320,.ADDI .x22 .x22 4089,.SLLI .x22 .x22 12,.ADDI .x22 .x22 768,.ADDI .x20 .x0 17],
-[.ADDI .x29 .x0 1,.SLLI .x29 .x29 63,.LUI .x6 1,.OR .x29 .x29 .x6,.ADDI .x1 .x29 1,.ADDI .x3 .x29 2,.ADDI .x4 .x29 3,.ADDI .x6 .x29 4,.ADDI .x7 .x29 5,.ADDI .x28 .x29 6,.ADDI .x8 .x29 7,.ADDI .x9 .x29 8,.ADDI .x19 .x29 9,.ADDI .x14 .x29 10,.ADDI .x15 .x29 11,.ADDI .x16 .x29 12,.ADDI .x17 .x29 13,.ADDI .x26 .x29 14,.ADDI .x27 .x29 15,.ADDI .x30 .x0 63,.LUI .x21 320,.ADDI .x21 .x21 4089,.SLLI .x21 .x21 12,.ADDI .x21 .x21 768,.LUI .x22 320,.ADDI .x22 .x22 4093,.SLLI .x22 .x22 12,.ADDI .x22 .x22 800,.ADDI .x20 .x0 8]
+[.ADDI .x29 .x0 1,.SLLI .x29 .x29 63,.LUI .x6 1,.ADDI .x6 .x6 2304,.OR .x29 .x29 .x6,.ADDI .x1 .x29 1,.LUI .x30 1,.ADDI .x30 .x30 4095,.LUI .x21 320,.ADDI .x21 .x21 3074,.SLLI .x21 .x21 12,.ADDI .x21 .x21 2464,.LUI .x22 320,.ADDI .x22 .x22 3585,.SLLI .x22 .x22 12,.ADDI .x22 .x22 480,.LUI .x10 512,.ADDI .x10 .x10 3584,.ADD .x20 .x21 .x10,.LUI .x17 1,.ADDI .x17 .x17 4032],
+[.ADDI .x29 .x0 1,.SLLI .x29 .x29 63,.LUI .x6 1,.ADDI .x6 .x6 2560,.OR .x29 .x29 .x6,.ADDI .x1 .x29 1,.ADDI .x3 .x29 2,.ADDI .x4 .x29 3,.ADDI .x30 .x0 1023,.LUI .x21 320,.ADDI .x21 .x21 3586,.SLLI .x21 .x21 12,.ADDI .x21 .x21 2528,.LUI .x22 320,.ADDI .x22 .x22 3841,.SLLI .x22 .x22 12,.ADDI .x22 .x22 512,.LUI .x10 256,.ADDI .x10 .x10 3840,.ADD .x20 .x21 .x10,.LUI .x17 1,.ADDI .x17 .x17 4032],
+[.ADDI .x29 .x0 1,.SLLI .x29 .x29 63,.LUI .x6 1,.ADDI .x6 .x6 2816,.OR .x29 .x29 .x6,.ADDI .x1 .x29 1,.ADDI .x3 .x29 2,.ADDI .x4 .x29 3,.ADDI .x6 .x29 4,.ADDI .x7 .x29 5,.ADDI .x30 .x0 511,.LUI .x21 320,.ADDI .x21 .x21 3842,.SLLI .x21 .x21 12,.ADDI .x21 .x21 2560,.LUI .x22 320,.ADDI .x22 .x22 3969,.SLLI .x22 .x22 12,.ADDI .x22 .x22 576,.LUI .x10 128,.ADDI .x10 .x10 3968,.ADD .x20 .x21 .x10,.LUI .x17 1,.ADDI .x17 .x17 4032],
+[.ADDI .x29 .x0 1,.SLLI .x29 .x29 63,.LUI .x6 1,.ADDI .x6 .x6 3072,.OR .x29 .x29 .x6,.ADDI .x1 .x29 1,.ADDI .x3 .x29 2,.ADDI .x4 .x29 3,.ADDI .x6 .x29 4,.ADDI .x7 .x29 5,.ADDI .x28 .x29 6,.ADDI .x8 .x29 7,.ADDI .x30 .x0 255,.LUI .x21 320,.ADDI .x21 .x21 3970,.SLLI .x21 .x21 12,.ADDI .x21 .x21 2624,.LUI .x22 320,.ADDI .x22 .x22 4033,.SLLI .x22 .x22 12,.ADDI .x22 .x22 608,.LUI .x10 64,.ADDI .x10 .x10 4032,.ADD .x20 .x21 .x10,.LUI .x17 1,.ADDI .x17 .x17 4032],
+[.ADDI .x29 .x0 1,.SLLI .x29 .x29 63,.LUI .x6 1,.ADDI .x6 .x6 3328,.OR .x29 .x29 .x6,.ADDI .x1 .x29 1,.ADDI .x3 .x29 2,.ADDI .x4 .x29 3,.ADDI .x6 .x29 4,.ADDI .x7 .x29 5,.ADDI .x28 .x29 6,.ADDI .x8 .x29 7,.ADDI .x9 .x29 8,.ADDI .x19 .x29 9,.ADDI .x14 .x29 10,.ADDI .x15 .x29 11,.ADDI .x30 .x0 127,.LUI .x21 320,.ADDI .x21 .x21 4034,.SLLI .x21 .x21 12,.ADDI .x21 .x21 2656,.LUI .x22 320,.ADDI .x22 .x22 4065,.SLLI .x22 .x22 12,.ADDI .x22 .x22 672,.LUI .x10 32,.ADDI .x10 .x10 2048,.ADD .x20 .x21 .x10,.LUI .x17 1,.ADDI .x17 .x17 4032],
+[.ADDI .x29 .x0 1,.SLLI .x29 .x29 63,.LUI .x6 1,.ADDI .x6 .x6 3584,.OR .x29 .x29 .x6,.ADDI .x1 .x29 1,.ADDI .x3 .x29 2,.ADDI .x4 .x29 3,.ADDI .x6 .x29 4,.ADDI .x7 .x29 5,.ADDI .x28 .x29 6,.ADDI .x8 .x29 7,.ADDI .x9 .x29 8,.ADDI .x19 .x29 9,.ADDI .x14 .x29 10,.ADDI .x15 .x29 11,.ADDI .x16 .x29 12,.ADDI .x17 .x29 13,.ADDI .x26 .x29 14,.ADDI .x27 .x29 15,.ADDI .x30 .x0 63,.LUI .x21 320,.ADDI .x21 .x21 4066,.SLLI .x21 .x21 12,.ADDI .x21 .x21 2720,.LUI .x22 320,.ADDI .x22 .x22 4081,.SLLI .x22 .x22 12,.ADDI .x22 .x22 704,.LUI .x10 16,.ADDI .x10 .x10 3072,.ADD .x20 .x21 .x10],
+[.ADDI .x29 .x0 1,.SLLI .x29 .x29 63,.LUI .x6 1,.ADDI .x6 .x6 3840,.OR .x29 .x29 .x6,.ADDI .x1 .x29 1,.ADDI .x3 .x29 2,.ADDI .x4 .x29 3,.ADDI .x6 .x29 4,.ADDI .x7 .x29 5,.ADDI .x28 .x29 6,.ADDI .x8 .x29 7,.ADDI .x9 .x29 8,.ADDI .x19 .x29 9,.ADDI .x14 .x29 10,.ADDI .x15 .x29 11,.ADDI .x16 .x29 12,.ADDI .x17 .x29 13,.ADDI .x26 .x29 14,.ADDI .x27 .x29 15,.ADDI .x30 .x0 63,.LUI .x21 320,.ADDI .x21 .x21 4082,.SLLI .x21 .x21 12,.ADDI .x21 .x21 2752,.LUI .x22 320,.ADDI .x22 .x22 4089,.SLLI .x22 .x22 12,.ADDI .x22 .x22 768,.LUI .x10 8,.ADDI .x10 .x10 3584,.ADD .x20 .x21 .x10],
+[.ADDI .x29 .x0 1,.SLLI .x29 .x29 63,.LUI .x6 1,.OR .x29 .x29 .x6,.ADDI .x1 .x29 1,.ADDI .x3 .x29 2,.ADDI .x4 .x29 3,.ADDI .x6 .x29 4,.ADDI .x7 .x29 5,.ADDI .x28 .x29 6,.ADDI .x8 .x29 7,.ADDI .x9 .x29 8,.ADDI .x19 .x29 9,.ADDI .x14 .x29 10,.ADDI .x15 .x29 11,.ADDI .x16 .x29 12,.ADDI .x17 .x29 13,.ADDI .x26 .x29 14,.ADDI .x27 .x29 15,.ADDI .x30 .x0 63,.LUI .x21 320,.ADDI .x21 .x21 4090,.SLLI .x21 .x21 12,.ADDI .x21 .x21 2816,.LUI .x22 320,.ADDI .x22 .x22 4093,.SLLI .x22 .x22 12,.ADDI .x22 .x22 800,.LUI .x10 4,.ADDI .x10 .x10 3840,.ADD .x20 .x21 .x10]
 ] : List (List Instr))[l.val]?.getD []
 
-def origin (l : Layer) (tail : Bool) := if tail then latch l+2 else loop l
+def origin (l : Layer) (tail : Bool) := if tail then latch l+gateWidth l else loop l
 def lanePC (l : Layer) (tail : Bool) (j : Nat) := origin l tail+span (height l) j
-def validLanes (l : Layer) (tail : Bool) := if tail then S5Machine.count (height l)%20 else 20
+def validLanes (l : Layer) (tail : Bool) := if tail then S5Machine.count (height l)%42 else 42
 def inputRegs : KnownRegs | .x0 | .x5 | .x13=>some 0 | .x11=>some 96 | _=>none
 def headerRegs (l : Layer) := (header l).foldl S5Machine.knownStep inputRegs
 def HeaderCheck (l : Layer) : Prop :=
     let d:=height l;let q:=headerRegs l
     (header l).all S5Machine.setupOp=true ∧ R4.listed (entry l) (header l)=true ∧ entry l+(header l).length=loop l ∧
-    q .x5=some 0 ∧ q .x11=some 96 ∧ q .x13=some 0 ∧ q .x21=some (W (S5Machine.srcAddr d 0)) ∧
+    q .x5=some 0 ∧ q .x11=some 96 ∧ q .x13=some 0 ∧ q .x21=some (W (S5Machine.srcAddr d 0+2048)) ∧
     q .x22=some (W (S5Machine.dstAddr d 0)) ∧ q .x30=some (S5Machine.heldMask d) ∧
-    q .x20=some (W (S5Machine.count d/20)) ∧ ∀ j:Fin 16,j.val<calls d → q (tagReg j)=some (tagWord d j)
-instance (l : Layer) : Decidable (HeaderCheck l):=inferInstanceAs (Decidable (_∧_∧_∧_∧_∧_∧_∧_∧_∧_))
+    q .x20=some (W (S5Machine.srcAddr d (42*(S5Machine.count d/42))+2048)) ∧
+    (d.val<13 → q .x17=some 4032) ∧ ∀ j:Fin 16,j.val<calls d → q (tagReg j)=some (tagWord d j)
+instance (l : Layer) : Decidable (HeaderCheck l):=inferInstanceAs (Decidable (_∧_∧_∧_∧_∧_∧_∧_∧_∧_∧_∧_))
 theorem headers : ∀ l,HeaderCheck l := by decide +kernel
+def PtrGate (l : Layer) : Prop :=
+  let n:=latch l;let target:=loop l
+  if l.val<4 then
+    n<183171 ∧ S5Machine.decoded n=some (.base (.BNE .x21 .x20 (S5Machine.disp13 n target))) ∧
+    pcAt n+signExtend13 (S5Machine.disp13 n target)=pcAt target
+  else
+    n+1<183171 ∧ S5Machine.decoded n=some (.base (.BEQ .x21 .x20 8)) ∧
+    S5Machine.decoded (n+1)=some (.base (.JAL .x0 (S5Machine.disp21 (n+1) target))) ∧
+    pcAt (n+1)+signExtend21 (S5Machine.disp21 (n+1) target)=pcAt target
+instance (l : Layer) : Decidable (PtrGate l) := by unfold PtrGate;infer_instance
 def Sites (l : Layer) : Prop :=
-  R4.listed (latch l-3) closeOps=true ∧
-  (S5Machine.Gate false (loop l) (latch l+1) ∧ latch l+1<121069 ∧
-    S5Machine.decoded (latch l+1)=some (.base (.JAL .x0 (S5Machine.disp21 (latch l+1) (latch l+2)))) ∧
-    pcAt (latch l+1)+signExtend21 (S5Machine.disp21 (latch l+1) (latch l+2))=pcAt (latch l+2)) ∧
+  R4.listed (latch l-(closeOps l).length) (closeOps l)=true ∧
+  PtrGate l ∧
   R4.hasOp (ending l-1) (.SD .x12 .x0 64)=true ∧
-  lanePC l false 20=latch l-3 ∧ lanePC l true (validLanes l true)=ending l-1 ∧
-  ∀ tail : Bool,∀ j:Fin 20,j.val<validLanes l tail →
+  lanePC l false 42=latch l-(closeOps l).length ∧ lanePC l true (validLanes l true)=ending l-1 ∧
+  ∀ tail : Bool,∀ j:Fin 42,j.val<validLanes l tail →
     R4.listed (lanePC l tail j) (laneOps (height l) j)=true
 instance (l : Layer): Decidable (Sites l):=inferInstanceAs (Decidable (_∧_∧_∧_∧_∧_))
 private theorem site0 : Sites 0 :=by decide +kernel
@@ -76,6 +90,6 @@ theorem allSites (l : Layer) : Sites l := by
   · exact site5
   · exact site6
   · exact site7
-theorem shape : ∀ l:Layer,1<S5Machine.count (height l)/20 ∧ 0<validLanes l true ∧
-    validLanes l true<20 ∧ 2≤calls (height l) ∧ calls (height l)≤16 := by decide
+theorem shape : ∀ l:Layer,1<S5Machine.count (height l)/42 ∧ 0<validLanes l true ∧
+    validLanes l true<42 ∧ 2≤calls (height l) ∧ calls (height l)≤16 := by decide
 end CommitGolfCandidate.RungD.Stream

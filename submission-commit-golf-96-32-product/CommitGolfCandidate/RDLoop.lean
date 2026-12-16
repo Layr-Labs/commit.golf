@@ -8,23 +8,20 @@ set_option maxHeartbeats 900000
 namespace CommitGolfCandidate.RungD.Tile
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 R4
 attribute [local irreducible] R4.DetRun readBuffer Late.treeNode
-def bulkSteps (k : Nat) := 1016*k+3*(k/16)-(if 174752≤k then 1 else 0)
-def bulkCycles (k : Nat) := 3473*k+3*(k/16)-(if 174752≤k then 1 else 0)
+def bulkSteps (k : Nat) := 1016*k+3*(k/42)-(if 174762≤k then 1 else 0)
+def bulkCycles (k : Nat) := 3473*k+3*(k/42)-(if 174762≤k then 1 else 0)
 private theorem clocks (t : Nat) (b:t<174762) :
     bulkSteps t+(1007+backCost t)=bulkSteps (t+1) ∧ bulkCycles t+(3464+backCost t)=bulkCycles (t+1) := by
   unfold bulkSteps bulkCycles backCost;split_ifs <;> omega
 private theorem here (t : Nat) (b:t<174762) :
-    listed (tilePC t) (instructions fullCore) ∧ listed (tilePC t+(instructions fullCore).length) (instructions (finishOps (t%16))) := by
+    listed (tilePC t) (instructions fullCore) ∧ listed (tilePC t+(instructions fullCore).length) (instructions (finishOps (t%42))) := by
   have len:(instructions fullCore).length=1002:=fullFacts.2.2.2.2.1
-  let j:Fin 26:=⟨if t<174752 then t%16 else 16+t%16,by split <;> omega⟩
-  have matchPC:refPC j=tilePC t:=by
-    by_cases e:t<174752
-    · simp [j,e,refPC,tilePC,Nat.mod_lt t (by decide : 0<16)]
-    · simp [j,e,refPC,tilePC]
-  have mod_:j.val%16=t%16:=by by_cases e:t<174752 <;> simp [j,e]
+  let j:Fin 42:=⟨t%42,by omega⟩
+  have matchPC:refPC j=tilePC t:=by simp [j,refPC,tilePC,b]
+  have mod_:j.val%42=t%42:=Nat.mod_eq_of_lt (Nat.mod_lt t (by decide : 0<42))
   rw [len,←matchPC,←mod_]
   exact ⟨bulkListed j,finishListed j⟩
-theorem tiles (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip:s.pc=Late.pcAt 81994) (fx:Fixed 0 s)
+theorem tiles (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip:s.pc=Late.pcAt 81981) (fx:Fixed 0 s)
     (st:State o m r 0 s) (k : Nat) (bk:k≤174762) :
     ∃ u,MRun o s (bulkSteps k) u (bulkCycles k) (351*k) ∧ u.pc=Late.pcAt (tilePC k) ∧ Fixed k u ∧ State o m r k u := by
   induction k with
@@ -45,16 +42,15 @@ theorem tiles (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip:s.pc=
     rw [steps,cycles] at run
     exact ⟨v,by simpa only [Nat.mul_succ] using run,vp,vf,next.same mem⟩
 theorem cacheLoop (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip:s.pc=Late.pcAt 81952) (e:Env s)
-    (st:State o m r 0 s) : ∃ u,MRun o s 177591700 u 606983593 61341699 ∧ u.pc=Late.pcAt 109114 ∧ Env u ∧
+    (st:State o m r 0 s) : ∃ u,MRun o s 177571402 u 606963295 61341699 ∧ u.pc=Late.pcAt 125355 ∧ Env u ∧
       u.getReg .x28=16383 ∧ State o m r 174763 u := by
   obtain ⟨v,head,pc,mem,fx⟩:=setup o s ip e
   obtain ⟨a,bulk,pa,fa,sa⟩:=tiles o m r v pc fx (st.same mem) 174762 le_rfl
   obtain ⟨site,tail⟩:=raggedListed
   have len:(instructions raggedCore).length=694:=raggedFacts.2.2.2.2.1
-  have end_:listed (108413+(instructions raggedCore).length) (instructions (finishOps (174762%16))):=by rw [len];exact tail
-  obtain ⟨b,body,pb,fb,data,out⟩:=groupRun o (inputs o m r 174762) 174762 108413 le_rfl (Or.inl rfl) a fa pa raggedCore raggedFacts site end_ (startGroup sa)
-  obtain ⟨u,last,pos,mem',env,mask⟩:=finish o b pb fb.env
-  exact ⟨u,((head.trans bulk).trans body).trans last,pos,env,mask,(finishGroup le_rfl sa out data).same mem'⟩
+  have end_:listed (124656+(instructions raggedCore).length) (instructions (finishOps (174762%42))):=by rw [len];exact tail
+  obtain ⟨b,body,pb,fb,data,out⟩:=groupRun o (inputs o m r 174762) 174762 124656 le_rfl (Or.inl rfl) a fa pa raggedCore raggedFacts site end_ (startGroup sa)
+  exact ⟨b,(head.trans bulk).trans body,pb,fb.env,fb.mask,finishGroup le_rfl sa out data⟩
 theorem lowPhase : RungD.LowPhase := by
   intro o m r s draw
   obtain ⟨a,pre,pc,env,initial⟩:=prehash o m r s draw

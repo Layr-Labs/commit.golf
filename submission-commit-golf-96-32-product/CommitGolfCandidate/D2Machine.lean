@@ -26,15 +26,17 @@ def tags : List Reg := [.x1,.x3,.x4,.x6,.x7,.x28,.x8,.x9,.x19,.x14,.x15,.x16,.x1
 def tagReg (j : Nat) := if j=0 then Reg.x29 else tags[j-1]?.getD .x29
 private theorem tagStable : ∀ j:Fin 16,tagReg j≠.x10 ∧ tagReg j≠.x12 ∧ tagReg j≠.x31 := by decide
 structure LaneRegs (d : Height) (b : Nat) (s : MachineState) extends Mode s : Prop where
-  src : s.getReg .x21=W (S5Machine.srcAddr d (20*b))
-  dst : s.getReg .x22=W (S5Machine.dstAddr d (20*b))
+  src : s.getReg .x21=W (S5Machine.srcAddr d (42*b)+2048)
+  dst : s.getReg .x22=W (S5Machine.dstAddr d (42*b))
   mask : s.getReg .x30=S5Machine.heldMask d
   tag : ∀ j:Fin 16,j.val<calls d → s.getReg (tagReg j)=S5Machine.tagWord d j
-  count:s.getReg .x20=W (S5Machine.count d/20-b)
+  limit : s.getReg .x20=W (S5Machine.srcAddr d (42*(S5Machine.count d/42))+2048)
+  stride : d.val<13 → s.getReg .x17=4032
 theorem LaneRegs.stable {s u d b} (z:LaneRegs d b s) (stay:Stable s u) : LaneRegs d b u := by
   refine ⟨z.toMode.stable stay,(stay _ (by decide) (by decide) (by decide)).trans z.src,
     (stay _ (by decide) (by decide) (by decide)).trans z.dst,(stay _ (by decide) (by decide) (by decide)).trans z.mask,
-    ?_,(stay _ (by decide) (by decide) (by decide)).trans z.count⟩
+    ?_,(stay _ (by decide) (by decide) (by decide)).trans z.limit,
+    fun h=>(stay _ (by decide) (by decide) (by decide)).trans (z.stride h)⟩
   intro j inside;obtain ⟨a,b,c⟩:=tagStable j;exact (stay _ a b c).trans (z.tag j inside)
 attribute [local irreducible] execute readBuffer writeBits
 theorem singleStore (o : Oracle) (s : MachineState) (p a : Nat) (base reg : Reg) (off : BitVec 12) (v : Word)

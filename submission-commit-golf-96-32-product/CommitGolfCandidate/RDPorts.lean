@@ -24,7 +24,7 @@ structure Fixed (g : Nat) (s : MachineState) : Prop where
   stepMsg : s.getReg .x15=24576
   stepRow : s.getReg .x16=8832
   mask : s.getReg .x28=16383
-  endPtr : s.getReg .x20=Z (5351936320+768*10922)
+  endPtr : s.getReg .x20=Z (5351936320+2016*4161)
 theorem Fixed.stable {t s u} (f:Fixed t s) (h:Stable s u) : Fixed t u := by
   refine ⟨⟨(h _ (by decide)).trans f.env.mode,(h _ (by decide)).trans f.env.kind,
     (h _ (by decide)).trans f.env.width,(h _ (by decide)).trans f.env.root⟩,?_,
