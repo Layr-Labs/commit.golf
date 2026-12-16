@@ -5,10 +5,10 @@ namespace CommitGolfCandidate.S5Machine.Check
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 open Open (W)
 def recordBegin (b : Bool) := if b then 233 else 1282
-def expectLen (b : Bool) (k : Nat):=if b then 69396 else 824*k
+def expectLen (b : Bool) (k : Nat):=if b then 69380 else 824*k
 def sizeSite (b : Bool):=if b then 228 else 1278
 def sizeOps : Bool→List Sym.Calc
-  | true=>[.lui .x6 17,.addi .x6 .x6 3860]
+  | true=>[.lui .x6 17,.addi .x6 .x6 3844]
   | false=>[.addi .x6 .x0 824,.mul .x6 .x6 .x23]
 theorem word_eq (a b : Nat) (ha : a<2^64) (hb : b<2^64) : (W a==W b)=decide (a=b) := by
   by_cases eq : a=b
@@ -55,7 +55,7 @@ private theorem size_terms (b : Bool) (s : MachineState) (k : Nat) (num : s.getR
   cases b
   · change 824#64*s.getReg .x23=_
     rw [num];exact (BitVec.ofNat_mul 824 k).symm
-  · change 69632#64+signExtend12 3860=W 69396;decide
+  · change 69632#64+signExtend12 3844=W 69380;decide
 private theorem kept_terms (b : Bool) (s : MachineState) (q : Reg) (ne : q≠.x6) :
     (((sizeOps b).foldl Sym.bump Sym.original) q).eval s=s.getReg q:=by cases b <;> cases q <;> first | contradiction | rfl
 private theorem size_test (o : Oracle) (s : MachineState) (b : Bool) (k len : Nat) (kBound : k≤16777216) (lBound : len≤17179869184)

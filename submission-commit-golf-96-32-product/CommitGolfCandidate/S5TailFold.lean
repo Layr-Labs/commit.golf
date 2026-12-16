@@ -41,7 +41,7 @@ theorem main_even (d : Height) : mainCount d%2=0 := (by decide +kernel : ∀ d :
 def rebaseOps (d : Height) : List Instr := [.ADDI .x21 .x21 2048,.ADDI .x22 .x22 2048,
   .ADDI .x20 .x0 (BitVec.ofNat 12 (remainder d)),.ADDI .x7 .x0 0]
 private theorem rebase_sites : ∀ d : Height,16 ≤ d.val → ¬chained d →0<tileSize d →
-    mainExit d+4=tailPC d ∧ tailPC d<183171 ∧ 0<remainder d ∧
+    mainExit d+4=tailPC d ∧ tailPC d<183266 ∧ 0<remainder d ∧
     signExtend12 (BitVec.ofNat 12 (remainder d))=BitVec.ofNat 64 (remainder d) ∧
     ∀ j : Fin 4,decoded (mainExit d+j.val)=some (.base ((rebaseOps d).get ⟨j.val,j.isLt⟩)) := by decide +kernel
 

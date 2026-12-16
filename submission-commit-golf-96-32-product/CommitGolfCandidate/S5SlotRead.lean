@@ -6,7 +6,7 @@ namespace CommitGolfCandidate.S5Machine.Check
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 open Open (W Outside)
 def slotAddr (j : Nat):=slotBase+32*j
-def slotBit (j : Nat):=515840+230*j
+def slotBit (j : Nat):=515712+230*j
 def slotPC (j : Nat):=if j<171 then 813 else 819
 def slotOps : List Sym.Calc:=[.slli .x6 .x23 5,.add .x10 .x14 .x6,.addi .x11 .x0 230]
 def slotRegs : List Reg:=[.x8,.x14,.x15,.x23,.x25,.x26]
@@ -22,7 +22,7 @@ structure SlotState (H : Compression) (x : CheckInput) (p : Nat) (s : MachineSta
   slots : s.getReg .x14=W slotBase
   limit : s.getReg .x15=W 171
   env : CapEnv x s
-  cursor : ∃ k<8,Reader.Cursor s proofBase 69397 (S5.packedInput x) (slotBit p) k
+  cursor : ∃ k<8,Reader.Cursor s proofBase 69381 (S5.packedInput x) (slotBit p) k
   previous : SlotPrefix x s p
   table : BucketTable H x 128 s
 private theorem slot_wire (x : CheckInput) (p : Nat) :
@@ -36,7 +36,7 @@ private theorem ops_keep (s : MachineState) (q : Reg) (h : q∉([.x6,.x10,.x11] 
 
 attribute [local irreducible] S5.packedInput readBuffer S5.complete Reader.window
 theorem read_slot (o : Oracle) (x : CheckInput) (p : Nat) (s : MachineState) (state : SlotState o.compression x p s) (small : p<171) :
-    ∃ t n,n≤440 ∧ Flow o s t n 0 ∧ t.pc=pcAt 817 ∧ (∃ k<8,Reader.Cursor t proofBase 69397 (S5.packedInput x) (slotBit (p+1)) k) ∧
+    ∃ t n,n≤440 ∧ Flow o s t n 0 ∧ t.pc=pcAt 817 ∧ (∃ k<8,Reader.Cursor t proofBase 69381 (S5.packedInput x) (slotBit (p+1)) k) ∧
       readBuffer t (slotAddr p) 32=(view true x).slot p ∧ Outside s t (slotAddr p) 32 ∧
       ∀ q∈slotRegs,t.getReg q=s.getReg q := by
   let u:=Sym.evaluated slotOps s
@@ -53,7 +53,7 @@ theorem read_slot (o : Oracle) (x : CheckInput) (p : Nat) (s : MachineState) (st
   obtain ⟨k,lim,c⟩:=state.cursor
   have cz:=c.same (t:=z) mem (same _ (by decide) (by decide)) (same _ (by decide) (by decide))
     (same _ (by decide) (by decide)) (same _ (by decide) (by decide))
-  obtain ⟨t,n,buf,steps,rb,run,ep,ct,data,frame,keep⟩:=Reader.read_field o z proofBase 69397 _ (slotBit p) k 230 (slotAddr p) 817
+  obtain ⟨t,n,buf,steps,rb,run,ep,ct,data,frame,keep⟩:=Reader.read_field o z proofBase 69381 _ (slotBit p) k 230 (slotAddr p) 817
     (by decide) (by decide) (by dsimp [slotBit];omega) (by dsimp [slotAddr,slotBase,proofBase];omega) (by dsimp [slotAddr,slotBase];omega)
     lim rfl rfl (by decide) ((zk _ (by decide)).trans (regs .x11)) ((zk _ (by decide)).trans dst) cz
   have moved : slotBit p+230=slotBit (p+1):=by dsimp [slotBit];omega

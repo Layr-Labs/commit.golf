@@ -69,13 +69,13 @@ private theorem body (o : Oracle) (s : MachineState) (a b : Option Late.Digest) 
     | some v =>
       obtain ⟨t,n,lim,run,ip,out,keep,frame⟩ := single o s false slot v pc dst ptr rp scratch
         (by change (s.getReg .x21 == 0#64) = true; rw [l]; rfl) slotRead (rRead _ rfl)
-      exact ⟨t,n,16,lim,by decide,run,ip,out,keep,frame⟩
+      exact ⟨t,n,15,lim,by decide,run,ip,out,keep,frame⟩
   | some v =>
     cases b with
     | none =>
       obtain ⟨t,n,lim,run,ip,out,keep,frame⟩ := single o s true v slot pc dst ptr rp scratch
         (by change (s.getReg .x21 == 0#64) = false; rw [l]; rfl) (lRead _ rfl) slotRead
-      exact ⟨t,n,16,lim,by decide,run,ip,out,keep,frame⟩
+      exact ⟨t,n,15,lim,by decide,run,ip,out,keep,frame⟩
     | some w => simp at singleMark
 
 private theorem model (H : Compression) (x : CheckInput) (q : Fin 4) :

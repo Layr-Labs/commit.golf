@@ -5,7 +5,7 @@ set_option Elab.async false
 namespace CommitGolfCandidate.S5Machine.Check
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 open Open (W Outside)
-def pairCalls (a b : Option Late.Digest) :=if touched a b then 16 else 0
+def pairCalls (a b : Option Late.Digest) :=if touched a b then 15 else 0
 structure PairMade (o : Oracle) (s t : MachineState) (p stop steps : Nat) (a b : Option Late.Digest) (slot : Late.Digest) : Prop where
   run : Flow o s t steps (pairCalls a b)
   pc : t.pc=pcAt stop

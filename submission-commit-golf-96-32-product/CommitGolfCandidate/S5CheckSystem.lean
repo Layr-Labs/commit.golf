@@ -15,7 +15,7 @@ private theorem valid_size (H : Compression) (x : CheckInput) (good : S5.wireVal
   have size : x.positions.card≤LENGTH:=by simpa using Finset.card_le_univ x.positions
   change x.positions.card≤16777216 at size;unfold expectLen;split <;> omega
 
-def BatchChecker := ∀ (o : Oracle) (x : CheckInput) (s : MachineState) (ps : x.positions.card=BATCH) (len : x.proof.length=69396),
+def BatchChecker := ∀ (o : Oracle) (x : CheckInput) (s : MachineState) (ps : x.positions.card=BATCH) (len : x.proof.length=69380),
   s.pc=pcAt 233 → RecordRegs true x 0 s → s.mem=(initial x).mem →
   Outcome o s (S5.wireValid o.compression x) (68719476736-25) 12800
 

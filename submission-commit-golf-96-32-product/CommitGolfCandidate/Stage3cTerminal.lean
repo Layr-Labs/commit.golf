@@ -34,10 +34,10 @@ noncomputable def model (l : Nat) (enc : Encoding) (p : Perm) (small : 2*l<2^256
     obtain ⟨a,_,rfl⟩:=reached
     exact Weighted.potential_advance width s.counts (kind l enc s q)
 
-theorem stopped_bound {l : Nat} (enc : Encoding) (p : Perm) (small : 2*l<2^256) (finite : 16*(l+1)<2^238)
+theorem stopped_bound {l : Nat} (enc : Encoding) (p : Perm) (small : 2*l<2^256) (finite : 16*(l+1)<225*2^230)
     {α : Type} (prog : OracleComp World α) (bound : PublicQueryBound prog l) :
     Pr{let r←(model l enc p small).run prog empty}[r.2.won] ≤
-      1-ENNReal.ofReal (Real.exp (-((l+1:Nat):ℝ)^2/(2*(2^238-16*((l+1:Nat):ℝ))))) := by
+      1-ENNReal.ofReal (Real.exp (-((l+1:Nat):ℝ)^2/(2*(225*(2:ℝ)^230-16*((l+1:Nat):ℝ))))) := by
   have f := Weighted.adaptive_weighted_bound (model l enc p small) calls width State.counts (kind l enc)
     (fun _=>rfl) (fun _ _=>rfl) calls_bound density l (l+1) finite
     (fun q _ _ v _ _ => (forecast small v q).trans (Nat.le_succ l)) prog l 0 bound (by omega) empty (valid_zero l enc) (show ¬False from id)

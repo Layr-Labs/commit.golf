@@ -26,7 +26,7 @@ private theorem offset_pc (s : MachineState) (odd : Bool) (n : Nat) (within : n�
       signExtend13,BitVec.add_assoc] <;> rfl
 
 private theorem tail_table_ctrl : ∀ d : Height,16 ≤ d.val → ¬chained d → d.val<23 →
-    tailCtrlPC d+6=gatePos false (passEnd d) ∧ tailCtrlPC d+6<183171 ∧
+    tailCtrlPC d+6=gatePos false (passEnd d) ∧ tailCtrlPC d+6<183266 ∧
     ∀ odd : Bool,∀ j : Fin (tailOps odd).length,
     decoded (tailCtrlPC d+tailOff odd j.val)=some (.base ((tailOps odd).get j)) := by decide +kernel
 
@@ -41,7 +41,7 @@ theorem controller_run (o : Oracle) (d : Height) (high : 16 ≤ d.val) (simple :
     intro i hi
     let op:=(tailOps odd)[i]
     have off : tailOff odd i≤6 := by cases odd <;> simp [tailOps] at hi <;> unfold tailOff <;> split_ifs <;> omega
-    have code:=decoded_site (by omega : tailCtrlPC d+tailOff odd i<183171) (fetches odd ⟨i,hi⟩)
+    have code:=decoded_site (by omega : tailCtrlPC d+tailOff odd i<183266) (fetches odd ⟨i,hi⟩)
     refine ⟨.base op,code _ ?_,?_,?_⟩
     · rw [offset_pc s odd i hi.le flag,atSite,pcAt,pcAt,←BitVec.ofNat_add];congr 1 <;> omega
     · rw [prefix_next _ _ _ hi]

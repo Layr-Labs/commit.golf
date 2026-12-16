@@ -22,13 +22,13 @@ theorem trial_salt (x : CheckInput) (q : Fin 4) (r : Nat) (inside : r<128) :
   rw [before_cut _ q.val _ _ (by unfold wireBits;omega),before_cut _ 0 _ _ (by unfold wireBits;omega)]
 theorem trial_peer (x : CheckInput) (q : Fin 4) (r h : Nat) (br : r<128) (bh : h<15) :
     (batchView x q).peers r h=(batchView x 0).peers r h := by
-  have width : layerBits h+bits h≤4030 := (by decide +kernel : ∀ j : Fin 15,layerBits j.val+bits j.val≤4030) ⟨h,bh⟩
+  have width : layerBits h+bits h≤4029 := (by decide +kernel : ∀ j : Fin 15,layerBits j.val+bits j.val≤4029) ⟨h,bh⟩
   apply Prod.ext
   · change BitVec.ofNat 256 (window (complete (packedInput x) q.val) _ _)=BitVec.ofNat 256 (window (complete (packedInput x) 0) _ _)
     rw [before_cut _ q.val _ _ (by unfold wireBits;omega),before_cut _ 0 _ _ (by unfold wireBits;omega)]
   · by_cases z : h=0
     · subst h
-      change BitVec.ofNat 256 (window (complete (packedInput x) q.val) (4030*r+192+256) 256)=BitVec.ofNat 256 (window (complete (packedInput x) 0) _ _)
+      change BitVec.ofNat 256 (window (complete (packedInput x) q.val) (4029*r+192+256) 256)=BitVec.ofNat 256 (window (complete (packedInput x) 0) _ _)
       rw [before_cut _ q.val _ _ (by unfold wireBits;omega),before_cut _ 0 _ _ (by unfold wireBits;omega)]
       rfl
     · simp only [batchView,if_neg z]

@@ -54,7 +54,7 @@ theorem dispatch_regs (o : Oracle) (x : CheckInput) (s : MachineState) (b : Bool
     ⟨entry.radix,entry.row,entry.chain,entry.digest⟩,?_,fun q _ _ _=>congrFun entry.mem _⟩
   cases b
   · exact entry.proof
-  · change x.proof.length=69396 at match_
+  · change x.proof.length=69380 at match_
     have source:=wire_source x match_
     refine ⟨0,by decide,⟨entry.proof,?_,entry.bits,?_,by decide,source.same entry.mem⟩⟩
     · simpa only [match_,Bool.true_and,ite_true] using entry.end_

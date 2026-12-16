@@ -15,7 +15,7 @@ structure PeerRead (o : Oracle) (batch : Bool) (x : CheckInput) (s t : MachineSt
 private theorem preserve_packed (q : Reg) (h : peerKeep q) : Reader.fieldKeep q ∧ q≠.x11 ∧ q≠.x1 := by
   cases q <;> simp_all [peerKeep,rowRegs,Reader.readKeep,Reader.fieldKeep]
 theorem peer_packed (o : Oracle) (x : CheckInput) (s : MachineState) (n dst bit off width : Nat) (pc : s.pc=pcAt n)
-    (ptr : s.getReg .x10=W dst) (cur : WireCursor true x s bit off) (sm : width≤256) (enough : bit+width≤8*69397)
+    (ptr : s.getReg .x10=W dst) (cur : WireCursor true x s bit off) (sm : width≤256) (enough : bit+width≤8*69381)
     (low : dst+32≤proofBase) (al : dst%8=0) (back : n+2<2336)
     (imm : signExtend12 (BitVec.ofNat 12 width)=W width)
     (sizeOp : matchesWord .check (n,.ADDI .x11 .x0 (BitVec.ofNat 12 width))) (call : JumpSite (n+1) 21 .x1) :
@@ -30,7 +30,7 @@ theorem peer_packed (o : Oracle) (x : CheckInput) (s : MachineState) (n dst bit 
       (MachineState.getReg_setPC.trans (MachineState.getReg_setReg_ne _ _ _ _ ne.symm)))
   have cz:=queue.same (show z.mem=s.mem from rfl) (keep _ (by decide) (by decide)) (keep _ (by decide) (by decide))
     (keep _ (by decide) (by decide)) (keep _ (by decide) (by decide))
-  obtain ⟨t,a,rem,atMost,small,run,ep,c,data,frame,same⟩:=Reader.read_field o z proofBase 69397 (S5.packedInput x) bit k width dst (n+2)
+  obtain ⟨t,a,rem,atMost,small,run,ep,c,data,frame,same⟩:=Reader.read_field o z proofBase 69381 (S5.packedInput x) bit k width dst (n+2)
     sm (by decide) enough low al kmax rfl rfl back rfl ((keep _ (by decide) (by decide)).trans ptr) cz
   refine ⟨t,2+a,by omega,⟨(set.trans jump_).trans run,ep,⟨rem,small,c⟩,data,frame,?_⟩⟩
   intro q h;obtain ⟨safe,q11,q1⟩:=preserve_packed q h;exact (same q safe).trans (keep q q11 q1)

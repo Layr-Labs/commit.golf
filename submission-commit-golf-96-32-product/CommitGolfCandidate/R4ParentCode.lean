@@ -25,7 +25,7 @@ def maskOps (e : Nat) : List Instr :=
   if e=0 then [] else if e=1 then [.SH .x12 .x0 30] else [.LHU .x6 .x12 28,.AND .x6 .x6 .x28,.SW .x12 .x6 28]
 def laneOps (d : Width) (j : Nat) := [Instr.ECALL] ++ maskOps (extra d) ++ [.ADDI .x10 .x10 96,.ADDI .x12 .x12 (BitVec.ofNat 12 (destInc j))]
 def Here (n : Nat) (op : Instr) := ∀ s : MachineState,s.pc=pcAt n → fetch (submission.image .commit) s=some (.base op)
-def getOp (n : Nat) := if h:n<183171 then decodeInstruction (Artifact.commitCode.get 32 ⟨n,h⟩) else none
+def getOp (n : Nat) := if h:n<183266 then decodeInstruction (Artifact.commitCode.get 32 ⟨n,h⟩) else none
 def hasOp (n : Nat) (op : Instr) := match getOp n with | some (.base actual)=>decide (actual=op) | _=>false
 def listed (n : Nat) (ops : List Instr) := (List.finRange ops.length).all (fun j=>hasOp (n+j.val) ops[j.val])
 theorem hasOp_sound {n : Nat} {op : Instr} (h : hasOp n op) : Here n op := by
@@ -34,7 +34,7 @@ theorem hasOp_sound {n : Nat} {op : Instr} (h : hasOp n op) : Here n op := by
   next actual dec =>
     have equal:=of_decide_eq_true h
     subst actual
-    by_cases small:n<183171
+    by_cases small:n<183266
     · rw [getOp,dif_pos small] at dec
       exact fun s pc=>fetch_of_packed Artifact.commitCode _ s n small pc _ dec
     · simp [getOp,small] at dec
@@ -45,10 +45,10 @@ def atLane (d : Width) (j : Nat) := ∀ t : Bool, j<bankSize d t → listed (lan
 instance (d : Width) (j : Nat) : Decidable (atLane d j) := inferInstanceAs (Decidable (∀ t : Bool, _ → _))
 
 def rawWord (i : Nat) : BitVec 32 :=
-  if h : i<183171 then Artifact.commitCode.get 32 ⟨i,h⟩ else 0
+  if h : i<183266 then Artifact.commitCode.get 32 ⟨i,h⟩ else 0
 def bankEnd (d : Width) (t : Bool) := bank d t + bankSize d t*laneWidth d-1
 def shape (d : Width) : Prop := ∀ t : Bool, 0<bankSize d t →
-  bankEnd d t<183171 ∧ ROM.bankChunks (bank d t) (bankEnd d t) (2*laneWidth d) ∧
+  bankEnd d t<183266 ∧ ROM.bankChunks (bank d t) (bankEnd d t) (2*laneWidth d) ∧
   ROM.bankWords (bank d t) (bankEnd d t) (2*laneWidth d) (fun k=>rawWord (bank d t+k))
 instance (d : Width) : Decidable (shape d) := inferInstanceAs (Decidable (∀ t : Bool, _ → _ ∧ _ ∧ _))
 set_option maxRecDepth 16000
@@ -112,6 +112,6 @@ theorem laneListed (d : Width) (hd : 6≤d.val ∧ d.val<8) (j : Nat) (t : Bool)
   have br : bank d t+(r*laneWidth d+k.val)=lane d t r+k.val := by simp [lane,Nat.add_assoc]
   change _ = rawWord (bank d t+(r*laneWidth d+k.val)) at w
   rw [br,rawWord,dif_pos (by omega)] at w
-  simp only [hasOp,getOp,dif_pos (show lane d t j+k.val<183171 by omega),w] 
-  simpa only [hasOp,getOp,dif_pos (show lane d t r+k.val<183171 by omega)] using code
+  simp only [hasOp,getOp,dif_pos (show lane d t j+k.val<183266 by omega),w] 
+  simpa only [hasOp,getOp,dif_pos (show lane d t r+k.val<183266 by omega)] using code
 end CommitGolfCandidate.R4

@@ -7,7 +7,7 @@ open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 open Open (W Outside)
 attribute [local irreducible] S5.packedInput
 def WireCursor (batch : Bool) (x : CheckInput) (s : MachineState) (bit offset : Nat) : Prop :=
-  if batch then ∃ k<8,Reader.Cursor s proofBase 69397 (S5.packedInput x) bit k
+  if batch then ∃ k<8,Reader.Cursor s proofBase 69381 (S5.packedInput x) bit k
   else s.getReg .x19=W (proofBase+offset)
 def wireValue (batch : Bool) (x : CheckInput) (bit offset width : Nat) : Late.Digest :=
   if batch then Reader.decoded (S5.packedInput x) bit width else S5.atProof x offset 32

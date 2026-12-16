@@ -170,8 +170,8 @@ def fastSetup : List HOp := [
   .addi .x4 .x4 32,
   .addi .x5 .x0 184,
   .addi .x10 .x0 96,
-  .addi .x9 .x0 4]
-theorem fastSetupFacts : hValid (hFinal (hFinal abiRegs legacySetup) legacyTable) fastSetup ∧ scan 995 (fastSetup.map HOp.code) ∧ (fastSetup.map HOp.code).length=41 ∧ clocks (fastSetup.map HOp.code)=41 := by decide +kernel
+  .addi .x9 .x0 2]
+theorem fastSetupFacts : hValid (hFinal (hFinal abiRegs legacySetup) legacyTable) fastSetup ∧ scan 19788 (fastSetup.map HOp.code) ∧ (fastSetup.map HOp.code).length=41 ∧ clocks (fastSetup.map HOp.code)=41 := by decide +kernel
 def capInit : List HOp := [
   .addi .x28 .x0 7,
   .slli .x28 .x28 11,
@@ -180,23 +180,23 @@ def capInit : List HOp := [
   .addi .x28 .x28 2037,
   .slli .x28 .x28 11,
   .addi .x28 .x28 624]
-theorem capInitFacts : hValid (emptyRegs) capInit ∧ scan 14163 (capInit.map HOp.code) ∧ (capInit.map HOp.code).length=7 ∧ clocks (capInit.map HOp.code)=7 := by decide +kernel
+theorem capInitFacts : hValid (emptyRegs) capInit ∧ scan 46240 (capInit.map HOp.code) ∧ (capInit.map HOp.code).length=7 ∧ clocks (capInit.map HOp.code)=7 := by decide +kernel
 def exitRegs : List HOp := [
   .addi .x11 .x0 33,
   .slli .x11 .x11 11,
-  .addi .x11 .x11 1812,
+  .addi .x11 .x11 1796,
   .addi .x5 .x0 1,
   .addi .x10 .x0 0]
-theorem exitRegsFacts : hValid (emptyRegs) exitRegs ∧ scan 19155 (exitRegs.map HOp.code) ∧ (exitRegs.map HOp.code).length=5 ∧ clocks (exitRegs.map HOp.code)=5 := by decide +kernel
+theorem exitRegsFacts : hValid (emptyRegs) exitRegs ∧ scan 51232 (exitRegs.map HOp.code) ∧ (exitRegs.map HOp.code).length=5 ∧ clocks (exitRegs.map HOp.code)=5 := by decide +kernel
 def bootRegs:=hFinal (hFinal (hFinal abiRegs legacySetup) legacyTable) fastSetup
 def expected (r : Reg) : Option Word := match r with
-  | .x9=>some 4 | .x19 | .x15=>some (W proofBase) | .x24=>some 512 | .x25=>some 1 | .x20=>none
+  | .x9=>some 2 | .x19 | .x15=>some (W proofBase) | .x24=>some 512 | .x25=>some 1 | .x20=>none
   | r=>(fixed 0 r).map W
 
 theorem bootKnown (r : Reg) (v : Word) (h : expected r=some v) : bootRegs r=some v := by
   cases r <;> cases h <;> decide +kernel
 theorem capConst : hFinal emptyRegs capInit .x28=some (W capBase) := by decide +kernel
 theorem capUnwritten (r : Reg) (diff : r≠.x28) : some r∉capInit.map HOp.dst := by cases r <;> first | decide | contradiction
-theorem exitKnown : hFinal emptyRegs exitRegs .x5=some 1 ∧ hFinal emptyRegs exitRegs .x10=some 0 ∧ hFinal emptyRegs exitRegs .x11=some (W 69396) := by decide +kernel
+theorem exitKnown : hFinal emptyRegs exitRegs .x5=some 1 ∧ hFinal emptyRegs exitRegs .x10=some 0 ∧ hFinal emptyRegs exitRegs .x11=some (W 69380) := by decide +kernel
 theorem exitNoStores : exitRegs.all (fun op=>op.dst.isSome) := by decide
 end CommitGolfCandidate.S10

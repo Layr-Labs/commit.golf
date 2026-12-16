@@ -1,8 +1,15 @@
+import CommitGolfCandidate.S10Sites0
+import CommitGolfCandidate.S10Sites1
+import CommitGolfCandidate.S10Sites2
 import CommitGolfCandidate.S10Sites3
+import CommitGolfCandidate.S10Sites4
+import CommitGolfCandidate.S10Sites5
+import CommitGolfCandidate.S10Sites6
+import CommitGolfCandidate.S10Sites7
 set_option Elab.async false
 namespace CommitGolfCandidate.S10
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
-private theorem allRows (i : Fin 32) : Group rowSite rowCode 18 i := by
+private theorem allRows (i : Fin 64) : Group rowSite rowCode 18 i := by
   fin_cases i
   · exact rowSite0
   · exact rowSite1
@@ -36,6 +43,38 @@ private theorem allRows (i : Fin 32) : Group rowSite rowCode 18 i := by
   · exact rowSite29
   · exact rowSite30
   · exact rowSite31
+  · exact rowSite32
+  · exact rowSite33
+  · exact rowSite34
+  · exact rowSite35
+  · exact rowSite36
+  · exact rowSite37
+  · exact rowSite38
+  · exact rowSite39
+  · exact rowSite40
+  · exact rowSite41
+  · exact rowSite42
+  · exact rowSite43
+  · exact rowSite44
+  · exact rowSite45
+  · exact rowSite46
+  · exact rowSite47
+  · exact rowSite48
+  · exact rowSite49
+  · exact rowSite50
+  · exact rowSite51
+  · exact rowSite52
+  · exact rowSite53
+  · exact rowSite54
+  · exact rowSite55
+  · exact rowSite56
+  · exact rowSite57
+  · exact rowSite58
+  · exact rowSite59
+  · exact rowSite60
+  · exact rowSite61
+  · exact rowSite62
+  · exact rowSite63
 
 private theorem allCaps (i : Nat) (h : i<171) : Group capSite capCode 0 i := by
   by_cases b0:i<43
@@ -46,14 +85,14 @@ private theorem allCaps (i : Nat) (h : i<171) : Group capSite capCode 0 i := by
   · simpa only [show 86+(i-86)=i by omega] using capGroup2 ⟨i-86,by omega⟩
   simpa only [show 129+(i-129)=i by omega] using capGroup3 ⟨i-129,by omega⟩
 attribute [local irreducible] List.flatMap List.length scan clocks
-theorem tileShape : tileCode.length=13123 ∧ clocks tileCode=13699 ∧ Machine.Matches .opening 1036 tileCode := by
-  obtain ⟨e,c,s⟩:=groups 32 rowSite rowCode 18 (fun i h=>allRows ⟨i,h⟩)
-  change 1036+tileCode.length=14159 at e
-  change clocks tileCode=tileCode.length+18*32 at c
+theorem tileShape : tileCode.length=26407 ∧ clocks tileCode=27559 ∧ Machine.Matches .opening 19829 tileCode := by
+  obtain ⟨e,c,s⟩:=groups 64 rowSite rowCode 18 (fun i h=>allRows ⟨i,h⟩)
+  change 19829+tileCode.length=46236 at e
+  change clocks tileCode=tileCode.length+18*64 at c
   exact ⟨by omega,by omega,scanSound _ _ s⟩
-theorem capShape : capProg.length=4984 ∧ clocks capProg=4984 ∧ Machine.Matches .opening 14170 capProg := by
+theorem capShape : capProg.length=4984 ∧ clocks capProg=4984 ∧ Machine.Matches .opening 46247 capProg := by
   obtain ⟨e,c,s⟩:=groups 171 capSite capCode 0 (allCaps)
-  change 14170+capProg.length=19154 at e
+  change 46247+capProg.length=51231 at e
   change clocks capProg=capProg.length+0*171 at c
   exact ⟨by omega,by omega,scanSound _ _ s⟩
 end CommitGolfCandidate.S10

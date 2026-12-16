@@ -13,10 +13,10 @@ theorem pc_succ (n : Nat) : pcAt (n+1) = pcAt n+4 := by
 namespace Machine
 inductive Code | opening deriving DecidableEq
 def Code.image (_ : Code): Image := Artifact.submission.image .opening
-def Code.count (_ : Code) : Nat := 19161
-def Code.payload (_ : Code) : ArtifactEncoding.Packed 37977 := Artifact.openingCode
+def Code.count (_ : Code) : Nat := 51238
+def Code.payload (_ : Code) : ArtifactEncoding.Packed 69427 := Artifact.openingCode
 def Code.word (c : Code) (n : Nat) : BitVec 32 :=
-  if h : n<c.count then c.payload.get 32 ⟨18189+n,by have : c.count=19161:=rfl;omega⟩ else 0
+  if h : n<c.count then c.payload.get 32 ⟨18189+n,by have : c.count=51238:=rfl;omega⟩ else 0
 
 private theorem packedLookup {m : Nat} (a : ArtifactEncoding.Packed m) (n : Nat) (h : n<m) :
     (ArtifactEncoding.decode 32 a)[n]?=some (a.get 32 ⟨n,h⟩) := by
@@ -28,8 +28,8 @@ theorem fetched (c : Code) (n : Nat) (hi : n<c.count) (s : MachineState) (pc : s
   have atWord : c.image.code[18189+n]?=some (c.word n) := by
     rw [Code.word,dif_pos hi]
     cases c with
-    | opening=>exact packedLookup Artifact.openingCode (18189+n) (by change n<19161 at hi;omega)
-  have small : c.count<30000:=by cases c <;> decide
+    | opening=>exact packedLookup Artifact.openingCode (18189+n) (by change n<51238 at hi;omega)
+  have small : c.count<60000:=by cases c <;> decide
   simp only [fetch,pc,pcAt,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (show 76852+4*n<2^64 by omega)]
   rw [if_pos (by constructor <;> omega)]
   rw [show (76852+4*n-4096)/4=18189+n by omega,atWord]

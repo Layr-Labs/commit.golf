@@ -44,7 +44,7 @@ theorem layers_width (t i) (ls : List Nat) : widths (ls.flatMap (stageFields t i
   | cons x ls ih=>rw [List.flatMap_cons,widths_append,stage_width,ih];rfl
 
 theorem record_located (tree : Levels) (salt : SaltTape) (xs : List Index) (r : Nat) (hr : r<xs.length) :
-    Located (batchFields tree salt xs) (4030*r) (record tree salt xs[r] true) := by
+    Located (batchFields tree salt xs) (4029*r) (record tree salt xs[r] true) := by
   have f:=(flat_at xs (fun i=>record tree salt i true) r hr).append ((List.range 171).map (slot tree xs))
   have len:=S5Machine.Open.record_width_sum tree salt (xs.take r)
   rw [List.length_take,Nat.min_eq_left hr.le] at len
@@ -65,7 +65,7 @@ theorem peer_located (t s i) (h k : Nat) (bh : h<15) (bk : k<S4.radix h-1) :
   exact h1.nested h2
 
 theorem slot_located (tree : Levels) (salt : SaltTape) (xs : List Index) (len : xs.length=128) (j : Nat) (hj : j<171) :
-    Located (batchFields tree salt xs) (515840+230*j) [slot tree xs j] := by
+    Located (batchFields tree salt xs) (515712+230*j) [slot tree xs j] := by
   have f:=(map_at (List.range 171) (slot tree xs) j (by simpa only [List.length_range] using hj)).prepend
     (S5Machine.Open.recordFields tree salt xs)
   rw [S5Machine.Open.record_width_sum,len,List.take_range,Nat.min_eq_left hj.le,List.getElem_range] at f

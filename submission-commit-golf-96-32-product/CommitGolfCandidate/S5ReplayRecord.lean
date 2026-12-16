@@ -58,5 +58,5 @@ theorem records_path (H : Compression) (x : CheckInput) (v : Auth.View) (r : Nat
   · rw [←entry];exact rest
   · rw [←entry];exact out
 
-theorem proof_queries : recordCost 23=100 ∧ recordCost 14=76:=by decide +kernel
+theorem proof_queries : recordCost 23=100 ∧ recordCost 14=77:=by decide +kernel
 end CommitGolfCandidate.S5.Replay

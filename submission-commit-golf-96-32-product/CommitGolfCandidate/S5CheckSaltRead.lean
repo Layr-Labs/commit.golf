@@ -7,7 +7,7 @@ open Open (W Outside)
 attribute [local irreducible] S5.packedInput S5.atProof S5.complete Reader.window readBuffer
 theorem load_salt (o : Oracle) (x : CheckInput) (s : MachineState) (r : Nat) (b : Bool) (hr : r<x.positions.card)
     (mode : b=decide (x.positions.card=BATCH)) (pc : s.pc=pcAt (recordBegin b+3)) (ptr : s.getReg (peerTarget b)=W saltBuf)
-    (c : WireCursor b x s (4030*r) (824*r)) (high : HighInput x s) : ∃ t steps,steps≤saltCost b ∧ SaltGot o x s t b r steps := by
+    (c : WireCursor b x s (4029*r) (824*r)) (high : HighInput x s) : ∃ t steps,steps≤saltCost b ∧ SaltGot o x s t b r steps := by
   cases b
   · let a:=proofBase+824*r
     have cap : x.positions.card≤LENGTH:=by simpa using Finset.card_le_univ x.positions
@@ -30,7 +30,7 @@ theorem load_salt (o : Oracle) (x : CheckInput) (s : MachineState) (r : Nat) (b 
       apply MachineState.getReg_setPC.trans;apply Eq.trans (MachineState.getReg_setReg_ne _ _ _ _ ?_) (copy.keep q ?_)
       all_goals cases q <;> simp_all [peerKeep,rowRegs,normalCopy]
   · have size : x.positions.card=128:=of_decide_eq_true mode.symm
-    obtain ⟨u,a,lim,get⟩:=peer_packed o x s 236 saltBuf (4030*r) (824*r) 192 pc ptr c (by decide) (by omega) (by decide) (by decide) (by decide) rfl
+    obtain ⟨u,a,lim,get⟩:=peer_packed o x s 236 saltBuf (4029*r) (824*r) 192 pc ptr c (by decide) (by omega) (by decide) (by decide) (by decide) rfl
       (by decide +kernel) (by decide +kernel)
     have raw:=read_buffer_slice u saltBuf 32 0 24 (by decide)
     rw [get.data] at raw

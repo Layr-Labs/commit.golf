@@ -43,8 +43,8 @@ theorem targetBounds (i : Index) (q : Nat) (bq : q<17) :
     unfold rowAddress tdBase indexBase;omega
 
 theorem fieldWidthFacts (q : Nat) (h : q<17) : 0<widthAt q ∧ widthAt q≤256 ∧
-    offsetAt q+widthAt q≤4030 ∧ (q=0 → widthAt q=192) :=
-  (show ∀ k : Fin 17,0<widthAt k ∧ widthAt k≤256 ∧ offsetAt k+widthAt k≤4030 ∧ (k.val=0 → widthAt k=192) by decide) ⟨q,h⟩
+    offsetAt q+widthAt q≤4029 ∧ (q=0 → widthAt q=192) :=
+  (show ∀ k : Fin 17,0<widthAt k ∧ widthAt k≤256 ∧ offsetAt k+widthAt k≤4029 ∧ (k.val=0 → widthAt k=192) by decide) ⟨q,h⟩
 
 private theorem equality (v : Word) {s : MachineState} (a len j b : Nat) (al : a%8=0)
     (word : s.getMem (W (a+8*j))=v) (bound : 8*j+8≤len) (bb : b<64) :

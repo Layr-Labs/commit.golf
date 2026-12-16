@@ -50,7 +50,7 @@ theorem pair_hash (o : Oracle) (s : MachineState) (tail : Bool) (dst : Nat) (a b
     (ip : s.pc=pcAt (if tail then 1191 else 901)) (rp : s.getReg .x25=W rowBuf) (dp : s.getReg .x4=W dst)
     (scratch : s.getReg .x26=W chainBuf) (da : dst%8=0) (space : dst+32≤MEMORY_BYTES)
     (row : readBuffer s rowBuf 96=Late.parentBlock a b) :
-    ∃ t n,n≤180 ∧ Flow o s t n 16 ∧ t.pc=pcAt (if tail then 1197 else 907) ∧
+    ∃ t n,n≤180 ∧ Flow o s t n 15 ∧ t.pc=pcAt (if tail then 1197 else 907) ∧
       readBuffer t dst 32=Chained.parentDigest o.compression (S5.height 15) a b ∧ CapKeeps s t ∧ ChainOutside s t dst := by
   let pc:=if tail then 1191 else 901
   have code : ∀ t : Bool,let p : Nat:=if t then 1191 else 901; matchesWord .check (p,.ADDI .x10 .x25 0) ∧ matchesWord .check (p+1,.ADDI .x12 .x4 0) ∧ parentSites (p+2) 15 := by decide +kernel
@@ -60,7 +60,7 @@ theorem pair_hash (o : Oracle) (s : MachineState) (tail : Bool) (dst : Nat) (a b
   have b₀:=imm_step o u (pc+1) .x12 .x4 0 _ rfl (known (code tail).2.1) ((BitVec.add_zero _).trans dp)
   obtain ⟨t,n,bound,h⟩:=cap_hash o z (pc+2) 15 rowBuf dst a b 0 (by decide) (by cases tail <;> decide) (code tail).2.2
     rfl rfl rfl scratch (by decide) (by decide) space da ((read_buffer_memory_congr z s rfl _ _).trans row) (fun _=>rfl)
-  refine ⟨t,2+n,by change n≤178 at bound;omega,(a₀.trans b₀).trans h.run,h.pc.trans (congrArg pcAt (by cases tail <;> rfl)),
+  refine ⟨t,2+n,by change n≤169 at bound;omega,(a₀.trans b₀).trans h.run,h.pc.trans (congrArg pcAt (by cases tail <;> rfl)),
     h.value.trans (S5.Auth.row_parent o.compression 15 a b 0),?_,h.frame⟩
   intro q hq;apply (h.keep q hq).trans
   have neq : q≠.x12 ∧ q≠.x10:=by cases q <;> simp_all [capRegs]

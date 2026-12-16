@@ -21,7 +21,7 @@ structure RecordRegs (b : Bool) (x : CheckInput) (r : Nat) (s : MachineState) : 
   count : s.getReg .x23=W (x.positions.card-r)
   leaf : s.getReg .x24=W leafBuf
   fixed : PathRegs s
-  stream : WireCursor b x s (4030*r) (824*r)
+  stream : WireCursor b x s (4029*r) (824*r)
   high : HighInput x s
 
 def recordHead (b : Bool) : List Sym.Calc:=[.ld .x14 .x9 0,.addi .x9 .x9 8,.lui (if b then .x10 else .x6) 32]

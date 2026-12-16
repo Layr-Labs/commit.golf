@@ -41,10 +41,10 @@ theorem valid_run {limit : Nat} {enc : Encoding} (p : Perm)
       simpa only [same] using terminal
 
 
-theorem terminal_bound {l : Nat} (enc : Encoding) (p : Perm) (small : 2*l<2^256) (finite : 16*(l+1)<2^238)
+theorem terminal_bound {l : Nat} (enc : Encoding) (p : Perm) (small : 2*l<2^256) (finite : 16*(l+1)<225*2^230)
     {α : Type} (prog : OracleComp World α) (bound : PublicQueryBound prog l) :
     Pr{let r←(graphModel enc p).run prog emptyTrace}[FinalCollision enc calls width r.2 ∨ ¬Good enc r.2] ≤
-      (1-ENNReal.ofReal (Real.exp (-((l+1:Nat):ℝ)^2/(2*(2^238-16*((l+1:Nat):ℝ))))))+
+      (1-ENNReal.ofReal (Real.exp (-((l+1:Nat):ℝ)^2/(2*(225*(2:ℝ)^230-16*((l+1:Nat):ℝ))))))+
         ((l*(l-1):Nat):ENNReal)/2^256 := by
   let m:=model l enc p small
   have eqn (ev : Trace→Prop) :
@@ -64,17 +64,17 @@ theorem terminal_bound {l : Nat} (enc : Encoding) (p : Perm) (small : 2*l<2^256)
       ((eqn (fun t=>¬Good enc t)).le.trans (adaptive_graph_bound enc p prog l bound)))
 
 theorem replay_limits (q : Nat) (bounded : q ≤ 2^121) :
-    2*(q+2^32) < 2^256 ∧ 16*(q+2^32+1) < 2^238 := by
+    2*(q+2^32) < 2^256 ∧ 16*(q+2^32+1) < 225*2^230 := by
   constructor <;> omega
 
-theorem finite_target (q : Nat) (positive : 1 ≤ q) (small : (q:ℝ) ≤ (11/10)*2^120) :
+theorem finite_target (q : Nat) (positive : 1 ≤ q) (small : (q:ℝ) ≤ (33/32)*2^120) :
     (1-ENNReal.ofReal (Real.exp (-Reserve.exponent ((q+2^32+1 : Nat) : ℝ))))+
-      (((q+2^32 : Nat)*(q+2^32) : Nat) : ENNReal)/2^256 ≤ 15*(q:ENNReal)/2^124 := by
+      (((q+2^32 : Nat)*(q+2^32) : Nat) : ENNReal)/2^256 ≤ 63*(q:ENNReal)/2^126 := by
   have qBoundR : (q:ℝ) ≤ 2^121 := by linarith
   have qBound : q ≤ 2^121 := by exact_mod_cast qBoundR
-  have finite : 16*(q+2^32+1) < 2^238 := by omega
-  have finiteR : (16:ℝ)*((q+2^32+1 : Nat):ℝ) < 2^238 := by exact_mod_cast finite
-  have gap : (0:ℝ) < 2^238-16*((q+2^32+1 : Nat):ℝ) := by linarith
+  have finite : 16*(q+2^32+1) < 225*2^230 := by omega
+  have finiteR : (16:ℝ)*((q+2^32+1 : Nat):ℝ) < 225*(2:ℝ)^230 := by exact_mod_cast finite
+  have gap : (0:ℝ) < 225*(2:ℝ)^230-16*((q+2^32+1 : Nat):ℝ) := by linarith
   have nonnegative : 0 ≤ 1-Real.exp (-Reserve.exponent ((q+2^32+1 : Nat):ℝ)) := by
     apply sub_nonneg.mpr
     apply Real.exp_le_one_iff.mpr
@@ -90,25 +90,25 @@ theorem finite_target (q : Nat) (positive : 1 ≤ q) (small : (q:ℝ) ≤ (11/10
         ENNReal.ofReal_div_of_pos (by positivity),ENNReal.ofReal_mul (by positivity)]
       simp only [ENNReal.ofReal_natCast,Nat.cast_mul]
       norm_num
-    _ ≤ ENNReal.ofReal ((15/16)*((q:ℝ)/2^120)) :=
+    _ ≤ ENNReal.ofReal ((63/64)*((q:ℝ)/2^120)) :=
       ENNReal.ofReal_le_ofReal (Reserve.joint_margin q positive small)
     _ = _ := by
-      rw [show (15/16)*((q:ℝ)/2^120) = 15*(q:ℝ)/2^124 by ring,
+      rw [show (63/64)*((q:ℝ)/2^120) = 63*(q:ℝ)/2^126 by ring,
         ENNReal.ofReal_div_of_pos (by positivity),ENNReal.ofReal_mul (by norm_num),
         ENNReal.ofReal_natCast,ENNReal.ofReal_pow (by norm_num),ENNReal.ofReal_ofNat,ENNReal.ofReal_ofNat]
 
 theorem all_q_reserve {α : Type} (p : Perm) (enc : Encoding) (program : OracleComp World α)
     (q : Nat) (positive : 1 ≤ q) (bounded : PublicQueryBound program (q+2^32)) :
     Pr{let result ← (graphModel enc p).run program emptyTrace}[FinalCollision enc calls width result.2 ∨ ¬Good enc result.2] ≤
-      15*(q:ENNReal)/2^124 := by
-  by_cases small : (q:ℝ) ≤ (11/10)*2^120
+      63*(q:ENNReal)/2^126 := by
+  by_cases small : (q:ℝ) ≤ (33/32)*2^120
   · have qBoundR : (q:ℝ) ≤ 2^121 := by linarith
     have qBound : q ≤ 2^121 := by exact_mod_cast qBoundR
     have limits := replay_limits q qBound
     have bound := terminal_bound enc p limits.1 limits.2 program bounded
     have numeric : (1-ENNReal.ofReal (Real.exp (-((q+2^32+1 : Nat):ℝ)^2/
-        (2*(2^238-16*((q+2^32+1 : Nat):ℝ))))))+
-        (((q+2^32 : Nat)*(q+2^32) : Nat):ENNReal)/2^256 ≤ 15*(q:ENNReal)/2^124 := by
+        (2*(225*(2:ℝ)^230-16*((q+2^32+1 : Nat):ℝ))))))+
+        (((q+2^32 : Nat)*(q+2^32) : Nat):ENNReal)/2^256 ≤ 63*(q:ENNReal)/2^126 := by
       simpa only [Reserve.exponent,neg_div] using finite_target q positive small
     have error : (((q+2^32 : Nat)*(q+2^32-1) : Nat):ENNReal)/2^256 ≤
         (((q+2^32 : Nat)*(q+2^32) : Nat):ENNReal)/2^256 :=
@@ -116,13 +116,13 @@ theorem all_q_reserve {α : Type} (p : Perm) (enc : Encoding) (program : OracleC
         (Nat.mul_le_mul_left (q+2^32) (Nat.sub_le (q+2^32) 1))) _
     exact bound.trans ((add_le_add (le_refl _) error).trans numeric)
   · refine (prEvent_le_one _).trans ?_
-    have real : (1:ℝ) ≤ 15*(q:ℝ)/2^124 := by
+    have real : (1:ℝ) ≤ 63*(q:ℝ)/2^126 := by
       rw [le_div_iff₀ (by positivity)]
       linarith
     have bound := ENNReal.ofReal_le_ofReal real
-    simpa only [ENNReal.ofReal_one,ENNReal.ofReal_div_of_pos (by positivity : (0:ℝ) < 2^124),
-      ENNReal.ofReal_mul (by norm_num : (0:ℝ) ≤ 15),ENNReal.ofReal_natCast,
-      show ENNReal.ofReal (15:ℝ) = 15 from by norm_num,
-      show ENNReal.ofReal ((2:ℝ)^124) = (2:ENNReal)^124 from by norm_num] using bound
+    simpa only [ENNReal.ofReal_one,ENNReal.ofReal_div_of_pos (by positivity : (0:ℝ) < 2^126),
+      ENNReal.ofReal_mul (by norm_num : (0:ℝ) ≤ 63),ENNReal.ofReal_natCast,
+      show ENNReal.ofReal (63:ℝ) = 63 from by norm_num,
+      show ENNReal.ofReal ((2:ℝ)^126) = (2:ENNReal)^126 from by norm_num] using bound
 
 end CommitGolfCandidate.Chained.Fixed

@@ -25,7 +25,7 @@ theorem enter (o : Oracle) (l : Layer) (s : MachineState) (ip:s.pc=pcAt (entry l
   have initial:S5Machine.Agrees inputRegs s:=by intro q x e;cases q <;> simp only [inputRegs,Option.some.injEq,reduceCtorEq] at e <;> subst x <;> first | rfl | exact mode.compress | exact mode.length | exact mode.kind
   have reg:=S5Machine.known_header (header l) inputRegs s (List.all_eq_true.mp legal) initial
   exact ⟨_,go,ip'.trans (congrArg pcAt pc),mem,⟨⟨reg _ _ mode',reg _ _ len,reg _ _ kind⟩,reg _ _ src,reg _ _ dst,
-    reg _ _ mask,fun j c=>reg _ _ (tags j c),reg _ _ lim,fun h=>reg _ _ (str h)⟩⟩
+    reg _ _ mask,fun j c=>reg _ _ (tags j c),reg _ _ lim,reg _ _ str⟩⟩
 theorem State.same {o base salt d p s t} (z:State o base salt d p s) (eqm:t.mem=s.mem) : State o base salt d p t := by
   obtain ⟨g,tag,v,done_,fresh,f⟩:=z.witness;exact ⟨⟨g,tag,v,done_,fresh,f.mem eqm⟩⟩
 private theorem tagDifferent : ∀ j:Fin 16,tagReg j≠.x20 ∧ tagReg j≠.x21 ∧ tagReg j≠.x22 := by decide
@@ -33,43 +33,25 @@ theorem bump (o : Oracle) (l : Layer) (b : Nat) (s : MachineState) (more:b<count
     (pc:s.pc=pcAt (latch l-(closeOps l).length)) (z:LaneRegs (height l) b s) :
     ∃ u,Run o s u (closeOps l).length (closeOps l).length 0 ∧ u.pc=pcAt (latch l) ∧ u.mem=s.mem ∧ LaneRegs (height l) (b+1) u := by
   let d:=height l
-  obtain ⟨go,atEnd,mem⟩:=linear o s _ (closeOps l) pc (by cases l;rename_i v _;by_cases h:v<5 <;> simp [closeOps,h] <;> decide) (allSites l).1
+  obtain ⟨go,atEnd,mem⟩:=linear o s _ (closeOps l) pc (by unfold closeOps; decide) (allSites l).1
   let t:=(closeOps l).foldl execInstrBr s
   have bnd:(closeOps l).length≤latch l:=(show ∀ k:Layer,(closeOps k).length≤latch k by decide) l
-  by_cases fast:l.val<5
-  · have hd:d.val<13:=by dsimp [d,height];omega
-    have keep (q : Reg) (j:q≠.x21) (k:q≠.x22) : t.getReg q=s.getReg q:=by
-      simp only [t,closeOps,if_pos fast,List.foldl_cons,List.foldl_nil,execInstrBr,MachineState.getReg_setPC,
-        MachineState.getReg_setReg_ne _ _ _ _ j.symm,MachineState.getReg_setReg_ne _ _ _ _ k.symm]
-    refine ⟨t,go,atEnd.trans (congrArg pcAt (by omega)),mem,
-      ⟨⟨(keep _ (by decide) (by decide)).trans z.compress,(keep _ (by decide) (by decide)).trans z.length,
-        (keep _ (by decide) (by decide)).trans z.kind⟩,?_,?_,(keep _ (by decide) (by decide)).trans z.mask,?_,
-        (keep _ (by decide) (by decide)).trans z.limit,fun h=>(keep _ (by decide) (by decide)).trans (z.stride h)⟩⟩
-    · simp only [t,closeOps,if_pos fast,List.foldl_cons,List.foldl_nil,execInstrBr,MachineState.getReg_setPC,
-        MachineState.getReg_setReg_ne _ _ _ _ (by decide : Reg.x22≠.x21),MachineState.getReg_setReg_eq (by decide : Reg.x21≠.x0)]
-      rw [z.src,z.stride hd,show (4032:Word)=W 4032 from rfl,←BitVec.ofNat_add]
-      apply congrArg W;unfold srcAddr S5Machine.rowAddress;omega
-    · simp only [t,closeOps,if_pos fast,List.foldl_cons,List.foldl_nil,execInstrBr,MachineState.getReg_setPC,
-        MachineState.getReg_setReg_eq (by decide : Reg.x22≠.x0),MachineState.getReg_setReg_ne _ _ _ _ (by decide : Reg.x21≠.x22)]
-      rw [z.dst,show signExtend12 2016=W 2016 by decide,←BitVec.ofNat_add]
-      apply congrArg W;rw [dst_floor,dst_floor];unfold floorAt;omega
-    · intro j bj;obtain ⟨_,c,e⟩:=tagDifferent j;exact (keep _ c e).trans (z.tag j bj)
-  · have keep (q : Reg) (j:q≠.x21) (k:q≠.x22) : t.getReg q=s.getReg q:=by
-      simp only [t,closeOps,if_neg fast,List.foldl_cons,List.foldl_nil,execInstrBr,MachineState.getReg_setPC,
-        MachineState.getReg_setReg_ne _ _ _ _ j.symm,MachineState.getReg_setReg_ne _ _ _ _ k.symm]
-    refine ⟨t,go,atEnd.trans (congrArg pcAt (by omega)),mem,
-      ⟨⟨(keep _ (by decide) (by decide)).trans z.compress,(keep _ (by decide) (by decide)).trans z.length,
-        (keep _ (by decide) (by decide)).trans z.kind⟩,?_,?_,(keep _ (by decide) (by decide)).trans z.mask,?_,
-        (keep _ (by decide) (by decide)).trans z.limit,fun h=>False.elim (by dsimp [d,height] at h;omega)⟩⟩
-    · simp only [t,closeOps,if_neg fast,List.foldl_cons,List.foldl_nil,execInstrBr,MachineState.getReg_setPC,
-        MachineState.getReg_setReg_ne _ _ _ _ (by decide : Reg.x22≠.x21),MachineState.getReg_setReg_eq (by decide : Reg.x21≠.x0)]
-      rw [z.src,show signExtend12 2016=W 2016 by decide,BitVec.add_assoc,←BitVec.ofNat_add,←BitVec.ofNat_add]
-      apply congrArg W;unfold srcAddr S5Machine.rowAddress;omega
-    · simp only [t,closeOps,if_neg fast,List.foldl_cons,List.foldl_nil,execInstrBr,MachineState.getReg_setPC,
-        MachineState.getReg_setReg_eq (by decide : Reg.x22≠.x0),MachineState.getReg_setReg_ne _ _ _ _ (by decide : Reg.x21≠.x22)]
-      rw [z.dst,show signExtend12 2016=W 2016 by decide,←BitVec.ofNat_add]
-      apply congrArg W;rw [dst_floor,dst_floor];unfold floorAt;omega
-    · intro j bj;obtain ⟨_,c,e⟩:=tagDifferent j;exact (keep _ c e).trans (z.tag j bj)
+  have keep (q : Reg) (j:q≠.x21) (k:q≠.x22) : t.getReg q=s.getReg q:=by
+    simp only [t,closeOps,List.foldl_cons,List.foldl_nil,execInstrBr,MachineState.getReg_setPC,
+      MachineState.getReg_setReg_ne _ _ _ _ j.symm,MachineState.getReg_setReg_ne _ _ _ _ k.symm]
+  refine ⟨t,go,atEnd.trans (congrArg pcAt (by omega)),mem,
+    ⟨⟨(keep _ (by decide) (by decide)).trans z.compress,(keep _ (by decide) (by decide)).trans z.length,
+      (keep _ (by decide) (by decide)).trans z.kind⟩,?_,?_,(keep _ (by decide) (by decide)).trans z.mask,?_,
+      (keep _ (by decide) (by decide)).trans z.limit,(keep _ (by decide) (by decide)).trans z.stride⟩⟩
+  · simp only [t,closeOps,List.foldl_cons,List.foldl_nil,execInstrBr,MachineState.getReg_setPC,
+      MachineState.getReg_setReg_ne _ _ _ _ (by decide : Reg.x22≠.x21),MachineState.getReg_setReg_eq (by decide : Reg.x21≠.x0)]
+    rw [z.src,z.stride,show (4032:Word)=W 4032 from rfl,←BitVec.ofNat_add]
+    apply congrArg W;unfold srcAddr S5Machine.rowAddress;omega
+  · simp only [t,closeOps,List.foldl_cons,List.foldl_nil,execInstrBr,MachineState.getReg_setPC,
+      MachineState.getReg_setReg_eq (by decide : Reg.x22≠.x0),MachineState.getReg_setReg_ne _ _ _ _ (by decide : Reg.x21≠.x22)]
+    rw [z.dst,show signExtend12 2016=W 2016 by decide,←BitVec.ofNat_add]
+    apply congrArg W;rw [dst_floor,dst_floor];unfold floorAt;omega
+  · intro j bj;obtain ⟨_,c,e⟩:=tagDifferent j;exact (keep _ c e).trans (z.tag j bj)
 
 theorem branch (o : Oracle) (l : Layer) (b : Nat) (s : MachineState) (limit:b≤count (height l)/42)
     (pc:s.pc=pcAt (latch l)) (z:LaneRegs (height l) b s) :
@@ -114,7 +96,7 @@ theorem branch (o : Oracle) (l : Layer) (b : Nat) (s : MachineState) (limit:b≤
       simp only [more,e,decide_false,k,if_pos sh,Bool.false_eq_true,ite_false,origin,gateWidth]
       exact ⟨_,S5Machine.runs_step found step,rfl,rfl,z.stable (fun _ _ _ _=>rfl)⟩
   · rw [if_neg sh] at pg;obtain ⟨small,beq,jal,back⟩:=pg
-    have found:=S5Machine.decoded_site (by omega : latch l<183171) beq s pc
+    have found:=S5Machine.decoded_site (by omega : latch l<183266) beq s pc
     by_cases e:b<count (height l)/42
     · have ne:s.getReg .x21≠s.getReg .x20:=ptrNe e
       have beqF:(s.getReg .x21==s.getReg .x20)=false:=beq_eq_false_iff_ne.mpr ne

@@ -62,5 +62,5 @@ def replay_of_wire (sound : ∀ (o : Oracle) (x : CheckInput),
     rw [(replay x).correct o,support_pure,Set.mem_singleton_iff] at reach
     subst result;exact replay_valid o x (sound o x ok) i present
 
-theorem replay_size : 4*trialBudget=188608 := by decide +kernel
+theorem replay_size : 4*trialBudget=189120 := by decide +kernel
 end CommitGolfCandidate.S5.Replay

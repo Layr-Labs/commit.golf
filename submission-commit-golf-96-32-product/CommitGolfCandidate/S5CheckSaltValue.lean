@@ -18,7 +18,7 @@ private theorem low_salt (n : Nat) : (BitVec.ofNat 256 n).extractLsb' 0 192=BitV
   exact Nat.mod_mod_of_dvd n (pow_dvd_pow 2 (by decide : 192≤256))
 attribute [local irreducible] S5.packedInput S5.atProof S5.complete Reader.window readBuffer
 theorem salt_window (x : CheckInput) (r : Nat) :
-    (wireValue true x (4030*r) (824*r) 192).extractLsb' 0 192=(view true x).salt r := by
+    (wireValue true x (4029*r) (824*r) 192).extractLsb' 0 192=(view true x).salt r := by
   simp only [wireValue,view,S5.batchView,Reader.decoded,ite_true,↓reduceIte]
   rw [show (0 : Fin 4).val=0 from rfl,packed_zero]
   exact low_salt _

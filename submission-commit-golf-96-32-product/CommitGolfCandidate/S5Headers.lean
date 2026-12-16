@@ -19,7 +19,7 @@ def asmHeaders : List (List Instr) := [
 [.ADDI .x29 .x0 1,.SLLI .x29 .x29 63,.LUI .x6 1,.ADDI .x6 .x6 2560,.OR .x29 .x29 .x6,.ADDI .x30 .x0 1023,.LUI .x6 261632,.ADDI .x6 .x6 448,.ADD .x21 .x18 .x6,.LUI .x6 261888,.ADDI .x6 .x6 480,.ADD .x22 .x18 .x6,.LUI .x20 1,.ADDI .x20 .x20 1365],
 [.ADDI .x29 .x0 1,.SLLI .x29 .x29 63,.LUI .x6 1,.ADDI .x6 .x6 2816,.OR .x29 .x29 .x6,.ADDI .x30 .x0 511,.LUI .x6 261888,.ADDI .x6 .x6 480,.ADD .x21 .x18 .x6,.LUI .x6 262016,.ADDI .x6 .x6 544,.ADD .x22 .x18 .x6,.LUI .x20 1,.ADDI .x20 .x20 2731],
 [.ADDI .x29 .x0 1,.SLLI .x29 .x29 63,.LUI .x6 1,.ADDI .x6 .x6 3072,.OR .x29 .x29 .x6,.ADDI .x30 .x0 255,.LUI .x6 262016,.ADDI .x6 .x6 544,.ADD .x21 .x18 .x6,.LUI .x6 262080,.ADDI .x6 .x6 576,.ADD .x22 .x18 .x6,.ADDI .x20 .x0 1365],
-[.ADDI .x29 .x0 1,.SLLI .x29 .x29 63,.LUI .x6 1,.ADDI .x6 .x6 3328,.OR .x29 .x29 .x6,.ADDI .x30 .x0 127,.LUI .x6 262080,.ADDI .x6 .x6 576,.ADD .x21 .x18 .x6,.LUI .x6 262112,.ADDI .x6 .x6 640,.ADD .x22 .x18 .x6,.ADDI .x20 .x0 683],
+[.ADDI .x29 .x0 1,.SLLI .x29 .x29 63,.LUI .x6 1,.ADDI .x6 .x6 3328,.OR .x29 .x29 .x6,.ADDI .x30 .x0 63,.LUI .x6 262080,.ADDI .x6 .x6 576,.ADD .x21 .x18 .x6,.LUI .x6 262112,.ADDI .x6 .x6 640,.ADD .x22 .x18 .x6,.ADDI .x20 .x0 683],
 [.ADDI .x29 .x0 1,.SLLI .x29 .x29 63,.LUI .x6 1,.ADDI .x6 .x6 3584,.OR .x29 .x29 .x6,.ADDI .x30 .x0 63,.LUI .x6 262112,.ADDI .x6 .x6 640,.ADD .x21 .x18 .x6,.LUI .x6 262128,.ADDI .x6 .x6 672,.ADD .x22 .x18 .x6,.ADDI .x20 .x0 341],
 [.ADDI .x29 .x0 1,.SLLI .x29 .x29 63,.LUI .x6 1,.ADDI .x6 .x6 3840,.OR .x29 .x29 .x6,.ADDI .x30 .x0 63,.LUI .x6 262128,.ADDI .x6 .x6 672,.ADD .x21 .x18 .x6,.LUI .x6 262136,.ADDI .x6 .x6 736,.ADD .x22 .x18 .x6,.ADDI .x20 .x0 171],
 [.ADDI .x29 .x0 1,.SLLI .x29 .x29 63,.LUI .x6 1,.OR .x29 .x29 .x6,.ADDI .x30 .x0 63,.LUI .x6 262136,.ADDI .x6 .x6 736,.ADD .x21 .x18 .x6,.LUI .x6 262140,.ADDI .x6 .x6 768,.ADD .x22 .x18 .x6,.ADDI .x20 .x0 85],
@@ -49,9 +49,9 @@ theorem header_facts : ∀ d : Height,
       completeHeader d .x30=some (BitVec.ofNat 64 (2^(wireWidth d-224)-1))) ∧
     (tileSize d=0 → d.val<23 → completeHeader d .x7=some 0) := by decide +kernel
 
-private theorem bound_header : ∀ d : Height,(headerOps d).length≤32 ∧ pureEntry d+(headerOps d).length<183171 := by decide +kernel
+private theorem bound_header : ∀ d : Height,(headerOps d).length≤32 ∧ pureEntry d+(headerOps d).length<183266 := by decide +kernel
 private theorem header_table : ∀ d : Height, 16 ≤ d.val → ∀ j : Fin (headerOps d).length,
-    decodeInstruction (atWord .commit ⟨pureEntry d+j.val,by change pureEntry d+j.val<183171;have h:=(bound_header d).2;have :=j.isLt;omega⟩)=
+    decodeInstruction (atWord .commit ⟨pureEntry d+j.val,by change pureEntry d+j.val<183266;have h:=(bound_header d).2;have :=j.isLt;omega⟩)=
       some (.base ((headerOps d)[j.val]?.getD .EBREAK)) := by decide +kernel
 
 def entered (s : MachineState) (d : Height) := (headerOps d).foldl execInstrBr s
@@ -62,7 +62,7 @@ theorem header_run (d : Height) (ge : 16 ≤ d.val) (s : MachineState) (pc : s.p
   · intro op mem;exact header_straight op (List.all_eq_true.mp (header_facts d).1 op mem)
   · intro j inside
     have h:=bound_header d;let ix : Fin (headerOps d).length:=⟨j,inside⟩
-    apply site (p:=.commit) (by change pureEntry d+j<183171;omega)
+    apply site (p:=.commit) (by change pureEntry d+j<183266;omega)
     have f:=header_table d ge ix
     simpa only [ix,List.getElem?_eq_getElem inside,Option.getD_some] using f
 end CommitGolfCandidate.S5Machine

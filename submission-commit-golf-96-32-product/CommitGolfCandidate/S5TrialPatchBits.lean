@@ -13,6 +13,6 @@ private theorem low_bound (v n w : Nat) : window v n w<2^w:=by
 theorem last_slot_patch_word (x : CheckInput) (new : Fin 4) :
     (slotValue x 0 170).extractLsb' 192 64 ||| (W new.val <<< 36) =
       (slotValue x new 170).extractLsb' 192 64 := by
-  exact join_tail_word (window (S5.packedInput x) 555132 36) new _ _
+  exact join_tail_word (window (S5.packedInput x) 555004 36) new _ _
     (low_bound _ _ _) (last_slot_split x 0) (last_slot_split x new)
 end CommitGolfCandidate.S5Machine.Check

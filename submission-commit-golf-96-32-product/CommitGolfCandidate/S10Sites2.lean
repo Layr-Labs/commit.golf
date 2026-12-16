@@ -1,4 +1,4 @@
-import CommitGolfCandidate.S10Sites1
+import CommitGolfCandidate.S10ROM
 set_option Elab.async false
 namespace CommitGolfCandidate.S10
 set_option maxRecDepth 12000

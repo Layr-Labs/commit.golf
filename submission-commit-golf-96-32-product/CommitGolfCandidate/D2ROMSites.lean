@@ -52,7 +52,7 @@ private def chunks (j : Fin 42) := ([[3, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,
 [3, 56, 8, 56, 8, 56, 8, 56, 8, 56, 8, 56, 8, 56, 8, 56, 8, 56, 8, 56, 8, 56, 8, 56, 8, 56, 8, 56, 8, 56, 8, 39],
 [3, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 39],
 [3, 8, 56, 8, 56, 8, 56, 8, 56, 8, 56, 8, 56, 8, 56, 8, 56, 8, 56, 8, 56, 8, 56, 8, 56, 8, 56, 8, 56, 8, 56, 8, 31]] : List (List Nat))[j.val]?.getD []
-private theorem chunkSites : ∀ j:Fin 42,compareChunks (refPC j) 81981 (chunks j)=true ∧ (chunks j).sum=1002 ∧ refPC j+1002≤183171 := by decide +kernel
+private theorem chunkSites : ∀ j:Fin 42,compareChunks (refPC j) 81981 (chunks j)=true ∧ (chunks j).sum=1002 ∧ refPC j+1002≤183266 := by decide +kernel
 theorem bulkListed (j : Fin 42) : listed (refPC j) (instructions fullCore) := by
   obtain ⟨copied,len,fit⟩:=chunkSites j
   apply List.all_eq_true.mpr

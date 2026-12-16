@@ -13,12 +13,12 @@ open S5Machine.Reader (window)
 contains the only two bits determined by the checker's four trials. -/
 def batchFields (t s) (xs : List Index) :=
   xs.flatMap (fun i=>record t s i true)++(List.range 171).map (slot t xs)
-def wireBits := 8*69396
+def wireBits := 8*69380
 
-theorem field_width (t s i) : widths (record t s i true)=4030 := by
+theorem field_width (t s i) : widths (record t s i true)=4029 := by
   unfold widths;rw [record_widths];decide +kernel
 private theorem records_width (t s) (xs : List Index) :
-    widths (xs.flatMap (fun i=>record t s i true))=4030*xs.length := by
+    widths (xs.flatMap (fun i=>record t s i true))=4029*xs.length := by
   induction xs with
   | nil=>rfl
   | cons i xs ih=>

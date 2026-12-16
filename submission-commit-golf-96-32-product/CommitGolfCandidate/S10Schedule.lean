@@ -32,7 +32,7 @@ theorem memoryReads {s : MachineState} {td : Trapdoor} {ps : Positions} (r : Nat
 def fixed (tile : Nat) : NRegs
   | .x1=>some tableBase | .x2=>some (tableBase+8192)
   | .x3=>some (rowBase+72) | .x4=>some tdBase | .x5=>some 184
-  | .x10=>some 96 | .x11=>some 6144 | .x13=>some (indexBase+256*tile)
+  | .x10=>some 96 | .x11=>some 6144 | .x13=>some (indexBase+512*tile)
   | .x16=>some (tableBase+16384) | .x27=>some 3 | _=>none
 def high (i h : Nat) := (blockIndex i (group h)/128)*6144/2^(part h)
 def pointer (i h : Nat) := tableBase+8192*group h+64*(blockIndex i (group h)%128)
@@ -65,7 +65,7 @@ def logicalSource (i q : Nat) :=
   else slotWord (virtualSlot i q)+high i (q-3)
 
 def fieldFacts (tile l i q : Nat) : Prop :=
-  let x:=reads (32*tile+l) i
+  let x:=reads (64*tile+l) i
   let pre:=env tile i q
   let ops:=addressOps l q
   let out:=finalRegs x pre ops
@@ -84,10 +84,10 @@ def chunkCount (q : Nat) := (widthAt q+63)/64
 def emitChunk (bits pos j : Nat) := let k:=pos+64*j
   chunkOps (k%64) (min 64 (bits-64*j)) (8*j) (8*(k/64))
 def emitCode (bits pos : Nat) := (List.range ((bits+63)/64)).flatMap (emitChunk bits pos)
-def fieldCode (l q : Nat) := (addressOps l q).map Op.code ++ emitCode (widthAt q) ((4030*l)%64+offsetAt q)
-def rowBytes (l : Nat) := 8*(((4030*l)%64+4030)/64)
+def fieldCode (l q : Nat) := (addressOps l q).map Op.code ++ emitCode (widthAt q) ((4029*l)%64+offsetAt q)
+def rowBytes (l : Nat) := 8*(((4029*l)%64+4029)/64)
 def markCode (l : Nat) : List Instr :=
   [.SRLI .x8 .x28 7,.ADD .x6 .x24 .x8,.SB .x6 .x25 0,.ADDI .x19 .x19 (imm12 (rowBytes l))]
 def rowCode (l : Nat) := (List.range 17).flatMap (fieldCode l)++markCode l
-def tileCode := (List.range 32).flatMap rowCode
+def tileCode := (List.range 64).flatMap rowCode
 end CommitGolfCandidate.S10

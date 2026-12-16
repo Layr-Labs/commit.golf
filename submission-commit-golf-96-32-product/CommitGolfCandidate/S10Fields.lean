@@ -24,7 +24,7 @@ def Marked (ps : Positions) (r : Nat) (s : MachineState) :=
   ∀ u<342,Machine.byte s (512+u)=if marks ((indices ps).take r) u then 1 else 0
 theorem protectMarks {s t : MachineState} {ps : Positions} {r : Nat} (h : Protect s t) (m : Marked ps r s) : Marked ps r t :=
   fun u b=>(h _ (by omega) (Or.inl (by unfold proofBase;omega))).trans (m u b)
-private theorem addrWrites : ∀ l : Fin 32,∀ q : Fin 17,((addressOps l q).map Op.dest).all temporary := by decide
+private theorem addrWrites : ∀ l : Fin 64,∀ q : Fin 17,((addressOps l q).map Op.dest).all temporary := by decide
 theorem joinedRegs {s : MachineState} {tile i q : Nat} (f : Agree (fixed tile) s) (l : Agree (locals i q) s) :
     Agree (env tile i q) s := by
   intro r n h
@@ -33,14 +33,14 @@ theorem joinedRegs {s : MachineState} {tile i q : Nat} (f : Agree (fixed tile) s
   | some val=>exact l r n (by simpa [env,e] using h)
 
 theorem fieldRun (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (stored : Storage td tree salt) (batch : ps.card=128) (t l q : Nat)
-    (bt : t<4) (bl : l<32) (bq : q<17) (s : MachineState) (src : Sources td ps s) (table : TableMem s)
-    (consts : Agree (fixed t) s) (states : Agree (locals (recordIndex ps (32*t+l)).val q) s)
-    (out : s.getReg .x19=W (proofBase+8*((4030*(32*t+l))/64)))
-    (cur : Cursor (tape tree salt ps) (4030*(32*t+l)+offsetAt q) s) :
+    (bt : t<2) (bl : l<64) (bq : q<17) (s : MachineState) (src : Sources td ps s) (table : TableMem s)
+    (consts : Agree (fixed t) s) (states : Agree (locals (recordIndex ps (64*t+l)).val q) s)
+    (out : s.getReg .x19=W (proofBase+8*((4029*(64*t+l))/64)))
+    (cur : Cursor (tape tree salt ps) (4029*(64*t+l)+offsetAt q) s) :
     ∃ z,Straight s (fieldCode l q) z ∧ Protect s z ∧ Kept s z ∧
-      Agree (locals (recordIndex ps (32*t+l)).val (q+1)) z ∧
-      Cursor (tape tree salt ps) (4030*(32*t+l)+offsetAt (q+1)) z := by
-  let r:=32*t+l;let i:=recordIndex ps r
+      Agree (locals (recordIndex ps (64*t+l)).val (q+1)) z ∧
+      Cursor (tape tree salt ps) (4029*(64*t+l)+offsetAt (q+1)) z := by
+  let r:=64*t+l;let i:=recordIndex ps r
   have bi : i.val<16777216:=i.isLt
   obtain ⟨ok,addr,form⟩:=allFacts bq bt bl bi
   obtain ⟨u,prep,mem,regs,stable⟩:=runAddress s (addressOps l q) (reads r i.val) (env t i.val q)
@@ -52,16 +52,16 @@ theorem fieldRun (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTa
     have yes:=List.all_eq_true.mp af k inside
     rw [no] at yes;contradiction
   have noCarry : .x20∉(addressOps l q).map Op.dest := by
-    exact (show ∀ a : Fin 32,∀ b : Fin 17,Reg.x20∉(addressOps a b).map Op.dest by decide) ⟨l,bl⟩ ⟨q,bq⟩
+    exact (show ∀ a : Fin 64,∀ b : Fin 17,Reg.x20∉(addressOps a b).map Op.dest by decide) ⟨l,bl⟩ ⟨q,bq⟩
   have address := (regs .x12 _ addr).trans (congrArg W (sourceEq i q bq))
-  let start:=4030*r
+  let start:=4029*r
   let a:=targetAddr i q
   let off:=start%64+offsetAt q
   let o:=proofBase+8*(start/64)
   have size:=fieldWidthFacts q bq
   have bound:=targetBounds i q bq
   have br:r<128:=by dsimp [r];omega
-  have col : (4030*l)%64=start%64:=by dsimp [start,r];omega
+  have col : (4029*l)%64=start%64:=by dsimp [start,r];omega
   have field (m : MachineState) (keep : Protect u m) (j : Nat) (bj : j<(widthAt q+63)/64)
       (b : Nat) (bb : b<min 64 (widthAt q-64*j)) :
       (m.getMem (W (a+8*j))).getLsbD b=tape tree salt ps (start+offsetAt q+64*j+b) := by
@@ -83,12 +83,12 @@ theorem fieldRun (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTa
   · simpa only [Nat.add_assoc,offsetAt] using next
 
 theorem fieldsRun (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (stored : Storage td tree salt) (batch : ps.card=128) (t l : Nat)
-    (bt : t<4) (bl : l<32) (s : MachineState) (src : Sources td ps s) (table : TableMem s)
-    (consts : Agree (fixed t) s) (out : s.getReg .x19=W (proofBase+8*((4030*(32*t+l))/64)))
-    (cur : Cursor (tape tree salt ps) (4030*(32*t+l)) s) (q : Nat) (bound : q≤17) :
+    (bt : t<2) (bl : l<64) (s : MachineState) (src : Sources td ps s) (table : TableMem s)
+    (consts : Agree (fixed t) s) (out : s.getReg .x19=W (proofBase+8*((4029*(64*t+l))/64)))
+    (cur : Cursor (tape tree salt ps) (4029*(64*t+l)) s) (q : Nat) (bound : q≤17) :
     ∃ z,Straight s ((List.range q).flatMap (fieldCode l)) z ∧ Protect s z ∧ Kept s z ∧
-      Agree (locals (recordIndex ps (32*t+l)).val q) z ∧
-      Cursor (tape tree salt ps) (4030*(32*t+l)+offsetAt q) z := by
+      Agree (locals (recordIndex ps (64*t+l)).val q) z ∧
+      Cursor (tape tree salt ps) (4029*(64*t+l)+offsetAt q) z := by
   induction q with
   | zero=>
     refine ⟨s,.nil _,Protect.ofMem rfl,fun _ _=>rfl,?_,cur⟩

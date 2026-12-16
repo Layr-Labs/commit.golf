@@ -67,12 +67,12 @@ theorem slots_finished (o : Oracle) (x : CheckInput) (s : MachineState) (st : Sl
     Flow o s (s.setPC (pcAt 823)) 2 0 := by
   obtain ⟨k,small,c⟩:=st.cursor
   have aligned:=c.whole
-  change (555170+k)%8=0 at aligned
+  change (555042+k)%8=0 at aligned
   have six : k=6:=by omega
   have same : s.getReg .x19=s.getReg .x20:=by rw [c.ptr,c.end_,six];rfl
   have bits : (s.getReg .x21).toNat=0:=by
     rw [c.buf];unfold Reader.window
-    have lo : S5.packedInput x<2^S5.wireBits:=BitVec.isLt (S5.atProof x 0 69396)
+    have lo : S5.packedInput x<2^S5.wireBits:=BitVec.isLt (S5.atProof x 0 69380)
     rw [Nat.div_eq_of_lt (lt_of_lt_of_le lo (Nat.pow_le_pow_right (by decide) (by decide : S5.wireBits≤slotBit 171)))];rfl
   have zero : s.getReg .x21=0#64:=BitVec.eq_of_toNat_eq bits
   have a:=branch o s 819 821 .eq .x19 .x20 (by decide +kernel) st.pc true (beq_iff_eq.mpr same)

@@ -95,24 +95,24 @@ theorem potential_ge_exp (width counts : ι → Nat) (room : ∀ k, counts k < 2
     _ ≤ _ := Finset.prod_le_prod' fun k _ => survival_ge_exp (width k) (counts k) (room k)
 
 theorem finite_envelope (rate width counts : ι → Nat) (ceiling : Nat)
-    (rate_bound : ∀ k, rate k ≤ 16) (dense : ∀ k, 2^238 ≤ (rate k)^2*2^(width k))
-    (bounded : work rate counts ≤ ceiling) (small : 16*ceiling < 2^238) :
-    ENNReal.ofReal (Real.exp (-(ceiling : ℝ)^2/(2*(2^238-16*(ceiling : ℝ))))) ≤
+    (rate_bound : ∀ k, rate k ≤ 16) (dense : ∀ k, 225*2^230 ≤ (rate k)^2*2^(width k))
+    (bounded : work rate counts ≤ ceiling) (small : 16*ceiling < 225*2^230) :
+    ENNReal.ofReal (Real.exp (-(ceiling : ℝ)^2/(2*(225*(2:ℝ)^230-16*(ceiling : ℝ))))) ≤
       potential width counts := by
   have real_bound : ∑ k, (rate k : ℝ)*(counts k : ℝ) ≤ (ceiling : ℝ) := by
     unfold work at bounded
     exact_mod_cast bounded
-  have real_density : ∀ k, (2 : ℝ)^238 ≤ (rate k : ℝ)^2*2^(width k) := by
+  have real_density : ∀ k, 225*(2 : ℝ)^230 ≤ (rate k : ℝ)^2*2^(width k) := by
     intro k
     exact_mod_cast dense k
   have real_rates : ∀ k, (rate k : ℝ) ≤ 16 := by
     intro k
     exact_mod_cast rate_bound k
-  have room : (0 : ℝ) < 2^238-16*(ceiling : ℝ) := by
-    have real_small : 16*(ceiling : ℝ) < 2^238 := by exact_mod_cast small
+  have room : (0 : ℝ) < 225*(2:ℝ)^230-16*(ceiling : ℝ) := by
+    have real_small : 16*(ceiling : ℝ) < 225*(2:ℝ)^230 := by exact_mod_cast small
     linarith
   have exponents := exponent_sum (fun k => (2 : ℝ)^(width k)) (fun k => (counts k : ℝ))
-    (fun k => (rate k : ℝ)) (2^238) ceiling 16
+    (fun k => (rate k : ℝ)) (225*(2:ℝ)^230) ceiling 16
     (fun _ => by positivity) (fun _ => by positivity) real_rates (by norm_num)
     real_density real_bound room
   have member_room : ∀ k, counts k < 2^(width k) := by

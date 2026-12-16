@@ -50,7 +50,7 @@ theorem make_pair (o : Oracle) (x : CheckInput) (p : Nat) (s : MachineState) (st
     (ChainOutside.same h.mem).trans body.frame⟩⟩
 
 theorem pair_cycle (o : Oracle) (x : CheckInput) (p : Nat) (s : MachineState) (st : PairState o.compression x p s) (small : p<171) :
-    ∃ t n q,n≤241 ∧ q≤16 ∧ Flow o s t n q ∧ PairState o.compression x (p+1) t := by
+    ∃ t n q,n≤241 ∧ q≤15 ∧ Flow o s t n q ∧ PairState o.compression x (p+1) t := by
   obtain ⟨u,a,lim,body⟩:=make_pair o x p s st small
   have ctr:=(body.keep _ (by decide)).trans st.ctr
   have end_:=(body.keep _ (by decide)).trans st.bound
@@ -72,7 +72,7 @@ theorem pair_cycle (o : Oracle) (x : CheckInput) (p : Nat) (s : MachineState) (s
   unfold pairCalls;split <;> decide
 
 theorem pairs (o : Oracle) (x : CheckInput) (p n : Nat) (s : MachineState) (st : PairState o.compression x p s) (bound : p+n≤171) :
-    ∃ t k q,k≤241*n ∧ q≤16*n ∧ Flow o s t k q ∧ PairState o.compression x (p+n) t := by
+    ∃ t k q,k≤241*n ∧ q≤15*n ∧ Flow o s t k q ∧ PairState o.compression x (p+n) t := by
   induction n generalizing p s with
   | zero=>exact ⟨s,0,0,by decide,by decide,Flow.refl o s,st⟩
   | succ n ih=>

@@ -66,12 +66,12 @@ theorem tail_step (o : Oracle) {d p s} (f : TailFrame d p s) (simple : ¬chained
   let u:=tailUpdated r odd
   let t:=tailResult o d p s
   obtain ⟨range,src,dst,hash,mask,maskN⟩:=tail_table d high simple remainderPos
-  have cutOk : tailPC d+3<183171 := (by decide +kernel : ∀ d : Height,tailPC d+3<183171) d
+  have cutOk : tailPC d+3<183266 := (by decide +kernel : ∀ d : Height,tailPC d+3<183266) d
   have start : s.pc=pcAt (tailPC d):=f.pc.trans (by rw [if_pos hp])
   have addr:=tail_addresses f
   have first : Runs .commit true o s r (laneWords d) (laneWords d+7) 1 :=
     plain_observed _ addr f.toCommon hp simple _ start (decoded_site (by omega) src) (decoded_site (by omega) dst)
-      (decoded_site range hash) (fun h=>decoded_site cutOk (mask h)) ((by decide +kernel : ∀ h : Height,tailPC h+5<183171) d) maskN
+      (decoded_site range hash) (fun h=>decoded_site cutOk (mask h)) ((by decide +kernel : ∀ h : Height,tailPC h+5<183266) d) maskN
   have keep (reg : Reg) (a : Reg.x10≠reg) (b : Reg.x12≠reg) (c : Reg.x31≠reg) : r.getReg reg=s.getReg reg := plain_keeps o.compression d p s 0 0 reg a b c
   have flag : r.getReg .x7=(if odd then 1 else 0) := by
     rw [keep _ (by decide) (by decide) (by decide),f.flag];by_cases eq:p%2=1

@@ -54,15 +54,15 @@ theorem honest_batch_wire (o : Oracle) (m : Message) (ps : Positions) (s : SaltT
     have rx : v.idx r=i:=idx r small
     have row:=record_located t s xs r small
     have saltData:= (row.nested (salt_located t s i)).get
-    change window num (4030*r+0) 192=(s i).toNat%2^192 at saltData
+    change window num (4029*r+0) 192=(s i).toNat%2^192 at saltData
     have peer (h k : Nat) (bh : h<15) (bk : k<S4.radix h-1) :
-        BitVec.ofNat 256 (window num (4030*r+layerBits h+k*bits h) (bits h))=Auth.sibling t i.val h k := by
+        BitVec.ofNat 256 (window num (4029*r+layerBits h+k*bits h) (bits h))=Auth.sibling t i.val h k := by
       have data:=(row.nested (peer_located t s i h k bh bk)).get
-      change window num (4030*r+(layerBits h+k*bits h)) _=_ at data
+      change window num (4029*r+(layerBits h+k*bits h)) _=_ at data
       rw [Nat.add_assoc,data];exact get_sib t i h k fit (by omega)
     refine ⟨?_,honestValue o m ps s r (by change r<ps.card;rw [batch];exact hr),?_⟩
-    · change BitVec.ofNat 192 (window (complete (packedInput x) q.val) (4030*r) 192)=_
-      rw [eqn,rx,show window num (4030*r) 192=_ from saltData,Nat.mod_eq_of_lt (s i).isLt,BitVec.ofNat_toNat,BitVec.setWidth_eq]
+    · change BitVec.ofNat 192 (window (complete (packedInput x) q.val) (4029*r) 192)=_
+      rw [eqn,rx,show window num (4029*r) 192=_ from saltData,Nat.mod_eq_of_lt (s i).isLt,BitVec.ofNat_toNat,BitVec.setWidth_eq]
     · intro h bh;rw [rx]
       change (BitVec.ofNat 256 (window (complete (packedInput x) q.val) _ _),if h=0 then _ else _) =_
       rw [eqn];apply Prod.ext
@@ -73,8 +73,8 @@ theorem honest_batch_wire (o : Oracle) (m : Message) (ps : Positions) (s : SaltT
   · apply Auth.canonicalSlots t ps batch v idx
     intro j hj
     have slotData:=(slot_located t s xs len j hj).get
-    change window num (515840+230*j) 230=(slot t xs j).2%2^230 at slotData
-    change BitVec.ofNat 256 (window (complete (packedInput x) q.val) (515840+230*j) 230)=_
+    change window num (515712+230*j) 230=(slot t xs j).2%2^230 at slotData
+    change BitVec.ofNat 256 (window (complete (packedInput x) q.val) (515712+230*j) 230)=_
     rw [eqn,slotData]
     change BitVec.ofNat 256 ((slot t xs j).2%2^230)=BitVec.ofNat 256 (slot t xs j).2
     rw [S5Machine.Open.slot_eq]

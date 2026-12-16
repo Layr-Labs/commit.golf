@@ -26,11 +26,11 @@ private theorem split_window (v start : Nat) (q : Fin 4) (cut : start+36=S5.wire
 
 theorem last_slot_split (x : CheckInput) (q : Fin 4) :
     (slotValue x q 170).extractLsb' 192 64 =
-    W (window (S5.packedInput x) 555132 36+2^36*q.val) := by
+    W (window (S5.packedInput x) 555004 36+2^36*q.val) := by
   let v:=S5.packedInput x
   have h:=last_field_word x q 3
   have index:=congrArg₂ (fun b w : Nat=> W (window (S5.complete v q.val) b w))
-    (show 554940+64*3=555132 by decide) (show min (230-64*3) 64=36+2 by decide)
-  exact (h.trans index).trans (congrArg W (split_window v 555132 q (by decide)))
+    (show 554812+64*3=555004 by decide) (show min (230-64*3) 64=36+2 by decide)
+  exact (h.trans index).trans (congrArg W (split_window v 555004 q (by decide)))
 
 end CommitGolfCandidate.S5Machine.Check

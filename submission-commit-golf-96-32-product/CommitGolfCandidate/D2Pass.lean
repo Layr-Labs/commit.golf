@@ -52,7 +52,7 @@ theorem bulk (o : Oracle) (l : Layer) (k : Nat) (bk:k≤count (height l)/42)
     obtain ⟨t,edge,pt,mt,rt⟩:=branch o l (k+1) c bk pc' rc
     have total:=S5Machine.runs_comp (S5Machine.runs_comp (S5Machine.runs_comp pre bank) inc) edge
     have gw:gateWidth l=(if l.val<4 then 1 else 2):=rfl
-    have cpos:0<(closeOps l).length:=by unfold closeOps;split <;> decide
+    have cpos:0<(closeOps l).length:=by unfold closeOps; decide
     have amt:loopSteps l (k+1)=loopSteps l k+span (height l) 42+(closeOps l).length+(if l.val<4 then 1 else if decide (k+1<count (height l)/42) then 2 else 1):=by
       unfold loopSteps;rw [Nat.mul_succ,gw];simp only [decide_eq_true_eq];split_ifs <;> omega
     have q:42*(k+1)*calls (height l)=42*k*calls (height l)+42*calls (height l):=by ring

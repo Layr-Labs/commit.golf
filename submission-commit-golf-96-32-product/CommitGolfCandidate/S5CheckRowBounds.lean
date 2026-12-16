@@ -11,7 +11,7 @@ def layerFuel (b : Bool) (h : Nat) :=
 def pathFuel (b : Bool) (h n : Nat) := ((List.range' h n).map (layerFuel b)).sum
 def pathCalls (h n : Nat) := ((List.range' h n).map levelCalls).sum
 set_option maxHeartbeats 4000000 in
-theorem path_limits : pathFuel false 0 24≤3500 ∧ pathFuel true 0 15≤10000 ∧ pathCalls 0 24=96 ∧ pathCalls 0 15=72 := by decide +kernel
+theorem path_limits : pathFuel false 0 24≤3500 ∧ pathFuel true 0 15≤10000 ∧ pathCalls 0 24=96 ∧ pathCalls 0 15=73 := by decide +kernel
 
 theorem rowNumbers (p : RowSite) : p.radix=(if p.height.val=0 then 3 else 2) ∧ 2≤p.radix ∧ p.radix≤3 ∧
     p.peerOps.length=(if p.height.val=0 then 4 else 3) ∧ S5.bits p.height.val≤256 ∧
@@ -26,11 +26,11 @@ structure InputSize (x : CheckInput) (p : RowSite) (r : Nat) : Prop where
   allowed : p.allowed=true
 
 theorem InputSize.budget {x p r} (s : InputSize x p r) {k : Nat} (kbound : k<p.radix-1) :
-    (p.batch=true → peerBit r p.height.val+k*S5.bits p.height.val+S5.bits p.height.val≤8*69397) ∧
+    (p.batch=true → peerBit r p.height.val+k*S5.bits p.height.val+S5.bits p.height.val≤8*69381) ∧
     (p.batch=false → proofBase+(peerOffset r p.height.val+32*k)+32≤MEMORY_BYTES) ∧
     (peerOffset r p.height.val+32*k)%8=0 := by
-  have cost : S5.layerBits p.height.val+(p.radix-1)*S5.bits p.height.val≤4030 ∨ p.batch=false :=
-    (by decide +kernel : ∀ q : RowSite,q.allowed=true → S5.layerBits q.height.val+(q.radix-1)*S5.bits q.height.val≤4030 ∨ q.batch=false) p s.allowed
+  have cost : S5.layerBits p.height.val+(p.radix-1)*S5.bits p.height.val≤4029 ∨ p.batch=false :=
+    (by decide +kernel : ∀ q : RowSite,q.allowed=true → S5.layerBits q.height.val+(q.radix-1)*S5.bits q.height.val≤4029 ∨ q.batch=false) p s.allowed
   have maxr : x.positions.card≤LENGTH:=by simpa using Finset.card_le_univ x.positions
   have off : (24+32*(if p.height.val=0 then 0 else p.height.val+1))+32*k+32≤824 :=by
     obtain ⟨rad,_,_,_,_,_⟩:=rowNumbers p

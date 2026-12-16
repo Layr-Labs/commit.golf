@@ -41,7 +41,7 @@ private theorem testRun (o : Oracle) (s : MachineState) (k r g n : Nat) (bg:g≤
   obtain ⟨ok,_,idx,lim,_⟩:=oneRegFacts k r g n bn
   obtain ⟨a,go,ip,mem,regs,_⟩:=arithRun o _ 1 1 _ _ s pc ag ok ts
   have edge:=branchLT o a (onePC n+1) 37675 (32*g+n) 5592406 .x7 .x6 ip
-    (by change 37419+8*n+1<37977;omega) branch far (regs _ _ idx) (regs _ _ lim) (by omega) (by decide)
+    (by change 37419+8*n+1<69427;omega) branch far (regs _ _ idx) (regs _ _ lim) (by omega) (by decide)
   by_cases e:32*g+n<5592406 <;> simp only [e,ite_true,ite_false] at edge ⊢ <;> exact ⟨_,go.trans edge,mem,rfl,regs⟩
 theorem oneCell (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (C : Cover) (s : MachineState)
     (k r g n : Nat) (bg:g≤174762) (bn:n<32) (real:32*g+n<5592406) (pc:s.pc=pcAt (onePC n))

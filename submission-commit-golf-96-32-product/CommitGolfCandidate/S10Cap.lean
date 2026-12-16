@@ -34,13 +34,13 @@ private theorem loadFlag (s : MachineState) (d : Reg) (a : Nat) (b : Bool) (boun
   rw [val];cases b <;> rfl
 
 structure CapFrame (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (p : Nat) (s : MachineState) : Prop where
-  out : s.getReg .x19=W (proofBase+8*((515840+230*p)/64))
+  out : s.getReg .x19=W (proofBase+8*((515712+230*p)/64))
   lookup : s.getReg .x28=W (capBase+32*p)
   base : s.getReg .x24=512
   sources : Sources td ps s
   table : TableMem s
   marks : Marked ps 128 s
-  cursor : Cursor (tape tree salt ps) (515840+230*p) s
+  cursor : Cursor (tape tree salt ps) (515712+230*p) s
 
 private theorem prepCap (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (batch : ps.card=128)
     (p : Nat) (bp : p<171) (s : MachineState) (f : CapFrame td ps tree salt p s) :
@@ -79,7 +79,7 @@ private theorem prepCap (td : Trapdoor) (ps : Positions) (tree : Levels) (salt :
 theorem capStep (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (store : Storage td tree salt)
     (batch : ps.card=128) (p : Nat) (bp : p<171) (s : MachineState) (f : CapFrame td ps tree salt p s) :
     ∃ z,Straight s (capCode p) z ∧ CapFrame td ps tree salt (p+1) z := by
-  let k:=515840+230*p;let tag:=tagAt ps p
+  let k:=515712+230*p;let tag:=tagAt ps p
   obtain ⟨v,prep,mem,ptr,keep⟩:=prepCap td ps tree salt batch p bp s f
   have geom:=capGeometry p tag bp (tagBound ps p)
   have base : v.getReg .x19=W (proofBase+8*(k/64)):=(keep _ (by decide) (by decide) (by decide)).trans f.out
@@ -101,9 +101,9 @@ theorem capStep (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTap
   let u:=alu w .x19 (W ((proofBase+8*(k/64))+n))
   obtain ⟨bump,mem2,look,other2⟩:=addImm u .x28 (capBase+32*p) 32 (by decide) (by decide)
     ((other1 _ (by decide)).trans ((saved _ (by decide) (by decide) (by decide)).trans ((keep _ (by decide) (by decide) (by decide)).trans f.lookup)))
-  have endEq : k+230=515840+230*(p+1):=by dsimp [k];omega
+  have endEq : k+230=515712+230*(p+1):=by dsimp [k];omega
   refine ⟨_,(prep.append copy).append (adv.append bump),⟨?_,?_,?_,?_,?_,?_,?_⟩⟩
-  · exact (other2 _ (by decide)).trans (next.trans (congrArg W ((show ∀ i : Fin 171,(proofBase+8*((515840+230*i.val)/64))+capBytes i=proofBase+8*((515840+230*(i.val+1))/64) by decide) ⟨p,bp⟩)))
+  · exact (other2 _ (by decide)).trans (next.trans (congrArg W ((show ∀ i : Fin 171,(proofBase+8*((515712+230*i.val)/64))+capBytes i=proofBase+8*((515712+230*(i.val+1))/64) by decide) ⟨p,bp⟩)))
   · exact look.trans (congrArg W (by omega))
   · exact (other2 _ (by decide)).trans ((other1 _ (by decide)).trans ((saved _ (by decide) (by decide) (by decide)).trans
       ((keep _ (by decide) (by decide) (by decide)).trans f.base)))

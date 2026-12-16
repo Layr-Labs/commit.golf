@@ -29,7 +29,7 @@ private theorem prologue_length : prologueOps.length = 14 := by decide
 private theorem prologue_setup : prologueOps.all setupOp = true := by decide
 
 private theorem prologue_table : ∀ j : Fin 14,
-    decodeInstruction (atWord .commit ⟨182441 + j.val, by change 182441+j.val<183171;omega⟩) =
+    decodeInstruction (atWord .commit ⟨182536 + j.val, by change 182536+j.val<183266;omega⟩) =
       some (.base (prologueOps[j.val]'(by rw [prologue_length];exact j.isLt))) := by
   decide +kernel
 
@@ -44,19 +44,19 @@ private theorem prologue_known :
       q .x25 = some 4032 ∧ q .x26 = some 4032 ∧ q .x27 = some 4032 := by
   decide
 
-theorem prologue_run (s : MachineState) (pc : s.pc = pcAt 182441) (fuel : Nat) :
+theorem prologue_run (s : MachineState) (pc : s.pc = pcAt 182536) (fuel : Nat) :
     execute commitImage (fuel + 14) s true =
       (do let r ← execute commitImage fuel (prologueState s) true; return r.charge 14 0) := by
-  have law := execute_linear .commit true prologueOps 182441 s fuel pc
+  have law := execute_linear .commit true prologueOps 182536 s fuel pc
     (fun op mem => header_straight op (List.all_eq_true.mp prologue_setup op mem))
     (fun j hj => by
       have f := prologue_table ⟨j, by simpa [prologue_length] using hj⟩
-      apply site (by change 182441+j<183171; have := hj; rw [prologue_length] at this;omega)
+      apply site (by change 182536+j<183266; have := hj; rw [prologue_length] at this;omega)
       exact f)
   simpa only [prologueState, prologue_length] using law
 
-theorem prologue_common (s : MachineState) (pc : s.pc = pcAt 182441) :
-    Common (prologueState s) ∧ (prologueState s).mem = s.mem ∧ (prologueState s).pc = pcAt 182455 := by
+theorem prologue_common (s : MachineState) (pc : s.pc = pcAt 182536) :
+    Common (prologueState s) ∧ (prologueState s).mem = s.mem ∧ (prologueState s).pc = pcAt 182550 := by
   have sane : ∀ op ∈ prologueOps, setupOp op :=
     fun op mem => List.all_eq_true.mp prologue_setup op mem
   have agrees : Agrees prologueSeed s := by

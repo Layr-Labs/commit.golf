@@ -56,7 +56,7 @@ theorem plain_observed (o : Oracle) {s h p f t} (addr : Addr s h p f t) (c : Com
     (simple : ¬chained h) (n : Nat) (pc : s.pc=pcAt n)
     (op0 : Site .commit n (.ADDI .x10 .x21 f)) (op1 : Site .commit (n+1) (.ADDI .x12 .x22 t))
     (op2 : Site .commit (n+2) .ECALL) (op3 : mask240 h=true → Site .commit (n+3) (.SH .x12 .x0 30))
-    (small : n+5<183171) (narrow : Mask238Sites h (n+3)) :
+    (small : n+5<183266) (narrow : Mask238Sites h (n+3)) :
     Runs .commit true o s (plainResult o.compression h p s f t) (laneWords h) (laneWords h+7) 1 := by
   have call:=raw_call o addr c hp n pc op0 op1 op2
   let z:=callState s .x21 .x22 f t (o.compression (readBuffer s (srcAddr h p) 96))

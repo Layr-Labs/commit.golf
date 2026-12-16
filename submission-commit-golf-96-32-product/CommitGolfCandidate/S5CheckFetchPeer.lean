@@ -20,7 +20,7 @@ private theorem pull_peer (o : Oracle) (x : CheckInput) (s : MachineState) (p : 
     (bit off digit : Nat) (allowed : p.allowed=true) (needed : k.val<p.radix-1) (bound : digit<3)
     (pc : s.pc=pcAt (p.peerPC k.val+p.peerOps.length)) (ptr : s.getReg (peerTarget p.batch)=W (rowCell digit))
     (c : WireCursor p.batch x s bit off) (high : HighInput x s)
-    (space : p.batch=true → bit+S5.bits p.height.val≤8*69397)
+    (space : p.batch=true → bit+S5.bits p.height.val≤8*69381)
     (room : p.batch=false → proofBase+off+32≤MEMORY_BYTES) (align : off%8=0) :
     ∃ t steps,steps≤(if p.batch then 438 else 9) ∧ PeerRead o p.batch x s t (p.peerPC k.val+p.peerOps.length)
       (afterPeer p k.val) (rowCell digit) bit off (S5.bits p.height.val) steps := by
@@ -45,7 +45,7 @@ private theorem pull_peer (o : Oracle) (x : CheckInput) (s : MachineState) (p : 
 theorem fetch_peer (o : Oracle) (x : CheckInput) (s : MachineState) (p : RowSite) (k : Fin 2) (bit off digit : Nat)
     (allowed : p.allowed=true) (needed : k.val<p.radix-1) (bound : digit<p.radix)
     (pc : s.pc=pcAt (p.peerPC k.val)) (old : s.getReg .x4=W digit) (gp : s.getReg .x3=3) (row : s.getReg .x25=W rowBuf)
-    (c : WireCursor p.batch x s bit off) (high : HighInput x s) (space : p.batch=true → bit+S5.bits p.height.val≤8*69397)
+    (c : WireCursor p.batch x s bit off) (high : HighInput x s) (space : p.batch=true → bit+S5.bits p.height.val≤8*69381)
     (room : p.batch=false → proofBase+off+32≤MEMORY_BYTES) (align : off%8=0) :
     ∃ t steps,steps≤peerLimit p ∧ FetchedPeer o x p s t k.val digit bit off steps := by
   obtain ⟨u,chosen⟩:=pick_peer o s p k digit allowed needed bound pc old gp row

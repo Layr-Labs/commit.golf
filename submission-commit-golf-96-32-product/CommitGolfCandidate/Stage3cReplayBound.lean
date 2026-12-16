@@ -54,7 +54,7 @@ private theorem store_step (p : Perm) (q : World.Domain) (s : Trace) (r : World.
 theorem trace_witness_bound (p : Perm) {α : Type} (prog : OracleComp World α) (q : Nat) (pos : 1≤q)
     (bounded : PublicQueryBound (recordRows prog) (q+2^32)) :
     Pr{let r←(graphModel canonicalEncoding p).run (recordRows prog) emptyTrace}[Witness r.1.2]≤
-      15*(q:ENNReal)/2^124 := by
+      63*(q:ENNReal)/2^126 := by
   apply (prEvent_mono_of_support _ _ _ ?_).trans (Fixed.all_q_reserve p canonicalEncoding _ q pos bounded)
   intro r member w
   exact w r.2 (run_recorded_rows_support (graphHandler p) Stored (store_step p) prog emptyTrace r member).2
@@ -66,7 +66,7 @@ private theorem empty_cache : emptyTrace.cache=(∅ : CompressionCache) := by
 theorem fixed_bound (p : Perm) {α : Type} (prog : OracleComp World α) (q : Nat) (pos : 1≤q)
     (bounded : PublicQueryBound (recordRows prog) (q+2^32)) :
     Pr{let r←(do let H←$ᵗ Compression; fixedOracleRun ⟨H,p⟩ (recordRows prog))}[Witness r.2]≤
-      15*(q:ENNReal)/2^124 := by
+      63*(q:ENNReal)/2^126 := by
   let pr:=recordRows prog
   have samples:=(EvalDistEq.of_evalDist_eq (compression_sampling_empty p pr)).prEvent_eq (fun r=>Witness r.2)
   rw [←samples,prEvent_map]
@@ -76,11 +76,11 @@ theorem fixed_bound (p : Perm) {α : Type} (prog : OracleComp World α) (q : Nat
   simp only [bind_pure_comp,prEvent_map,Function.comp_def] at projection
   exact projection.symm.le.trans (trace_witness_bound p prog q pos bounded)
 
-private theorem fraction (q : ENNReal) : 15*q/2^124≤q/2^120 := by
+private theorem fraction (q : ENNReal) : 63*q/2^126≤q/2^120 := by
   calc
-    _ ≤ 16*q/2^124 := ENNReal.div_le_div_right (mul_le_mul_of_nonneg_right (by norm_num : (15:ENNReal)≤16) zero_le) _
+    _ ≤ 64*q/2^126 := ENNReal.div_le_div_right (mul_le_mul_of_nonneg_right (by norm_num : (63:ENNReal)≤64) zero_le) _
     _ = _ := by
-      rw [show (2:ENNReal)^124=16*2^120 by norm_num]
+      rw [show (2:ENNReal)^126=64*2^120 by norm_num]
       exact ENNReal.mul_div_mul_left _ _ (by norm_num) (by norm_num)
 
 theorem binding_of_replay (scheme : Scheme) (proof : BindingReplayEvidence scheme Witness (2^32)) :
