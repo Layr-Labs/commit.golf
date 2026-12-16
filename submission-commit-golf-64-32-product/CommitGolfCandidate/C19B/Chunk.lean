@@ -63,14 +63,14 @@ theorem verify_tree {p w stop : Nat} {lib : Nat → Nat} (hw : 0 < w) (tpl : tem
       exact j
 
 theorem from_chunks {p w m : Nat} {lib : Nat → Nat}
-    (hw : 0 < w) (bd : p+w*(m+1) ≤ 74411) (tpl : templateOK p w lib)
+    (hw : 0 < w) (bd : p+w*(m+1) ≤ 77295) (tpl : templateOK p w lib)
     (v : verifyTree p w (p+w*(m+1)) lib Artifact.commitCode 0 = true) :
     Periodic p w m := by
   intro j hj i hi
   have le : p+w*j+i < p+w*(m+1) := by
     have := Nat.mul_le_mul_left w hj
     rw [Nat.mul_succ]; omega
-  have lt : p+w*j+i < 74411 := lt_of_lt_of_le le bd
+  have lt : p+w*j+i < 77295 := lt_of_lt_of_le le bd
   have r := verify_tree hw tpl _ _ v ⟨_,lt⟩ (by dsimp; omega) (by simpa using le)
   simp only [zero_add] at r
   rw [show p+w*j+i-p=i+w*j by omega,Nat.add_mul_mod_self_left,Nat.mod_eq_of_lt hi] at r

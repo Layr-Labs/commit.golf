@@ -54,7 +54,60 @@ def rowOps (r : Row) : List Act :=
    if r.h = 1 then [] else if r.h = 6 then
      [.lh7 (cellF (32*r.d+28)),.mask (con 16383),.sw7 (cellF (32*r.d+28))]
    else [.sh (cellF (32*r.d+30)) (con 0)]
-def bottomOps := rows.flatMap rowOps ++ [.set29 ⟨63,0,18446744073709551615⟩]
+def bottomOps := rows.flatMap rowOps
+
+attribute [local irreducible] rd put
+
+def subF (u r : Nat) (f : F) : F := ⟨(f.b + f.y * r) % modulus, f.x, f.y * u⟩
+
+theorem subF_val (u r t i : Nat) (f : F) : (subF u r f).val t i = f.val t (u * i + r) := by
+  simp only [subF, F.val, F.raw, Nat.mul_add]
+  rw [Nat.add_assoc ((f.b + f.y * r) % modulus), Nat.mod_add_mod]
+  ac_rfl
+
+def subAct (u r : Nat) : Act → Act
+  | .hash a d => .hash (subF u r a) (subF u r d)
+  | .perm a d => .perm (subF u r a) (subF u r d)
+  | .coin a => .coin (subF u r a)
+  | .sh a d => .sh (subF u r a) (subF u r d)
+  | .ld29 a => .ld29 (subF u r a)
+  | .ld30 a => .ld30 (subF u r a)
+  | .ld7 a => .ld7 (subF u r a)
+  | .lh7 a => .lh7 (subF u r a)
+  | .sd29 a => .sd29 (subF u r a)
+  | .sd30 a => .sd30 (subF u r a)
+  | .sd7 a => .sd7 (subF u r a)
+  | .sw7 a => .sw7 (subF u r a)
+  | .xor => .xor
+  | .mask f => .mask (subF u r f)
+  | .set29 f => .set29 (subF u r f)
+
+theorem tick_subAct (b : Ctx) (u r t i : Nat) (d : Data) (a : Act) :
+    tick b t i d (subAct u r a) = tick b t (u * i + r) d a := by
+  cases a <;> dsimp only [subAct, tick] <;> repeat rw [subF_val]
+
+theorem play_subAct (b : Ctx) (u r t i : Nat) (d : Data) (ops : List Act) :
+    play b t i d (ops.map (subAct u r)) = play b t (u * i + r) d ops := by
+  unfold play
+  rw [List.foldl_map, show (fun acc x => tick b t i acc (subAct u r x)) = tick b t (u * i + r) from
+    funext fun acc => funext fun x => tick_subAct b u r t i acc x]
+
+def batchOps (u : Nat) (ops : List Act) : Nat → List Act
+  | 0 => []
+  | r + 1 => batchOps u ops r ++ ops.map (subAct u r)
+
+theorem batchMap {b : Ctx} {t i u : Nat} {ops : List Act} {P : Nat → Inv}
+    (r : Nat) (step : ∀ k, k < r → Maps b t (u * i + k) ops (P (u * i + k)) (P (u * i + k + 1))) :
+    Maps b t i (batchOps u ops r) (P (u * i)) (P (u * i + r)) := by
+  induction r with
+  | zero =>
+    intro d h
+    rw [Nat.add_zero]
+    exact h
+  | succ r ih =>
+    intro d h
+    rw [batchOps, play_add, play_subAct]
+    exact step r (Nat.lt_succ_self r) _ (ih (fun k hk => step k (Nat.lt_succ_of_lt hk)) d h)
 
 def highF (n d : Nat) : F := ⟨8589934592+32*n+d,0,32⟩
 def childF (n d : Nat) : F := ⟨8589934592+64*n+d,0,64⟩

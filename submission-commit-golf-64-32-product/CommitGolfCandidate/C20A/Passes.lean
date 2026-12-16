@@ -85,19 +85,31 @@ theorem thirdMap (b : Ctx) (msg : MessageAt) (tree : Tree) (t j : Nat)
   intro n lo hi
   exact futureSalt v (futureSalt u (rem n (by omega) hi) (by omega) (by omega)) (by omega) (by omega)
 
+theorem tailMap {b : Ctx} {t r : Nat} {ops : List Act} {P Q : Inv}
+    (h : Maps b t r ops P Q) : Maps b t 0 (ops.map (subAct 0 r)) P Q := by
+  intro d hd
+  rw [play_subAct, show 0 * 0 + r = r by omega]
+  exact h d hd
+
 theorem passes (b : Ctx) (msg : MessageAt) (tree : Tree) (t : Nat) (ht : t ≤ 4095) :
-    Way b t tile groups64 258061 (start b msg tree t) (pass4 b msg tree t 0) := by
+    Way b t tile groups64 258057 (start b msg tree t) (pass4 b msg tree t 0) := by
   have c := check_compEntry b t ht (start b msg tree t) (pass1 b msg tree t 0)
     (fun _ p => ⟨p.1,p.2,fun _ _ _ => by omega⟩)
-  have f := check_compPath b t ht (pass1 b msg tree t) (fun j => firstMap b msg tree t j ht)
+  have f := check_compPath b t ht (pass1 b msg tree t) (fun j hj => firstMap b msg tree t j ht (by omega))
+  have ft := check_compTail b t ht (pass1 b msg tree t 4095) (pass1 b msg tree t 4096)
+    (tailMap (firstMap b msg tree t 4095 ht le_rfl))
   have d := check_drawEntry b t ht (pass1 b msg tree t 4096) (pass2 b msg tree t 0)
     (fun _ p => ⟨p.1,p.2.1,p.2.2,fun _ _ _ => by omega⟩)
-  have g := check_drawPath b t ht (pass2 b msg tree t) (fun j => secondMap b msg tree t j ht)
+  have g := check_drawPath b t ht (pass2 b msg tree t) (fun j hj => secondMap b msg tree t j ht (by omega))
+  have gt := check_drawTail b t ht (pass2 b msg tree t 4095) (pass2 b msg tree t 4096)
+    (tailMap (secondMap b msg tree t 4095 ht le_rfl))
   have e := check_permEntry b t ht (pass2 b msg tree t 4096) (pass3 b msg tree t 0)
     (fun _ p => ⟨p.1,p.2.1,p.2.2.2⟩)
-  have r := check_permPath b t ht (pass3 b msg tree t) (fun j => thirdMap b msg tree t j ht)
+  have r := check_permPath b t ht (pass3 b msg tree t) (fun j hj => thirdMap b msg tree t j ht (by omega))
+  have rt := check_permTail b t ht (pass3 b msg tree t 2047) (pass3 b msg tree t 2048)
+    (tailMap (thirdMap b msg tree t 2047 ht le_rfl))
   have l := check_groupEntry b t ht (pass3 b msg tree t 2048) (pass4 b msg tree t 0)
     (fun _ p => ⟨p.1,p.2.1⟩)
-  exact (((((c.join f).join d).join g).join e).join r).join l
+  exact (((((((((c.join f).join ft).join d).join g).join gt).join e).join r).join rt).join l)
 
 end C20A

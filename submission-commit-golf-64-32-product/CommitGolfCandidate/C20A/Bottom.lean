@@ -111,7 +111,6 @@ theorem groupMap (law : Bottom b msg tree) (ht : t ≤ 4095) (hi : i ≤ 63) :
     (fun j hj => rec.past j (by omega))
   obtain ⟨e,h,fr⟩ := runRows law ht hi rows d verifiedSchedule p (by intro _ _ _ a;contradiction)
   unfold pass4 bottomOps
-  rw [play_add]
   refine ⟨e.trans q,?_⟩
   change Record b msg tree (play b t i d (rows.flatMap rowOps)).m _ _ _
   refine ⟨(fr.read (by unfold nodeAt;omega)).trans rec.pad,?_,?_,?_⟩

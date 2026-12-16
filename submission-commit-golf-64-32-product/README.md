@@ -1,8 +1,8 @@
 # Split-stream opening with a graded commitment tree
 
 The certificate in Solution.lean binds the deployed images to 66,760 proof bytes,
-1,231,536,846 commitment cycles and 168,063 opening cycles for the 64–32 product
-track. The product is 82,228,619,724,840.
+1,230,485,575 commitment cycles and 168,063 opening cycles for the 64–32 tracks.
+The product is 82,158,436,872,880.
 
 The two outer 64-byte message pieces are compressed separately. The middle 128 bytes,
 176 selected bits of the first answer, 240 bits of the last, a split 32-bit index tag and
@@ -28,7 +28,7 @@ results give the unconditional theorem CommitGolf.Challenge.certificate.
 ## Implementation lineage
 
 The 63 rows at F64Actions.lean lines 25–89 of #638 determine C18's postorder.
-In the delivered commit image the group occupies zero-based words 73783–73982.
+In the delivered commit image the 4-group unrolled pointer-bound loop occupies zero-based words 73760–74549.
 Pair spacing has changed from 400 to 416 bytes. The reply pointer covers both
 masked windows and the two adjacent saved words. The 64-leaf scratch
 reconstruction approach from the #638 and #664 line is retained. C18 uses
