@@ -36,7 +36,7 @@ theorem entered_low (td : TD) (p : Positions) (pos : 0< p.card) :
 theorem begin_mem (td : TD) (p : Positions) (pos : 0< p.card) : (beginAt td p).mem=(entered td p).mem :=
   OpeningCode.dispatched_mem _ _ (Nat.mod_lt _ (by decide)) (entered_pc td p pos) (entered_low td p pos)
 
-theorem begin_reg (td : TD) (p : Positions) (pos : 0< p.card) (q : Reg) (a : q≠.x7) (b : q≠.x21) (c : q≠.x29) :
+theorem begin_reg (td : TD) (p : Positions) (pos : 0< p.card) (q : Reg) (a : q≠.x7) (b : q≠.x17) (c : q≠.x29) :
     (beginAt td p).getReg q=(entered td p).getReg q :=
   OpeningCode.dispatched_reg _ _ (Nat.mod_lt _ (by decide)) (entered_pc td p pos) (entered_low td p pos) q a b c
 

@@ -57,8 +57,8 @@ theorem entry_regs (s : MachineState) (initial : s.pc=4096) (nz : s.getReg .x16 
     (h10 : s.getReg .x10=4096) (h12 : s.getReg .x12=4294971424) :
     let t := entryState s 25
     t.pc=wordPC 12354 ∧ t.getReg .x28=4831842472 ∧ t.getReg .x18=4299165728 ∧
-    t.getReg .x26=4362080288 ∧ t.getReg .x27=4328525856 ∧ t.getReg .x14=4311748640 ∧ t.getReg .x17=4303360032 ∧ t.getReg .x30=2048 ∧
-    t.getReg .x31=(s.getReg .x16 <<< (3:Nat))+s.getReg .x13 ∧ t.getReg .x21=s.getReg .x13 ∧
+    t.getReg .x26=4362080288 ∧ t.getReg .x27=4328525856 ∧ t.getReg .x14=4311748640 ∧ t.getReg .x21=4303360032 ∧ t.getReg .x30=2048 ∧
+    t.getReg .x31=(s.getReg .x16 <<< (3:Nat))+s.getReg .x13 ∧ t.getReg .x17=s.getReg .x13 ∧
     t.getReg .x11=64 ∧ t.getReg .x13=0 ∧ t.getReg .x5=s.getReg .x5 ∧
     t.getReg .x19=4194304 ∧ t.getReg .x6=4294967296 ∧ t.getReg .x24=4831842336 ∧ t.getReg .x22=9126809632 ∧
     t.getReg .x23=1 ∧ t.getReg .x25=s.getReg .x16 <<< (3:Nat) := by
@@ -76,7 +76,7 @@ theorem saved_abi (s : MachineState) (nz : s.getReg .x16 ≠ 0#64) :
 
 /-! ### Batch-size dispatch into the unrolled loop -/
 
-def oddSeq : List Instr := [.SLLI .x7 .x29 3,.ADD .x21 .x21 .x7,.ADDI .x21 .x21 3072,
+def oddSeq : List Instr := [.SLLI .x7 .x29 3,.ADD .x17 .x17 .x7,.ADDI .x17 .x17 3072,
    .SLLI .x29 .x29 2,.LUI .x7 13,.ADD .x7 .x7 .x29,.JALR .x0 .x7 300]
 def dispOps (m : Nat) : List Instr :=
   [.ANDI .x29 .x16 127,.BEQ .x29 .x0 552] ++ (if m=0 then [] else oddSeq ++ [.JAL .x0 (jumpOff m)])
@@ -147,7 +147,7 @@ theorem dispatched_pc (s : MachineState) (m : Nat) (hm : m<128) (pc : s.pc=wordP
 set_option maxHeartbeats 40000000 in
 theorem dispatched_cursor (s : MachineState) (m : Nat) (hm : m<128) (pc : s.pc=wordPC 12354)
     (low : s.getReg .x16 &&& 127#64=BitVec.ofNat 64 m) :
-    (dispatched s m).getReg .x21+BitVec.ofNat 64 (8*entryCopy m)=s.getReg .x21 := by
+    (dispatched s m).getReg .x17+BitVec.ofNat 64 (8*entryCopy m)=s.getReg .x17 := by
   have zero (t : MachineState) : t.getReg .x0=0 := rfl
   interval_cases m <;>
     simp [dispatched,dispSteps,dispPrefix,dispOps,oddSeq,jumpOff,entryCopy,execInstrBr,wordPC,signExtend12,signExtend13,signExtend21,
@@ -155,7 +155,7 @@ theorem dispatched_cursor (s : MachineState) (m : Nat) (hm : m<128) (pc : s.pc=w
 
 set_option maxHeartbeats 40000000 in
 theorem dispatched_reg (s : MachineState) (m : Nat) (hm : m<128) (pc : s.pc=wordPC 12354)
-    (low : s.getReg .x16 &&& 127#64=BitVec.ofNat 64 m) (q : Reg) (a : q≠.x7) (b : q≠.x21) (c : q≠.x29) :
+    (low : s.getReg .x16 &&& 127#64=BitVec.ofNat 64 m) (q : Reg) (a : q≠.x7) (b : q≠.x17) (c : q≠.x29) :
     (dispatched s m).getReg q=s.getReg q := by
   have zero (t : MachineState) : t.getReg .x0=0 := rfl
   interval_cases m <;>

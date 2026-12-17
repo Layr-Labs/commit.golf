@@ -27,37 +27,37 @@ def stage (n : Nat) (base : Reg) (sh : ShiftOp) (back : Nat) (last : Bool := fal
 def bodyRest : List Instr :=
   [.ANDI .x7 .x7 3840,.SLLI .x10 .x7 8,.ADD .x10 .x10 .x28] ++
   stage 32 .x26 (.slli 2) 0 ++ stage 16 .x27 (.slli 1) 992 ++ stage 8 .x14 .none 480 ++
-  stage 4 .x17 (.srli 1) 224 ++ stage 2 .x18 (.srli 2) 96
+  stage 4 .x21 (.srli 1) 224 ++ stage 2 .x18 (.srli 2) 96
 
-def body (c : Nat) : List Instr := .LD .x7 .x21 (BitVec.ofNat 12 (8*c)) :: bodyRest
+def body (c : Nat) : List Instr := .LD .x7 .x17 (BitVec.ofNat 12 (8*c)) :: bodyRest
 
 /-- Unroll factor of the rebuild loop. -/
 abbrev K : Nat := 128
 /-- Word index of copy 0 of the loop body; copy `c` starts `223*c` words later. -/
 abbrev A0 : Nat := 12493
-/-- Words of the latch (`ADDI x21`, `BEQ` exit, `JAL` back) and of the epilogue. -/
+/-- Words of the latch (`ADDI x17`, `BEQ` exit, `JAL` back) and of the epilogue. -/
 abbrev L : Nat := A0+223*K
 abbrev E : Nat := L+3
 /-- One past the last code word. -/
-abbrev N : Nat := E+3
+abbrev N : Nat := E+11
 
-theorem N_eq : N=41043 := rfl
+theorem N_eq : N=41051 := rfl
 theorem A0_eq : A0=12493 := rfl
 
 def copies : List Instr := (List.range K).flatMap body
 
-def latch : List Instr := [.ADDI .x21 .x21 1024,.BEQ .x21 .x31 8,.JAL .x0 1982968]
+def latch : List Instr := [.ADDI .x17 .x17 1024,.BEQ .x17 .x31 8,.JAL .x0 1982968]
 
 def deadHead : List Instr := [.BEQ .x16 .x0 1116]
 
 def prologue : List Instr :=
   [.BEQ .x16 .x0 644,.ADDI .x9 .x12 0,.ADDI .x8 .x13 0,
-   .ADDI .x21 .x13 0,.SLLI .x25 .x16 3,.ADD .x31 .x25 .x21,
+   .ADDI .x17 .x13 0,.SLLI .x25 .x16 3,.ADD .x31 .x25 .x17,
    .SRLI .x30 .x10 1,
    .ADDI .x11 .x0 64,.ADDI .x13 .x0 0,
    .LUI .x6 131072,.ADD .x24 .x12 .x6,.ADDI .x28 .x24 136,
    .SLLI .x6 .x6 3,.ADD .x22 .x24 .x6,.ADDI .x23 .x0 1,
-   .LUI .x19 1024,.ADD .x18 .x12 .x19,.ADD .x17 .x18 .x19,
+   .LUI .x19 1024,.ADD .x18 .x12 .x19,.ADD .x21 .x18 .x19,
    .LUI .x26 15360,.ADD .x26 .x26 .x18,.LUI .x27 7168,.ADD .x27 .x27 .x18,
    .LUI .x14 3072,.ADD .x14 .x14 .x18]
 
@@ -66,7 +66,7 @@ back by 8 bytes per skipped copy and jumps through `jumpTable` into copy `(K - c
 def dispatch : List Instr := [.ANDI .x29 .x16 127,.BEQ .x29 .x0 552]
 
 def oddOps : List Instr :=
-  [.SLLI .x7 .x29 3,.ADD .x21 .x21 .x7,.ADDI .x21 .x21 3072,
+  [.SLLI .x7 .x29 3,.ADD .x17 .x17 .x7,.ADDI .x17 .x17 3072,
    .SLLI .x29 .x29 2,.LUI .x7 13,.ADD .x7 .x7 .x29,.JALR .x0 .x7 300]
 
 /-- Word index of the jump table; entry `m` jumps to copy `(K-m)%K`. -/
@@ -76,13 +76,14 @@ def jumpTable : List Instr := (List.range K).map fun m => .JAL .x0 (jumpOff m)
 
 def emptyTail : List Instr := [.ADDI .x20 .x15 0,.JAL .x0 2047188]
 
-def epilogue : List Instr := [.ADDI .x20 .x15 0,.ADDI .x21 .x15 0,.JAL .x0 1935876]
+def epilogue : List Instr := [.ADDI .x20 .x15 0,.ADDI .x21 .x15 0,.LUI .x26 1,.ADDI .x27 .x0 256,.ADDI .x10 .x0 1024,
+  .ADDI .x12 .x0 1536,.ADDI .x11 .x0 200,.ADDI .x13 .x0 1,.ADDI .x4 .x0 4095,.ADDI .x14 .x8 0,.JAL .x0 1935880]
 
 abbrev appended := deadHead ++ prologue ++ dispatch ++ oddOps ++ jumpTable ++ emptyTail ++ copies ++ latch ++ epilogue
 
 theorem shape : deadHead.length=1 ∧ prologue.length=24 ∧ dispatch.length=2 ∧ oddOps.length=7 ∧
     jumpTable.length=K ∧ emptyTail.length=2 ∧ (body 0).count .ECALL=62 ∧
-    latch.length=3 ∧ epilogue.length=3 ∧ appended.length=N-12329 := by
+    latch.length=3 ∧ epilogue.length=11 ∧ appended.length=N-12329 := by
   decide +kernel
 
 theorem rest_length : bodyRest.length=222 := by decide +kernel

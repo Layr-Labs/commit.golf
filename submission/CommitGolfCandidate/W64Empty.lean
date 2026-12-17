@@ -22,7 +22,7 @@ private def ops : List Instr :=
 private def pref (s : MachineState) (i : Nat) := ((ops.take i).foldl execInstrBr s)
 
 private def word (j : Nat) : BitVec 32 :=
-  if h : j < 41043 then Artifact.openingCode.get 32 ⟨j,h⟩ else 0
+  if h : j < 41051 then Artifact.openingCode.get 32 ⟨j,h⟩ else 0
 
 private theorem codes : ∀ i : Fin 11,
     TwoPermutationPrototype.RV64.Manifest.decodeBase (word (pcs[i.val]?.getD 0)) = some (ops[i.val]?.getD .EBREAK) := by
@@ -30,7 +30,7 @@ private theorem codes : ∀ i : Fin 11,
 
 private theorem fetchedOp (i : Nat) (bound : i<11) (s : MachineState) (pc : s.pc=wordPC (pcs[i]?.getD 0)) :
     fetch img s=some (.base (ops[i]?.getD .EBREAK)) := by
-  have h : pcs[i]?.getD 0 < 41043 := by interval_cases i <;> decide
+  have h : pcs[i]?.getD 0 < 41051 := by interval_cases i <;> decide
   rw [fetched img Artifact.openingCode rfl s _ h (by omega) pc]
   have base := codes ⟨i,bound⟩
   simp only [Fin.val_mk,word,dite_eq_left h,TwoPermutationPrototype.RV64.Manifest.decodeBase] at base

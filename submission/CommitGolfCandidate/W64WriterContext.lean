@@ -226,20 +226,22 @@ theorem safe_split (s : MachineState) (xs ys : List Row) (h : safeRows (xs++ys) 
   | nil => exact h
   | cons x xs ih => exact ih _ h.2
 
-/-- Donor rows 0, 1, 2, 713..722, which W64 does not execute (its prologue and epilogue do their live work)… -/
-abbrev headRows := (headerRows++cursorRows).take 13
-/-- …and donor rows 723..739 and 4096, which W64 executes from its epilogue's jump. -/
-abbrev tailRows := (headerRows++cursorRows).drop 13
+/-- Donor rows 0, 1, 2, 713..731, which W64 does not execute (its prologue and epilogue do their live work)… -/
+abbrev headRows := (headerRows++cursorRows).take 22
+/-- …and donor rows 732..739 and 4096, which W64 executes from its epilogue's jump. -/
+abbrev tailRows := (headerRows++cursorRows).drop 22
 
 theorem head_rows : headRows=[(0,.ADDI .x20 .x15 0),(1,.ADDI .x21 .x15 0),(2,.BNE .x16 .x0 2844),
     (713,.ADDI .x8 .x13 0),(714,.ADDI .x9 .x12 0),(715,.LUI .x18 2),(716,.LUI .x19 1024),
     (717,.LUI .x6 131072),(718,.ADD .x24 .x9 .x6),(719,.SLLI .x6 .x6 3),(720,.ADD .x22 .x24 .x6),
-    (721,.ADDI .x23 .x0 1),(722,.SLLI .x25 .x16 3)] := rfl
+    (721,.ADDI .x23 .x0 1),(722,.SLLI .x25 .x16 3),(723,.LUI .x26 1),(724,.ADDI .x27 .x0 256),
+    (725,.ADDI .x10 .x0 1024),(726,.ADDI .x12 .x0 1536),(727,.ADDI .x11 .x0 200),(728,.ADDI .x13 .x0 1),
+    (729,.ADDI .x4 .x0 4095),(730,.ADDI .x14 .x8 0),(731,.ADD .x17 .x8 .x25)] := rfl
 
-/-- The donor's state at row 723. -/
+/-- The donor's state at row 732. -/
 def pre6 (s : MachineState) := walkRows s headRows
 
-theorem pre6_pc (s : MachineState) (pc : s.pc=address 0) (nz : s.getReg .x16≠0#64) : (pre6 s).pc=address 723 := by
+theorem pre6_pc (s : MachineState) (pc : s.pc=address 0) (nz : s.getReg .x16≠0#64) : (pre6 s).pc=address 732 := by
   have z (t : MachineState) : t.getReg .x0=0 := rfl
   rw [pre6,head_rows]
   simp [walkRows,execInstrBr,Opening.getReg_setReg,MachineState.getReg_setPC,pc_of_set,pc,nz,z,address] <;> decide
@@ -253,21 +255,27 @@ private theorem bne_regs (t : MachineState) (a b : Reg) (o : BitVec 13) (q : Reg
     (execInstrBr t (.BNE a b o)).getReg q=t.getReg q := by
   simp only [execInstrBr];split <;> simp [MachineState.getReg_setPC]
 
-/-- The donor's registers at row 723 (other than `x18`, which row 715 sets and nothing reads before the loop writes it). -/
-def at723 (s : MachineState) (q : Reg) : Word :=
+/-- The donor's registers at row 732 (other than `x18`, which row 715 sets and nothing reads before the loop writes it). -/
+def at732 (s : MachineState) (q : Reg) : Word :=
   if q=.x20 ∨ q=.x21 then s.getReg .x15 else if q=.x8 then s.getReg .x13 else
   if q=.x9 then s.getReg .x12 else if q=.x19 then 4194304 else if q=.x6 then 4294967296 else
   if q=.x24 then s.getReg .x12+536870912 else if q=.x22 then s.getReg .x12+536870912+4294967296 else
-  if q=.x23 then 1 else if q=.x25 then s.getReg .x16 <<< (3:Nat) else s.getReg q
+  if q=.x23 then 1 else if q=.x25 then s.getReg .x16 <<< (3:Nat) else
+  if q=.x26 then 4096 else if q=.x27 then 256 else if q=.x10 then 1024 else if q=.x12 then 1536 else
+  if q=.x11 then 200 else if q=.x13 then 1 else if q=.x4 then 18446744073709551615 else
+  if q=.x14 then s.getReg .x13 else if q=.x17 then s.getReg .x13+(s.getReg .x16 <<< (3:Nat)) else s.getReg q
 
-theorem pre6_regs (s : MachineState) (q : Reg) (h : q≠.x18) : (pre6 s).getReg q=at723 s q := by
+theorem pre6_regs (s : MachineState) (q : Reg) (h : q≠.x18) : (pre6 s).getReg q=at732 s q := by
   have e : pre6 s=walkRows (execInstrBr (execInstrBr (execInstrBr s
       (.ADDI .x20 .x15 0)) (.ADDI .x21 .x15 0)) (.BNE .x16 .x0 2844)) (headRows.drop 3) := by rw [pre6,head_rows];rfl
   have e2 : ∀ t : MachineState, walkRows t (headRows.drop 3)=
-      execInstrBr (execInstrBr (execInstrBr (execInstrBr (execInstrBr (execInstrBr (execInstrBr (execInstrBr
-      (execInstrBr (execInstrBr t (.ADDI .x8 .x13 0)) (.ADDI .x9 .x12 0)) (.LUI .x18 2)) (.LUI .x19 1024))
+      execInstrBr (execInstrBr (execInstrBr (execInstrBr (execInstrBr (execInstrBr (execInstrBr (execInstrBr (execInstrBr
+      (execInstrBr (execInstrBr (execInstrBr (execInstrBr (execInstrBr (execInstrBr (execInstrBr (execInstrBr (execInstrBr
+      (execInstrBr t (.ADDI .x8 .x13 0)) (.ADDI .x9 .x12 0)) (.LUI .x18 2)) (.LUI .x19 1024))
       (.LUI .x6 131072)) (.ADD .x24 .x9 .x6)) (.SLLI .x6 .x6 3)) (.ADD .x22 .x24 .x6)) (.ADDI .x23 .x0 1))
-      (.SLLI .x25 .x16 3) := by intro t;rw [head_rows];rfl
+      (.SLLI .x25 .x16 3)) (.LUI .x26 1)) (.ADDI .x27 .x0 256)) (.ADDI .x10 .x0 1024)) (.ADDI .x12 .x0 1536))
+      (.ADDI .x11 .x0 200)) (.ADDI .x13 .x0 1)) (.ADDI .x4 .x0 4095)) (.ADDI .x14 .x8 0)) (.ADD .x17 .x8 .x25) := by
+    intro t;rw [head_rows];rfl
   have z (t : MachineState) : t.getReg .x0=0 := rfl
   rw [e,e2]
   generalize hb : execInstrBr (execInstrBr (execInstrBr s (.ADDI .x20 .x15 0)) (.ADDI .x21 .x15 0)) (.BNE .x16 .x0 2844)=b
@@ -277,15 +285,15 @@ theorem pre6_regs (s : MachineState) (q : Reg) (h : q≠.x18) : (pre6 s).getReg 
     rw [←hb,bne_regs];simp [execInstrBr,MachineState.getReg_setPC,Opening.getReg_setReg,signExtend12]
   have bq : ∀ r : Reg, r≠.x20 → r≠.x21 → b.getReg r=s.getReg r := by
     intro r a c;rw [←hb,bne_regs];simp [execInstrBr,MachineState.getReg_setPC,Opening.getReg_setReg,Ne.symm a,Ne.symm c]
-  cases q <;> simp [execInstrBr,MachineState.getReg_setPC,Opening.getReg_setReg,at723,b20,b21,z,
+  cases q <;> simp [execInstrBr,MachineState.getReg_setPC,Opening.getReg_setReg,at732,b20,b21,z,
     bq .x12 (by decide) (by decide),bq .x13 (by decide) (by decide),bq .x16 (by decide) (by decide),signExtend12] at h ⊢ <;>
     first | rfl | decide | (apply bq <;> decide) | skip
 
-/-- The registers W64 leaves out of the relation at row 723: the loop's scratch, bases and stride, and `s2`, which donor row
-715 sets to 8192 and nothing reads before the loop writes it. -/
-abbrev dirty : List Reg := [.x18,.x7,.x10,.x11,.x12,.x13,.x14,.x17,.x26,.x27,.x28,.x29,.x30,.x31]
+/-- The registers W64 leaves out of the relation at row 732: the loop's scratch, stride, pair base and end pointer, and
+`s2`, which donor row 715 sets to 8192 and nothing reads before the loop writes it. -/
+abbrev dirty : List Reg := [.x18,.x7,.x28,.x29,.x30,.x31]
 
-/-- The registers `RelOn` leaves out after donor rows 723..739 and 4096: none of them is in `Ready`. -/
+/-- The registers `RelOn` leaves out after donor rows 732..739 and 4096: none of them is in `Ready`. -/
 abbrev outAfter : List Reg := [.x18,.x7,.x28,.x29,.x30]
 
 theorem tail_clean : cleanRows dirty tailRows=true := by decide

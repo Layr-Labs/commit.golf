@@ -15,7 +15,7 @@ set_option Elab.async false
 set_option maxHeartbeats 450000
 attribute [local irreducible] execute ArtifactEncoding.decode readBuffer writeBits
 
-def modified : List Reg := [.x10,.x12,.x21,.x29]
+def modified : List Reg := [.x10,.x12,.x17,.x29]
 theorem setup_keeps (r : Fin 5) (s : MachineState) (q : Reg) (keep_ : q∉modified) :
     (seq s (setupOps r)).getReg q=s.getReg q := by
   have bounded : ∀ i : Fin 5, ∀ q : Reg, q∉modified → ∀ c∈setupOps i, dest c≠some q := by
@@ -91,7 +91,7 @@ theorem post_level (c : Fin OpeningCode.K) (r : Fin 5) (g : Nat) (s t : MachineS
 
 /-- The index cursor across a level: no stage moves it (copy 3's latch does). -/
 theorem level_index (c : Fin OpeningCode.K) (r : Fin 5) (g : Nat) (s t : MachineState) (small : g<65536) (st : Start c r g s) (hit : t∈support (level r g s)) :
-    t.getReg .x21=s.getReg .x21 := by
+    t.getReg .x17=s.getReg .x17 := by
   have ⟨_,held⟩:=roll_post c r g (width r) 0 _ t (by omega) (Cursor.start (begin_level c r g s small st)) hit
   exact (held _ (by decide) (by decide)).trans (setup_index r s)
 
@@ -197,7 +197,7 @@ private theorem last_stage : ∀ i : Fin 5, (stageAt (i.val+1)).val=4 ↔ i.val=
 
 /-- The index cursor across the stages: unchanged. -/
 theorem stages_index (c : Fin OpeningCode.K) (g i : Nat) (s t : MachineState) (small : g<65536) (hi : i≤5) (st : StageEntry c g i s)
-    (hit : t∈support (stages g i s)) : t.getReg .x21=s.getReg .x21 := by
+    (hit : t∈support (stages g i s)) : t.getReg .x17=s.getReg .x17 := by
   induction i generalizing s with
   | zero =>
     simp only [stages,support_pure,Set.mem_singleton_iff] at hit;subst t;rfl
@@ -259,7 +259,7 @@ attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.deco
 
 structure LoopAt (j left : Nat) (s : MachineState) : Prop where
   pc : s.pc=loopPC left
-  indexPtr : s.getReg .x21+BitVec.ofNat 64 (8*(copyOf left).val)=indexAt j
+  indexPtr : s.getReg .x17+BitVec.ofNat 64 (8*(copyOf left).val)=indexAt j
   endPtr : s.getReg .x31=indexAt (j+left)
   pairBase : s.getReg .x28=4831842472
   stride : s.getReg .x30=2048
@@ -324,7 +324,7 @@ theorem one_run (i : Index) (s : MachineState) (j left : Nat) (bound : j+(left+1
     Runs image s (one i (left+1) s) (stepCost (left+1)) 62 := by
   let c:=copyOf (left+1)
   have pc : s.pc=wordPC (copyPC c) := st.pc.trans (loop_copy left)
-  have valid : accessValid (s.getReg .x21+BitVec.ofNat 64 (8*c.val)) 8=true := by
+  have valid : accessValid (s.getReg .x17+BitVec.ofNat 64 (8*c.val)) 8=true := by
     rw [st.indexPtr];unfold GroupedOpening.indexAt
     apply Opening.aligned_access
     · omega
@@ -339,9 +339,9 @@ theorem one_run (i : Index) (s : MachineState) (j left : Nat) (bound : j+(left+1
       have ⟨last,reg⟩:=post_stages c _ 5 _ t (group_bound i) (by decide) ent hit
       have moved:=stages_index c _ 5 _ t (group_bound i) (by decide) ent hit
       have last' : t.pc=wordPC 41037 := by rw [last,three]
-      have idx : (bumped t).getReg .x21=GroupedOpening.indexAt (j+1) := by
-        change t.getReg .x21+signExtend12 (1024 : BitVec 12)=_
-        rw [moved,index_keep _ _ .x21 (by decide) (by decide)]
+      have idx : (bumped t).getReg .x17=GroupedOpening.indexAt (j+1) := by
+        change t.getReg .x17+signExtend12 (1024 : BitVec 12)=_
+        rw [moved,index_keep _ _ .x17 (by decide) (by decide)]
         have h:=cursor_step _ j 127 (by simpa only [c,three] using st.indexPtr)
         rw [show signExtend12 (1024 : BitVec 12)=BitVec.ofNat 64 (8*(127+1)) from rfl];exact h
       have r:=latch_run t j (left+1) last' idx ((reg .x31 (by decide)).trans ((index_keep _ _ _ (by decide) (by decide)).trans st.endPtr))
@@ -362,7 +362,7 @@ theorem one_run (i : Index) (s : MachineState) (j left : Nat) (bound : j+(left+1
       unfold stepCost;apply if_neg;intro h;apply three;show (copyOf (left+1)).val=127;simp only [copyOf];omega
     rw [e];simpa only [one,pure_bind,group_cost.1,group_cost.2,Nat.zero_add,Nat.add_zero] using d
 
-def positionWrites : List Reg := [.x7,.x10,.x12,.x20,.x21,.x29]
+def positionWrites : List Reg := [.x7,.x10,.x12,.x20,.x17,.x29]
 theorem one_post (i : Index) (s t : MachineState) (j left : Nat) (st : LoopAt j (left+1) s)
     (v : s.getMem (indexAt j)=BitVec.ofNat 64 i.val) (hit : t∈support (one i (left+1) s)) :
     LoopAt (j+1) left t ∧ ∀ q, q∉positionWrites → t.getReg q=s.getReg q := by
@@ -374,10 +374,10 @@ theorem one_post (i : Index) (s t : MachineState) (j left : Nat) (st : LoopAt j 
   have moved:=stages_index c _ 5 _ u (group_bound i) (by decide) ent seen
   have kept (q : Reg) (q7 : Reg.x7≠q) (q10 : Reg.x10≠q) (qm : q∉modified) :
       u.getReg q=s.getReg q := (reg q qm).trans (index_keep _ _ q q7 q10)
-  have u21 : u.getReg .x21=s.getReg .x21 := moved.trans (index_keep _ _ _ (by decide) (by decide))
+  have u17 : u.getReg .x17=s.getReg .x17 := moved.trans (index_keep _ _ _ (by decide) (by decide))
   have keepEnd (q : Reg) (ok : q∉positionWrites) : (finishCopy c u (left+1)).getReg q=s.getReg q := by
     have flags : ∀ x : Reg, x∉positionWrites →
-        Reg.x21≠x ∧ Reg.x20≠x ∧ Reg.x7≠x ∧ Reg.x10≠x ∧ x∉modified := by intro x;cases x <;> decide +kernel
+        Reg.x17≠x ∧ Reg.x20≠x ∧ Reg.x7≠x ∧ Reg.x10≠x ∧ x∉modified := by intro x;cases x <;> decide +kernel
     obtain ⟨a,b,c',d,e⟩:=flags q ok
     have base : (finishCopy c u (left+1)).getReg q=u.getReg q := by
       unfold finishCopy;split
@@ -390,17 +390,17 @@ theorem one_post (i : Index) (s t : MachineState) (j left : Nat) (st : LoopAt j 
     · rename_i three
       have cn:=copy_next left (by have := (copyOf (left+1)).isLt;simp only [OpeningCode.K] at this;omega)
       rw [last];simp only [loopPC,Nat.ne_of_gt cn.1,ite_false,copyPC,cn.2];apply congrArg;have := cn.2;omega
-  have idxEnd : (finishCopy c u (left+1)).getReg .x21+BitVec.ofNat 64 (8*(copyOf left).val)=indexAt (j+1) := by
+  have idxEnd : (finishCopy c u (left+1)).getReg .x17+BitVec.ofNat 64 (8*(copyOf left).val)=indexAt (j+1) := by
     unfold finishCopy;split
     · rename_i three
       have cl:=copy_last left three
-      rw [latch_index,u21,cl.2]
+      rw [latch_index,u17,cl.2]
       have h:=cursor_step _ j 127 (by simpa only [c,three] using st.indexPtr)
       rw [show (BitVec.ofNat 64 (8*0) : Word)=0#64 from rfl,BitVec.add_zero,
         show (1024 : Word)=BitVec.ofNat 64 (8*(127+1)) from rfl];exact h
     · rename_i three
       have cn:=copy_next left (by have := (copyOf (left+1)).isLt;simp only [OpeningCode.K] at this;omega)
-      rw [u21,cn.2];exact cursor_step _ j _ st.indexPtr
+      rw [u17,cn.2];exact cursor_step _ j _ st.indexPtr
   refine ⟨⟨pcEnd,idxEnd,?_,(keepEnd _ (by decide)).trans st.pairBase,(keepEnd _ (by decide)).trans st.stride,
     (keepEnd _ (by decide)).trans st.mode,(keepEnd _ (by decide)).trans st.size,(keepEnd _ (by decide)).trans st.kind,
     fun i => (keepEnd _ (by fin_cases i <;> decide)).trans (st.bases i)⟩,keepEnd⟩

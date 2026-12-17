@@ -27,7 +27,7 @@ theorem initial_index (td : TD) (p : Positions) : (orig td p).getReg .x13=Groupe
 theorem start (td : TD) (p : Positions) (nz : 0< p.card) : LoopAt 0 p.card (beginAt td p) := by
   have ⟨pc,base,b18,b22,b23,b24,b25,stride,e31,index_,size,kind,mode,_,_,_,_,_,_⟩:=OpeningCode.entry_regs (orig td p) rfl (nonzero td p nz) rfl rfl
   have m4 : p.card%128<128 := Nat.mod_lt _ (by decide)
-  have br (q : Reg) (a : q≠.x7) (b : q≠.x21) (c : q≠.x29) := begin_reg td p nz q a b c
+  have br (q : Reg) (a : q≠.x7) (b : q≠.x17) (c : q≠.x29) := begin_reg td p nz q a b c
   refine ⟨?_,?_,?_,(br .x28 (by decide) (by decide) (by decide)).trans base,(br .x30 (by decide) (by decide) (by decide)).trans stride,
     (br .x5 (by decide) (by decide) (by decide)).trans mode,(br .x11 (by decide) (by decide) (by decide)).trans size,
     (br .x13 (by decide) (by decide) (by decide)).trans kind,?_⟩
@@ -55,11 +55,11 @@ private theorem abi_at (td : TD) (p : Positions) (nz : 0< p.card) (s : MachineSt
     (m : MemoryAt (beginAt td p) s h) (keep : ∀ q, q∉positionWrites → s.getReg q=(beginAt td p).getReg q) :
     ABI (orig td p) s := by
   have initial:=entry_abi (orig td p) (nonzero td p nz)
-  have br (q : Reg) (a : q≠.x7) (b : q≠.x21) (c : q≠.x29) := begin_reg td p nz q a b c
+  have br (q : Reg) (a : q≠.x7) (b : q≠.x17) (c : q≠.x29) := begin_reg td p nz q a b c
   exact ⟨(keep .x9 (by decide)).trans ((br .x9 (by decide) (by decide) (by decide)).trans initial.s1),
     (keep .x8 (by decide)).trans ((br .x8 (by decide) (by decide) (by decide)).trans initial.s0),
     fun q a b c d e => (keep q (discharge_regs q a d e)).trans
-      ((br q (by intro h;subst h;exact a (by decide)) e (by intro h;subst h;exact a (by decide))).trans
+      ((br q (by intro h;subst h;exact a (by decide)) (by intro h;subst h;exact a (by decide)) (by intro h;subst h;exact a (by decide))).trans
         (initial.stable q a b c d e))⟩
 
 private theorem initial_regs (a : Submission) (td td' : BitVec (8*a.sizes.trapdoor)) (p : Positions) (q : Reg) :
@@ -67,8 +67,14 @@ private theorem initial_regs (a : Submission) (td td' : BitVec (8*a.sizes.trapdo
   have initial (mem : Word → Word) : ({ initialMachine with mem := mem } : MachineState).getReg q=initialMachine.getReg q := rfl
   simp only [Submission.initialState,Opening.getReg_setReg,inputCount,inputProofLength,initial]
 
+theorem final_cursor (s : MachineState) (j : Nat) (st : LoopAt j 0 s) : s.getReg .x17=GroupedOpening.indexAt j := by
+  have h:=st.indexPtr
+  rw [show (copyOf 0).val=0 from rfl,show (BitVec.ofNat 64 (8*0) : Word)=0#64 from rfl,BitVec.add_zero] at h
+  exact h
+
 theorem relation (td : TD) (p : Positions) (nz : 0< p.card) (s : MachineState) (heap : Heap)
-    (m : MemoryAt (beginAt td p) s heap) (keep : ∀ q, q∉positionWrites → s.getReg q=(beginAt td p).getReg q) :
+    (m : MemoryAt (beginAt td p) s heap) (keep : ∀ q, q∉positionWrites → s.getReg q=(beginAt td p).getReg q)
+    (fin : s.getReg .x17=GroupedOpening.indexAt (0+p.card)) :
     WriterFrame.RelOn WriterFrame.dirty (returned s) (WriterFrame.pre6 (orig (virtualTd (returned s)) p)) := by
   let vt:=virtualTd (returned s)
   have mem := m.congr (return_mem s)
@@ -97,13 +103,15 @@ theorem relation (td : TD) (p : Positions) (nz : 0< p.card) (s : MachineState) (
         have z : q≠.x0 := by rcases sp with h|h|h|h|h|h <;> subst h <;> decide
         have a : q≠.x20 := by rcases sp with h|h|h|h|h|h <;> subst h <;> decide
         have c : q≠.x21 := by rcases sp with h|h|h|h|h|h <;> subst h <;> decide
+        have n : q∉newRegs := by rcases sp with h|h|h|h|h|h <;> subst h <;> decide
         have a7 : q≠.x7 := by rcases sp with h|h|h|h|h|h <;> subst h <;> decide
+        have a17 : q≠.x17 := by rcases sp with h|h|h|h|h|h <;> subst h <;> decide
         have a29 : q≠.x29 := by rcases sp with h|h|h|h|h|h <;> subst h <;> decide
-        exact (return_other s q z a c).trans ((keep q np).trans (begin_reg td p nz q a7 c a29))
+        exact (return_other s q z a c n).trans ((keep q np).trans (begin_reg td p nz q a7 a17 a29))
       have ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,r19,r6,r24,r22,r23,r25⟩:=OpeningCode.entry_regs (orig td p) rfl (nonzero td p nz) rfl rfl
       have x12 : ∀ t, (orig t p).getReg .x12=4294971424 := fun _ => rfl
       rw [kq]
-      rcases sp with h|h|h|h|h|h <;> subst h <;> simp only [WriterFrame.at723,entered] <;> simp
+      rcases sp with h|h|h|h|h|h <;> subst h <;> simp only [WriterFrame.at732,entered] <;> simp
       · exact r19
       · exact r6
       · exact r24.trans ((show (4831842336:Word)=4294971424+536870912#64 by decide).trans
@@ -112,13 +120,19 @@ theorem relation (td : TD) (p : Positions) (nz : 0< p.card) (s : MachineState) (
           (congrArg (fun v : Word => v+536870912#64+4294967296#64) (x12 _).symm))
       · exact r23
       · exact r25.trans (by rw [same])
-    · have w : q∉wild := (show ∀ x : Reg, x∉WriterFrame.dirty → ¬(x=.x19 ∨ x=.x6 ∨ x=.x24 ∨ x=.x22 ∨ x=.x23 ∨ x=.x25) → x∉wild by
-        intro x;cases x <;> decide) q out sp
+    by_cases h17 : q=.x17
+    · subst q
+      rw [return_other s .x17 (by decide) (by decide) (by decide) (by decide),fin,
+        show WriterFrame.at732 (orig vt p) .x17=(orig vt p).getReg .x13+((orig vt p).getReg .x16 <<< (3:Nat)) from rfl,
+        ←same,←same,initial_index,initial_count,BitVec.add_comm]
+      exact (end_pointer _ (GroupedOpening.Layout2.card_bound p)).symm
+    · have w : q∈newRegs ∨ q∉wild := (show ∀ x : Reg, x∉WriterFrame.dirty → ¬(x=.x19 ∨ x=.x6 ∨ x=.x24 ∨ x=.x22 ∨ x=.x23 ∨ x=.x25) →
+          x≠.x17 → x∈newRegs ∨ x∉wild by intro x;cases x <;> decide) q out sp h17
       rw [return_regs _ _ (abi_at td p nz s heap m keep) q w]
       have r : ¬(q=.x19 ∨ q=.x6 ∨ q=.x24 ∨ q=.x22 ∨ q=.x23 ∨ q=.x25) := sp
       simp only [not_or] at r
       obtain ⟨r1,r2,r3,r4,r5,r6⟩:=r
-      simp only [atRow716,WriterFrame.at723,same,r1,r2,r3,r4,r5,r6,ite_false] <;> rfl
+      simp only [atRow732,WriterFrame.at732,same,r1,r2,r3,r4,r5,r6,h17,ite_false] <;> rfl
   · rw [show (WriterFrame.pre6 (orig vt p)).getMem a=(orig vt p).getMem a from
       congrFun (WriterFrame.pre6_mem (orig vt p)) a]
     exact matchWords a h
