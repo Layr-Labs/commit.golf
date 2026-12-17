@@ -25,12 +25,12 @@ theorem initial_count (td : TD) (p : Positions) : (orig td p).getReg .x16=BitVec
 theorem initial_index (td : TD) (p : Positions) : (orig td p).getReg .x13=GroupedOpening.indexAt 0 := rfl
 
 theorem start (td : TD) (p : Positions) (nz : 0< p.card) : LoopAt 0 p.card (beginAt td p) := by
-  have ⟨pc,base,b18,b22,b23,b24,b25,stride,e31,index_,size,kind,mode,_,_,_,_,_,_⟩:=OpeningCode.entry_regs (orig td p) rfl (nonzero td p nz) rfl rfl
+  have ⟨pc,base,b18,b22,b23,b24,b25,stride,e31,index_,size,kind,mode,_,_,_,_,_,_,x3e⟩:=OpeningCode.entry_regs (orig td p) rfl (nonzero td p nz) rfl rfl
   have m4 : p.card%128<128 := Nat.mod_lt _ (by decide)
   have br (q : Reg) (a : q≠.x7) (b : q≠.x17) (c : q≠.x29) := begin_reg td p nz q a b c
   refine ⟨?_,?_,?_,(br .x28 (by decide) (by decide) (by decide)).trans base,(br .x30 (by decide) (by decide) (by decide)).trans stride,
     (br .x5 (by decide) (by decide) (by decide)).trans mode,(br .x11 (by decide) (by decide) (by decide)).trans size,
-    (br .x13 (by decide) (by decide) (by decide)).trans kind,?_⟩
+    (br .x13 (by decide) (by decide) (by decide)).trans kind,?_,(br .x3 (by decide) (by decide) (by decide)).trans x3e⟩
   · rw [beginAt,OpeningCode.dispatched_pc _ _ m4 (entered_pc td p nz) (entered_low td p nz)]
     unfold loopPC;rw [if_neg (Nat.ne_of_gt nz)]
     simp only [OpeningCode.dispTarget,OpeningCode.entryCopy,copyPC,copyOf]
@@ -108,7 +108,7 @@ theorem relation (td : TD) (p : Positions) (nz : 0< p.card) (s : MachineState) (
         have a17 : q≠.x17 := by rcases sp with h|h|h|h|h|h <;> subst h <;> decide
         have a29 : q≠.x29 := by rcases sp with h|h|h|h|h|h <;> subst h <;> decide
         exact (return_other s q z a c n).trans ((keep q np).trans (begin_reg td p nz q a7 a17 a29))
-      have ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,r19,r6,r24,r22,r23,r25⟩:=OpeningCode.entry_regs (orig td p) rfl (nonzero td p nz) rfl rfl
+      have ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,r19,r6,r24,r22,r23,r25,_⟩:=OpeningCode.entry_regs (orig td p) rfl (nonzero td p nz) rfl rfl
       have x12 : ∀ t, (orig t p).getReg .x12=4294971424 := fun _ => rfl
       rw [kq]
       rcases sp with h|h|h|h|h|h <;> subst h <;> simp only [WriterFrame.at732,entered] <;> simp
@@ -132,7 +132,8 @@ theorem relation (td : TD) (p : Positions) (nz : 0< p.card) (s : MachineState) (
       have r : ¬(q=.x19 ∨ q=.x6 ∨ q=.x24 ∨ q=.x22 ∨ q=.x23 ∨ q=.x25) := sp
       simp only [not_or] at r
       obtain ⟨r1,r2,r3,r4,r5,r6⟩:=r
-      simp only [atRow732,WriterFrame.at732,same,r1,r2,r3,r4,r5,r6,h17,ite_false] <;> rfl
+      have h14 : q≠.x14 := fun e => out (by subst e;decide)
+      simp only [atRow732,WriterFrame.at732,same,r1,r2,r3,r4,r5,r6,h17,h14,ite_false] <;> rfl
   · rw [show (WriterFrame.pre6 (orig vt p)).getMem a=(orig vt p).getMem a from
       congrFun (WriterFrame.pre6_mem (orig vt p)) a]
     exact matchWords a h

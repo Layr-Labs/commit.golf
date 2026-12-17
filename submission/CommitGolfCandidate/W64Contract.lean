@@ -44,7 +44,7 @@ structure OpeningLaw (proofOf : Oracle → TD → Positions → Proof) : Prop wh
       (Permutation.LinkedSalt.salts QuartetCounterCertificate.linkedSchedule o.permutation k)).2
   runs : ∀ td p z, z ∈ support (actual.run .opening (td,p)) →
     z.exit = .success ∧ actual.openingSucceeded z = true ∧
-    (p.card = BATCH → z.cycles ≤ 152677 ∧ (actual.readProof z).length ≤ 72159) ∧
+    (p.card = BATCH → z.cycles ≤ 147684 ∧ (actual.readProof z).length ≤ 72159) ∧
     z.oracleCalls ≤ 97 * p.card
 
 end CommitGolfCandidate.W64

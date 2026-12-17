@@ -11,8 +11,8 @@ set_option maxHeartbeats 700000
 set_option maxRecDepth 6000
 
 def replayHeap (o : Oracle) (td : TD) (xs : List Index) : Nat → BitVec 256 :=
-  xs.foldl (fun mem i => Replay.group (fun n => o.compression (serializedPair td (n-2097152)))
-    (Replay.parent o) (Replay.groupOf i) mem) (Opening.trapdoorHeap (s:=GroupedOpening.actual) td)
+  xs.foldl (fun mem i => Replay.holedGroup (fun n => o.compression (serializedPair td (n-2097152)))
+    (Replay.parent o) (Replay.groupOf i) (Replay.pathOf i) mem) (Opening.trapdoorHeap (s:=GroupedOpening.actual) td)
 
 def packBits {w : Nat} (f : Fin w → Bool) : BitVec w :=
   (BitVec.ofBoolListLE (List.ofFn f)).cast (List.length_ofFn)
@@ -63,13 +63,13 @@ theorem virtual_key (o : Oracle) (td : TD) (p : Positions) :
 theorem tagRows (o : Oracle) (m : Message) (k : BitVec 192) (td : TD)
     (v : Retained o m k td) (xs : List Index) (n : Nat) :
     replayHeap o td xs n =
-      if xs.any (fun i => decide (Replay.Covered (Replay.groupOf i) n)) then
+      if xs.any (fun i => decide (Replay.Kept (Replay.groupOf i) (Replay.pathOf i) n)) then
         QuartetCommit.physicalHeap o m (Grouped.chainSalts o k) n else Opening.trapdoorHeap (s:=GroupedOpening.actual) td n := by
   let h := QuartetCommit.physicalHeap o m (Grouped.chainSalts o k)
   let rep := fun q => o.compression (serializedPair td (q-2097152))
   have one (mem : Nat → BitVec 256) (i : Index) :
-      Replay.group rep (Replay.parent o) (Replay.groupOf i) mem =
-        fun q => if Replay.Covered (Replay.groupOf i) q then h q else mem q := by
+      Replay.holedGroup rep (Replay.parent o) (Replay.groupOf i) (Replay.pathOf i) mem =
+        fun q => if Replay.Kept (Replay.groupOf i) (Replay.pathOf i) q then h q else mem q := by
     apply Replay.physical_group
     intro q inside
     have hi : i.val<16777216 := i.isLt
@@ -78,11 +78,11 @@ theorem tagRows (o : Oracle) (m : Message) (k : BitVec 192) (td : TD)
       (fun g hg => v.replies g hg) (q-2097152) (by omega)
     rwa [show 2097152+(q-2097152)=q by omega] at pair
   have applyGroup : (fun (mem : Nat → BitVec 256) (i : Index) =>
-      Replay.group rep (Replay.parent o) (Replay.groupOf i) mem) =
-      fun mem i q => if Replay.Covered (Replay.groupOf i) q then h q else mem q := by
+      Replay.holedGroup rep (Replay.parent o) (Replay.groupOf i) (Replay.pathOf i) mem) =
+      fun mem i q => if Replay.Kept (Replay.groupOf i) (Replay.pathOf i) q then h q else mem q := by
     funext mem i;exact one mem i
   unfold replayHeap
-  change xs.foldl (fun mem i => Replay.group rep (Replay.parent o) (Replay.groupOf i) mem) _ n=_
+  change xs.foldl (fun mem i => Replay.holedGroup rep (Replay.parent o) (Replay.groupOf i) (Replay.pathOf i) mem) _ n=_
   exact (congrArg (fun f => xs.foldl f (Opening.trapdoorHeap (s:=GroupedOpening.actual) td) n) applyGroup).trans (Replay.selected_rows _ _ _ _)
 
 end CommitGolfCandidate.W64

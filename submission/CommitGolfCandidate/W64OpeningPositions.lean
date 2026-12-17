@@ -24,37 +24,37 @@ def IndexWords (origin : MachineState) (p : Positions) : Prop :=
   ∀ s h, MemoryAt origin s h → ∀ j, j< p.card → s.getMem (indexAt j)=BitVec.ofNat 64 (posAt p j).val
 
 theorem counted_positions (o : Oracle) (p : Positions) (k j : Nat) (s : MachineState) :
-    o.run (positions p k j s)=pure (fixedPositions o p k j s,62*k) := by
+    o.run (positions p k j s)=pure (fixedPositions o p k j s,57*k) := by
   induction k generalizing j s with
   | zero => exact oracle_run_pure ..
   | succ k ih =>
     rw [positions,oracle_run_bind,one_counted,pure_bind];dsimp only;rw [ih,pure_bind]
-    rw [show 62*(k+1)=62+62*k by omega] <;> rfl
+    rw [show 57*(k+1)=57+57*k by omega] <;> rfl
 
 def posSteps : Nat → Nat
   | 0 => 0
   | k+1 => stepCost (k+1)+posSteps k
 
-theorem pos_steps_le (k : Nat) : posSteps k≤226*k := by
+theorem pos_steps_le (k : Nat) : posSteps k≤222*k := by
   induction k with
   | zero => simp [posSteps]
   | succ k ih => simp only [posSteps,stepCost,latchSteps];split_ifs <;> omega
 
-theorem pos_steps_batch : posSteps 128=28546 := by decide +kernel
+theorem pos_steps_batch : posSteps 128=28034 := by decide +kernel
 
 theorem run_positions (origin s : MachineState) (p : Positions) (k j : Nat) (room : j+k≤ p.card)
     (st : LoopAt j k s) (heap : Heap) (mem : MemoryAt origin s heap) (indices : IndexWords origin p) :
-    Runs image s (positions p k j s) (posSteps k) (62*k) := by
+    Runs image s (positions p k j s) (posSteps k) (57*k) := by
   induction k generalizing j s heap with
   | zero => simp [Runs,positions,posSteps,Execution.charge]
   | succ k ih =>
     have card:=GroupedOpening.Layout2.card_bound p
     have ix:=indices s heap mem j (by omega)
-    rw [show 62*(k+1)=62+62*k by omega,positions,posSteps]
+    rw [show 57*(k+1)=57+57*k by omega,positions,posSteps]
     apply compose (one_run _ s j k (by omega) st ix)
     intro t h
-    obtain ⟨next,_⟩:=one_post _ s t j k st ix h
-    obtain ⟨h',m'⟩:=one_frame origin s t _ j k st ix heap mem h
+    obtain ⟨next,_⟩:=one_post _ s t j k (by omega) st ix h
+    obtain ⟨h',m'⟩:=one_frame origin s t _ j k (by omega) st ix heap mem h
     exact ih t (j+1) (by omega) next h' m'
 
 theorem post_positions (origin s t : MachineState) (p : Positions) (k j : Nat) (room : j+k≤ p.card)
@@ -66,9 +66,10 @@ theorem post_positions (origin s t : MachineState) (p : Positions) (k j : Nat) (
     simp only [positions,support_pure,Set.mem_singleton_iff] at hit;subst t;exact ⟨st,fun _ _ => rfl,_,mem⟩
   | succ k ih =>
     rw [positions,mem_support_bind_iff] at hit;obtain ⟨u,one_,more⟩:=hit
+    have card:=GroupedOpening.Layout2.card_bound p
     have v:=indices _ _ mem j (by omega)
-    obtain ⟨c,keep⟩:=one_post _ _ _ j k st v one_
-    obtain ⟨h',m'⟩:=one_frame origin s u _ j k st v heap mem one_
+    obtain ⟨c,keep⟩:=one_post _ _ _ j k (by omega) st v one_
+    obtain ⟨h',m'⟩:=one_frame origin s u _ j k (by omega) st v heap mem one_
     obtain ⟨q,held,m⟩:=ih u (j+1) (by omega) c h' m' more
     exact ⟨(show j+(k+1)=j+1+k by omega) ▸ q,fun i h => (held i h).trans (keep i h),m⟩
 
@@ -101,17 +102,18 @@ theorem fixed_positions_memory {w : Nat} (o : Oracle) (td : BitVec w) (origin s 
     (p : Positions) (k j : Nat) (room : j+k≤ p.card) (st : LoopAt j k s)
     (heap : Heap) (m : MemoryAt origin s heap) (pairs : PairsAt origin td) (indices : IndexWords origin p) :
     MemoryAt origin (fixedPositions o p k j s) ((entries p k j).foldl
-      (fun h i => Replay.group (fun n => o.compression (serializedPair td (n-2097152))) (Replay.parent o)
-         (Replay.groupOf i) h) heap) := by
+      (fun h i => Replay.holedGroup (fun n => o.compression (serializedPair td (n-2097152))) (Replay.parent o)
+         (Replay.groupOf i) (Replay.pathOf i) h) heap) := by
   induction k generalizing s j heap with
   | zero => exact m
   | succ k ih =>
     let i:=posAt p j
     let u:=fixedOne o i (k+1) s
+    have card:=GroupedOpening.Layout2.card_bound p
     have v:=indices _ _ m j (by omega)
     have hit : u∈support (one i (k+1) s) := by
-      apply writer_support (o.world.withAddCost Oracle.callCost) _ (u,(62:Nat))
+      apply writer_support (o.world.withAddCost Oracle.callCost) _ (u,(57:Nat))
       change (_,_)∈support (o.run (one i (k+1) s));rw [one_counted];simp [u]
-    exact ih u (j+1) (by omega) (one_post i s u j k st v hit).1 _ (fixed_one o td _ _ i j k st v heap m pairs)
+    exact ih u (j+1) (by omega) (one_post i s u j k (by omega) st v hit).1 _ (fixed_one o td _ _ i j k (by omega) st v heap m pairs)
 
 end CommitGolfCandidate.W64.ReplayStep

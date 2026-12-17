@@ -290,11 +290,12 @@ theorem pre6_regs (s : MachineState) (q : Reg) (h : q≠.x18) : (pre6 s).getReg 
     first | rfl | decide | (apply bq <;> decide) | skip
 
 /-- The registers W64 leaves out of the relation at row 732: the loop's scratch, stride, pair base and end pointer, and
-`s2`, which donor row 715 sets to 8192 and nothing reads before the loop writes it. -/
-abbrev dirty : List Reg := [.x18,.x7,.x28,.x29,.x30,.x31]
+`s2`, which donor row 715 sets to 8192 and nothing reads before the loop writes it; and `a4`, which donor row 730
+sets to `s0` but which neither the remaining header rows nor the writer's invariant `Ready` reads. -/
+abbrev dirty : List Reg := [.x18,.x7,.x28,.x29,.x30,.x31,.x14,.x1,.x3]
 
 /-- The registers `RelOn` leaves out after donor rows 732..739 and 4096: none of them is in `Ready`. -/
-abbrev outAfter : List Reg := [.x18,.x7,.x28,.x29,.x30]
+abbrev outAfter : List Reg := [.x18,.x7,.x28,.x29,.x30,.x14,.x3]
 
 theorem tail_clean : cleanRows dirty tailRows=true := by decide
 theorem tail_out : finalOut dirty tailRows=outAfter := by decide

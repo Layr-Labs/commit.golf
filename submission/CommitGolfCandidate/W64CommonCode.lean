@@ -49,8 +49,52 @@ theorem commitWord_eq (i : Nat) (lo : 38 ≤ i) (hi : i < 181038) :
   commitShared ⟨i,by omega⟩ (by simpa using lo) (by simpa using hi) (by dsimp;omega)
 
 
-private theorem openingShared : Same 1 12329 0 Artifact.openingCode K1Artifact.openingCode :=
-  left_only (left_only (joined (joined (joined (joined (joined (joined (joined (joined (by decide +kernel) (identical _)) (identical _)) (identical _)) (identical _)) (identical _)) (identical _)) (identical _)) (joined (identical _) (by decide +kernel))) (by decide)) (by decide)
+/-- Regrouping a tree does not change the words it holds. -/
+private theorem transfer {lo hi off n m p : Nat} {x : Packed n} {y : Packed m} {d : Packed p} (hn : n=m)
+    (e : ∀ i (h : i<n) (h' : i<m), x.get 32 ⟨i,h⟩=y.get 32 ⟨i,h'⟩) (same : Same lo hi off y d) : Same lo hi off x d := by
+  intro i start stop bound
+  rw [e i.val i.isLt (by omega)]
+  exact same ⟨i.val,by omega⟩ start stop bound
+
+private theorem assoc_get {l m k : Nat} (a : Packed l) (b : Packed m) (c : Packed k) (i : Nat)
+    (h : i<l+(m+k)) (h' : i<l+m+k) :
+    (Packed.join a (.join b c)).get 32 ⟨i,h⟩=(Packed.join (.join a b) c).get 32 ⟨i,h'⟩ := by
+  by_cases hl : i<l
+  · rw [get_join_left 32 _ _ _ hl,get_join_left 32 _ _ _ (show i<l+m by omega),get_join_left 32 _ _ _ hl]
+  · rw [get_join_right 32 _ _ _ hl]
+    by_cases hm : i<l+m
+    · rw [get_join_left 32 _ _ _ (show i-l<m by omega),get_join_left 32 _ _ _ hm,get_join_right 32 _ _ _ hl]
+    · rw [get_join_right 32 _ _ _ (show ¬ i-l<m by omega),get_join_right 32 _ _ _ hm]
+      congr 1;apply Fin.ext;simp only [Fin.val_mk];omega
+
+private theorem assoc_right {lo hi off l m k p : Nat} {a : Packed l} {b : Packed m} {c : Packed k} {d : Packed p}
+    (same : Same lo hi off (.join (.join a b) c) d) : Same lo hi off (.join a (.join b c)) d :=
+  transfer (by omega) (assoc_get a b c) same
+
+private theorem assoc_left {lo hi off l m k p : Nat} {a : Packed l} {b : Packed m} {c : Packed k} {d : Packed p}
+    (same : Same lo hi off (.join a (.join b c)) d) : Same lo hi off (.join (.join a b) c) d :=
+  transfer (by omega) (fun i h h' => (assoc_get a b c i h' h).symm) same
+
+private theorem nested {lo hi off l r q p : Nat} {x : Packed l} {y : Packed r} {z : Packed q} {d : Packed p}
+    (same : Same lo hi off (.join y z) d) (e : ∀ i (h : i<l) (h' : i<r), x.get 32 ⟨i,h⟩=y.get 32 ⟨i,h'⟩) (hn : l=r) :
+    Same lo hi off (.join x z) d := by
+  apply transfer (by omega) _ same
+  intro i h h'
+  by_cases hl : i<l
+  · rw [get_join_left 32 _ _ _ hl,get_join_left 32 _ _ _ (show i<r by omega)];exact e i hl _
+  · rw [get_join_right 32 _ _ _ hl,get_join_right 32 _ _ _ (show ¬ i<r by omega)];congr 1;apply Fin.ext;simp only [Fin.val_mk];omega
+
+private theorem openingShared : Same 1 12329 0 Artifact.openingCode K1Artifact.openingCode := by
+  unfold Artifact.openingCode K1Artifact.openingCode
+  apply nested (y:=.join (.join Artifact.openingCode_1_0 Artifact.openingCode_1_1) Artifact.openingCode_1_2) _
+    (fun i h h' => assoc_get _ _ _ i h h') rfl
+  apply assoc_left
+  apply joined
+  · unfold Artifact.openingCode_1_0 Artifact.openingCode_1_1 K1Artifact.openingCode_1_0 K1Artifact.openingCode_1_1
+    exact joined (joined (joined (joined (joined (by decide +kernel) (identical _)) (identical _)) (identical _)) (identical _))
+      (identical _)
+  · unfold Artifact.openingCode_1_3 K1Artifact.openingCode_1_3
+    exact joined (identical _) (left_only (left_only (left_only (left_only (by decide +kernel) (by decide)) (by decide)) (by decide)) (by decide))
 
 theorem openingWord_eq (i : Nat) (lo : 1 ≤ i) (hi : i < 12329) :
     Artifact.openingCode.get 32 ⟨i,by omega⟩ = K1Artifact.openingCode.get 32 ⟨i,by omega⟩ :=

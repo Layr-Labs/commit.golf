@@ -59,12 +59,80 @@ theorem group_eq {α : Type} (first heap mem : Nat → α) (join : Nat → α �
   dsimp only [row,bottom,Covered]
   split_ifs <;> first | rfl | exact pairs _ (by assumption) | tauto
 
+/-- Row `width` of group `g` except its cell `hole`. -/
+def holedRow {α : Type} (g width hole : Nat) (value mem : Nat → α) (n : Nat) :=
+  if InRow g width n ∧ n≠width*g+hole then value n else mem n
+
+def holedLevel {α : Type} (join : Nat → α → α → α) (g w hole : Nat) (mem : Nat → α) :=
+  holedRow g w hole (fun n => join n (mem (2*n)) (mem (2*n+1))) mem
+
+/-- A group rebuild that skips the cells on the path to bottom cell `v`. -/
+def holedGroup {α : Type} (first : Nat → α) (join : Nat → α → α → α) (g v : Nat) (mem : Nat → α) :=
+  holedLevel join g 2 (v/16) (holedLevel join g 4 (v/8) (holedLevel join g 8 (v/4)
+    (holedLevel join g 16 (v/2) (holedRow g 32 v first mem))))
+
+/-- The cells of group `g` that a rebuild for bottom cell `v` writes: all but its path. -/
+def Kept (g v n : Nat) := (InRow g 32 n ∧ n≠32*g+v) ∨ (InRow g 16 n ∧ n≠16*g+v/2) ∨
+  (InRow g 8 n ∧ n≠8*g+v/4) ∨ (InRow g 4 n ∧ n≠4*g+v/8) ∨ (InRow g 2 n ∧ n≠2*g+v/16)
+instance (g v n : Nat) : Decidable (Kept g v n) := by unfold Kept; infer_instance
+
+private theorem holed_next {α : Type} (g w h : Nat) (mem heap : Nat → α) (join : Nat → α → α → α)
+    (ready : ∀ n, InRow g (2*w) n → n≠2*w*g+(2*h+n%2) → mem n = heap n)
+    (eqn : ∀ n, InRow g w n → n≠w*g+h → join n (heap (2*n)) (heap (2*n+1)) = heap n) :
+    holedLevel join g w h mem = holedRow g w h heap mem := by
+  funext n
+  by_cases c : InRow g w n ∧ n≠w*g+h
+  · have a : InRow g (2*w) (2*n) := by
+      unfold InRow at *; rw [Nat.mul_assoc,Nat.mul_assoc];omega
+    have b : InRow g (2*w) (2*n+1) := by
+      unfold InRow at *; rw [Nat.mul_assoc,Nat.mul_assoc];omega
+    have a' : 2*n≠2*w*g+(2*h+(2*n)%2) := by
+      unfold InRow at c; rw [Nat.mul_assoc];omega
+    have b' : 2*n+1≠2*w*g+(2*h+(2*n+1)%2) := by
+      unfold InRow at c; rw [Nat.mul_assoc];omega
+    simp only [holedLevel,holedRow,c,and_self,ite_true,ready _ a a',ready _ b b',eqn _ c.1 c.2]
+  · simp only [holedLevel,holedRow,c,ite_false]
+
+theorem holed_group_eq {α : Type} (first heap mem : Nat → α) (join : Nat → α → α → α)
+    (g v : Nat) (hv : v<32) (pairs : ∀ n, InRow g 32 n → n≠32*g+v → first n=heap n)
+    (parents : ∀ n, Kept g v n → join n (heap (2*n)) (heap (2*n+1))=heap n) :
+    holedGroup first join g v mem = fun n => if Kept g v n then heap n else mem n := by
+  let bottom := holedRow g 32 v first mem
+  have b : ∀ n, InRow g (2*16) n → n≠2*16*g+(2*(v/2)+n%2) → bottom n=heap n := by
+    intro n h ne
+    have ne' : n≠32*g+v := by unfold InRow at h;omega
+    simp [bottom,holedRow,h,ne',pairs _ h ne']
+  have s16 := holed_next g 16 (v/2) bottom heap join b (fun n h ne => parents n (Or.inr (Or.inl ⟨h,ne⟩)))
+  have s8 := holed_next g 8 (v/4) (holedRow g 16 (v/2) heap bottom) heap join
+    (by intro n h ne
+        have ne' : n≠16*g+v/2 := by unfold InRow at h;omega
+        simp [holedRow,show InRow g 16 n from h,ne'])
+    (fun n h ne => parents n (Or.inr (Or.inr (Or.inl ⟨h,ne⟩))))
+  have s4 := holed_next g 4 (v/8) (holedRow g 8 (v/4) heap (holedRow g 16 (v/2) heap bottom)) heap join
+    (by intro n h ne
+        have ne' : n≠8*g+v/4 := by unfold InRow at h;omega
+        simp [holedRow,show InRow g 8 n from h,ne'])
+    (fun n h ne => parents n (Or.inr (Or.inr (Or.inr (Or.inl ⟨h,ne⟩)))))
+  have s2 := holed_next g 2 (v/16) (holedRow g 4 (v/8) heap (holedRow g 8 (v/4) heap (holedRow g 16 (v/2) heap bottom))) heap join
+    (by intro n h ne
+        have ne' : n≠4*g+v/8 := by unfold InRow at h;omega
+        simp [holedRow,show InRow g 4 n from h,ne'])
+    (fun n h ne => parents n (Or.inr (Or.inr (Or.inr (Or.inr ⟨h,ne⟩)))))
+  unfold holedGroup
+  change holedLevel join g 2 (v/16) (holedLevel join g 4 (v/8) (holedLevel join g 8 (v/4) (holedLevel join g 16 (v/2) bottom))) = _
+  rw [s16,s8,s4,s2]
+  funext n
+  dsimp only [holedRow,bottom,Kept]
+  split_ifs <;> first | rfl | exact pairs _ (by assumption) (by assumption) | (exfalso;tauto) | tauto
+
 def groupOf (i : Index) := 65536+i.val/256
+/-- The bottom cell of position `i` within its group: the depth-21 pair holding its quartet. -/
+def pathOf (i : Index) := i.val/8%32
 
 theorem lower_sibling (i : Index) (l : Nat) (lo : 1 ≤ l) (hi : l≤5) :
-    Covered (groupOf i) (upperNode i l ^^^ 1) := by
+    Kept (groupOf i) (pathOf i) (upperNode i l ^^^ 1) := by
   rw [upper_node_heap_index, TwoPermutationPrototype.Sampling.Quartet.xor_one_cases]
-  unfold Covered groupOf InRow
+  unfold Kept groupOf pathOf InRow
   interval_cases l <;> norm_num <;> split <;> omega
 
 theorem upper_sibling (i : Index) (l : Nat) (lo : 6 ≤ l) (hi : l≤13) :
@@ -73,10 +141,10 @@ theorem upper_sibling (i : Index) (l : Nat) (lo : 6 ≤ l) (hi : l≤13) :
   rw [upper_node_heap_index, TwoPermutationPrototype.Sampling.Quartet.xor_one_cases]
   interval_cases l <;> norm_num <;> split <;> omega
 
-theorem retained_disjoint (i : Index) (n : Nat) (small : n<131072) : ¬ Covered (groupOf i) n := by
-  unfold Covered InRow groupOf;omega
+theorem retained_disjoint (i : Index) (n : Nat) (small : n<131072) : ¬ Kept (groupOf i) (pathOf i) n := by
+  unfold Kept InRow groupOf;omega
 
-theorem replay_calls (k : Nat) : (32+16+8+4+2)*k + 35*k = 97*k := by omega
-theorem batch_cycles : 68317 + (659*128+8) = 152677 := by decide
+theorem replay_calls (k : Nat) : (32+16+8+4+2-5)*k + 35*k ≤ 97*k := by omega
+theorem batch_cycles : 68316 + (620*128+8) = 147684 := by decide
 
 end CommitGolfCandidate.W64.Replay

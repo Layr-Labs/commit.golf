@@ -31,7 +31,7 @@ theorem virtualHonest (o : Oracle) (m : Message) (k : BitVec 192) (td : TD) (p :
     let xs := p.sort (· ≤ ·)
     let current := QuartetCommit.physicalHeap o m (Grouped.chainSalts o k) n
     let stored := td.extractLsb' (256*n) 256
-    have h : (if xs.any (fun i => decide (Replay.Covered (Replay.groupOf i) n)) then current else stored)=current := by
+    have h : (if xs.any (fun i => decide (Replay.Kept (Replay.groupOf i) (Replay.pathOf i) n)) then current else stored)=current := by
       split
       · rfl
       · next outside =>

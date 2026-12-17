@@ -10,7 +10,7 @@ set_option Elab.async false
 set_option maxRecDepth 8192
 set_option maxHeartbeats 1000000
 
-def Visible (p : Positions) (n : Nat) := n<131072 ∨ ∃ i∈p, Replay.Covered (Replay.groupOf i) n
+def Visible (p : Positions) (n : Nat) := n<131072 ∨ ∃ i∈p, Replay.Kept (Replay.groupOf i) (Replay.pathOf i) n
 
 private theorem frontier_positive (groups : List Nat) (node height : Nat)
     (span : Opening.CapSpan node height) :

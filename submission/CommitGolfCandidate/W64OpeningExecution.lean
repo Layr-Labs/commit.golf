@@ -3,12 +3,148 @@ import CommitGolfCandidate.W64WriterStart
 
 set_option pp.maxSteps 180
 
+-- W64EpilogueRows: the epilogue's copies of donor rows 732..738, its jump to row 4096, and row 4096
+namespace CommitGolfCandidate.W64.EpilogueRows
+open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 TwoPermutationPrototype TwoPermutationPrototype.RV64
+open TwoPermutationPrototype.GroupedOpening
+open TwoPermutationPrototype.Grouped (wordPC)
+set_option autoImplicit false
+
+/-- Donor rows 732..738: the table-entry mask and the three key words of the generator input. -/
+def keyOps : List Instr := [.SRLI .x1 .x4 48,.LD .x31 .x22 8,.SD .x10 .x31 8,.LD .x31 .x22 16,.SD .x10 .x31 16,
+  .LD .x31 .x22 24,.SD .x10 .x31 24]
+
+def rowsFrom : Nat → List Instr → List Row
+  | _,[] => []
+  | i,op::ops => (i,op)::rowsFrom (i+1) ops
+
+/-- The epilogue's last eight words (13146..13153) and donor row 4096. -/
+def epiRows : List Row := rowsFrom 13146 keyOps++[(13153,.JAL .x0 2060924),(4096,.ADDI .x25 .x9 0)]
+
+theorem tail_eq : WriterFrame.tailRows=rowsFrom 732 keyOps++[(739,.JAL .x0 13428),(4096,.ADDI .x25 .x9 0)] := rfl
+
+/-- An instruction whose effect does not depend on the program counter (other than advancing it by 4). -/
+def Shiftable (op : Instr) := ∀ (s : MachineState) (a : Word), execInstrBr (s.setPC a) op=(execInstrBr s op).setPC (a+4)
+
+theorem key_shiftable : ∀ op∈keyOps, Shiftable op := by
+  intro op h
+  simp only [keyOps,List.mem_cons,List.not_mem_nil,or_false] at h
+  rcases h with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> intro s a <;> rfl
+
+theorem key_valid : ∀ op∈keyOps, plain op=true ∧ ∀ (s : MachineState) (a : Word),
+    memoryArgumentsValid (s.setPC a) op=memoryArgumentsValid s op := by
+  intro op h
+  simp only [keyOps,List.mem_cons,List.not_mem_nil,or_false] at h
+  rcases h with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> exact ⟨rfl,fun s a => rfl⟩
+
+theorem fold_shift (ops : List Instr) (h : ∀ op∈ops, Shiftable op) (s : MachineState) (a : Word) :
+    ops.foldl execInstrBr (s.setPC a)=(ops.foldl execInstrBr s).setPC (a+BitVec.ofNat 64 (4*ops.length)) := by
+  induction ops generalizing s a with
+  | nil => simp only [List.foldl_nil,List.length_nil,Nat.mul_zero,BitVec.add_zero]
+  | cons op ops ih =>
+    simp only [List.foldl_cons]
+    rw [h op (List.mem_cons_self ..) s a,ih (fun o m => h o (List.mem_cons_of_mem _ m))]
+    congr 1
+    rw [BitVec.add_assoc,show (4:Word)=BitVec.ofNat 64 4 from rfl,BitVec.ofNat_add_ofNat,List.length_cons]
+    congr 2;omega
+
+theorem rows_ops (i : Nat) (ops : List Instr) : (rowsFrom i ops).map Prod.snd=ops := by
+  induction ops generalizing i with
+  | nil => rfl
+  | cons op ops ih => simp only [rowsFrom,List.map_cons,ih]
+
+theorem walk_ops (s : MachineState) (rows : List Row) : walkRows s rows=(rows.map Prod.snd).foldl execInstrBr s := by
+  simp only [walkRows,List.foldl_map]
+
+theorem walk_shift (v : MachineState) (i j : Nat) :
+    walkRows (v.setPC (address j)) (rowsFrom j keyOps)=(walkRows v (rowsFrom i keyOps)).setPC (address j+BitVec.ofNat 64 28) := by
+  rw [walk_ops,walk_ops,rows_ops,rows_ops,fold_shift keyOps key_shiftable];rfl
+
+theorem legal_shift (ops : List Instr) (sh : ∀ op∈ops, Shiftable op) (mv : ∀ op∈ops, plain op=true ∧ ∀ (s : MachineState) (a : Word),
+    memoryArgumentsValid (s.setPC a) op=memoryArgumentsValid s op) (v : MachineState) (i j : Nat)
+    (old : legal (rowsFrom i ops) v) : legal (rowsFrom j ops) (v.setPC (address j)) := by
+  induction ops generalizing v i j with
+  | nil => trivial
+  | cons op ops ih =>
+    obtain ⟨_,b,c⟩:=old
+    have ⟨pl,eqv⟩:=mv op (List.mem_cons_self ..)
+    refine ⟨rfl,(ord_iff _ _ pl).2 ((eqv v _).trans ((ord_iff _ _ pl).1 b)),?_⟩
+    rw [sh op (List.mem_cons_self ..) v,show address j+4=address (j+1) by
+      rw [address,address,show (4:Word)=BitVec.ofNat 64 4 from rfl,BitVec.ofNat_add_ofNat];congr 1]
+    exact ih (fun o m => sh o (List.mem_cons_of_mem _ m)) (fun o m => mv o (List.mem_cons_of_mem _ m)) _ (i+1) (j+1) c
+
+theorem legal_join (s : MachineState) (xs ys : List Row) (a : legal xs s) (b : legal ys (walkRows s xs)) : legal (xs++ys) s := by
+  induction xs generalizing s with
+  | nil => exact b
+  | cons x xs ih => obtain ⟨p,q,r⟩:=a;exact ⟨p,q,ih _ r b⟩
+
+private theorem jump (u : MachineState) (upc : u.pc=address 739) :
+    execInstrBr (u.setPC (address 13146+BitVec.ofNat 64 28)) (.JAL .x0 2060924)=execInstrBr u (.JAL .x0 13428) := by
+  change (u.setPC _).setPC (address 13146+BitVec.ofNat 64 28+signExtend21 2060924)=u.setPC (u.pc+signExtend21 13428)
+  rw [upc,show address 13146+BitVec.ofNat 64 28+signExtend21 2060924=address 4096 by decide,
+    show address 739+signExtend21 13428=address 4096 by decide];rfl
+
+/-- From the epilogue's word 13146, its last eight words and row 4096 reach the donor writer's start. -/
+theorem shifted (v : MachineState) (l : legal WriterFrame.tailRows v) :
+    legal epiRows (v.setPC (address 13146)) ∧ walkRows (v.setPC (address 13146)) epiRows=WriterFrame.writerStart v := by
+  rw [tail_eq] at l
+  obtain ⟨l1,l2⟩:=WriterFrame.legal_split v _ _ l
+  obtain ⟨upc,ordJ,l3⟩:=l2
+  have w:=walk_shift v 732 13146
+  constructor
+  · apply legal_join _ _ _ (legal_shift keyOps key_shiftable key_valid v 732 13146 l1)
+    rw [w]
+    refine ⟨by rw [pc_of_set];decide,(ord_iff _ _ rfl).2 rfl,?_⟩
+    rw [jump _ upc];exact l3
+  · unfold WriterFrame.writerStart
+    rw [tail_eq,epiRows,walkRows,walkRows,List.foldl_append,List.foldl_append]
+    change List.foldl _ (walkRows (v.setPC (address 13146)) (rowsFrom 13146 keyOps)) _=
+      List.foldl _ (walkRows v (rowsFrom 732 keyOps)) _
+    rw [w]
+    simp only [List.foldl_cons,List.foldl_nil]
+    rw [jump _ upc]
+
+set_option maxHeartbeats 4000000 in
+theorem present : WriterImage.present epiRows := by
+  have c4096 := WriterImage.transfer_rows Layout2F.cursorRows Layout2F.cursor_fetch
+    (by intro q hq;simp only [Layout2F.cursorRows,List.mem_cons,List.not_mem_nil,or_false] at hq;subst hq;decide)
+  intro q hq st pc
+  rw [show epiRows=[(13146,.SRLI .x1 .x4 48),(13147,.LD .x31 .x22 8),(13148,.SD .x10 .x31 8),(13149,.LD .x31 .x22 16),
+    (13150,.SD .x10 .x31 16),(13151,.LD .x31 .x22 24),(13152,.SD .x10 .x31 24),(13153,.JAL .x0 2060924),
+    (4096,.ADDI .x25 .x9 0)] from rfl] at hq
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at hq
+  rcases hq with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
+  · exact OpeningCode.fetchAt 817 _ (by decide +kernel) st pc
+  · exact OpeningCode.fetchAt 818 _ (by decide +kernel) st pc
+  · exact OpeningCode.fetchAt 819 _ (by decide +kernel) st pc
+  · exact OpeningCode.fetchAt 820 _ (by decide +kernel) st pc
+  · exact OpeningCode.fetchAt 821 _ (by decide +kernel) st pc
+  · exact OpeningCode.fetchAt 822 _ (by decide +kernel) st pc
+  · exact OpeningCode.fetchAt 823 _ (by decide +kernel) st pc
+  · exact OpeningCode.fetchAt 824 _ (by decide +kernel) st pc
+  · exact c4096 _ (List.mem_cons_self ..) st pc
+
+theorem run (s : MachineState) (pc : s.pc=wordPC 13146) (l : legal WriterFrame.tailRows (s.setPC (wordPC 732))) (fuel : Nat) :
+    execute WriterImage.im (9+fuel) s true =
+      (do let z ← execute WriterImage.im fuel (WriterFrame.writerStart (s.setPC (wordPC 732))) true;return z.charge 9 0) := by
+  have es : (s.setPC (wordPC 732)).setPC (address 13146)=s := by
+    rw [show (s.setPC (wordPC 732)).setPC (address 13146)=s.setPC s.pc by rw [pc];rfl];rfl
+  obtain ⟨leg,walk⟩:=shifted _ l
+  rw [es] at leg walk
+  rw [show 9+fuel=epiRows.length+fuel from rfl,w64_walk_rows_run s epiRows leg present fuel true,walk]
+  rfl
+
+theorem virtual_setPC (s : MachineState) (a : Word) : virtualTd (s.setPC a)=virtualTd s := rfl
+
+end CommitGolfCandidate.W64.EpilogueRows
+
 -- W64OpenRun
 namespace CommitGolfCandidate.W64.OpenRun
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp TwoPermutationPrototype TwoPermutationPrototype.RV64
 open TwoPermutationPrototype.GroupedOpening (virtualTd keyOf)
 open TwoPermutationPrototype.GroupedOpening.Layout2F (Ready loopTrace loopSteps loopCycles loopCalls)
 open ReplayStep Initial Seg
+open TwoPermutationPrototype.Grouped (wordPC)
 set_option autoImplicit false
 set_option Elab.async false
 set_option pp.maxSteps 180
@@ -17,17 +153,17 @@ attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.deco
 
 def rebuilding (td : TD) (p : Positions) : Trace := do
   let t ← positions p p.card 0 (beginAt td p)
-  return returned t
-noncomputable def rebuilt (o : Oracle) (td : TD) (p : Positions) := returned (fixedPositions o p p.card 0 (beginAt td p))
+  return midState t
+noncomputable def rebuilt (o : Oracle) (td : TD) (p : Positions) := midState (fixedPositions o p p.card 0 (beginAt td p))
 
 theorem counted (o : Oracle) (td : TD) (p : Positions) :
-    o.run (rebuilding td p)=pure (rebuilt o td p,62*p.card) := by
+    o.run (rebuilding td p)=pure (rebuilt o td p,57*p.card) := by
   rw [rebuilding,oracle_run_bind,counted_positions,pure_bind];simp only [oracle_run_pure,pure_bind,Nat.add_zero,rebuilt]
 
-def replaySteps (p : Positions) := 36+OpeningCode.dispSteps (p.card%128)+posSteps p.card
+def replaySteps (p : Positions) := 35+OpeningCode.dispSteps (p.card%128)+posSteps p.card
 
 theorem replay_run (td : TD) (p : Positions) (nz : 0< p.card) :
-    Runs image (orig td p) (rebuilding td p) (replaySteps p) (62*p.card) := by
+    Runs image (orig td p) (rebuilding td p) (replaySteps p) (57*p.card) := by
   let st:=Handoff.start td p nz
   have cm:=cells td p nz
   have ind : IndexWords (beginAt td p) p:=index td p nz
@@ -35,24 +171,33 @@ theorem replay_run (td : TD) (p : Positions) (nz : 0< p.card) :
   have a2 : Runs image (entered td p) (Pure.pure (beginAt td p)) (OpeningCode.dispSteps (p.card%128)) 0 :=
     deterministic (OpeningCode.dispatch_run _ _ (Nat.mod_lt _ (by decide)) (entered_pc td p nz) (entered_low td p nz))
   have b:=run_positions _ _ p p.card 0 (by omega) st _ cm ind
-  have c:=compose (next:=fun t => Pure.pure (returned t)) b (by
+  have c:=compose (next:=fun t => Pure.pure (midState t)) b (by
     intro t hit
     have done_:=(post_positions _ _ t p p.card 0 (by omega) st _ cm ind hit).1
-    exact return_run t done_.pc)
+    exact mid_run t done_.pc)
   have d2:=compose (next:=fun _ => rebuilding td p) a2 (by
     intro t hit;simp only [support_pure,Set.mem_singleton_iff] at hit;subst t;exact c)
   have d:=compose (next:=fun _ => rebuilding td p) a (by
     intro t hit;simp only [support_pure,Set.mem_singleton_iff] at hit;subst t
     simpa only [pure_bind,entered] using d2)
-  rw [replaySteps,show 36+OpeningCode.dispSteps (p.card%128)+posSteps p.card=25+(OpeningCode.dispSteps (p.card%128)+(posSteps p.card+11)) by omega]
+  rw [replaySteps,show 35+OpeningCode.dispSteps (p.card%128)+posSteps p.card=26+(OpeningCode.dispSteps (p.card%128)+(posSteps p.card+9)) by omega]
   simpa only [pure_bind,Nat.zero_add,Nat.add_zero] using d
 
 theorem exit (td : TD) (p : Positions) (nz : 0< p.card) (t : MachineState) (hit : t∈support (rebuilding td p)) :
-    GroupedOpening.legal WriterFrame.tailRows t ∧ Ready (virtualTd t) p (keyOf (virtualTd t)) (WriterFrame.writerStart t) 0 := by
+    GroupedOpening.legal WriterFrame.tailRows (t.setPC (wordPC 732)) ∧
+      Ready (virtualTd t) p (keyOf (virtualTd t)) (WriterFrame.writerStart (t.setPC (wordPC 732))) 0 := by
   simp only [rebuilding,mem_support_bind_iff,support_pure,Set.mem_singleton_iff] at hit
   obtain ⟨u,ran,rfl⟩:=hit
   obtain ⟨fin,keep,heap,m⟩:=post_positions _ _ u p p.card 0 (by omega) (Handoff.start td p nz) _ (cells td p nz) (index td p nz) ran
-  exact WriterFrame.begin (virtualTd (returned u)) p nz _ (Handoff.relation td p nz u heap m keep (Handoff.final_cursor _ _ fin))
+  have h:=WriterFrame.begin (virtualTd (returned u)) p nz _ (Handoff.relation td p nz u heap m keep (Handoff.final_cursor _ _ fin))
+  rw [returned,EpilogueRows.virtual_setPC] at h
+  exact h
+
+theorem exit_pc (td : TD) (p : Positions) (nz : 0< p.card) (t : MachineState) (hit : t∈support (rebuilding td p)) :
+    t.pc=wordPC 13146 := by
+  simp only [rebuilding,mem_support_bind_iff,support_pure,Set.mem_singleton_iff] at hit
+  obtain ⟨u,ran,rfl⟩:=hit
+  exact mid_pc u (post_positions _ _ u p p.card 0 (by omega) (Handoff.start td p nz) _ (cells td p nz) (index td p nz) ran).1.pc
 
 def rest (p : Positions) := 549755813888-(replaySteps p+9+loopSteps p p.card 0)
 private theorem allowance (p : Positions) :
@@ -63,16 +208,16 @@ private theorem allowance (p : Positions) :
   have q:=GroupedOpening.Layout2F.loop_steps_bound p p.card 0
   change 549755813888=_ ∧ _;unfold rest replaySteps;omega
 
-def price (p : Positions) := 45+OpeningCode.dispSteps (p.card%128)+posSteps p.card+434*p.card+loopCycles p p.card 0
-def calls (p : Positions) := 62*p.card+loopCalls p p.card 0
-def writer (t : MachineState) (p : Positions) := loopTrace p p.card 0 (WriterFrame.writerStart t)
+def price (p : Positions) := 44+OpeningCode.dispSteps (p.card%128)+posSteps p.card+399*p.card+loopCycles p p.card 0
+def calls (p : Positions) := 57*p.card+loopCalls p p.card 0
+def writer (t : MachineState) (p : Positions) := loopTrace p p.card 0 (WriterFrame.writerStart (t.setPC (wordPC 732)))
 
 private theorem hand (td : TD) (p : Positions) (nz : 0< p.card) (s : MachineState) (h : s∈support (rebuilding td p)) :
     execute image (9+(loopSteps p p.card 0+rest p)) s true =
       (do let u ← writer s p; let z ← execute image (rest p) u true
           return z.charge (9+loopCycles p p.card 0) (loopCalls p p.card 0)) := by
   obtain ⟨legal,ready⟩:=exit td p nz s h
-  rw [WriterFrame.run s legal,GroupedOpening.Layout2F.w64_loop_run (virtualTd s) p (keyOf (virtualTd s)) _ p.card 0 _ ready (by omega)]
+  rw [EpilogueRows.run s (exit_pc td p nz s h) legal,GroupedOpening.Layout2F.w64_loop_run (virtualTd s) p (keyOf (virtualTd s)) _ p.card 0 _ ready (by omega)]
   simp only [writer,bind_assoc,pure_bind]
   apply bind_congr;intro u;apply bind_congr;intro z;apply congrArg Pure.pure;cases z
   simp [Execution.charge,Nat.add_assoc]
