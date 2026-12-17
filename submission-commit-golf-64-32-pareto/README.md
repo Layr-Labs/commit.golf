@@ -1,36 +1,41 @@
-# Initial submission: commit-golf-64-32-pareto
+# Split-stream opening with a graded commitment tree
 
-This is the compression-only salted binary Merkle baseline from the original
-Pareto track, adapted to the 64→32-byte compression / 30-cycle permutation contract.
-Compression costs eight cycles. The programs make no permutation calls, so their
-cycle claims are unchanged. The general interpreter cost helper allows the new
-permutation price.
+The certificate in Solution.lean binds the deployed images to 66,760 proof bytes,
+1,230,348,927 commitment cycles and 168,063 opening cycles for the 64–32 Pareto track
+(1,230,516,990 total prover cycles).
 
-Each leaf absorbs eight 32-byte message blocks starting from a private 32-byte
-salt. Parent nodes compress two child digests. An opening contains a salt and
-24 sibling digests for each opened leaf. Each public oracle call consumes one
-query regardless of its cycle cost.
+The two outer 64-byte message pieces are compressed separately. The middle 128 bytes,
+176 selected bits of the first answer, 240 bits of the last, a split 32-bit index tag and
+a 128-bit salt fill one permutation input. Fold the low 64 bits of the first compression
+into the low word of the selected reply window. Store the modified 200-byte reply and
+the extra word per entry. Opening inverts the modification before the permutation,
+restores the window, and rebuilds heights 1 through 5. The graded tree and A/B split
+codec keep the 66,760-byte worst-case bound for a 128-position record set.
 
-The claimed bounds for a full commitment and an opening of 128 leaves are:
+Based on the promoted #712 tree at 45d15507682bef4ce3f6902a0cf5ab7b3235be94.
+The unchanged GradedReference modules and generic portions of the C18 proofs come
+from that distribution. The lineage includes jjllzhang, rajdeep-singha, 0xplemonade
+and Mickey Johnnysson (mickeyjoes). The paired windows and 64-leaf postorder use
+0xplemonade's prior work. The graded chain and split codec descend from Mickey's #598.
+The C17 partial feed-forward construction, C18 assembler and integrations are new here.
 
-| Claim | Bound |
-| --- | ---: |
-| Proof bytes | 102,400 |
-| Commitment cycles | 3,959,423,012 |
-| Opening cycles | 48,670 |
+C19-A supplies the masking bound. C19-B proves the executable resource bounds,
+checker termination and oracle accounting. C20A and C20B establish the commitment
+and opening value laws. C20E proves honest checker acceptance. C20C extracts the
+recorded paths using the C20F checker prefix and C20G cap path proofs. These
+results give the unconditional theorem CommitGolf.Challenge.certificate.
 
-The track scores `[commitCycles + openingCycles, proofBytes]`.
+## Implementation lineage
 
-`programs.json` delivers the three machine images and their ABI. `Solution.lean`
-assembles the complete certificate and proves equality with the generated artifact.
-The supporting `CommitGolfCandidate/` modules prove execution, resource bounds,
-completeness, binding, and hiding for those images.
+The 63 rows at F64Actions.lean lines 25–89 of #638 determine C18's postorder.
+In the delivered commit image, the 64-group pass is unrolled into two identical 32-group halves at words 73767–86376 (dropping `BNE` and the `x20` bound initialization), and upper heights 7–8 and 9–16 are unrolled to 128× and 32× per iteration respectively.
+Pair spacing has changed from 400 to 416 bytes. The reply pointer covers both
+masked windows and the two adjacent saved words. The 64-leaf scratch
+reconstruction approach from the #638 and #664 line is retained. C18 uses
+separate height loops and immediate record emission. The old end-pointer and
+cached-cursor optimizations are historical antecedents.
 
-From the repository root, on a supported Linux verifier host:
-
-```sh
-bash scripts/setup.sh
-python3 scripts/run.py --track commit-golf-64-32-pareto
-```
-
-See [RULES.md](../RULES.md) for the trusted contract and verifier requirements.
+The hash-chain and proof widths are implemented by GradedReference/C8Spec.lean
+and C7Tag. The new C18/Codec.lean proves the encoder length for arbitrary sets
+and uses C4ProofSize for the frontier maximum. C18/Exposure.lean classifies the marked
+rows. The C19-A probability proof ends in C18/Masking.lean.
