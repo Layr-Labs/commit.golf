@@ -17,20 +17,21 @@ set_option maxHeartbeats 400000
 attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.decode
 
 def orig (td : TD) (p : Positions) := K1Artifact.submission.initialState .opening (td,p)
-def entered (td : TD) (p : Positions) := OpeningCode.entryState (orig td p) 26
+def entered (td : TD) (p : Positions) := OpeningCode.entryState (orig td p) 33
 /-- Where the four-way unrolled rebuild loop starts: after the prologue and the batch-size dispatch. -/
 def beginAt (td : TD) (p : Positions) := OpeningCode.dispatched (entered td p) (p.card%128)
 
 theorem nonzero (td : TD) (p : Positions) (pos : 0< p.card) : (orig td p).getReg .x16≠0 := by
   exact nonempty_count p pos
 
-theorem entered_pc (td : TD) (p : Positions) (pos : 0< p.card) : (entered td p).pc=wordPC 12355 :=
+theorem entered_pc (td : TD) (p : Positions) (pos : 0< p.card) : (entered td p).pc=wordPC 12362 :=
   (OpeningCode.entry_regs (orig td p) rfl (nonzero td p pos) rfl rfl).1
 
 theorem entered_low (td : TD) (p : Positions) (pos : 0< p.card) :
-    (entered td p).getReg .x16 &&& 127#64=BitVec.ofNat 64 (p.card%128) := by
-  unfold entered
-  rw [(entry_abi (orig td p) (nonzero td p pos)).stable .x16 (by decide) (by decide) (by decide) (by decide) (by decide)]
+    (entered td p).getReg .x29=BitVec.ofNat 64 (p.card%128) := by
+  have h := (OpeningCode.entry_regs (orig td p) rfl (nonzero td p pos) rfl rfl).2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  change (entered td p).getReg .x29 = _ at h
+  rw [h, show (orig td p).getReg .x16 = BitVec.ofNat 64 p.card from rfl]
   exact OpeningCode.low_bits p.card
 
 theorem begin_mem (td : TD) (p : Positions) (pos : 0< p.card) : (beginAt td p).mem=(entered td p).mem :=

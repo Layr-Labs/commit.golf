@@ -13,7 +13,7 @@ attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.deco
 structure PassEntry (d n k : Nat) (s : MachineState) : Prop where
   base : BaseRegs s
   pc : s.pc=wordPC (if k=0 then exitWord d else head d)
-  live : 0<k → RowRegs s (flag d) n k
+  live : 0<k → RowRegs s (flag d) n (2*count d)
 
 def turn (d n left : Nat) (s : MachineState) : Trace := do
   let t ← rows (width d) n s
@@ -27,6 +27,7 @@ theorem counted_turn (o : Oracle) (d n left : Nat) (s : MachineState) :
   rw [turn,oracle_run_bind,counted_rows,pure_bind];simp only [oracle_run_pure,pure_bind,fixedTurn,Nat.add_zero]
 
 theorem turn_run (d : Fin 16) (n k : Nat) (s : MachineState) (hi : n+width d.val≤2^24) (lim : k+1≤groups d.val)
+    (inv : n+(k+1)*width d.val=2*count d.val)
     (ent : PassEntry d.val n (k+1) s) :
     Runs Group.img s (turn d.val n (k+1) s) (6*width d.val+edgeSteps d.val (k+1)) (width d.val) := by
   have pc : s.pc=wordPC (head d.val) := by simpa only [Nat.succ_ne_zero,ite_false] using ent.pc
@@ -39,7 +40,9 @@ theorem turn_run (d : Fin 16) (n k : Nat) (s : MachineState) (hi : n+width d.val
   apply compose a
   intro t ht
   obtain ⟨r,p⟩ := rows_post (flag d.val) _ n _ _ s t regs pc ht
-  exact edge_run d t (k+1) (by omega) lim p r.counter
+  have inv' : (n+width d.val)+((k+1)-1)*width d.val=2*count d.val := by
+    rw [Nat.add_sub_cancel]; rw [Nat.succ_mul] at inv; omega
+  exact edge_run d t (n+width d.val) (k+1) (by omega) lim inv' p r
 
 theorem turn_post (d : Fin 16) (n k : Nat) (s t : MachineState) (lim : k+1≤groups d.val)
     (ent : PassEntry d.val n (k+1) s) (h : t∈support (turn d.val n (k+1) s)) :
@@ -64,16 +67,17 @@ def passSteps (d : Nat) : Nat → Nat
   | k+1 => (6*width d+edgeSteps d (k+1))+passSteps d k
 
 theorem passes_run (d : Fin 16) (n k : Nat) (s : MachineState) (lim : k≤groups d.val)
-    (hi : n+k*width d.val≤2^24) (ent : PassEntry d.val n k s) :
+    (hi : n+k*width d.val≤2^24) (inv : k=0 ∨ n+k*width d.val=2*count d.val) (ent : PassEntry d.val n k s) :
     Runs Group.img s (passes d.val n k s) (passSteps d.val k) (k*width d.val) := by
   induction k generalizing n s with
   | zero => simp [Runs,passes,passSteps,Execution.charge]
   | succ k ih =>
-    rw [Nat.succ_mul] at hi ⊢
+    have inv1 : n+(k+1)*width d.val=2*count d.val := inv.resolve_left (Nat.succ_ne_zero k)
+    rw [Nat.succ_mul] at hi inv1 ⊢
     rw [Nat.add_comm (k*width d.val) _,passSteps,passes]
-    apply compose (turn_run d n k s (by omega) lim ent)
+    apply compose (turn_run d n k s (by omega) lim (by rw [Nat.succ_mul];omega) ent)
     intro t hit
-    exact ih (n+width d.val) t (by omega) (by omega) (turn_post d _ _ _ _ lim ent hit)
+    exact ih (n+width d.val) t (by omega) (by omega) (Or.inr (by omega)) (turn_post d _ _ _ _ lim ent hit)
 
 theorem passes_post (d : Fin 16) (n k : Nat) (s t : MachineState) (lim : k≤groups d.val)
     (ent : PassEntry d.val n k s) (reach : t∈support (passes d.val n k s)) :

@@ -18,8 +18,8 @@ structure BaseRegs (s : MachineState) : Prop where
   out : s.getReg .x8=4294971392
   mask : s.getReg .x6=16383
 
-structure RowRegs (s : MachineState) (multi : Bool) (n left : Nat) extends BaseRegs s, ParentRegs s n where
-  counter : multi = true → s.getReg .x20=BitVec.ofNat 64 left
+structure RowRegs (s : MachineState) (multi : Bool) (n endNode : Nat) extends BaseRegs s, ParentRegs s n where
+  counter : multi = true → s.getReg .x20=wordAddress (treeWord endNode)
 
 theorem post_row (s : MachineState) (multi : Bool) (n : Nat) (y : BitVec 256) (left : Nat) (r : RowRegs s multi n left) :
     RowRegs (after s n y) multi (n+1) left := by

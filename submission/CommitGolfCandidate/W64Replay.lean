@@ -145,6 +145,6 @@ theorem retained_disjoint (i : Index) (n : Nat) (small : n<131072) : ¬ Kept (gr
   unfold Kept InRow groupOf;omega
 
 theorem replay_calls (k : Nat) : (32+16+8+4+2-5)*k + 35*k ≤ 97*k := by omega
-theorem batch_cycles : 68316 + (620*128+8) = 147684 := by decide
+theorem batch_cycles : 68316 + (610*128+16) = 146412 := by decide
 
 end CommitGolfCandidate.W64.Replay

@@ -13,7 +13,7 @@ attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.deco
 def levelTrace (d : Nat) (s : MachineState) := passes d (count d) (groups d) (seq s (cmds d))
 def fixedLevel (o : Oracle) (d : Nat) (s : MachineState) := fixedPasses o d (count d) (groups d) (seq s (cmds d))
 def levelSteps (d : Nat) := (cmds d).length+passSteps d (groups d)
-def pcBefore (k : Nat) := wordPC (if k=0 then 261317 else start (k-1))
+def pcBefore (k : Nat) := wordPC (if k=0 then 261312 else start (k-1))
 
 private theorem exit_ref (d : Fin 16) : wordPC (exitWord d.val)=pcBefore d.val :=
   congrArg wordPC (geometry d).2.2.2.2.2.2.2.2.2
@@ -32,7 +32,7 @@ theorem level_run (d : Fin 16) (s : MachineState) (r : BaseRegs s) (pc : s.pc=wo
   have ec := gm.2.2.2.2.2.2.1
   let t:=seq s (cmds d.val)
   have a:=Straight.run Group.img s (cmds d.val) (pc ▸ setup_listed d)
-  have b:=passes_run d (count d.val) (groups d.val) t (by omega) (by rw [←ec];omega) (prepared d s r pc)
+  have b:=passes_run d (count d.val) (groups d.val) t (by omega) (by rw [←ec];omega) (Or.inr (by rw [←ec];omega)) (prepared d s r pc)
   have combined := compose (next:=passes d.val (count d.val) (groups d.val)) a (by
     intro t' hit;simp only [support_pure,Set.mem_singleton_iff] at hit;subst t';exact b)
   simpa only [levelTrace,levelSteps,pure_bind,Nat.zero_add,←ec] using combined
@@ -70,7 +70,7 @@ def finalState (o : Oracle) : Nat → MachineState → MachineState
 def stepTotal : Nat → Nat | 0 => 0 | k+1 => levelSteps k+stepTotal k
 def callTotal : Nat → Nat | 0 => 0 | k+1 => count k+callTotal k
 
-theorem totals : stepTotal 16=393352 ∧ callTotal 16=65535 := by decide +kernel
+theorem totals : stepTotal 16=393322 ∧ callTotal 16=65535 := by decide +kernel
 
 theorem run_all (k : Nat) (s : MachineState) (small : k≤16) (r : BaseRegs s) (pc : s.pc=pcBefore k) :
     Runs Group.img s (levels k s) (stepTotal k) (callTotal k) := by
@@ -84,7 +84,7 @@ theorem run_all (k : Nat) (s : MachineState) (small : k≤16) (r : BaseRegs s) (
     exact ih t (by omega) rc pt
 
 theorem post_all (k : Nat) (s t : MachineState) (small : k≤16) (r : BaseRegs s) (pc : s.pc=pcBefore k)
-    (hit : t∈support (levels k s)) : BaseRegs t ∧ t.pc=wordPC 261317 := by
+    (hit : t∈support (levels k s)) : BaseRegs t ∧ t.pc=wordPC 261312 := by
   induction k generalizing s with
   | zero => simp only [levels,support_pure,Set.mem_singleton_iff] at hit;subst t;exact ⟨r,pc⟩
   | succ k ih =>

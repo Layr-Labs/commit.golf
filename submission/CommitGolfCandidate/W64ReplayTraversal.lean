@@ -16,11 +16,11 @@ set_option maxHeartbeats 450000
 attribute [local irreducible] execute ArtifactEncoding.decode readBuffer writeBits
 
 def modified : List Reg := [.x10,.x12,.x17,.x29]
-theorem setup_keeps (r : Fin 5) (s : MachineState) (q : Reg) (keep_ : q∉modified) :
-    (seq s (setupOps r)).getReg q=s.getReg q := by
-  have bounded : ∀ i : Fin 5, ∀ q : Reg, q∉modified → ∀ c∈setupOps i, dest c≠some q := by
-    intro i q;cases q <;> fin_cases i <;> decide +kernel
-  exact keep s _ q (bounded r q keep_)
+theorem setup_keeps (v : Fin 32) (r : Fin 5) (s : MachineState) (q : Reg) (keep_ : q∉modified) :
+    (seq s (setupOps v r)).getReg q=s.getReg q := by
+  have bounded : ∀ u : Fin 32, ∀ i : Fin 5, ∀ q : Reg, q∉modified → ∀ c∈setupOps u i, dest c≠some q := by
+    intro u i q;cases q <;> fin_cases i <;> revert u <;> decide +kernel
+  exact keep s _ q (bounded v r q keep_)
 
 structure Common (g : Nat) (s : MachineState) : Prop where
   groupReg : s.getReg .x7=BitVec.ofNat 64 (256*g)
@@ -28,46 +28,67 @@ structure Common (g : Nat) (s : MachineState) : Prop where
   size : s.getReg .x11=64
   kind : s.getReg .x13=0
   stride : s.getReg .x30=2048
+  stride2 : s.getReg .x4=4096
   bases : ∀ i : Fin 5, s.getReg (baseReg i)=wordAddress (target i 0 0)
+  basesPlus : ∀ i : Fin 5, s.getReg (basePlusReg i)=wordAddress (target i 0 1)
 
 theorem Common.congr {g s t} (c : Common g s) (h : ∀ q, q∉modified → t.getReg q=s.getReg q) : Common g t :=
   ⟨(h _ (by decide)).trans c.groupReg,(h _ (by decide)).trans c.mode,(h _ (by decide)).trans c.size,
-    (h _ (by decide)).trans c.kind,(h _ (by decide)).trans c.stride,fun i => (h _ (by fin_cases i <;> decide)).trans (c.bases i)⟩
+    (h _ (by decide)).trans c.kind,(h _ (by decide)).trans c.stride,(h _ (by decide)).trans c.stride2,
+    fun i => (h _ (by fin_cases i <;> decide)).trans (c.bases i),
+    fun i => (h _ (by fin_cases i <;> decide)).trans (c.basesPlus i)⟩
 
-theorem step_back (S k : Nat) (hk : k≤ 63) :
-    wordAddress (S+4*k)+BitVec.ofNat 64 (18446744073709551616-32*k)=wordAddress S := by
-  unfold wordAddress;rw [←BitVec.ofNat_add];apply BitVec.eq_of_toNat_eq;simp only [BitVec.toNat_ofNat]
-  have e : 8*(S+4*k)+(18446744073709551616-32*k)=8*S+18446744073709551616 := by omega
-  rw [e,Nat.add_mod_right]
+theorem step_back_gen (S b off : Nat) (hb : b ≤ 2048) (heq : 8 * (S + off) = 8 * S + b) :
+    wordAddress (S + off) + BitVec.ofNat 64 (18446744073709551616 - b) = wordAddress S := by
+  unfold wordAddress; rw [←BitVec.ofNat_add]; apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_ofNat]
+  have e : 8 * (S + off) + (18446744073709551616 - b) = 8 * S + 18446744073709551616 := by omega
+  rw [e, Nat.add_mod_right]
 
 def sourceReg (r : Fin 5) := if r.val=0 then Reg.x10 else Reg.x12
-/-- What the source register holds at a stage's setup: stage 0's `a0` is its source; a later stage's `a2` is the
-previous stage's last output, `4*(2*width r-1)` words past this stage's source. -/
-def sourceAt (r : Fin 5) (g : Nat) := if r.val=0 then source r g 0 else source r g 0+4*(2*width r-1)
+def prevEnd (v : Fin 32) (r : Fin 5) : Nat :=
+  if h : 0 < r.val then endCell v ⟨r.val - 1, by omega⟩ else 0
+def sourceAt (v : Fin 32) (r : Fin 5) (g : Nat) :=
+  if r.val=0 then source r g (startCell v r) else source r g 0 + 4 * prevEnd v r
+
 structure Start (v : Fin 32) (r : Fin 5) (g : Nat) (s : MachineState) extends Common g s where
   pc : s.pc=wordPC (setupPC v r)
-  src : s.getReg (sourceReg r)=wordAddress (sourceAt r g)
+  src : s.getReg (sourceReg r)=wordAddress (sourceAt v r g)
+
+private theorem back_arith : ∀ v : Fin 32, ∀ r : Fin 5, 0 < r.val →
+    back v r ≤ 992 ∧ 8 * (4 * prevEnd v r) = 8 * (8 * startCell v r) + back v r := by
+  decide +kernel
 
 theorem begin_level (v : Fin 32) (r : Fin 5) (g : Nat) (s : MachineState) (small : g<65536) (st : Start v r g s) :
-    Entry v r g 0 (seq s (setupOps r)) := by
-  have h:=setup_targets r s g small st.groupReg st.bases
-  have cm:=st.toCommon.congr (setup_keeps r s)
+    Entry v r g 0 (seq s (setupOps v r)) := by
+  have h:=setup_targets v r s g small st.groupReg st.bases st.basesPlus
+  have cm:=st.toCommon.congr (setup_keeps v r s)
+  rw [← ptrCell_zero v r] at h
   by_cases z : r.val=0
-  · have value:=setup_source_zero r s z
-    exact ⟨setup_end v r s st.pc,value.trans (by simpa only [sourceReg,sourceAt,if_pos z] using st.src),
-       h,cm.mode,cm.size,cm.kind,cm.stride⟩
-  · have x:=setup_source r s (by omega)
-    have sx : s.getReg .x12=wordAddress (source r g 0+4*(2*width r-1)) := by
+  · have value:=setup_source_zero v r s z
+    have src0 : s.getReg .x10 = wordAddress (source r g (ptrCell v r 0)) := by
+      rw [ptrCell_zero]; simpa only [sourceReg,sourceAt,if_pos z] using st.src
+    exact ⟨setup_end v r s st.pc,value.trans src0,
+       h,cm.mode,cm.size,cm.kind,cm.stride,cm.stride2⟩
+  · have pos : 0 < r.val := by omega
+    have x:=setup_source v r s pos
+    have sx : s.getReg .x12=wordAddress (source r g 0+4*prevEnd v r) := by
       simpa only [sourceReg,sourceAt,if_neg z] using st.src
     rw [sx] at x
-    refine ⟨setup_end v r s st.pc,x.trans ?_,h,cm.mode,cm.size,cm.kind,cm.stride⟩
-    have hb : back r=32*(2*width r-1) := by fin_cases r <;> simp_all [back,width]
-    rw [hb];exact step_back _ _ (by fin_cases r <;> simp [width])
+    refine ⟨setup_end v r s st.pc,x.trans ?_,h,cm.mode,cm.size,cm.kind,cm.stride,cm.stride2⟩
+    rw [ptrCell_zero]
+    have ba := back_arith v r pos
+    have s_eq : source r g (startCell v r) = source r g 0 + 8 * startCell v r := by
+      fin_cases r <;> simp [source,node,treeWord] at z ⊢ <;> omega
+    have lhs_eq : source r g 0 + 4 * prevEnd v r = source r g (startCell v r) + (4 * prevEnd v r - 8 * startCell v r) := by
+      rw [s_eq]; omega
+    rw [lhs_eq]
+    exact step_back_gen (source r g (startCell v r)) (back v r) (4 * prevEnd v r - 8 * startCell v r)
+      (by omega) (by rw [s_eq]; omega)
 
-def level (v : Fin 32) (r : Fin 5) (g : Nat) (s : MachineState) := roll v r g (width r) 0 (seq s (setupOps r))
+def level (v : Fin 32) (r : Fin 5) (g : Nat) (s : MachineState) := roll v r g (width r) 0 (seq s (setupOps v r))
 noncomputable def fixedLevel (o : Oracle) (v : Fin 32) (r : Fin 5) (g : Nat) (s : MachineState) :=
-  evaluated o v r g (width r) 0 (seq s (setupOps r))
-def levelSteps (v : Fin 32) (r : Fin 5) := (setupOps r).length+steps v r (width r) 0
+  evaluated o v r g (width r) 0 (seq s (setupOps v r))
+def levelSteps (v : Fin 32) (r : Fin 5) := (setupOps v r).length+steps v r (width r) 0
 def levelCalls (v : Fin 32) (r : Fin 5) := calls v r (width r) 0
 
 theorem run_level (v : Fin 32) (r : Fin 5) (g : Nat) (s : MachineState) (small : g<65536) (st : Start v r g s) :
@@ -82,19 +103,19 @@ theorem counted_level (o : Oracle) (v : Fin 32) (r : Fin 5) (g : Nat) (s : Machi
     o.run (level v r g s)=pure (fixedLevel o v r g s,levelCalls v r) := roll_counted ..
 
 theorem post_level (v : Fin 32) (r : Fin 5) (g : Nat) (s t : MachineState) (small : g<65536) (st : Start v r g s) (hit : t∈support (level v r g s)) :
-    t.pc=wordPC (finish v r) ∧ t.getReg .x12=wordAddress (target r g (width r-1)) ∧
+    t.pc=wordPC (finish v r) ∧ t.getReg .x12=wordAddress (target r g (endCell v r)) ∧
     ∀ q, q∉modified → t.getReg q=s.getReg q := by
   have ⟨end_,held⟩:=roll_post v r g (width r) 0 _ t (by omega) (Cursor.start (begin_level v r g s small st)) hit
   refine ⟨by simpa [here] using end_.pc,by simpa using end_.last (by omega),?_⟩
   intro q h
   exact (held q (by intro e;subst q;exact h (by decide)) (by intro e;subst q;exact h (by decide))).trans
-    (setup_keeps r s q h)
+    (setup_keeps v r s q h)
 
-/-- The index cursor across a level: no stage moves it (copy 3's latch does). -/
+/-- The index cursor across a level: no stage moves it (copy K-1's latch does). -/
 theorem level_index (v : Fin 32) (r : Fin 5) (g : Nat) (s t : MachineState) (small : g<65536) (st : Start v r g s) (hit : t∈support (level v r g s)) :
     t.getReg .x17=s.getReg .x17 := by
   have ⟨_,held⟩:=roll_post v r g (width r) 0 _ t (by omega) (Cursor.start (begin_level v r g s small st)) hit
-  exact (held _ (by decide) (by decide)).trans (setup_index r s)
+  exact (held _ (by decide) (by decide)).trans (setup_index v r s)
 
 theorem frame_roll (origin s t : MachineState) (v : Fin 32) (r : Fin 5) (g k j : Nat) (small : g<65536)
     (room : j+k≤ width r) (cur : Cursor v r g j s) (heap : Heap) (m : MemoryAt origin s heap)
@@ -113,7 +134,7 @@ theorem frame_level (origin s t : MachineState) (v : Fin 32) (r : Fin 5) (g : Na
     (st : Start v r g s) (heap : Heap) (m : MemoryAt origin s heap) (hit : t∈support (level v r g s)) :
     ∃ h, MemoryAt origin t h :=
   frame_roll origin _ t v r g _ 0 small (by omega) (Cursor.start (begin_level v r g s small st)) heap
-    (m.congr (setup_mem r s)) hit
+    (m.congr (setup_mem v r s)) hit
 
 theorem content_level {w : Nat} (o : Oracle) (td : BitVec w) (origin s : MachineState) (v : Fin 32) (r : Fin 5) (g : Nat)
     (small : g<65536) (st : Start v r g s) (heap : Heap) (m : MemoryAt origin s heap) (pairs : PairsAt origin td) :
@@ -121,7 +142,7 @@ theorem content_level {w : Nat} (o : Oracle) (td : BitVec w) (origin s : Machine
   have empty (b h : Nat) (f k : Heap) : partialRow b 0 h f k=k := by
     funext n;unfold partialRow;exact if_neg (by omega)
   have h:=roll_memory o td origin _ heap v r g (width r) 0 small (by omega) (Cursor.start (begin_level v r g s small st))
-    (by rw [empty];exact m.congr (setup_mem r s)) pairs
+    (by rw [empty];exact m.congr (setup_mem v r s)) pairs
   simpa only [fixedLevel,Nat.zero_add,complete_prefix] using h
 
 end CommitGolfCandidate.W64.ReplayStep
@@ -137,11 +158,11 @@ set_option maxHeartbeats 450000
 attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.decode
 
 def stageAt (left : Nat) : Fin 5 := ⟨(5-left)%5,Nat.mod_lt _ (by decide)⟩
-/-- Where the variant is with `left` stages to go: a stage's setup, or the variant's return jump. -/
-def siteAt (v : Fin 32) (left : Nat) := if left=0 then OpeningCode.V+256*v.val+213 else setupPC v (stageAt left)
+/-- Where the variant is with `left` stages to go: a stage's setup, or the variant's return jump (word 203). -/
+def siteAt (v : Fin 32) (left : Nat) := if left=0 then OpeningCode.V+256*v.val+203 else setupPC v (stageAt left)
 structure StageEntry (v : Fin 32) (g left : Nat) (s : MachineState) extends Common g s where
   pc : s.pc=wordPC (siteAt v left)
-  src : 0< left → s.getReg (sourceReg (stageAt left))=wordAddress (sourceAt (stageAt left) g)
+  src : 0< left → s.getReg (sourceReg (stageAt left))=wordAddress (sourceAt v (stageAt left) g)
 
 private theorem startOf {v g i s} (st : StageEntry v g (i+1) s) : Start v (stageAt (i+1)) g s :=
   ⟨st.toCommon,by simpa only [siteAt,Nat.succ_ne_zero,ite_false] using st.pc,st.src (by omega)⟩
@@ -150,9 +171,9 @@ set_option maxHeartbeats 4000000 in
 private theorem links : ∀ v : Fin 32, ∀ i : Fin 5, finish v (stageAt (i.val+1))=siteAt v i.val ∧
     (0< i.val → sourceReg (stageAt i.val)=.x12) := by decide +kernel
 
-private theorem links_address (i : Fin 5) (g : Nat) (pos : 0< i.val) :
-    target (stageAt (i.val+1)) g (width (stageAt (i.val+1))-1)=sourceAt (stageAt i.val) g := by
-  fin_cases i <;> simp [stageAt,sourceAt,source,target,node,width,treeWord] at pos ⊢ <;> omega
+private theorem links_address (v : Fin 32) (i : Fin 5) (g : Nat) (pos : 0< i.val) :
+    target (stageAt (i.val+1)) g (endCell v (stageAt (i.val+1)))=sourceAt v (stageAt i.val) g := by
+  fin_cases i <;> simp [stageAt,sourceAt,prevEnd,source,target,node,width,treeWord] at pos ⊢ <;> omega
 
 private theorem nextStage {v g i s t} (small : g<65536) (hi : i<5) (st : StageEntry v g (i+1) s)
     (hit : t∈support (level v (stageAt (i+1)) g s)) :
@@ -161,7 +182,7 @@ private theorem nextStage {v g i s t} (small : g<65536) (hi : i<5) (st : StageEn
   let d : Fin 5:=⟨i,hi⟩
   refine ⟨⟨st.toCommon.congr kept,pc.trans (congrArg wordPC (links v d).1),?_⟩,kept⟩
   intro pos
-  rw [(links v d).2 pos,←links_address d g pos];exact addr
+  rw [(links v d).2 pos,←links_address v d g pos];exact addr
 
 def stages (v : Fin 32) (g : Nat) : Nat → MachineState → Trace
   | 0,s => pure s
@@ -174,7 +195,7 @@ def groupSteps (v : Fin 32) : Nat → Nat
 def groupCalls (v : Fin 32) : Nat → Nat
   | 0 => 0 | i+1 => levelCalls v (stageAt (i+1))+groupCalls v i
 set_option maxHeartbeats 4000000 in
-theorem group_cost : ∀ v : Fin 32, groupSteps v 5=210 ∧ groupCalls v 5=57 := by decide +kernel
+theorem group_cost : ∀ v : Fin 32, groupSteps v 5=200 ∧ groupCalls v 5=57 := by decide +kernel
 
 theorem run_stages (v : Fin 32) (g i : Nat) (s : MachineState) (small : g<65536) (hi : i≤5) (st : StageEntry v g i s) :
     Runs image s (stages v g i s) (groupSteps v i) (groupCalls v i) := by
@@ -186,7 +207,7 @@ theorem run_stages (v : Fin 32) (g i : Nat) (s : MachineState) (small : g<65536)
 
 theorem post_stages (v : Fin 32) (g i : Nat) (s t : MachineState) (small : g<65536) (hi : i≤5) (st : StageEntry v g i s)
     (hit : t∈support (stages v g i s)) :
-    t.pc=wordPC (OpeningCode.V+256*v.val+213) ∧ ∀ q, q∉modified → t.getReg q=s.getReg q := by
+    t.pc=wordPC (OpeningCode.V+256*v.val+203) ∧ ∀ q, q∉modified → t.getReg q=s.getReg q := by
   induction i generalizing s with
   | zero =>
     simp only [stages,support_pure,Set.mem_singleton_iff] at hit;subst t
@@ -264,11 +285,14 @@ structure LoopAt (j left : Nat) (s : MachineState) : Prop where
   indexPtr : s.getReg .x17+BitVec.ofNat 64 (8*(copyOf left).val)=indexAt j
   endPtr : s.getReg .x31=indexAt (j+left)
   pairBase : s.getReg .x28=4831842472
+  pairBase1 : s.getReg .x20=4831844520
   stride : s.getReg .x30=2048
+  stride2 : s.getReg .x4=4096
   mode : s.getReg .x5=0
   size : s.getReg .x11=64
   kind : s.getReg .x13=0
   bases : ∀ i : Fin 5, s.getReg (baseReg i)=wordAddress (target i 0 0)
+  basesPlus : ∀ i : Fin 5, s.getReg (basePlusReg i)=wordAddress (target i 0 1)
   table : s.getReg .x3=wordPC OpeningCode.V
 
 def groupId (i : Index) := i.val/256
@@ -299,28 +323,32 @@ private theorem valid_at (s : MachineState) (j left : Nat) (bound : j+(left+1)�
 
 private theorem at_group (i : Index) (s : MachineState) (j left : Nat) (bound : j+(left+1)≤16777216) (st : LoopAt j (left+1) s)
     (v : s.getMem (indexAt j)=BitVec.ofNat 64 i.val) :
-    StageEntry (variantOf i) (groupId i) 5 (indexed (copyOf (left+1)) s) := by
+    StageEntry (variantOf i) (groupId i) 5 (indexed (copyOf (left+1)) (variantOf i) s) := by
   let c:=copyOf (left+1)
-  have ⟨q,a⟩:=index_regs c s i (by rw [st.indexPtr];exact v) st.pairBase
+  let vf:=variantOf i
+  have ⟨q,a⟩:=index_regs c s i (by rw [st.indexPtr];exact v) st.pairBase st.pairBase1
   have p : s.pc=wordPC (copyPC c) := st.pc.trans (loop_copy left)
   have pc:=(index_run c i s p (valid_at s j left bound st) (by rw [st.indexPtr];exact v) st.table).2.1
-  exact ⟨⟨q,(index_keep c s _ (by decide) (by decide) (by decide) (by decide)).trans st.mode,
-    (index_keep c s _ (by decide) (by decide) (by decide) (by decide)).trans st.size,
-    (index_keep c s _ (by decide) (by decide) (by decide) (by decide)).trans st.kind,
-    (index_keep c s _ (by decide) (by decide) (by decide) (by decide)).trans st.stride,
-    fun i => (index_keep c s _ (by fin_cases i <;> decide) (by fin_cases i <;> decide) (by fin_cases i <;> decide)
-      (by fin_cases i <;> decide)).trans (st.bases i)⟩,
+  exact ⟨⟨q,(index_keep c vf s _ (by decide) (by decide) (by decide) (by decide)).trans st.mode,
+    (index_keep c vf s _ (by decide) (by decide) (by decide) (by decide)).trans st.size,
+    (index_keep c vf s _ (by decide) (by decide) (by decide) (by decide)).trans st.kind,
+    (index_keep c vf s _ (by decide) (by decide) (by decide) (by decide)).trans st.stride,
+    (index_keep c vf s _ (by decide) (by decide) (by decide) (by decide)).trans st.stride2,
+    fun k => (index_keep c vf s _ (by fin_cases k <;> decide) (by fin_cases k <;> decide) (by fin_cases k <;> decide)
+      (by fin_cases k <;> decide)).trans (st.bases k),
+    fun k => (index_keep c vf s _ (by fin_cases k <;> decide) (by fin_cases k <;> decide) (by fin_cases k <;> decide)
+      (by fin_cases k <;> decide)).trans (st.basesPlus k)⟩,
     pc.trans (congrArg wordPC (site_five _).symm),fun _ => by simpa [sourceReg,sourceAt,stageAt,groupId] using a⟩
 
-/-- The variant's last word returns to the next copy (or, from copy `K-1`, to the latch). -/
+/-- The variant's last word (203) returns to the next copy (or, from copy `K-1`, to the latch). -/
 def ret (t : MachineState) := execInstrBr t (.JALR .x0 .x1 0)
 
-private theorem back_code : ∀ u : Fin 32, (OpeningCode.variantRest u.val)[213]?.getD .EBREAK=.JALR .x0 .x1 0 := by
+private theorem back_code : ∀ u : Fin 32, (OpeningCode.variantRest u.val)[203]?.getD .EBREAK=.JALR .x0 .x1 0 := by
   decide +kernel
 
-private theorem back_run (v : Fin 32) (t : MachineState) (pc : t.pc=wordPC (OpeningCode.V+256*v.val+213)) :
+private theorem back_run (v : Fin 32) (t : MachineState) (pc : t.pc=wordPC (OpeningCode.V+256*v.val+203)) :
     Runs image t (Pure.pure (ret t)) 1 0 := by
-  have code := OpeningCode.fetchVariant v.val 213 v.isLt (by decide) t pc
+  have code := OpeningCode.fetchVariant v.val 203 v.isLt (by decide) t pc
   rw [back_code v] at code
   apply deterministic;intro fuel
   rw [Nat.add_comm 1 fuel,execute_ordinary_step _ _ _ _ _ true code rfl] <;> rfl
@@ -330,20 +358,16 @@ private theorem back_pc (t : MachineState) (n : Nat) (h : t.getReg .x1=wordPC n)
   have z : signExtend12 (0 : BitVec 12)=0#64 := rfl
   rw [h,z,BitVec.add_zero,even_pc]
 
-/-- Copy `K-1` of the unrolled body returns into the latch (cursor bump, exit test, loop jump); the others return
-into the next copy. -/
 def finishCopy (c : Fin OpeningCode.K) (t : MachineState) (left : Nat) := if c.val=127 then latched t left else t
 
 def one (i : Index) (left : Nat) (s : MachineState) : Trace := do
-  let t ← stages (variantOf i) (groupId i) 5 (indexed (copyOf left) s)
+  let t ← stages (variantOf i) (groupId i) 5 (indexed (copyOf left) (variantOf i) s)
   return finishCopy (copyOf left) (ret t) left
 
 noncomputable def fixedOne (o : Oracle) (i : Index) (left : Nat) (s : MachineState) :=
-  finishCopy (copyOf left) (ret (fixedStages o (variantOf i) (groupId i) 5 (indexed (copyOf left) s))) left
+  finishCopy (copyOf left) (ret (fixedStages o (variantOf i) (groupId i) 5 (indexed (copyOf left) (variantOf i) s))) left
 
-def stepCost (left : Nat) := if left%128=1 then 219+latchSteps left else 219
-
-private theorem runs_done (t : MachineState) : Runs image t (pure t) 0 0 := by simp [Runs,Execution.charge]
+def stepCost (left : Nat) := if left%128=1 then 209+latchSteps left else 209
 
 theorem one_counted (o : Oracle) (i : Index) (left : Nat) (s : MachineState) :
     o.run (one i left s)=pure (fixedOne o i left s,57) := by
@@ -354,9 +378,9 @@ theorem finish_mem (c : Fin OpeningCode.K) (t : MachineState) (left : Nat) : (fi
 
 private theorem link_after (i : Index) (s t : MachineState) (j left : Nat) (bound : j+(left+1)≤16777216)
     (st : LoopAt j (left+1) s) (v : s.getMem (indexAt j)=BitVec.ofNat 64 i.val)
-    (hit : t∈support (stages (variantOf i) (groupId i) 5 (indexed (copyOf (left+1)) s))) :
-    t.pc=wordPC (OpeningCode.V+256*(variantOf i).val+213) ∧ (ret t).pc=wordPC (copyPC (copyOf (left+1))+5) ∧
-      ∀ q, q∉modified → t.getReg q=(indexed (copyOf (left+1)) s).getReg q := by
+    (hit : t∈support (stages (variantOf i) (groupId i) 5 (indexed (copyOf (left+1)) (variantOf i) s))) :
+    t.pc=wordPC (OpeningCode.V+256*(variantOf i).val+203) ∧ (ret t).pc=wordPC (copyPC (copyOf (left+1))+5) ∧
+      ∀ q, q∉modified → t.getReg q=(indexed (copyOf (left+1)) (variantOf i) s).getReg q := by
   let c:=copyOf (left+1)
   have ent:=at_group i s j left bound st v
   have ⟨last,reg⟩:=post_stages _ _ 5 _ t (group_bound i) (by decide) ent hit
@@ -369,31 +393,32 @@ theorem one_run (i : Index) (s : MachineState) (j left : Nat) (bound : j+(left+1
     (st : LoopAt j (left+1) s) (v : s.getMem (indexAt j)=BitVec.ofNat 64 i.val) :
     Runs image s (one i (left+1) s) (stepCost (left+1)) 57 := by
   let c:=copyOf (left+1)
+  let vf:=variantOf i
   have pc : s.pc=wordPC (copyPC c) := st.pc.trans (loop_copy left)
   have a:=(index_run c i s pc (valid_at s j left bound st) (by rw [st.indexPtr];exact v) st.table).1
   have ent:=at_group i s j left bound st v
-  have b:=run_stages _ (groupId i) 5 (indexed c s) (group_bound i) (by decide) ent
+  have b:=run_stages _ (groupId i) 5 (indexed c vf s) (group_bound i) (by decide) ent
   by_cases three : c.val=127
   · have cl:=copy_last left three
     have cc:= compose (next:=fun t => Pure.pure (finishCopy c (ret t) (left+1))) b (by
       intro t hit
       have ⟨last,bpc,reg⟩:=link_after i s t j left bound st v hit
       have moved:=stages_index _ _ 5 _ t (group_bound i) (by decide) ent hit
-      have last' : (ret t).pc=wordPC 13134 := by rw [bpc];simp only [copyPC,c] at three ⊢;rw [three]
+      have last' : (ret t).pc=wordPC 13140 := by rw [bpc];simp only [copyPC,c] at three ⊢;rw [three]
       have idx : (bumped (ret t)).getReg .x17=GroupedOpening.indexAt (j+1) := by
         change t.getReg .x17+signExtend12 (1024 : BitVec 12)=_
-        rw [moved,index_keep _ _ .x17 (by decide) (by decide) (by decide) (by decide)]
+        rw [moved,index_keep _ _ _ .x17 (by decide) (by decide) (by decide) (by decide)]
         have h:=cursor_step _ j 127 (by simpa only [c,three] using st.indexPtr)
         rw [show signExtend12 (1024 : BitVec 12)=BitVec.ofNat 64 (8*(127+1)) from rfl];exact h
       have r:=latch_run (ret t) j (left+1) last' idx ((reg .x31 (by decide)).trans
-        ((index_keep _ _ _ (by decide) (by decide) (by decide) (by decide)).trans st.endPtr)) (by omega) bound cl.1
+        ((index_keep _ _ _ _ (by decide) (by decide) (by decide) (by decide)).trans st.endPtr)) (by omega) bound cl.1
       have rb:=back_run _ t last
       have both:=compose (next:=fun _ => Pure.pure (latched (ret t) (left+1))) rb
         (by intro u h;simp only [support_pure,Set.mem_singleton_iff] at h;subst u;exact r)
       simpa only [finishCopy,three,ite_true,pure_bind] using both)
     have d:=compose (next:=fun _ => one i (left+1) s) a (by
       intro u hit;simp only [support_pure,Set.mem_singleton_iff] at hit;subst u;exact cc)
-    have e : stepCost (left+1)=8+(210+(1+latchSteps (left+1))) := by
+    have e : stepCost (left+1)=8+(200+(1+latchSteps (left+1))) := by
       unfold stepCost;rw [if_pos (copy_last left three).1];omega
     rw [e];simpa only [one,pure_bind,(group_cost _).1,(group_cost _).2,Nat.zero_add,Nat.add_zero] using d
   · have cc:= compose (next:=fun t => Pure.pure (finishCopy c (ret t) (left+1))) b (by
@@ -403,27 +428,28 @@ theorem one_run (i : Index) (s : MachineState) (j left : Nat) (bound : j+(left+1
       exact back_run _ t last)
     have d:=compose (next:=fun _ => one i (left+1) s) a (by
       intro u hit;simp only [support_pure,Set.mem_singleton_iff] at hit;subst u;exact cc)
-    have e : stepCost (left+1)=8+(210+1) := by
+    have e : stepCost (left+1)=8+(200+1) := by
       unfold stepCost;apply if_neg;intro h;apply three;show (copyOf (left+1)).val=127;simp only [copyOf];omega
     rw [e];simpa only [one,pure_bind,(group_cost _).1,(group_cost _).2,Nat.zero_add,Nat.add_zero] using d
 
-def positionWrites : List Reg := [.x7,.x10,.x12,.x20,.x17,.x29,.x1]
+def positionWrites : List Reg := [.x7,.x10,.x12,.x17,.x29,.x1]
 theorem one_post (i : Index) (s t : MachineState) (j left : Nat) (bound : j+(left+1)≤16777216) (st : LoopAt j (left+1) s)
     (v : s.getMem (indexAt j)=BitVec.ofNat 64 i.val) (hit : t∈support (one i (left+1) s)) :
     LoopAt (j+1) left t ∧ ∀ q, q∉positionWrites → t.getReg q=s.getReg q := by
   let c:=copyOf (left+1)
+  let vf:=variantOf i
   simp only [one,mem_support_bind_iff,support_pure,Set.mem_singleton_iff] at hit
   obtain ⟨u,seen,rfl⟩:=hit
   have ent:=at_group i s j left bound st v
   have ⟨_,bpc,reg⟩:=link_after i s u j left bound st v seen
   have moved:=stages_index _ _ 5 _ u (group_bound i) (by decide) ent seen
   have kept (q : Reg) (q7 : Reg.x7≠q) (q10 : Reg.x10≠q) (q29 : Reg.x29≠q) (q1 : Reg.x1≠q) (qm : q∉modified) :
-      u.getReg q=s.getReg q := (reg q qm).trans (index_keep _ _ q q7 q10 q29 q1)
-  have u17 : u.getReg .x17=s.getReg .x17 := moved.trans (index_keep _ _ _ (by decide) (by decide) (by decide) (by decide))
+      u.getReg q=s.getReg q := (reg q qm).trans (index_keep _ _ _ q q7 q10 q29 q1)
+  have u17 : u.getReg .x17=s.getReg .x17 := moved.trans (index_keep _ _ _ _ (by decide) (by decide) (by decide) (by decide))
   have keepEnd (q : Reg) (ok : q∉positionWrites) : (finishCopy c (ret u) (left+1)).getReg q=s.getReg q := by
     have flags : ∀ x : Reg, x∉positionWrites →
-        Reg.x17≠x ∧ Reg.x20≠x ∧ Reg.x7≠x ∧ Reg.x10≠x ∧ Reg.x29≠x ∧ Reg.x1≠x ∧ x∉modified := by intro x;cases x <;> decide +kernel
-    obtain ⟨a,b,c',d,e,f,g⟩:=flags q ok
+        Reg.x17≠x ∧ Reg.x7≠x ∧ Reg.x10≠x ∧ Reg.x29≠x ∧ Reg.x1≠x ∧ x∉modified := by intro x;cases x <;> decide +kernel
+    obtain ⟨a,c',d,e,f,g⟩:=flags q ok
     have base : (finishCopy c (ret u) (left+1)).getReg q=u.getReg q := by
       unfold finishCopy;split
       · exact latch_reg (ret u) _ q (Ne.symm a)
@@ -446,9 +472,12 @@ theorem one_post (i : Index) (s t : MachineState) (j left : Nat) (bound : j+(lef
     · rename_i three
       have cn:=copy_next left (by have := (copyOf (left+1)).isLt;simp only [OpeningCode.K] at this;omega)
       rw [show (ret u).getReg .x17=u.getReg .x17 from rfl,u17,cn.2];exact cursor_step _ j _ st.indexPtr
-  refine ⟨⟨pcEnd,idxEnd,?_,(keepEnd _ (by decide)).trans st.pairBase,(keepEnd _ (by decide)).trans st.stride,
+  refine ⟨⟨pcEnd,idxEnd,?_,(keepEnd _ (by decide)).trans st.pairBase,(keepEnd _ (by decide)).trans st.pairBase1,
+    (keepEnd _ (by decide)).trans st.stride,(keepEnd _ (by decide)).trans st.stride2,
     (keepEnd _ (by decide)).trans st.mode,(keepEnd _ (by decide)).trans st.size,(keepEnd _ (by decide)).trans st.kind,
-    fun i => (keepEnd _ (by fin_cases i <;> decide)).trans (st.bases i),(keepEnd _ (by decide)).trans st.table⟩,keepEnd⟩
+    fun k => (keepEnd _ (by fin_cases k <;> decide)).trans (st.bases k),
+    fun k => (keepEnd _ (by fin_cases k <;> decide)).trans (st.basesPlus k),
+    (keepEnd _ (by decide)).trans st.table⟩,keepEnd⟩
   rw [keepEnd _ (by decide),st.endPtr,show j+(left+1)=j+1+left by omega]
 
 theorem one_frame (origin s t : MachineState) (i : Index) (j left : Nat) (bound : j+(left+1)≤16777216) (st : LoopAt j (left+1) s)
@@ -457,7 +486,7 @@ theorem one_frame (origin s t : MachineState) (i : Index) (j left : Nat) (bound 
   simp only [one,mem_support_bind_iff,support_pure,Set.mem_singleton_iff] at hit
   obtain ⟨u,seen,rfl⟩:=hit
   obtain ⟨h,vh⟩:=arbitrary_stages origin _ u _ _ 5 (group_bound i) (by decide) (at_group i s j left bound st v) heap
-    (m.congr (index_mem _ s)) seen
+    (m.congr (index_mem _ _ s)) seen
   exact ⟨h,vh.congr ((finish_mem ..).trans rfl)⟩
 
 theorem fixed_one {w : Nat} (o : Oracle) (td : BitVec w) (origin s : MachineState) (i : Index) (j left : Nat)
@@ -466,6 +495,6 @@ theorem fixed_one {w : Nat} (o : Oracle) (td : BitVec w) (origin s : MachineStat
     MemoryAt origin (fixedOne o i (left+1) s) (Replay.holedGroup (fun n => o.compression (serializedPair td (n-2097152)))
       (Replay.parent o) (Replay.groupOf i) (Replay.pathOf i) heap) :=
   (fixed_stages_memory o td origin _ _ (groupId i) 5 (group_bound i) (by decide)
-    (at_group i s j left bound st v) heap (m.congr (index_mem _ s)) pairs).congr ((finish_mem ..).trans rfl)
+    (at_group i s j left bound st v) heap (m.congr (index_mem _ _ s)) pairs).congr ((finish_mem ..).trans rfl)
 
 end CommitGolfCandidate.W64.ReplayStep

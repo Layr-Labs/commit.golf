@@ -11,11 +11,11 @@ set_option maxHeartbeats 900000
 attribute [local irreducible] ArtifactEncoding.decode
 
 def setup : Nat → List Instr
-  | 15 => [.LUI .x12 256, .ADD .x10 .x12 .x12, .ADD .x12 .x9 .x12, .ADD .x10 .x9 .x10, .ADDI .x20 .x0 8]
-  | 14 => [.LUI .x12 128, .ADD .x10 .x12 .x12, .ADD .x12 .x9 .x12, .ADD .x10 .x9 .x10, .ADDI .x20 .x0 8]
-  | 13 => [.LUI .x12 64, .ADD .x10 .x12 .x12, .ADD .x12 .x9 .x12, .ADD .x10 .x9 .x10, .ADDI .x20 .x0 8]
-  | 12 => [.LUI .x12 32, .ADD .x10 .x12 .x12, .ADD .x12 .x9 .x12, .ADD .x10 .x9 .x10, .ADDI .x20 .x0 4]
-  | 11 => [.LUI .x12 16, .ADD .x10 .x12 .x12, .ADD .x12 .x9 .x12, .ADD .x10 .x9 .x10, .ADDI .x20 .x0 2]
+  | 15 => [.LUI .x12 256, .ADD .x20 .x12 .x12, .ADD .x12 .x9 .x12, .ADD .x20 .x9 .x20, .ADDI .x10 .x20 0]
+  | 14 => [.LUI .x12 128, .ADD .x20 .x12 .x12, .ADD .x12 .x9 .x12, .ADD .x20 .x9 .x20, .ADDI .x10 .x20 0]
+  | 13 => [.LUI .x12 64, .ADD .x20 .x12 .x12, .ADD .x12 .x9 .x12, .ADD .x20 .x9 .x20, .ADDI .x10 .x20 0]
+  | 12 => [.LUI .x12 32, .ADD .x20 .x12 .x12, .ADD .x12 .x9 .x12, .ADD .x20 .x9 .x20, .ADDI .x10 .x20 0]
+  | 11 => [.LUI .x12 16, .ADD .x20 .x12 .x12, .ADD .x12 .x9 .x12, .ADD .x20 .x9 .x20, .ADDI .x10 .x20 0]
   | 10 => [.LUI .x12 8, .ADD .x10 .x12 .x12, .ADD .x12 .x9 .x12, .ADD .x10 .x9 .x10]
   | 9 => [.LUI .x12 4, .ADD .x10 .x12 .x12, .ADD .x12 .x9 .x12, .ADD .x10 .x9 .x10]
   | 8 => [.LUI .x12 2, .ADD .x10 .x12 .x12, .ADD .x12 .x9 .x12, .ADD .x10 .x9 .x10]
@@ -31,38 +31,38 @@ def setup : Nat → List Instr
 
 def start : Nat → Nat
   | 15 => 193667
-  | 14 => 218251
-  | 13 => 230547
-  | 12 => 236699
-  | 11 => 242851
-  | 10 => 249003
-  | 9 => 255151
-  | 8 => 258227
-  | 7 => 259767
-  | 6 => 260539
-  | 5 => 260927
-  | 4 => 261121
-  | 3 => 261219
-  | 2 => 261269
-  | 1 => 261295
-  | 0 => 261309
+  | 14 => 218250
+  | 13 => 230545
+  | 12 => 236696
+  | 11 => 242847
+  | 10 => 248998
+  | 9 => 255146
+  | 8 => 258222
+  | 7 => 259762
+  | 6 => 260534
+  | 5 => 260922
+  | 4 => 261116
+  | 3 => 261214
+  | 2 => 261264
+  | 1 => 261290
+  | 0 => 261304
   | _ => 0
 
 def count (d : Nat) := 2^d
 def width (d : Nat) := if d=15 then 4096 else if d=14 then 2048 else min 1024 (count d)
 def groups (d : Nat) := count d / width d
 def head (d : Nat) := start d+(setup d).length
-def backImm (d : Nat) : BitVec 21 := BitVec.ofNat 21 (2097152 - 4*(6*width d+2))
+def backImm (d : Nat) : BitVec 21 := BitVec.ofNat 21 (2097152 - 4*(6*width d+1))
 
 def body : List Instr := [.ECALL,.LHU .x31 .x12 28,.AND .x31 .x31 .x6,.SW .x12 .x31 28,
     .ADDI .x10 .x10 64,.ADDI .x12 .x12 32]
-def edge (d : Nat) : List Instr := [.ADDI .x20 .x20 4095,.BEQ .x20 .x0 8,.JAL .x0 (backImm d)]
+def edge (d : Nat) : List Instr := [.BEQ .x12 .x20 8,.JAL .x0 (backImm d)]
 
 def raw (i : Nat) := if h : i < 261375 then Artifact.commitCode.get 32 ⟨i,h⟩ else 0
 
 def testedSetup (d : Nat) := (List.range (setup d).length).all fun j =>
   Manifest.decodeBase (raw (start d+j)) == some ((setup d)[j]?.getD .EBREAK)
-def testedEdge (d : Nat) := groups d ≤ 1 ∨ ∀ j : Fin 3,
+def testedEdge (d : Nat) := groups d ≤ 1 ∨ ∀ j : Fin 2,
   Manifest.decodeBase (raw (head d+6*width d+j.val)) = some ((edge d)[j.val]?.getD .EBREAK)
 theorem setup_sites (d : Fin 16) : testedSetup d.val=true := by
   have check : ∀ i : Fin 16, testedSetup i.val=true := by decide +kernel
@@ -919,7 +919,7 @@ theorem setup_regs (s : MachineState) (d : Fin 16) (heap : s.getReg .x9 = 429497
     let t := (setup d.val).foldl execInstrBr s
     t.getReg .x10 = BitVec.ofNat 64 (4294971424+64*count d.val) ∧
     t.getReg .x12 = BitVec.ofNat 64 (4294971424+32*count d.val) ∧
-    (1 < groups d.val → t.getReg .x20 = BitVec.ofNat 64 (groups d.val)) ∧ t.mem=s.mem := by
+    (1 < groups d.val → t.getReg .x20 = BitVec.ofNat 64 (4294971424+64*count d.val)) ∧ t.mem=s.mem := by
   have hd := d.isLt
   generalize d.val=n at *
   interval_cases n <;> simp [setup,execInstrBr,TwoPermutationPrototype.Opening.getReg_setReg,MachineState.getReg_setPC,heap,count,groups,width,signExtend12,show s.getReg .x0=0 from rfl] <;> rfl
