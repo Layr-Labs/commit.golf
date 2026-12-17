@@ -271,7 +271,6 @@ structure LoopAt (j left : Nat) (s : MachineState) : Prop where
   indexPtr : s.getReg .x21=indexAt j
   endPtr : s.getReg .x31=indexAt (j+left)
   pairBase : s.getReg .x28=4831842472
-  maskReg : s.getReg .x30=16776960
   stride : s.getReg .x19=2048
   mode : s.getReg .x5=0
   size : s.getReg .x11=64
@@ -283,7 +282,7 @@ theorem group_bound (i : Index) : groupId i<65536 := by have := i.isLt;unfold gr
 
 private theorem at_group (i : Index) (s : MachineState) (j left : Nat) (st : LoopAt j (left+1) s)
     (v : s.getMem (indexAt j)=BitVec.ofNat 64 i.val) : StageEntry (groupId i) 5 (indexed s) := by
-  have ⟨q,a⟩:=index_regs s i (st.indexPtr ▸ v) st.pairBase st.maskReg
+  have ⟨q,a⟩:=index_regs s i (st.indexPtr ▸ v) st.pairBase
   have p : s.pc=wordPC 12354 := by simpa only [loopPC,Nat.succ_ne_zero,ite_false] using st.pc
   exact ⟨⟨q,(index_keep s _ (by decide) (by decide)).trans st.mode,(index_keep s _ (by decide) (by decide)).trans st.size,
     (index_keep s _ (by decide) (by decide)).trans st.kind,(index_keep s _ (by decide) (by decide)).trans st.stride,
@@ -340,7 +339,7 @@ theorem one_post (i : Index) (s t : MachineState) (j left : Nat) (st : LoopAt j 
         Reg.x21≠x ∧ Reg.x20≠x ∧ Reg.x7≠x ∧ Reg.x10≠x ∧ x∉modified := by intro x;cases x <;> decide +kernel
     obtain ⟨a,b,c,d,e⟩:=flags q ok
     exact (latch_reg u _ q).trans (kept q c d e)
-  refine ⟨⟨rfl,?_,?_,(keepEnd _ (by decide)).trans st.pairBase,(keepEnd _ (by decide)).trans st.maskReg,(keepEnd _ (by decide)).trans st.stride,
+  refine ⟨⟨rfl,?_,?_,(keepEnd _ (by decide)).trans st.pairBase,(keepEnd _ (by decide)).trans st.stride,
     (keepEnd _ (by decide)).trans st.mode,(keepEnd _ (by decide)).trans st.size,(keepEnd _ (by decide)).trans st.kind,
     fun i => (keepEnd _ (by fin_cases i <;> decide)).trans (st.bases i)⟩,keepEnd⟩
   · have moved:=stages_index _ 5 _ u (group_bound i) (by decide) (at_group i s j left st v) seen

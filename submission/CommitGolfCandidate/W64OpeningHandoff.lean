@@ -25,8 +25,8 @@ theorem initial_count (td : TD) (p : Positions) : (orig td p).getReg .x16=BitVec
 theorem initial_index (td : TD) (p : Positions) : (orig td p).getReg .x13=GroupedOpening.indexAt 0 := rfl
 
 theorem start (td : TD) (p : Positions) (nz : 0< p.card) : LoopAt 0 p.card (beginAt td p) := by
-  have ⟨pc,base,mask,b18,b22,b23,b24,b25,stride,e31,index_,size,kind,mode⟩:=OpeningCode.entry_regs (orig td p) rfl (nonzero td p nz) rfl rfl
-  refine ⟨by simpa only [beginAt,loopPC,ite_eq_right (Nat.ne_of_gt nz)] using pc,index_,?_,base,mask,stride,mode,size,kind,?_⟩
+  have ⟨pc,base,b18,b22,b23,b24,b25,stride,e31,index_,size,kind,mode⟩:=OpeningCode.entry_regs (orig td p) rfl (nonzero td p nz) rfl rfl
+  refine ⟨by simpa only [beginAt,loopPC,ite_eq_right (Nat.ne_of_gt nz)] using pc,index_,?_,base,stride,mode,size,kind,?_⟩
   · have c16 : (orig td p).getReg .x16=BitVec.ofNat 64 p.card := initial_count td p
     have c13 : (orig td p).getReg .x13=GroupedOpening.indexAt 0 := initial_index td p
     unfold beginAt;rw [e31,c16,c13];exact end_pointer _ (GroupedOpening.Layout2.card_bound p)

@@ -215,15 +215,15 @@ attribute [local irreducible] execute ArtifactEncoding.decode
 attribute [local simp] Opening.getReg_setReg Opening.getReg_setMem MachineState.getReg_setPC
 attribute [local simp] GroupedOpening.setup_pc_setPC GroupedOpening.setup_zero GroupedOpening.mem_of_set GroupedOpening.mem_of_reg
 
-theorem entry_memory (s : MachineState) (nz : s.getReg .x16≠0#64) : (entryState s 24).mem=s.mem := by
+theorem entry_memory (s : MachineState) (nz : s.getReg .x16≠0#64) : (entryState s 22).mem=s.mem := by
   simp [entryState,entryOps,prologue,execInstrBr,nz,beq_iff_eq,signExtend12]
 
 theorem entry_outside (s : MachineState) (nz : s.getReg .x16≠0#64) (a : Word) (_h : a≠96) :
-    (entryState s 24).getMem a=s.getMem a := by
-  change (entryState s 24).mem a=_
+    (entryState s 22).getMem a=s.getMem a := by
+  change (entryState s 22).mem a=_
   rw [entry_memory s nz];rfl
 
-theorem entry_abi (s : MachineState) (nz : s.getReg .x16≠0#64) : ABI s (entryState s 24) := by
+theorem entry_abi (s : MachineState) (nz : s.getReg .x16≠0#64) : ABI s (entryState s 22) := by
   refine ⟨saved_abi s nz,entry_s0 s nz,?_⟩
   intro q w s8 s9 s20 s21
   have x19 : Reg.x19≠q := by intro h;subst q;exact w (by decide)
@@ -235,13 +235,12 @@ theorem entry_abi (s : MachineState) (nz : s.getReg .x16≠0#64) : ABI s (entryS
   have x24 : Reg.x24≠q := by intro h;subst q;exact w (by decide)
   have x25 : Reg.x25≠q := by intro h;subst q;exact w (by decide)
   have x28 : Reg.x28≠q := by intro h;subst q;exact w (by decide)
-  have x30 : Reg.x30≠q := by intro h;subst q;exact w (by decide)
   have x31 : Reg.x31≠q := by intro h;subst q;exact w (by decide)
-  simp [entryState,entryOps,prologue,execInstrBr,nz,beq_iff_eq,x19,x11,x13,x18,x22,x23,x24,x25,x28,x30,x31,
+  simp [entryState,entryOps,prologue,execInstrBr,nz,beq_iff_eq,x19,x11,x13,x18,x22,x23,x24,x25,x28,x31,
     Ne.symm s8,Ne.symm s9,Ne.symm s20,Ne.symm s21]
 
 theorem run_enter (s : MachineState) (pc : s.pc=4096) (nz : s.getReg .x16≠0#64) :
-    Runs image s (Pure.pure (entryState s 24)) 24 0 := deterministic (enter s pc nz)
+    Runs image s (Pure.pure (entryState s 22)) 22 0 := deterministic (enter s pc nz)
 
 end CommitGolfCandidate.W64.ReplayStep
 
@@ -255,9 +254,10 @@ set_option Elab.async false
 set_option maxHeartbeats 500000
 attribute [local irreducible] execute ArtifactEncoding.decode
 
-def indexOps : List Cmd := [.band .x7 .x7 .x30,.slli .x10 .x7 8,.add .x10 .x10 .x28]
+def indexOps : List Cmd := [.slli .x10 .x7 8,.add .x10 .x10 .x28]
 def loadIndex (s : MachineState) := execInstrBr s (.LD .x7 .x21 0)
-def indexed (s : MachineState) := seq (loadIndex s) indexOps
+def masked (s : MachineState) := execInstrBr (loadIndex s) (.ANDI .x7 .x7 3840)
+def indexed (s : MachineState) := seq (masked s) indexOps
 
 theorem index_run (s : MachineState) (pc : s.pc=wordPC 12354) (valid : accessValid (s.getReg .x21) 8=true) :
     Runs image s (Pure.pure (indexed s)) 4 0 := by
@@ -270,62 +270,71 @@ theorem index_run (s : MachineState) (pc : s.pc=wordPC 12354) (valid : accessVal
     apply deterministic;intro fuel
     rw [Nat.add_comm 1 fuel,execute_ordinary_step _ _ _ _ _ true code op] <;> rfl
   have p : (loadIndex s).pc=wordPC 12355 := by change s.pc+4=_;rw [pc] <;> rfl
-  have site : Listed image (wordPC 12355) (ops indexOps) := appended_listed 12355 indexOps (by decide) (by decide) (by decide +kernel)
-  have b:=Straight.run image (loadIndex s) indexOps (p ▸ site)
-  have combined:=compose (next:=fun t => pure (seq t indexOps)) a
+  have code2 : fetch image (loadIndex s)=some (.base (.ANDI .x7 .x7 3840)) :=
+    OpeningCode.fetchAppended ⟨26,by decide⟩ (loadIndex s) p
+  have op2 : ordinaryStep (loadIndex s) (.base (.ANDI .x7 .x7 3840))=some (masked s) := rfl
+  have a2 : Runs image (loadIndex s) (Pure.pure (masked s)) 1 0 := by
+    apply deterministic;intro fuel
+    rw [Nat.add_comm 1 fuel,execute_ordinary_step _ _ _ _ _ true code2 op2] <;> rfl
+  have p2 : (masked s).pc=wordPC 12356 := by change (loadIndex s).pc+4=_;rw [p] <;> rfl
+  have site : Listed image (wordPC 12356) (ops indexOps) := appended_listed 12356 indexOps (by decide) (by decide) (by decide +kernel)
+  have b:=Straight.run image (masked s) indexOps (p2 ▸ site)
+  have ab:=compose (next:=fun t => pure (masked s)) a
+    (by intro u hit;simp only [support_pure,Set.mem_singleton_iff] at hit;subst u;exact a2)
+  have combined:=compose (next:=fun t => pure (seq t indexOps)) (by simpa only [pure_bind] using ab)
     (by intro u hit;simp only [support_pure,Set.mem_singleton_iff] at hit;subst u;exact b)
-  simpa only [indexed,pure_bind,Nat.zero_add,show 1+indexOps.length=4 by decide] using combined
+  simpa only [indexed,pure_bind,Nat.zero_add,show 1+1+indexOps.length=4 by decide] using combined
 
 theorem index_pc (s : MachineState) (pc : s.pc=wordPC 12354) : (indexed s).pc=wordPC 12358 := by
-  rw [indexed,seq_pc];change (s.pc+4)+12=_;rw [pc] <;> rfl
+  rw [indexed,seq_pc];change ((s.pc+4)+4)+8=_;rw [pc] <;> rfl
 theorem index_mem (s : MachineState) : (indexed s).mem=s.mem := rfl
 
-private theorem mask24_hi16 (n : Nat) (hn : n < 16777216) :
-    (BitVec.ofNat 64 n &&& 16776960#64) = BitVec.ofNat 64 (256 * (n / 256)) := by
+private theorem mask_low8 (n : Nat) (hn : n < 16777216) :
+    (BitVec.ofNat 64 n &&& signExtend12 (3840#12)) = BitVec.ofNat 64 (256 * (n / 256)) := by
+  have c : signExtend12 (3840#12)=18446744073709551360#64 := by decide
   have sh : ((BitVec.ofNat 64 n >>> (8 : Nat)) <<< (8 : Nat)) = BitVec.ofNat 64 (256 * (n / 256)) := by
     apply BitVec.eq_of_toNat_eq
     simp only [BitVec.toNat_shiftLeft, BitVec.toNat_ushiftRight, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (by omega : n < 2^64), Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq]
     rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
     omega
-  rw [← sh]
+  rw [← sh, c]
   apply BitVec.eq_of_getLsbD_eq
   intro k hk
   simp only [BitVec.getLsbD_and, BitVec.getLsbD_shiftLeft, BitVec.getLsbD_ushiftRight,
     BitVec.getLsbD_ofNat, hk, decide_true, Bool.true_and]
   by_cases h8 : k < 8
   · interval_cases k <;> simp <;> (try (intro _; decide))
-  · by_cases h24 : k < 24
-    · interval_cases k <;> simp <;> (try (intro _; decide))
-    · have hk24 : 2^24 ≤ 2^k := Nat.pow_le_pow_right (by decide) (by omega)
-      have n0 : n.testBit k = false := Nat.testBit_lt_two_pow (lt_of_lt_of_le hn hk24)
-      rw [show 8 + (k - 8) = k by omega]
-      simp [n0]
+  · rw [show 8 + (k - 8) = k by omega]
+    have bit : (18446744073709551360 : Nat).testBit k = true := by
+      interval_cases k <;> decide
+    simp [bit, h8, hk]
 
 theorem index_regs (s : MachineState) (i : Index)
-    (val : s.getMem (s.getReg .x21)=BitVec.ofNat 64 i.val) (base : s.getReg .x28=4831842472)
-    (maskReg : s.getReg .x30=16776960) :
+    (val : s.getMem (s.getReg .x21)=BitVec.ofNat 64 i.val) (base : s.getReg .x28=4831842472) :
     (indexed s).getReg .x7=BitVec.ofNat 64 (256*(i.val/256)) ∧ (indexed s).getReg .x10=wordAddress (source 0 (i.val/256) 0) := by
   have small: i.val<16777216 := i.isLt
   have off : signExtend12 (0#12)=0#64 := rfl
   have got : (loadIndex s).getReg .x7=BitVec.ofNat 64 i.val := by
     change s.getMem (s.getReg .x21+signExtend12 (0#12))=_
     rw [off,BitVec.add_zero,val]
-  have m30 : (loadIndex s).getReg .x30=16776960#64 := maskReg
-  have reg7 := Sym.reg (loadIndex s) indexOps .x7 (.band (.reg .x7) (.reg .x30)) (by decide +kernel)
-  have reg10 := Sym.reg (loadIndex s) indexOps .x10 (.plus (.shl (.band (.reg .x7) (.reg .x30)) 8) (.reg .x28)) (by decide +kernel)
-  change _=(loadIndex s).getReg .x7 &&& (loadIndex s).getReg .x30 at reg7
-  change _=(((loadIndex s).getReg .x7 &&& (loadIndex s).getReg .x30) <<< (8:Nat))+(loadIndex s).getReg .x28 at reg10
-  rw [got,m30,mask24_hi16 i.val small] at reg7 reg10
+  have m7 : (masked s).getReg .x7=BitVec.ofNat 64 (256*(i.val/256)) := by
+    change (loadIndex s).getReg .x7 &&& signExtend12 (3840#12)=_
+    rw [got,mask_low8 i.val small]
+  have reg7 := Sym.reg (masked s) indexOps .x7 (.reg .x7) (by decide +kernel)
+  have reg10 := Sym.reg (masked s) indexOps .x10 (.plus (.shl (.reg .x7) 8) (.reg .x28)) (by decide +kernel)
+  change _=(masked s).getReg .x7 at reg7
+  change _=((masked s).getReg .x7 <<< (8:Nat))+(masked s).getReg .x28 at reg10
+  rw [m7] at reg7 reg10
   refine ⟨reg7,reg10.trans ?_⟩
-  rw [show (loadIndex s).getReg .x28=s.getReg .x28 from rfl,base,BitVec.shiftLeft_eq_mul_twoPow]
+  rw [show (masked s).getReg .x28=s.getReg .x28 from rfl,base,BitVec.shiftLeft_eq_mul_twoPow]
   change BitVec.ofNat 64 (256*(i.val/256))*BitVec.ofNat 64 256+BitVec.ofNat 64 4831842472=BitVec.ofNat 64 _
   rw [←BitVec.ofNat_mul,←BitVec.ofNat_add];apply congrArg (BitVec.ofNat 64)
   change _=8*(603980309+8192*(i.val/256)+256*0);omega
 
 theorem index_keep (s : MachineState) (q : Reg) (a : Reg.x7≠q) (b : Reg.x10≠q) : (indexed s).getReg q=s.getReg q := by
-  have k:=keep (loadIndex s) indexOps q (by simp [indexOps,dest,a,b])
-  exact k.trans (MachineState.getReg_setReg_ne _ _ _ _ a)
+  have k:=keep (masked s) indexOps q (by simp [indexOps,dest,a,b])
+  exact k.trans ((MachineState.getReg_setReg_ne _ _ _ _ a).trans (MachineState.getReg_setReg_ne _ _ _ _ a))
 
 end CommitGolfCandidate.W64.ReplayStep
 

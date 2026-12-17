@@ -24,17 +24,17 @@ def stage (n : Nat) (base : Reg) (sh : ShiftOp) (back : Nat) (last : Bool := fal
     [.ECALL] ++ mask ++ (if j+1<n then [move,.ADDI .x12 .x12 32] else [])
 
 def loopOps : List Instr :=
-  [.LD .x7 .x21 0,.AND .x7 .x7 .x30,.SLLI .x10 .x7 8,.ADD .x10 .x10 .x28] ++
+  [.LD .x7 .x21 0,.ANDI .x7 .x7 3840,.SLLI .x10 .x7 8,.ADD .x10 .x10 .x28] ++
   stage 32 .x22 (.slli 2) 0 ++ stage 16 .x23 (.slli 1) 992 ++ stage 8 .x24 .none 480 ++
   stage 4 .x25 (.srli 1) 224 ++ stage 2 .x18 (.srli 2) 96 true ++
   [.BNE .x21 .x31 7296]
 
-def deadHead : List Instr := [.BEQ .x16 .x0 1116,.SD .x0 .x10 80]
+def deadHead : List Instr := [.BEQ .x16 .x0 1116,.SD .x0 .x10 80,.ADDI .x0 .x0 0,.ADDI .x0 .x0 0]
 
 def prologue : List Instr :=
-  [.BEQ .x16 .x0 1108,.ADDI .x9 .x12 0,.ADDI .x8 .x13 0,
+  [.BEQ .x16 .x0 1100,.ADDI .x9 .x12 0,.ADDI .x8 .x13 0,
    .ADDI .x21 .x13 0,.SLLI .x31 .x16 3,.ADD .x31 .x31 .x21,
-   .SRLI .x19 .x10 1,.LUI .x30 4096,.ADDI .x30 .x30 3840,
+   .SRLI .x19 .x10 1,
    .ADDI .x11 .x0 64,.ADDI .x13 .x0 0,
    .LUI .x28 131072,.ADD .x28 .x12 .x28,.ADDI .x28 .x28 136,
    .LUI .x25 1024,.ADD .x18 .x12 .x25,.ADD .x25 .x18 .x25,
@@ -52,7 +52,7 @@ def emptyTail : List Instr :=
 
 abbrev appended := deadHead ++ prologue ++ loopOps ++ epilogue ++ pad ++ emptyTail
 
-theorem shape : deadHead.length=2 ∧ prologue.length=23 ∧ loopOps.length=225 ∧ loopOps.count .ECALL=62 ∧
+theorem shape : deadHead.length=4 ∧ prologue.length=21 ∧ loopOps.length=225 ∧ loopOps.count .ECALL=62 ∧
     epilogue.length=3 ∧ emptyTail.length=11 := by decide +kernel
 
 private theorem table : ∀ j : Fin 281, Manifest.decodeBase
