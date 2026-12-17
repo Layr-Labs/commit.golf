@@ -36,24 +36,24 @@ theorem counted (o : Oracle) (r : Fin 5) (g j : Nat) (s : MachineState) :
     o.run (cell r g j s)=pure (after r g j s (o.compression (query r g j s)),1) := by
   simp only [cell,oracle_run_public_bind,oracle_run_pure,pure_bind] <;> rfl
 
-structure Entry (r : Fin 5) (g j : Nat) (s : MachineState) : Prop where
-  pc : s.pc=wordPC (ip r j)
+structure Entry (c : Fin 4) (r : Fin 5) (g j : Nat) (s : MachineState) : Prop where
+  pc : s.pc=wordPC (ip c r j)
   src : s.getReg .x10=wordAddress (source r g j)
   dst : s.getReg .x12=wordAddress (target r g j)
   mode : s.getReg .x5=0
   widthReg : s.getReg .x11=64
   kind : s.getReg .x13=0
-  stride : s.getReg .x19=2048
+  stride : s.getReg .x30=2048
 
 theorem bounds (r : Fin 5) (g j : Nat) (small : g<65536) (hi : j< width r) :
     source r g j+8≤2^33 ∧ target r g j+4≤2^33 := by
   fin_cases r <;> simp [source,target,node,width,treeWord] at * <;> omega
 
-theorem run (r : Fin 5) (g j : Nat) (s : MachineState) (small : g<65536) (hi : j< width r) (e : Entry r g j s) :
+theorem run (c : Fin 4) (r : Fin 5) (g j : Nat) (s : MachineState) (small : g<65536) (hi : j< width r) (e : Entry c r g j s) :
     Runs image s (cell r g j s) (cost r j) 1 := by
   intro fuel
   have b:=bounds r g j small hi
-  have h:=executeRow r j fuel s hi e.pc (source r g j) (target r g j) ⟨e.src,e.dst,b.1,b.2,e.mode,e.widthReg,e.kind⟩
+  have h:=executeRow c r j fuel s hi e.pc (source r g j) (target r g j) ⟨e.src,e.dst,b.1,b.2,e.mode,e.widthReg,e.kind⟩
   simpa only [cell,bind_assoc,pure_bind,Nat.mul_one,query,after,cost,advance,first] using h
 
 theorem witness (r : Fin 5) (g j : Nat) (s t : MachineState) (h : t∈support (cell r g j s)) :
@@ -73,8 +73,8 @@ theorem regs (r : Fin 5) (g j : Nat) (s : MachineState) (y : BitVec 256) (q : Re
        a,b,false_and,ite_false,hash_regs]
   · exact hash_regs ..
 
-theorem mem (r : Fin 5) (g j : Nat) (s : MachineState) (y : BitVec 256) (small : g<65536) (hi : j< width r)
-    (e : Entry r g j s) : (after r g j s y).mem =
+theorem mem (c : Fin 4) (r : Fin 5) (g j : Nat) (s : MachineState) (y : BitVec 256) (small : g<65536) (hi : j< width r)
+    (e : Entry c r g j s) : (after r g j s y).mem =
       (writeBits s (wordAddress (target r g j)) (if first r then y else projectReply y)).mem :=
   effect _ _ _ _ _ e.dst (bounds r g j small hi).2
 
@@ -90,11 +90,11 @@ set_option Elab.async false
 set_option maxHeartbeats 400000
 attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.decode
 
-def finish (r : Fin 5) := ip r (width r-1)+(if r.val=0 then 1 else 2)
-def here (r : Fin 5) (j : Nat) := if j< width r then ip r j else finish r
+def finish (c : Fin 4) (r : Fin 5) := ip c r (width r-1)+(if r.val=0 then 1 else 2)
+def here (c : Fin 4) (r : Fin 5) (j : Nat) := if j< width r then ip c r j else finish c r
 
-theorem geometry : ∀ r : Fin 5, ∀ j : Fin 32, j.val< width r →
-    ip r j.val + cost r j.val = here r (j.val+1) := by decide +kernel
+theorem geometry : ∀ c : Fin 4, ∀ r : Fin 5, ∀ j : Fin 32, j.val< width r →
+    ip c r j.val + cost r j.val = here c r (j.val+1) := by decide +kernel
 
 private theorem hash_pc (f : Bool) (s : MachineState) (dst : Nat) (y : BitVec 256) :
     (postHash f s dst y).pc=s.pc+(if f then 4 else 8) := by
@@ -111,32 +111,32 @@ private theorem move_pc (f a : Bool) (t : MachineState) :
 private theorem pc_add (a b : Nat) : wordPC (a+b)=wordPC a+BitVec.ofNat 64 (4*b) := by
   simp only [wordPC,Nat.mul_add,←Nat.add_assoc,BitVec.ofNat_add]
 
-theorem step_pc (r : Fin 5) (g j : Nat) (s : MachineState) (y : BitVec 256) (hi : j< width r) (e : Entry r g j s) :
-    (after r g j s y).pc=wordPC (here r (j+1)) := by
+theorem step_pc (c : Fin 4) (r : Fin 5) (g j : Nat) (s : MachineState) (y : BitVec 256) (hi : j< width r) (e : Entry c r g j s) :
+    (after r g j s y).pc=wordPC (here c r (j+1)) := by
   have lim : width r≤32 := Nat.div_le_self ..
-  rw [←geometry r ⟨j,by omega⟩ hi]
+  rw [←geometry c r ⟨j,by omega⟩ hi]
   change (postMove _ _ _).pc=_
   rw [move_pc,hash_pc,e.pc,pc_add]
   rw [BitVec.add_assoc];apply congrArg
   unfold cost;cases first r <;> cases advance r j <;> rfl
 
 private theorem moved (f : Bool) (t : MachineState) :
-    (postMove f true t).getReg .x10=t.getReg .x10+(if f then t.getReg .x19 else 64) ∧
+    (postMove f true t).getReg .x10=t.getReg .x10+(if f then t.getReg .x30 else 64) ∧
     (postMove f true t).getReg .x12=t.getReg .x12+32 := by cases f <;> exact ⟨rfl,rfl⟩
 
-theorem next (r : Fin 5) (g j : Nat) (s : MachineState) (y : BitVec 256)
-    (hi : j+1< width r) (e : Entry r g j s) : Entry r g (j+1) (after r g j s y) := by
+theorem next (c : Fin 4) (r : Fin 5) (g j : Nat) (s : MachineState) (y : BitVec 256)
+    (hi : j+1< width r) (e : Entry c r g j s) : Entry c r g (j+1) (after r g j s y) := by
   let t:=postHash (first r) s (target r g j) y
   have m:=moved (first r) t
   have stride:=e.stride
   have out : after r g j s y=postMove (first r) true t := by simp [after,advance,hi,t]
-  refine ⟨(step_pc _ _ _ _ _ (by omega) e).trans (by simp only [here,ite_eq_left hi]),?_,?_,
+  refine ⟨(step_pc _ _ _ _ _ _ (by omega) e).trans (by simp only [here,ite_eq_left hi]),?_,?_,
     (regs _ _ _ _ _ _ (by decide) (by decide)).trans e.mode,
     (regs _ _ _ _ _ _ (by decide) (by decide)).trans e.widthReg,
     (regs _ _ _ _ _ _ (by decide) (by decide)).trans e.kind,
     (regs _ _ _ _ _ _ (by decide) (by decide)).trans stride⟩
   · rw [out,m.1,show t.getReg .x10=s.getReg .x10 from hash_regs ..,
-      show t.getReg .x19=s.getReg .x19 from hash_regs ..,e.src,stride]
+      show t.getReg .x30=s.getReg .x30 from hash_regs ..,e.src,stride]
     by_cases zero : r.val=0
     · simp only [first,decide_eq_true zero,ite_true,source,zero,ite_true,wordAddress]
       change BitVec.ofNat 64 _+BitVec.ofNat 64 2048=_
@@ -180,36 +180,36 @@ theorem roll_counted (o : Oracle) (r : Fin 5) (g k j : Nat) (s : MachineState) :
     rw [roll,oracle_run_bind,counted,pure_bind];dsimp only
     rw [ih,pure_bind];simp only [evaluated,Nat.add_comm 1]
 
-structure Cursor (r : Fin 5) (g j : Nat) (s : MachineState) : Prop where
-  pc : s.pc=wordPC (here r j)
-  live : j< width r → Entry r g j s
+structure Cursor (c : Fin 4) (r : Fin 5) (g j : Nat) (s : MachineState) : Prop where
+  pc : s.pc=wordPC (here c r j)
+  live : j< width r → Entry c r g j s
   last : j=width r → s.getReg .x12=wordAddress (target r g (j-1))
 
-theorem Cursor.start {r g s} (e : Entry r g 0 s) : Cursor r g 0 s := by
+theorem Cursor.start {c r g s} (e : Entry c r g 0 s) : Cursor c r g 0 s := by
   have pos : ∀ i : Fin 5, 0< width i := by decide +kernel
   exact ⟨by simpa only [here,ite_eq_left (pos r)] using e.pc,fun _ => e,fun h => absurd h (Nat.ne_of_lt (pos r))⟩
 
-theorem cursor_after {r g j s} (cur : Cursor r g j s) (hj : j< width r) (y : BitVec 256) :
-    Cursor r g (j+1) (after r g j s y) :=
-  ⟨step_pc r g j s y hj (cur.live hj),fun more => next r g j s y more (cur.live hj),fun eq => by
+theorem cursor_after {c r g j s} (cur : Cursor c r g j s) (hj : j< width r) (y : BitVec 256) :
+    Cursor c r g (j+1) (after r g j s y) :=
+  ⟨step_pc c r g j s y hj (cur.live hj),fun more => next c r g j s y more (cur.live hj),fun eq => by
     have e:=cur.live hj
     have stay : advance r j=false := by unfold advance;simp;omega
     unfold after;rw [stay];unfold postMove;rw [if_neg (by decide),hash_regs,e.dst,show j+1-1=j by omega]⟩
 
-theorem roll_run (r : Fin 5) (g k j : Nat) (s : MachineState) (small : g<65536)
-    (room : j+k≤ width r) (cur : Cursor r g j s) : Runs image s (roll r g k j s) (steps r k j) k := by
+theorem roll_run (c : Fin 4) (r : Fin 5) (g k j : Nat) (s : MachineState) (small : g<65536)
+    (room : j+k≤ width r) (cur : Cursor c r g j s) : Runs image s (roll r g k j s) (steps r k j) k := by
   induction k generalizing s j with
   | zero => simp [roll,steps,Runs,Execution.charge]
   | succ k ih =>
     change Runs _ _ (cell r g j s >>= roll r g k (j+1)) (cost r j+steps r k (j+1)) (k+1)
     rw [Nat.add_comm k 1]
-    apply compose (run r g j s small (by omega) (cur.live (by omega)))
+    apply compose (run c r g j s small (by omega) (cur.live (by omega)))
     intro t h;obtain ⟨y,rfl⟩:=witness r g j s t h
     exact ih (j+1) _ (by omega) (cursor_after cur (by omega) y)
 
-theorem roll_post (r : Fin 5) (g k j : Nat) (s t : MachineState)
-    (room : j+k≤ width r) (cur : Cursor r g j s) (hit : t∈support (roll r g k j s)) :
-    Cursor r g (j+k) t ∧ ∀ q : Reg, Reg.x10≠q → Reg.x12≠q → t.getReg q=s.getReg q := by
+theorem roll_post (c : Fin 4) (r : Fin 5) (g k j : Nat) (s t : MachineState)
+    (room : j+k≤ width r) (cur : Cursor c r g j s) (hit : t∈support (roll r g k j s)) :
+    Cursor c r g (j+k) t ∧ ∀ q : Reg, Reg.x10≠q → Reg.x12≠q → t.getReg q=s.getReg q := by
   induction k generalizing s j with
   | zero =>
     simp only [roll,support_pure,Set.mem_singleton_iff] at hit
@@ -247,12 +247,12 @@ theorem node_bounds (r : Fin 5) (g j : Nat) (small : g<65536) (hi : j< width r) 
     131072≤ node r g j ∧ node r g j<4194304 := by
   fin_cases r <;> simp [node,width] at * <;> omega
 
-theorem store (origin s : MachineState) (heap : Heap) (r : Fin 5) (g j : Nat) (y : BitVec 256)
-    (small : g<65536) (hi : j< width r) (e : Entry r g j s) (values : MemoryAt origin s heap) :
+theorem store (origin s : MachineState) (heap : Heap) (c : Fin 4) (r : Fin 5) (g j : Nat) (y : BitVec 256)
+    (small : g<65536) (hi : j< width r) (e : Entry c r g j s) (values : MemoryAt origin s heap) :
     MemoryAt origin (after r g j s y) (fun i => if i=node r g j then saved r y else heap i) := by
   let n:=node r g j
   have bound := node_bounds r g j small hi
-  have update := mem r g j s y small hi e
+  have update := mem c r g j s y small hi e
   have cap : 8*treeWord n+32≤2^64 := by dsimp [n,treeWord];omega
   constructor
   · intro i h

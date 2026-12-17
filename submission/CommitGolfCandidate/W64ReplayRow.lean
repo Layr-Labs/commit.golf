@@ -11,35 +11,38 @@ attribute [local irreducible] ArtifactEncoding.decode execute writeBits
 
 def width (row : Fin 5) := 32 / 2^row.val
 def base (row : Fin 5) : Nat := match row.val with
-  | 0 => 12360 | 1 => 12457 | 2 => 12521 | 3 => 12554 | _ => 12572
+  | 0 => 12362 | 1 => 12459 | 2 => 12523 | 3 => 12556 | _ => 12573
 def groupStride (row : Fin 5) := if row.val=0 then 3 else 4
-def ip (row : Fin 5) (j : Nat) := base row+groupStride row*j
-def move (first : Bool) := if first then Instr.ADD .x10 .x10 .x19 else .ADDI .x10 .x10 64
+/-- The opener's rebuild loop is unrolled four times; copy `c` sits `223*c` words after copy 0. -/
+def ip (c : Fin 4) (row : Fin 5) (j : Nat) := base row+223*c.val+groupStride row*j
+def move (first : Bool) := if first then Instr.ADD .x10 .x10 .x30 else .ADDI .x10 .x10 64
 def instructions (first advance : Bool) : List Instr :=
   [.ECALL] ++ (if first then [] else [.SH .x12 .x0 30]) ++
   (if advance then [move first,.ADDI .x12 .x12 32] else [])
 
-private def matchesAt (row : Fin 5) (j : Nat) :=
+private def matchesAt (c : Fin 4) (row : Fin 5) (j : Nat) :=
   let ops := instructions (row.val=0) (j+1<width row)
   (List.range ops.length).all fun k =>
-    OpeningCode.appended[ip row j+k-12329]? == ops[k]?
+    OpeningCode.appended[ip c row j+k-12329]? == ops[k]?
 
-private theorem table : ∀ row : Fin 5, ∀ j : Fin 32, j.val<width row → matchesAt row j.val=true := by decide +kernel
+private theorem table : ∀ c : Fin 4, ∀ row : Fin 5, ∀ j : Fin 32, j.val<width row → matchesAt c row j.val=true := by
+  decide +kernel
 
-theorem site (row : Fin 5) (j k : Nat) (h : j<width row)
-    (s : MachineState) (pc : s.pc=wordPC (ip row j+k))
+theorem site (c : Fin 4) (row : Fin 5) (j k : Nat) (h : j<width row)
+    (s : MachineState) (pc : s.pc=wordPC (ip c row j+k))
     (fit : k<(instructions (row.val=0) (j+1<width row)).length) :
     fetch (Artifact.submission.image .opening) s =
       some (.base ((instructions (row.val=0) (j+1<width row))[k]?.getD .EBREAK)) := by
   have small : width row ≤ 32 := Nat.div_le_self .. 
   have size : (instructions (row.val=0) (j+1<width row)).length ≤ 4 := by
     unfold instructions;split <;> split <;> simp
-  have start : 12329 ≤ ip row j ∧ ip row j+4≤12610 := by
+  have start : 12329 ≤ ip c row j ∧ ip c row j+4≤13263 := by
+    have := c.isLt
     fin_cases row <;> simp [width,ip,base,groupStride] at h ⊢ <;> omega
-  have ok := table row ⟨j,by omega⟩ h
+  have ok := table c row ⟨j,by omega⟩ h
   simp only [matchesAt,Fin.val_mk,List.all_eq_true,beq_iff_eq] at ok
   have eq := ok k (List.mem_range.mpr fit)
-  let z : Fin 281 := ⟨ip row j+k-12329,by omega⟩
+  let z : Fin 934 := ⟨ip c row j+k-12329,by omega⟩
   have pc' : s.pc=wordPC (12329+z.val) := by rw [pc];apply congrArg wordPC;dsimp [z];omega
   have f := OpeningCode.fetchAppended z s pc'
   dsimp only [z] at f
@@ -135,8 +138,8 @@ private theorem runListed (image : Image) (first advance : Bool) (fuel : Nat) (s
     cases z
     simp [Execution.charge,instructions] <;> omega
 
-theorem executeRow (row : Fin 5) (j fuel : Nat) (s : MachineState) (h : j<width row)
-    (pc : s.pc=wordPC (ip row j)) (src dst : Nat) (r : Hash.Inputs s src dst) :
+theorem executeRow (c : Fin 4) (row : Fin 5) (j fuel : Nat) (s : MachineState) (h : j<width row)
+    (pc : s.pc=wordPC (ip c row j)) (src dst : Nat) (r : Hash.Inputs s src dst) :
     let first := decide (row.val=0)
     let advance := decide (j+1<width row)
     let steps := (instructions first advance).length
@@ -146,7 +149,7 @@ theorem executeRow (row : Fin 5) (j fuel : Nat) (s : MachineState) (h : j<width 
       return z.charge (steps+7) 1) := by
   apply runListed im _ _ _ _ _ _ r
   intro k inside t atPC
-  apply site row j k h t _ inside
+  apply site c row j k h t _ inside
   rw [atPC,pc,wordPC,wordPC,←BitVec.ofNat_add];congr 1 <;> omega
 
 end CommitGolfCandidate.W64.ReplayRow

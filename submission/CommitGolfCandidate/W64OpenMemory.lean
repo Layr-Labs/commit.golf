@@ -10,19 +10,39 @@ namespace CommitGolfCandidate.W64.Initial
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp TwoPermutationPrototype TwoPermutationPrototype.RV64
 open TwoPermutationPrototype.GroupedOpening
 open ReplayStep
+open TwoPermutationPrototype.Grouped (wordPC)
 set_option Elab.async false
 set_option autoImplicit false
 set_option maxHeartbeats 400000
 attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.decode
 
 def orig (td : TD) (p : Positions) := K1Artifact.submission.initialState .opening (td,p)
-def beginAt (td : TD) (p : Positions) := OpeningCode.entryState (orig td p) 22
+def entered (td : TD) (p : Positions) := OpeningCode.entryState (orig td p) 25
+/-- Where the four-way unrolled rebuild loop starts: after the prologue and the batch-size dispatch. -/
+def beginAt (td : TD) (p : Positions) := OpeningCode.dispatched (entered td p) (p.card%4)
 
 theorem nonzero (td : TD) (p : Positions) (pos : 0< p.card) : (orig td p).getReg .x16≠0 := by
   exact nonempty_count p pos
 
+theorem entered_pc (td : TD) (p : Positions) (pos : 0< p.card) : (entered td p).pc=wordPC 12354 :=
+  (OpeningCode.entry_regs (orig td p) rfl (nonzero td p pos) rfl rfl).1
+
+theorem entered_low (td : TD) (p : Positions) (pos : 0< p.card) :
+    (entered td p).getReg .x16 &&& 3#64=BitVec.ofNat 64 (p.card%4) := by
+  unfold entered
+  rw [(entry_abi (orig td p) (nonzero td p pos)).stable .x16 (by decide) (by decide) (by decide) (by decide) (by decide)]
+  exact OpeningCode.low_bits p.card
+
+theorem begin_mem (td : TD) (p : Positions) (pos : 0< p.card) : (beginAt td p).mem=(entered td p).mem :=
+  OpeningCode.dispatched_mem _ _ (Nat.mod_lt _ (by decide)) (entered_pc td p pos) (entered_low td p pos)
+
+theorem begin_reg (td : TD) (p : Positions) (pos : 0< p.card) (q : Reg) (a : q≠.x7) (b : q≠.x21) (c : q≠.x29) :
+    (beginAt td p).getReg q=(entered td p).getReg q :=
+  OpeningCode.dispatched_reg _ _ (Nat.mod_lt _ (by decide)) (entered_pc td p pos) (entered_low td p pos) q a b c
+
 theorem above (td : TD) (p : Positions) (pos : 0< p.card) (a len : Nat) (lo : 112≤ a) (hi : a+len≤2^64) :
     readBuffer (beginAt td p) a len=readBuffer (orig td p) a len := by
+  rw [read_buffer_memory_congr _ _ (begin_mem td p pos)]
   apply Packed.Checker.read_buffer_above _ _ _ _ 14 (by omega) hi
   intro q l h
   refine entry_outside _ (nonzero td p pos) _ ?_

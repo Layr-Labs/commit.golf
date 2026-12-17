@@ -94,7 +94,7 @@ def writerStart (s : MachineState) := walkRows s tailRows
 
 attribute [local irreducible] walkRows
 
-private theorem split_rows : headerRows++cursorRows=headRows++tailRows := (List.take_append_drop 6 _).symm
+private theorem split_rows : headerRows++cursorRows=headRows++tailRows := (List.take_append_drop 13 _).symm
 
 private theorem old_walk (s : MachineState) : walkRows (pre6 s) tailRows=header2 s := by
   unfold pre6
@@ -117,8 +117,8 @@ theorem begin (td : BitVec (8*GroupedOpening.actual.sizes.trapdoor)) (p : Positi
   exact ⟨leg,ready td p rel' old.2⟩
 
 theorem run (s : MachineState) (l : legal tailRows s) (fuel : Nat) :
-    execute WriterImage.im (25+fuel) s true =
-      (do let z ← execute WriterImage.im fuel (writerStart s) true;return z.charge 25 0) := by
+    execute WriterImage.im (18+fuel) s true =
+      (do let z ← execute WriterImage.im fuel (writerStart s) true;return z.charge 18 0) := by
   have old : presentRows (headerRows++cursorRows) :=
     fun q hq => (List.mem_append.mp hq).elim (header_fetch q) (Layout2F.cursor_fetch q)
   have p : WriterImage.present tailRows := WriterImage.transfer_rows _ (fun q hq => old q (List.mem_of_mem_drop hq))

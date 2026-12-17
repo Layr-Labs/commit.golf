@@ -54,7 +54,7 @@ private theorem value {w : Nat} (o : Oracle) (td : BitVec w) (origin s : Machine
     exact (TwoPermutationPrototype.Sampling.node_keep_240 n.1 cap (o.compression (heap (2*node r g j+1) ++ heap (2*node r g j)))).symm
 
 theorem roll_memory {w : Nat} (o : Oracle) (td : BitVec w) (origin s : MachineState) (heap : Heap)
-    (r : Fin 5) (g k j : Nat) (small : g<65536) (room : j+k≤ width r) (cur : Cursor r g j s)
+    (c : Fin 4) (r : Fin 5) (g k j : Nat) (small : g<65536) (room : j+k≤ width r) (cur : Cursor c r g j s)
     (m : MemoryAt origin s (partialRow (node r g 0) j (fromOracle o td r heap) heap)) (pairs : PairsAt origin td) :
     MemoryAt origin (evaluated o r g k j s) (partialRow (node r g 0) (j+k) (fromOracle o td r heap) heap) := by
   induction k generalizing s j with
@@ -62,7 +62,7 @@ theorem roll_memory {w : Nat} (o : Oracle) (td : BitVec w) (origin s : MachineSt
   | succ k ih =>
     let y : BitVec 256:=o.compression (query r g j s)
     have e:=cur.live (by omega)
-    have st:=store origin s _ r g j y small (by omega) e m
+    have st:=store origin s _ c r g j y small (by omega) e m
     rw [show saved r y=fromOracle o td r heap (node r g j) from value o td _ _ _ r g j small (by omega) m pairs,
       here_eq r g j,installed (node r g 0) j (fromOracle o td r heap) heap] at st
     exact (show j+(k+1)=j+1+k by omega) ▸ ih _ (j+1) (by omega) (cursor_after cur (by omega) y) st

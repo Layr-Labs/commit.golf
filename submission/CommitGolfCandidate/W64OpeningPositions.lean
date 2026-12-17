@@ -31,15 +31,35 @@ theorem counted_positions (o : Oracle) (p : Positions) (k j : Nat) (s : MachineS
     rw [positions,oracle_run_bind,one_counted,pure_bind];dsimp only;rw [ih,pure_bind]
     rw [show 62*(k+1)=62+62*k by omega] <;> rfl
 
+def posSteps : Nat → Nat
+  | 0 => 0
+  | k+1 => stepCost (k+1)+posSteps k
+
+theorem pos_steps_le (k : Nat) : posSteps k≤225*k := by
+  induction k with
+  | zero => simp [posSteps]
+  | succ k ih => simp only [posSteps,stepCost];split <;> omega
+
+theorem pos_steps_four (k : Nat) : posSteps (k+4)=posSteps k+894 := by
+  simp only [posSteps,stepCost]
+  split_ifs <;> omega
+
+theorem pos_steps_groups (n : Nat) : posSteps (4*n)=894*n := by
+  induction n with
+  | zero => rfl
+  | succ n ih => rw [show 4*(n+1)=4*n+4 by omega,pos_steps_four,ih];omega
+
+theorem pos_steps_batch : posSteps 128=28608 := pos_steps_groups 32
+
 theorem run_positions (origin s : MachineState) (p : Positions) (k j : Nat) (room : j+k≤ p.card)
     (st : LoopAt j k s) (heap : Heap) (mem : MemoryAt origin s heap) (indices : IndexWords origin p) :
-    Runs image s (positions p k j s) (225*k) (62*k) := by
+    Runs image s (positions p k j s) (posSteps k) (62*k) := by
   induction k generalizing j s heap with
-  | zero => simp [Runs,positions,Execution.charge]
+  | zero => simp [Runs,positions,posSteps,Execution.charge]
   | succ k ih =>
     have card:=GroupedOpening.Layout2.card_bound p
     have ix:=indices s heap mem j (by omega)
-    rw [show 225*(k+1)=225+225*k by omega,show 62*(k+1)=62+62*k by omega,positions]
+    rw [show 62*(k+1)=62+62*k by omega,positions,posSteps]
     apply compose (one_run _ s j k (by omega) st ix)
     intro t h
     obtain ⟨next,_⟩:=one_post _ s t j k st ix h

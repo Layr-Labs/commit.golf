@@ -14,8 +14,8 @@ set_option Elab.async false
 set_option maxHeartbeats 650000
 attribute [local irreducible] execute ArtifactEncoding.decode
 
-def setupPC (r : Fin 5) := base r-(if r.val=0 then 2 else if r.val=2 then 2 else if r.val=4 then 4 else 3)
-def baseReg (r : Fin 5) : Reg := match r.val with | 0 => .x22 | 1 => .x23 | 2 => .x24 | 3 => .x25 | _ => .x18
+def setupPC (c : Fin 4) (r : Fin 5) := base r+223*c.val-(if r.val=0 then 2 else if r.val=2 then 2 else 3)
+def baseReg (r : Fin 5) : Reg := match r.val with | 0 => .x26 | 1 => .x27 | 2 => .x14 | 3 => .x17 | _ => .x18
 def back (r : Fin 5) : Nat := match r.val with | 1 => 992 | 2 => 480 | 3 => 224 | _ => 96
 def shiftCmds (r : Fin 5) : List Cmd := match r.val with
   | 0 => [.slli .x29 .x7 2, .add .x12 (baseReg r) .x29]
@@ -25,17 +25,16 @@ def shiftCmds (r : Fin 5) : List Cmd := match r.val with
   | _ => [.srli .x29 .x7 2, .add .x12 (baseReg r) .x29]
 def setupOps (r : Fin 5) : List Cmd :=
   (if r.val=0 then [] else [.addi .x10 .x12 (BitVec.ofNat 12 (4096-back r))])++
-  shiftCmds r++
-  (if r.val=4 then [.addi .x21 .x21 8] else [])
+  shiftCmds r
 
 private def checked (w : Nat) (cs : List Cmd) := (List.range cs.length).all fun j =>
   OpeningCode.appended[w+j-12329]? == (ops cs)[j]?
 
-theorem appended_listed (w : Nat) (cs : List Cmd) (lo : 12329≤ w) (hi : w+cs.length≤12610)
+theorem appended_listed (w : Nat) (cs : List Cmd) (lo : 12329≤ w) (hi : w+cs.length≤13263)
     (h : checked w cs=true) : Listed image (wordPC w) (ops cs) := by
   intro j hj s pc
   have lim : j< cs.length := by simpa [ops] using hj
-  let i : Fin 281 := ⟨w+j-12329,by omega⟩
+  let i : Fin 934 := ⟨w+j-12329,by omega⟩
   have atPC : s.pc=wordPC (12329+i.val) := by
     rw [pc,wordPC,wordPC,←BitVec.ofNat_add];apply congrArg;dsimp [i];omega
   have f:=OpeningCode.fetchAppended i s atPC
@@ -44,25 +43,25 @@ theorem appended_listed (w : Nat) (cs : List Cmd) (lo : 12329≤ w) (hi : w+cs.l
   rw [List.getElem?_eq_getElem hj] at eq
   simpa only [i,eq,Option.getD_some] using f
 
-theorem setup_listed (r : Fin 5) : Listed image (wordPC (setupPC r)) (ops (setupOps r)) := by
-  have checks : ∀ i : Fin 5, 12329≤ setupPC i ∧ setupPC i+(setupOps i).length≤12610 ∧
-      checked (setupPC i) (setupOps i)=true := by decide +kernel
-  exact appended_listed _ _ (checks r).1 (checks r).2.1 (checks r).2.2
+theorem setup_listed (c : Fin 4) (r : Fin 5) : Listed image (wordPC (setupPC c r)) (ops (setupOps r)) := by
+  have checks : ∀ c : Fin 4, ∀ i : Fin 5, 12329≤ setupPC c i ∧ setupPC c i+(setupOps i).length≤13263 ∧
+      checked (setupPC c i) (setupOps i)=true := by decide +kernel
+  exact appended_listed _ _ (checks c r).1 (checks c r).2.1 (checks c r).2.2
 
-theorem setup_run (r : Fin 5) (s : MachineState) (pc : s.pc=wordPC (setupPC r)) :
+theorem setup_run (c : Fin 4) (r : Fin 5) (s : MachineState) (pc : s.pc=wordPC (setupPC c r)) :
     Runs image s (Pure.pure (seq s (setupOps r))) (setupOps r).length 0 :=
-  Straight.run image s (setupOps r) (pc ▸ setup_listed r)
+  Straight.run image s (setupOps r) (pc ▸ setup_listed c r)
 
 theorem setup_mem (r : Fin 5) (s : MachineState) : (seq s (setupOps r)).mem=s.mem := by
   have check : ∀ i : Fin 5, ∀ q j, Cmd.save q j ∉ setupOps i := by
     intro i q j;fin_cases i <;> simp [setupOps,shiftCmds]
   exact noStore s _ (check r)
 
-theorem setup_end (r : Fin 5) (s : MachineState) (pc : s.pc=wordPC (setupPC r)) :
-    (seq s (setupOps r)).pc=wordPC (ip r 0) := by
+theorem setup_end (c : Fin 4) (r : Fin 5) (s : MachineState) (pc : s.pc=wordPC (setupPC c r)) :
+    (seq s (setupOps r)).pc=wordPC (ip c r 0) := by
   rw [seq_pc,pc]
-  exact (show ∀ i : Fin 5, wordPC (setupPC i)+BitVec.ofNat 64 (4*(setupOps i).length)=wordPC (ip i 0)
-    by decide +kernel) r
+  exact (show ∀ c : Fin 4, ∀ i : Fin 5, wordPC (setupPC c i)+BitVec.ofNat 64 (4*(setupOps i).length)=wordPC (ip c i 0)
+    by decide +kernel) c r
 
 def shifted (r : Fin 5) : Sym.Expr := match r.val with
   | 0 => .plus (.reg (baseReg r)) (.shl (.reg .x7) 2)
@@ -113,13 +112,9 @@ theorem setup_source_zero (r : Fin 5) (s : MachineState) (zero : r.val=0) :
   exact Sym.reg s _ _ _ (check r zero)
 
 theorem setup_index (r : Fin 5) (s : MachineState) :
-    (seq s (setupOps r)).getReg .x21=s.getReg .x21+(if r.val=4 then 8 else 0) := by
-  have check : ∀ i : Fin 5, (Sym.sym (setupOps i)).reg .x21=
-      (if i.val=4 then .plus (.reg .x21) (.val 8) else .reg .x21) := by decide +kernel
-  have v:=Sym.reg s _ _ _ (check r)
-  by_cases h : r.val=4
-  · rw [if_pos h] at v ⊢;exact v
-  · rw [if_neg h] at v ⊢;exact v.trans (BitVec.add_zero _).symm
+    (seq s (setupOps r)).getReg .x21=s.getReg .x21 := by
+  have check : ∀ i : Fin 5, (Sym.sym (setupOps i)).reg .x21=.reg .x21 := by decide +kernel
+  exact Sym.reg s _ _ _ (check r)
 
 end CommitGolfCandidate.W64.ReplayStep
 
@@ -133,7 +128,7 @@ set_option Elab.async false
 set_option maxHeartbeats 350000
 attribute [local irreducible] execute ArtifactEncoding.decode
 
-def wild : List Reg := [.x7,.x10,.x11,.x12,.x13,.x18,.x19,.x22,.x23,.x24,.x25,.x28,.x29,.x30,.x31]
+def wild : List Reg := [.x6,.x7,.x10,.x11,.x12,.x13,.x14,.x17,.x18,.x19,.x22,.x23,.x24,.x25,.x26,.x27,.x28,.x29,.x30,.x31]
 
 structure ABI (origin s : MachineState) : Prop where
   s1 : s.getReg .x9=origin.getReg .x12
@@ -142,19 +137,19 @@ structure ABI (origin s : MachineState) : Prop where
 
 def returnOps : List Cmd := [.addi .x20 .x15 0,.addi .x21 .x15 0]
 
-def returned (s : MachineState) := (seq s returnOps).setPC (wordPC 716)
+def returned (s : MachineState) := (seq s returnOps).setPC (wordPC 723)
 
-theorem return_run (s : MachineState) (pc : s.pc=wordPC 12579) :
+theorem return_run (s : MachineState) (pc : s.pc=wordPC 13250) :
     Runs image s (Pure.pure (returned s)) 3 0 := by
-  have listed : Listed image (wordPC 12579) (ops returnOps) :=
+  have listed : Listed image (wordPC 13250) (ops returnOps) :=
     appended_listed _ _ (by decide) (by decide) (by decide +kernel)
   have a:=Straight.run image s returnOps (pc ▸ listed)
   let t:=seq s returnOps
-  have tp : t.pc=wordPC 12581 := by rw [show t.pc=s.pc+BitVec.ofNat 64 (4*returnOps.length) from seq_pc ..,pc] <;> rfl
-  have code : fetch image t=some (.base (.JAL .x0 2049692)) :=
-    OpeningCode.fetchAppended ⟨252,by decide⟩ t tp
-  have jump : ordinaryStep t (.base (.JAL .x0 2049692))=some (returned s) := by
-    change some ((t.setReg .x0 (t.pc+4)).setPC (t.pc+signExtend21 2049692))=_
+  have tp : t.pc=wordPC 13252 := by rw [show t.pc=s.pc+BitVec.ofNat 64 (4*returnOps.length) from seq_pc ..,pc] <;> rfl
+  have code : fetch image t=some (.base (.JAL .x0 2047036)) :=
+    OpeningCode.fetchAt ⟨923,by decide⟩ _ (by decide +kernel) t tp
+  have jump : ordinaryStep t (.base (.JAL .x0 2047036))=some (returned s) := by
+    change some ((t.setReg .x0 (t.pc+4)).setPC (t.pc+signExtend21 2047036))=_
     rw [show t.setReg .x0 (t.pc+4)=t from rfl,tp] <;> rfl
   have b : Runs image t (Pure.pure (returned s)) 1 0 := by
     apply deterministic;intro fuel
@@ -180,6 +175,12 @@ private theorem result_value (s : MachineState) (q : Reg) :
 def atRow716 (origin : MachineState) (q : Reg) : Word :=
   if q=.x20 ∨ q=.x21 then origin.getReg .x15 else if q=.x8 then origin.getReg .x13 else
   if q=.x9 then origin.getReg .x12 else origin.getReg q
+
+theorem return_other (s : MachineState) (q : Reg) (z : q≠.x0) (b : q≠.x20) (c : q≠.x21) :
+    (returned s).getReg q=s.getReg q := by
+  apply (result_value s q).trans
+  have e : resultExpr q=.reg q := by simp [resultExpr,z,b,c]
+  rw [e];rfl
 
 theorem return_regs (origin s : MachineState) (abi : ABI origin s) (q : Reg) (w : q∉wild) :
     (returned s).getReg q=atRow716 origin q := by
@@ -215,18 +216,24 @@ attribute [local irreducible] execute ArtifactEncoding.decode
 attribute [local simp] Opening.getReg_setReg Opening.getReg_setMem MachineState.getReg_setPC
 attribute [local simp] GroupedOpening.setup_pc_setPC GroupedOpening.setup_zero GroupedOpening.mem_of_set GroupedOpening.mem_of_reg
 
-theorem entry_memory (s : MachineState) (nz : s.getReg .x16≠0#64) : (entryState s 22).mem=s.mem := by
+theorem entry_memory (s : MachineState) (nz : s.getReg .x16≠0#64) : (entryState s 25).mem=s.mem := by
   simp [entryState,entryOps,prologue,execInstrBr,nz,beq_iff_eq,signExtend12]
 
 theorem entry_outside (s : MachineState) (nz : s.getReg .x16≠0#64) (a : Word) (_h : a≠96) :
-    (entryState s 22).getMem a=s.getMem a := by
-  change (entryState s 22).mem a=_
+    (entryState s 25).getMem a=s.getMem a := by
+  change (entryState s 25).mem a=_
   rw [entry_memory s nz];rfl
 
-theorem entry_abi (s : MachineState) (nz : s.getReg .x16≠0#64) : ABI s (entryState s 22) := by
+theorem entry_abi (s : MachineState) (nz : s.getReg .x16≠0#64) : ABI s (entryState s 25) := by
   refine ⟨saved_abi s nz,entry_s0 s nz,?_⟩
   intro q w s8 s9 s20 s21
   have x19 : Reg.x19≠q := by intro h;subst q;exact w (by decide)
+  have x6 : Reg.x6≠q := by intro h;subst q;exact w (by decide)
+  have x14 : Reg.x14≠q := by intro h;subst q;exact w (by decide)
+  have x17 : Reg.x17≠q := by intro h;subst q;exact w (by decide)
+  have x26 : Reg.x26≠q := by intro h;subst q;exact w (by decide)
+  have x27 : Reg.x27≠q := by intro h;subst q;exact w (by decide)
+  have x30 : Reg.x30≠q := by intro h;subst q;exact w (by decide)
   have x11 : Reg.x11≠q := by intro h;subst q;exact w (by decide)
   have x13 : Reg.x13≠q := by intro h;subst q;exact w (by decide)
   have x18 : Reg.x18≠q := by intro h;subst q;exact w (by decide)
@@ -236,11 +243,11 @@ theorem entry_abi (s : MachineState) (nz : s.getReg .x16≠0#64) : ABI s (entryS
   have x25 : Reg.x25≠q := by intro h;subst q;exact w (by decide)
   have x28 : Reg.x28≠q := by intro h;subst q;exact w (by decide)
   have x31 : Reg.x31≠q := by intro h;subst q;exact w (by decide)
-  simp [entryState,entryOps,prologue,execInstrBr,nz,beq_iff_eq,x19,x11,x13,x18,x22,x23,x24,x25,x28,x31,
+  simp [entryState,entryOps,prologue,execInstrBr,nz,beq_iff_eq,x19,x6,x14,x17,x26,x27,x30,x11,x13,x18,x22,x23,x24,x25,x28,x31,
     Ne.symm s8,Ne.symm s9,Ne.symm s20,Ne.symm s21]
 
 theorem run_enter (s : MachineState) (pc : s.pc=4096) (nz : s.getReg .x16≠0#64) :
-    Runs image s (Pure.pure (entryState s 22)) 22 0 := deterministic (enter s pc nz)
+    Runs image s (Pure.pure (entryState s 25)) 25 0 := deterministic (enter s pc nz)
 
 end CommitGolfCandidate.W64.ReplayStep
 
@@ -255,39 +262,58 @@ set_option maxHeartbeats 500000
 attribute [local irreducible] execute ArtifactEncoding.decode
 
 def indexOps : List Cmd := [.slli .x10 .x7 8,.add .x10 .x10 .x28]
-def loadIndex (s : MachineState) := execInstrBr s (.LD .x7 .x21 0)
-def masked (s : MachineState) := execInstrBr (loadIndex s) (.ANDI .x7 .x7 3840)
-def indexed (s : MachineState) := seq (masked s) indexOps
+/-- Copy `c` of the unrolled loop loads its index from `8*c` bytes past the cursor. -/
+def loadIndex (c : Fin 4) (s : MachineState) := execInstrBr s (.LD .x7 .x21 (BitVec.ofNat 12 (8*c.val)))
+def masked (c : Fin 4) (s : MachineState) := execInstrBr (loadIndex c s) (.ANDI .x7 .x7 3840)
+def indexed (c : Fin 4) (s : MachineState) := seq (masked c s) indexOps
+def copyPC (c : Fin 4) := 12356+223*c.val
 
-theorem index_run (s : MachineState) (pc : s.pc=wordPC 12354) (valid : accessValid (s.getReg .x21) 8=true) :
-    Runs image s (Pure.pure (indexed s)) 4 0 := by
-  have code : fetch image s=some (.base (.LD .x7 .x21 0)) := OpeningCode.fetchAppended ⟨25,by decide⟩ s pc
-  have op : ordinaryStep s (.base (.LD .x7 .x21 0))=some (loadIndex s) := by
-    have off : signExtend12 (0#12)=0#64 := rfl
-    change (if accessValid (s.getReg .x21+signExtend12 (0#12)) 8 then some (loadIndex s) else none)=_
-    rw [off,BitVec.add_zero,valid] <;> rfl
-  have a : Runs image s (Pure.pure (loadIndex s)) 1 0 := by
+private theorem load_offset (c : Fin 4) : signExtend12 (BitVec.ofNat 12 (8*c.val))=BitVec.ofNat 64 (8*c.val) := by
+  fin_cases c <;> decide
+
+private theorem index_words : ∀ c : Fin 4,
+    OpeningCode.appended[copyPC c-12329]?=some (.LD .x7 .x21 (BitVec.ofNat 12 (8*c.val))) ∧
+    OpeningCode.appended[copyPC c+1-12329]?=some (.ANDI .x7 .x7 3840) := by decide +kernel
+
+theorem index_run (c : Fin 4) (s : MachineState) (pc : s.pc=wordPC (copyPC c))
+    (valid : accessValid (s.getReg .x21+BitVec.ofNat 64 (8*c.val)) 8=true) :
+    Runs image s (Pure.pure (indexed c s)) 4 0 := by
+  have lim := c.isLt
+  have code : fetch image s=some (.base (.LD .x7 .x21 (BitVec.ofNat 12 (8*c.val)))) := by
+    exact OpeningCode.fetchAt ⟨copyPC c-12329,by unfold copyPC;omega⟩ (.LD .x7 .x21 (BitVec.ofNat 12 (8*c.val))) (index_words c).1 s
+      (by rw [pc];unfold copyPC;dsimp only;apply congrArg wordPC;omega)
+  have op : ordinaryStep s (.base (.LD .x7 .x21 (BitVec.ofNat 12 (8*c.val))))=some (loadIndex c s) := by
+    change (if accessValid (s.getReg .x21+signExtend12 (BitVec.ofNat 12 (8*c.val))) 8 then some (loadIndex c s) else none)=_
+    rw [load_offset,valid] <;> rfl
+  have a : Runs image s (Pure.pure (loadIndex c s)) 1 0 := by
     apply deterministic;intro fuel
     rw [Nat.add_comm 1 fuel,execute_ordinary_step _ _ _ _ _ true code op] <;> rfl
-  have p : (loadIndex s).pc=wordPC 12355 := by change s.pc+4=_;rw [pc] <;> rfl
-  have code2 : fetch image (loadIndex s)=some (.base (.ANDI .x7 .x7 3840)) :=
-    OpeningCode.fetchAppended ⟨26,by decide⟩ (loadIndex s) p
-  have op2 : ordinaryStep (loadIndex s) (.base (.ANDI .x7 .x7 3840))=some (masked s) := rfl
-  have a2 : Runs image (loadIndex s) (Pure.pure (masked s)) 1 0 := by
+  have p : (loadIndex c s).pc=wordPC (copyPC c+1) := by
+    change s.pc+4=_;rw [pc];exact OpeningCode.wpc_succ _ 1
+  have code2 : fetch image (loadIndex c s)=some (.base (.ANDI .x7 .x7 3840)) := by
+    exact OpeningCode.fetchAt ⟨copyPC c+1-12329,by unfold copyPC;omega⟩ (.ANDI .x7 .x7 3840) (index_words c).2 (loadIndex c s)
+      (by rw [p];unfold copyPC;dsimp only;apply congrArg wordPC;omega)
+  have op2 : ordinaryStep (loadIndex c s) (.base (.ANDI .x7 .x7 3840))=some (masked c s) := rfl
+  have a2 : Runs image (loadIndex c s) (Pure.pure (masked c s)) 1 0 := by
     apply deterministic;intro fuel
     rw [Nat.add_comm 1 fuel,execute_ordinary_step _ _ _ _ _ true code2 op2] <;> rfl
-  have p2 : (masked s).pc=wordPC 12356 := by change (loadIndex s).pc+4=_;rw [p] <;> rfl
-  have site : Listed image (wordPC 12356) (ops indexOps) := appended_listed 12356 indexOps (by decide) (by decide) (by decide +kernel)
-  have b:=Straight.run image (masked s) indexOps (p2 ▸ site)
-  have ab:=compose (next:=fun t => pure (masked s)) a
+  have p2 : (masked c s).pc=wordPC (copyPC c+2) := by
+    change (loadIndex c s).pc+4=_;rw [p];exact OpeningCode.wpc_succ _ 1
+  have site : Listed image (wordPC (copyPC c+2)) (ops indexOps) := by
+    have checks : ∀ c : Fin 4, checked (copyPC c+2) indexOps=true := by decide +kernel
+    exact appended_listed _ indexOps (by unfold copyPC;omega) (by unfold copyPC;simp [indexOps];omega) (checks c)
+  have b:=Straight.run image (masked c s) indexOps (p2 ▸ site)
+  have ab:=compose (next:=fun t => pure (masked c s)) a
     (by intro u hit;simp only [support_pure,Set.mem_singleton_iff] at hit;subst u;exact a2)
   have combined:=compose (next:=fun t => pure (seq t indexOps)) (by simpa only [pure_bind] using ab)
     (by intro u hit;simp only [support_pure,Set.mem_singleton_iff] at hit;subst u;exact b)
   simpa only [indexed,pure_bind,Nat.zero_add,show 1+1+indexOps.length=4 by decide] using combined
 
-theorem index_pc (s : MachineState) (pc : s.pc=wordPC 12354) : (indexed s).pc=wordPC 12358 := by
-  rw [indexed,seq_pc];change ((s.pc+4)+4)+8=_;rw [pc] <;> rfl
-theorem index_mem (s : MachineState) : (indexed s).mem=s.mem := rfl
+theorem index_pc (c : Fin 4) (s : MachineState) (pc : s.pc=wordPC (copyPC c)) : (indexed c s).pc=wordPC (copyPC c+4) := by
+  rw [indexed,seq_pc];change ((s.pc+4)+4)+8=_;rw [pc]
+  rw [show (8:Word)=BitVec.ofNat 64 (4*2) from rfl,show (4:Word)=BitVec.ofNat 64 (4*1) from rfl,
+    OpeningCode.wpc_succ,OpeningCode.wpc_succ,OpeningCode.wpc_succ]
+theorem index_mem (c : Fin 4) (s : MachineState) : (indexed c s).mem=s.mem := rfl
 
 private theorem mask_low8 (n : Nat) (hn : n < 16777216) :
     (BitVec.ofNat 64 n &&& signExtend12 (3840#12)) = BitVec.ofNat 64 (256 * (n / 256)) := by
@@ -310,30 +336,29 @@ private theorem mask_low8 (n : Nat) (hn : n < 16777216) :
       interval_cases k <;> decide
     simp [bit, h8, hk]
 
-theorem index_regs (s : MachineState) (i : Index)
-    (val : s.getMem (s.getReg .x21)=BitVec.ofNat 64 i.val) (base : s.getReg .x28=4831842472) :
-    (indexed s).getReg .x7=BitVec.ofNat 64 (256*(i.val/256)) ∧ (indexed s).getReg .x10=wordAddress (source 0 (i.val/256) 0) := by
+theorem index_regs (c : Fin 4) (s : MachineState) (i : Index)
+    (val : s.getMem (s.getReg .x21+BitVec.ofNat 64 (8*c.val))=BitVec.ofNat 64 i.val) (base : s.getReg .x28=4831842472) :
+    (indexed c s).getReg .x7=BitVec.ofNat 64 (256*(i.val/256)) ∧ (indexed c s).getReg .x10=wordAddress (source 0 (i.val/256) 0) := by
   have small: i.val<16777216 := i.isLt
-  have off : signExtend12 (0#12)=0#64 := rfl
-  have got : (loadIndex s).getReg .x7=BitVec.ofNat 64 i.val := by
-    change s.getMem (s.getReg .x21+signExtend12 (0#12))=_
-    rw [off,BitVec.add_zero,val]
-  have m7 : (masked s).getReg .x7=BitVec.ofNat 64 (256*(i.val/256)) := by
-    change (loadIndex s).getReg .x7 &&& signExtend12 (3840#12)=_
+  have got : (loadIndex c s).getReg .x7=BitVec.ofNat 64 i.val := by
+    change s.getMem (s.getReg .x21+signExtend12 (BitVec.ofNat 12 (8*c.val)))=_
+    rw [load_offset,val]
+  have m7 : (masked c s).getReg .x7=BitVec.ofNat 64 (256*(i.val/256)) := by
+    change (loadIndex c s).getReg .x7 &&& signExtend12 (3840#12)=_
     rw [got,mask_low8 i.val small]
-  have reg7 := Sym.reg (masked s) indexOps .x7 (.reg .x7) (by decide +kernel)
-  have reg10 := Sym.reg (masked s) indexOps .x10 (.plus (.shl (.reg .x7) 8) (.reg .x28)) (by decide +kernel)
-  change _=(masked s).getReg .x7 at reg7
-  change _=((masked s).getReg .x7 <<< (8:Nat))+(masked s).getReg .x28 at reg10
+  have reg7 := Sym.reg (masked c s) indexOps .x7 (.reg .x7) (by decide +kernel)
+  have reg10 := Sym.reg (masked c s) indexOps .x10 (.plus (.shl (.reg .x7) 8) (.reg .x28)) (by decide +kernel)
+  change _=(masked c s).getReg .x7 at reg7
+  change _=((masked c s).getReg .x7 <<< (8:Nat))+(masked c s).getReg .x28 at reg10
   rw [m7] at reg7 reg10
   refine ⟨reg7,reg10.trans ?_⟩
-  rw [show (masked s).getReg .x28=s.getReg .x28 from rfl,base,BitVec.shiftLeft_eq_mul_twoPow]
+  rw [show (masked c s).getReg .x28=s.getReg .x28 from rfl,base,BitVec.shiftLeft_eq_mul_twoPow]
   change BitVec.ofNat 64 (256*(i.val/256))*BitVec.ofNat 64 256+BitVec.ofNat 64 4831842472=BitVec.ofNat 64 _
   rw [←BitVec.ofNat_mul,←BitVec.ofNat_add];apply congrArg (BitVec.ofNat 64)
   change _=8*(603980309+8192*(i.val/256)+256*0);omega
 
-theorem index_keep (s : MachineState) (q : Reg) (a : Reg.x7≠q) (b : Reg.x10≠q) : (indexed s).getReg q=s.getReg q := by
-  have k:=keep (masked s) indexOps q (by simp [indexOps,dest,a,b])
+theorem index_keep (c : Fin 4) (s : MachineState) (q : Reg) (a : Reg.x7≠q) (b : Reg.x10≠q) : (indexed c s).getReg q=s.getReg q := by
+  have k:=keep (masked c s) indexOps q (by simp [indexOps,dest,a,b])
   exact k.trans ((MachineState.getReg_setReg_ne _ _ _ _ a).trans (MachineState.getReg_setReg_ne _ _ _ _ a))
 
 end CommitGolfCandidate.W64.ReplayStep
@@ -348,32 +373,51 @@ set_option Elab.async false
 set_option maxHeartbeats 300000
 attribute [local irreducible] execute ArtifactEncoding.decode
 
-def loopPC (left : Nat) := wordPC (if left=0 then 12579 else 12354)
-def latched (s : MachineState) (left : Nat) := s.setPC (loopPC (left-1))
+/-- The copy that processes the position with `left` positions to go (counting it): copy 3 ends each group of four. -/
+def copyOf (left : Nat) : Fin 4 := ⟨(4-left%4)%4,Nat.mod_lt _ (by decide)⟩
+def loopPC (left : Nat) := wordPC (if left=0 then 13250 else copyPC (copyOf left))
+def bumped (s : MachineState) := execInstrBr s (.ADDI .x21 .x21 32)
+def latched (s : MachineState) (left : Nat) := (bumped s).setPC (loopPC (left-1))
 
-theorem latch_run (s : MachineState) (j left : Nat) (pc : s.pc=wordPC 12578)
-    (idx : s.getReg .x21=GroupedOpening.indexAt (j+1)) (endp : s.getReg .x31=GroupedOpening.indexAt (j+left))
-    (nz : 0< left) (lim : j+left≤16777216) : Runs image s (Pure.pure (latched s left)) 1 0 := by
-  have code : fetch image s=some (.base (.BNE .x21 .x31 7296)) := OpeningCode.fetchAppended ⟨249,by decide⟩ s pc
-  have eqiff : s.getReg .x21=s.getReg .x31 ↔ left-1=0 := by
-    rw [idx,endp];unfold GroupedOpening.indexAt;constructor
+theorem latch_run (s : MachineState) (j left : Nat) (pc : s.pc=wordPC 13248)
+    (idx : (bumped s).getReg .x21=GroupedOpening.indexAt (j+1)) (endp : s.getReg .x31=GroupedOpening.indexAt (j+left))
+    (nz : 0< left) (lim : j+left≤16777216) (three : left%4=1) : Runs image s (Pure.pure (latched s left)) 2 0 := by
+  have code0 : fetch image s=some (.base (.ADDI .x21 .x21 32)) := OpeningCode.fetchAt ⟨919,by decide⟩ _ (by decide +kernel) s pc
+  have a : Runs image s (Pure.pure (bumped s)) 1 0 := by
+    apply deterministic;intro fuel
+    rw [Nat.add_comm 1 fuel,execute_ordinary_step _ _ _ _ _ true code0 rfl] <;> rfl
+  let t:=bumped s
+  have tp : t.pc=wordPC 13249 := by change s.pc+4=_;rw [pc] <;> rfl
+  have code : fetch image t=some (.base (.BNE .x21 .x31 4620)) := OpeningCode.fetchAt ⟨920,by decide⟩ _ (by decide +kernel) t tp
+  have t31 : t.getReg .x31=s.getReg .x31 := rfl
+  have eqiff : t.getReg .x21=t.getReg .x31 ↔ left-1=0 := by
+    rw [idx,t31,endp];unfold GroupedOpening.indexAt;constructor
     · intro e;have v:=congrArg BitVec.toNat e
       rw [BitVec.toNat_ofNat,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega),Nat.mod_eq_of_lt (by omega)] at v;omega
     · intro h;rw [show j+left=j+1 by omega]
-  have branch : ordinaryStep s (.base (.BNE .x21 .x31 7296))=some (latched s left) := by
-    change some (if s.getReg .x21 != s.getReg .x31 then s.setPC (s.pc+signExtend13 7296) else s.setPC (s.pc+4))=_
-    rw [pc]
+  have back : copyOf (left-1)=⟨0,by decide⟩ := by apply Fin.ext;simp only [copyOf];omega
+  have branch : ordinaryStep t (.base (.BNE .x21 .x31 4620))=some (latched s left) := by
+    change some (if t.getReg .x21 != t.getReg .x31 then t.setPC (t.pc+signExtend13 4620) else t.setPC (t.pc+4))=_
+    rw [tp]
     by_cases h : left-1=0
     · rw [eqiff.mpr h]
       simp only [bne_self_eq_false,Bool.false_eq_true,ite_false,latched,loopPC,ite_eq_left h] <;> rfl
-    · have neq : s.getReg .x21≠s.getReg .x31 := fun z => h (eqiff.mp z)
-      have test : (s.getReg .x21 != s.getReg .x31)=true := by simp [bne,beq_iff_eq,neq]
-      rw [test];simp only [ite_true,latched,loopPC,ite_eq_right h] <;> rfl
-  apply deterministic;intro fuel
-  rw [Nat.add_comm 1 fuel,execute_ordinary_step _ _ _ _ _ true code branch] <;> rfl
+    · have neq : t.getReg .x21≠t.getReg .x31 := fun z => h (eqiff.mp z)
+      have test : (t.getReg .x21 != t.getReg .x31)=true := by simp [bne,beq_iff_eq,neq]
+      rw [test];simp only [ite_true,latched,loopPC,ite_eq_right h,back] <;> rfl
+  have b : Runs image t (Pure.pure (latched s left)) 1 0 := by
+    apply deterministic;intro fuel
+    rw [Nat.add_comm 1 fuel,execute_ordinary_step _ _ _ _ _ true code branch] <;> rfl
+  have both:=compose (next:=fun _ => Pure.pure (latched s left)) a
+    (by intro v h;simp only [support_pure,Set.mem_singleton_iff] at h;subst v;exact b)
+  simpa only [pure_bind] using both
 
 theorem latch_mem (s : MachineState) (left : Nat) : (latched s left).mem=s.mem := rfl
-theorem latch_index (s : MachineState) (left : Nat) : (latched s left).getReg .x21=s.getReg .x21 := rfl
-theorem latch_reg (s : MachineState) (left : Nat) (q : Reg) : (latched s left).getReg q=s.getReg q := rfl
+theorem latch_index (s : MachineState) (left : Nat) : (latched s left).getReg .x21=s.getReg .x21+32 := by
+  change (execInstrBr s (.ADDI .x21 .x21 32)).getReg .x21=_
+  simp [execInstrBr,MachineState.getReg_setPC,Opening.getReg_setReg] <;> rfl
+theorem latch_reg (s : MachineState) (left : Nat) (q : Reg) (h : q≠.x21) : (latched s left).getReg q=s.getReg q := by
+  change (execInstrBr s (.ADDI .x21 .x21 32)).getReg q=_
+  simp [execInstrBr,MachineState.getReg_setPC,Opening.getReg_setReg,Ne.symm h]
 
 end CommitGolfCandidate.W64.ReplayStep

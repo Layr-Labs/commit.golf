@@ -25,17 +25,28 @@ theorem initial_count (td : TD) (p : Positions) : (orig td p).getReg .x16=BitVec
 theorem initial_index (td : TD) (p : Positions) : (orig td p).getReg .x13=GroupedOpening.indexAt 0 := rfl
 
 theorem start (td : TD) (p : Positions) (nz : 0< p.card) : LoopAt 0 p.card (beginAt td p) := by
-  have ⟨pc,base,b18,b22,b23,b24,b25,stride,e31,index_,size,kind,mode⟩:=OpeningCode.entry_regs (orig td p) rfl (nonzero td p nz) rfl rfl
-  refine ⟨by simpa only [beginAt,loopPC,ite_eq_right (Nat.ne_of_gt nz)] using pc,index_,?_,base,stride,mode,size,kind,?_⟩
+  have ⟨pc,base,b18,b22,b23,b24,b25,stride,e31,index_,size,kind,mode,_,_,_,_,_,_⟩:=OpeningCode.entry_regs (orig td p) rfl (nonzero td p nz) rfl rfl
+  have m4 : p.card%4<4 := Nat.mod_lt _ (by decide)
+  have br (q : Reg) (a : q≠.x7) (b : q≠.x21) (c : q≠.x29) := begin_reg td p nz q a b c
+  refine ⟨?_,?_,?_,(br .x28 (by decide) (by decide) (by decide)).trans base,(br .x30 (by decide) (by decide) (by decide)).trans stride,
+    (br .x5 (by decide) (by decide) (by decide)).trans mode,(br .x11 (by decide) (by decide) (by decide)).trans size,
+    (br .x13 (by decide) (by decide) (by decide)).trans kind,?_⟩
+  · rw [beginAt,OpeningCode.dispatched_pc _ _ m4 (entered_pc td p nz) (entered_low td p nz)]
+    unfold loopPC;rw [if_neg (Nat.ne_of_gt nz)]
+    simp only [OpeningCode.dispTarget,OpeningCode.entryCopy,copyPC,copyOf]
+  · have d:=OpeningCode.dispatched_cursor _ _ m4 (entered_pc td p nz) (entered_low td p nz)
+    have e : (copyOf p.card).val=OpeningCode.entryCopy (p.card%4) := by simp [copyOf,OpeningCode.entryCopy]
+    rw [e];exact d.trans (index_.trans (initial_index td p))
   · have c16 : (orig td p).getReg .x16=BitVec.ofNat 64 p.card := initial_count td p
     have c13 : (orig td p).getReg .x13=GroupedOpening.indexAt 0 := initial_index td p
-    unfold beginAt;rw [e31,c16,c13];exact end_pointer _ (GroupedOpening.Layout2.card_bound p)
+    rw [br .x31 (by decide) (by decide) (by decide)]
+    unfold entered;rw [e31,c16,c13];exact end_pointer _ (GroupedOpening.Layout2.card_bound p)
   intro i;fin_cases i
-  · exact b22.trans (by decide +kernel)
-  · exact b23.trans (by decide +kernel)
-  · exact b24.trans (by decide +kernel)
-  · exact b25.trans (by decide +kernel)
-  · exact b18.trans (by decide +kernel)
+  · exact (br _ (by decide) (by decide) (by decide)).trans (b22.trans (by decide +kernel))
+  · exact (br _ (by decide) (by decide) (by decide)).trans (b23.trans (by decide +kernel))
+  · exact (br _ (by decide) (by decide) (by decide)).trans (b24.trans (by decide +kernel))
+  · exact (br _ (by decide) (by decide) (by decide)).trans (b25.trans (by decide +kernel))
+  · exact (br _ (by decide) (by decide) (by decide)).trans (b18.trans (by decide +kernel))
 
 private theorem discharge_regs (q : Reg) (w : q∉wild) (s20 : q≠.x20) (s21 : q≠.x21) : q∉positionWrites :=
   (show ∀ q : Reg, q∉wild → q≠.x20 → q≠.x21 → q∉positionWrites by intro x;cases x <;> decide +kernel) q w s20 s21
@@ -44,8 +55,12 @@ private theorem abi_at (td : TD) (p : Positions) (nz : 0< p.card) (s : MachineSt
     (m : MemoryAt (beginAt td p) s h) (keep : ∀ q, q∉positionWrites → s.getReg q=(beginAt td p).getReg q) :
     ABI (orig td p) s := by
   have initial:=entry_abi (orig td p) (nonzero td p nz)
-  exact ⟨(keep .x9 (by decide)).trans initial.s1,(keep .x8 (by decide)).trans initial.s0,
-    fun q a b c d e => (keep q (discharge_regs q a d e)).trans (initial.stable q a b c d e)⟩
+  have br (q : Reg) (a : q≠.x7) (b : q≠.x21) (c : q≠.x29) := begin_reg td p nz q a b c
+  exact ⟨(keep .x9 (by decide)).trans ((br .x9 (by decide) (by decide) (by decide)).trans initial.s1),
+    (keep .x8 (by decide)).trans ((br .x8 (by decide) (by decide) (by decide)).trans initial.s0),
+    fun q a b c d e => (keep q (discharge_regs q a d e)).trans
+      ((br q (by intro h;subst h;exact a (by decide)) e (by intro h;subst h;exact a (by decide))).trans
+        (initial.stable q a b c d e))⟩
 
 private theorem initial_regs (a : Submission) (td td' : BitVec (8*a.sizes.trapdoor)) (p : Positions) (q : Reg) :
     (a.initialState .opening (td,p)).getReg q=(a.initialState .opening (td',p)).getReg q := by
@@ -65,6 +80,7 @@ theorem relation (td : TD) (p : Positions) (nz : 0< p.card) (s : MachineState) (
           · right;change 4294971424+5100273664≤ a at hi;unfold treeWord;omega)
     rw [word_at _ _ alg,word_at _ _ alg] at frame
     apply frame.trans
+    refine (congrFun (begin_mem td p nz) _).trans ?_
     apply entry_outside _ (nonzero td p nz)
     intro eq;have v:=congrArg BitVec.toNat eq
     rw [BitVec.toNat_ofNat,Nat.mod_eq_of_lt fit] at v
@@ -72,11 +88,37 @@ theorem relation (td : TD) (p : Positions) (nz : 0< p.card) (s : MachineState) (
   refine ⟨?_,?_,fun a h => ?_⟩
   · rw [WriterFrame.pre6_pc _ rfl (nonzero vt p nz)];rfl
   · intro q out
-    have w : q∉wild := (show ∀ x : Reg, x∉WriterFrame.dirty → x∉wild by intro x;cases x <;> decide) q out
     have n18 : q≠.x18 := fun e => out (e ▸ List.mem_cons_self ..)
-    rw [return_regs _ _ (abi_at td p nz s heap m keep) q w,WriterFrame.pre6_regs _ q n18]
+    rw [WriterFrame.pre6_regs _ q n18]
     have same : ∀ x, (orig td p).getReg x=(orig vt p).getReg x := initial_regs K1Artifact.submission td vt p
-    simp only [atRow716,same] <;> rfl
+    by_cases sp : q=.x19 ∨ q=.x6 ∨ q=.x24 ∨ q=.x22 ∨ q=.x23 ∨ q=.x25
+    · have kq : (returned s).getReg q=(entered td p).getReg q := by
+        have np : q∉positionWrites := by rcases sp with h|h|h|h|h|h <;> subst h <;> decide
+        have z : q≠.x0 := by rcases sp with h|h|h|h|h|h <;> subst h <;> decide
+        have a : q≠.x20 := by rcases sp with h|h|h|h|h|h <;> subst h <;> decide
+        have c : q≠.x21 := by rcases sp with h|h|h|h|h|h <;> subst h <;> decide
+        have a7 : q≠.x7 := by rcases sp with h|h|h|h|h|h <;> subst h <;> decide
+        have a29 : q≠.x29 := by rcases sp with h|h|h|h|h|h <;> subst h <;> decide
+        exact (return_other s q z a c).trans ((keep q np).trans (begin_reg td p nz q a7 c a29))
+      have ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,r19,r6,r24,r22,r23,r25⟩:=OpeningCode.entry_regs (orig td p) rfl (nonzero td p nz) rfl rfl
+      have x12 : ∀ t, (orig t p).getReg .x12=4294971424 := fun _ => rfl
+      rw [kq]
+      rcases sp with h|h|h|h|h|h <;> subst h <;> simp only [WriterFrame.at723,entered] <;> simp
+      · exact r19
+      · exact r6
+      · exact r24.trans ((show (4831842336:Word)=4294971424+536870912#64 by decide).trans
+          (congrArg (fun v : Word => v+536870912#64) (x12 _).symm))
+      · exact r22.trans ((show (9126809632:Word)=4294971424+536870912#64+4294967296#64 by decide).trans
+          (congrArg (fun v : Word => v+536870912#64+4294967296#64) (x12 _).symm))
+      · exact r23
+      · exact r25.trans (by rw [same])
+    · have w : q∉wild := (show ∀ x : Reg, x∉WriterFrame.dirty → ¬(x=.x19 ∨ x=.x6 ∨ x=.x24 ∨ x=.x22 ∨ x=.x23 ∨ x=.x25) → x∉wild by
+        intro x;cases x <;> decide) q out sp
+      rw [return_regs _ _ (abi_at td p nz s heap m keep) q w]
+      have r : ¬(q=.x19 ∨ q=.x6 ∨ q=.x24 ∨ q=.x22 ∨ q=.x23 ∨ q=.x25) := sp
+      simp only [not_or] at r
+      obtain ⟨r1,r2,r3,r4,r5,r6⟩:=r
+      simp only [atRow716,WriterFrame.at723,same,r1,r2,r3,r4,r5,r6,ite_false] <;> rfl
   · rw [show (WriterFrame.pre6 (orig vt p)).getMem a=(orig vt p).getMem a from
       congrFun (WriterFrame.pre6_mem (orig vt p)) a]
     exact matchWords a h
