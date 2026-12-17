@@ -13,16 +13,16 @@ attribute [local irreducible] ArtifactEncoding.decode execute
 attribute [local simp] Opening.getReg_setReg MachineState.getReg_setPC
 
 private abbrev img := Artifact.submission.image .opening
-private def pcs : List Nat := [0,12330,13261,13262,1,2,3,709,710,711,712]
+private def pcs : List Nat := [0,12330,12491,12492,1,2,3,709,710,711,712]
 private def ops : List Instr :=
-  [.JAL .x0 49320, .BEQ .x16 .x0 3724, .ADDI .x20 .x15 0, .JAL .x0 2044108,
+  [.JAL .x0 49320, .BEQ .x16 .x0 644, .ADDI .x20 .x15 0, .JAL .x0 2047188,
    .ADDI .x21 .x15 0, .BNE .x16 .x0 2844, .JAL .x0 2824, .SUB .x11 .x21 .x20,
    .ADDI .x5 .x0 1, .ADDI .x10 .x0 0, .ECALL]
 
 private def pref (s : MachineState) (i : Nat) := ((ops.take i).foldl execInstrBr s)
 
 private def word (j : Nat) : BitVec 32 :=
-  if h : j < 13263 then Artifact.openingCode.get 32 ⟨j,h⟩ else 0
+  if h : j < 41043 then Artifact.openingCode.get 32 ⟨j,h⟩ else 0
 
 private theorem codes : ∀ i : Fin 11,
     TwoPermutationPrototype.RV64.Manifest.decodeBase (word (pcs[i.val]?.getD 0)) = some (ops[i.val]?.getD .EBREAK) := by
@@ -30,7 +30,7 @@ private theorem codes : ∀ i : Fin 11,
 
 private theorem fetchedOp (i : Nat) (bound : i<11) (s : MachineState) (pc : s.pc=wordPC (pcs[i]?.getD 0)) :
     fetch img s=some (.base (ops[i]?.getD .EBREAK)) := by
-  have h : pcs[i]?.getD 0 < 13263 := by interval_cases i <;> decide
+  have h : pcs[i]?.getD 0 < 41043 := by interval_cases i <;> decide
   rw [fetched img Artifact.openingCode rfl s _ h (by omega) pc]
   have base := codes ⟨i,bound⟩
   simp only [Fin.val_mk,word,dite_eq_left h,TwoPermutationPrototype.RV64.Manifest.decodeBase] at base

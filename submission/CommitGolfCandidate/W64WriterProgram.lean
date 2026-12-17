@@ -1039,7 +1039,7 @@ open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp
 
 open TwoPermutationPrototype.GroupedOpening (openingImage)
 
-set_option maxRecDepth 30000
+set_option maxRecDepth 60000
 
 set_option maxHeartbeats 1100000
 

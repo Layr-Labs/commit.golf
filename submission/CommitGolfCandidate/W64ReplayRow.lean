@@ -10,25 +10,27 @@ set_option maxRecDepth 4096
 attribute [local irreducible] ArtifactEncoding.decode execute writeBits
 
 def width (row : Fin 5) := 32 / 2^row.val
-def base (row : Fin 5) : Nat := match row.val with
-  | 0 => 12362 | 1 => 12459 | 2 => 12523 | 3 => 12556 | _ => 12573
+/-- Offset of a stage's first call inside the copy-independent body `bodyRest`. -/
+def offset (row : Fin 5) : Nat := match row.val with
+  | 0 => 5 | 1 => 102 | 2 => 166 | 3 => 199 | _ => 216
+def base (row : Fin 5) : Nat := OpeningCode.A0+1+offset row
 def groupStride (row : Fin 5) := if row.val=0 then 3 else 4
-/-- The opener's rebuild loop is unrolled four times; copy `c` sits `223*c` words after copy 0. -/
-def ip (c : Fin 4) (row : Fin 5) (j : Nat) := base row+223*c.val+groupStride row*j
+/-- The opener's rebuild loop is unrolled `K` times; copy `c` sits `223*c` words after copy 0. -/
+def ip (c : Fin OpeningCode.K) (row : Fin 5) (j : Nat) := base row+223*c.val+groupStride row*j
 def move (first : Bool) := if first then Instr.ADD .x10 .x10 .x30 else .ADDI .x10 .x10 64
 def instructions (first advance : Bool) : List Instr :=
   [.ECALL] ++ (if first then [] else [.SH .x12 .x0 30]) ++
   (if advance then [move first,.ADDI .x12 .x12 32] else [])
 
-private def matchesAt (c : Fin 4) (row : Fin 5) (j : Nat) :=
+private def matchesAt (row : Fin 5) (j : Nat) :=
   let ops := instructions (row.val=0) (j+1<width row)
-  (List.range ops.length).all fun k =>
-    OpeningCode.appended[ip c row j+k-12329]? == ops[k]?
+  decide (offset row+groupStride row*j+ops.length≤222) && (List.range ops.length).all fun k =>
+    OpeningCode.bodyRest[offset row+groupStride row*j+k]? == ops[k]?
 
-private theorem table : ∀ c : Fin 4, ∀ row : Fin 5, ∀ j : Fin 32, j.val<width row → matchesAt c row j.val=true := by
+private theorem table : ∀ row : Fin 5, ∀ j : Fin 32, j.val<width row → matchesAt row j.val=true := by
   decide +kernel
 
-theorem site (c : Fin 4) (row : Fin 5) (j k : Nat) (h : j<width row)
+theorem site (c : Fin OpeningCode.K) (row : Fin 5) (j k : Nat) (h : j<width row)
     (s : MachineState) (pc : s.pc=wordPC (ip c row j+k))
     (fit : k<(instructions (row.val=0) (j+1<width row)).length) :
     fetch (Artifact.submission.image .opening) s =
@@ -36,16 +38,12 @@ theorem site (c : Fin 4) (row : Fin 5) (j k : Nat) (h : j<width row)
   have small : width row ≤ 32 := Nat.div_le_self .. 
   have size : (instructions (row.val=0) (j+1<width row)).length ≤ 4 := by
     unfold instructions;split <;> split <;> simp
-  have start : 12329 ≤ ip c row j ∧ ip c row j+4≤13263 := by
-    have := c.isLt
-    fin_cases row <;> simp [width,ip,base,groupStride] at h ⊢ <;> omega
-  have ok := table c row ⟨j,by omega⟩ h
-  simp only [matchesAt,Fin.val_mk,List.all_eq_true,beq_iff_eq] at ok
-  have eq := ok k (List.mem_range.mpr fit)
-  let z : Fin 934 := ⟨ip c row j+k-12329,by omega⟩
-  have pc' : s.pc=wordPC (12329+z.val) := by rw [pc];apply congrArg wordPC;dsimp [z];omega
-  have f := OpeningCode.fetchAppended z s pc'
-  dsimp only [z] at f
+  have ok := table row ⟨j,by omega⟩ h
+  simp only [matchesAt,Fin.val_mk,List.all_eq_true,beq_iff_eq,Bool.and_eq_true,decide_eq_true_eq] at ok
+  have inside : offset row+groupStride row*j+k<222 := by have := ok.1;omega
+  have eq := ok.2 k (List.mem_range.mpr fit)
+  have f := OpeningCode.fetchRest c.val (offset row+groupStride row*j+k) c.isLt inside s
+    (by rw [pc];apply congrArg wordPC;simp only [ip,base,OpeningCode.A0_eq];omega)
   rwa [eq] at f
 
 private abbrev im := Artifact.submission.image .opening
@@ -138,7 +136,7 @@ private theorem runListed (image : Image) (first advance : Bool) (fuel : Nat) (s
     cases z
     simp [Execution.charge,instructions] <;> omega
 
-theorem executeRow (c : Fin 4) (row : Fin 5) (j fuel : Nat) (s : MachineState) (h : j<width row)
+theorem executeRow (c : Fin OpeningCode.K) (row : Fin 5) (j fuel : Nat) (s : MachineState) (h : j<width row)
     (pc : s.pc=wordPC (ip c row j)) (src dst : Nat) (r : Hash.Inputs s src dst) :
     let first := decide (row.val=0)
     let advance := decide (j+1<width row)

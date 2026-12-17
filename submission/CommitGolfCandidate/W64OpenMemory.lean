@@ -19,7 +19,7 @@ attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.deco
 def orig (td : TD) (p : Positions) := K1Artifact.submission.initialState .opening (td,p)
 def entered (td : TD) (p : Positions) := OpeningCode.entryState (orig td p) 25
 /-- Where the four-way unrolled rebuild loop starts: after the prologue and the batch-size dispatch. -/
-def beginAt (td : TD) (p : Positions) := OpeningCode.dispatched (entered td p) (p.card%4)
+def beginAt (td : TD) (p : Positions) := OpeningCode.dispatched (entered td p) (p.card%128)
 
 theorem nonzero (td : TD) (p : Positions) (pos : 0< p.card) : (orig td p).getReg .x16≠0 := by
   exact nonempty_count p pos
@@ -28,7 +28,7 @@ theorem entered_pc (td : TD) (p : Positions) (pos : 0< p.card) : (entered td p).
   (OpeningCode.entry_regs (orig td p) rfl (nonzero td p pos) rfl rfl).1
 
 theorem entered_low (td : TD) (p : Positions) (pos : 0< p.card) :
-    (entered td p).getReg .x16 &&& 3#64=BitVec.ofNat 64 (p.card%4) := by
+    (entered td p).getReg .x16 &&& 127#64=BitVec.ofNat 64 (p.card%128) := by
   unfold entered
   rw [(entry_abi (orig td p) (nonzero td p pos)).stable .x16 (by decide) (by decide) (by decide) (by decide) (by decide)]
   exact OpeningCode.low_bits p.card

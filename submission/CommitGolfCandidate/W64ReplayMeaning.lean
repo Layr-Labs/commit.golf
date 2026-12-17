@@ -54,7 +54,7 @@ private theorem value {w : Nat} (o : Oracle) (td : BitVec w) (origin s : Machine
     exact (TwoPermutationPrototype.Sampling.node_keep_240 n.1 cap (o.compression (heap (2*node r g j+1) ++ heap (2*node r g j)))).symm
 
 theorem roll_memory {w : Nat} (o : Oracle) (td : BitVec w) (origin s : MachineState) (heap : Heap)
-    (c : Fin 4) (r : Fin 5) (g k j : Nat) (small : g<65536) (room : j+k≤ width r) (cur : Cursor c r g j s)
+    (c : Fin OpeningCode.K) (r : Fin 5) (g k j : Nat) (small : g<65536) (room : j+k≤ width r) (cur : Cursor c r g j s)
     (m : MemoryAt origin s (partialRow (node r g 0) j (fromOracle o td r heap) heap)) (pairs : PairsAt origin td) :
     MemoryAt origin (evaluated o r g k j s) (partialRow (node r g 0) (j+k) (fromOracle o td r heap) heap) := by
   induction k generalizing s j with

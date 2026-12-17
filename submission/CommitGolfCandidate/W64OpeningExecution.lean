@@ -24,7 +24,7 @@ theorem counted (o : Oracle) (td : TD) (p : Positions) :
     o.run (rebuilding td p)=pure (rebuilt o td p,62*p.card) := by
   rw [rebuilding,oracle_run_bind,counted_positions,pure_bind];simp only [oracle_run_pure,pure_bind,Nat.add_zero,rebuilt]
 
-def replaySteps (p : Positions) := 28+OpeningCode.dispSteps (p.card%4)+posSteps p.card
+def replaySteps (p : Positions) := 28+OpeningCode.dispSteps (p.card%128)+posSteps p.card
 
 theorem replay_run (td : TD) (p : Positions) (nz : 0< p.card) :
     Runs image (orig td p) (rebuilding td p) (replaySteps p) (62*p.card) := by
@@ -32,7 +32,7 @@ theorem replay_run (td : TD) (p : Positions) (nz : 0< p.card) :
   have cm:=cells td p nz
   have ind : IndexWords (beginAt td p) p:=index td p nz
   have a:=run_enter (orig td p) rfl (nonzero td p nz)
-  have a2 : Runs image (entered td p) (Pure.pure (beginAt td p)) (OpeningCode.dispSteps (p.card%4)) 0 :=
+  have a2 : Runs image (entered td p) (Pure.pure (beginAt td p)) (OpeningCode.dispSteps (p.card%128)) 0 :=
     deterministic (OpeningCode.dispatch_run _ _ (Nat.mod_lt _ (by decide)) (entered_pc td p nz) (entered_low td p nz))
   have b:=run_positions _ _ p p.card 0 (by omega) st _ cm ind
   have c:=compose (next:=fun t => Pure.pure (returned t)) b (by
@@ -44,7 +44,7 @@ theorem replay_run (td : TD) (p : Positions) (nz : 0< p.card) :
   have d:=compose (next:=fun _ => rebuilding td p) a (by
     intro t hit;simp only [support_pure,Set.mem_singleton_iff] at hit;subst t
     simpa only [pure_bind,entered] using d2)
-  rw [replaySteps,show 28+OpeningCode.dispSteps (p.card%4)+posSteps p.card=25+(OpeningCode.dispSteps (p.card%4)+(posSteps p.card+3)) by omega]
+  rw [replaySteps,show 28+OpeningCode.dispSteps (p.card%128)+posSteps p.card=25+(OpeningCode.dispSteps (p.card%128)+(posSteps p.card+3)) by omega]
   simpa only [pure_bind,Nat.zero_add,Nat.add_zero] using d
 
 theorem exit (td : TD) (p : Positions) (nz : 0< p.card) (t : MachineState) (hit : t∈support (rebuilding td p)) :
@@ -59,11 +59,11 @@ private theorem allowance (p : Positions) :
     W64.actual.steps .opening=replaySteps p+(18+(loopSteps p p.card 0+rest p)) ∧ 5+2^30≤ rest p := by
   have n:=GroupedOpening.Layout2.card_bound p
   have ps:=pos_steps_le p.card
-  have ds:=OpeningCode.disp_le (p.card%4)
+  have ds:=OpeningCode.disp_le (p.card%128)
   have q:=GroupedOpening.Layout2F.loop_steps_bound p p.card 0
   change 549755813888=_ ∧ _;unfold rest replaySteps;omega
 
-def price (p : Positions) := 46+OpeningCode.dispSteps (p.card%4)+posSteps p.card+434*p.card+loopCycles p p.card 0
+def price (p : Positions) := 46+OpeningCode.dispSteps (p.card%128)+posSteps p.card+434*p.card+loopCycles p p.card 0
 def calls (p : Positions) := 62*p.card+loopCalls p p.card 0
 def writer (t : MachineState) (p : Positions) := loopTrace p p.card 0 (WriterFrame.writerStart t)
 

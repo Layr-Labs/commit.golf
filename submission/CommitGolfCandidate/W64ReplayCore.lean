@@ -36,7 +36,7 @@ theorem counted (o : Oracle) (r : Fin 5) (g j : Nat) (s : MachineState) :
     o.run (cell r g j s)=pure (after r g j s (o.compression (query r g j s)),1) := by
   simp only [cell,oracle_run_public_bind,oracle_run_pure,pure_bind] <;> rfl
 
-structure Entry (c : Fin 4) (r : Fin 5) (g j : Nat) (s : MachineState) : Prop where
+structure Entry (c : Fin OpeningCode.K) (r : Fin 5) (g j : Nat) (s : MachineState) : Prop where
   pc : s.pc=wordPC (ip c r j)
   src : s.getReg .x10=wordAddress (source r g j)
   dst : s.getReg .x12=wordAddress (target r g j)
@@ -49,7 +49,7 @@ theorem bounds (r : Fin 5) (g j : Nat) (small : g<65536) (hi : j< width r) :
     source r g j+8≤2^33 ∧ target r g j+4≤2^33 := by
   fin_cases r <;> simp [source,target,node,width,treeWord] at * <;> omega
 
-theorem run (c : Fin 4) (r : Fin 5) (g j : Nat) (s : MachineState) (small : g<65536) (hi : j< width r) (e : Entry c r g j s) :
+theorem run (c : Fin OpeningCode.K) (r : Fin 5) (g j : Nat) (s : MachineState) (small : g<65536) (hi : j< width r) (e : Entry c r g j s) :
     Runs image s (cell r g j s) (cost r j) 1 := by
   intro fuel
   have b:=bounds r g j small hi
@@ -73,7 +73,7 @@ theorem regs (r : Fin 5) (g j : Nat) (s : MachineState) (y : BitVec 256) (q : Re
        a,b,false_and,ite_false,hash_regs]
   · exact hash_regs ..
 
-theorem mem (c : Fin 4) (r : Fin 5) (g j : Nat) (s : MachineState) (y : BitVec 256) (small : g<65536) (hi : j< width r)
+theorem mem (c : Fin OpeningCode.K) (r : Fin 5) (g j : Nat) (s : MachineState) (y : BitVec 256) (small : g<65536) (hi : j< width r)
     (e : Entry c r g j s) : (after r g j s y).mem =
       (writeBits s (wordAddress (target r g j)) (if first r then y else projectReply y)).mem :=
   effect _ _ _ _ _ e.dst (bounds r g j small hi).2
@@ -90,10 +90,10 @@ set_option Elab.async false
 set_option maxHeartbeats 400000
 attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.decode
 
-def finish (c : Fin 4) (r : Fin 5) := ip c r (width r-1)+(if r.val=0 then 1 else 2)
-def here (c : Fin 4) (r : Fin 5) (j : Nat) := if j< width r then ip c r j else finish c r
+def finish (c : Fin OpeningCode.K) (r : Fin 5) := ip c r (width r-1)+(if r.val=0 then 1 else 2)
+def here (c : Fin OpeningCode.K) (r : Fin 5) (j : Nat) := if j< width r then ip c r j else finish c r
 
-theorem geometry : ∀ c : Fin 4, ∀ r : Fin 5, ∀ j : Fin 32, j.val< width r →
+theorem geometry : ∀ c : Fin OpeningCode.K, ∀ r : Fin 5, ∀ j : Fin 32, j.val< width r →
     ip c r j.val + cost r j.val = here c r (j.val+1) := by decide +kernel
 
 private theorem hash_pc (f : Bool) (s : MachineState) (dst : Nat) (y : BitVec 256) :
@@ -111,7 +111,7 @@ private theorem move_pc (f a : Bool) (t : MachineState) :
 private theorem pc_add (a b : Nat) : wordPC (a+b)=wordPC a+BitVec.ofNat 64 (4*b) := by
   simp only [wordPC,Nat.mul_add,←Nat.add_assoc,BitVec.ofNat_add]
 
-theorem step_pc (c : Fin 4) (r : Fin 5) (g j : Nat) (s : MachineState) (y : BitVec 256) (hi : j< width r) (e : Entry c r g j s) :
+theorem step_pc (c : Fin OpeningCode.K) (r : Fin 5) (g j : Nat) (s : MachineState) (y : BitVec 256) (hi : j< width r) (e : Entry c r g j s) :
     (after r g j s y).pc=wordPC (here c r (j+1)) := by
   have lim : width r≤32 := Nat.div_le_self ..
   rw [←geometry c r ⟨j,by omega⟩ hi]
@@ -124,7 +124,7 @@ private theorem moved (f : Bool) (t : MachineState) :
     (postMove f true t).getReg .x10=t.getReg .x10+(if f then t.getReg .x30 else 64) ∧
     (postMove f true t).getReg .x12=t.getReg .x12+32 := by cases f <;> exact ⟨rfl,rfl⟩
 
-theorem next (c : Fin 4) (r : Fin 5) (g j : Nat) (s : MachineState) (y : BitVec 256)
+theorem next (c : Fin OpeningCode.K) (r : Fin 5) (g j : Nat) (s : MachineState) (y : BitVec 256)
     (hi : j+1< width r) (e : Entry c r g j s) : Entry c r g (j+1) (after r g j s y) := by
   let t:=postHash (first r) s (target r g j) y
   have m:=moved (first r) t
@@ -180,7 +180,7 @@ theorem roll_counted (o : Oracle) (r : Fin 5) (g k j : Nat) (s : MachineState) :
     rw [roll,oracle_run_bind,counted,pure_bind];dsimp only
     rw [ih,pure_bind];simp only [evaluated,Nat.add_comm 1]
 
-structure Cursor (c : Fin 4) (r : Fin 5) (g j : Nat) (s : MachineState) : Prop where
+structure Cursor (c : Fin OpeningCode.K) (r : Fin 5) (g j : Nat) (s : MachineState) : Prop where
   pc : s.pc=wordPC (here c r j)
   live : j< width r → Entry c r g j s
   last : j=width r → s.getReg .x12=wordAddress (target r g (j-1))
@@ -196,7 +196,7 @@ theorem cursor_after {c r g j s} (cur : Cursor c r g j s) (hj : j< width r) (y :
     have stay : advance r j=false := by unfold advance;simp;omega
     unfold after;rw [stay];unfold postMove;rw [if_neg (by decide),hash_regs,e.dst,show j+1-1=j by omega]⟩
 
-theorem roll_run (c : Fin 4) (r : Fin 5) (g k j : Nat) (s : MachineState) (small : g<65536)
+theorem roll_run (c : Fin OpeningCode.K) (r : Fin 5) (g k j : Nat) (s : MachineState) (small : g<65536)
     (room : j+k≤ width r) (cur : Cursor c r g j s) : Runs image s (roll r g k j s) (steps r k j) k := by
   induction k generalizing s j with
   | zero => simp [roll,steps,Runs,Execution.charge]
@@ -207,7 +207,7 @@ theorem roll_run (c : Fin 4) (r : Fin 5) (g k j : Nat) (s : MachineState) (small
     intro t h;obtain ⟨y,rfl⟩:=witness r g j s t h
     exact ih (j+1) _ (by omega) (cursor_after cur (by omega) y)
 
-theorem roll_post (c : Fin 4) (r : Fin 5) (g k j : Nat) (s t : MachineState)
+theorem roll_post (c : Fin OpeningCode.K) (r : Fin 5) (g k j : Nat) (s t : MachineState)
     (room : j+k≤ width r) (cur : Cursor c r g j s) (hit : t∈support (roll r g k j s)) :
     Cursor c r g (j+k) t ∧ ∀ q : Reg, Reg.x10≠q → Reg.x12≠q → t.getReg q=s.getReg q := by
   induction k generalizing s j with
@@ -247,7 +247,7 @@ theorem node_bounds (r : Fin 5) (g j : Nat) (small : g<65536) (hi : j< width r) 
     131072≤ node r g j ∧ node r g j<4194304 := by
   fin_cases r <;> simp [node,width] at * <;> omega
 
-theorem store (origin s : MachineState) (heap : Heap) (c : Fin 4) (r : Fin 5) (g j : Nat) (y : BitVec 256)
+theorem store (origin s : MachineState) (heap : Heap) (c : Fin OpeningCode.K) (r : Fin 5) (g j : Nat) (y : BitVec 256)
     (small : g<65536) (hi : j< width r) (e : Entry c r g j s) (values : MemoryAt origin s heap) :
     MemoryAt origin (after r g j s y) (fun i => if i=node r g j then saved r y else heap i) := by
   let n:=node r g j

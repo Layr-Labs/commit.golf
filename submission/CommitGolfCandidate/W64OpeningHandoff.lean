@@ -26,7 +26,7 @@ theorem initial_index (td : TD) (p : Positions) : (orig td p).getReg .x13=Groupe
 
 theorem start (td : TD) (p : Positions) (nz : 0< p.card) : LoopAt 0 p.card (beginAt td p) := by
   have ⟨pc,base,b18,b22,b23,b24,b25,stride,e31,index_,size,kind,mode,_,_,_,_,_,_⟩:=OpeningCode.entry_regs (orig td p) rfl (nonzero td p nz) rfl rfl
-  have m4 : p.card%4<4 := Nat.mod_lt _ (by decide)
+  have m4 : p.card%128<128 := Nat.mod_lt _ (by decide)
   have br (q : Reg) (a : q≠.x7) (b : q≠.x21) (c : q≠.x29) := begin_reg td p nz q a b c
   refine ⟨?_,?_,?_,(br .x28 (by decide) (by decide) (by decide)).trans base,(br .x30 (by decide) (by decide) (by decide)).trans stride,
     (br .x5 (by decide) (by decide) (by decide)).trans mode,(br .x11 (by decide) (by decide) (by decide)).trans size,
@@ -35,7 +35,7 @@ theorem start (td : TD) (p : Positions) (nz : 0< p.card) : LoopAt 0 p.card (begi
     unfold loopPC;rw [if_neg (Nat.ne_of_gt nz)]
     simp only [OpeningCode.dispTarget,OpeningCode.entryCopy,copyPC,copyOf]
   · have d:=OpeningCode.dispatched_cursor _ _ m4 (entered_pc td p nz) (entered_low td p nz)
-    have e : (copyOf p.card).val=OpeningCode.entryCopy (p.card%4) := by simp [copyOf,OpeningCode.entryCopy]
+    have e : (copyOf p.card).val=OpeningCode.entryCopy (p.card%128) := by simp [copyOf,OpeningCode.entryCopy]
     rw [e];exact d.trans (index_.trans (initial_index td p))
   · have c16 : (orig td p).getReg .x16=BitVec.ofNat 64 p.card := initial_count td p
     have c13 : (orig td p).getReg .x13=GroupedOpening.indexAt 0 := initial_index td p

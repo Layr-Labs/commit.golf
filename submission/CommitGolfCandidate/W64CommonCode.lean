@@ -31,6 +31,13 @@ private theorem joined {lo hi off l n m : Nat} {a b : Packed l} {c : Packed n} {
   · rw [get_join_right 32 a c i small, get_join_right 32 b d ⟨i.val,bound⟩ small]
     exact right ⟨i.val-l,by have := i.isLt; omega⟩ (by dsimp;omega) (by dsimp;omega) (by dsimp;omega)
 
+private theorem left_only {lo hi off l n m : Nat} {a : Packed l} {c : Packed n} {b : Packed m}
+    (left : Same lo hi off a b) (out : hi ≤ off+l) : Same lo hi off (.join a c) b := by
+  intro i start stop bound
+  have small : i.val < l := by omega
+  rw [get_join_left 32 a c i small]
+  exact left ⟨i.val,small⟩ start stop bound
+
 private instance {lo hi off n m : Nat} (a : Packed n) (b : Packed m) :
     Decidable (Same lo hi off a b) := by unfold Same; infer_instance
 
@@ -43,7 +50,7 @@ theorem commitWord_eq (i : Nat) (lo : 38 ≤ i) (hi : i < 181038) :
 
 
 private theorem openingShared : Same 1 12329 0 Artifact.openingCode K1Artifact.openingCode :=
-  joined (joined (joined (joined (joined (joined (joined (joined (by decide +kernel) (identical _)) (identical _)) (identical _)) (identical _)) (identical _)) (identical _)) (identical _)) (joined (identical _) (by decide +kernel))
+  left_only (left_only (joined (joined (joined (joined (joined (joined (joined (joined (by decide +kernel) (identical _)) (identical _)) (identical _)) (identical _)) (identical _)) (identical _)) (identical _)) (joined (identical _) (by decide +kernel))) (by decide)) (by decide)
 
 theorem openingWord_eq (i : Nat) (lo : 1 ≤ i) (hi : i < 12329) :
     Artifact.openingCode.get 32 ⟨i,by omega⟩ = K1Artifact.openingCode.get 32 ⟨i,by omega⟩ :=

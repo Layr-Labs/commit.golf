@@ -30,7 +30,7 @@ private theorem read (z : Execution) (cycles calls : Nat) :
 theorem nonempty_resources (td : TD) (p : Positions) (nz : 0< p.card) (z : Execution)
     (hit : z∈support (W64.actual.run .opening (td,p))) :
     z.exit=.success ∧ W64.actual.openingSucceeded z=true ∧
-    (p.card=BATCH → z.cycles≤152740 ∧ (W64.actual.readProof z).length≤72159) ∧ z.oracleCalls≤97*p.card := by
+    (p.card=BATCH → z.cycles≤152678 ∧ (W64.actual.readProof z).length≤72159) ∧ z.oracleCalls≤97*p.card := by
   rw [exposed td p nz] at hit
   simp only [mem_support_bind_iff,support_pure,Set.mem_singleton_iff] at hit
   obtain ⟨t,h,u,pass,x,ran,rfl⟩:=hit
@@ -53,9 +53,9 @@ theorem nonempty_resources (td : TD) (p : Positions) (nz : 0< p.card) (z : Execu
     have cost : exitCost ((p.card+3)%4)=1 := by rw [batch] <;> rfl
     have limit:=cb batch
     constructor
-    · change 46+OpeningCode.dispSteps (p.card%4)+posSteps p.card+434*p.card+loopCycles p p.card 0+
-        (exitCost ((p.card+3)%4)+cycles)≤152740
-      rw [cost,batch,pos_steps_batch,show OpeningCode.dispSteps (128%4)=2 from rfl];omega
+    · change 46+OpeningCode.dispSteps (p.card%128)+posSteps p.card+434*p.card+loopCycles p p.card 0+
+        (exitCost ((p.card+3)%4)+cycles)≤152678
+      rw [cost,batch,pos_steps_batch,show OpeningCode.dispSteps (128%128)=2 from rfl];omega
     · rw [read ref]
       have len : (K1Artifact.submission.readProof ref).length=(s.getReg .x11).toNat := by
         simp only [Submission.readProof,ok,ite_true,List.length_map,List.length_range] <;> rfl
