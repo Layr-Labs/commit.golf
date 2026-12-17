@@ -11,11 +11,12 @@ set_option maxHeartbeats 850000
 set_option maxRecDepth 6500
 attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.decode Grouped.plan Tile.leaves Tile.fixedLeaves Block.endParents QuartetCommit.physicalHeap
 
-def destPC (b : Nat) := if b=1024 then wordPC 193716 else wordPC 38
+def destPC (b : Nat) := if b=1024 then wordPC 193661 else wordPC 38
 def price (b : Nat) := if b=1023 then 1 else 2
 def atNext (s : MachineState) (b : Nat) := s.setPC (destPC (b+1))
 structure At (s : MachineState) (b : Nat) extends PacketRegs s (Tile.first b) where
   pc : s.pc=destPC b
+  bias : LowBias s
 
 private theorem toLive (s : MachineState) (b : Nat) (hb : b<1024) (r : At s b) : Live s (Tile.first b) := by
   refine ⟨r.toPacketRegs,?_⟩
@@ -23,7 +24,7 @@ private theorem toLive (s : MachineState) (b : Nat) (hb : b<1024) (r : At s b) :
     show Tile.first b%16384=0 by dsimp [Tile.first];omega]
   rfl
 
-private theorem edge_run (s : MachineState) (b : Nat) (hb : b<1024) (pc : s.pc=wordPC 193662)
+private theorem edge_run (s : MachineState) (b : Nat) (hb : b<1024) (pc : s.pc=wordPC 193659)
     (r : PacketRegs s (Tile.boundary b)) :
     Runs Group.img s (Pure.pure (atNext s b)) (price b) 0 := by
   have br := latch s b hb pc (r.msg.trans (msg_value b)) r.limit
@@ -36,7 +37,7 @@ private theorem edge_run (s : MachineState) (b : Nat) (hb : b<1024) (pc : s.pc=w
     rw [Nat.add_comm 1 fuel,execute_ordinary_step Group.img _ s _ _ true op br];rfl
   · have next : b+1≠1024 := by omega
     simp only [ite_eq_right last] at br
-    let u := s.setPC (wordPC 193663)
+    let u := s.setPC (wordPC 193660)
     have j := back_fetch u rfl
     have k := back_step u rfl
     simp only [price,ite_eq_right last,atNext,destPC,ite_eq_right next]
@@ -53,17 +54,19 @@ def block (b : Nat) (s : MachineState) : Trace := do
 def lastState (o : Oracle) (b : Nat) (s : MachineState) := atNext (endParents o b (Tile.fixedLeaves o b s)) b
 
 theorem block_run (s : MachineState) (b : Nat) (hb : b<1024) (r : At s b) :
-    Runs Group.img s (block b s) (193624+price b) 42388 := by
+    Runs Group.img s (block b s) (193621+price b) 42388 := by
   have live := toLive _ _ hb r
   have a : Runs Group.img s (Tile.leaves b s) 181000 38356 := Tile.execute_leaves b hb s live
-  rw [show 193624+price b=181000+(12624+price b) by omega]
+  rw [show 193621+price b=181000+(12621+price b) by omega]
   change Runs Group.img s (block b s) _ (38356+(4032+0))
   apply compose a;intro t reach
   have pc := Tile.entry_pc b hb s live t reach
   have regs := Tile.final_regs b hb s t live reach
-  apply compose (parents_run b hb t pc regs)
+  have tbias : LowBias t := ⟨(Tile.leaves_keep_low b hb s t reach 11 (by decide)).trans r.bias.1,
+    (Tile.leaves_keep_low b hb s t reach 12 (by decide)).trans r.bias.2⟩
+  apply compose (parents_run b hb t pc regs tbias)
   intro u hit
-  have st := post b hb t u pc regs hit
+  have st := post b hb t u pc regs tbias hit
   exact edge_run u b hb st.pc st.regs
 
 theorem block_post (s t : MachineState) (b : Nat) (hb : b<1024) (r : At s b)
@@ -71,9 +74,11 @@ theorem block_post (s t : MachineState) (b : Nat) (hb : b<1024) (r : At s b)
   simp only [block,mem_support_bind_iff,support_pure,Set.mem_singleton_iff] at hit
   obtain ⟨v,entered,u,ran,rfl⟩:=hit
   have live := toLive _ _ hb r
-  have st := post b hb v u (Tile.entry_pc b hb s live v entered) (Tile.final_regs b hb s v live entered) ran
+  have vbias : LowBias v := ⟨(Tile.leaves_keep_low b hb s v entered 11 (by decide)).trans r.bias.1,
+    (Tile.leaves_keep_low b hb s v entered 12 (by decide)).trans r.bias.2⟩
+  have st := post b hb v u (Tile.entry_pc b hb s live v entered) (Tile.final_regs b hb s v live entered) vbias ran
   have ix : Tile.first (b+1)=Tile.boundary b := by dsimp [Tile.first,Tile.boundary];omega
-  refine ⟨?_,rfl⟩
+  refine ⟨?_,rfl,st.bias⟩
   rw [ix]
   have original:=st.regs
   cases original;constructor <;> assumption
@@ -103,8 +108,10 @@ theorem block_content (o : Oracle) (msg : Message) (key : Key) (b : Nat) (hb : b
   let v := Tile.fixedLeaves o b s
   let u := endParents o b v
   have leafOK := Tile.fixed_supported o b hb s
+  have vbias : LowBias v := ⟨(Tile.leaves_keep_low b hb s v leafOK 11 (by decide)).trans r.bias.1,
+    (Tile.leaves_keep_low b hb s v leafOK 12 (by decide)).trans r.bias.2⟩
   have content := parent_content o msg key b hb v (Tile.entry_pc b hb s live v leafOK)
-    (Tile.final_regs b hb s v live leafOK) (Tile.final_good o msg key b hb s live good)
+    (Tile.final_regs b hb s v live leafOK) vbias (Tile.final_good o msg key b hb s live good)
     (fun g lo hi => (Tile.keep_root o b hb s live g lo (by dsimp [firstG] at hi;omega)).trans (built g lo hi))
   exact advance_content o msg key b u content
 
@@ -114,10 +121,10 @@ def outer (b n : Nat) (s : MachineState) : Trace := match n with
 def fixedOuter (o : Oracle) (b n : Nat) (s : MachineState) : MachineState := match n with
   | 0 => s
   | k+1 => fixedOuter o (b+1) k (lastState o b s)
-def steps (b n : Nat) := 193626*n-(if b+n=1024 ∧ n≠0 then 1 else 0)
+def steps (b n : Nat) := 193623*n-(if b+n=1024 ∧ n≠0 then 1 else 0)
 
 private theorem steps_succ (b k : Nat) (hi : b+(k+1)≤1024) :
-    steps b (k+1)=(193624+price b)+steps (b+1) k := by
+    steps b (k+1)=(193621+price b)+steps (b+1) k := by
   unfold steps price;split_ifs <;> omega
 
 theorem outer_run (b n : Nat) (s : MachineState) (hi : b+n≤1024) (r : At s b) :

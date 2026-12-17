@@ -10,7 +10,7 @@ set_option maxHeartbeats 650000
 
 inductive Expr
   | val (v : Word) | reg (r : Reg) | mem (i : Fin 32)
-  | plus (a b : Expr) | minus (a b : Expr)
+  | plus (a b : Expr) | minus (a b : Expr) | band (a b : Expr)
   | shl (a : Expr) (k : Nat) | shr (a : Expr) (k : Nat)
   deriving DecidableEq
 
@@ -18,6 +18,7 @@ def value (b : Bank) : Expr → Word
   | .val v => v | .reg r => b.reg r | .mem i => b.low i
   | .plus a c => value b a+value b c
   | .minus a c => value b a-value b c
+  | .band a c => value b a &&& value b c
   | .shl a i => value b a <<< i
   | .shr a i => value b a >>> i
 
@@ -25,6 +26,8 @@ def plus : Expr → Expr → Expr
   | .val a,.val b => .val (a+b) | x,y => .plus x y
 def minus : Expr → Expr → Expr
   | .val a,.val b => .val (a-b) | x,y => .minus x y
+def band : Expr → Expr → Expr
+  | .val a,.val b => .val (a &&& b) | x,y => .band x y
 def shl : Expr → Nat → Expr
   | .val a,k => .val (a <<< k) | a,k => .shl a k
 def shr : Expr → Nat → Expr
@@ -32,6 +35,7 @@ def shr : Expr → Nat → Expr
 
 private theorem evplus (b : Bank) (x y : Expr) : value b (plus x y)=value b x+value b y := by cases x <;> cases y <;> rfl
 private theorem evminus (b : Bank) (x y : Expr) : value b (minus x y)=value b x-value b y := by cases x <;> cases y <;> rfl
+private theorem evband (b : Bank) (x y : Expr) : value b (band x y)=value b x &&& value b y := by cases x <;> cases y <;> rfl
 private theorem evshl (b : Bank) (x : Expr) (k : Nat) : value b (shl x k)=value b x <<< k := by cases x <;> rfl
 private theorem evshr (b : Bank) (x : Expr) (k : Nat) : value b (shr x k)=value b x >>> k := by cases x <;> rfl
 
@@ -43,6 +47,7 @@ def put (q : File) (d : Reg) (x : Expr) : File := ⟨fun r => if d=r ∧ d≠.x0
 def op (q : File) : Cmd → File
   | .add d a b => put q d (plus (q.reg a) (q.reg b))
   | .sub d a b => put q d (minus (q.reg a) (q.reg b))
+  | .band d a b => put q d (band (q.reg a) (q.reg b))
   | .addi d a k => put q d (plus (q.reg a) (.val (signExtend12 k)))
   | .lui d k => put q d (.val ((k.zeroExtend 32 <<< (12:Nat)).signExtend 64))
   | .slli d a k => put q d (shl (q.reg a) k.toNat)
@@ -60,7 +65,7 @@ private theorem read_put (b : Bank) (q : File) (d : Reg) (v : Expr) :
   · rfl
 
 theorem read_op (b : Bank) (q : File) (c : Cmd) : read b (op q c)=evalCmd (read b q) c := by
-  cases c <;> simp only [op,evalCmd,read_put,evplus,evminus,evshl,evshr,value]
+  cases c <;> simp only [op,evalCmd,read_put,evplus,evminus,evband,evshl,evshr,value]
   all_goals first | rfl | skip
   rename_i r i
   apply Bank.ext

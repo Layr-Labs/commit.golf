@@ -9,6 +9,7 @@ set_option maxHeartbeats 600000
 inductive Cmd
   | add (d a b : Reg)
   | sub (d a b : Reg)
+  | band (d a b : Reg)
   | addi (d a : Reg) (k : BitVec 12)
   | lui (d : Reg) (k : BitVec 20)
   | slli (d a : Reg) (k : BitVec 6)
@@ -19,6 +20,7 @@ inductive Cmd
 def Cmd.instr : Cmd → Instr
   | .add d a b => .ADD d a b
   | .sub d a b => .SUB d a b
+  | .band d a b => .AND d a b
   | .addi d a k => .ADDI d a k
   | .lui d k => .LUI d k
   | .slli d a k => .SLLI d a k
@@ -67,7 +69,7 @@ theorem seq_pc (s : MachineState) (cs : List Cmd) : (seq s cs).pc=s.pc+BitVec.of
 
 def dest : Cmd → Option Reg
   | .save .. => none
-  | .add d .. | .sub d .. | .addi d .. | .lui d .. | .slli d .. | .srli d .. | .load d .. => some d
+  | .add d .. | .sub d .. | .band d .. | .addi d .. | .lui d .. | .slli d .. | .srli d .. | .load d .. => some d
 
 theorem keep (s : MachineState) (cs : List Cmd) (r : Reg) (h : ∀ c∈cs, dest c≠some r) :
     (seq s cs).getReg r=s.getReg r := by

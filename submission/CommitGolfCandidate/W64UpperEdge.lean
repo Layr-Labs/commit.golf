@@ -34,19 +34,19 @@ private theorem dec_counter (s : MachineState) (left : Nat) (c : s.getReg .x20=B
 
 private theorem end_pc : ∀ d : Fin 16, 1<groups d.val →
     (wordPC (head d.val+6*width d.val)+4)+signExtend13 8 = wordPC (exitWord d.val) ∧
-    ((wordPC (head d.val+6*width d.val)+4)+4)+signExtend21 2072568=wordPC (head d.val) := by decide +kernel
+    ((wordPC (head d.val+6*width d.val)+4)+4)+signExtend21 (backImm d.val)=wordPC (head d.val) := by decide +kernel
 
 theorem edge_run (d : Fin 16) (s : MachineState) (left : Nat) (pos : 0<left) (bound : left≤groups d.val)
-    (pc : s.pc=wordPC (head d.val+6*width d.val)) (count_ : s.getReg .x20=BitVec.ofNat 64 left) :
+    (pc : s.pc=wordPC (head d.val+6*width d.val)) (count_ : flag d.val = true → s.getReg .x20=BitVec.ofNat 64 left) :
     Runs Group.img s (Pure.pure (passEndState d.val left s)) (edgeSteps d.val left) 0 := by
   by_cases big : 1<groups d.val
   · have code := edge_listed d big
     let t := edgeCmd s
     have tp : t.pc=s.pc+4 := rfl
-    have c := dec_counter s left count_ pos
-    have first : Runs Group.img s (Pure.pure t) 1 0 := unit (code 0 (by decide) s (by rw [pc];simp)) rfl rfl
+    have c := dec_counter s left (count_ (decide_eq_true big)) pos
+    have first : Runs Group.img s (Pure.pure t) 1 0 := unit (code 0 (by simp [edge]) s (by rw [pc];simp)) rfl rfl
     have br : fetch Group.img t=some (.base (.BEQ .x20 .x0 8)) :=
-      code 1 (by decide) t (by rw [tp,pc];rfl)
+      code 1 (by simp [edge]) t (by rw [tp,pc];rfl)
     have e := end_pc d big
     by_cases last : left=1
     · have zero : t.getReg .x20=0#64 := by rw [c,last]
@@ -64,10 +64,10 @@ theorem edge_run (d : Fin 16) (s : MachineState) (left : Nat) (pos : 0<left) (bo
       let u:=t.setPC (t.pc+4)
       have stepB : ordinaryStep t (.base (.BEQ .x20 .x0 8))=some u := by
         simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,show t.getReg .x0=0#64 from rfl,beq_iff_eq,nz,u]
-      have back : fetch Group.img u=some (.base (.JAL .x0 2072568)) :=
-        code 2 (by decide) u (by change t.pc+4=_;rw [tp,pc,BitVec.add_assoc];rfl)
-      have jump : ordinaryStep u (.base (.JAL .x0 2072568))=some (t.setPC (wordPC (head d.val))) := by
-        have z : u.pc+signExtend21 2072568=wordPC (head d.val) := by
+      have back : fetch Group.img u=some (.base (.JAL .x0 (backImm d.val))) :=
+        code 2 (by simp [edge]) u (by change t.pc+4=_;rw [tp,pc,BitVec.add_assoc];rfl)
+      have jump : ordinaryStep u (.base (.JAL .x0 (backImm d.val)))=some (t.setPC (wordPC (head d.val))) := by
+        have z : u.pc+signExtend21 (backImm d.val)=wordPC (head d.val) := by
           change ((t.pc+4)+_)=_;rw [tp,pc];exact e.2
         change some ((u.setReg .x0 _).setPC _) = _
         rw [show u.setReg .x0 (u.pc+4)=u from rfl,z];rfl
@@ -79,10 +79,10 @@ theorem edge_run (d : Fin 16) (s : MachineState) (left : Nat) (pos : 0<left) (bo
     simp [id_]
 
 theorem edge_post (d : Fin 16) (n left : Nat) (s : MachineState) (pos : 0<left)
-    (bound : left≤groups d.val) (r : RowRegs s n left) (pc : s.pc=wordPC (head d.val+6*width d.val)) :
+    (bound : left≤groups d.val) (r : RowRegs s (flag d.val) n left) (pc : s.pc=wordPC (head d.val+6*width d.val)) :
     let t:=passEndState d.val left s
     t.pc=wordPC (edgePC d.val left) ∧ t.mem=s.mem ∧ BaseRegs t ∧
-    (1<left → RowRegs t n (left-1)) := by
+    (1<left → RowRegs t (flag d.val) n (left-1)) := by
   by_cases big : 1<groups d.val
   · let t:=(edgeCmd s).setPC (wordPC (edgePC d.val left))
     have keep (q : Reg) (h : Reg.x20≠q) : t.getReg q=s.getReg q :=
@@ -99,7 +99,7 @@ theorem edge_post (d : Fin 16) (n left : Nat) (s : MachineState) (pos : 0<left)
               selector := base.h0
               size := base.width
               primitive := base.kind
-              counter := dec_counter _ _ r.counter pos }
+              counter := fun hf => dec_counter _ _ (r.counter hf) pos }
   · have one : left=1 := by omega
     simp only [passEndState,ite_eq_right big,edgePC,ite_eq_left one,exitWord,ite_eq_right big,Nat.add_zero]
     exact ⟨pc,True.intro,r.toBaseRegs,fun h => False.elim (by omega)⟩

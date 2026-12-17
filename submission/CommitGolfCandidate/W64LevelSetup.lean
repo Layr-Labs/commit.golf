@@ -14,6 +14,7 @@ attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.deco
 
 def command : Instr → Cmd
   | .LUI d k => .lui d k | .ADDI d a k => .addi d a k | .SLLI d a k => .slli d a k
+  | .SRLI d a k => .srli d a k | .ADD d a b => .add d a b
   | _ => .add .x0 .x0 .x0
 def cmds (d : Nat) := (setup d).map command
 theorem setup_eq : ∀ d : Fin 16, ops (cmds d.val)=setup d.val := by decide +kernel
@@ -22,12 +23,12 @@ theorem setup_len (d : Fin 16) : (cmds d.val).length=(setup d.val).length := by 
 def exitWord (d : Nat) := head d+6*width d+(if 1<groups d then 3 else 0)
 def flag (d : Nat) := decide (1<groups d)
 theorem geometry : ∀ d : Fin 16,
-    0<count d.val ∧ 2*count d.val≤65536 ∧ 0<width d.val ∧ width d.val≤1024 ∧
+    0<count d.val ∧ 2*count d.val≤65536 ∧ 0<width d.val ∧ width d.val≤4096 ∧
     0<groups d.val ∧ groups d.val≤32 ∧ count d.val=groups d.val*width d.val ∧
-    (1<groups d.val → width d.val=1024) ∧ exitWord d.val≤236889 ∧
-    exitWord d.val=(if d.val=0 then 236889 else start (d.val-1)) := by decide +kernel
+    (1<groups d.val → 1024≤width d.val) ∧ exitWord d.val≤261317 ∧
+    exitWord d.val=(if d.val=0 then 261317 else start (d.val-1)) := by decide +kernel
 
-theorem word_site (i : Nat) (op : Instr) (h : i<236900) (dec : Manifest.decodeBase (raw i)=some op)
+theorem word_site (i : Nat) (op : Instr) (h : i<261375) (dec : Manifest.decodeBase (raw i)=some op)
     (s : MachineState) (pc : s.pc=wordPC i) : fetch Group.img s=some (.base op) := by
   have same := W64.fetched Group.img Artifact.commitCode rfl s i h (by omega) pc
   apply same.trans
@@ -57,11 +58,11 @@ theorem setup_readonly (d : Fin 16) (s : MachineState) : (seq s (cmds d.val)).me
   cases ins <;> simp [command] at eq
 
 theorem setup_post (d : Fin 16) (s : MachineState) (r : BaseRegs s) :
-    RowRegs (seq s (cmds d.val)) (count d.val) (groups d.val) := by
+    RowRegs (seq s (cmds d.val)) (flag d.val) (count d.val) (groups d.val) := by
   let t := seq s (cmds d.val)
   have st : t=(setup d.val).foldl execInstrBr s := by
     rw [← setup_eq d];simp [t,seq,ops,List.foldl_map,Straight.step,Function.comp_def];rfl
-  have h:=setup_regs s d
+  have h:=setup_regs s d r.heap
   rw [←st] at h
   obtain ⟨a,b,c,mem⟩:=h
   let saved : List Reg := [.x5,.x11,.x13,.x9,.x8,.x6]
@@ -82,7 +83,7 @@ theorem setup_post (d : Fin 16) (s : MachineState) (r : BaseRegs s) :
     kind := (held .x13 (by decide)).trans r.kind
     out := (held .x8 (by decide)).trans r.out
     mask := (held .x6 (by decide)).trans r.mask
-    counter := c
+    counter := fun hf => c (by simpa [flag] using hf)
   }
 
 def edgeCmd (s : MachineState) := execInstrBr s (.ADDI .x20 .x20 4095)
@@ -90,11 +91,11 @@ def passEndState (d : Nat) (left : Nat) (s : MachineState) :=
   if 1<groups d then (edgeCmd s).setPC (wordPC (if left=1 then exitWord d else head d)) else s
 
 theorem edge_listed (d : Fin 16) (big : 1<groups d.val) :
-    Listed Group.img (wordPC (head d.val+6*width d.val)) edge := by
+    Listed Group.img (wordPC (head d.val+6*width d.val)) (edge d.val) := by
   intro j hj s pc
   have h := (edge_sites d).resolve_left (by omega)
   have index := h ⟨j,by change j<3 at hj;omega⟩
-  have top:exitWord d.val≤236889 := (geometry d).2.2.2.2.2.2.2.2.1
+  have top:exitWord d.val≤261317 := (geometry d).2.2.2.2.2.2.2.2.1
   simp only [Fin.val_mk,List.getElem?_eq_getElem hj] at index
   apply word_site _ _ (by unfold exitWord at top;change j<3 at hj;omega) index s
   rw [pc,wordPC,wordPC,←BitVec.ofNat_add];apply congrArg;omega

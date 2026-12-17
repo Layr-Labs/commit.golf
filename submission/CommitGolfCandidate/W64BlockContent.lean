@@ -19,17 +19,17 @@ theorem parents_supported (o : Oracle) (b : Nat) (s : MachineState) : endParents
   change (_,_)∈support (o.run (parents b s));rw [counted_parents];simp
 
 theorem parent_content (o : Oracle) (msg : Message) (key : Key) (b : Nat) (hb : b<1024) (s : MachineState)
-    (pc : s.pc=wordPC 181038) (r : PacketRegs s (Tile.boundary b))
+    (pc : s.pc=wordPC 181038) (r : PacketRegs s (Tile.boundary b)) (bias : LowBias s)
     (good : Good o key msg s.getReg (memoryView s) (Tile.boundary b)) (old : Built o msg key b s) :
     let t:=endParents o b s
     Good o key msg t.getReg (memoryView t) (Tile.boundary b) ∧ Built o msg key (b+1) t := by
   intro t
-  have atEnd := post b hb s t pc r (parents_supported o b s)
+  have atEnd := post b hb s t pc r bias (parents_supported o b s)
   have atB : Tile.boundary b≤16777216 := by dsimp [Tile.first,Tile.boundary];omega
   have align : Tile.boundary b%16384=0 := by dsimp [Tile.first,Tile.boundary];omega
   refine ⟨good_after_parents _ _ _ _ _ _ _ _ atB align good atEnd.frame,?_⟩
   let p := start s
-  have hand := start_entry s b hb (r.msg.trans (msg_value b)) r.selector r.limit
+  have hand := start_entry s b hb (r.msg.trans (msg_value b)) r.selector bias
   have cleaned : Good o key msg p.getReg (memoryView p) (Tile.boundary b) :=
     good_after_parents _ _ _ _ _ _ _ _ atB align good (fun w top low _ => start_outside s w low top)
   have atLeaf : Tile.boundary b=16384*(b+1) := by dsimp [Tile.first,Tile.boundary];omega

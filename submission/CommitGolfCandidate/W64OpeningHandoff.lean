@@ -25,8 +25,8 @@ theorem initial_count (td : TD) (p : Positions) : (orig td p).getReg .x16=BitVec
 theorem initial_index (td : TD) (p : Positions) : (orig td p).getReg .x13=GroupedOpening.indexAt 0 := rfl
 
 theorem start (td : TD) (p : Positions) (nz : 0< p.card) : LoopAt 0 p.card (beginAt td p) := by
-  have ⟨pc,base,b18,b22,b23,b24,b25,stride,e31,index_,size,kind,mode⟩:=OpeningCode.entry_regs (orig td p) rfl (nonzero td p nz)
-  refine ⟨by simpa only [beginAt,loopPC,ite_eq_right (Nat.ne_of_gt nz)] using pc,index_,?_,base,stride,mode,size,kind,?_⟩
+  have ⟨pc,base,mask,b18,b22,b23,b24,b25,stride,e31,index_,size,kind,mode⟩:=OpeningCode.entry_regs (orig td p) rfl (nonzero td p nz) rfl rfl
+  refine ⟨by simpa only [beginAt,loopPC,ite_eq_right (Nat.ne_of_gt nz)] using pc,index_,?_,base,mask,stride,mode,size,kind,?_⟩
   · have c16 : (orig td p).getReg .x16=BitVec.ofNat 64 p.card := initial_count td p
     have c13 : (orig td p).getReg .x13=GroupedOpening.indexAt 0 := initial_index td p
     unfold beginAt;rw [e31,c16,c13];exact end_pointer _ (GroupedOpening.Layout2.card_bound p)
@@ -44,10 +44,8 @@ private theorem abi_at (td : TD) (p : Positions) (nz : 0< p.card) (s : MachineSt
     (m : MemoryAt (beginAt td p) s h) (keep : ∀ q, q∉positionWrites → s.getReg q=(beginAt td p).getReg q) :
     ABI (orig td p) s := by
   have initial:=entry_abi (orig td p) (nonzero td p nz)
-  refine ⟨?_,(keep .x8 (by decide)).trans initial.s0,fun q a b c d e => (keep q (discharge_regs q a d e)).trans
-    (initial.stable q a b c d e)⟩
-  have frame:=m.outside (8*12) 8 (by omega) (Or.inl (by unfold treeWord;omega))
-  exact (read_word s 12).symm.trans (frame.trans ((read_word _ 12).trans initial.saved))
+  exact ⟨(keep .x9 (by decide)).trans initial.s1,(keep .x8 (by decide)).trans initial.s0,
+    fun q a b c d e => (keep q (discharge_regs q a d e)).trans (initial.stable q a b c d e)⟩
 
 private theorem initial_regs (a : Submission) (td td' : BitVec (8*a.sizes.trapdoor)) (p : Positions) (q : Reg) :
     (a.initialState .opening (td,p)).getReg q=(a.initialState .opening (td',p)).getReg q := by

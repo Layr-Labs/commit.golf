@@ -34,9 +34,9 @@ private theorem decode_site (d : Fin 16) (j : Nat) (hj : j<width d.val) (k : Fin
 private theorem fetch_row_word (d : Fin 16) (j : Nat) (hj : j<width d.val) (k : Fin 6)
     (s : MachineState) (pc : s.pc=wordPC (head d.val+6*j)+BitVec.ofNat 64 (4*k.val)) :
     fetch (Artifact.submission.image .commit) s=some (.base (body[k.val]?.getD .EBREAK)) := by
-  have span : ∀ t : Fin 16, head t.val+6*width t.val≤236889 := by decide +kernel
+  have span : ∀ t : Fin 16, head t.val+6*width t.val≤261317 := by decide +kernel
   let ix := head d.val+(6*j+k.val)
-  have fit : ix<236900 := by have := k.isLt;have := span d;dsimp [ix];omega
+  have fit : ix<261375 := by have := k.isLt;have := span d;dsimp [ix];omega
   have atIx : s.pc=wordPC ix := by
     rw [pc,wordPC,wordPC,←BitVec.ofNat_add]
     apply congrArg;dsimp [ix];omega

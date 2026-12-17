@@ -80,4 +80,12 @@ theorem keep_root (o : Oracle) (b : Nat) (hb : b<1024) (s : MachineState) (r : L
   have eq := read_digest_word s (8*treeWord g) j (by omega) (by omega)
   simpa only [memoryView,wordAddress,Nat.mul_add] using eq.symm
 
+
+theorem leaves_keep_low (b : Nat) (hb : b < 1024) (s t : MachineState)
+    (reach : t ∈ support (leaves b s)) (w : Nat) (hw : w < 32) : memoryView t w = memoryView s w := by
+  rw [leaves,mem_support_bind_iff] at reach
+  obtain ⟨u,hu,ht⟩ := reach
+  exact (packet_support_keeps_low (lastSlot b) (by dsimp [lastSlot,first,N];omega) u t ht w hw).trans
+    (scan_support_keeps_low 16383 (first b) (by dsimp [first,N];omega) s u hu w hw)
+
 end CommitGolfCandidate.W64.Tile

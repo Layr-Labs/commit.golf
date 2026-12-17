@@ -19,6 +19,7 @@ def Bank.set (b : Bank) (d : Reg) (v : Word) : Bank :=
 def evalCmd (b : Bank) : Cmd → Bank
   | .add d a r => b.set d (b.reg a+b.reg r)
   | .sub d a r => b.set d (b.reg a-b.reg r)
+  | .band d a r => b.set d (b.reg a &&& b.reg r)
   | .addi d a k => b.set d (b.reg a+signExtend12 k)
   | .lui d k => b.set d ((k.zeroExtend 32 <<< (12:Nat)).signExtend 64)
   | .slli d a k => b.set d (b.reg a <<< k.toNat)
@@ -71,7 +72,7 @@ theorem outside (s : MachineState) (cs : List Cmd) (w : Nat) (lo : 32≤w) (hi :
     change memoryView (seq (step s c) cs) w=_
     rw [ih]
     cases c with
-    | add d | sub d | addi d | lui d | slli d | srli d | load d => cases d <;> rfl
+    | add d | sub d | band d | addi d | lui d | slli d | srli d | load d => cases d <;> rfl
     | save r j =>
       have sep : wordAddress j.val ≠ wordAddress w := by
         intro eq
@@ -90,6 +91,6 @@ theorem noStore (s : MachineState) (cs : List Cmd) (h : ∀ r j, Cmd.save r j �
     rw [ih _ (fun r j hin => h r j (by simp [hin]))]
     cases c with
     | save r j => exact False.elim (h r j (by simp))
-    | add d | sub d | addi d | lui d | slli d | srli d | load d => cases d <;> rfl
+    | add d | sub d | band d | addi d | lui d | slli d | srli d | load d => cases d <;> rfl
 
 end CommitGolfCandidate.W64.Straight

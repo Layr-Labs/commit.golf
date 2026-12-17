@@ -18,11 +18,11 @@ structure BaseRegs (s : MachineState) : Prop where
   out : s.getReg .x8=4294971392
   mask : s.getReg .x6=16383
 
-structure RowRegs (s : MachineState) (n left : Nat) extends BaseRegs s, ParentRegs s n where
-  counter : s.getReg .x20=BitVec.ofNat 64 left
+structure RowRegs (s : MachineState) (multi : Bool) (n left : Nat) extends BaseRegs s, ParentRegs s n where
+  counter : multi = true → s.getReg .x20=BitVec.ofNat 64 left
 
-theorem post_row (s : MachineState) (n : Nat) (y : BitVec 256) (left : Nat) (r : RowRegs s n left) :
-    RowRegs (after s n y) (n+1) left := by
+theorem post_row (s : MachineState) (multi : Bool) (n : Nat) (y : BitVec 256) (left : Nat) (r : RowRegs s multi n left) :
+    RowRegs (after s n y) multi (n+1) left := by
   have nx:=next_regs s n y r.toParentRegs
   exact {
     toParentRegs := nx
@@ -31,17 +31,17 @@ theorem post_row (s : MachineState) (n : Nat) (y : BitVec 256) (left : Nat) (r :
     kind := nx.primitive
     out := (keeps s n y _ (by decide) (by decide) (by decide)).trans r.out
     mask := (keeps s n y _ (by decide) (by decide) (by decide)).trans r.mask
-    counter := (keeps s n y _ (by decide) (by decide) (by decide)).trans r.counter
+    counter := fun hm => (keeps s n y _ (by decide) (by decide) (by decide)).trans (r.counter hm)
   }
 
-theorem rows_post (k n left ip : Nat) (s t : MachineState) (r : RowRegs s n left) (pc : s.pc=wordPC ip)
-    (reach : t∈support (rows k n s)) : RowRegs t (n+k) left ∧ t.pc=wordPC (ip+6*k) := by
+theorem rows_post (multi : Bool) (k n left ip : Nat) (s t : MachineState) (r : RowRegs s multi n left) (pc : s.pc=wordPC ip)
+    (reach : t∈support (rows k n s)) : RowRegs t multi (n+k) left ∧ t.pc=wordPC (ip+6*k) := by
   induction k generalizing n ip s with
   | zero => simp only [rows,support_pure,Set.mem_singleton_iff] at reach;subst t;simpa using And.intro r pc
   | succ k ih =>
     rw [rows,mem_support_bind_iff] at reach
     obtain ⟨y,_,h⟩:=reach
-    have v := ih (n+1) (ip+6) _ (post_row _ _ y _ r) (next_pc s n y ip pc) h
+    have v := ih (n+1) (ip+6) _ (post_row _ multi _ y _ r) (next_pc s n y ip pc) h
     simpa only [show n+(k+1)=n+1+k by omega,show ip+6*(k+1)=ip+6+6*k by omega] using v
 
 def fixedRows (o : Oracle) : Nat → Nat → MachineState → MachineState
@@ -100,16 +100,16 @@ theorem row_content (o : Oracle) (msg : Message) (salts : CompleteSaltTape) (bef
       (by omega) (Or.inr (by unfold treeWord unitFloor cellFirst at *;omega))
     exact sep.trans ((read_word s w).trans (content.high w lower upper))
 
-theorem rows_content (o : Oracle) (msg : Message) (salts : CompleteSaltTape) (before : Memory) (base n k left : Nat)
+theorem rows_content (o : Oracle) (msg : Message) (salts : CompleteSaltTape) (before : Memory) (multi : Bool) (base n k left : Nat)
     (positive : 0<base) (level : 2*base≤65536) (lo : base≤n) (hi : n+k≤2*base)
-    (s : MachineState) (r : RowRegs s n left) (content : LevelMem (QuartetCommit.physicalHeap o msg salts) before base n s) :
+    (s : MachineState) (r : RowRegs s multi n left) (content : LevelMem (QuartetCommit.physicalHeap o msg salts) before base n s) :
     LevelMem (QuartetCommit.physicalHeap o msg salts) before base (n+k) (fixedRows o k n s) := by
   induction k generalizing s n with
   | zero => exact content
   | succ k ih =>
     let y := o.compression (parentInput s n)
     have good := row_content o msg salts before base n positive level lo (by omega) s r.toParentRegs r.mask content
-    have v := ih (n+1) (by omega) (by omega) _ (post_row s n y left r) good
+    have v := ih (n+1) (by omega) (by omega) _ (post_row s multi n y left r) good
     simpa only [fixedRows,show n+(k+1)=n+1+k by omega] using v
 
 end CommitGolfCandidate.W64.Upper

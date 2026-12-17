@@ -34,10 +34,10 @@ private theorem joined {lo hi off l n m : Nat} {a b : Packed l} {c : Packed n} {
 private instance {lo hi off n m : Nat} (a : Packed n) (b : Packed m) :
     Decidable (Same lo hi off a b) := by unfold Same; infer_instance
 
-private theorem commitShared : Same 0 181038 0 Artifact.commitCode K1Artifact.commitCode :=
-  joined (identical _) (joined (joined (identical _) (joined (identical _) (joined (joined (joined (joined (joined (identical _) (joined (identical _) (joined (joined (by decide +kernel) (beyond (by decide))) (beyond (by decide))))) (beyond (by decide))) (beyond (by decide))) (beyond (by decide))) (beyond (by decide))))) (beyond (by decide)))
+private theorem commitShared : Same 38 181038 0 Artifact.commitCode K1Artifact.commitCode :=
+  joined (joined (joined (joined (joined (joined (joined (joined (joined (joined (joined (joined (by decide +kernel) (identical _)) (identical _)) (identical _)) (identical _)) (identical _)) (identical _)) (identical _)) (identical _)) (identical _)) (identical _)) (identical _)) (joined (joined (identical _) (joined (identical _) (joined (joined (joined (joined (joined (identical _) (joined (identical _) (joined (joined (by decide +kernel) (beyond (by decide))) (beyond (by decide))))) (beyond (by decide))) (beyond (by decide))) (beyond (by decide))) (beyond (by decide))))) (beyond (by decide)))
 
-theorem commitWord_eq (i : Nat) (lo : 0 ≤ i) (hi : i < 181038) :
+theorem commitWord_eq (i : Nat) (lo : 38 ≤ i) (hi : i < 181038) :
     Artifact.commitCode.get 32 ⟨i,by omega⟩ = K1Artifact.commitCode.get 32 ⟨i,by omega⟩ :=
   commitShared ⟨i,by omega⟩ (by simpa using lo) (by simpa using hi) (by dsimp;omega)
 
@@ -58,11 +58,11 @@ theorem fetched {n : Nat} (im : Image) (a : Packed n) (hc : im.code = decode 32 
   rw [fetch,addr,ite_eq_left (by omega),show (4096+4*i-4096)/4=i by omega,
     List.getElem?_eq_getElem h,← List.getD_eq_getElem _ _ h,hc,getD_decode _ _ _ hi]
 
-theorem commitFetch_eq (s : MachineState) (i : Nat) (hi : i<181038) (pc : s.pc=wordPC i) :
+theorem commitFetch_eq (s : MachineState) (i : Nat) (lo : 38 ≤ i) (hi : i<181038) (pc : s.pc=wordPC i) :
     fetch (Artifact.submission.image .commit) s = fetch image s := by
   rw [fetched (Artifact.submission.image .commit) Artifact.commitCode rfl _ i (by omega) (by omega) pc,
       fetched image K1Artifact.commitCode rfl _ i (by omega) (by omega) pc,
-      commitWord_eq i (Nat.zero_le _) hi]
+      commitWord_eq i lo hi]
 
 theorem openingFetch_eq (s : MachineState) (i : Nat) (lo : 1 ≤ i) (hi : i<12329) (pc : s.pc=wordPC i) :
     fetch (Artifact.submission.image .opening) s = fetch (K1Artifact.submission.image .opening) s := by

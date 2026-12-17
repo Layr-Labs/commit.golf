@@ -8,7 +8,7 @@ set_option autoImplicit false
 attribute [local irreducible] ArtifactEncoding.decode
 
 private abbrev submitted := Artifact.submission
-private def codeCount : Program → Nat | .commit => 236900 | .opening => 12610 | .check => 1221
+private def codeCount : Program → Nat | .commit => 261375 | .opening => 12610 | .check => 1221
 private def dataCount : Program → Nat | .commit => 0 | .opening => 65536 | .check => 337472
 
 private theorem codeLen (p : Program) : (submitted.image p).code.length = codeCount p := by

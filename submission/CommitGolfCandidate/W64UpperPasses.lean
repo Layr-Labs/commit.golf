@@ -13,7 +13,7 @@ attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.deco
 structure PassEntry (d n k : Nat) (s : MachineState) : Prop where
   base : BaseRegs s
   pc : s.pc=wordPC (if k=0 then exitWord d else head d)
-  live : 0<k → RowRegs s n k
+  live : 0<k → RowRegs s (flag d) n k
 
 def turn (d n left : Nat) (s : MachineState) : Trace := do
   let t ← rows (width d) n s
@@ -38,7 +38,7 @@ theorem turn_run (d : Fin 16) (n k : Nat) (s : MachineState) (hi : n+width d.val
   change Runs _ _ _ _ (width d.val+0)
   apply compose a
   intro t ht
-  obtain ⟨r,p⟩ := rows_post _ n _ _ s t regs pc ht
+  obtain ⟨r,p⟩ := rows_post (flag d.val) _ n _ _ s t regs pc ht
   exact edge_run d t (k+1) (by omega) lim p r.counter
 
 theorem turn_post (d : Fin 16) (n k : Nat) (s t : MachineState) (lim : k+1≤groups d.val)
@@ -47,7 +47,7 @@ theorem turn_post (d : Fin 16) (n k : Nat) (s t : MachineState) (lim : k+1≤gro
   simp only [turn,mem_support_bind_iff,support_pure,Set.mem_singleton_iff] at h
   obtain ⟨v,ran,rfl⟩:=h
   have sp : s.pc=wordPC (head d.val) := by simpa only [Nat.succ_ne_zero,ite_false] using ent.pc
-  obtain ⟨endRegs,endPc⟩ := rows_post _ n _ _ s v (ent.live (by omega)) sp ran
+  obtain ⟨endRegs,endPc⟩ := rows_post (flag d.val) _ n _ _ s v (ent.live (by omega)) sp ran
   obtain ⟨pc,_,base,next⟩ := edge_post d _ _ v (by omega) lim endRegs endPc
   exact ⟨base,by simpa [edgePC] using pc,fun pos => next (by omega)⟩
 
@@ -116,9 +116,9 @@ theorem passes_content (o : Oracle) (msg : Message) (salts : CompleteSaltTape) (
       change (_,_)∈support (o.run (turn d.val n (k+1) s));rw [counted_turn];simp [u,w]
     have pc : s.pc=wordPC (head d.val) := by simpa only [Nat.succ_ne_zero,ite_false] using ent.pc
     have regs:=ent.live (by omega)
-    obtain ⟨r',p'⟩:= rows_post w n _ _ s rowsEnd regs pc rowsHit
+    obtain ⟨r',p'⟩:= rows_post (flag d.val) w n _ _ s rowsEnd regs pc rowsHit
     have gm := geometry d
-    have rowM := rows_content o msg salts before (count d.val) n w _ gm.1 gm.2.1 lo (by dsimp [w];omega) s regs m
+    have rowM := rows_content o msg salts before (flag d.val) (count d.val) n w _ gm.1 gm.2.1 lo (by dsimp [w];omega) s regs m
     have endM : u.mem=rowsEnd.mem := (edge_post d _ _ rowsEnd (by omega) lim r' p').2.1
     have result := ih (n+w) u (turn_post d _ _ _ _ lim ent hit) (by omega) (by omega)
       (by dsimp [w];omega) (level_mem_congr endM rowM)

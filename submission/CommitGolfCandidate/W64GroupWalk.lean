@@ -118,7 +118,7 @@ theorem listed_schedule (lane : Fin 64) :
   intro j bound s pc
   have hj : j<GroupCode.width lane.val := length lane ▸ bound
   let ix := GroupCode.startWord lane.val+j
-  have inside : ix<236900 := by
+  have inside : ix<261375 := by
     have := lane.isLt
     have bump_bound : GroupCode.bump lane.val ≤ 1 := by
       unfold GroupCode.bump
@@ -129,7 +129,7 @@ theorem listed_schedule (lane : Fin 64) :
     rw [pc,wordPC,wordPC,←BitVec.ofNat_add];apply congrArg;dsimp [ix];omega
   rw [W64.fetched (Artifact.submission.image .commit) Artifact.commitCode rfl s ix inside (by omega) addr]
   have dec := decoded lane j hj
-  change Manifest.decodeBase (if h : ix<236900 then Artifact.commitCode.get 32 ⟨ix,h⟩ else 0)=_ at dec
+  change Manifest.decodeBase (if h : ix<261375 then Artifact.commitCode.get 32 ⟨ix,h⟩ else 0)=_ at dec
   simp only [dite_eq_left inside,List.getElem?_eq_getElem bound,Option.getD_some,Manifest.decodeBase] at dec
   cases e : decodeInstruction (Artifact.commitCode.get 32 ⟨ix,inside⟩) with
   | none => simp [e] at dec

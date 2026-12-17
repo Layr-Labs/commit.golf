@@ -102,8 +102,13 @@ theorem packet_body (s : MachineState) (i fuel : Nat) (hi : i<N) (live : Live s 
     unfold firstWord4
     rw [show i%16384%4096=i%4096 by omega]
     omega
+  have lo38 : 38 ≤ firstWord4 (i%16384)+j.val := by
+    have g := first_word_ge (i%4096)
+    unfold firstWord4
+    rw [show i%16384%4096=i%4096 by omega]
+    omega
   change fetch (Artifact.submission.image .commit) t=_
-  rw [commitFetch_eq t _ addr pc]
+  rw [commitFetch_eq t _ lo38 addr pc]
   exact plan_fetch i j t pc
 
 

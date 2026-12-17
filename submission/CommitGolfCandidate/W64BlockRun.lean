@@ -14,9 +14,9 @@ set_option maxRecDepth 6000
 attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.decode
 
 /-- The 29 setup instructions reach the first lane at word 181067. -/
-def start (s : MachineState) := (prepared s).setPC (wordPC 181067)
+def start (s : MachineState) := (prepared s).setPC (wordPC 181064)
 /-- The last lane falls into the restore block at word 193642. -/
-def back (t : MachineState) := t.setPC (wordPC 193642)
+def back (t : MachineState) := t.setPC (wordPC 193639)
 
 def parents (b : Nat) (s : MachineState) : Trace := do
   let t ← Group.laneTrace (firstG b) 0 64 (start s)
@@ -45,9 +45,9 @@ theorem start_outside (s : MachineState) (w : Nat) (low : 32≤w) (top : w<2^33)
   (start_view s w).trans (outside (prologueInput s) prologue w low top)
 
 theorem start_entry (s : MachineState) (b : Nat) (hb : b<1024)
-    (msg : s.getReg .x10=W (4152+4194304*(b+1))) (sel : s.getReg .x5=0) (limit : s.getReg .x15=4294967296) :
+    (msg : s.getReg .x10=W (4152+4194304*(b+1))) (sel : s.getReg .x5=0) (bias : LowBias s) :
     Node.Entry (start s) (firstG b) 0 none ∧ (start s).getReg .x16=131072 := by
-  have h := prologue_regs (prologueInput s) b hb msg sel limit
+  have h := prologue_regs (prologueInput s) b hb msg sel bias
   have key := start_reg s
   exact ⟨⟨fun r x e => (key r).trans (h.1.pointers r x e),(key _).trans h.1.sel,(key _).trans h.1.width,
     (key _).trans h.1.kind,(key _).trans h.1.mask⟩,(key _).trans h.2⟩
@@ -64,19 +64,19 @@ theorem msg_value (b : Nat) : wordAddress (entryWord (Tile.boundary b))=W (4152+
   unfold wordAddress W;apply congrArg;dsimp [Tile.boundary,Tile.first,msgWord];omega
 
 private theorem prologue_pc (s : MachineState) :
-    (prepared s).pc=wordPC 181067 := by unfold prepared;rw [seq_pc];rfl
+    (prepared s).pc=wordPC 181064 := by unfold prepared;rw [seq_pc];rfl
 
 private theorem start_pc (s : MachineState) :
     (start s).pc=wordPC (GroupCode.startWord 0) := rfl
 
 private theorem last_pc (b : Nat) (s t : MachineState)
-    (post : Group.ManyPost (firstG b) 0 64 (start s) t) : t.pc=wordPC 193642 := by
+    (post : Group.ManyPost (firstG b) 0 64 (start s) t) : t.pc=wordPC 193639 := by
   rw [post.pc,start_pc s];rfl
 
 theorem parents_run (b : Nat) (hb : b<1024) (s : MachineState) (pc : s.pc=wordPC 181038)
-    (r : PacketRegs s (Tile.boundary b)) : Runs Group.img s (parents b s) 12624 4032 := by
+    (r : PacketRegs s (Tile.boundary b)) (bias : LowBias s) : Runs Group.img s (parents b s) 12621 4032 := by
   let t := start s
-  have ready := start_entry s b hb (r.msg.trans (msg_value b)) r.selector r.limit
+  have ready := start_entry s b hb (r.msg.trans (msg_value b)) r.selector bias
   have hi : firstG b+64≤131072 := by unfold firstG;omega
   have lo : 65536≤firstG b := by unfold firstG;omega
   have lanes := Group.lane_run (firstG b) 0 64 t lo hi (by decide) ready.1 ready.2 (start_pc s)
@@ -93,15 +93,16 @@ theorem parents_run (b : Nat) (hb : b<1024) (s : MachineState) (pc : s.pc=wordPC
   have both := Seg.compose (next:=fun u => Group.laneTrace (firstG b) 0 64 u >>= fun v => Pure.pure (seq (back v) restore))
     prep (by intro u eq;simp only [support_pure,Set.mem_singleton_iff] at eq;subst u;exact inner)
   rw [pure_bind] at both
-  have cost : prologue.length+(Group.laneSteps 0 64+restore.length)=12624 := by decide
+  have cost : prologue.length+(Group.laneSteps 0 64+restore.length)=12621 := by decide
   rw [cost] at both
   exact both
 
 theorem restore_readonly : ∀ r j, Cmd.save r j ∉ restore := by intro r j;simp [restore,loadOps,saved,deriveOps,nextOps]
 
 structure ParentsPost (b : Nat) (s t : MachineState) : Prop where
-  pc : t.pc=wordPC 193662
+  pc : t.pc=wordPC 193659
   regs : PacketRegs t (Tile.boundary b)
+  bias : LowBias t
   frame : ParentFrame (memoryView s) (memoryView t)
   roots : ∀ n, 65536≤n → n<firstG b → nodeDigest t n=nodeDigest s n
 
@@ -115,11 +116,11 @@ private theorem read32 (a b : MachineState) (g : Nat)
   simpa only [memoryView,wordAddress,Nat.mul_add] using w.symm
 
 theorem post (b : Nat) (hb : b<1024) (s t : MachineState) (pc : s.pc=wordPC 181038)
-    (r : PacketRegs s (Tile.boundary b)) (hit : t∈support (parents b s)) : ParentsPost b s t := by
+    (r : PacketRegs s (Tile.boundary b)) (bias : LowBias s) (hit : t∈support (parents b s)) : ParentsPost b s t := by
   simp only [parents,mem_support_bind_iff,support_pure,Set.mem_singleton_iff] at hit
   obtain ⟨u,hit,rfl⟩ := hit
   let p := start s
-  have ready := start_entry s b hb (r.msg.trans (msg_value b)) r.selector r.limit
+  have ready := start_entry s b hb (r.msg.trans (msg_value b)) r.selector bias
   have lo : 65536≤firstG b := by unfold firstG;omega
   have hi : firstG b+64≤131072 := by unfold firstG;omega
   have gp := Group.lane_post (firstG b) 0 64 p u lo hi (by decide) ready.1 ready.2 hit
@@ -146,7 +147,16 @@ theorem post (b : Nat) (hb : b<1024) (s t : MachineState) (pc : s.pc=wordPC 1810
     have kept := (stable_restore (back u) source live).symm.trans (regs source (Or.inr live))
     have value := Sym.reg (back u) restore dest (.plus (.reg source) (.val (signExtend12 bias))) check
     exact value.trans (congrArg (fun v : Word => v + signExtend12 bias) kept)
-  refine ⟨?_,?_,?_,?_⟩
+  have bias_p : LowBias (prepared s) := bias_prologue (prologueInput s) bias
+  have bias_out : LowBias (seq (back u) restore) := by
+    constructor
+    · change (seq (back u) restore).mem _ = _; rw [flat]
+      change memoryView u 11 = _; rw [←read_word,gp.outside _ _ (by omega) (Or.inl (by unfold treeWord;omega)),read_word]
+      exact (start_view s 11).trans bias_p.1
+    · change (seq (back u) restore).mem _ = _; rw [flat]
+      change memoryView u 12 = _; rw [←read_word,gp.outside _ _ (by omega) (Or.inl (by unfold treeWord;omega)),read_word]
+      exact (start_view s 12).trans bias_p.2
+  refine ⟨?_,?_,bias_out,?_,?_⟩
   · rw [seq_pc];rfl
   · constructor
     · exact (regs .x10 (by decide)).trans r.msg
