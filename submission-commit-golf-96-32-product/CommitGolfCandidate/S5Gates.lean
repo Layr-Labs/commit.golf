@@ -15,7 +15,7 @@ def gatePC (target donePC : Nat) (more : Bool) := pcAt (if more then target else
 
 def Gate (long : Bool) (target donePC : Nat) : Prop :=
   let n:=gatePos long donePC
-  n+1<183266 ∧ if long then
+  n+1<261734 ∧ if long then
       n+2=donePC ∧ decoded n=some (.base (.BEQ .x20 .x0 8)) ∧
       decoded (n+1)=some (.base (.JAL .x0 (disp21 (n+1) target))) ∧
       pcAt (n+1)+signExtend21 (disp21 (n+1) target)=pcAt target
@@ -32,7 +32,7 @@ theorem gate_run (long more : Bool) (target donePC : Nat) (s : MachineState) (o 
   | false =>
     let n:=gatePos false donePC
     obtain ⟨small,ends,word,back⟩:=code
-    have found:=decoded_site (pc:=n) (by change gatePos _ donePC<183266;omega) word s pc
+    have found:=decoded_site (pc:=n) (by change gatePos _ donePC<261734;omega) word s pc
     apply runs_step found
     change some (if s.getReg .x20 != s.getReg .x0 then s.setPC (s.pc+signExtend13 (disp13 n target)) else s.setPC (s.pc+4))=_
     rw [show s.getReg .x0=0 from rfl,nonzero,pc,back,pc_succ,ends]
@@ -40,7 +40,7 @@ theorem gate_run (long more : Bool) (target donePC : Nat) (s : MachineState) (o 
   | true =>
     let n:=gatePos true donePC
     obtain ⟨small,ends,beq,jal,back⟩:=code
-    have found:=decoded_site (pc:=n) (by change gatePos _ donePC<183266;omega) beq s pc
+    have found:=decoded_site (pc:=n) (by change gatePos _ donePC<261734;omega) beq s pc
     cases more with
     | false =>
       have zero : s.getReg .x20=0 := by simpa only [bne_eq_false_iff_eq] using nonzero

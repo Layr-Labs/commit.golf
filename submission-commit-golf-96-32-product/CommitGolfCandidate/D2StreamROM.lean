@@ -24,10 +24,10 @@ def laneOps (d : Height) (j : Nat) := headOps d j++((List.range (calls d-1)).fla
 def closeOps (_l : Layer) : List Instr :=
   [.ADD .x21 .x21 .x27,.ADDI .x22 .x22 2016]
 def gateWidth (l : Layer) := if l.val<4 then 1 else 2
-def entry (l : Layer) : Nat := ([171675, 172204, 172882, 173724, 174721, 177095, 179067, 180857] : List Nat)[l.val]?.getD 0
-def loop (l : Layer) : Nat := ([171696, 172226, 172906, 173750, 174754, 177128, 179100, 180889] : List Nat)[l.val]?.getD 0
-def latch (l : Layer) : Nat := ([172139, 172837, 173685, 174697, 176289, 178663, 180635, 182424] : List Nat)[l.val]?.getD 0
-def ending (l : Layer) : Nat := ([172204, 172882, 173724, 174721, 177095, 179067, 180857, 182536] : List Nat)[l.val]?.getD 0
+def entry (l : Layer) : Nat := ([250146, 250675, 251353, 252195, 253192, 255566, 257538, 259328] : List Nat)[l.val]?.getD 0
+def loop (l : Layer) : Nat := ([250167, 250697, 251377, 252221, 253225, 255599, 257571, 259360] : List Nat)[l.val]?.getD 0
+def latch (l : Layer) : Nat := ([250610, 251308, 252156, 253168, 254760, 257134, 259106, 260895] : List Nat)[l.val]?.getD 0
+def ending (l : Layer) : Nat := ([250675, 251353, 252195, 253192, 255566, 257538, 259328, 261007] : List Nat)[l.val]?.getD 0
 def header (l : Layer) : List Instr := ([
 [.ADDI .x29 .x0 1,.SLLI .x29 .x29 63,.LUI .x6 1,.ADDI .x6 .x6 2304,.OR .x29 .x29 .x6,.ADDI .x1 .x29 1,.LUI .x30 1,.ADDI .x30 .x30 4095,.LUI .x21 320,.ADDI .x21 .x21 3074,.SLLI .x21 .x21 12,.ADDI .x21 .x21 2464,.LUI .x22 320,.ADDI .x22 .x22 3585,.SLLI .x22 .x22 12,.ADDI .x22 .x22 480,.LUI .x10 512,.ADDI .x10 .x10 3584,.ADD .x20 .x21 .x10,.LUI .x27 1,.ADDI .x27 .x27 4032],
 [.ADDI .x29 .x0 1,.SLLI .x29 .x29 63,.LUI .x6 1,.ADDI .x6 .x6 2560,.OR .x29 .x29 .x6,.ADDI .x1 .x29 1,.ADDI .x3 .x29 2,.ADDI .x4 .x29 3,.ADDI .x30 .x0 1023,.LUI .x21 320,.ADDI .x21 .x21 3586,.SLLI .x21 .x21 12,.ADDI .x21 .x21 2528,.LUI .x22 320,.ADDI .x22 .x22 3841,.SLLI .x22 .x22 12,.ADDI .x22 .x22 512,.LUI .x10 256,.ADDI .x10 .x10 3840,.ADD .x20 .x21 .x10,.LUI .x27 1,.ADDI .x27 .x27 4032],
@@ -56,10 +56,10 @@ theorem headers : ∀ l,HeaderCheck l := by decide +kernel
 def PtrGate (l : Layer) : Prop :=
   let n:=latch l;let target:=loop l
   if l.val<4 then
-    n<183266 ∧ S5Machine.decoded n=some (.base (.BNE .x21 .x20 (S5Machine.disp13 n target))) ∧
+    n<261734 ∧ S5Machine.decoded n=some (.base (.BNE .x21 .x20 (S5Machine.disp13 n target))) ∧
     pcAt n+signExtend13 (S5Machine.disp13 n target)=pcAt target
   else
-    n+1<183266 ∧ S5Machine.decoded n=some (.base (.BEQ .x21 .x20 8)) ∧
+    n+1<261734 ∧ S5Machine.decoded n=some (.base (.BEQ .x21 .x20 8)) ∧
     S5Machine.decoded (n+1)=some (.base (.JAL .x0 (S5Machine.disp21 (n+1) target))) ∧
     pcAt (n+1)+signExtend21 (S5Machine.disp21 (n+1) target)=pcAt target
 instance (l : Layer) : Decidable (PtrGate l) := by unfold PtrGate;infer_instance

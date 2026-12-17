@@ -8,7 +8,7 @@ open Late (pcAt submission)
 
 inductive Code | opening | check deriving DecidableEq
 def Code.image : Code→Image | .opening=>Late.submission.image .opening | .check=>Late.submission.image .check
-def Code.count : Code→Nat | .opening=>69427 | .check=>2336
+def Code.count : Code→Nat | .opening=>69884 | .check=>2336
 def Code.payload : (c : Code) → ArtifactEncoding.Packed c.count
   | .opening=>Artifact.openingCode
   | .check=>Artifact.checkCode

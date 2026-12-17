@@ -1,4 +1,5 @@
 import CommitGolfCandidate.RDOpenOrd
+import CommitGolfCandidate.RDOpenFast
 import CommitGolfCandidate.RDOpenReads
 import CommitGolfCandidate.RDWriter
 set_option Elab.async false
@@ -131,11 +132,9 @@ theorem prelude (o : Oracle) (td : Late.Trapdoor) (ps : Positions) : RebuildRun 
     rw [RebuildRun,calls]
     exact ⟨t,12,12,savedTD t,front.trans finish,by omega,fun _=>by decide,ready,proof⟩
   · rw [if_neg zero] at ip
-    obtain ⟨ok,form⟩:=constantsOK ps.card
-    obtain ⟨a,init,pa,ma,ru,_⟩:=arithRun o 37356 9 9 constantsOps _ u ip base ok (by decide +kernel)
-    obtain ⟨w,n,c,body,ns,cs,last,reg,v⟩:=Opener.loopRun o td ps (by omega) a pa (Agree.weaken ru form) (empty.same (ma.trans mem))
+    obtain ⟨w,n,c,body,ns,cs,last,reg,v⟩:=Opener.fastLoopRun o td ps (by omega) u ip base (empty.same mem)
     obtain ⟨t,done,ready,proof⟩:=restore o td ps w last reg v
-    refine ⟨t,15+n+6,15+c+6,savedTD t,?_,by omega,?_,ready,proof⟩
-    · simpa only [Nat.zero_add,Nat.add_zero] using ((front.trans init).trans body).trans done
+    refine ⟨t,6+n+6,6+c+6,savedTD t,?_,by omega,?_,ready,proof⟩
+    · simpa only [Nat.zero_add,Nat.add_zero,Nat.add_assoc] using (front.trans body).trans done
     · intro batch;change ps.card=128 at batch;omega
 end CommitGolfCandidate.RungD.Opener

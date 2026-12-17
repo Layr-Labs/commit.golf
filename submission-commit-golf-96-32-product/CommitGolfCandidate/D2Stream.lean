@@ -10,12 +10,12 @@ open S5Machine (pcAt count TreeState)
 def layer (k : Nat) : Layer := ⟨k%8,by omega⟩
 def charged (f : Layer→Nat) : Nat→Nat | 0=>0 | k+1=>charged f k+f (layer k)
 def totalQ (l : Layer) := count (height l)*calls (height l)
-def gate (k : Nat) := if k=8 then 182536 else entry (layer k)
+def gate (k : Nat) := if k=8 then 261007 else entry (layer k)
 private theorem link : ∀ l:Layer,gate l.val=entry l ∧ ending l=gate (l.val+1) := by decide +kernel
 private theorem sums : charged stageSteps 8=647165 ∧ charged totalQ 8=180434 := by decide +kernel
-theorem high (o : Oracle) (base : Nat→Output) (s : MachineState) (pc:s.pc=pcAt 171661)
+theorem high (o : Oracle) (base : Nat→Output) (s : MachineState) (pc:s.pc=pcAt 250132)
     (low:TreeState o.compression base s 8 s) (blank:∀ a n,5366616544≤a → a+n≤5905584160 → readBuffer s a n=0) :
-    ∃ u,Run o s u 647179 1910217 180434 ∧ u.pc=pcAt 182536 ∧ TreeState o.compression base s 16 u := by
+    ∃ u,Run o s u 647179 1910217 180434 ∧ u.pc=pcAt 261007 ∧ Mode u ∧ TreeState o.compression base s 16 u := by
   obtain ⟨a,start,pa,mode,frame⟩:=init o s pc
   have st:=lowFrame low frame
   have fresh:Fresh (words a) (floorAt 8 0):=by
@@ -43,7 +43,7 @@ theorem high (o : Oracle) (base : Nat→Output) (s : MachineState) (pc:s.pc=pcAt
       have total:=S5Machine.runs_comp go run
       change Run o a t (charged stageSteps k+stageSteps l) ((charged stageSteps k+stageSteps l)+7*(charged totalQ k+totalQ l)) (charged totalQ k+totalQ l)
       simpa only [totalQ,Nat.mul_add,Nat.add_assoc,Nat.add_left_comm,Nat.add_comm] using total
-  obtain ⟨t,run,ep,_,tree,_⟩:=chain 8 le_rfl
+  obtain ⟨t,run,ep,mt,tree,_⟩:=chain 8 le_rfl
   rw [sums.1,sums.2] at run
-  exact ⟨t,S5Machine.runs_comp start run,ep,tree⟩
+  exact ⟨t,S5Machine.runs_comp start run,ep,mt,tree⟩
 end CommitGolfCandidate.RungD.Stream

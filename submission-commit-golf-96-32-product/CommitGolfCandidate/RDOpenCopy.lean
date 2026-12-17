@@ -28,13 +28,13 @@ private theorem wordRun (s : MachineState) (j : Fin 12) (src dst : Nat)
     change s.getReg .x21+_=_
     rw [wp,ib,←BitVec.ofNat_add]
   have first:Runs .opening s t 1 1:=by
-    apply S4.Machine.one (by change 37379+2*j.val<69427;have:=j.isLt;omega) ip _ (S4.Machine.stood enc1)
+    apply S4.Machine.one (by change 37379+2*j.val<69884;have:=j.isLt;omega) ip _ (S4.Machine.stood enc1)
     have safe:memoryArgumentsValid s (copyLoad j)=true:=by change accessValid _ 8=true;rw [a];exact sr.valid
     change (if memoryArgumentsValid s _ then some t else none)=some t
     rw [if_pos safe]
   have pc1:t.pc=pcAt (37379+2*j.val+1):=(congrArg (·+4) ip).trans (Late.pc_succ _).symm
   have last:Runs .opening t u 1 1:=by
-    apply S4.Machine.one (by change 37379+2*j.val+1<69427;have:=j.isLt;omega) pc1 _ (S4.Machine.stood enc2)
+    apply S4.Machine.one (by change 37379+2*j.val+1<69884;have:=j.isLt;omega) pc1 _ (S4.Machine.stood enc2)
     have safe:memoryArgumentsValid t (copyStore j)=true:=by change accessValid _ 8=true;rw [b];exact dr.valid
     change (if memoryArgumentsValid t _ then some u else none)=some u
     rw [if_pos safe]

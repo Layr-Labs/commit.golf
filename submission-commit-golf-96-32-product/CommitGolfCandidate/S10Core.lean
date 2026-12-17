@@ -14,7 +14,7 @@ namespace Machine
 inductive Code | opening deriving DecidableEq
 def Code.image (_ : Code): Image := Artifact.submission.image .opening
 def Code.count (_ : Code) : Nat := 51238
-def Code.payload (_ : Code) : ArtifactEncoding.Packed 69427 := Artifact.openingCode
+def Code.payload (_ : Code) : ArtifactEncoding.Packed 69884 := Artifact.openingCode
 def Code.word (c : Code) (n : Nat) : BitVec 32 :=
   if h : n<c.count then c.payload.get 32 ⟨18189+n,by have : c.count=51238:=rfl;omega⟩ else 0
 

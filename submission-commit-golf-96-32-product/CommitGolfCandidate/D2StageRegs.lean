@@ -96,7 +96,7 @@ theorem branch (o : Oracle) (l : Layer) (b : Nat) (s : MachineState) (limit:b≤
       simp only [more,e,decide_false,k,if_pos sh,Bool.false_eq_true,ite_false,origin,gateWidth]
       exact ⟨_,S5Machine.runs_step found step,rfl,rfl,z.stable (fun _ _ _ _=>rfl)⟩
   · rw [if_neg sh] at pg;obtain ⟨small,beq,jal,back⟩:=pg
-    have found:=S5Machine.decoded_site (by omega : latch l<183266) beq s pc
+    have found:=S5Machine.decoded_site (by omega : latch l<261734) beq s pc
     by_cases e:b<count (height l)/42
     · have ne:s.getReg .x21≠s.getReg .x20:=ptrNe e
       have beqF:(s.getReg .x21==s.getReg .x20)=false:=beq_eq_false_iff_ne.mpr ne

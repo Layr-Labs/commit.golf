@@ -1,4 +1,5 @@
 import CommitGolfCandidate.S5PassEntry
+import CommitGolfCandidate.D2Machine
 
 set_option Elab.async false
 
@@ -7,9 +8,6 @@ open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 open S5Machine
 
 def prologueOps : List Instr := [
-  .ADDI .x5 .x0 0,
-  .ADDI .x11 .x0 96,
-  .ADDI .x13 .x0 0,
   .LUI .x9 256,
   .ADDI .x9 .x9 1,
   .SLLI .x9 .x9 12,
@@ -24,17 +22,18 @@ def prologueOps : List Instr := [
 
 def prologueState (s : MachineState) := prologueOps.foldl execInstrBr s
 
-private theorem prologue_length : prologueOps.length = 14 := by decide
+private theorem prologue_length : prologueOps.length = 11 := by decide
 
 private theorem prologue_setup : prologueOps.all setupOp = true := by decide
 
-private theorem prologue_table : ∀ j : Fin 14,
-    decodeInstruction (atWord .commit ⟨182536 + j.val, by change 182536+j.val<183266;omega⟩) =
+private theorem prologue_table : ∀ j : Fin 11,
+    decodeInstruction (atWord .commit ⟨261007 + j.val, by change 261007+j.val<261734;omega⟩) =
       some (.base (prologueOps[j.val]'(by rw [prologue_length];exact j.isLt))) := by
   decide +kernel
 
 private def prologueSeed : KnownRegs
-  | .x0 => some 0
+  | .x0 | .x5 | .x13 => some 0
+  | .x11 => some 96
   | _ => none
 
 private theorem prologue_known :
@@ -44,24 +43,25 @@ private theorem prologue_known :
       q .x25 = some 4032 ∧ q .x26 = some 4032 ∧ q .x27 = some 4032 := by
   decide
 
-theorem prologue_run (s : MachineState) (pc : s.pc = pcAt 182536) (fuel : Nat) :
-    execute commitImage (fuel + 14) s true =
-      (do let r ← execute commitImage fuel (prologueState s) true; return r.charge 14 0) := by
-  have law := execute_linear .commit true prologueOps 182536 s fuel pc
+theorem prologue_run (s : MachineState) (pc : s.pc = pcAt 261007) (fuel : Nat) :
+    execute commitImage (fuel + 11) s true =
+      (do let r ← execute commitImage fuel (prologueState s) true; return r.charge 11 0) := by
+  have law := execute_linear .commit true prologueOps 261007 s fuel pc
     (fun op mem => header_straight op (List.all_eq_true.mp prologue_setup op mem))
     (fun j hj => by
       have f := prologue_table ⟨j, by simpa [prologue_length] using hj⟩
-      apply site (by change 182536+j<183266; have := hj; rw [prologue_length] at this;omega)
+      apply site (by change 261007+j<261734; have := hj; rw [prologue_length] at this;omega)
       exact f)
   simpa only [prologueState, prologue_length] using law
 
-theorem prologue_common (s : MachineState) (pc : s.pc = pcAt 182536) :
-    Common (prologueState s) ∧ (prologueState s).mem = s.mem ∧ (prologueState s).pc = pcAt 182550 := by
+theorem prologue_common (s : MachineState) (pc : s.pc = pcAt 261007) (mode : RungD.Stream.Mode s) :
+    Common (prologueState s) ∧ (prologueState s).mem = s.mem ∧ (prologueState s).pc = pcAt 261018 := by
   have sane : ∀ op ∈ prologueOps, setupOp op :=
     fun op mem => List.all_eq_true.mp prologue_setup op mem
   have agrees : Agrees prologueSeed s := by
     intro r v eq
-    cases r <;> simp only [prologueSeed, Option.some.injEq, reduceCtorEq] at eq <;> subst v <;> rfl
+    cases r <;> simp only [prologueSeed, Option.some.injEq, reduceCtorEq] at eq <;> subst v
+    all_goals first | rfl | exact mode.compress | exact mode.length | exact mode.kind
   have known := known_header prologueOps prologueSeed s sane agrees
   obtain ⟨mem, ipc⟩ := header_properties prologueOps s sane
   obtain ⟨x5, x11, x13, x9, x18, x24, x25, x26, x27⟩ := prologue_known

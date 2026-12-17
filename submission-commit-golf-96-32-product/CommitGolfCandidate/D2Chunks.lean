@@ -33,7 +33,7 @@ theorem copiedWords {a b : Nat} {ns:List Nat} (ok:compareChunks a b ns=true) (k 
     · rw [fetchPiece a n k af inside,fetchPiece b n k bf inside,eq]
     · have cmp:=ih rest (k-n) (by simp only [List.sum_cons] at bound;omega)
       rwa [show a+n+(k-n)=a+k by omega,show b+n+(k-n)=b+k by omega] at cmp
-theorem opEq {a b : Nat} (af:a<183266) (bf:b<183266)
+theorem opEq {a b : Nat} (af:a<261734) (bf:b<261734)
     (eq:R4.ROM.extract (a/64) (a%64)=R4.ROM.extract (b/64) (b%64)) : getOp a=getOp b := by
   unfold getOp;rw [dif_pos af,dif_pos bf,R4.ROM.readBlock _ R4.ROM.codeAligned,R4.ROM.readBlock _ R4.ROM.codeAligned]
   exact congrArg decodeInstruction eq
