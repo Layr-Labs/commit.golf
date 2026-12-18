@@ -12,9 +12,8 @@ def more (h w : Nat) (a : Env) : Env :=
 
 def keep (h w : Nat) (s : Site) : Site := ⟨s.pc,more h w s.env⟩
 
-/-- A single straight-line pass, without a closing branch, is a one-iteration repeat. -/
 theorem once {x : Nat} {a z : Site} {c : Nat} {ops : List Act} (k : Nat)
-    (len : z.pc = a.pc+k) (bound : z.pc ≤ 78016)
+    (len : z.pc = a.pc+k) (bound : z.pc ≤ 95253)
     (ok : cert x 0 a.pc k a.env z.env c ops = true) : Repeats x 0 a z c ops := by
   intro b t ht P tr
   have w := straight (b := b) ht k len bound ok (tr 0 le_rfl)
@@ -24,141 +23,121 @@ theorem check_entry7 : Connects 0 header7 height7 7 [] := by
   intro b t ht P Q tr
   exact enterWay (ops := []) ht 7 entry7Initial rfl (by decide) (by decide +kernel) (by decide +kernel) tr
 
-theorem check_loop7 : Repeats 0 4095 height7 header8 417 (batchOps 32 (softOps 131072) 32) :=
-  looped (c := 416) 4095 192 loop7Step .x10 .x18 7424 rfl
+theorem check_loop7 : Repeats 0 1023 height7 header8 1665 (batchOps 128 (softOps 131072) 128) :=
+  looped (c := 1664) 1023 768 loop7Step .x10 .x18 5120 rfl
     (by decide) (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by
       intro t j ht hj state h
-      have hr := h .x10 ⟨8598325248,0,2048⟩ rfl
+      have hr := h .x10 ⟨8598331392,0,8192⟩ rfl
       have hz := h .x18 (con 8606711808) rfl
-      rw [hr,hz]
-      simp only [F.val,F.raw,con,modulus]
-      omega)
+      rw [hr,hz]; simp only [F.val,F.raw,con,modulus]; omega)
 
 theorem check_entry8 : Connects 0 header8 height8 5 [] := by
   intro b t ht P Q tr
   exact enterWay (ops := []) ht 5 entry8Initial rfl (by decide) (by decide +kernel) (by decide +kernel) tr
 
-theorem check_loop8 : Repeats 0 2047 height8 header9 417 (batchOps 32 (softOps 65536) 32) :=
-  looped (c := 416) 2047 192 loop8Step .x10 .x18 7424 rfl
+theorem check_loop8 : Repeats 0 511 height8 header9 1665 (batchOps 128 (softOps 65536) 128) :=
+  looped (c := 1664) 511 768 loop8Step .x10 .x18 5120 rfl
     (by decide) (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by
       intro t j ht hj state h
-      have hr := h .x10 ⟨8594130944,0,2048⟩ rfl
+      have hr := h .x10 ⟨8594137088,0,8192⟩ rfl
       have hz := h .x18 (con 8598323200) rfl
-      rw [hr,hz]
-      simp only [F.val,F.raw,con,modulus]
-      omega)
+      rw [hr,hz]; simp only [F.val,F.raw,con,modulus]; omega)
 
-theorem check_entry9 : Connects 0 header9 height9 10 (headerOps 9) := by
+theorem check_entry9 : Connects 0 header9 height9 13 (headerOps 9) := by
   intro b t ht P Q tr
-  exact enterWay (ops := (headerOps 9)) ht 10 entry9Initial rfl (by decide) (by decide +kernel) (by decide +kernel) tr
+  exact enterWay (ops := (headerOps 9)) ht 13 entry9Initial rfl (by decide) (by decide +kernel) (by decide +kernel) tr
 
-theorem check_loop9 : Repeats 0 2047 height9 header10 531 (batchOps 16 (hardOps 32768 9 3 235) 16) :=
-  looped (c := 530) 2047 194 loop9Step .x9 .x18 7416 rfl
+theorem check_loop9 : Repeats 0 511 height9 header10 2115 (batchOps 64 (hardOps 32768 9 3 235) 64) :=
+  looped (c := 2114) 511 770 loop9Step .x9 .x18 5112 rfl
     (by decide) (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by
       intro t j ht hj state h
-      have hr := h .x9 ⟨8592032768,0,1024⟩ rfl
-      have hz := h .x18 (con 8594128896) rfl
-      rw [hr,hz]
-      simp only [F.val,F.raw,con,modulus]
-      omega)
+      have hr := h .x9 ⟨8592037888,0,4096⟩ rfl
+      have hz := h .x18 (con 8594130944) rfl
+      rw [hr,hz]; simp only [F.val,F.raw,con,modulus]; omega)
 
-theorem check_entry10 : Connects 0 header10 height10 10 (headerOps 10) := by
+theorem check_entry10 : Connects 0 header10 height10 11 (headerOps 10) := by
   intro b t ht P Q tr
-  exact enterWay (ops := (headerOps 10)) ht 10 entry10Initial rfl (by decide) (by decide +kernel) (by decide +kernel) tr
+  exact enterWay (ops := (headerOps 10)) ht 11 entry10Initial rfl (by decide) (by decide +kernel) (by decide +kernel) tr
 
-theorem check_loop10 : Repeats 0 1023 height10 header11 915 (batchOps 16 (hardOps 16384 10 6 233) 16) :=
-  looped (c := 914) 1023 242 loop10Step .x9 .x18 7224 rfl
+theorem check_loop10 : Repeats 0 255 height10 header11 3651 (batchOps 64 (hardOps 16384 10 6 233) 64) :=
+  looped (c := 3650) 255 962 loop10Step .x9 .x18 4344 rfl
     (by decide) (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by
       intro t j ht hj state h
-      have hr := h .x9 ⟨8590984192,0,1024⟩ rfl
-      have hz := h .x18 (con 8592031744) rfl
-      rw [hr,hz]
-      simp only [F.val,F.raw,con,modulus]
-      omega)
+      have hr := h .x9 ⟨8590989312,0,4096⟩ rfl
+      have hz := h .x18 (con 8592033792) rfl
+      rw [hr,hz]; simp only [F.val,F.raw,con,modulus]; omega)
 
 theorem check_entry11 : Connects 0 header11 height11 10 (headerOps 11) := by
   intro b t ht P Q tr
   exact enterWay (ops := (headerOps 11)) ht 10 entry11Initial rfl (by decide) (by decide +kernel) (by decide +kernel) tr
 
-theorem check_loop11 : Repeats 0 1023 height11 header12 651 (batchOps 8 (hardOps 8192 11 9 232) 8) :=
-  looped (c := 650) 1023 146 loop11Step .x9 .x18 7608 rfl
+theorem check_loop11 : Repeats 0 255 height11 header12 2595 (batchOps 32 (hardOps 8192 11 9 232) 32) :=
+  looped (c := 2594) 255 578 loop11Step .x9 .x18 5880 rfl
     (by decide) (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by
       intro t j ht hj state h
-      have hr := h .x9 ⟨8590459392,0,512⟩ rfl
+      have hr := h .x9 ⟨8590460928,0,2048⟩ rfl
       have hz := h .x18 (con 8590983168) rfl
-      rw [hr,hz]
-      simp only [F.val,F.raw,con,modulus]
-      omega)
+      rw [hr,hz]; simp only [F.val,F.raw,con,modulus]; omega)
 
 theorem check_entry12 : Connects 0 header12 height12 10 (headerOps 12) := by
   intro b t ht P Q tr
   exact enterWay (ops := (headerOps 12)) ht 10 entry12Initial rfl (by decide) (by decide +kernel) (by decide +kernel) tr
 
-theorem check_loop12 : Repeats 0 511 height12 header13 843 (batchOps 8 (hardOps 4096 12 12 231) 8) :=
-  looped (c := 842) 511 170 loop12Step .x9 .x18 7512 rfl
+theorem check_loop12 : Repeats 0 127 height12 header13 3363 (batchOps 32 (hardOps 4096 12 12 231) 32) :=
+  looped (c := 3362) 127 674 loop12Step .x9 .x18 5496 rfl
     (by decide) (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by
       intro t j ht hj state h
-      have hr := h .x9 ⟨8590197248,0,512⟩ rfl
+      have hr := h .x9 ⟨8590198784,0,2048⟩ rfl
       have hz := h .x18 (con 8590458880) rfl
-      rw [hr,hz]
-      simp only [F.val,F.raw,con,modulus]
-      omega)
+      rw [hr,hz]; simp only [F.val,F.raw,con,modulus]; omega)
 
 theorem check_entry13 : Connects 0 header13 height13 8 (headerOps 13) := by
   intro b t ht P Q tr
   exact enterWay (ops := (headerOps 13)) ht 8 entry13Initial rfl (by decide) (by decide +kernel) (by decide +kernel) tr
 
-theorem check_loop13 : Repeats 0 255 height13 header14 843 (batchOps 8 (hardOps 2048 13 12 231) 8) :=
-  looped (c := 842) 255 170 loop13Step .x9 .x18 7512 rfl
+theorem check_loop13 : Repeats 0 63 height13 header14 3363 (batchOps 32 (hardOps 2048 13 12 231) 32) :=
+  looped (c := 3362) 63 674 loop13Step .x9 .x18 5496 rfl
     (by decide) (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by
       intro t j ht hj state h
-      have hr := h .x9 ⟨8590066176,0,512⟩ rfl
+      have hr := h .x9 ⟨8590067712,0,2048⟩ rfl
       have hz := h .x18 (con 8590196736) rfl
-      rw [hr,hz]
-      simp only [F.val,F.raw,con,modulus]
-      omega)
+      rw [hr,hz]; simp only [F.val,F.raw,con,modulus]; omega)
 
 theorem check_entry14 : Connects 0 header14 height14 8 (headerOps 14) := by
   intro b t ht P Q tr
   exact enterWay (ops := (headerOps 14)) ht 8 entry14Initial rfl (by decide) (by decide +kernel) (by decide +kernel) tr
 
-theorem check_loop14 : Repeats 0 127 height14 header15 843 (batchOps 8 (hardOps 1024 14 12 231) 8) :=
-  looped (c := 842) 127 170 loop14Step .x9 .x18 7512 rfl
+theorem check_loop14 : Repeats 0 31 height14 header15 3363 (batchOps 32 (hardOps 1024 14 12 231) 32) :=
+  looped (c := 3362) 31 674 loop14Step .x9 .x18 5496 rfl
     (by decide) (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by
       intro t j ht hj state h
-      have hr := h .x9 ⟨8590000640,0,512⟩ rfl
+      have hr := h .x9 ⟨8590002176,0,2048⟩ rfl
       have hz := h .x18 (con 8590065664) rfl
-      rw [hr,hz]
-      simp only [F.val,F.raw,con,modulus]
-      omega)
+      rw [hr,hz]; simp only [F.val,F.raw,con,modulus]; omega)
 
 theorem check_entry15 : Connects 0 header15 height15 8 (headerOps 15) := by
   intro b t ht P Q tr
   exact enterWay (ops := (headerOps 15)) ht 8 entry15Initial rfl (by decide) (by decide +kernel) (by decide +kernel) tr
 
-theorem check_loop15 : Repeats 0 63 height15 header16 843 (batchOps 8 (hardOps 512 15 12 231) 8) :=
-  looped (c := 842) 63 170 loop15Step .x9 .x18 7512 rfl
+theorem check_loop15 : Repeats 0 15 height15 header16 3363 (batchOps 32 (hardOps 512 15 12 231) 32) :=
+  looped (c := 3362) 15 674 loop15Step .x9 .x18 5496 rfl
     (by decide) (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by
       intro t j ht hj state h
-      have hr := h .x9 ⟨8589967872,0,512⟩ rfl
+      have hr := h .x9 ⟨8589969408,0,2048⟩ rfl
       have hz := h .x18 (con 8590000128) rfl
-      rw [hr,hz]
-      simp only [F.val,F.raw,con,modulus]
-      omega)
+      rw [hr,hz]; simp only [F.val,F.raw,con,modulus]; omega)
 
 theorem check_entry16 : Connects 0 header16 height16 8 (headerOps 16) := by
   intro b t ht P Q tr
   exact enterWay (ops := (headerOps 16)) ht 8 entry16Initial rfl (by decide) (by decide +kernel) (by decide +kernel) tr
 
-theorem check_loop16 : Repeats 0 31 height16 header17 843 (batchOps 8 (hardOps 256 16 12 231) 8) :=
-  looped (c := 842) 31 170 loop16Step .x9 .x18 7512 rfl
+theorem check_loop16 : Repeats 0 7 height16 header17 3363 (batchOps 32 (hardOps 256 16 12 231) 32) :=
+  looped (c := 3362) 7 674 loop16Step .x9 .x18 5496 rfl
     (by decide) (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by
       intro t j ht hj state h
-      have hr := h .x9 ⟨8589951488,0,512⟩ rfl
+      have hr := h .x9 ⟨8589953024,0,2048⟩ rfl
       have hz := h .x18 (con 8589967360) rfl
-      rw [hr,hz]
-      simp only [F.val,F.raw,con,modulus]
-      omega)
+      rw [hr,hz]; simp only [F.val,F.raw,con,modulus]; omega)
 
 theorem check_entry17 : Connects 0 header17 height17 5 [] := by
   intro b t ht P Q tr

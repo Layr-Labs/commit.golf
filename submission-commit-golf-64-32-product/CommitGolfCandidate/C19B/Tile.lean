@@ -40,16 +40,16 @@ def permEnd : Site := ⟨73746,
 def groupPrep : Site := ⟨73765,
   [(.x1,some (con 2144)), (.x2,some (con 2560)), (.x3,some (con 3808)), (.x4,some (con 4640)), (.x6,some (con 5472)), (.x8,some (con 4294971392)), (.x5,some (con 0)), (.x9,some ⟨1052672,1048576,0⟩), (.x11,some (con 200)), (.x13,some (con 1)), (.x14,some (con 5888)), (.x15,some (con 7136)), (.x16,some ⟨0,1,0⟩), (.x17,some (con 2048)), (.x18,some (con 4096)), (.x19,some (con 7968)), (.x21,some (con 8589934592)), (.x22,some ⟨8598323200,2048,0⟩), (.x23,some ⟨9126808104,851968,0⟩), (.x24,some (con 8800)), (.x25,some (con 9216)), (.x26,some (con 10464)), (.x27,some (con 16383)), (.x28,some (con 13312)), (.x31,some (con 18446744073709549016))]⟩
 
-def groups64 : Site := ⟨73768,
-  [(.x1,some (con 2144)), (.x2,some (con 2560)), (.x3,some (con 3808)), (.x4,some (con 4640)), (.x6,some (con 5472)), (.x8,some (con 4294971392)), (.x5,some (con 0)), (.x9,some ⟨1052672,1048576,0⟩), (.x11,some (con 64)), (.x13,some (con 0)), (.x14,some (con 5888)), (.x15,some (con 7136)), (.x16,some ⟨0,1,0⟩), (.x17,some (con 2048)), (.x18,some (con 4096)), (.x19,some (con 7968)), (.x20,some ⟨8598325248,2048,0⟩), (.x21,some (con 8589934592)), (.x22,some ⟨8598323200,2048,128⟩), (.x23,some ⟨9126808104,851968,53248⟩), (.x24,some (con 8800)), (.x25,some (con 9216)), (.x26,some (con 10464)), (.x27,some (con 16383)), (.x28,some (con 13312)), (.x31,some (con 18446744073709549016))]⟩
+def groups64 : Site := ⟨73767,
+  [(.x1,some (con 2144)), (.x2,some (con 2560)), (.x3,some (con 3808)), (.x4,some (con 4640)), (.x6,some (con 5472)), (.x8,some (con 4294971392)), (.x5,some (con 0)), (.x9,some ⟨1052672,1048576,0⟩), (.x11,some (con 64)), (.x13,some (con 0)), (.x14,some (con 5888)), (.x15,some (con 7136)), (.x16,some ⟨0,1,0⟩), (.x17,some (con 2048)), (.x18,some (con 4096)), (.x19,some (con 7968)), (.x21,some (con 8589934592)), (.x22,some ⟨8598323200,2048,128⟩), (.x23,some ⟨9126808104,851968,53248⟩), (.x24,some (con 8800)), (.x25,some (con 9216)), (.x26,some (con 10464)), (.x27,some (con 16383)), (.x28,some (con 13312)), (.x31,some (con 18446744073709549016))]⟩
 
-def latch : Site := ⟨74558,
+def latch : Site := ⟨86391,
   [(.x1,some (con 2144)), (.x2,some (con 2560)), (.x3,some (con 3808)), (.x4,some (con 4640)), (.x6,some (con 5472)), (.x8,some (con 4294971392)), (.x5,some (con 0)), (.x9,some ⟨1052672,1048576,0⟩), (.x11,some (con 64)), (.x13,some (con 0)), (.x14,some (con 5888)), (.x15,some (con 7136)), (.x16,some ⟨0,1,0⟩), (.x17,some (con 2048)), (.x18,some (con 4096)), (.x19,some (con 7968)), (.x21,some (con 8589934592)), (.x22,some ⟨8598325248,2048,0⟩), (.x23,some ⟨9127660072,851968,0⟩), (.x24,some (con 8800)), (.x25,some (con 9216)), (.x26,some (con 10464)), (.x27,some (con 16383)), (.x28,some (con 13312)), (.x31,some (con 18446744073709549016))]⟩
 
-def tileTest : Site := ⟨74559,
+def tileTest : Site := ⟨86392,
   [(.x1,some (con 2144)), (.x2,some (con 2560)), (.x3,some (con 3808)), (.x4,some (con 4640)), (.x6,some (con 5472)), (.x8,some (con 4294971392)), (.x5,some (con 0)), (.x9,some ⟨1052672,1048576,0⟩), (.x11,some (con 64)), (.x13,some (con 0)), (.x14,some (con 5888)), (.x15,some (con 7136)), (.x16,some ⟨1,1,0⟩), (.x17,some (con 2048)), (.x18,some (con 4096)), (.x19,some (con 7968)), (.x21,some (con 8589934592)), (.x22,some ⟨8598325248,2048,0⟩), (.x23,some ⟨9127660072,851968,0⟩), (.x24,some (con 8800)), (.x25,some (con 9216)), (.x26,some (con 10464)), (.x27,some (con 16383)), (.x28,some (con 13312)), (.x31,some (con 18446744073709549016))]⟩
 
-def header7 : Site := ⟨74561,
+def header7 : Site := ⟨86394,
   [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x11,some (con 64)), (.x13,some (con 0)), (.x21,some (con 8589934592))]⟩
 
 def tileZero : Site := ⟨31,
@@ -107,29 +107,23 @@ theorem permTail : Path 4095 permEnd groupPrep 77 2 :=
   plain 19 rfl (by decide) (by decide +kernel)
 
 def groupEntryInitial : Env :=
-  [(.x1,some (con 2144)), (.x2,some (con 2560)), (.x3,some (con 3808)), (.x4,some (con 4640)), (.x6,some (con 5472)), (.x8,some (con 4294971392)), (.x5,some (con 0)), (.x9,some ⟨1052672,1048576,0⟩), (.x11,some (con 64)), (.x13,some (con 0)), (.x14,some (con 5888)), (.x15,some (con 7136)), (.x16,some ⟨0,1,0⟩), (.x17,some (con 2048)), (.x18,some (con 4096)), (.x19,some (con 7968)), (.x20,some ⟨8598325248,2048,0⟩), (.x21,some (con 8589934592)), (.x22,some ⟨8598323200,2048,0⟩), (.x23,some ⟨9126808104,851968,0⟩), (.x24,some (con 8800)), (.x25,some (con 9216)), (.x26,some (con 10464)), (.x27,some (con 16383)), (.x28,some (con 13312)), (.x31,some (con 18446744073709549016))]
+  [(.x1,some (con 2144)), (.x2,some (con 2560)), (.x3,some (con 3808)), (.x4,some (con 4640)), (.x6,some (con 5472)), (.x8,some (con 4294971392)), (.x5,some (con 0)), (.x9,some ⟨1052672,1048576,0⟩), (.x11,some (con 64)), (.x13,some (con 0)), (.x14,some (con 5888)), (.x15,some (con 7136)), (.x16,some ⟨0,1,0⟩), (.x17,some (con 2048)), (.x18,some (con 4096)), (.x19,some (con 7968)), (.x21,some (con 8589934592)), (.x22,some ⟨8598323200,2048,0⟩), (.x23,some ⟨9126808104,851968,0⟩), (.x24,some (con 8800)), (.x25,some (con 9216)), (.x26,some (con 10464)), (.x27,some (con 16383)), (.x28,some (con 13312)), (.x31,some (con 18446744073709549016))]
 
-theorem groupEntry : Path 4095 groupPrep groups64 3 0 :=
-  enter 3 groupEntryInitial rfl (by decide) (by decide +kernel) (by decide +kernel)
+theorem groupEntry : Path 4095 groupPrep groups64 2 0 :=
+  enter 2 groupEntryInitial rfl (by decide) (by decide +kernel) (by decide +kernel)
 
 def groupPathStep : Env :=
-  [(.x1,some (con 2144)), (.x2,some (con 2560)), (.x3,some (con 3808)), (.x4,some (con 4640)), (.x6,some (con 5472)), (.x8,some (con 4294971392)), (.x5,some (con 0)), (.x9,some ⟨1052672,1048576,0⟩), (.x11,some (con 64)), (.x13,some (con 0)), (.x14,some (con 5888)), (.x15,some (con 7136)), (.x16,some ⟨0,1,0⟩), (.x17,some (con 2048)), (.x18,some (con 4096)), (.x19,some (con 7968)), (.x20,some ⟨8598325248,2048,0⟩), (.x21,some (con 8589934592)), (.x22,some ⟨8598323328,2048,128⟩), (.x23,some ⟨9126861352,851968,53248⟩), (.x24,some (con 8800)), (.x25,some (con 9216)), (.x26,some (con 10464)), (.x27,some (con 16383)), (.x28,some (con 13312)), (.x31,some (con 18446744073709549016))]
+  [(.x1,some (con 2144)), (.x2,some (con 2560)), (.x3,some (con 3808)), (.x4,some (con 4640)), (.x6,some (con 5472)), (.x8,some (con 4294971392)), (.x5,some (con 0)), (.x9,some ⟨1052672,1048576,0⟩), (.x11,some (con 64)), (.x13,some (con 0)), (.x14,some (con 5888)), (.x15,some (con 7136)), (.x16,some ⟨0,1,0⟩), (.x17,some (con 2048)), (.x18,some (con 4096)), (.x19,some (con 7968)), (.x21,some (con 8589934592)), (.x22,some ⟨8598323328,2048,128⟩), (.x23,some ⟨9126861352,851968,53248⟩), (.x24,some (con 8800)), (.x25,some (con 9216)), (.x26,some (con 10464)), (.x27,some (con 16383)), (.x28,some (con 13312)), (.x31,some (con 18446744073709549016))]
 
-theorem groupPath : Path 4095 groups64 latch 40864 4032 :=
-  rolled (c := 2553) (q := 252) 15 789 groupPathStep .x22 .x20 5036 rfl
-    (by decide) (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by
-      intro t j ht hj state h
-      have hr := h .x22 ⟨8598323328,2048,128⟩ rfl
-      have hz := h .x20 ⟨8598325248,2048,0⟩ rfl
-      rw [hr,hz]
-      simp only [F.val,F.raw,modulus]
-      omega)
+theorem groupPath : Path 4095 groups64 latch 40848 4032 :=
+  unroll (c := 2553) (q := 252) 15 789 groupPathStep rfl (by decide) groupPeriod
+    (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 theorem latchPath : Path 4095 latch tileTest 1 0 :=
   plain 1 rfl (by decide) (by decide +kernel)
 
-theorem tilePath : Path 4095 tile tileTest 298922 16320 :=
-  ((((((((((compEntry.join compPath).join compTail).join drawEntry).join drawPath).join drawTail).join permEntry).join permPath).join permTail).join
-    groupEntry).join groupPath).join latchPath
+theorem tilePath : Path 4095 tile tileTest 298905 16320 :=
+  ((((compEntry.join compPath).join compTail).join ((drawEntry.join drawPath).join drawTail)).join
+    (((permEntry.join permPath).join permTail).join ((groupEntry.join groupPath).join latchPath)))
 
 end C19B.Prover

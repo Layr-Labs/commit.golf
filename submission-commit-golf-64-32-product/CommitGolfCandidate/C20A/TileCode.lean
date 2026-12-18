@@ -46,19 +46,13 @@ theorem check_permTail : Connects 4095 permEnd groupPrep 77 (pairOps.map (subAct
   intro b t ht P Q tr
   exact straight (ops := pairOps.map (subAct 0 2047)) ht 19 rfl (by decide) (by decide +kernel) tr
 
-theorem check_groupEntry : Connects 4095 groupPrep groups64 3 [] := by
+theorem check_groupEntry : Connects 4095 groupPrep groups64 2 [] := by
   intro b t ht P Q tr
-  exact enterWay (ops := []) ht 3 groupEntryInitial rfl (by decide) (by decide +kernel) (by decide +kernel) tr
+  exact enterWay (ops := []) ht 2 groupEntryInitial rfl (by decide) (by decide +kernel) (by decide +kernel) tr
 
-theorem check_groupPath : Repeats 4095 15 groups64 latch 2554 (batchOps 4 bottomOps 4) :=
-  looped (c := 2553) 15 789 groupPathStep .x22 .x20 5036 rfl
-    (by decide) (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by
-      intro t j ht hj state h
-      have hr := h .x22 ⟨8598323328,2048,128⟩ rfl
-      have hz := h .x20 ⟨8598325248,2048,0⟩ rfl
-      rw [hr,hz]
-      simp only [F.val,F.raw,modulus]
-      omega)
+theorem check_groupPath : Repeats 4095 15 groups64 latch 2553 (batchOps 4 bottomOps 4) :=
+  unrolled (c := 2553) 15 789 groupPathStep rfl (by decide) groupPeriod
+    (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 theorem check_latchPath : Connects 4095 latch tileTest 1 [] := by
   intro b t ht P Q tr

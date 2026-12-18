@@ -75,44 +75,4 @@ theorem locate_stage (o : Oracle) (td : TD) (i : Index) {x n p : Nat} {h : BitVe
   rw [← eq]
   exact post.row j lt
 
-/-- The same stage for any shift-and-mask locator. -/
-theorem locate_stageL (o : Oracle) (td : TD) (i : Index) {x n p L : Nat} {h : BitVec 6}
-    {code : List Instr} (lc : LocCode code h (n-1)) (ln : code.length = L)
-    (cov : covers p code = true) (lo : 1 ≤ h.toNat) (hi : h.toNat ≤ 5)
-    (width : n = 2^(6-h.toNat)) (al : x%8=0) (lim : x+32*n ≤ 8192) :
-    Stage o td (Layer td o i x n) (Located td o i x n h.toNat) p (p+L) [] := by
-  intro s b fs pc pre _ stream room
-  let t := seq s code
-  let j := localIndex i h.toNat n
-  let z := ((s.getReg .x19 >>> h.toNat) &&& signExtend12 (BitVec.ofNat 12 (n-1))) ^^^ signExtend12 1
-  have nb : n ≤ 32 := by rw [width]; exact Nat.pow_le_pow_right (by decide) (by omega : 6-h.toNat ≤ 5)
-  have val : z.toNat = j := by
-    have lt : i.val < 16777216 := i.isLt
-    unfold z
-    rw [BitVec.toNat_xor,BitVec.toNat_and,BitVec.toNat_ushiftRight,pre.pick.idx,
-      smallOff (by omega),bv,BitVec.toNat_ofNat,BitVec.toNat_ofNat,
-      Nat.mod_eq_of_lt (by omega : i.val < 2^64),Nat.mod_eq_of_lt (by omega : n-1 < 2^64),
-      Nat.shiftRight_eq_div_pow,width,Nat.and_two_pow_sub_one_eq_mod]
-    unfold j localIndex
-    rw [width];rfl
-  have pointer : t.getReg .x27 = bv (x+32*j) := by
-    rw [lc.ptr s]
-    change s.getReg .x26 + (z <<< (5 : Nat)) = _
-    rw [pre.ready.base,shift5,val];exact BitVec.ofNat_add_ofNat _ _
-  have st : Stable s t := lc.stable s
-  have post := pre.move st al lim (fun z _ => congrFun (lc.mem s) z)
-  obtain ⟨below,eq⟩ := local_address i lo hi width
-  have lt : j < n := below
-  have c := stream.cursor
-  apply (fixedStraight pc cov (lc.ok s)).reaches.imp
-  rintro _ ⟨pt,rfl⟩
-  rw [List.append_nil,Located,← ln]
-  have ts : Streams (seq s code) b fs :=
-    stream.move (by simpa using room) (fun z _ => congrFun (lc.mem s) z)
-      ⟨(lc.x15 s).trans c.fast,(lc.x22 s).trans c.slow,(lc.x23 s).trans c.used⟩ (lc.x24 s)
-  refine ⟨pt,⟨post,x+32*j,pointer,by omega,by omega,?_⟩,
-    ⟨st.rest,fun z _ _ => congrFun (lc.mem s) z⟩,ts⟩
-  rw [← eq]
-  exact post.row j lt
-
 end C20B

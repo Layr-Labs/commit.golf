@@ -6,134 +6,78 @@ set_option autoImplicit false
 set_option maxRecDepth 16384
 set_option maxHeartbeats 2400000
 
-/-! Each frontier element costs `19` cycles plus the amortized carry: four to
-load and advance, the threshold branch, the 13-instruction unmasked field and
-the closing BNE. In units of 1/64 cycle a 46-bit field is charged 1446. -/
+/-! The 46-bit and 39-bit cases have distinct control-flow costs. We use
+the more expensive combined charge of 1795 per frontier element. -/
 
-def EdgeAt (i r a b u len bits : Nat) (v : MachineState) : Prop :=
-  EdgeK i r (a+24) (b+8*((u+bits)/64)) ((u+bits)%64) len v
+theorem field_advance {s : MachineState} {i r a b u len p y bits j : Nat}
+    (pc : At p s) (cov : covers p (field bits) = true) (bd : p+21 ≤ 4919)
+    (sm : bits < 64) (hu : u < 64) (h : Edge i (r+1) a b u len s)
+    (src : s.getReg .x27 = bv y) (yw : Readable y) (aw : Window a) (bw : Window b)
+    (exit : ∀ n, At (p+21) n → Seg n j 0 (fun v => At 4912 v ∧ ∃ x, v = n.setPC x)) :
+    Seg s (16+5*((u+bits)/64)+(j+2)) 0
+      (fun v => At 4863 v ∧ Edge (i+2) r (a+24) (b+8*((u+bits)/64)) ((u+bits)%64) len v) := by
+  refine (field_step pc cov bd hu sm h.cursor src aw bw yw).bind (a := j+2) (b := 0) ?_
+  rintro n ⟨pn,hs,c⟩
+  have e : Edge i (r+1) (a+24) (b+8*((u+bits)/64)) ((u+bits)%64) len n :=
+    ⟨c,hs.x9.trans h.td,hs.x20.trans h.start,hs.x21.trans h.last,hs.x25.trans h.report⟩
+  refine (exit n pn).bind (a := 2) (b := 0) ?_
+  rintro v ⟨pv,x,rfl⟩
+  exact advance pv (e.pc x)
 
-/-- The threshold branch and the field: the leaf branch ends at 4889, the internal one at 4913. -/
-theorem routeK {s : MachineState} {i r a b u len y : Nat} (pc : At 4870 s)
-    (h : EdgeK i r a b u len s) (src : s.getReg .x27 = bv y) (yw : Readable y)
+def nextEdge (i r a b u len bits : Nat) (v : MachineState) : Prop :=
+  At 4863 v ∧ Edge (i+2) r (a+24) (b+8*((u+bits)/64)) ((u+bits)%64) len v
+
+theorem route {s : MachineState} {i r a b u len y : Nat} (pc : At 4868 s)
+    (h : Edge i (r+1) a b u len s) (src : s.getReg .x27 = bv y) (yw : Readable y)
     (hu : u < 64) (aw : Window a) (bw : Window b) :
-    ∃ bits p, bits ≤ 46 ∧ (p = 4889 ∨ p = 4913) ∧
-      Seg s (1+(13+5*((u+bits)/64))) 0 (fun v => At p v ∧ EdgeAt i r a b u len bits v) := by
-  have fin : ∀ {p q : Nat} {bits : Nat} {t : MachineState}, At p t → EdgeK i r a b u len t →
-      t.getReg .x27 = bv y → covers p (fieldN bits) = true → p+18 ≤ 4919 → bits < 64 → q = p+18 →
-      Seg t (13+5*((u+bits)/64)) 0 (fun v => At q v ∧ EdgeAt i r a b u len bits v) := by
-    intro p q bits t pt ht yt cov bd sm hq
-    subst hq
-    apply (field_stepN pt cov bd hu sm ht.k64 ht.edge.cursor yt aw bw yw).imp
-    rintro v ⟨pv,sv,cv⟩
-    exact ⟨pv,⟨⟨cv,sv.x9.trans ht.edge.td,sv.x20.trans ht.edge.start,sv.x21.trans ht.edge.last,
-      sv.x25.trans ht.edge.report⟩,sv.x11.trans ht.k64,sv.x12.trans ht.k256⟩⟩
-  have hp : ∀ w : Word, EdgeK i r a b u len (s.setPC w) := fun w => h.pc w
-  by_cases lt : (s.getReg .x26).ult (s.getReg .x12) = true
-  · let n := s.setPC (s.pc+signExtend13 100)
-    have branch : Seg s 1 0 (fun v => v=n) := ord (i := .BLTU .x26 .x12 100) pc rfl (by simp)
+    ∃ bits cost, bits < 64 ∧ 64*(5+cost)+5*((u+bits)%64) ≤ 1795+5*u ∧
+      Seg s cost 0 (nextEdge i r a b u len bits) := by
+  by_cases lt : (s.getReg .x26).ult (s.getReg .x1) = true
+  · let n := s.setPC (s.pc+signExtend13 92)
+    have branch : Seg s 1 0 (fun v => v=n) := ord (i := .BLTU .x26 .x1 92) pc rfl (by simp)
       (t := n) (by simp only [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,lt,↓reduceIte,n])
       rfl (by decide) rfl
-    have pn : At 4895 n := pc_branch pc (signExtend13 100) rfl rfl
-    refine ⟨46,4913,le_rfl,Or.inr rfl,branch.bind (a := 13+5*((u+46)/64)) (b := 0) ?_⟩
+    have pn : At 4891 n := pc_branch pc (signExtend13 92) rfl rfl
+    refine ⟨46,1+(16+5*((u+46)/64)+(0+2)),by decide,by omega,?_⟩
+    refine branch.bind (a := 16+5*((u+46)/64)+(0+2)) (b := 0) ?_
     rintro _ rfl
-    exact fin pn (hp _) src internalN (by decide) (by decide) rfl
+    apply field_advance pn internal (by decide) (by decide) hu (h.pc _) src yw aw bw
+    intro t pt
+    exact Seg.refl ⟨pt,t.pc,rfl⟩
   · let n := s.setPC (s.pc+4)
-    have branch : Seg s 1 0 (fun v => v=n) := ord (i := .BLTU .x26 .x12 100) pc rfl (by simp)
-      (t := n) (by simp only [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,lt,
-        Bool.false_eq_true,↓reduceIte,n]) rfl (by decide) rfl
-    have pn : At 4871 n := pc_next pc (by decide)
-    refine ⟨39,4889,by decide,Or.inl rfl,branch.bind (a := 13+5*((u+39)/64)) (b := 0) ?_⟩
+    have branch : Seg s 1 0 (fun v => v=n) := ord (i := .BLTU .x26 .x1 92) pc rfl (by simp)
+      (t := n) (by simp only [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,lt,Bool.false_eq_true,↓reduceIte,n])
+      rfl (by decide) rfl
+    have pn : At 4869 n := pc_next pc (by decide)
+    refine ⟨39,1+(16+5*((u+39)/64)+(1+2)),by decide,by omega,?_⟩
+    refine branch.bind (a := 16+5*((u+39)/64)+(1+2)) (b := 0) ?_
     rintro _ rfl
-    exact fin pn (hp _) src leafN (by decide) (by decide) rfl
-
-/-- The closing BNE at 4889 (leaf) or 4913 (internal): back to 4866 while elements remain. -/
-theorem closeK {s : MachineState} {i r a b u len p : Nat} (pc : At p s) (hp : p = 4889 ∨ p = 4913)
-    (h : EdgeK i (r+1) a b u len s) (lim : i+2*(r+1) ≤ 8448) :
-    Seg s 1 0 (fun v => At 4866 v ∧ EdgeK i (r+1) a b u len v) := by
-  have ne : s.getReg .x20 ≠ s.getReg .x21 := by
-    rw [h.edge.start,h.edge.last]
-    intro e; have g := congrArg BitVec.toNat e
-    simp only [bv,BitVec.toNat_ofNat,two_pow_64] at g; omega
-  have nb : (s.getReg .x20 != s.getReg .x21) = true := by simpa using ne
-  rcases hp with rfl | rfl
-  · let n := s.setPC (s.pc+signExtend13 8100)
-    apply ord (i := .BNE .x20 .x21 8100) pc rfl (by simp) (t := n)
-      (by simp only [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,nb,↓reduceIte,n]) rfl
-      (by decide)
-    exact ⟨pc_branch pc (signExtend13 8100) rfl (by decide +kernel),h.pc _⟩
-  · let n := s.setPC (s.pc+signExtend13 8004)
-    apply ord (i := .BNE .x20 .x21 8004) pc rfl (by simp) (t := n)
-      (by simp only [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,nb,↓reduceIte,n]) rfl
-      (by decide)
-    exact ⟨pc_branch pc (signExtend13 8004) rfl (by decide +kernel),h.pc _⟩
-
-/-- The last element: the BNE falls through, the leaf branch jumps to the flush. -/
-theorem lastK {s : MachineState} {i a b u len p : Nat} (pc : At p s) (hp : p = 4889 ∨ p = 4913)
-    (h : EdgeK i 0 a b u len s) (win : Window b) : Budget s 448 0 len := by
-  have eq : s.getReg .x20 = s.getReg .x21 := h.edge.start.trans h.edge.last.symm
-  have nb : (s.getReg .x20 != s.getReg .x21) = false := by simp [eq]
-  let n := s.setPC (s.pc+4)
-  have hn : Edge i 0 a b u len n := h.edge.pc _
-  rcases hp with rfl | rfl
-  · have br : Seg s 1 0 (fun v => v=n) := ord (i := .BNE .x20 .x21 8100) pc rfl (by simp) (t := n)
-      (by simp only [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,nb,
-        Bool.false_eq_true,↓reduceIte,n]) rfl (by decide) rfl
-    have pn : At 4890 n := pc_next pc (by decide)
-    refine (before br (cost := 64*1+320) (calls := 0) ?_).weaken (by omega)
-    rintro _ rfl
-    refine before (jump0 (q := 4914) (off := 96) pn rfl rfl) (calls := 0) (cost := 320) ?_
-    rintro _ ⟨pv,rfl⟩
-    exact flush_run pv hn.report hn.cursor.slow win
-  · have br : Seg s 1 0 (fun v => v=n) := ord (i := .BNE .x20 .x21 8004) pc rfl (by simp) (t := n)
-      (by simp only [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,nb,
-        Bool.false_eq_true,↓reduceIte,n]) rfl (by decide) rfl
-    have pn : At 4914 n := pc_next pc (by decide)
-    refine (before br (cost := 320) (calls := 0) ?_).weaken (by omega)
-    rintro _ rfl
-    exact flush_run pn hn.report hn.cursor.slow win
-
-theorem front_runK {r i a b u len : Nat} {s : MachineState} (pc : At 4866 s)
-    (h : EdgeK i (r+1) a b u len s) (even : i%2=0) (lim : i+2*(r+1) ≤ 8448)
-    (hu : u < 64) (aw : Window a) (bw : Window b)
-    (ar : a+24*(r+1)+40 ≤ 68719476736) (br : b+8*(r+1)+40 ≤ 68719476736) :
-    Budget s (384+1446*(r+1)+5*u) 0 len := by
-  induction r generalizing i a b u s with
-  | zero =>
-    refine (before (locateK pc h even lim) (calls := 0) (cost := 384+1446+5*u-64*4) ?_).weaken (by omega)
-    rintro n ⟨pn,hn,y,src,yw⟩
-    obtain ⟨bits,p,sm,hp,seg⟩ := routeK pn hn src yw hu aw bw
-    have carry : (u+bits)/64 ≤ 1 := by omega
-    have ba := bw.1; have bb := bw.2.2
-    refine (before seg (calls := 0) (cost := 448) ?_).weaken (by omega)
-    rintro t ⟨pt,ht⟩
-    exact lastK pt hp ht (by unfold Window; exact ⟨by omega,by omega,by omega⟩)
-  | succ r ih =>
-    refine (before (locateK pc h even lim) (calls := 0) (cost := 384+1446*(r+2)+5*u-64*4) ?_).weaken
-      (by omega)
-    rintro n ⟨pn,hn,y,src,yw⟩
-    obtain ⟨bits,p,sm,hp,seg⟩ := routeK pn hn src yw hu aw bw
-    have carry : (u+bits)/64 ≤ 1 := by omega
-    have aa := aw.1; have ab := aw.2.2; have ba := bw.1; have bb := bw.2.2
-    refine (before seg (calls := 0) (cost := 64+(384+1446*(r+1)+5*((u+bits)%64))) ?_).weaken (by omega)
-    rintro t ⟨pt,ht⟩
-    refine before (closeK pt hp ht (by omega)) (calls := 0) (cost := 384+1446*(r+1)+5*((u+bits)%64)) ?_
-    rintro v ⟨pv,hv⟩
-    exact ih pv hv (by omega) (by omega) (by omega)
-      (by unfold Window; exact ⟨by omega,by omega,by omega⟩)
-      (by unfold Window; exact ⟨by omega,by omega,by omega⟩) (by omega) (by omega)
+    apply field_advance pn bottom (by decide) (by decide) hu (h.pc _) src yw aw bw
+    intro t pt
+    apply (jump0 (q := 4912) (off := 88) pt rfl rfl).imp
+    rintro _ ⟨p,rfl⟩; exact ⟨p,_,rfl⟩
 
 theorem front_run {r i a b u len : Nat} {s : MachineState} (pc : At 4863 s)
     (h : Edge i r a b u len s) (even : i%2=0) (lim : i+2*r ≤ 8448)
     (hu : u < 64) (aw : Window a) (bw : Window b)
     (ar : a+24*r+40 ≤ 68719476736) (br : b+8*r+40 ≤ 68719476736) :
     Budget s (allowance r u) 0 len := by
-  cases r with
+  induction r generalizing i a b u s with
   | zero => exact front_empty pc h bw
-  | succ r =>
-    refine (before (enter pc h lim) (calls := 0) (cost := 384+1446*(r+1)+5*u) ?_).weaken
-      (by unfold allowance; omega)
-    rintro n ⟨pn,hn⟩
-    exact front_runK pn hn even lim hu aw bw ar br
+  | succ r ih =>
+    have bound : Budget s (64*5+(allowance (r+1) u-64*5)) 0 len := by
+      refine before (locate pc h even lim) (calls := 0) (cost := allowance (r+1) u-64*5) ?_
+      rintro n ⟨pn,hn,y,src,yw⟩
+      obtain ⟨bits,cost,sm,price,seg⟩ := route pn hn src yw hu aw bw
+      have carry : (u+bits)/64 ≤ 1 := by omega
+      have aa := aw.1; have ab := aw.2.2; have ba := bw.1; have bb := bw.2.2
+      apply Budget.weaken (cost := 64*cost+allowance r ((u+bits)%64))
+      · refine before seg (calls := 0) (cost := allowance r ((u+bits)%64)) ?_
+        rintro t ⟨pt,ht⟩
+        exact ih pt ht (by omega) (by omega) (by omega)
+          (by unfold Window; exact ⟨by omega,by omega,by omega⟩)
+          (by unfold Window; exact ⟨by omega,by omega,by omega⟩) (by omega) (by omega)
+      · unfold allowance; omega
+    exact bound.weaken (by unfold allowance; omega)
 
 end C19B.Op

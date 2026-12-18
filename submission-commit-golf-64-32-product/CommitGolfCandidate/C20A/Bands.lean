@@ -63,17 +63,17 @@ theorem hardBand (law : Upper b tree) (msg : MessageAt) (j : Fin 8) (u m tot : N
 
 set_option maxHeartbeats 5000000 in
 theorem highBands (law : Upper b tree) (msg : MessageAt) :
-    Way b 0 header7 exitBlock 6092779 (Band b msg tree 262144) (Band b msg tree 1) := by
-  have h7 := softBand law msg 32 4095 131072 rfl (by decide) (by decide) check_entry7 check_loop7
-  have h8 := softBand law msg 32 2047 65536 rfl (by decide) (by decide) check_entry8 check_loop8
-  have h9 := hardBand law msg 0 16 2047 32768 rfl (by decide) rfl check_entry9 check_loop9
-  have h10 := hardBand law msg 1 16 1023 16384 rfl (by decide) rfl check_entry10 check_loop10
-  have h11 := hardBand law msg 2 8 1023 8192 rfl (by decide) rfl check_entry11 check_loop11
-  have h12 := hardBand law msg 3 8 511 4096 rfl (by decide) rfl check_entry12 check_loop12
-  have h13 := hardBand law msg 4 8 255 2048 rfl (by decide) rfl check_entry13 check_loop13
-  have h14 := hardBand law msg 5 8 127 1024 rfl (by decide) rfl check_entry14 check_loop14
-  have h15 := hardBand law msg 6 8 63 512 rfl (by decide) rfl check_entry15 check_loop15
-  have h16 := hardBand law msg 7 8 31 256 rfl (by decide) rfl check_entry16 check_loop16
+    Way b 0 header7 exitBlock 6076727 (Band b msg tree 262144) (Band b msg tree 1) := by
+  have h7 := softBand law msg 128 1023 131072 rfl (by decide) (by decide) check_entry7 check_loop7
+  have h8 := softBand law msg 128 511 65536 rfl (by decide) (by decide) check_entry8 check_loop8
+  have h9 := hardBand law msg 0 64 511 32768 rfl (by decide) rfl check_entry9 check_loop9
+  have h10 := hardBand law msg 1 64 255 16384 rfl (by decide) rfl check_entry10 check_loop10
+  have h11 := hardBand law msg 2 32 255 8192 rfl (by decide) rfl check_entry11 check_loop11
+  have h12 := hardBand law msg 3 32 127 4096 rfl (by decide) rfl check_entry12 check_loop12
+  have h13 := hardBand law msg 4 32 63 2048 rfl (by decide) rfl check_entry13 check_loop13
+  have h14 := hardBand law msg 5 32 31 1024 rfl (by decide) rfl check_entry14 check_loop14
+  have h15 := hardBand law msg 6 32 15 512 rfl (by decide) rfl check_entry15 check_loop15
+  have h16 := hardBand law msg 7 32 7 256 rfl (by decide) rfl check_entry16 check_loop16
   have h17 := softBand law msg 128 0 128 rfl (by decide) (by decide) check_entry17 check_loop17
   have h18 := softBand law msg 64 0 64 rfl (by decide) (by decide) check_entry18 check_loop18
   have h19 := softBand law msg 32 0 32 rfl (by decide) (by decide) check_entry19 check_loop19

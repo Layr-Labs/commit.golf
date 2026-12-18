@@ -11,42 +11,13 @@ set_option exponentiation.threshold 2048
 
 /-- In order, load all remaining halfwords, branch on the real node
 number, append the appropriate field and reach the physical flush. -/
-theorem front_loopK {o : Oracle} {m : Message} {salts : CompleteSaltTape} {R : Published}
-    (ok : Matches o m salts R) {b len a n : Nat} {fs : Fields} {ns : List Nat}
-    {s : MachineState} (pc : At 4866 s) (h : FrontK R.2 b len a fs (n::ns) s)
-    (lo : 8192 ≤ a) (even : a%2=0) (lim : a+2*(ns.length+1) ≤ 8448)
-    (bounded : ∀ k ∈ n::ns, 0 < k ∧ k < 512) (room : Room b (fs ++ (n::ns).map (capField R.2 o))) :
-    Reaches o s (fun t => At 4914 t ∧ Streams t b (fs ++ (n::ns).map (capField R.2 o)) ∧
-      t.getReg .x25 = bv len) := by
-  induction ns generalizing s fs a n with
-  | nil =>
-    rw [List.map_cons,List.map_nil] at room ⊢
-    refine (front_loadK o pc h lo even lim).bind ?_
-    rintro v ⟨pv,hv,key,src⟩
-    refine (front_routeK ok pv hv (by omega) (by simp at lim ⊢; omega) (bounded n (by simp)).1
-      (bounded n (by simp)).2 key src room).bind ?_
-    rintro t ⟨pt,ht⟩
-    exact front_done o pt ht
-  | cons k ks ih =>
-    rw [List.length_cons] at lim
-    rw [List.map_cons,← List.singleton_append,← List.append_assoc] at room ⊢
-    refine (front_loadK o pc h lo even (by simp; omega)).bind ?_
-    rintro v ⟨pv,hv,key,src⟩
-    refine (front_routeK ok pv hv (by omega) (by simp; omega) (bounded n (by simp)).1
-      (bounded n (by simp)).2 key src room.left).bind ?_
-    rintro t ⟨pt,ht⟩
-    refine (front_again o pt ht (by omega)).bind ?_
-    rintro z ⟨pz,hz⟩
-    exact ih pz hz (by omega) (by omega) (by omega) (fun j hj => bounded j (by simp at hj ⊢; tauto)) room
-
-theorem front_loop {o : Oracle} {m : Message} {salts : CompleteSaltTape} {R : Published}
-    (ok : Matches o m salts R) {b len a : Nat} {fs : Fields} {ns : List Nat}
-    {s : MachineState} (pc : At 4863 s) (h : Front R.2 b len a fs ns s)
+theorem front_loop (o : Oracle) {td : TD} {b len a : Nat} {fs : Fields} {ns : List Nat}
+    {s : MachineState} (pc : At 4863 s) (h : Front td b len a fs ns s)
     (lo : 8192 ≤ a) (even : a%2=0) (lim : a+2*ns.length ≤ 8448)
-    (bounded : ∀ n ∈ ns, 0 < n ∧ n < 512) (room : Room b (fs ++ ns.map (capField R.2 o))) :
-    Reaches o s (fun t => At 4914 t ∧ Streams t b (fs ++ ns.map (capField R.2 o)) ∧
+    (bounded : ∀ n ∈ ns, n < 512) (room : Room b (fs ++ ns.map (capField td o))) :
+    Reaches o s (fun t => At 4914 t ∧ Streams t b (fs ++ ns.map (capField td o)) ∧
       t.getReg .x25 = bv len) := by
-  cases ns with
+  induction ns generalizing s fs a with
   | nil =>
     have eq : s.getReg .x20 = s.getReg .x21 := h.start.trans h.last.symm
     let u := s.setPC (s.pc + signExtend13 204)
@@ -57,11 +28,16 @@ theorem front_loop {o : Oracle} {m : Message} {salts : CompleteSaltTape} {R : Pu
     rintro _ rfl
     rw [List.map_nil,List.append_nil]
     exact ⟨pc_branch pc (signExtend13 204) rfl rfl,(h.pc _).stream,h.reported⟩
-  | cons n ns =>
+  | cons n ns ih =>
     rw [List.length_cons] at lim
-    refine (front_enter o pc h lo lim).bind ?_
-    rintro v ⟨pv,hv⟩
-    exact front_loopK ok pv hv lo even lim bounded room
+    rw [List.map_cons,← List.singleton_append,← List.append_assoc] at room ⊢
+    refine (front_load o pc h even lo lim).bind ?_
+    rintro v ⟨pv,hv,key,threshold,src⟩
+    refine (front_route o pv hv lo lim (bounded n (by simp)) key threshold src room.left).bind ?_
+    rintro t ⟨pt,ht⟩
+    refine (front_next o pt ht lo lim).bind ?_
+    rintro z ⟨pz,hz⟩
+    exact ih pz hz (by omega) (by omega) (by omega) (fun k hk => bounded k (by simp [hk])) room
 
 def recordsFor (td : TD) (o : Oracle) (p : Positions) : Fields :=
   (p.attach.sort (fun i j => i.val ≤ j.val)).flatMap
@@ -90,8 +66,8 @@ theorem finish_front {o : Oracle} {m : Message} {salts : CompleteSaltTape} {r : 
   obtain ⟨pc,h⟩ := pre
   obtain ⟨room,size⟩ := reference_room ok p
   have f := (actual_caps p).count
-  apply (front_loop ok pc h le_rfl (by decide) (by omega)
-    (fun n hn => frontier_range (sortedGroups p) 8 1 le_rfl (by decide) n hn) room).imp
+  apply (front_loop o pc h le_rfl (by decide) (by omega)
+    (fun n hn => (frontier_range (sortedGroups p) 8 1 le_rfl (by decide) n hn).2) room).imp
   rintro t ⟨pt,st,len⟩
   refine ⟨pt,st,room.slow,?_⟩
   rw [len,bv,BitVec.toNat_ofNat,Nat.mod_eq_of_lt size]
