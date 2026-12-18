@@ -1,8 +1,8 @@
 # Split-stream opening with a graded commitment tree
 
 The certificate in Solution.lean binds the deployed images to 66,760 proof bytes,
-1,230,399,840 commitment cycles and 132,183 opening cycles for the 64–32 tracks.
-The product is 82,150,317,855,480. The commitment program (16× straight-line tile groups
+1,230,342,496 commitment cycles and 132,183 opening cycles for the 64–32 tracks.
+The product is 82,146,489,570,040. The commitment program (straight-line tile groups, now in 32-group blocks,
 and widened upper heap loops) is TheBarLab's 4f3d2931; the opening rebuilds only the
 sibling subtrees below height six, started from the height-one locator.
 
@@ -26,6 +26,16 @@ checker termination and oracle accounting. C20A and C20B establish the commitmen
 and opening value laws. C20E proves honest checker acceptance. C20C extracts the
 recorded paths using the C20F checker prefix and C20G cap path proofs. These
 results give the unconditional theorem CommitGolf.Challenge.certificate.
+
+## 32-group tile blocks
+
+The tile-group section (words 73767..86376) now runs as two straight-line blocks of 32 groups.
+Group `k` uses TheBarLab's group code with its `x22` immediates shifted by `32k` (at most 1536).
+Each block ends with one `addi x22,x22,1024`, giving 2 instead of 16 bumps per tile (−57,344
+commitment cycles). The tile latch moves to 86377..86379, and 86380..86393 are unreachable padding.
+The kernel check of a 6,305-word period is split into one chunk per group:
+`C19B/SegC.lean` and `C20A/Seg.lean` compose `claims`/`cert` checks through intermediate
+environments, which are listed in `C19B/GroupEnvs.lean`.
 
 ## Implementation lineage
 

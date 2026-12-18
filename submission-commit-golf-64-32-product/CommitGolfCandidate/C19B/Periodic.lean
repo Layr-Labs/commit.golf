@@ -62,50 +62,22 @@ private theorem permOK : templateOK 32806 20 permTemplate := by
 theorem permPeriod : Periodic 32806 20 2046 :=
   from_chunks (by decide) (by decide) permOK (by decide +kernel)
 
-private theorem gp0 : repeatWords 73767 789 73767 789 = true := by decide +kernel
-private theorem gp1 : repeatWords 73767 789 74556 789 = true := by decide +kernel
-private theorem gp2 : repeatWords 73767 789 75345 789 = true := by decide +kernel
-private theorem gp3 : repeatWords 73767 789 76134 789 = true := by decide +kernel
-private theorem gp4 : repeatWords 73767 789 76923 789 = true := by decide +kernel
-private theorem gp5 : repeatWords 73767 789 77712 789 = true := by decide +kernel
-private theorem gp6 : repeatWords 73767 789 78501 789 = true := by decide +kernel
-private theorem gp7 : repeatWords 73767 789 79290 789 = true := by decide +kernel
-private theorem gp8 : repeatWords 73767 789 80079 789 = true := by decide +kernel
-private theorem gp9 : repeatWords 73767 789 80868 789 = true := by decide +kernel
-private theorem gp10 : repeatWords 73767 789 81657 789 = true := by decide +kernel
-private theorem gp11 : repeatWords 73767 789 82446 789 = true := by decide +kernel
-private theorem gp12 : repeatWords 73767 789 83235 789 = true := by decide +kernel
-private theorem gp13 : repeatWords 73767 789 84024 789 = true := by decide +kernel
-private theorem gp14 : repeatWords 73767 789 84813 789 = true := by decide +kernel
-private theorem gp15 : repeatWords 73767 789 85602 789 = true := by decide +kernel
-private theorem gp_step {p j : Nat} (hp : p = 73767 + 789 * j)
-    (h : repeatWords 73767 789 p 789 = true) :
-    ∀ i, i < 789 → read (73767 + 789 * j + i) = read (73767 + i) := by
+private theorem gp0 : repeatWords 73767 6305 73767 6305 = true := by decide +kernel
+private theorem gp1 : repeatWords 73767 6305 80072 6305 = true := by decide +kernel
+private theorem gp_step {p j : Nat} (hp : p = 73767 + 6305 * j)
+    (h : repeatWords 73767 6305 p 6305 = true) :
+    ∀ i, i < 6305 → read (73767 + 6305 * j + i) = read (73767 + i) := by
   subst hp
   intro i hi
-  have r := repeatWords_get h (73767 + 789 * j + i) (by omega) (by omega)
-  rw [show 73767 + 789 * j + i - 73767 = i + 789 * j by omega,
+  have r := repeatWords_get h (73767 + 6305 * j + i) (by omega) (by omega)
+  rw [show 73767 + 6305 * j + i - 73767 = i + 6305 * j by omega,
       Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hi] at r
   unfold read; rw [r]
 
-theorem groupPeriod : Periodic 73767 789 15 := by
+theorem groupPeriod : Periodic 73767 6305 1 := by
   intro j hj
   match j with
   | 0 => exact gp_step (by omega) gp0
   | 1 => exact gp_step (by omega) gp1
-  | 2 => exact gp_step (by omega) gp2
-  | 3 => exact gp_step (by omega) gp3
-  | 4 => exact gp_step (by omega) gp4
-  | 5 => exact gp_step (by omega) gp5
-  | 6 => exact gp_step (by omega) gp6
-  | 7 => exact gp_step (by omega) gp7
-  | 8 => exact gp_step (by omega) gp8
-  | 9 => exact gp_step (by omega) gp9
-  | 10 => exact gp_step (by omega) gp10
-  | 11 => exact gp_step (by omega) gp11
-  | 12 => exact gp_step (by omega) gp12
-  | 13 => exact gp_step (by omega) gp13
-  | 14 => exact gp_step (by omega) gp14
-  | 15 => exact gp_step (by omega) gp15
-  | n + 16 => omega
+  | n + 2 => omega
 end C19B.Prover
