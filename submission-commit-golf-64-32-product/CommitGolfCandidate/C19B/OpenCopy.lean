@@ -91,9 +91,10 @@ def nodeWords : List Instr := [
   .LD .x1 .x27 24, .SD .x15 .x1 24, .ADDI .x15 .x15 32]
 theorem nodeWords_code : covers 4458 nodeWords = true := by decide +kernel
 
-theorem nodeWords_run {s : MachineState} {a b u y : Nat} (pc : At 4458 s) (c : Cursor a b u s)
+theorem nodeWords_run {s : MachineState} {a b u y p : Nat} (pc : At p s) (cov : covers p nodeWords = true)
+    (c : Cursor a b u s)
     (src : s.getReg .x27 = bv y) (lim : y+32 ≤ 68719476736) (al : y%8=0) (aw : Window a) :
-    Seg s 9 0 (fun v => At 4467 v ∧ Stable s v ∧ Cursor (a+32) b u v) := by
+    Seg s 9 0 (fun v => At (p+9) v ∧ Stable s v ∧ Cursor (a+32) b u v) := by
   have big := aw.2.1
   have rd0 := offset8 (i := 0) (x := 0) src rfl (by omega) al (by decide)
   have wr0 := offset8 (i := 0) (x := 0) c.fast rfl (by omega) aw.2.2 (by decide)
@@ -119,7 +120,7 @@ theorem nodeWords_run {s : MachineState} {a b u y : Nat} (pc : At 4458 s) (c : C
     simp only [memPC,memReg,memFar _ _ ne0,memFar _ _ ne8,memFar _ _ ne16,memFar _ _ ne24]
   have f : s.getReg .x15 + signExtend12 32 = bv (a+32) := by
     rw [c.fast];exact BitVec.ofNat_add_ofNat a 32
-  apply (straight pc nodeWords_code ok).imp
+  apply (straight pc cov ok).imp
   rintro _ ⟨pt,rfl⟩
   exact ⟨pt,⟨frame,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,f,c.slow,c.used⟩
 

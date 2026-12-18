@@ -67,11 +67,12 @@ theorem setup_first {s : MachineState} {a b u : Nat} (pc : At 4436 s)
 
 theorem first_block : covers 2851 (rowsU 416 0 31) = true := by decide +kernel
 
-theorem first_level : Piece WithIndex (Ready 2048 3072) 4436 4467 32 0 349 32 := by
+theorem first_level : Piece WithIndex (Ready 2048 3072) 4436 3081 32 0 349 32 := by
   intro s a b u pc g cur hu aw _
   rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu]
-  have loc : covers 4453 (scratchAt 1 31) = true := by decide +kernel
-  have h : Seg s 349 (0+(0+(32+(0+0)))) (fun v => At 4467 v ∧ Ready 2048 3072 v ∧ Rest s v ∧
+  have loc : covers 3067 (scratchAt 1 31) = true := by decide +kernel
+  have words : covers 3072 nodeWords = true := by decide +kernel
+  have h : Seg s 349 (0+(0+(32+(0+0)))) (fun v => At 3081 v ∧ Ready 2048 3072 v ∧ Rest s v ∧
       Cursor (a+32) b u v) := by
     refine (setup_first pc g cur).bind (a := 1+(319+(1+14))) (b := 0+(32+(0+0))) ?_
     rintro v ⟨pv,rv,gv,cv,x,row,al,sz⟩
@@ -81,16 +82,16 @@ theorem first_level : Piece WithIndex (Ready 2048 3072) 4436 4467 32 0 349 32 :=
       (row.move j1) al (by decide) (by omega) (by decide)
     refine built.bind (a := 1+14) (b := 0+0) ?_
     rintro t0 ⟨pt0,st0,dst0,ct0⟩
-    refine (jumpR (q := 4453) (off := 6028) pt0 rfl rfl).bind (a := 14) (b := 0) ?_
+    refine (jumpR (q := 3067) (off := 484) pt0 rfl rfl).bind (a := 14) (b := 0) ?_
     rintro t ⟨pt,j2⟩
     have st : Save v t := (j1.stable.save.trans st0).trans j2.stable.save
     have dst : t.getReg .x12 = bv (2048+32*(31+1)) := (j2.reg _).trans dst0
     have ct := j2.cursor ct0
     have gt := gv.saved st dst
-    refine (scratch (p := 4453) pt loc (by decide) gt.base (by decide) (by decide) ct).bind
+    refine (scratch (p := 3067) pt loc (by decide) gt.base (by decide) (by decide) ct).bind
       (a := 9) (b := 0) ?_
     rintro z ⟨pz,sz,cz,y,src,lim,align⟩
-    apply (nodeWords_run pz cz src lim align aw.front).imp
+    apply (nodeWords_run pz words cz src lim align aw.front).imp
     rintro n ⟨pn,sn,cn⟩
     have keep := sz.trans sn
     exact ⟨pn,gt.saved keep.save (keep.x12.trans dst),rv.trans (st.rest.trans keep.rest),cn⟩

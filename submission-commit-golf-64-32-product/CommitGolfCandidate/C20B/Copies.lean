@@ -130,10 +130,11 @@ theorem pairWords_cut (o : Oracle) {s : MachineState} {a b u y : Nat} (pc : At 4
       MachineState.getMem_setMem_ne d10,
       MachineState.getMem_setMem_ne d11]
 
-theorem nodeWords_cut (o : Oracle) {s : MachineState} {a b u y : Nat} (pc : At 4458 s) (c : Cursor a b u s)
+theorem nodeWords_cut (o : Oracle) {s : MachineState} {a b u y p : Nat} (pc : At p s)
+    (cov : covers p nodeWords = true) (c : Cursor a b u s)
     (src : s.getReg .x27 = bv y) (lim : y+32 ≤ 68719476736) (al : y%8=0) (aw : Window a)
     (sep : y+32 ≤ a) :
-    FixedCut o s 9 9 0 (fun v => At 4467 v ∧ Copied s v a b u (y+0) 32) := by
+    FixedCut o s 9 9 0 (fun v => At (p+9) v ∧ Copied s v a b u (y+0) 32) := by
   have big := aw.2.1
   have rd0 := offset8 (i := 0) (x := 0) src rfl (by omega) al (by decide)
   have wr0 := offset8 (i := 0) (x := 0) c.fast rfl (by omega) aw.2.2 (by decide)
@@ -177,7 +178,7 @@ theorem nodeWords_cut (o : Oracle) {s : MachineState} {a b u y : Nat} (pc : At 4
       memFar _ _ (neq_out (k := 24) hq bound (by decide))]
   have f : s.getReg .x15 + signExtend12 32 = bv (a+32) := by
     rw [c.fast];exact BitVec.ofNat_add_ofNat a 32
-  apply (fixedStraight pc nodeWords_code ok).imp
+  apply (fixedStraight pc cov ok).imp
   rintro _ ⟨pt,rfl⟩
   refine ⟨pt,⟨(fun q _ hi => frame q (Or.inl (hi.trans_le aw.1))),rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
     rfl,⟨f,c.slow,c.used⟩,frame,?_⟩

@@ -1,6 +1,6 @@
 import CommitGolfCandidate.C20B.Low
 import CommitGolfCandidate.C20B.Start
-import CommitGolfCandidate.C20B.Retained
+import CommitGolfCandidate.C20B.RetainedK
 import CommitGolfCandidate.C20B.FrontLoop
 
 namespace C20B
@@ -13,10 +13,9 @@ set_option exponentiation.threshold 2048
 
 
 theorem tag_after_last (o : Oracle) (td : TD) (i : Index) :
-    Stage o td (Layer td o i 3968 2) (Tagged i) 4607 4859
-      ([6,7,8,9,10,11,12,13,14,15].map (sibling td o i)) := by
-  intro s b fs pc pre stored stream room
-  exact retained_path o td i pc pre.pick stored stream room
+    Stage o td (Layer td o i 3968 2) (Tagged i) 3297 4859
+      ([6,7,8,9,10,11,12,13,14,15].map (sibling td o i)) :=
+  retained_pathK o td i
 
 /-- Full fixed-oracle value refinement of one executed record, with an
 arbitrary previous stream prefix and no freshness condition on the group. -/

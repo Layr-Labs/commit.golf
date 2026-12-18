@@ -1,8 +1,8 @@
 # Split-stream opening with a graded commitment tree
 
 The certificate in Solution.lean binds the deployed images to 66,760 proof bytes,
-1,230,485,524 commitment cycles and 150,668 opening cycles for the 64–32 tracks.
-The product is 82,157,272,177,920.
+1,230,485,524 commitment cycles and 146,956 opening cycles for the 64–32 tracks.
+The product is 82,157,024,364,800.
 
 The two outer 64-byte message pieces are compressed separately. The middle 128 bytes,
 176 selected bits of the first answer, 240 bits of the last, a split 32-bit index tag and
@@ -66,7 +66,7 @@ The table (bytes 1536..1539 and 1792..1795) is written once by two `SD` stores; 
 C20B meaning proof (`C20B/DFST.lean`) re-derives the queued frontier list; everything after
 word 4374 is unchanged. This saves 1,523 opening cycles.
 
-## Unrolled per-record rebuild rows (this revision)
+## Unrolled per-record rebuild rows
 
 Each opened position rebuilds heights 1 through 5 of its 64-leaf group with 32, 16, 8, 4 and 2
 compressions. These ran as counted loops (`ECALL; [SH]; ADDI a0; ADDI a2; ADDI t1,-1; BNE`).
@@ -78,3 +78,19 @@ reached. Per record this saves 2 cycles per row, 124 cycles in all, i.e. 15,872 
 for a 128-position batch. Proofs: `C19B/OpenUnroll.lean` (`rowsU`, `rebuildU`), the new
 `lower`/`first_level` pieces, and `C20B/RowsU.lean` (`rebuild_rowsU`, `jump_stage`) for the
 exact row values; the counted-loop proofs (`LoopCode`, `rebuild`, `rebuild_rows`) are unused.
+
+## Straight-line record path (this revision)
+
+The per-record path for heights 1..15 (sibling locate, field emission, rows of heights 2..5)
+now runs as one straight-line block in free opening words 3067..3539. The height-1 block's exit
+`JAL` enters it, the rows of heights 2..5 are inlined after their two register moves (no `JAL`
+into and out of the shared blocks), and a single `JAL` returns to the record tail at 4859. The
+split-field writer compares against the constant 64 already held in `a1` (the compression input
+length) instead of loading it into `gp` (`BLTU sp,a1`; spill `SUB gp,a1,s7`), and for heights 2..5
+the remainder mask (`SLLI/SRLI`) is dropped because the rebuilt nodes were just trimmed to 240
+bits (`local_top`). Per record: 8 jumps, 14 constant loads and 8 mask shifts, i.e. 29 cycles,
+3,712 opening cycles per batch. Proofs: `C19B/OpenFieldK.lean` (`fieldK`, `fieldN`, shared
+`tail_stepK`), `C19B/OpenPath.lean` (`lowerN`, `high_pieceK`, `path_exit`),
+`C20B/FieldCutK.lean` (`field_cutK`, `field_cutN` with the same `Emitted` summary),
+`C20B/EmitK.lean` (`top_fit`, `emitK`, `emitN`), `C20B/Low.lean` (`local_top`, `heightN`) and
+`C20B/RetainedK.lean`.
