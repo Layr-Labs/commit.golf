@@ -64,7 +64,7 @@ def OpenRuns (s : Submission) : Prop :=
   ∀ (trapdoor : s.scheme.Trapdoor) (positions : Positions) (result : Execution),
     result ∈ support (s.run .opening (trapdoor, positions)) → result.exit = .success ∧
     s.openingSucceeded result = true ∧ result.oracleCalls ≤ OPEN_BUDGET positions.card ∧
-    (positions.card = BATCH → result.cycles ≤ 168063 ∧ (s.readProof result).length ≤ 66760)
+    (positions.card = BATCH → result.cycles ≤ 166540 ∧ (s.readProof result).length ≤ 66760)
 
 
 /-! ### Generic assembly (the leader's lemmas at the candidate's constants) -/
@@ -134,7 +134,7 @@ theorem honest_machine_resources' {commitCycles : Nat} (commit : CommitFacts s c
     (opens : OpenRuns s) (message : Message) (positions : Positions)
     (result : MachineResult) (reached : result ∈ support (s.honestMachine message positions)) :
     result.success = true ∧
-      (positions.card = BATCH → result.commitCycles ≤ commitCycles ∧ result.openingCycles ≤ 168063) := by
+      (positions.card = BATCH → result.commitCycles ≤ commitCycles ∧ result.openingCycles ≤ 166540) := by
   change result ∈ support (do
     let committed ← s.run .commit message
     let opened ← s.run .opening ((s.readCommit committed).2, positions)
@@ -169,7 +169,7 @@ theorem machine_success' {commitCycles : Nat} (commit : CommitFacts s commitCycl
     (writer_support' (oracle.world.withAddCost Oracle.callCost) _ result reached)).1
 
 theorem prover_cycles' {commitCycles : Nat} (commit : CommitFacts s commitCycles) (opens : OpenRuns s) :
-    s.ProverCycles commitCycles 168063 := by
+    s.ProverCycles commitCycles 166540 := by
   intro oracle message positions batch
   apply (OracleComp.prEvent_eq_one_iff _ _).mpr
   intro result reached

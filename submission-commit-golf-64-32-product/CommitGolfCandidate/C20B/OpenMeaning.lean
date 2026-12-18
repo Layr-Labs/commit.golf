@@ -1,4 +1,5 @@
 import CommitGolfCandidate.C20B.MarkLoop
+import CommitGolfCandidate.C20B.DFST
 import CommitGolfCandidate.C20B.Records
 
 
@@ -20,17 +21,6 @@ theorem root_marked (p : Positions) (pos : 0 < p.card) :
   refine ⟨c4Group i,List.mem_map.mpr ⟨i,by simp [order,hi],rfl⟩,?_⟩
   rw [beq_iff_eq];omega
 
-theorem begin_scan (o : Oracle) {s : MachineState} {k : Nat} {gs : List Nat}
-    (pc : At 34 s) (base : Base k s) (h : Marks s gs) :
-    Reaches o s (fun v => At 38 v ∧ Scanning k gs [] v ∧ high s v) := by
-  have ok : linearOK s startScan := by
-    simp only [startScan,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
-      instructionCycles,↓reduceIte,pcPut]; simp
-  apply (fixedStraight pc start_code ok).reaches.imp
-  rintro _ ⟨a,rfl⟩
-  exact ⟨a,⟨⟨⟨base.trap,base.out,base.size,base.start,base.loaded⟩,h,rfl,rfl,rfl,rfl⟩,
-    trivial⟩,fun _ _ => rfl⟩
-
 theorem scan_cut : ScanCut := by
   intro o td p pos
   have lim : p.card ≤ 16777216 := by
@@ -42,9 +32,9 @@ theorem scan_cut : ScanCut := by
   refine (mark_all o pt ht mt lim idx (by omega) (by omega)).bind ?_
   rintro v ⟨pv,bv',mv,fv⟩
   rw [List.nil_append,← groups_order] at mv
-  refine (begin_scan o pv bv' mv).bind ?_
+  refine (begin_scanT o pv bv' mv lim).bind ?_
   rintro u ⟨pu,hu,fu⟩
-  apply (scan_both o pu lim hu (root_marked p pos)).imp
+  apply (scan_bothT o pu lim hu (root_marked p pos)).imp
   rintro z ⟨pz,hz,fz⟩
   have keep := high_trans ft (high_trans fv (high_trans fu fz))
   exact ⟨pz,hz.regs,(stored_init td p).frame (fun x lo _ => keep x (by omega)),

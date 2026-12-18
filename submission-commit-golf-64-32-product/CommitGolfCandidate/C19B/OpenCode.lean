@@ -38,11 +38,5 @@ theorem boot_code : covers 5 boot = true := by decide +kernel
 theorem load_code : covers 11 load = true := by decide +kernel
 theorem walk_code : covers 14 (walk 8) = true := by decide +kernel
 theorem bump_code : covers 31 bump = true := by decide +kernel
-theorem start_code : covers 34 startScan = true := by decide +kernel
-
-set_option maxHeartbeats 10000000 in
-theorem left_code : covers 38 (dfs 2 7) = true := by decide +kernel
-set_option maxHeartbeats 10000000 in
-theorem right_code : covers 2206 (dfs 3 7) = true := by decide +kernel
 
 end C19B.Op

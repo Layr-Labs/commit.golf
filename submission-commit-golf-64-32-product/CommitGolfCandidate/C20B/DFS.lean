@@ -67,25 +67,4 @@ theorem dfs_values (o : Oracle) {s : MachineState} {g ns : List Nat} {k p n : Na
     · simpa only [List.append_assoc] using hu
     · simp only [List.length_append];omega
 
-theorem scan_both (o : Oracle) {s : MachineState} {k : Nat} {g : List Nat}
-    (pc : At 38 s) (lim : k ≤ 16777216) (h : Scanning k g [] s)
-    (root : capIsMarked g 1 8 = true) :
-    Reaches o s (fun t => At 4374 t ∧ Scanning k g (capFrontierNodes g 1 8) t ∧ high s t) := by
-  have l := dfs_values o 7 pc left_code h lim (by rw [left_len];decide)
-    (by decide) (by unfold lvl;decide)
-  rw [left_len] at l
-  refine l.bind ?_
-  rintro v ⟨pv,hv,mv,bound⟩
-  rw [List.nil_append] at hv
-  have r := dfs_values o 7 (show At 2206 v from pv) right_code hv lim (by rw [right_len];omega)
-    (by decide) (by unfold lvl;decide)
-  rw [right_len] at r
-  apply r.imp
-  rintro t ⟨pt,ht,mt,_⟩
-  have e : capFrontierNodes g 1 8 = picked g 2 7 ++ picked g 3 7 := by
-    rw [show (8:Nat) = 7+1 by rfl,capFrontierNodes,ite_eq_left root,picked,picked,
-      ite_eq_left root,ite_eq_left root]
-  rw [e]
-  exact ⟨pt,ht,high_trans mv mt⟩
-
 end C20B

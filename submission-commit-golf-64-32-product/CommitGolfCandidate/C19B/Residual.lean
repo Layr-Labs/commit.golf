@@ -58,7 +58,7 @@ def PositiveOpening : Prop :=
   ∀ (d : candidate.scheme.Trapdoor) (p : Positions), 0 < p.card →
     ∀ e ∈ support (candidate.run .opening (d,p)), e.exit = .success ∧
       candidate.openingSucceeded e = true ∧ e.oracleCalls ≤ OPEN_BUDGET p.card ∧
-      (p.card = BATCH → e.cycles ≤ 168063 ∧ (candidate.readProof e).length ≤ 66760)
+      (p.card = BATCH → e.cycles ≤ 166540 ∧ (candidate.readProof e).length ≤ 66760)
 
 theorem opening_of_positive (h : PositiveOpening) : OpenRuns candidate := by
   intro d p e he

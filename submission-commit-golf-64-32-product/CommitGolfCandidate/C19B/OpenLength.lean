@@ -1,4 +1,4 @@
-import CommitGolfCandidate.C19B.OpenScan
+import CommitGolfCandidate.C19B.OpenScanT
 
 namespace C19B.Op
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp
@@ -81,12 +81,12 @@ theorem length_block {s : MachineState} {k f l : Nat} {g : List Nat}
   exact ⟨a,h.loaded,rfl,h.trap,h.size,h.start,h.begin,h.endPtr,len,pairs,h.out,start,rfl⟩
 
 theorem to_record (d : TD) (p : Positions) (pos : 0 < p.card) :
-    Seg (init d p) (4384 + 23*p.card) 0
+    Seg (init d p) (2861 + 23*p.card) 0
       (fun v => At 4396 v ∧ ∃ f l, Caps f l ∧ Live p.card f l 0 v) := by
   have lim : p.card ≤ 16777216 := by
     change p.card ≤ LENGTH; simpa [Index] using Finset.card_le_univ p
-  rw [show 4384+23*p.card=4347+23*p.card+37 by omega]
-  refine (prefix_run d p pos).bind (a := 37) (b := 0) ?_
+  rw [show 2861+23*p.card=2824+23*p.card+37 by omega]
+  refine (prefix_runT d p pos).bind (a := 37) (b := 0) ?_
   rintro n ⟨pc,g,f,l,h,cap⟩
   exact (length_block pc h cap lim).imp (fun _ t => ⟨t.1,f,l,cap,t.2⟩)
 

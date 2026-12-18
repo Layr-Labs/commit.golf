@@ -26,7 +26,7 @@ theorem enabled_run (enable : Bool) (body : RecordBody) (d : candidate.scheme.Tr
     (pos : 0 < p.card) (e : Execution) (he : e ∈ support (execute im 1099511627776 (init d p) enable)) :
     e.exit = .success ∧ e.oracleCalls = 63*p.card ∧ ∃ f l, Caps f l ∧
     (e.state.getReg .x11).toNat = wire p.card f l ∧
-    64*e.cycles ≤ 64*(4389+1203*p.card)+3050*p.card+1795*f := by
+    64*e.cycles ≤ 64*(2866+1203*p.card)+3050*p.card+1795*f := by
   have lim : p.card ≤ 16777216 := by
     change p.card ≤ LENGTH; simpa [Index] using Finset.card_le_univ p
   obtain ⟨s,fuel,z,⟨pc,f,l,cap,h⟩,hf,hz,rfl⟩ :=
@@ -36,7 +36,7 @@ theorem enabled_run (enable : Bool) (body : RecordBody) (d : candidate.scheme.Tr
   refine ⟨ok,(Nat.zero_add _).trans calls,f,l,cap,?_,?_⟩
   · change (z.state.getReg .x11).toNat = _
     rw [len,bv,BitVec.toNat_ofNat,two_pow_64,Nat.mod_eq_of_lt (by unfold wire tailBits;omega)]
-  · change 64*(4384+23*p.card+z.cycles) ≤ _
+  · change 64*(2861+23*p.card+z.cycles) ≤ _
     unfold allowance at t; omega
 
 theorem positive (body : RecordBody) : PositiveOpening := by

@@ -1,8 +1,8 @@
 # Split-stream opening with a graded commitment tree
 
 The certificate in Solution.lean binds the deployed images to 66,760 proof bytes,
-1,230,485,524 commitment cycles and 168,063 opening cycles for the 64–32 tracks.
-The product is 82,158,433,468,120.
+1,230,485,524 commitment cycles and 166,540 opening cycles for the 64–32 tracks.
+The product is 82,158,331,792,640.
 
 The two outer 64-byte message pieces are compressed separately. The middle 128 bytes,
 176 selected bits of the first answer, 240 bits of the last, a split 32-bit index tag and
@@ -40,7 +40,7 @@ and C7Tag. The new C18/Codec.lean proves the encoder length for arbitrary sets
 and uses C4ProofSize for the frontier maximum. C18/Exposure.lean classifies the marked
 rows. The C19-A probability proof ends in C18/Masking.lean.
 
-## Straight-line top levels (this revision)
+## Straight-line top levels
 
 Heights 17 through 24 of the upper heap (128, 64, 32, 16, 8, 4, 2 and 1 rows) previously ran
 as BNE loops (four, two and then single iterations) with five- to seven-instruction headers.
@@ -50,3 +50,18 @@ bumps after each level's final row are dropped, and the branches disappear. Memo
 are unchanged, so the C20A level invariants are reused through `C20A.once`, which turns a
 branch-free certified block into a one-iteration `Repeats`. The commit image grows to
 78,016 words. This saves 51 commitment cycles relative to the #814d0e93 base.
+
+## Table-driven frontier scan (this revision)
+
+The opening's cap-frontier scan (510 unrolled slots, words 34..4373) used nine instructions per
+slot (eight below height 16): two byte loads of the parent and child flags, XOR, the node id
+store, the count add, a shift and the end-pointer add. It now uses five (six for height-16
+slots): one `LHU` reads both sibling flags as a halfword, one `LBU` maps the pair through an
+eight-byte table to twice the selection bit, then `ADDI`/`SH` store the node id and
+`ADD x21` advances the end pointer by that value (`ADD x27` accumulates it below height 16).
+The table (bytes 1536..1539 and 1792..1795) is written once by two `SD` stores; the count in
+`x26` is recovered as `(x21 - x20) >> 1` and `x27` is halved, after which a `JAL` returns to word
+4374 with exactly the old register state. Words 2851..4373 are padding. The C19B proof
+(`C19B/OpenScanT.lean`) re-runs the frontier induction with the new invariant `ScanT` and the
+C20B meaning proof (`C20B/DFST.lean`) re-derives the queued frontier list; everything after
+word 4374 is unchanged. This saves 1,523 opening cycles.
