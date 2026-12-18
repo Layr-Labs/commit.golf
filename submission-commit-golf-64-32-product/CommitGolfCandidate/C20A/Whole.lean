@@ -35,11 +35,11 @@ theorem runUpper {s : MachineState} {q : Nat} (low : Bottom b msg tree) (high : 
     (hn.2.fixed (v := 1) rfl (by decide)) (hn.2.fixed (v := 0) rfl (by decide)) (post _ _ ok)
 
 theorem oneTile (low : Bottom b msg tree) (t : Nat) (ht : t ≤ 4095) :
-    Way b t tile tileTest 298891 (start b msg tree t) (start b msg tree (t+1)) := by
-  have h := check_groupPath b t ht (fun i => pass4 b msg tree t (32*i)) (fun i hi => by
+    Way b t tile tileTest 298890 (start b msg tree t) (start b msg tree (t+1)) := by
+  have h := check_groupPath b t ht (fun i => pass4 b msg tree t (64*i)) (fun i hi => by
     rw [Nat.mul_succ]
-    exact batchMap (P := pass4 b msg tree t) 32 (fun k hk => groupMap low ht (by omega)))
-  have last := check_latchPath b t ht (pass4 b msg tree t (32 * (1 + 1))) (start b msg tree (t+1)) (by
+    exact batchMap (P := pass4 b msg tree t) 64 (fun k hk => groupMap low ht (by omega)))
+  have last := check_latchPath b t ht (pass4 b msg tree t (64 * (0 + 1))) (start b msg tree (t+1)) (by
     intro d p
     simp only [start,Nat.mul_succ] at p ⊢
     exact p)
@@ -61,19 +61,19 @@ theorem another {s : MachineState} {t c q : Nat} (h : Ready tileTest t 0 s)
     intro e
     have eq : regs s .x16 = regs s .x18 := congrArg BitVec.toNat e
     omega
-  have jumpPC : At 86379 (s.setPC (s.pc + 4)) := pc_next h.1 (by decide)
+  have jumpPC : At 86378 (s.setPC (s.pc + 4)) := pc_next h.1 (by decide)
   apply ordinary (direct h.1 (by decide)
-    (show read tileTest.pc = .BEQ .x16 .x18 64 from rfl) (by simp))
+    (show read tileTest.pc = .BEQ .x16 .x18 68 from rfl) (by simp))
     (by simp) (n := s.setPC (s.pc+4))
     (by simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,diff])
   apply ordinary (direct jumpPC (by decide)
-    (show read 86379 = .JAL .x0 1751760 from rfl) (by simp))
-    (by simp) (n := execInstrBr (s.setPC (s.pc+4)) (.JAL .x0 1751760)) rfl
+    (show read 86378 = .JAL .x0 1751764 from rfl) (by simp))
+    (by simp) (n := execInstrBr (s.setPC (s.pc+4)) (.JAL .x0 1751764)) rfl
   apply next
   rotate_left
-  · exact jump_view s (s.pc+4) 1751760
+  · exact jump_view s (s.pc+4) 1751764
   have edge : link tileTest.env tile.env id bumpT = true := by decide +kernel
-  exact ⟨pc_branch jumpPC (signExtend21 1751760) rfl (show tgt 86379 _ = some 31 from rfl),
+  exact ⟨pc_branch jumpPC (signExtend21 1751764) rfl (show tgt 86378 _ = some 31 from rfl),
     (link_ok edge (idF t 0) (bumpT_ok t 0) h.2).same (fun r => by simp [execInstrBr,MachineState.setReg])⟩
 
 theorem doneTile {s : MachineState} {q : Nat} (low : Bottom b msg tree) (high : Upper b tree)
@@ -84,24 +84,24 @@ theorem doneTile {s : MachineState} {q : Nat} (low : Bottom b msg tree) (high : 
   have eq : s.getReg .x16 = s.getReg .x18 :=
     BitVec.eq_of_toNat_eq (x.trans y.symm)
   apply ordinary (c := 6076738) (q := q) (direct h.1 (by decide)
-    (show read tileTest.pc = .BEQ .x16 .x18 64 from rfl) (by simp))
-    (by simp) (n := s.setPC (s.pc + signExtend13 64))
+    (show read tileTest.pc = .BEQ .x16 .x18 68 from rfl) (by simp))
+    (by simp) (n := s.setPC (s.pc + signExtend13 68))
     (by simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,eq])
   have done : link tileTest.env header7.env id (fixT 0) = true := by decide +kernel
-  exact runUpper low high post ⟨pc_branch h.1 (signExtend13 64) rfl (show tgt tileTest.pc _ = some header7.pc from rfl),
+  exact runUpper low high post ⟨pc_branch h.1 (signExtend13 68) rfl (show tgt tileTest.pc _ = some header7.pc from rfl),
     (link_ok done (idF 4095 0) (fixT_ok 4095 0 0) h.2).same (fun r => by simp)⟩ p
 
 theorem runTiles (low : Bottom b msg tree) (high : Upper b tree)
     (post : ∀ m j, Final b msg tree m j → b.post m)
     (k t : Nat) (e : k+t = 4095) (s : MachineState) (h : Ready tile t 0 s)
-    (q : Nat) (p : start b msg tree t (view s) q) : Runs b s (298893*k + 6375630) q := by
+    (q : Nat) (p : start b msg tree t (view s) q) : Runs b s (298892*k + 6375629) q := by
   induction k generalizing t s q with
   | zero =>
     have ht : t = 4095 := by omega
     subst t
     exact oneTile low 4095 le_rfl s h q p 6076739 (fun _ _ => doneTile low high post)
   | succ k ih =>
-    rw [show 298893*(k+1)+6375630 = 298891+(1+(1+(298893*k+6375630))) by omega]
+    rw [show 298892*(k+1)+6375629 = 298890+(1+(1+(298892*k+6375629))) by omega]
     apply oneTile low t (by omega) s h q p
     intro n r hn pn
     apply another hn (by omega)
@@ -111,8 +111,8 @@ theorem runTiles (low : Bottom b msg tree) (high : Upper b tree)
 theorem machine (low : Bottom b msg tree) (high : Upper b tree)
     (post : ∀ m j, Final b msg tree m j → b.post m) (m : Message)
     (initial : start b msg tree 0 (view (Artifact.submission.initialState .commit m)) 0) :
-    Runs b (Artifact.submission.initialState .commit m) 1230342496 0 := by
-  apply check_initPath b 0 le_rfl _ _ (skip b 0 0 (start b msg tree 0)) _ (boot m) 0 initial 1230342465
+    Runs b (Artifact.submission.initialState .commit m) 1230338400 0 := by
+  apply check_initPath b 0 le_rfl _ _ (skip b 0 0 (start b msg tree 0)) _ (boot m) 0 initial 1230338369
   intro n r hn p
   have link0 : link tileZero.env tile.env id (fixT 0) = true := by decide +kernel
   exact runTiles low high post 4095 0 rfl n ⟨hn.1,link_ok link0 (idF 0 0) (fixT_ok 0 0 0) hn.2⟩ r p

@@ -1,8 +1,8 @@
 # Split-stream opening with a graded commitment tree
 
 The certificate in Solution.lean binds the deployed images to 66,760 proof bytes,
-1,230,342,496 commitment cycles and 132,183 opening cycles for the 64–32 tracks.
-The product is 82,146,489,570,040. The commitment program (straight-line tile groups, now in 32-group blocks,
+1,230,338,400 commitment cycles and 132,183 opening cycles for the 64–32 tracks.
+The product is 82,146,216,121,080. The commitment program (straight-line tile groups, now one 64-group block per tile,
 and widened upper heap loops) is TheBarLab's 4f3d2931; the opening rebuilds only the
 sibling subtrees below height six, started from the height-one locator.
 
@@ -27,15 +27,17 @@ and opening value laws. C20E proves honest checker acceptance. C20C extracts the
 recorded paths using the C20F checker prefix and C20G cap path proofs. These
 results give the unconditional theorem CommitGolf.Challenge.certificate.
 
-## 32-group tile blocks
+## One 64-group tile block
 
-The tile-group section (words 73767..86376) now runs as two straight-line blocks of 32 groups.
-Group `k` uses TheBarLab's group code with its `x22` immediates shifted by `32k` (at most 1536).
-Each block ends with one `addi x22,x22,1024`, giving 2 instead of 16 bumps per tile (−57,344
-commitment cycles). The tile latch moves to 86377..86379, and 86380..86393 are unreachable padding.
-The kernel check of a 6,305-word period is split into one chunk per group:
-`C19B/SegC.lean` and `C20A/Seg.lean` compose `claims`/`cert` checks through intermediate
-environments, which are listed in `C19B/GroupEnvs.lean`.
+The tile-group section (words 73767..86375) is a single straight-line block of all 64 groups.
+Group `k` uses TheBarLab's group code with its `x22` immediates shifted by `32k − 1024`, which
+stays inside −1024..1536. To make that possible, `x22` carries a +1024 bias: the redundant
+`addi x5,x0,0` at commit word 30 (x5 is never set by the loader, so it is already 0) becomes
+`addi x22,x22,1024`. The block ends with one `add x22,x22,x17` (x17 = 2048), so a tile has one
+`x22` bump instead of 16 (−61,440 commitment cycles). The tile latch is at 86376..86378, and
+86379..86393 are unreachable padding. The kernel check of the 12,609-word block is split into one
+chunk per group: `C19B/SegC.lean` and `C20A/Seg.lean` compose `claims`/`cert` checks through the
+intermediate environments in `C19B/GroupEnvs.lean`. The `entry` site now also records `x5 = 0`.
 
 ## Implementation lineage
 

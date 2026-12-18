@@ -24,17 +24,17 @@ theorem latchNext {s : MachineState} {t c q : Nat} (h : Ready tileTest t 0 s)
     intro e
     have eq : regs s .x16 = regs s .x18 := congrArg BitVec.toNat e
     omega
-  have jumpPC : At 86379 (s.setPC (s.pc + 4)) := pc_next h.1 (by decide)
+  have jumpPC : At 86378 (s.setPC (s.pc + 4)) := pc_next h.1 (by decide)
   apply basic (direct h.1 (by decide)
-    (show read tileTest.pc = .BEQ .x16 .x18 64 from rfl) (by simp))
+    (show read tileTest.pc = .BEQ .x16 .x18 68 from rfl) (by simp))
     (by simp) rfl (n := s.setPC (s.pc+4))
     (by simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,diff])
   apply basic (direct jumpPC (by decide)
-    (show read 86379 = .JAL .x0 1751760 from rfl) (by simp))
-    (by simp) rfl (n := execInstrBr (s.setPC (s.pc+4)) (.JAL .x0 1751760)) rfl
+    (show read 86378 = .JAL .x0 1751764 from rfl) (by simp))
+    (by simp) rfl (n := execInstrBr (s.setPC (s.pc+4)) (.JAL .x0 1751764)) rfl
   apply next
   have edge : link tileTest.env tile.env id bumpT = true := by decide +kernel
-  exact ⟨pc_branch jumpPC (signExtend21 1751760) rfl (show tgt 86379 _ = some 31 from rfl),
+  exact ⟨pc_branch jumpPC (signExtend21 1751764) rfl (show tgt 86378 _ = some 31 from rfl),
     (link_ok edge (idF t 0) (bumpT_ok t 0) h.2).same (fun r => by simp [execInstrBr,MachineState.setReg])⟩
 
 theorem latchDone {s : MachineState} (h : Ready tileTest 4095 0 s) :
@@ -44,24 +44,24 @@ theorem latchDone {s : MachineState} (h : Ready tileTest 4095 0 s) :
   have eq : s.getReg .x16 = s.getReg .x18 :=
     BitVec.eq_of_toNat_eq (x.trans y.symm)
   apply basic (c := 6076738) (q := 562431) (direct h.1 (by decide)
-    (show read tileTest.pc = .BEQ .x16 .x18 64 from rfl) (by simp))
-    (by simp) rfl (n := s.setPC (s.pc + signExtend13 64))
+    (show read tileTest.pc = .BEQ .x16 .x18 68 from rfl) (by simp))
+    (by simp) rfl (n := s.setPC (s.pc + signExtend13 68))
     (by simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,eq])
   have done : link tileTest.env header7.env id (fixT 0) = true := by decide +kernel
-  exact upper ⟨pc_branch h.1 (signExtend13 64) rfl (show tgt tileTest.pc _ = some header7.pc from rfl),
+  exact upper ⟨pc_branch h.1 (signExtend13 68) rfl (show tgt tileTest.pc _ = some header7.pc from rfl),
     (link_ok done (idF 4095 0) (fixT_ok 4095 0 0) h.2).same (fun r => by simp)⟩
 
 theorem tiles (k t : Nat) (e : k+t = 4095) (s : MachineState) (h : Ready tile t 0 s) :
-    Good s (298893*k + 6375630) (16320*k + 578751) := by
+    Good s (298892*k + 6375629) (16320*k + 578751) := by
   induction k generalizing t s with
   | zero =>
     have ht : t = 4095 := by omega
     subst t
     exact tilePath 4095 le_rfl s h 6076739 562431 (fun _ g => latchDone g)
   | succ k ih =>
-    have g := tilePath t (by omega) s h (1+(1+(298893*k+6375630))) (16320*k+578751)
+    have g := tilePath t (by omega) s h (1+(1+(298892*k+6375629))) (16320*k+578751)
       (fun n r => latchNext r (by omega) (fun m hm => ih (t+1) (by omega) m hm))
-    rw [show 298893*(k+1)+6375630 = 298891+(1+(1+(298893*k+6375630))) by omega,
+    rw [show 298892*(k+1)+6375629 = 298890+(1+(1+(298892*k+6375629))) by omega,
         show 16320*(k+1)+578751 = 16320+(16320*k+578751) by omega]
     exact g
 
@@ -71,8 +71,8 @@ theorem boot (m : Message) : Ready entry 0 0 (Artifact.submission.initialState .
   cases r <;> simp [get,entry,lookup] at h <;> subst v <;> rfl
 
 theorem commit_exact (m : Message) : Good (Artifact.submission.initialState .commit m)
-    1230342496 67409151 := by
-  apply initPath 0 le_rfl _ (boot m) 1230342465 67409151
+    1230338400 67409151 := by
+  apply initPath 0 le_rfl _ (boot m) 1230338369 67409151
   intro n hn
   have start : link tileZero.env tile.env id (fixT 0) = true := by decide +kernel
   exact tiles 4095 0 rfl n ⟨hn.1,link_ok start (idF 0 0) (fixT_ok 0 0 0) hn.2⟩

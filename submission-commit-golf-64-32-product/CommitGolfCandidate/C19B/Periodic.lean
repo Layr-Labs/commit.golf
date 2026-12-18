@@ -62,22 +62,9 @@ private theorem permOK : templateOK 32806 20 permTemplate := by
 theorem permPeriod : Periodic 32806 20 2046 :=
   from_chunks (by decide) (by decide) permOK (by decide +kernel)
 
-private theorem gp0 : repeatWords 73767 6305 73767 6305 = true := by decide +kernel
-private theorem gp1 : repeatWords 73767 6305 80072 6305 = true := by decide +kernel
-private theorem gp_step {p j : Nat} (hp : p = 73767 + 6305 * j)
-    (h : repeatWords 73767 6305 p 6305 = true) :
-    ∀ i, i < 6305 → read (73767 + 6305 * j + i) = read (73767 + i) := by
-  subst hp
-  intro i hi
-  have r := repeatWords_get h (73767 + 6305 * j + i) (by omega) (by omega)
-  rw [show 73767 + 6305 * j + i - 73767 = i + 6305 * j by omega,
-      Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hi] at r
-  unfold read; rw [r]
-
-theorem groupPeriod : Periodic 73767 6305 1 := by
+theorem groupPeriod : Periodic 73767 12609 0 := by
   intro j hj
-  match j with
-  | 0 => exact gp_step (by omega) gp0
-  | 1 => exact gp_step (by omega) gp1
-  | n + 2 => omega
+  obtain rfl : j = 0 := by omega
+  intro i _
+  simp
 end C19B.Prover
