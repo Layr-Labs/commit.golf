@@ -57,14 +57,14 @@ theorem build_stage (o : Oracle) (td : TD) (i : Index) {p d e n y z : Nat}
   obtain ⟨x,c,row,ins⟩ := pre.src
   rw [← hz]
   apply (rebuild_rowsU o td he hd good lod n cov pc stream.cursor row al lim ins).reaches.imp
-  rintro v ⟨pv,sv,dst,cur,c,keep,out⟩
+  rintro v ⟨pv,sv,dst,cur,c,keep,out,-,-⟩
   have ch := pre.pick
   refine ⟨pv,⟨⟨ch.env.move sv.rest sv.x19,sv.x19.trans ch.idx⟩,pre.ready.saved sv dst,out⟩,
     ⟨sv.rest,fun z lo _ => keep z (Or.inr (by omega))⟩,?_⟩
   exact stream.move room (fun z lo => keep z (Or.inr (by unfold proofBase at lo;omega))) cur c
 
 theorem configure_stage (o : Oracle) (td : TD) (i : Index) :
-    Stage o td (Chosen i) (Config td o i 2048 32 416 0) 4436 4447 [] := by
+    Stage o td (Chosen i) (Config td o i 2048 32 416 0) 4433 4445 [] := by
   intro s b fs pc pre stored stream room
   have ok : linearOK s configureJ := by
     simp only [configureJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
@@ -72,11 +72,15 @@ theorem configure_stage (o : Oracle) (td : TD) (i : Index) :
   have g := pre.env
   have idx : (s.getReg .x19).toNat = i.val := by
     rw [pre.idx,bv,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by have := g.idx;have : i.val < 16777216 := i.isLt;omega)]
-  have eq : s.getReg .x28 + ((s.getReg .x19 >>> (6 : Nat)) * bv 13312) + bv 168 =
-      bv (firstSource i) := by
-    rw [show s.getReg .x28 = bv 9126805504 from g.pairs,shifted_small 6 g.idx,idx]
+  have eq : (seq s configureJ).getReg .x10 = bv (firstSource i) := by
+    simp (disch := decide) only [seq,configureJ,List.foldl_cons,List.foldl_nil,execInstrBr,
+      MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq]
+    change s.getReg .x28 + ((s.getReg .x19 >>> (6:Nat)) <<< (10:Nat) + (s.getReg .x19 >>> (6:Nat)) <<< (12:Nat) +
+      ((s.getReg .x19 >>> (6:Nat)) <<< (12:Nat)) <<< (1:Nat)) + signExtend12 168 = _
+    rw [show s.getReg .x28 = bv 9126805504 from g.pairs,
+      times13312 (shifted_small 6 g.idx) (by have := g.idx; omega),idx]
     unfold bv
-    rw [BitVec.ofNat_mul_ofNat,BitVec.ofNat_add_ofNat,BitVec.ofNat_add_ofNat]
+    rw [BitVec.ofNat_add_ofNat,show signExtend12 168 = BitVec.ofNat 64 168 from rfl,BitVec.ofNat_add_ofNat]
     rfl
   have pa : groupBase i 32 = firstParent i := by unfold groupBase firstParent;omega
   have c := stream.cursor
@@ -91,7 +95,8 @@ theorem configure_stage (o : Oracle) (td : TD) (i : Index) :
     stream.fast,stream.slow,stream.carry,c.fast,c.slow,c.used⟩
   all_goals
     simp (disch := decide) only [seq,configureJ,List.foldl_cons,List.foldl_nil,execInstrBr,
-      MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq]
+      MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,
+      show s.getReg .x0 = 0#64 from rfl]
     decide
 
 theorem prepare_stage (o : Oracle) (td : TD) (i : Index) {x y p n : Nat}

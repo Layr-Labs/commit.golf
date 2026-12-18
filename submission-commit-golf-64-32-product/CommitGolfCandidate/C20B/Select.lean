@@ -23,9 +23,10 @@ theorem select_pair {s : MachineState} {d : TD} {idx : Nat} {i : Index}
     (tag : s.getReg .x5 = 0) (pairs : s.getReg .x28 = 9126805504)
     (source : s.getReg .x18 = bv idx) (valid : Readable idx)
     (load : wordAt s idx = bv i.val) :
-    FixedCut o s 13 16 0 (fun v => At 4409 v ∧ Selected v d i ∧
+    FixedCut o s 14 17 0 (fun v => At 4410 v ∧ Selected v d i ∧
       v.getReg .x19 = bv i.val ∧ v.mem = s.mem ∧
-      ∀ r : Reg, r ∉ [Reg.x1, .x2, .x6, .x7, .x19, .x26] → v.getReg r = s.getReg r) := by
+      v.getReg .x27 = bv (8589934592+pairAt i-32*(i.val%2)) ∧
+      ∀ r : Reg, r ∉ [Reg.x1, .x2, .x6, .x7, .x19, .x26, .x27] → v.getReg r = s.getReg r) := by
   have limit : i.val < 16777216 := i.isLt
   have rd := offset8 (i := 0) (x := 0) source rfl (by have := valid.1; omega) valid.2 (by decide)
   have ok : linearOK s findPair := by
@@ -82,11 +83,15 @@ theorem select_pair {s : MachineState} {d : TD} {idx : Nat} {i : Index}
     change v.getReg .x7 ^^^ t.getMem (t.getReg .x2 + signExtend12 400) = _
     rw [extra]
     exact congrArg (v.getReg .x7 ^^^ ·) (stored.feed i)
-  refine (fixedStraight (o := o) pc findPair_code ok).bind (m := 5) (d := 5) (r := 0) ?_
+  have bud : v.getReg .x27 = bv (8589934592+pairAt i-32*(i.val%2)) := by
+    change t.getReg .x26 - (t.getReg .x1 <<< (5:Nat)) = _
+    rw [base,side,shift5,bvSmall (by omega)]
+    exact BitVec.ofNat_sub_ofNat_of_le _ _ (by omega) (by omega)
+  refine (fixedStraight (o := o) pc findPair_code ok).bind (m := 6) (d := 6) (r := 0) ?_
   rintro _ ⟨pt,rfl⟩
   apply (fixedStraight pt readWords_code ok').imp
   rintro _ ⟨pv,rfl⟩
-  refine ⟨pv, ⟨stored,tag,side,base,dst,old,flip⟩, x, rfl, ?_⟩
+  refine ⟨pv, ⟨stored,tag,side,base,dst,old,flip⟩, x, rfl, bud, ?_⟩
   intro r hr
   cases r <;> first | rfl | simp at hr
 

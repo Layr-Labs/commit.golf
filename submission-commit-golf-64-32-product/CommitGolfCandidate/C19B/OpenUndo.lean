@@ -20,16 +20,21 @@ theorem store_pair {s : MachineState} {p y n : Nat} {r : Reg}
   refine ⟨pc_next pc (by omega),?_,fun i => by cases i <;> rfl⟩
   exact store8 (i := 168) (x := 168) ptr rfl (by omega) (Or.inl (by omega)) (s.getReg r)
 
-def inverseArgs : List Instr := [
-  .ADDI .x3 .x0 200, .MUL .x10 .x1 .x3, .ADD .x10 .x26 .x10,
-  .ADDI .x11 .x0 200, .ADDI .x12 .x0 128, .ADDI .x13 .x0 2]
-theorem inverseArgs_code : covers 4410 inverseArgs = true := by decide +kernel
+theorem pick200 {w : Word} {n : Nat} (h : w = bv n) (lt : n < 2) :
+    (0#64 - w) &&& signExtend12 200 = bv (n*200) := by
+  subst h; interval_cases n <;> decide
 
-theorem run_inverse {s : MachineState} {a b u y n : Nat} (pc : At 4410 s)
+/-- The reply offset `200·n` for `n < 2` is `(−n) & 200`, avoiding the multiplier. -/
+def inverseArgs : List Instr := [
+  .SUB .x10 .x0 .x1, .ANDI .x10 .x10 200, .ADD .x10 .x26 .x10,
+  .ADDI .x11 .x0 200, .ADDI .x12 .x0 128, .ADDI .x13 .x0 2]
+theorem inverseArgs_code : covers 4411 inverseArgs = true := by decide +kernel
+
+theorem run_inverse {s : MachineState} {a b u y n : Nat} (pc : At 4411 s)
     (cur : Cursor a b u s) (g : Pair y s) (lt : n < 2)
     (sel : s.getReg .x1 = bv n) (ptr : s.getReg .x2 = bv (y+32*n)) :
-    Seg s 39 1 (fun v => At 4417 v ∧ Rest s v ∧ Cursor a b u v ∧ Pair y v ∧
-      v.getReg .x2 = bv (y+32*n)) := by
+    Seg s 36 1 (fun v => At 4418 v ∧ Rest s v ∧ Cursor a b u v ∧ Pair y v ∧
+      v.getReg .x2 = bv (y+32*n) ∧ v.getReg .x27 = s.getReg .x27) := by
   have ok : linearOK s inverseArgs := by
     simp only [inverseArgs,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet];simp
@@ -38,25 +43,27 @@ theorem run_inverse {s : MachineState} {a b u y n : Nat} (pc : At 4410 s)
   have ct : Cursor a b u t := ⟨cur.fast,cur.slow,cur.used⟩
   have rt : Rest s t := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   have src : t.getReg .x10 = bv (y+n*200) := by
-    change s.getReg .x26+s.getReg .x1*bv 200 = _
-    rw [g.base,sel];unfold bv;rw [BitVec.ofNat_mul_ofNat,BitVec.ofNat_add_ofNat]
+    change s.getReg .x26 + ((0#64 - s.getReg .x1) &&& signExtend12 200) = _
+    rw [g.base,pick200 sel lt];exact BitVec.ofNat_add_ofNat _ _
   refine (straight pc inverseArgs_code ok).bind (a := 30) (b := 1) ?_
   rintro _ ⟨pt,rfl⟩
   apply (inverse pt ht.idx.tag src rfl rfl rfl (by have := g.lim;omega) (by have := g.al;omega)).imp
   rintro v ⟨pv,sv⟩
-  exact ⟨pv,rt.trans sv.stable.rest,sv.cursor ct,ht.move sv.stable,(sv.reg _).trans ptr⟩
+  exact ⟨pv,rt.trans sv.stable.rest,sv.cursor ct,ht.move sv.stable,(sv.reg _).trans ptr,(sv.reg _).trans rfl⟩
 
-theorem recover {s : MachineState} {a b u y n : Nat} (pc : At 4409 s)
+theorem recover {s : MachineState} {a b u y n : Nat} (pc : At 4410 s)
     (cur : Cursor a b u s) (g : Pair y s) (lt : n < 2)
     (sel : s.getReg .x1 = bv n) (ptr : s.getReg .x2 = bv (y+32*n)) :
-    Seg s 41 1 (fun v => At 4418 v ∧ Rest s v ∧ Cursor a b u v ∧ Pair y v) := by
-  refine (store_pair (r := .x6) pc rfl g lt ptr).bind (a := 40) (b := 1) ?_
+    Seg s 38 1 (fun v => At 4419 v ∧ Rest s v ∧ Cursor a b u v ∧ Pair y v ∧
+      v.getReg .x27 = s.getReg .x27) := by
+  refine (store_pair (r := .x6) pc rfl g lt ptr).bind (a := 37) (b := 1) ?_
   rintro t ⟨pt,st⟩
   refine (run_inverse pt (st.cursor cur) (g.move st.stable) lt ((st.reg _).trans sel)
     ((st.reg _).trans ptr)).bind (a := 1) (b := 0) ?_
-  rintro v ⟨pv,rv,cv,gv,dst⟩
+  rintro v ⟨pv,rv,cv,gv,dst,kv⟩
   apply (store_pair (r := .x7) pv rfl gv lt dst).imp
   rintro z ⟨pz,sz⟩
-  exact ⟨pz,st.stable.rest.trans (rv.trans sz.stable.rest),sz.cursor cv,gv.move sz.stable⟩
+  exact ⟨pz,st.stable.rest.trans (rv.trans sz.stable.rest),sz.cursor cv,gv.move sz.stable,
+    (sz.reg _).trans (kv.trans (st.reg _))⟩
 
 end C19B.Op

@@ -29,7 +29,7 @@ theorem batch_step {o : Oracle} {m : Message} {salts : CompleteSaltTape} {r : Pu
     (h : Batch r.2 b len ns j (i::xs) fs s) (lim : j+(i::xs).length ≤ 16777216)
     (cap : ns.length ≤ 128)
     (room : Room b (fs++record (sparse r.2) o.compression (perm o) i)) :
-    Reaches o s (fun t => At 4861 t ∧ Batch r.2 b len ns (j+1) xs
+    Reaches o s (fun t => At 3482 t ∧ Batch r.2 b len ns (j+1) xs
       (fs++record (sparse r.2) o.compression (perm o) i) t) := by
   rw [List.length_cons] at lim
   have pre : Incoming i (17179869184+8*j) s :=
@@ -54,7 +54,7 @@ theorem batch_step {o : Oracle} {m : Message} {salts : CompleteSaltTape} {r : Pu
     fr.rest.x5.trans h.tag,fr.rest.x28.trans h.pairs,next,ptr,tail⟩
 
 theorem batch_latch (o : Oracle) {td : TD} {b len j : Nat} {ns : List Nat} {xs : List Index}
-    {fs : Fields} {s : MachineState} (pc : At 4861 s) (h : Batch td b len ns j xs fs s)
+    {fs : Fields} {s : MachineState} (pc : At 3482 s) (h : Batch td b len ns j xs fs s)
     (lim : xs.length ≤ 16777216) :
     Reaches o s (fun t => At (if xs.length=0 then 4863 else 4396) t ∧ Batch td b len ns j xs fs t) := by
   have eq : s.getReg .x16 = s.getReg .x0 ↔ xs.length=0 := by
@@ -64,20 +64,20 @@ theorem batch_latch (o : Oracle) {td : TD} {b len j : Nat} {ns : List Nat} {xs :
     · intro e; have he := congrArg BitVec.toNat e
       change xs.length%18446744073709551616 = 0 at he;omega
     · intro e; rw [e]
-  refine (fixedOrd (i := .BEQ .x16 .x0 8) pc rfl (by simp)
-    (t := execInstrBr s (.BEQ .x16 .x0 8)) rfl).reaches.bind ?_
+  refine (fixedOrd (i := .BNE .x16 .x0 3656) pc rfl (by simp)
+    (t := execInstrBr s (.BNE .x16 .x0 3656)) rfl).reaches.bind ?_
   rintro _ rfl
-  simp only [execInstrBr,beq_iff_eq,eq]
+  simp only [execInstrBr,bne_iff_ne,ne_eq,eq]
   by_cases done : xs.length=0
-  · simp only [done,↓reduceIte]
-    exact ⟨0,0,0,s.setPC (s.pc+signExtend13 8),⟨pc_branch pc (signExtend13 8) rfl rfl,h.pc _⟩,
-      fun _ => by simp [Execution.charge]⟩
-  · simp only [done,↓reduceIte]
+  · simp only [done,not_true_eq_false,↓reduceIte]
     let t := s.setPC (s.pc+4)
-    have pt : At 4862 t := pc_next pc (by decide)
-    apply (fixedOrd (i := .JAL .x0 2095288) pt rfl (by simp)
-      (t := execInstrBr t (.JAL .x0 2095288)) rfl).reaches.imp
+    have pt : At 3483 t := pc_next pc (by decide)
+    apply (fixedOrd (i := .JAL .x0 5520) pt rfl (by simp)
+      (t := execInstrBr t (.JAL .x0 5520)) rfl).reaches.imp
     rintro _ rfl
-    exact ⟨pc_branch pt (signExtend21 2095288) rfl rfl,(h.pc _).pc _⟩
+    exact ⟨pc_branch pt (signExtend21 5520) rfl rfl,(h.pc _).pc _⟩
+  · simp only [done,not_false_eq_true,↓reduceIte]
+    exact ⟨0,0,0,s.setPC (s.pc+signExtend13 3656),⟨pc_branch pc (signExtend13 3656) rfl rfl,h.pc _⟩,
+      fun _ => by simp [Execution.charge]⟩
 
 end C20B

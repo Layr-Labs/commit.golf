@@ -19,11 +19,11 @@ theorem apart {p r : Word} {i : BitVec 12} {a d : Nat}
 def saltWords : List Instr := [
   .LD .x1 .x0 312, .SD .x15 .x1 0, .LD .x1 .x0 320,
   .SD .x15 .x1 8, .ADDI .x15 .x15 16]
-theorem saltWords_code : covers 4418 saltWords = true := by decide +kernel
+theorem saltWords_code : covers 4419 saltWords = true := by decide +kernel
 
-theorem saltWords_run {s : MachineState} {a b u y : Nat} (pc : At 4418 s) (c : Cursor a b u s)
+theorem saltWords_run {s : MachineState} {a b u y : Nat} (pc : At 4419 s) (c : Cursor a b u s)
     (src : s.getReg .x0 = bv y) (lim : y+328 ≤ 68719476736) (al : y%8=0) (aw : Window a) :
-    Seg s 5 0 (fun v => At 4423 v ∧ Stable s v ∧ Cursor (a+16) b u v) := by
+    Seg s 5 0 (fun v => At 4424 v ∧ Stable s v ∧ Cursor (a+16) b u v ∧ v.getReg .x27 = s.getReg .x27) := by
   have big := aw.2.1
   have rd0 := offset8 (i := 312) (x := 312) src rfl (by omega) al (by decide)
   have wr0 := offset8 (i := 0) (x := 0) c.fast rfl (by omega) aw.2.2 (by decide)
@@ -45,25 +45,25 @@ theorem saltWords_run {s : MachineState} {a b u y : Nat} (pc : At 4418 s) (c : C
     rw [c.fast];exact BitVec.ofNat_add_ofNat a 16
   apply (straight pc saltWords_code ok).imp
   rintro _ ⟨pt,rfl⟩
-  exact ⟨pt,⟨frame,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,f,c.slow,c.used⟩
+  exact ⟨pt,⟨frame,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨f,c.slow,c.used⟩,rfl⟩
 
 def pairWords : List Instr := [
-  .LD .x1 .x27 168, .SD .x15 .x1 0, .LD .x1 .x27 176,
-  .SD .x15 .x1 8, .LD .x1 .x27 184, .SD .x15 .x1 16,
-  .LD .x1 .x27 192, .SD .x15 .x1 24, .ADDI .x15 .x15 32]
-theorem pairWords_code : covers 4427 pairWords = true := by decide +kernel
+  .LD .x1 .x27 200, .SD .x15 .x1 0, .LD .x1 .x27 208,
+  .SD .x15 .x1 8, .LD .x1 .x27 216, .SD .x15 .x1 16,
+  .LD .x1 .x27 224, .SD .x15 .x1 24, .ADDI .x15 .x15 32]
+theorem pairWords_code : covers 4424 pairWords = true := by decide +kernel
 
-theorem pairWords_run {s : MachineState} {a b u y : Nat} (pc : At 4427 s) (c : Cursor a b u s)
-    (src : s.getReg .x27 = bv y) (lim : y+200 ≤ 68719476736) (al : y%8=0) (aw : Window a) :
-    Seg s 9 0 (fun v => At 4436 v ∧ Stable s v ∧ Cursor (a+32) b u v) := by
+theorem pairWords_run {s : MachineState} {a b u y : Nat} (pc : At 4424 s) (c : Cursor a b u s)
+    (src : s.getReg .x27 = bv y) (lim : y+232 ≤ 68719476736) (al : y%8=0) (aw : Window a) :
+    Seg s 9 0 (fun v => At 4433 v ∧ Stable s v ∧ Cursor (a+32) b u v) := by
   have big := aw.2.1
-  have rd0 := offset8 (i := 168) (x := 168) src rfl (by omega) al (by decide)
+  have rd0 := offset8 (i := 200) (x := 200) src rfl (by omega) al (by decide)
   have wr0 := offset8 (i := 0) (x := 0) c.fast rfl (by omega) aw.2.2 (by decide)
-  have rd8 := offset8 (i := 176) (x := 176) src rfl (by omega) al (by decide)
+  have rd8 := offset8 (i := 208) (x := 208) src rfl (by omega) al (by decide)
   have wr8 := offset8 (i := 8) (x := 8) c.fast rfl (by omega) aw.2.2 (by decide)
-  have rd16 := offset8 (i := 184) (x := 184) src rfl (by omega) al (by decide)
+  have rd16 := offset8 (i := 216) (x := 216) src rfl (by omega) al (by decide)
   have wr16 := offset8 (i := 16) (x := 16) c.fast rfl (by omega) aw.2.2 (by decide)
-  have rd24 := offset8 (i := 192) (x := 192) src rfl (by omega) al (by decide)
+  have rd24 := offset8 (i := 224) (x := 224) src rfl (by omega) al (by decide)
   have wr24 := offset8 (i := 24) (x := 24) c.fast rfl (by omega) aw.2.2 (by decide)
   have ok : linearOK s pairWords := by
     simp (disch := decide) only [pairWords,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
@@ -94,7 +94,8 @@ theorem nodeWords_code : covers 4458 nodeWords = true := by decide +kernel
 theorem nodeWords_run {s : MachineState} {a b u y p : Nat} (pc : At p s) (cov : covers p nodeWords = true)
     (c : Cursor a b u s)
     (src : s.getReg .x27 = bv y) (lim : y+32 ≤ 68719476736) (al : y%8=0) (aw : Window a) :
-    Seg s 9 0 (fun v => At (p+9) v ∧ Stable s v ∧ Cursor (a+32) b u v) := by
+    Seg s 9 0 (fun v => At (p+9) v ∧ Stable s v ∧ Cursor (a+32) b u v ∧
+      v.getReg .x27 = s.getReg .x27) := by
   have big := aw.2.1
   have rd0 := offset8 (i := 0) (x := 0) src rfl (by omega) al (by decide)
   have wr0 := offset8 (i := 0) (x := 0) c.fast rfl (by omega) aw.2.2 (by decide)
@@ -122,6 +123,6 @@ theorem nodeWords_run {s : MachineState} {a b u y p : Nat} (pc : At p s) (cov : 
     rw [c.fast];exact BitVec.ofNat_add_ofNat a 32
   apply (straight pc cov ok).imp
   rintro _ ⟨pt,rfl⟩
-  exact ⟨pt,⟨frame,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,f,c.slow,c.used⟩
+  exact ⟨pt,⟨frame,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨f,c.slow,c.used⟩,rfl⟩
 
 end C19B.Op

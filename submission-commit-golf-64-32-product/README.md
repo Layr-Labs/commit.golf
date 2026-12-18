@@ -1,8 +1,10 @@
 # Split-stream opening with a graded commitment tree
 
 The certificate in Solution.lean binds the deployed images to 66,760 proof bytes,
-1,230,399,840 commitment cycles and 142,604 opening cycles for the 64–32 tracks.
-The product is 82,151,013,561,440.
+1,230,399,840 commitment cycles and 132,695 opening cycles for the 64–32 tracks.
+The product is 82,150,352,036,600. The commitment program (16× straight-line tile groups
+and widened upper heap loops) is TheBarLab's 4f3d2931; the opening rebuilds only the
+sibling subtrees below height six, started from the height-one locator.
 
 The two outer 64-byte message pieces are compressed separately. The middle 128 bytes,
 176 selected bits of the first answer, 240 bits of the last, a split 32-bit index tag and
@@ -79,7 +81,7 @@ for a 128-position batch. Proofs: `C19B/OpenUnroll.lean` (`rowsU`, `rebuildU`), 
 `lower`/`first_level` pieces, and `C20B/RowsU.lean` (`rebuild_rowsU`, `jump_stage`) for the
 exact row values; the counted-loop proofs (`LoopCode`, `rebuild`, `rebuild_rows`) are unused.
 
-## Straight-line record path (this revision)
+## Straight-line record path
 
 The per-record path for heights 1..15 (sibling locate, field emission, rows of heights 2..5)
 now runs as one straight-line block in free opening words 3067..3539. The height-1 block's exit
@@ -94,3 +96,107 @@ bits (`local_top`). Per record: 8 jumps, 14 constant loads and 8 mask shifts, i.
 `C20B/FieldCutK.lean` (`field_cutK`, `field_cutN` with the same `Emitted` summary),
 `C20B/EmitK.lean` (`top_fit`, `emitK`, `emitN`), `C20B/Low.lean` (`local_top`, `heightN`) and
 `C20B/RetainedK.lean`.
+
+## Unmasked retained heights
+
+The ten retained siblings (heights 6..15) are read from the trapdoor's stored heap. For an honest
+trapdoor (`Matches`) these nodes are `pad238` values (heights 6..8) or `hardStore` values keeping
+`b h` low bits (heights 9..15), and `b h` equals the field width, so their top word already fits the
+remainder and the two mask shifts per field are dropped (`C20B/HeapTop.lean`: `heap_soft`,
+`heap_hard`, `upper_top`). The upper writers become `fieldN` (22 words per height, path block
+3067..3519), 20 cycles per record, 2,560 opening cycles per batch. `Matches` is threaded from
+`record_stage` into `retained_pathK`/`high_stageN` (`C20B/RetainedK.lean`).
+
+## Multiplier-free reply offset
+
+The inverse-permutation source `pairBase + 200·n` (n = index & 1) is computed as
+`sub x10,x0,x1 ; andi x10,x10,200` instead of `addi x3,x0,200 ; mul x10,x1,x3` (`pick200` in
+`C19B/OpenUndo.lean`), 3 cycles per record.
+
+## Frontier loop
+
+The frontier loop (opening words 4863..4918) sets `x11 = 64` and `x12 = 256` once, then runs a
+bottom-tested loop: `lhu; slli; add; addi x20,2; bltu x26,x12` followed by the 13-instruction
+unmasked writer (`fieldN 39` at 4871 or `fieldN 46` at 4895) and a closing `bne x20,x21` back to
+4866. Cap nodes of an honest trapdoor fit their cap width (`cap_top` in `C20B/HeapTop.lean`: the
+nodes below 256 are `pad238` values and nodes 256..511 are hardened with `b = 231`). An element
+costs 19 cycles plus the amortized carry (charge 1446/64 instead of 1795/64); see `front_runK` in
+`C19B/OpenFinish.lean` and `front_loopK` in `C20B/FrontLoop.lean`.
+
+## Record loop tail in the path block
+
+The per-record path block used to end with `jal` to a shared tail (`addi x18,8; addi x16,-1;
+beq x16,x0 → frontier; jal → record head`). The tail now sits directly at the end of the path block
+(now 3509..3512) as `addi x18,8; addi x16,-1; bne x16,x0 → 4396; jal → 4863`: 3 instead of 5 cycles per
+record and one extra jump after the last record (`rec_more`/`rec_last` in `C19B/OpenRecords.lean`,
+`batch_latch` in `C20B/Batch.lean`), −254 cycles per batch.
+
+## Paired retained writers
+
+The ten retained heights are written in five pairs (6,7), (8,9), (10,11), (12,13), (14,15), each
+`locate; fieldA; locate; fieldB` (42 words at 3299 + 42k). `fieldA` is the unmasked writer without its
+final `addi x23,x2,0`, so the updated bit count stays in `x2`; the locator only touches `x1` and `x27`;
+`fieldB` shifts by `x2` (temporary `x3`), writes the new count to `x23` and spills with
+`sub x3,x11,x2`. That removes one move per field, 10 cycles per record. Resource side:
+`C19B/OpenFieldAB.lean` (`CursorX` holds the count in `x2`) and `pair_pieceN` in `C19B/OpenPath.lean`.
+Value side: `C20B/FieldCutAB.lean` describes the intermediate state through its *shadow*
+`s.setReg x23 (s.getReg x2)`, which satisfies the ordinary `Streams`/`Emitted` invariants; field B
+never reads `x23`, so `Emitted` relative to the real state transfers to the shadow
+(`Emitted.unshadow`). `pair_stageN` in `C20B/RetainedK.lean` composes the two.
+
+## First-level setup without the multiplier
+
+The first-level source address `x28 + 13312·(index>>6) + 168` is computed with three shifts and two
+adds (`times13312` in `C19B/OpenFirst.lean`) instead of `lui; addi; mul`, and the scratch base 2048 is
+`slli x12,x11,5` after `x11 = 64`. The setup block now sits at 4433..4444 with the jump to the unrolled rows at 4445. 2 cycles per record.
+
+## Buddy pointer from the pair read
+
+While the selected pair is read (`readWords`, 4404..4409) `x2` briefly holds `32·n` (n = index & 1);
+one `sub x27,x26,x2` there gives `x27 = pair − 32·n`, and the buddy leaf is copied with offsets
+200..224 (`= 168 + 32`) instead of recomputing `andi; xori; slli; add` after the inverse call.
+`x27` survives the inverse permutation (all registers are preserved) and the salt copy. The record
+prologue shrinks by three words (4396..4432), 3 cycles per record. Resource side:
+`read_words`/`recover`/`saltWords_run`/`first_bytes`; value side: `select_pair`, `recover_record`,
+`OnPair` (now carries `x27 = buddyLow i`) and `buddy_stage` in `C20B/Start.lean`.
+
+## Shift-and-mask locators
+
+The sibling locator of a rebuilt level at height `h` (2^k nodes, h + k = 6) was
+`srli x1,x19,h; andi x1,x1,2^k−1; xori x1,x1,1; slli x1,x1,5; add x27,x26,x1`. It is now
+`slli x1,x19,5−h; andi x1,x1,(2^k−1)·32; xori x1,x1,32; add x27,x26,x1`, and at height 5 just
+`andi x1,x19,32; xori x1,x1,32; add x27,x26,x1`. The bit identities (`bits1`..`bits5` in
+`C19B/OpenLower.lean`) are proved bit by bit; `LocCode` packages a locator's facts so `scratchL`,
+`lowerL` (C19B) and `locate_stageL`/`heightN` (C20B) take any of them. Heights 1..5 save
+1+1+1+1+2 = 6 cycles per record; the path block is now 3067..3502 with the loop tail at 3503..3506.
+
+## Paired lower fields (superseded by sibling subtrees)
+
+Heights 2..5 now build two levels' rows before writing either sibling: rows(2), rows(3),
+then `locX; fieldA; locH; fieldB` for heights 2 and 3, and the same for 4 and 5. The
+lower level's row survives the upper level's rows because they are written strictly above it
+(`rows_keep` in `C20B/LowPair.lean` carries the lower `HeapRow` through `Away`). Its sibling
+is addressed from the upper base: `−d` folds into the `xori` constant
+(`((x<<3)&480)^(−480) = −512 + ((((x>>2)&15)^1)<<5)`, `offbits2`/`offbits4` in
+`C19B/OpenLower.lean`), so the locator still costs four instructions. The paired writers
+save one move per pair: 4 cycles per record, and the block shrinks to 3080..3502.
+
+## Sibling subtrees (this revision)
+
+Below height six only the siblings are emitted, so the opening no longer rebuilds whole
+levels 2..5 (16+8+4+2 = 30 compressions). Each sibling at height `h` is rebuilt from its own
+`2^(h-1)` level-one nodes (1+3+7+15 = 26 compressions), and there are no sibling locators:
+every sibling ends at a fixed scratch address, read with `addi x27,x12,-k`.
+
+* A subtree starts at `2048 + 2^(h+4)·(((i>>h) & (2^(6-h)-1)) ^ 1)`:
+  `slli x1,x19,4; andi x1,x1,M; xori x1,x1,C; add x10,x26,x1` (`sbits2`..`sbits5`,
+  `StartCode` in `C19B/OpenSub.lean`). `x26` stays at the level-one base 2048.
+* Each further level reads the row just written: `addi x10,x12,-64k`.
+* The value side (`C20B/Sub.lean`) tracks every scratch row written so far as a list of
+  `(address, first heap index, count)` facts below the write pointer (`Built`). A level
+  writes only at or above the pointer, so earlier rows survive (`HeapRow.away`). The start
+  takes a slice of the level-one row (`HeapRow.sub`, `local_address`), and each level halves the
+  index until it reaches the sibling `((LENGTH+i)/2^h) ^ 1` (`C20B/SubPath.lean`).
+
+Heights 2..5 drop from 397 to 350 cycles per record (−47) and from 30 to 26 calls. The block is
+3080..3267, the retained path 3268..3479 and the loop tail 3480..3483.

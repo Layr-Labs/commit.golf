@@ -67,8 +67,9 @@ theorem inverse_args {s : MachineState} {d : TD} {i : Index} (sel : Selected s d
     oracleInput t = some (.inr (.inr (raw (sparse d) i))) := by
   let t := seq (unmask s) inverseArgs
   have src : t.getReg .x10 = bv (8589934592 + replyAt i) := by
-    change s.getReg .x26 + s.getReg .x1 * bv 200 = _
-    rw [sel.side, sel.pair, bv, BitVec.ofNat_mul_ofNat, BitVec.ofNat_add_ofNat]
+    change s.getReg .x26 + ((0#64 - s.getReg .x1) &&& signExtend12 200) = _
+    have lt : i.val % 2 < 2 := Nat.mod_lt _ (by decide)
+    rw [C19B.Op.pick200 sel.side lt, sel.pair, BitVec.ofNat_add_ofNat]
     unfold replyAt
     rw [Nat.mul_comm _ 200, Nat.add_assoc]
   have lim : i.val < 16777216 := i.isLt
