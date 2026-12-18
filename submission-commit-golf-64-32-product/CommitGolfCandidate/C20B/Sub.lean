@@ -1,5 +1,6 @@
 import CommitGolfCandidate.C20B.Low
 import CommitGolfCandidate.C20B.FieldCutAB
+import CommitGolfCandidate.C20B.FieldCutX
 import CommitGolfCandidate.C19B.OpenChain
 
 namespace C20B
@@ -345,5 +346,47 @@ theorem sub_pair (o : Oracle) (td : TD) (i : Index) {p w k1 k2 c1 c2 y1 y2 : Nat
     fun q hq => (keep2 q hq).trans rfl
   refine ⟨pz,bv'.move (st2.trans sz) memz,
     ⟨sv'.rest.trans (st2.trans sz).rest,fun q lo hi => (memz q hi).trans (memv q hi)⟩,wz⟩
+
+/-- Two finished siblings written by the `x26`-addressed paired writers. -/
+theorem sub_pairX (o : Oracle) (td : TD) (i : Index) {p w c1 c2 y1 y2 : Nat}
+    {hA hB : Nat} {l : List (Nat × Nat × Nat)}
+    (code1 : covers p (fieldAX c1 48) = true) (code2 : covers (p+17) (fieldBX c2 48) = true)
+    (bd : p+34 ≤ 4919) (e1 : 2048+c1 = y1) (e2 : 2048+c2 = y2)
+    (hc1 : c1+24 < 2048) (hc2 : c2+24 < 2048) (ca1 : c1%8=0) (ca2 : c2%8=0)
+    (loA : 2 ≤ hA) (hiA : hA ≤ 5) (loB : 2 ≤ hB) (hiB : hB ≤ 5)
+    (m1 : (y1,((LENGTH+i.val)/2^hA) ^^^ 1,1) ∈ l)
+    (m2 : (y2,((LENGTH+i.val)/2^hB) ^^^ 1,1) ∈ l) :
+    Stage o td (Built td o i w l) (Built td o i w l) p (p+34)
+      [sibling td o i hA, sibling td o i hB] := by
+  intro s b fs pc pre stored stream room
+  have w1 : levelWidth hA = 192+48 := by
+    simp [levelWidth,hiA,show ¬ hA ≤ 1 by omega]
+  have w2 : levelWidth hB = 192+48 := by
+    simp [levelWidth,hiB,show ¬ hB ≤ 1 by omega]
+  have top1 := local_top o td i loA hiA
+  have top2 := local_top o td i loB hiB
+  simp only [sibling,w1,w2,ite_eq_right (by omega : hA ≠ 0),
+    ite_eq_right (by omega : hB ≠ 0)] at room ⊢
+  rw [show ∀ (x y : Nat × Digest), fs ++ [x,y] = (fs ++ [x]) ++ [y] from fun _ _ => by simp] at room ⊢
+  obtain ⟨r1,a1,b1⟩ := pre.rows _ m1
+  dsimp only at r1 a1 b1
+  have read1 : readBuffer s y1 32 = nodes (sparse td) o.compression (((LENGTH+i.val)/2^hA) ^^^ 1) := by
+    have := r1 0 (by norm_num)
+    simpa using this
+  refine (emitAX o pc code1 (by omega) (by decide) (by decide) pre.ready.bytes stream room.left
+    pre.ready.base e1 hc1 ca1 a1 (by unfold proofBase;have := pre.lim;omega) read1 top1).bind ?_
+  rintro v ⟨pv,sv,wv,keep1⟩
+  have bv' : Built td o i w l v := pre.move sv keep1
+  obtain ⟨r2,a2,b2⟩ := bv'.rows _ m2
+  dsimp only at r2 a2 b2
+  have read2 : readBuffer v y2 32 = nodes (sparse td) o.compression (((LENGTH+i.val)/2^hB) ^^^ 1) := by
+    have := r2 0 (by norm_num)
+    simpa using this
+  apply (emitBX o pv code2 (by omega) (by decide) (by decide) bv'.ready.bytes wv room
+    bv'.ready.base e2 hc2 ca2 a2 (by unfold proofBase;have := pre.lim;omega) read2 top2).imp
+  rintro z ⟨pz,sz,wz,keep2⟩
+  rw [show p+17+17 = p+34 by omega] at pz
+  refine ⟨pz,bv'.move sz keep2,
+    ⟨sv.rest.trans sz.rest,fun q lo hi => (keep2 q hi).trans (keep1 q hi)⟩,wz⟩
 
 end C20B

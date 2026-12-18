@@ -80,7 +80,7 @@ theorem setup_first {s : MachineState} {a b u : Nat} (pc : At 4433 s)
       show s.getReg .x0 = 0#64 from rfl]
     decide
 
-theorem first_block : covers 2980 (rowsU 416 0 31) = true := by decide +kernel
+theorem first_block : covers 2984 (rowsU 416 0 31) = true := by decide +kernel
 
 /-- The height-one sibling locator stays in `x27`: every sibling subtree start below
 height six is derived from it. -/
@@ -108,26 +108,26 @@ theorem scratchK {s : MachineState} {p x a b u : Nat} (pc : At p s)
   change s.getReg .x26 + (z <<< (5 : Nat)) = _
   rw [base,shift5,val];exact BitVec.ofNat_add_ofNat _ _
 
-theorem first_level : Piece WithIndex (ReadyK 3072) 4433 3088 32 0 345 32 := by
+theorem first_level : Piece WithIndex (ReadyK 3072) 4433 3092 32 0 345 32 := by
   intro s a b u pc g cur hu aw _
   rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu]
-  have loc : covers 3075 (locH 4 992) = true := by decide +kernel
-  have words : covers 3079 nodeWords = true := by decide +kernel
-  have h : Seg s 345 (0+(0+(32+(0+0)))) (fun v => At 3088 v ∧ ReadyK 3072 v ∧ Rest s v ∧
+  have loc : covers 3079 (locH 4 992) = true := by decide +kernel
+  have words : covers 3083 nodeWords = true := by decide +kernel
+  have h : Seg s 345 (0+(0+(32+(0+0)))) (fun v => At 3092 v ∧ ReadyK 3072 v ∧ Rest s v ∧
       Cursor (a+32) b u v) := by
     refine (setup_first pc g cur).bind (a := 1+(319+13)) (b := 0+(32+(0+0))) ?_
     rintro v ⟨pv,rv,gv,cv,x,row,al,sz⟩
-    refine (jumpR (q := 2980) (off := 2091292) pv rfl rfl).bind (a := 319+13) (b := 32+(0+0)) ?_
+    refine (jumpR (q := 2984) (off := 2091308) pv rfl rfl).bind (a := 319+13) (b := 32+(0+0)) ?_
     rintro v1 ⟨p1,j1⟩
     have built := rebuildU (by decide) (by decide) (by decide) 31 first_block p1 (j1.cursor cv)
       (row.move j1) al (by decide) (by omega) (by decide)
     refine built.bind (a := 13) (b := 0+0) ?_
     rintro t ⟨pt0,st0,dst0,ct,-,-⟩
-    have pt : At 3075 t := pt0
+    have pt : At 3079 t := pt0
     have st : Save v t := j1.stable.save.trans st0
     have dst : t.getReg .x12 = bv (2048+32*(31+1)) := dst0
     have gt := gv.saved st dst
-    refine (scratchK (p := 3075) pt loc gt.base ct).bind (a := 9) (b := 0) ?_
+    refine (scratchK (p := 3079) pt loc gt.base ct).bind (a := 9) (b := 0) ?_
     rintro z ⟨pz,sz,cz,c,hc,key⟩
     have cl : c ^^^ 1 < 32 := Nat.xor_lt_two_pow (n := 5) hc (by decide)
     apply (nodeWords_run pz words cz key (by omega) (by omega) aw.front).imp

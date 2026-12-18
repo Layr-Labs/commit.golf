@@ -263,63 +263,61 @@ private theorem n32 : signExtend12 (BitVec.ofNat 12 4064) = BitVec.ofNat 64 (2^6
 private theorem n832 : signExtend12 (BitVec.ofNat 12 3264) = BitVec.ofNat 64 (2^64-832) := by decide
 private theorem n736 : signExtend12 (BitVec.ofNat 12 3360) = BitVec.ofNat 64 (2^64-736) := by decide
 
-theorem s2a : Piece (ReadyK 3072) (SrcK 3072) 3088 3090 0 0 2 0 :=
-  chainP (p := 3088) chain2 rfl rfl (by decide +kernel) (by decide) (by decide)
-theorem s2b : Piece (SrcK 3072) (ReadyK 3104) 3090 3093 0 0 10 1 :=
-  levelPK (p := 3090) (n := 0) (w := 3072) (by decide +kernel) (by decide) (by decide)
-theorem sub2 : Piece (ReadyK 3072) (ReadyK 3104) 3088 3093 0 0 12 1 :=
+theorem s2a : Piece (ReadyK 3072) (SrcK 3072) 3092 3094 0 0 2 0 :=
+  chainP (p := 3092) chain2 rfl rfl (by decide +kernel) (by decide) (by decide)
+theorem s2b : Piece (SrcK 3072) (ReadyK 3104) 3094 3097 0 0 10 1 :=
+  levelPK (p := 3094) (n := 0) (w := 3072) (by decide +kernel) (by decide) (by decide)
+theorem sub2 : Piece (ReadyK 3072) (ReadyK 3104) 3092 3097 0 0 12 1 :=
   s2a.join s2b (by decide)
-theorem s3a : Piece (ReadyK 3104) (SrcK 3104) 3093 3095 0 0 2 0 :=
-  chainP (p := 3093) chain3 rfl rfl (by decide +kernel) (by decide) (by decide)
-theorem s3b : Piece (SrcK 3104) (ReadyK 3168) 3095 3102 0 0 21 2 :=
-  levelPK (p := 3095) (n := 1) (w := 3104) (by decide +kernel) (by decide) (by decide)
-theorem s3c : Piece (ReadyK 3168) (SrcK 3168) 3102 3103 0 0 1 0 :=
-  contPK (p := 3102) (w := 3168) (k := 64) (by decide +kernel) n64 (by decide) (by decide) (by decide) (by decide)
-theorem s3d : Piece (SrcK 3168) (ReadyK 3200) 3103 3106 0 0 10 1 :=
-  levelPK (p := 3103) (n := 0) (w := 3168) (by decide +kernel) (by decide) (by decide)
-theorem sub3 : Piece (ReadyK 3104) (ReadyK 3200) 3093 3106 0 0 34 3 :=
+theorem s3a : Piece (ReadyK 3104) (SrcK 3104) 3097 3099 0 0 2 0 :=
+  chainP (p := 3097) chain3 rfl rfl (by decide +kernel) (by decide) (by decide)
+theorem s3b : Piece (SrcK 3104) (ReadyK 3168) 3099 3106 0 0 21 2 :=
+  levelPK (p := 3099) (n := 1) (w := 3104) (by decide +kernel) (by decide) (by decide)
+theorem s3c : Piece (ReadyK 3168) (SrcK 3168) 3106 3107 0 0 1 0 :=
+  contPK (p := 3106) (w := 3168) (k := 64) (by decide +kernel) n64 (by decide) (by decide) (by decide) (by decide)
+theorem s3d : Piece (SrcK 3168) (ReadyK 3200) 3107 3110 0 0 10 1 :=
+  levelPK (p := 3107) (n := 0) (w := 3168) (by decide +kernel) (by decide) (by decide)
+theorem sub3 : Piece (ReadyK 3104) (ReadyK 3200) 3097 3110 0 0 34 3 :=
   s3a.join (s3b.join (s3c.join s3d (by decide)) (by decide)) (by decide)
-theorem s4a : Piece (ReadyK 3200) (SrcK 3200) 3106 3108 0 0 2 0 :=
-  chainP (p := 3106) chain4 rfl rfl (by decide +kernel) (by decide) (by decide)
-theorem s4b : Piece (SrcK 3200) (ReadyK 3328) 3108 3123 0 0 43 4 :=
-  levelPK (p := 3108) (n := 3) (w := 3200) (by decide +kernel) (by decide) (by decide)
-theorem s4c : Piece (ReadyK 3328) (SrcK 3328) 3123 3124 0 0 1 0 :=
-  contPK (p := 3123) (w := 3328) (k := 128) (by decide +kernel) n128 (by decide) (by decide) (by decide) (by decide)
-theorem s4d : Piece (SrcK 3328) (ReadyK 3392) 3124 3131 0 0 21 2 :=
-  levelPK (p := 3124) (n := 1) (w := 3328) (by decide +kernel) (by decide) (by decide)
-theorem s4e : Piece (ReadyK 3392) (SrcK 3392) 3131 3132 0 0 1 0 :=
-  contPK (p := 3131) (w := 3392) (k := 64) (by decide +kernel) n64 (by decide) (by decide) (by decide) (by decide)
-theorem s4f : Piece (SrcK 3392) (ReadyK 3424) 3132 3135 0 0 10 1 :=
-  levelPK (p := 3132) (n := 0) (w := 3392) (by decide +kernel) (by decide) (by decide)
-theorem sub4 : Piece (ReadyK 3200) (ReadyK 3424) 3106 3135 0 0 78 7 :=
+theorem s4a : Piece (ReadyK 3200) (SrcK 3200) 3110 3112 0 0 2 0 :=
+  chainP (p := 3110) chain4 rfl rfl (by decide +kernel) (by decide) (by decide)
+theorem s4b : Piece (SrcK 3200) (ReadyK 3328) 3112 3127 0 0 43 4 :=
+  levelPK (p := 3112) (n := 3) (w := 3200) (by decide +kernel) (by decide) (by decide)
+theorem s4c : Piece (ReadyK 3328) (SrcK 3328) 3127 3128 0 0 1 0 :=
+  contPK (p := 3127) (w := 3328) (k := 128) (by decide +kernel) n128 (by decide) (by decide) (by decide) (by decide)
+theorem s4d : Piece (SrcK 3328) (ReadyK 3392) 3128 3135 0 0 21 2 :=
+  levelPK (p := 3128) (n := 1) (w := 3328) (by decide +kernel) (by decide) (by decide)
+theorem s4e : Piece (ReadyK 3392) (SrcK 3392) 3135 3136 0 0 1 0 :=
+  contPK (p := 3135) (w := 3392) (k := 64) (by decide +kernel) n64 (by decide) (by decide) (by decide) (by decide)
+theorem s4f : Piece (SrcK 3392) (ReadyK 3424) 3136 3139 0 0 10 1 :=
+  levelPK (p := 3136) (n := 0) (w := 3392) (by decide +kernel) (by decide) (by decide)
+theorem sub4 : Piece (ReadyK 3200) (ReadyK 3424) 3110 3139 0 0 78 7 :=
   s4a.join (s4b.join (s4c.join (s4d.join (s4e.join s4f (by decide)) (by decide)) (by decide)) (by decide)) (by decide)
-theorem s5a : Piece (ReadyK 3424) (SrcK 3424) 3135 3137 0 0 2 0 :=
-  chainP (p := 3135) chain5 rfl rfl (by decide +kernel) (by decide) (by decide)
-theorem s5b : Piece (SrcK 3424) (ReadyK 3680) 3137 3168 0 0 87 8 :=
-  levelPK (p := 3137) (n := 7) (w := 3424) (by decide +kernel) (by decide) (by decide)
-theorem s5c : Piece (ReadyK 3680) (SrcK 3680) 3168 3169 0 0 1 0 :=
-  contPK (p := 3168) (w := 3680) (k := 256) (by decide +kernel) n256 (by decide) (by decide) (by decide) (by decide)
-theorem s5d : Piece (SrcK 3680) (ReadyK 3808) 3169 3184 0 0 43 4 :=
-  levelPK (p := 3169) (n := 3) (w := 3680) (by decide +kernel) (by decide) (by decide)
-theorem s5e : Piece (ReadyK 3808) (SrcK 3808) 3184 3185 0 0 1 0 :=
-  contPK (p := 3184) (w := 3808) (k := 128) (by decide +kernel) n128 (by decide) (by decide) (by decide) (by decide)
-theorem s5f : Piece (SrcK 3808) (ReadyK 3872) 3185 3192 0 0 21 2 :=
-  levelPK (p := 3185) (n := 1) (w := 3808) (by decide +kernel) (by decide) (by decide)
-theorem s5g : Piece (ReadyK 3872) (SrcK 3872) 3192 3193 0 0 1 0 :=
-  contPK (p := 3192) (w := 3872) (k := 64) (by decide +kernel) n64 (by decide) (by decide) (by decide) (by decide)
-theorem s5h : Piece (SrcK 3872) (ReadyK 3904) 3193 3196 0 0 10 1 :=
-  levelPK (p := 3193) (n := 0) (w := 3872) (by decide +kernel) (by decide) (by decide)
-theorem sub5 : Piece (ReadyK 3424) (ReadyK 3904) 3135 3196 0 0 166 15 :=
+theorem s5a : Piece (ReadyK 3424) (SrcK 3424) 3139 3141 0 0 2 0 :=
+  chainP (p := 3139) chain5 rfl rfl (by decide +kernel) (by decide) (by decide)
+theorem s5b : Piece (SrcK 3424) (ReadyK 3680) 3141 3172 0 0 87 8 :=
+  levelPK (p := 3141) (n := 7) (w := 3424) (by decide +kernel) (by decide) (by decide)
+theorem s5c : Piece (ReadyK 3680) (SrcK 3680) 3172 3173 0 0 1 0 :=
+  contPK (p := 3172) (w := 3680) (k := 256) (by decide +kernel) n256 (by decide) (by decide) (by decide) (by decide)
+theorem s5d : Piece (SrcK 3680) (ReadyK 3808) 3173 3188 0 0 43 4 :=
+  levelPK (p := 3173) (n := 3) (w := 3680) (by decide +kernel) (by decide) (by decide)
+theorem s5e : Piece (ReadyK 3808) (SrcK 3808) 3188 3189 0 0 1 0 :=
+  contPK (p := 3188) (w := 3808) (k := 128) (by decide +kernel) n128 (by decide) (by decide) (by decide) (by decide)
+theorem s5f : Piece (SrcK 3808) (ReadyK 3872) 3189 3196 0 0 21 2 :=
+  levelPK (p := 3189) (n := 1) (w := 3808) (by decide +kernel) (by decide) (by decide)
+theorem s5g : Piece (ReadyK 3872) (SrcK 3872) 3196 3197 0 0 1 0 :=
+  contPK (p := 3196) (w := 3872) (k := 64) (by decide +kernel) n64 (by decide) (by decide) (by decide) (by decide)
+theorem s5h : Piece (SrcK 3872) (ReadyK 3904) 3197 3200 0 0 10 1 :=
+  levelPK (p := 3197) (n := 0) (w := 3872) (by decide +kernel) (by decide) (by decide)
+theorem sub5 : Piece (ReadyK 3424) (ReadyK 3904) 3139 3200 0 0 166 15 :=
   s5a.join (s5b.join (s5c.join (s5d.join (s5e.join (s5f.join (s5g.join s5h (by decide)) (by decide)) (by decide)) (by decide)) (by decide)) (by decide)) (by decide)
-theorem pair23 : Piece (Ready 2048 3904) (Ready 2048 3904) 3196 3232 48 (48+48) 26 0 :=
-  subPairP (p := 3196) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by decide) n832 n736 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-theorem pair45 : Piece (Ready 2048 3904) (Ready 2048 3904) 3232 3268 48 (48+48) 26 0 :=
-  subPairP (p := 3232) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by decide) n512 n32 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+theorem pair23 : Piece (Ready 2048 3904) (Ready 2048 3904) 3200 3234 48 (48+48) 24 0 :=
+  subPairPX (p := 3200) (c1 := 1024) (c2 := 1120) (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
+theorem pair45 : Piece (Ready 2048 3904) (Ready 2048 3904) 3234 3268 48 (48+48) 24 0 :=
+  subPairPX (p := 3234) (c1 := 1344) (c2 := 1824) (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
 end sub
 
-theorem path : Piece (ReadyK 3072) TallK 3088 3480 336 610 504 26 :=
+theorem path : Piece (ReadyK 3072) TallK 3092 3480 336 610 500 26 :=
   sub2.join (sub3.join (sub4.join (sub5.join (Piece.pre (pair23.join (pair45.join
     (Piece.join (@start_pathK 2048 3904) path_tailN (by decide)) (by decide)) (by decide))
     (fun _ h => h.1)) (by decide)) (by decide)) (by decide)) (by decide)

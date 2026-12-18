@@ -1,5 +1,6 @@
 import CommitGolfCandidate.C19B.OpenSub
 import CommitGolfCandidate.C19B.OpenFirst
+import CommitGolfCandidate.C19B.OpenFieldX
 
 namespace C19B.Op
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp
@@ -113,5 +114,31 @@ theorem contPK {p w k c : Nat} (cov : covers p (contJ c) = true)
     rw [g.dst,hc,show w = (w-k)+k by omega,back_off _ _ (by omega),Nat.add_sub_cancel]
   exact ⟨pt,⟨⟨g.saved st.save (st.x12.trans g.dst),w-k,v,by omega,by omega⟩,c',hc',key⟩,st.rest,
     cur.fast,cur.slow,cur.used⟩
+
+/-- Two finished siblings at fixed offsets from the level-one base, written by the
+`x26`-addressed paired writers (no pointer setters). -/
+theorem subPairPX {p w c1 c2 : Nat}
+    (code1 : covers p (fieldAX c1 48) = true) (code2 : covers (p+17) (fieldBX c2 48) = true)
+    (bd : p+34 ≤ 4919) (hc1 : c1+24 < 2048) (hc2 : c2+24 < 2048) (a1 : c1%8=0) (a2 : c2%8=0) :
+    Piece (Ready 2048 w) (Ready 2048 w) p (p+34) 48 (48+48) 24 0 := by
+  intro s a b u pc g cur hu aw bw
+  have sum : (u+48)/64 + ((u+48)%64+48)/64 = (u+(48+48))/64 := by omega
+  have rem : ((u+48)%64+48)%64 = (u+(48+48))%64 := by omega
+  rw [show 24+5*((u+(48+48))/64) = (12+5*((u+48)/64))+(12+5*(((u+48)%64+48)/64)) by omega]
+  have bw1 : Window (b+8*((u+48)/64)) :=
+    (bw.next (8*((u+48)/64)) (8*(((u+48)%64+48)/64)) (by omega) (by omega)).front
+  refine (field_stepAX pc code1 (by omega) hu (by decide) g.bytes cur g.base hc1 a1 aw.front bw.front
+    ⟨by omega,by omega⟩).bind (a := 12+5*(((u+48)%64+48)/64)) (b := 0) ?_
+  rintro v ⟨pv,sv,cv⟩
+  have gv : Ready 2048 w v := g.saved sv.save (sv.x12.trans g.dst)
+  apply (field_stepBX pv code2 (by omega) (by omega) (by decide) gv.bytes cv gv.base hc2 a2
+    (aw.next 24 24 (by omega) (by decide)).front bw1 ⟨by omega,by omega⟩).imp
+  rintro r ⟨pr,sr,cr⟩
+  rw [show p+17+17 = p+34 by omega] at pr
+  have str := sv.trans sr
+  refine ⟨pr,g.saved str.save (str.x12.trans g.dst),str.rest,?_⟩
+  rw [show a+48 = a+24+24 by omega, ← rem,
+    show b+8*((u+(48+48))/64) = b+8*((u+48)/64)+8*(((u+48)%64+48)/64) by omega]
+  exact cr
 
 end C19B.Op

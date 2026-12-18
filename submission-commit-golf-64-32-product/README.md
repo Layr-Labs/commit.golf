@@ -1,8 +1,8 @@
 # Split-stream opening with a graded commitment tree
 
 The certificate in Solution.lean binds the deployed images to 66,760 proof bytes,
-1,230,399,840 commitment cycles and 132,695 opening cycles for the 64–32 tracks.
-The product is 82,150,352,036,600. The commitment program (16× straight-line tile groups
+1,230,399,840 commitment cycles and 132,183 opening cycles for the 64–32 tracks.
+The product is 82,150,317,855,480. The commitment program (16× straight-line tile groups
 and widened upper heap loops) is TheBarLab's 4f3d2931; the opening rebuilds only the
 sibling subtrees below height six, started from the height-one locator.
 
