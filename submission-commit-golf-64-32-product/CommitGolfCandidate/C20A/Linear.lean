@@ -29,7 +29,7 @@ def cert (x y p k : Nat) (a b : Env) (c : Nat) (ops : List Act) : Bool :=
 
 theorem planRun {x y t i : Nat} (ht : t ≤ x) (hi : i ≤ y)
     {k p e c q : Nat} {s : MachineState} {a : Env} {z : Plan} {b : Ctx}
-    (hp : At p s) (inside : p+k ≤ 77295)
+    (hp : At p s) (inside : p+k ≤ 78016)
     (same : ∀ j, j < k → read (p+j) = read (e+j)) (fit : Fit a t i s)
     (h : plan x y e k a = some z)
     (tail : ∀ n r, At (p+k) n → Fit z.env t i n →
@@ -77,7 +77,7 @@ theorem skip (b : Ctx) (t i : Nat) (P : Inv) : Maps b t i [] P P := fun _ h => h
 
 theorem line {x y t i : Nat} (ht : t ≤ x) (hi : i ≤ y)
     {k p e c q c' : Nat} {s : MachineState} {a z : Env} {b : Ctx} {ops : List Act} {P Q : Inv}
-    (hp : At p s) (inside : p+k ≤ 77295)
+    (hp : At p s) (inside : p+k ≤ 78016)
     (same : ∀ j, j < k → read (p+j) = read (e+j)) (fit : Fit a t i s)
     (h : cert x y e k a z c ops = true) (tr : Maps b t i ops P Q) (pre : P (view s) q)
     (tail : ∀ n r, At (p+k) n → Fit z t i n → Q (view n) r → Runs b n c' r) :
@@ -106,7 +106,7 @@ theorem Way.join {b : Ctx} {t : Nat} {a z d : Site} {c u : Nat} {P Q R : Inv}
   exact h s hs q pre _ (fun n r hn p => k n hn r p _ tail)
 
 theorem straight {x t : Nat} {a z : Site} {c : Nat} {b : Ctx} {ops : List Act} {P Q : Inv}
-    (ht : t ≤ x) (k : Nat) (len : z.pc = a.pc+k) (bound : z.pc ≤ 77295)
+    (ht : t ≤ x) (k : Nat) (len : z.pc = a.pc+k) (bound : z.pc ≤ 78016)
     (ok : cert x 0 a.pc k a.env z.env c ops = true) (tr : Maps b t 0 ops P Q) :
     Way b t a z c P Q := by
   intro s hs q pre c' tail
@@ -115,7 +115,7 @@ theorem straight {x t : Nat} {a z : Site} {c : Nat} {b : Ctx} {ops : List Act} {
     (fun n r hn f => tail n r ⟨by rw [len];exact hn,f⟩)
 
 theorem enterWay {x t : Nat} {a z : Site} {c : Nat} {b : Ctx} {ops : List Act} {P Q : Inv}
-    (ht : t ≤ x) (k : Nat) (out : Env) (len : z.pc = a.pc+k) (bound : z.pc ≤ 77295)
+    (ht : t ≤ x) (k : Nat) (out : Env) (len : z.pc = a.pc+k) (bound : z.pc ≤ 78016)
     (ok : cert x 0 a.pc k a.env out c ops = true) (init : link out z.env id (fixI 0) = true)
     (tr : Maps b t 0 ops P Q) : Way b t a z c P Q := by
   intro s hs q pre c' tail
