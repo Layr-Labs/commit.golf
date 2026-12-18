@@ -12,29 +12,29 @@ set_option maxHeartbeats 4000000
 set_option maxRecDepth 32768
 
 /-- `reject` halts with failure. -/
-theorem reject_wp (o : Oracle) {s : MachineState} (pc : At 5309 s) :
+theorem reject_wp (o : Oracle) {s : MachineState} (pc : At 5313 s) :
     WP o s (fun e _ => e ≠ .success) := by
   let l := [Instr.ADDI .x5 .x0 1, .ADDI .x10 .x0 1]
-  obtain ⟨r, a⟩ := straight (o := o) pc (show covers 5309 l = true by decide +kernel) (by sym [l])
-  have h := halt_step (o := o) (show At 5311 (seq s l) from a) (by decide +kernel) rfl
+  obtain ⟨r, a⟩ := straight (o := o) pc (show covers 5313 l = true by decide +kernel) (by sym [l])
+  have h := halt_step (o := o) (show At 5315 (seq s l) from a) (by decide +kernel) rfl
   have z : ¬ (seq s l).getReg .x10 = 0 := by
     rw [show (seq s l).getReg .x10 = 1#64 from rfl]; decide
   rw [if_neg z] at h
   exact wp_reach r (wp_stop h (fun e => by cases e))
 
-/-- The padding guard at 5270 and the cap set-up at 5274. -/
-theorem pad_run (o : Oracle) {s : MachineState} {Q : Nat} (pc : At 5270 s)
+/-- The padding guard at 5274 and the cap set-up at 5278. -/
+theorem pad_run (o : Oracle) {s : MachineState} {Q : Nat} (pc : At 5274 s)
     (r22 : s.getReg .x22 = bv (8 * (Q / 64))) (r23 : s.getReg .x23 = bv (Q % 64))
     (hQ : 8 * (Q / 64) + 8 ≤ 68719476736) :
-    (∃ t, Reach o s t [] ∧ At 5309 t) ∨
-    (∃ t, Reach o s t [] ∧ At 5277 t ∧ t.getReg .x26 = bv 255 ∧ t.getReg .x11 = 64 ∧
+    (∃ t, Reach o s t [] ∧ At 5313 t) ∨
+    (∃ t, Reach o s t [] ∧ At 5281 t ∧ t.getReg .x26 = bv 255 ∧ t.getReg .x11 = 64 ∧
       t.getReg .x13 = 0 ∧
       (∀ q, q ≠ .x1 → q ≠ .x26 → q ≠ .x11 → q ≠ .x13 → t.getReg q = s.getReg q) ∧
       (∀ c, t.getMem c = s.getMem c)) := by
   let l := [Instr.LD .x1 .x22 0, .SRL .x1 .x1 .x23]
   have eu : (bv (Q % 64)).toNat % 64 = Q % 64 := by rw [bv_toNat (by omega)]; omega
   have ok : linearOK s l := by sym [l, r22, r23, eu]
-  obtain ⟨r, a⟩ := straight (o := o) pc (show covers 5270 l = true by decide +kernel) ok
+  obtain ⟨r, a⟩ := straight (o := o) pc (show covers 5274 l = true by decide +kernel) ok
   obtain ⟨u, hu⟩ : ∃ u, u = seq s l := ⟨_, rfl⟩
   rw [← hu] at r a
   have um : ∀ c, u.getMem c = s.getMem c := fun c => by rw [hu]; rfl
@@ -44,14 +44,14 @@ theorem pad_run (o : Oracle) {s : MachineState} {Q : Nat} (pc : At 5270 s)
     rw [getReg_setReg_other _ _ _ _ (Ne.symm h1)]
     simp only [MachineState.getReg_setPC]
     rw [getReg_setReg_other _ _ _ _ (Ne.symm h1)]
-  have op : instr 5272 = some (.BEQ .x1 .x0 (BitVec.ofNat 13 (4 * 2))) := by decide +kernel
-  obtain ⟨v, rv, av, G, M, _⟩ := beq_to (o := o) 2 (show At 5272 u from a) op (by decide) (by decide)
+  have op : instr 5276 = some (.BEQ .x1 .x0 (BitVec.ofNat 13 (4 * 2))) := by decide +kernel
+  obtain ⟨v, rv, av, G, M, _⟩ := beq_to (o := o) 2 (show At 5276 u from a) op (by decide) (by decide)
     (by decide)
   by_cases eq : u.getReg .x1 = u.getReg .x0
   · rw [if_pos eq] at av
     let b := [Instr.ADDI .x26 .x0 255, .ADDI .x11 .x0 64, .ADDI .x13 .x0 0]
-    obtain ⟨rt, at'⟩ := straight (o := o) (show At 5274 v from av)
-      (show covers 5274 b = true by decide +kernel) (by sym [b])
+    obtain ⟨rt, at'⟩ := straight (o := o) (show At 5278 v from av)
+      (show covers 5278 b = true by decide +kernel) (by sym [b])
     right
     refine ⟨_, r.trans (rv.trans rt), at', rfl, rfl, rfl, ?_, fun c => by rw [← um, ← M]; rfl⟩
     intro q h1 h26 h11 h13
@@ -63,8 +63,8 @@ theorem pad_run (o : Oracle) {s : MachineState} {Q : Nat} (pc : At 5270 s)
     simp only [MachineState.getReg_setPC]
     rw [getReg_setReg_other _ _ _ _ (Ne.symm h26)]
   · rw [if_neg eq] at av
-    have op2 : instr 5273 = some (.JAL .x0 (BitVec.ofNat 21 (4 * (5309 - 5273)))) := by decide +kernel
-    obtain ⟨t, rt, at', _⟩ := jal_to (o := o) 5309 (show At 5273 v from av) op2 (by decide) (by decide)
+    have op2 : instr 5277 = some (.JAL .x0 (BitVec.ofNat 21 (4 * (5313 - 5277)))) := by decide +kernel
+    obtain ⟨t, rt, at', _⟩ := jal_to (o := o) 5313 (show At 5277 v from av) op2 (by decide) (by decide)
     exact Or.inl ⟨t, r.trans (rv.trans rt), at'⟩
 
 theorem half_eq {s t : MachineState} {a : Nat} (ha : a < W64)
@@ -87,13 +87,13 @@ variable (o : Oracle) (x : CheckInput) (f : Nat) (t : MachineState)
 /-- The frontier-loop invariant after `p` entries, relative to the record-loop exit `t`. -/
 structure FL (p Q : Nat) (w : MachineState) : Prop where
   reach : Reach o t w []
-  pc : At 5217 w
+  pc : At 5221 w
   x20 : w.getReg .x20 = bv (8192 + 2 * p)
   x15 : w.getReg .x15 = bv (34359738368 + 416 * x.positions.card + 24 * p)
   x22 : w.getReg .x22 = bv (8 * (Q / 64))
   x23 : w.getReg .x23 = bv (Q % 64)
-  qlo : Q0 x f + 610 * x.positions.card ≤ Q
-  qhi : Q ≤ Q0 x f + 610 * x.positions.card + 46 * p
+  qlo : Q0 x f + 609 * x.positions.card ≤ Q
+  qhi : Q ≤ Q0 x f + 609 * x.positions.card + 46 * p
   regs : ∀ q, FKept q → w.getReg q = t.getReg q
   mem : ∀ c, c % 8 = 0 → c + 8 ≤ W64 → (c + 8 ≤ 16384 ∨ 32768 ≤ c) → w.getMem (bv c) = t.getMem (bv c)
   groups : ∀ i ∈ x.positions, nw w (capAddr (nodeAt i.val 16)) 4 = nw t (capAddr (nodeAt i.val 16)) 4
@@ -152,7 +152,7 @@ theorem fl_loop (hf : f ≤ 510) (hk : x.positions.card ≤ 16777216)
     (t9 : t.getReg .x9 = bv 16384) (t21 : t.getReg .x21 = bv (8192 + 2 * f))
     (listed : ∀ p, p < f → (t.getHalfword (bv (8192 + 2 * p))).toNat < 512 ∧
       ∀ i ∈ x.positions, (t.getHalfword (bv (8192 + 2 * p))).toNat ≠ nodeAt i.val 16)
-    (h0 : FL o x f t 0 (Q0 x f + 610 * x.positions.card) t) :
+    (h0 : FL o x f t 0 (Q0 x f + 609 * x.positions.card) t) :
     ∀ p, p ≤ f → ∃ Q w, FL o x f t p Q w := by
   intro p
   induction p with
@@ -174,7 +174,7 @@ theorem goal_reach {o : Oracle} {x : CheckInput} {s t : MachineState} {M rs : Li
   wp_reach R (wp_mono w (fun e ts h ok i => by have := h ok i; rwa [List.append_assoc] at this))
 
 theorem goal_reject {o : Oracle} {x : CheckInput} {s : MachineState} {M : List PublicRow}
-    (pc : At 5309 s) : WP o s (Goal o x M) :=
+    (pc : At 5313 s) : WP o s (Goal o x M) :=
   wp_mono (reject_wp o pc) (fun _ _ ne ok => absurd ok ne)
 
 /-- The full positive branch: from the record-loop entry to the recorded openings. -/
@@ -186,7 +186,7 @@ theorem post_wp (cap : CapSpec) (o : Oracle) (x : CheckInput) {f : Nat} {s : Mac
   · exact goal_reach R (goal_reject A)
   apply goal_reach h.reach
   -- facts about the record-loop exit `t`
-  have tpc : At 5217 t := by have := h.pc; rwa [if_pos rfl] at this
+  have tpc : At 5221 t := by have := h.pc; rwa [if_pos rfl] at this
   have treg : ∀ q, RK q → t.getReg q = s.getReg q := h.regs
   have tb : ∀ y, y < W64 → 328 ≤ y → 768 ≤ y → y < 24576 → t.getByte (bv y) = s.getByte (bv y) :=
     fun y a b c d => h.bytes y a b (Or.inr c) (Or.inl d) (Or.inl (by unfold valAddr; omega))
@@ -199,7 +199,7 @@ theorem post_wp (cap : CapSpec) (o : Oracle) (x : CheckInput) {f : Nat} {s : Mac
     exact P.listed p hp
   have t9 : t.getReg .x9 = bv 16384 := by rw [treg _ (by unfold RK rkList; decide)]; exact P.x9
   have t21 : t.getReg .x21 = bv (8192 + 2 * f) := by rw [treg _ (by unfold RK rkList; decide)]; exact P.x21
-  have h0 : FL o x f t 0 (Q0 x f + 610 * x.positions.card) t :=
+  have h0 : FL o x f t 0 (Q0 x f + 609 * x.positions.card) t :=
     ⟨.refl _, tpc, by rw [treg _ (by unfold RK rkList; decide)]; exact P.x20, by rw [h.x15]; congr 1,
       h.x22, h.x23, le_rfl, by omega, fun _ _ => rfl, fun _ _ _ _ => rfl, fun _ _ => rfl,
       fun n hn => by unfold capAddr; exact h.slots n hn⟩
@@ -207,7 +207,7 @@ theorem post_wp (cap : CapSpec) (o : Oracle) (x : CheckInput) {f : Nat} {s : Mac
   have hQ0 : Q0 x f = 8 * (34359738368 + 416 * x.positions.card + 24 * f) := rfl
   apply goal_reach F.reach
   -- leave the frontier loop
-  have op : instr 5217 = some (.BEQ .x20 .x21 (BitVec.ofNat 13 (4 * 53))) := by decide +kernel
+  have op : instr 5221 = some (.BEQ .x20 .x21 (BitVec.ofNat 13 (4 * 53))) := by decide +kernel
   obtain ⟨v, rv, av, G, MV, _⟩ := beq_to (o := o) 53 F.pc op (by decide) (by decide) (by decide)
   have eq : w.getReg .x20 = w.getReg .x21 := by
     rw [F.x20, F.regs _ (by unfold FKept FPKept; decide), t21]

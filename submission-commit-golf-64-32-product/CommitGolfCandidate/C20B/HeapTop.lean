@@ -70,12 +70,12 @@ theorem upper_top {o : Oracle} {m : Message} {salts : CompleteSaltTape} {r : Pub
       have : 2^(25-h) ≤ 2^16 := Nat.pow_le_pow_right (by norm_num) (by omega)
       omega
     have bh : GradedParent.C2.T.b (hardIndex j) =
-        if j < 8192 then 231 else if j < 16384 then 232 else if j < 32768 then 233 else 235 := by
+        if j < 16384 then 231 else if j < 32768 then 233 else 235 := by
       unfold hardIndex
       split_ifs <;> first | rfl | omega
     refine lt_of_lt_of_le (heap_hard _ _ lj hj) (Nat.pow_le_pow_right (by norm_num) ?_)
     rw [bh]
-    have lw : levelWidth h = if h = 9 then 235 else if h = 10 then 233 else if h = 11 then 232 else 231 := by
+    have lw : levelWidth h = if h = 9 then 235 else if h = 10 then 233 else 231 := by
       unfold levelWidth; split_ifs <;> first | rfl | omega
     rw [lw]
     interval_cases h <;> norm_num at lo hi <;> split_ifs <;> omega

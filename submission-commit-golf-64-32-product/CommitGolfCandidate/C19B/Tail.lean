@@ -10,19 +10,19 @@ set_option maxRecDepth 8192
 set_option maxHeartbeats 1200000
 
 
-theorem cap_loop (k : Nat) (s : MachineState) (hp : At 5277 s)
+theorem cap_loop (k : Nat) (s : MachineState) (hp : At 5281 s)
     (hx : regs s .x26 = k+1) (hm : k+1 ≤ 255) (hb : regs s .x9 = 16384) :
     Safe s (32 + 12*(k+1)) (cnt s (k+1)) := by
   induction k using Nat.strong_induction_on generalizing s with
   | h k ih =>
-    have latch : ∀ z, At 5287 z → regs z .x26 = k+1 → regs z .x9 = 16384 →
+    have latch : ∀ z, At 5291 z → regs z .x26 = k+1 → regs z .x9 = 16384 →
         Safe z (32+12*k+2) (cnt z k) := by
       intro z h zc zb
       apply dec (a := .x26) h (by decide) rfl (by decide) (by omega)
       intro n hn x keep fc
       have nc : regs n .x26 = k := by omega
       have nb := (keep .x9 (by decide)).trans zb
-      apply branch (a := .x26) (b := .x0) (off := 8148) (q := 5277) true
+      apply branch (a := .x26) (b := .x0) (off := 8148) (q := 5281) true
         hn (by decide) rfl rfl
       · intro nz m pm rm cm
         change regs n .x26 ≠ regs n .x0 at nz
@@ -39,7 +39,7 @@ theorem cap_loop (k : Nat) (s : MachineState) (hp : At 5277 s)
     intro n hn load x b c
     rw [hx] at load
     have f := cnt_split s k
-    apply branch (a := .x1) (b := .x0) (off := 36) (q := 5287) false
+    apply branch (a := .x1) (b := .x0) (off := 36) (q := 5291) false
       hn (by decide) rfl rfl
     · intro _ m pm rm cm
       have l := latch m pm ((rm _).trans (x.trans hx)) ((rm _).trans (b.trans hb))
@@ -60,20 +60,20 @@ theorem cap_loop (k : Nat) (s : MachineState) (hp : At 5277 s)
       rw [cm,c] at run
       exact run.mono (by omega) (by omega)
 
-theorem pad {s : MachineState} (hp : At 5270 s) (hb : regs s .x9 = 16384) :
+theorem pad {s : MachineState} (hp : At 5274 s) (hb : regs s .x9 = 16384) :
     Safe s 3100 (cnt s 255) := by
   have r := run_padB hp (t := 255) le_rfl (T := 3092) (C := 0) (by decide) (by
     intro z hz x b
     simpa only [Nat.zero_add] using cap_loop 254 z hz x (by decide) (b.trans hb))
   exact r.mono (by decide) (by omega)
 
-theorem frontier (k : Nat) (s : MachineState) (hp : At 5217 s)
+theorem frontier (k : Nat) (s : MachineState) (hp : At 5221 s)
     (bound : 68719476736 < regs s .x20 + 2*(k+1)) (hb : regs s .x9 = 16384) :
     Safe s (3102+31*k) (cnt s 255) := by
   induction k using Nat.strong_induction_on generalizing s with
   | h k ih =>
     rw [show 3102+31*k = 3101+31*k+1 by omega]
-    apply branch (a := .x20) (b := .x21) (off := 212) (q := 5270) false hp (by decide) rfl rfl
+    apply branch (a := .x20) (b := .x21) (off := 212) (q := 5274) false hp (by decide) rfl rfl
     · intro _ n hn r c
       have a := pad hn ((r _).trans hb)
       rw [c] at a
@@ -92,7 +92,7 @@ theorem frontier (k : Nat) (s : MachineState) (hp : At 5217 s)
           intro l pl xl k' c'
           rw [show (signExtend12 2).toNat = 2 by decide,x,addr,r] at xl
           have bl := (k' .x9 (by decide)).trans (y.trans base)
-          apply jump (q := 5217) (off := 2096944) pl rfl rfl
+          apply jump (q := 5221) (off := 2096944) pl rfl rfl
           intro v pv rv cv
           have lower : 68719476736 < regs v .x20 + 2*(j+1) := by rw [rv]; omega
           have a := ih j (by omega) v pv lower ((rv _).trans bl)
@@ -102,7 +102,7 @@ theorem frontier (k : Nat) (s : MachineState) (hp : At 5217 s)
       rw [f,c] at run
       exact run.mono (by omega) (by omega)
 
-theorem front_start {s : MachineState} (hp : At 5217 s) (hb : regs s .x9 = 16384) :
+theorem front_start {s : MachineState} (hp : At 5221 s) (hb : regs s .x9 = 16384) :
     Safe s 1065151892510 (cnt s 255) :=
   frontier 34359738368 s hp (by omega) hb
 

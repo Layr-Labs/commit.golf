@@ -8,12 +8,12 @@ set_option maxHeartbeats 1800000
 set_option maxRecDepth 8192
 set_option exponentiation.threshold 2048
 
-/-- Interface of the common backward jump and pointer update (pc 5212). -/
+/-- Interface of the common backward jump and pointer update (pc 5216). -/
 def Advances (o : Oracle) : Prop :=
-  ∀ {u : MachineState} {X v c : Nat}, At 5212 u →
+  ∀ {u : MachineState} {X v c : Nat}, At 5216 u →
     u.getReg .x14 = bv v → u.getReg .x18 = bv X → u.getReg .x16 = bv c →
     1 ≤ c → c < W64 →
-    ∃ t, Reach o u t [] ∧ At (if c = 1 then 5217 else 4398) t ∧
+    ∃ t, Reach o u t [] ∧ At (if c = 1 then 5221 else 4398) t ∧
       t.getReg .x14 = bv (v + 256) ∧ t.getReg .x18 = bv (X + 8) ∧ t.getReg .x16 = bv (c - 1) ∧
       (∀ q, q ≠ .x14 → q ≠ .x18 → q ≠ .x16 → t.getReg q = u.getReg q) ∧
       (∀ a, t.getMem a = u.getMem a) ∧ (∀ a, t.getByte a = u.getByte a)
@@ -31,7 +31,7 @@ structure Common (s : MachineState) (A Q : Nat) : Prop where
 
 structure Bordered (s : MachineState) (f : Nat → Digest) (p : Positions) (A Q : Nat)
     (a : Nat) (ns : List Nat) : Prop where
-  pc : At 5217 s
+  pc : At 5221 s
   common : Common s A Q
   x20 : s.getReg .x20 = bv a
   x21 : s.getReg .x21 = bv (a+2*ns.length)
@@ -42,7 +42,7 @@ structure Bordered (s : MachineState) (f : Nat → Digest) (p : Positions) (A Q 
 
 structure Loop (o : Oracle) (m : Message) (p : Positions) (z : CompleteSaltTape)
     (xs : List {i // i ∈ p}) (done : List Nat) (s : MachineState) (j A Q : Nat) : Prop where
-  pc : At (if xs.length = 0 then 5217 else 4398) s
+  pc : At (if xs.length = 0 then 5221 else 4398) s
   common : Common s A Q
   x14 : s.getReg .x14 = bv (valptr j)
   x18 : s.getReg .x18 = bv (ix j)

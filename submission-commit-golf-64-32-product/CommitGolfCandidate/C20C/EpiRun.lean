@@ -10,10 +10,10 @@ set_option maxRecDepth 32768
 
 /-- The epilogue: either reject, or the level-16 value now sits in (or already equals) the
 duplicate-group slot `256 + I / 2^16`, whose seen byte is set. -/
-theorem epi_run {o : Oracle} {s : MachineState} {I : Nat} (pc : At 5178 s) (hI : I < 2 ^ 24)
+theorem epi_run {o : Oracle} {s : MachineState} {I : Nat} (pc : At 5181 s) (hI : I < 2 ^ 24)
     (r19 : s.getReg .x19 = bv I) (r26 : s.getReg .x26 = bv 128) (r9 : s.getReg .x9 = bv 16384) :
-    (∃ t, Reach o s t [] ∧ At 5309 t) ∨
-    (∃ t, Reach o s t [] ∧ At 5212 t ∧ nw t (24576 + 32 * (I / 65536)) 4 = nw s 128 4 ∧
+    (∃ t, Reach o s t [] ∧ At 5313 t) ∨
+    (∃ t, Reach o s t [] ∧ At 5216 t ∧ nw t (24576 + 32 * (I / 65536)) 4 = nw s 128 4 ∧
       t.getByte (bv (512 + I / 65536)) ≠ 0 ∧
       (∀ q, q ≠ .x1 → q ≠ .x2 → q ≠ .x27 → q ≠ .x28 → t.getReg q = s.getReg q) ∧
       (∀ x < W64, x ≠ 512 + I / 65536 →
@@ -66,7 +66,7 @@ theorem epi_run {o : Oracle} {s : MachineState} {I : Nat} (pc : At 5178 s) (hI :
     have z28 : ∀ u : MachineState, (∀ q, q ≠ .x1 → q ≠ .x2 → u.getReg q = u2.getReg q) →
         u.getReg .x28 = bv (24576 + 32 * (I / 65536)) := fun u h => by
       rw [h _ (by decide) (by decide), g2]; exact y28
-    have A2' : At (5185 + 4 * 0) u2 := A2
+    have A2' : At (5189 + 4 * 0) u2 := A2
     rcases cmp_run (o := o) A2' cCmp0 (by norm_num) (z26 u2 (fun _ _ _ => rfl)) (z28 u2 (fun _ _ _ => rfl))
         (by omega) (by omega) with ⟨t, R, A⟩ | ⟨u3, R3, A3, e0, G3, B3, M3⟩
     · exact Or.inl ⟨t, R1.trans (R2.trans R), A⟩
@@ -82,8 +82,8 @@ theorem epi_run {o : Oracle} {s : MachineState} {I : Nat} (pc : At 5178 s) (hI :
       with ⟨t, R, A⟩ | ⟨u6, R6, A6, e3, G6, B6, M6⟩
     · exact Or.inl ⟨t, R1.trans (R2.trans (R3.trans (R4.trans (R5.trans R)))), A⟩
     have G36 : ∀ q, q ≠ .x1 → q ≠ .x2 → u6.getReg q = u2.getReg q := fun q a b => by rw [G6 q a b, G35 q a b]
-    have A6' : At 5201 u6 := A6
-    obtain ⟨t, R7, A7, G7, M7, B7⟩ := jal_to (o := o) 5212 A6' i5201 (by norm_num) (by norm_num)
+    have A6' : At 5205 u6 := A6
+    obtain ⟨t, R7, A7, G7, M7, B7⟩ := jal_to (o := o) 5216 A6' i5201 (by norm_num) (by norm_num)
     have mt : ∀ a, t.getMem a = s.getMem a := fun a => by rw [M7, M6, M5, M4, M3, m2, gm1]
     have bt : ∀ a, t.getByte a = s.getByte a := fun a => by rw [B7, B6, B5, B4, B3, b2, gb1]
     have ms : ∀ a, u2.getMem a = s.getMem a := fun a => by rw [m2, gm1]

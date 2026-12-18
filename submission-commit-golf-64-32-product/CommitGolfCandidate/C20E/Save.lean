@@ -18,7 +18,7 @@ structure Saved (f : Nat → Digest) (done : List Nat) (s : MachineState) : Prop
   values : ∀ n ∈ done, Stored f s n
 
 structure Put (s t : MachineState) (n : Nat) : Prop where
-  pc : At 5212 t
+  pc : At 5216 t
   regs : ∀ q, q ≠ .x1 → q ≠ .x2 → q ≠ .x27 → q ≠ .x28 → t.getReg q = s.getReg q
   flag : flagAt t n ≠ 0
   cell : nw t (addr n) 4 = nw s 128 4
@@ -40,7 +40,7 @@ theorem nw_copy {s t : MachineState} {a b : Nat}
   norm_num at e0 e1 e2 e3
   rw [e0,e1,e2,e3]
 
-theorem duplicate_blocks : ∀ k < 4, covers (5185+4*k) (compareCode 5185 .x26 .x28 k) = true := by
+theorem duplicate_blocks : ∀ k < 4, covers (5189+4*k) (compareCode 5189 .x26 .x28 k) = true := by
   intro k hk
   interval_cases k
   · exact cCmp0
@@ -52,7 +52,7 @@ theorem c4_val (i : Index) : c4Group i = 256+i.val/65536 := by
   change (16777216+i.val)/65536 = _;omega
 
 theorem save (o : Oracle) {s : MachineState} {f : Nat → Digest} {done : List Nat} (i : Index)
-    (pc : At 5178 s) (r19 : s.getReg .x19 = bv i.val)
+    (pc : At 5181 s) (r19 : s.getReg .x19 = bv i.val)
     (r9 : s.getReg .x9 = bv 16384) (r26 : s.getReg .x26 = bv 128)
     (value : nw s 128 4 = (f (c4Group i)).toNat) (saved : Saved f done s) :
     ∃ t, Reach o s t [] ∧ Put s t (c4Group i) := by
@@ -94,7 +94,7 @@ theorem save (o : Oracle) {s : MachineState} {f : Nat → Digest} {done : List N
     have eq : nw v 128 4 = nw v (24576+32*g) 4 := by rw [move,move,old,value]
     obtain ⟨w,rw',aw,sw⟩ := matchDigest o a' (by decide) duplicate_blocks y26 y28
       (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by omega) (by omega) eq
-    obtain ⟨t,rt,at',regs,mt,_⟩ := jal_to (o := o) 5212 aw i5201 (by decide) (by decide)
+    obtain ⟨t,rt,at',regs,mt,_⟩ := jal_to (o := o) 5216 aw i5201 (by decide) (by decide)
     have tm : t.mem = s.mem := (show t.mem = w.mem from funext mt).trans (sw.2.trans vm)
     refine ⟨t,((r.trans r').trans rw').trans rt,at',?_,?_,?_,?_⟩
     · exact fun q a b c d => (regs q).trans ((sw.1 q a b).trans (reg0 q a c d))

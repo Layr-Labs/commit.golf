@@ -4,8 +4,8 @@ set_option linter.deprecated false
 
 /-! # C20-C. The cap-path interface (heights 17–24 and the root)
 
-`CapSpec` is the exact obligation for the cap loop (pc 5277–5288) and the root comparison
-(5289–5311) of an arbitrary input. Entering the cap loop in a `CapEntry` state, every successful
+`CapSpec` is the exact obligation for the cap loop (pc 5281–5292) and the root comparison
+(5293–5315) of an arbitrary input. Entering the cap loop in a `CapEntry` state, every successful
 halting run emits rows `ts` that contain, for every requested position, the 8 graded narrow steps
 from its group-slot value (node `nodeAt i 16`, height 16) to the commitment. -/
 namespace C20C
@@ -16,9 +16,9 @@ set_option autoImplicit false
 /-- Cap slot address of heap node `n`. -/
 def capAddr (n : Nat) : Nat := 16384 + 32 * n
 
-/-- The machine state at the cap loop entry (pc 5277, first node 255). -/
+/-- The machine state at the cap loop entry (pc 5281, first node 255). -/
 structure CapEntry (x : CheckInput) (s : MachineState) : Prop where
-  pc : At 5277 s
+  pc : At 5281 s
   x5 : s.getReg .x5 = 0
   x8 : s.getReg .x8 = bv 4294971392
   x9 : s.getReg .x9 = bv 16384

@@ -46,7 +46,7 @@ theorem lengths (o : Oracle) {s : MachineState} (pc : At 4376 s)
   obtain ⟨r,a⟩ := straight (o := o) pc (show covers 4376 arithmetic = true by decide +kernel) ok
   let u := seq s arithmetic
   let fast := s.getReg .x16 * bv 416 + s.getReg .x26 * bv 24
-  let slow := (s.getReg .x16 * bv 610 + s.getReg .x26 * bv 46 - s.getReg .x27 * bv 7 + bv 7) >>> (3 : Nat)
+  let slow := (s.getReg .x16 * bv 609 + s.getReg .x26 * bv 46 - s.getReg .x27 * bv 7 + bv 7) >>> (3 : Nat)
   have hx : fast = bv (416*k+24*n) := by unfold fast;rw [x16,x26];exact mulA k n
   have hy : slow = bv ((tailBits k n l+7)/8) := by
     unfold slow;rw [x16,x26,x27];exact mulB k n l (card_bound p) cap

@@ -28,7 +28,7 @@ theorem nw_eq_words {s : MachineState} {a b n : Nat} (eq : nw s a n = nw s b n) 
 
 def compareCode (p : Nat) (a b : Reg) (k : Nat) : List Instr :=
   [.LD .x1 a (BitVec.ofNat 12 (8*k)), .LD .x2 b (BitVec.ofNat 12 (8*k)),
-   .BEQ .x1 .x2 8, .JAL .x0 (BitVec.ofNat 21 (4*(5309-(p+3+4*k))))]
+   .BEQ .x1 .x2 8, .JAL .x0 (BitVec.ofNat 21 (4*(5313-(p+3+4*k))))]
 
 def Same (s t : MachineState) : Prop :=
   (∀ q, q ≠ .x1 → q ≠ .x2 → t.getReg q = s.getReg q) ∧ t.mem = s.mem
@@ -37,7 +37,7 @@ theorem Same.trans {s t u : MachineState} (h : Same s t) (g : Same t u) : Same s
   ⟨fun q a b => (g.1 q a b).trans (h.1 q a b),g.2.trans h.2⟩
 
 theorem compareWord (o : Oracle) {s : MachineState} {p k X Y : Nat} {a b : Reg}
-    (pc : At (p+4*k) s) (hk : k < 4) (hp : p+16 < 5312)
+    (pc : At (p+4*k) s) (hk : k < 4) (hp : p+16 < 5316)
     (code : covers (p+4*k) (compareCode p a b k) = true)
     (rA : s.getReg a = bv X) (rB : s.getReg b = bv Y) (nb : b ≠ .x1)
     (xa : X%8=0) (xb : X+32 ≤ 68719476736) (ya : Y%8=0) (yb : Y+32 ≤ 68719476736)
@@ -45,7 +45,7 @@ theorem compareWord (o : Oracle) {s : MachineState} {p k X Y : Nat} {a b : Reg}
     ∃ t, Reach o s t [] ∧ At (p+4*(k+1)) t ∧ Same s t := by
   let l : List Instr := [.LD .x1 a (BitVec.ofNat 12 (8*k)),.LD .x2 b (BitVec.ofNat 12 (8*k))]
   have h : covers (p+4*k) (l ++ [.BEQ .x1 .x2 8,
-      .JAL .x0 (BitVec.ofNat 21 (4*(5309-(p+3+4*k))))]) = true := code
+      .JAL .x0 (BitVec.ofNat 21 (4*(5313-(p+3+4*k))))]) = true := code
   obtain ⟨cov,tail⟩ := (covers_append _ _ _).mp h
   have sk := se12 (8*k) (by omega)
   have nb' := Ne.symm nb
@@ -69,7 +69,7 @@ theorem compareWord (o : Oracle) {s : MachineState} {p k X Y : Nat} {a b : Reg}
     g.trans ⟨fun q _ _ => regs q,funext mem⟩⟩
 
 theorem matchDigest (o : Oracle) {s : MachineState} {p X Y : Nat} {a b : Reg}
-    (pc : At p s) (hp : p+16 < 5312)
+    (pc : At p s) (hp : p+16 < 5316)
     (codes : ∀ k < 4, covers (p+4*k) (compareCode p a b k) = true)
     (rA : s.getReg a = bv X) (rB : s.getReg b = bv Y)
     (a1 : a ≠ .x1) (a2 : a ≠ .x2) (b1 : b ≠ .x1) (b2 : b ≠ .x2)

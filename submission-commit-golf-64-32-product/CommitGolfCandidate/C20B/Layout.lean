@@ -85,7 +85,7 @@ theorem layout_cut (o : Oracle) {s : MachineState} {m : Message} {salts : Comple
     simp only [lengths,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcPut]; simp
   let x := s.getReg .x16 * w 416 + s.getReg .x26 * w 24
-  let y := (s.getReg .x16 * w 610 + s.getReg .x26 * w 46 - s.getReg .x27 * w 7 + w 7) >>> (3 : Nat)
+  let y := (s.getReg .x16 * w 609 + s.getReg .x26 * w 46 - s.getReg .x27 * w 7 + w 7) >>> (3 : Nat)
   have hx : x = w (416*k+24*f) := by unfold x; rw [h.size,h.count,mulA]
   have hy : y = w ((tailBits k f l+7)/8) := by
     unfold y; rw [h.size,h.count,h.lower,mulB _ _ _ lim cap]

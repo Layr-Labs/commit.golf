@@ -197,7 +197,7 @@ theorem pathP6 : Piece TallK TallK 3270 3312 48 (46+46) 32 0 :=
 theorem pathP8 : Piece TallK TallK 3312 3354 48 (46+43) 32 0 :=
   pair_pieceN (i := 8) (j := 9) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide) (by decide) (by decide)
-theorem pathP10 : Piece TallK TallK 3354 3396 48 (41+40) 32 0 :=
+theorem pathP10 : Piece TallK TallK 3354 3396 48 (41+39) 32 0 :=
   pair_pieceN (i := 10) (j := 11) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide) (by decide) (by decide)
 theorem pathP12 : Piece TallK TallK 3396 3438 48 (39+39) 32 0 :=
@@ -249,7 +249,7 @@ theorem lowPairP {p xA L1 L2 mA mB dA y z : Nat} {iA iB : BitVec 6} {codeA codeB
     show b+8*((u+(48+48))/64) = b+8*((u+48)/64)+8*(((u+48)%64+48)/64) by omega]
   exact cr
 
-theorem path_tailN : Piece TallK TallK 3270 3480 240 418 160 0 :=
+theorem path_tailN : Piece TallK TallK 3270 3480 240 417 160 0 :=
   (pathP6.join (pathP8.join (pathP10.join (pathP12.join pathP14 (by decide)) (by decide))
     (by decide)) (by decide))
 
@@ -317,7 +317,7 @@ theorem pair45 : Piece (Ready 2048 3904) (Ready 2048 3904) 3234 3268 48 (48+48) 
   subPairPX (p := 3234) (c1 := 1344) (c2 := 1824) (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
 end sub
 
-theorem path : Piece (ReadyK 3072) TallK 3092 3480 336 610 500 26 :=
+theorem path : Piece (ReadyK 3072) TallK 3092 3480 336 609 500 26 :=
   sub2.join (sub3.join (sub4.join (sub5.join (Piece.pre (pair23.join (pair45.join
     (Piece.join (@start_pathK 2048 3904) path_tailN (by decide)) (by decide)) (by decide))
     (fun _ h => h.1)) (by decide)) (by decide)) (by decide)) (by decide)

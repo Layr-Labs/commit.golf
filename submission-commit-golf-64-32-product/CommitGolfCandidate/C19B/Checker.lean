@@ -52,7 +52,7 @@ theorem clean (x : CheckInput) : cnt (Artifact.submission.initialState .check x)
 theorem bound (x : CheckInput) :
     ∀ r ∈ support (execute image (Artifact.submission.steps .check)
       (Artifact.submission.initialState .check x) false),
-      r.exit ≠ .unfinished ∧ r.oracleCalls ≤ 99*x.positions.card := by
+      r.exit ≠ .unfinished ∧ r.oracleCalls ≤ 100*x.positions.card := by
   have lim : x.positions.card ≤ 16777216 := by
     change x.positions.card ≤ LENGTH
     simpa [Index] using Finset.card_le_univ x.positions
@@ -64,10 +64,10 @@ theorem bound (x : CheckInput) :
 
 theorem observed (o : Oracle) (x : CheckInput) :
     (checkObservation Artifact.submission o x).1.1.exit ≠ .unfinished ∧
-    (checkObservation Artifact.submission o x).2 ≤ 99*x.positions.card := by
+    (checkObservation Artifact.submission o x).2 ≤ 100*x.positions.card := by
   let s := Artifact.submission
   suffices g : (checkEvaluation o (s.run .check x)).1.exit ≠ .unfinished ∧
-      (checkEvaluation o (s.run .check x)).2 ≤ 99*x.positions.card by
+      (checkEvaluation o (s.run .check x)).2 ≤ 100*x.positions.card by
     have e := check_record_erase o (s.run .check x)
     dsimp only at e
     rw [← e] at g

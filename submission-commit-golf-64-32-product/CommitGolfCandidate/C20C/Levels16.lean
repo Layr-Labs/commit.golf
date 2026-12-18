@@ -16,14 +16,14 @@ theorem levels_run {o : Oracle} {s : MachineState} {I A Q D : Nat} (pc : At 4437
     (r5 : s.getReg .x5 = 0) (r11 : s.getReg .x11 = 64) (r13 : s.getReg .x13 = 0)
     (alD : D % 8 = 0) (loD : 64 ≤ D) (hiD : D + 32 ≤ 32768)
     (alA : A % 8 = 0) (loA : 32768 ≤ A) (hiA : A + 432 ≤ 68719476736)
-    (loT : 32768 * 8 ≤ Q) (hiT : 8 * ((Q + 610) / 64) + 16 ≤ 68719476736) :
-    ∃ t L, Reach o s t L ∧ At 5178 t ∧
+    (loT : 32768 * 8 ≤ Q) (hiT : 8 * ((Q + 609) / 64) + 16 ≤ 68719476736) :
+    ∃ t L, Reach o s t L ∧ At 5181 t ∧
       T.Rows.Path (T.Rows.GradedStep L) (nodeAt I 0) 0 16 (BitVec.ofNat 256 (nw s D 4))
         (BitVec.ofNat 256 (nw t 128 4)) ∧
-      nw t 128 4 < 2 ^ 231 ∧ LI t I (A + 400) (Q + 610) ∧ Fr s t := by
-  have hQ : ∀ q, q ≤ Q + 610 → 8 * (q / 64) + 16 ≤ 68719476736 := fun q hq => by
+      nw t 128 4 < 2 ^ 231 ∧ LI t I (A + 400) (Q + 609) ∧ Fr s t := by
+  have hQ : ∀ q, q ≤ Q + 609 → 8 * (q / 64) + 16 ≤ 68719476736 := fun q hq => by
     have := Nat.div_le_div_right (c := 64) hq; omega
-  have bnd : ∀ a q, a % 8 = 0 → A ≤ a → a ≤ A + 400 → Q ≤ q → q ≤ Q + 610 → Bnd a q :=
+  have bnd : ∀ a q, a % 8 = 0 → A ≤ a → a ≤ A + 400 → Q ≤ q → q ≤ Q + 609 → Bnd a q :=
     fun a q h1 h2 h3 h4 h5 => ⟨h1, by omega, by omega, by omega, hQ q h5⟩
   -- levels 1 and 2 (full, wide)
   obtain ⟨t1, L1, R1, A1, S1, -, y26, y15, y22, y23, pad1, G1, M1⟩ :=
@@ -61,11 +61,11 @@ theorem levels_run {o : Oracle} {s : MachineState} {I A Q D : Nat} (pc : At 4437
       (lt_of_lt_of_le b9 (by norm_num)) (by norm_num) (by norm_num) (by norm_num)
       (bnd _ _ (by omega) (by omega) (by omega) (by omega) (by omega))
   obtain ⟨t11, L11, R11, A11, I11, S11, b11, F11⟩ :=
-    stepH (o := o) (hv := 11) (r := 41) (n := 8) (mk := 24) ⟨2, by decide⟩ A10 code11 rfl rfl rfl I10 hI
+    stepH (o := o) (hv := 11) (r := 41) (n := 11) (mk := 25) ⟨2, by decide⟩ A10 code11 rfl rfl rfl I10 hI
       (lt_of_lt_of_le b10 (by norm_num)) (by norm_num) (by norm_num) (by norm_num)
       (bnd _ _ (by omega) (by omega) (by omega) (by omega) (by omega))
   obtain ⟨t12, L12, R12, A12, I12, S12, b12, F12⟩ :=
-    stepH (o := o) (hv := 12) (r := 40) (n := 11) (mk := 25) ⟨3, by decide⟩ A11 code12 rfl rfl rfl I11 hI
+    stepH (o := o) (hv := 12) (r := 39) (n := 11) (mk := 25) ⟨3, by decide⟩ A11 code12 rfl rfl rfl I11 hI
       (lt_of_lt_of_le b11 (by norm_num)) (by norm_num) (by norm_num) (by norm_num)
       (bnd _ _ (by omega) (by omega) (by omega) (by omega) (by omega))
   obtain ⟨t13, L13, R13, A13, I13, S13, b13, F13⟩ :=

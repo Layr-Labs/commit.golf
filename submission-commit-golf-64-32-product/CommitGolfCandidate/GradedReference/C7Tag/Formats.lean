@@ -17,8 +17,8 @@ abbrev Key := BitVec 512
 abbrev State := BitVec 256
 abbrev H := Fin 8
 
-def k (h : H) : Nat := if h.val = 0 then 3 else if h.val = 1 then 6 else if h.val = 2 then 9 else 12
-def b (h : H) : Nat := if h.val = 0 then 235 else if h.val = 1 then 233 else if h.val = 2 then 232 else 231
+def k (h : H) : Nat := if h.val = 0 then 3 else if h.val = 1 then 6 else 12
+def b (h : H) : Nat := if h.val = 0 then 235 else if h.val = 1 then 233 else 231
 
 def firstTag (h : H) : BitVec 16 := BitVec.ofNat 16 (h.val + 10)
 def contTag (h : H) : BitVec 16 := BitVec.ofNat 16 (h.val + 266)
@@ -192,7 +192,7 @@ theorem b_le (h : H) : b h ≤ 235 := by fin_cases h <;> decide
 /-- Hardened heights 9..16 of the frozen 98-call schedule use
 (k,b) = (3,235),(6,233),(9,232),(12,231)x5: 78 compression calls in place of 8, i.e. the
 70 additional calls per lower record reported by C1 (90*2^24+255 full-position checker calls). -/
-theorem hardened_calls : (∑ h : H, k h) = 78 := by decide
+theorem hardened_calls : (∑ h : H, k h) = 81 := by decide
 
 /-- Bit-level projection used by the official sources (`low240`, `low238`), and its Nat form. -/
 def low (n : Nat) (v : State) : Nat := v.toNat % 2^n

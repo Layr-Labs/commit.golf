@@ -9,7 +9,7 @@ set_option maxHeartbeats 1200000
 
 
 theorem branch {s : MachineState} {p q T C : Nat} {a b : Reg} {off : BitVec 13}
-    (nz : Bool) (hp : At p s) (small : p < 5312)
+    (nz : Bool) (hp : At p s) (small : p < 5316)
     (hi : instr p = some (if nz then .BNE a b off else .BEQ a b off))
     (dest : tgt p (signExtend13 off).toNat = some q)
     (take : (if nz then regs s a ≠ regs s b else regs s a = regs s b) →
@@ -46,7 +46,7 @@ theorem jump {s : MachineState} {p q T C : Nat} {off : BitVec 21}
   exact tail _ (pc_branch hp (signExtend21 off) rfl dest) (fun _ => rfl) (fun _ => rfl)
 
 theorem plus {s : MachineState} {p T C : Nat} {a b : Reg} {u : BitVec 12}
-    (hp : At p s) (small : p < 5312) (hi : instr p = some (.ADDI a b u)) (ha : a ≠ .x0)
+    (hp : At p s) (small : p < 5316) (hi : instr p = some (.ADDI a b u)) (ha : a ≠ .x0)
     (tail : ∀ n : MachineState, At (p+1) n →
         regs n a = (regs s b + (signExtend12 u).toNat) % 18446744073709551616 →
         (∀ r, r ≠ a → regs n r = regs s r) →
@@ -63,7 +63,7 @@ theorem plus {s : MachineState} {p T C : Nat} {a b : Reg} {u : BitVec 12}
   · intro j; simp only [execInstrBr,cnt_pc,cnt_reg]
 
 theorem dec {s : MachineState} {p T C : Nat} {a : Reg}
-    (hp : At p s) (small : p < 5312) (hi : instr p = some (.ADDI a a 4095)) (ha : a ≠ .x0)
+    (hp : At p s) (small : p < 5316) (hi : instr p = some (.ADDI a a 4095)) (ha : a ≠ .x0)
     (positive : 0 < regs s a)
     (tail : ∀ n : MachineState, At (p+1) n → regs n a + 1 = regs s a →
         (∀ r, r ≠ a → regs n r = regs s r) →
@@ -77,8 +77,8 @@ theorem dec {s : MachineState} {p T C : Nat} {a : Reg}
 
 @[simp] theorem zero (s : MachineState) : regs s .x0 = 0 := rfl
 
-theorem flagLoad {s : MachineState} {T C : Nat} (hp : At 5277 s) (_bound : regs s .x26 ≤ 255)
-    (tail : ∀ n, At 5278 n → regs n .x1 = (mb s (1024+regs s .x26)).toNat →
+theorem flagLoad {s : MachineState} {T C : Nat} (hp : At 5281 s) (_bound : regs s .x26 ≤ 255)
+    (tail : ∀ n, At 5282 n → regs n .x1 = (mb s (1024+regs s .x26)).toNat →
         regs n .x26 = regs s .x26 → regs n .x9 = regs s .x9 →
         (∀ j, cnt n j = cnt s j) → Safe n T C) :
     Safe s (T+1) C := by
@@ -97,8 +97,8 @@ theorem flagLoad {s : MachineState} {T C : Nat} (hp : At 5277 s) (_bound : regs 
   · rfl
   · intro j; simp only [execInstrBr,cnt_pc,cnt_reg]
 
-theorem indexLoad {s : MachineState} {T C : Nat} (hp : At 5218 s)
-    (tail : ∀ n, At 5219 n → regs s .x20 + 2 ≤ 68719476736 →
+theorem indexLoad {s : MachineState} {T C : Nat} (hp : At 5222 s)
+    (tail : ∀ n, At 5223 n → regs s .x20 + 2 ≤ 68719476736 →
         regs n .x26 ≤ 65535 → regs n .x20 = regs s .x20 → regs n .x9 = regs s .x9 →
         (∀ j, cnt n j = cnt s j) → Safe n T C) :
     Safe s (T+1) C := by

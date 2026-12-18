@@ -9,8 +9,8 @@ set_option maxRecDepth 16384
 set_option exponentiation.threshold 2048
 attribute [local irreducible] rd put
 
-def reps (j : Fin 8) := if j.val=0 then 3 else if j.val=1 then 6 else if j.val=2 then 9 else 12
-def width (j : Fin 8) := if j.val=0 then 235 else if j.val=1 then 233 else if j.val=2 then 232 else 231
+def reps (j : Fin 8) := if j.val=0 then 3 else if j.val=1 then 6 else 12
+def width (j : Fin 8) := if j.val=0 then 235 else if j.val=1 then 233 else 231
 def rowCount (j : Fin 8) := 2^(15-j.val)
 
 structure Upper (b : Ctx) (tree : Tree) : Prop where
@@ -63,7 +63,7 @@ theorem hardBand (law : Upper b tree) (msg : MessageAt) (j : Fin 8) (u m tot : N
 
 set_option maxHeartbeats 5000000 in
 theorem highBands (law : Upper b tree) (msg : MessageAt) :
-    Way b 0 header7 exitBlock 6076727 (Band b msg tree 262144) (Band b msg tree 1) := by
+    Way b 0 header7 exitBlock 6273335 (Band b msg tree 262144) (Band b msg tree 1) := by
   have h7 := softBand law msg 128 1023 131072 rfl (by decide) (by decide) check_entry7 check_loop7
   have h8 := softBand law msg 128 511 65536 rfl (by decide) (by decide) check_entry8 check_loop8
   have h9 := hardBand law msg 0 64 511 32768 rfl (by decide) rfl check_entry9 check_loop9

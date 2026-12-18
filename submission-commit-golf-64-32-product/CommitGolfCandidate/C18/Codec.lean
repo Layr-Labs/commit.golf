@@ -45,7 +45,7 @@ theorem pos_width (g : Nat → Nat) (heap : Nat → Digest) (i : Index) (s : Bit
 theorem widths_positions (p : Positions) (heap : Nat → Digest) (s : OpenedSalts p)
     (xs : List {i // i ∈ p}) :
     let fs := xs.flatMap (fun i => positionFields heap i.val (s i))
-    widths (· / 64) fs = 52 * xs.length ∧ widths (· % 64) fs = 610 * xs.length := by
+    widths (· / 64) fs = 52 * xs.length ∧ widths (· % 64) fs = 609 * xs.length := by
   induction xs with
   | nil => simp [widths]
   | cons i xs ih =>
@@ -79,7 +79,7 @@ theorem exact_bytes (heap : Nat → Digest) (p : Positions) (s : OpenedSalts p)
   rw [widths_append,widths_append,a.1,a.2,b.1,b.2,hx]
 
 theorem builder_size (c : Compression) (p : Positions) (s : OpenedSalts p)
-    (v : DigestTape) (h : p.card = BATCH) : (c4Builder c p s v).2.length ≤ 66760 := by
+    (v : DigestTape) (h : p.card = BATCH) : (c4Builder c p s v).2.length ≤ 66744 := by
   change (c4Proof (gradedHeap c v) p s).length ≤ _
   rw [exact_bytes _ _ _ (by rw [h]; decide), h]
   exact splitLength_le _
@@ -87,8 +87,8 @@ theorem builder_size (c : Compression) (p : Positions) (s : OpenedSalts p)
 section
 local instance {α : Type} : MeasurableSpace α := ⊤
 theorem length_event (s : Scheme) (o : Oracle) (m : Message) (p : Positions) :
-    (fun r : Scheme.HonestResult => r.proofBytes ≤ 66760) <$> s.honest o m p =
-      (fun v : Commitment × Proof => v.2.length ≤ 66760) <$>
+    (fun r : Scheme.HonestResult => r.proofBytes ≤ 66744) <$> s.honest o m p =
+      (fun v : Commitment × Proof => v.2.length ≤ 66744) <$>
         fixedOracleRun o (executableTranscript s m p) := by
   simp only [Scheme.honest, executableTranscript, fixed_oracle_run_bind,
     fixed_oracle_run_pure, map_bind, map_pure]
@@ -96,7 +96,7 @@ theorem length_event (s : Scheme) (o : Oracle) (m : Message) (p : Positions) :
 
 set_option linter.constructorNameAsVariable false in
 theorem proof_size_from_view (s : Scheme) (h : TranscriptRefinesView s (honestView c4Builder)) :
-    s.ProofSize 66760 := by
+    s.ProofSize 66744 := by
   intro o m p k
   rw [length_event, (h o m p).prEvent_eq]
   apply (OracleComp.prEvent_eq_one_iff _ _).mpr
@@ -121,7 +121,7 @@ theorem node_sums (xs : List Nat) :
 
 theorem open_cycle_envelope (groups : List Nat) :
     let fs := capFrontierNodes groups 1 8
-    CommitGolf.C18.openCycles 128 fs.length (leaves16 fs) ≤ 132183 := by
+    CommitGolf.C18.openCycles 128 fs.length (leaves16 fs) ≤ 132173 := by
   have hf := frontier_count_le groups
   have a := node_sums (capFrontierNodes groups 1 8)
   dsimp only

@@ -59,13 +59,13 @@ def Q0 : Nat := 8 * (34359738368 + 416 * x.positions.card + 24 * f)
 /-- The record-loop invariant after `j` records. -/
 structure RL (j : Nat) (t : MachineState) (L : List PublicRow) : Prop where
   reach : Reach o s t L
-  pc : At (if j = x.positions.card then 5217 else 4398) t
+  pc : At (if j = x.positions.card then 5221 else 4398) t
   x18 : t.getReg .x18 = bv (ixAddr j)
   x14 : t.getReg .x14 = bv (valAddr j)
   x16 : t.getReg .x16 = bv (x.positions.card - j)
   x15 : t.getReg .x15 = bv (34359738368 + 416 * j)
-  x22 : t.getReg .x22 = bv (8 * ((Q0 x f + 610 * j) / 64))
-  x23 : t.getReg .x23 = bv ((Q0 x f + 610 * j) % 64)
+  x22 : t.getReg .x22 = bv (8 * ((Q0 x f + 609 * j) / 64))
+  x23 : t.getReg .x23 = bv ((Q0 x f + 609 * j) % 64)
   x5 : t.getReg .x5 = 0
   regs : ∀ q, RK q → t.getReg q = s.getReg q
   bytes : ∀ y, y < W64 → 328 ≤ y → (y < 512 ∨ 768 ≤ y) → (y < 24576 ∨ 32768 ≤ y) →
@@ -90,12 +90,12 @@ theorem rl_start (P : PreRecord x f s) (pos : 0 < x.positions.card) : RL o x f s
     fun _ _ => rfl, fun _ _ _ _ _ _ => rfl, P.slots, fun j' h => absurd h (Nat.not_lt_zero _)⟩
   · rw [if_neg (by omega)]; exact P.pc
   · rw [P.x22]; unfold Q0; congr 1; omega
-  · rw [P.x23]; unfold Q0; rw [show 8 * (34359738368 + 416 * x.positions.card + 24 * f) + 610 * 0 = 64 * (
+  · rw [P.x23]; unfold Q0; rw [show 8 * (34359738368 + 416 * x.positions.card + 24 * f) + 609 * 0 = 64 * (
       (34359738368 + 416 * x.positions.card + 24 * f) / 8) by omega, Nat.mul_mod_right]; rfl
 
 theorem rl_step (P : PreRecord x f s) {j : Nat} {t : MachineState} {L : List PublicRow}
     (h : RL o x f s j t L) (hj : j < x.positions.card) :
-    (∃ u M, Reach o s u M ∧ At 5309 u) ∨ ∃ u M, RL o x f s (j + 1) u M := by
+    (∃ u M, Reach o s u M ∧ At 5313 u) ∨ ∃ u M, RL o x f s (j + 1) u M := by
   have K := card_le x
   have fr := P.front
   obtain ⟨i, e, hi, he⟩ := P.record j hj
@@ -111,7 +111,7 @@ theorem rl_step (P : PreRecord x f s) {j : Nat} {t : MachineState} {L : List Pub
       (by unfold valAddr at a; omega) (by unfold valAddr at a; omega) (by right; omega)
   have pc : At 4398 t := by have := h.pc; rwa [if_neg (by omega)] at this
   rcases record_run (o := o) (X := ixAddr j) (v := valAddr j) (A := 34359738368 + 416 * j)
-      (Q := Q0 x f + 610 * j) (c := x.positions.card - j) i e pc h.x18 h.x14 h.x15 h.x22 h.x23 h.x5
+      (Q := Q0 x f + 609 * j) (c := x.positions.card - j) i e pc h.x18 h.x14 h.x15 h.x22 h.x23 h.x5
       (by rw [h.regs _ (by unfold RK rkList; decide)]; exact P.x9) h.x16 (by omega) (by omega) mI Ev
       (by unfold ixAddr; omega) (by unfold ixAddr; omega) (by unfold valAddr; omega)
       (by unfold valAddr; omega) (by unfold valAddr; omega) (by omega) (by omega)
@@ -174,7 +174,7 @@ theorem rl_step (P : PreRecord x f s) {j : Nat} {t : MachineState} {L : List Pub
         exact ⟨sn', salt, T'.mono inc, path_mono inc P'⟩
 
 theorem rl_loop (P : PreRecord x f s) (pos : 0 < x.positions.card) :
-    ∀ j, j ≤ x.positions.card → (∃ u M, Reach o s u M ∧ At 5309 u) ∨ ∃ u M, RL o x f s j u M := by
+    ∀ j, j ≤ x.positions.card → (∃ u M, Reach o s u M ∧ At 5313 u) ∨ ∃ u M, RL o x f s j u M := by
   intro j
   induction j with
   | zero => intro _; exact Or.inr ⟨s, [], rl_start o x f s P pos⟩

@@ -78,7 +78,7 @@ theorem run_marks {s : MachineState} {T C t : Nat} (pc : At 13 s)
         regs n .x14 = regs s .x14 →
         regs n .x16 = regs s .x16 →
         Safe n T (C + cnt n t)) :
-    Safe s (T + 21) (C + cnt s t + 9) := by
+    Safe s (T + 21) (C + cnt s t + 8) := by
   apply span marks_valid (by decide) pc _ ht hT (C := C)
   · intro n hp h g
     exact tail n hp
@@ -108,12 +108,12 @@ theorem run_recordB {s : MachineState} {T C t : Nat} (pc : At 4398 s)
     (h14 : 17179869184 ≤ regs s .x14 ∧ regs s .x14 ≤ 34359738368)
     (h9 : 16384 ≤ regs s .x9 ∧ regs s .x9 ≤ 16384)
     (ht : t ≤ 255) (hT : 2 ≤ T)
-    (tail : ∀ n, At 5212 n →
+    (tail : ∀ n, At 5216 n →
         regs n .x14 = regs s .x14 →
         regs n .x9 = regs s .x9 →
         regs n .x16 = regs s .x16 →
         Safe n T (C + cnt n t)) :
-    Safe s (T + 814) (C + cnt s t + 90) := by
+    Safe s (T + 818) (C + cnt s t + 92) := by
   apply span recordB_valid (by decide) pc _ ht hT (C := C)
   · intro n hp h g
     exact tail n hp
@@ -122,9 +122,9 @@ theorem run_recordB {s : MachineState} {T C t : Nat} (pc : At 4398 s)
       (congrArg BitVec.toNat (g .x16 (by decide)))
   · exact holds_pair (x := .x14) (y := .x9) h14 h9
 
-theorem run_advanceB {s : MachineState} {T C t : Nat} (pc : At 5213 s)
+theorem run_advanceB {s : MachineState} {T C t : Nat} (pc : At 5217 s)
     (ht : t ≤ 255) (hT : 2 ≤ T)
-    (tail : ∀ n, At 5214 n →
+    (tail : ∀ n, At 5218 n →
         regs n .x14 = regs s .x14 →
         regs n .x9 = regs s .x9 →
         regs n .x16 = regs s .x16 →
@@ -138,11 +138,11 @@ theorem run_advanceB {s : MachineState} {T C t : Nat} (pc : At 5213 s)
       (congrArg BitVec.toNat (g .x16 (by decide)))
   · exact holds_nil s
 
-theorem run_frontB {s : MachineState} {T C t : Nat} (pc : At 5219 s)
+theorem run_frontB {s : MachineState} {T C t : Nat} (pc : At 5223 s)
     (h26 : 0 ≤ regs s .x26 ∧ regs s .x26 ≤ 65535)
     (h9 : 16384 ≤ regs s .x9 ∧ regs s .x9 ≤ 16384)
     (ht : t ≤ 255) (hT : 2 ≤ T)
-    (tail : ∀ n, At 5268 n →
+    (tail : ∀ n, At 5272 n →
         regs n .x20 = regs s .x20 →
         regs n .x9 = regs s .x9 →
         Safe n T (C + cnt n t)) :
@@ -154,9 +154,9 @@ theorem run_frontB {s : MachineState} {T C t : Nat} (pc : At 5219 s)
       (congrArg BitVec.toNat (g .x9 (by decide)))
   · exact holds_pair (x := .x26) (y := .x9) h26 h9
 
-theorem run_padB {s : MachineState} {T C t : Nat} (pc : At 5270 s)
+theorem run_padB {s : MachineState} {T C t : Nat} (pc : At 5274 s)
     (ht : t ≤ 255) (hT : 2 ≤ T)
-    (tail : ∀ n, At 5277 n →
+    (tail : ∀ n, At 5281 n →
         regs n .x26 = 255 →
         regs n .x9 = regs s .x9 →
         Safe n T (C + cnt n t)) :
@@ -167,11 +167,11 @@ theorem run_padB {s : MachineState} {T C t : Nat} (pc : At 5270 s)
       (congrArg BitVec.toNat (g .x9 (by decide)))
   · exact holds_nil s
 
-theorem run_capB {s : MachineState} {T C t : Nat} (pc : At 5279 s)
+theorem run_capB {s : MachineState} {T C t : Nat} (pc : At 5283 s)
     (h9 : 16384 ≤ regs s .x9 ∧ regs s .x9 ≤ 16384)
     (h26 : 1 ≤ regs s .x26 ∧ regs s .x26 ≤ 255)
     (ht : t ≤ 255) (hT : 2 ≤ T)
-    (tail : ∀ n, At 5287 n →
+    (tail : ∀ n, At 5291 n →
         regs n .x9 = regs s .x9 →
         regs n .x26 = regs s .x26 →
         Safe n T (C + cnt n t)) :
@@ -183,7 +183,7 @@ theorem run_capB {s : MachineState} {T C t : Nat} (pc : At 5279 s)
       (congrArg BitVec.toNat (g .x26 (by decide)))
   · exact holds_pair (x := .x9) (y := .x26) h9 h26
 
-theorem run_rootB {s : MachineState} (pc : At 5289 s) : Safe s 21 0 := by
+theorem run_rootB {s : MachineState} (pc : At 5293 s) : Safe s 21 0 := by
   have z := span rootB_valid (by decide) pc (holds_nil s) (t := 0) (by decide)
     (T := 2) (C := 0) le_rfl fun n hp h _ =>
       (stop hp rfl (get_fixed h .x5 1 rfl)).mono (by decide) (Nat.zero_le _)

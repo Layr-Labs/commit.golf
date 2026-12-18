@@ -1,7 +1,7 @@
 import CommitGolfCandidate.C20C.RecLoop
 set_option linter.deprecated false
 
-/-! # C20-C. Frontier filling (pc 5217–5269) for an arbitrary input
+/-! # C20-C. Frontier filling (pc 5221–5273) for an arbitrary input
 
 `FPKept`, `FieldStart`, `start_field`, `FieldEnd` and `field_end` are ported verbatim from
 C20-E (`CommitGolfCandidate/C20E/FieldStart.lean` sha256 0cb84bf0…, `FieldEnd.lean` sha256
@@ -147,14 +147,14 @@ def queueCode : List Instr :=
 /-- Registers a frontier entry leaves unchanged. -/
 def FKept (q : Reg) : Prop := FPKept q ∧ q ≠ .x20 ∧ q ≠ .x26 ∧ q ≠ .x27
 
-theorem queue_run (o : Oracle) {s : MachineState} {a b n : Nat} (pc : At 5217 s)
+theorem queue_run (o : Oracle) {s : MachineState} {a b n : Nat} (pc : At 5221 s)
     (r20 : s.getReg .x20 = bv a) (r21 : s.getReg .x21 = bv b) (lt : a < b) (hb : b < W64)
     (ha : a + 2 ≤ 68719476736) (al2 : a % 2 = 0) (r9 : s.getReg .x9 = bv 16384) (hn : (s.getHalfword (bv a)).toNat = n) (hn5 : n < 512) :
-    ∃ t, Reach o s t [] ∧ At (if n < 256 then 5246 else 5223) t ∧
+    ∃ t, Reach o s t [] ∧ At (if n < 256 then 5250 else 5227) t ∧
       t.getReg .x27 = bv (16384 + 32 * n) ∧
       (∀ q, q ≠ .x1 → q ≠ .x26 → q ≠ .x27 → t.getReg q = s.getReg q) ∧
       (∀ c, t.getMem c = s.getMem c) := by
-  have op : instr 5217 = some (.BEQ .x20 .x21 (BitVec.ofNat 13 (4 * 53))) := by decide +kernel
+  have op : instr 5221 = some (.BEQ .x20 .x21 (BitVec.ofNat 13 (4 * 53))) := by decide +kernel
   obtain ⟨u, r, a', G, M, _⟩ := beq_to (o := o) 53 pc op (by decide) (by decide) (by decide)
   have ne : s.getReg .x20 ≠ s.getReg .x21 := by
     rw [r20, r21, Ne, bv_inj (by omega) hb]; omega
@@ -164,8 +164,8 @@ theorem queue_run (o : Oracle) {s : MachineState} {a b n : Nat} (pc : At 5217 s)
   have uh : (u.getHalfword (bv a)).toNat = n := by
     unfold MachineState.getHalfword MachineState.getMem; rw [show u.mem = s.mem from funext M]; exact hn
   have ok : linearOK u queueCode := by sym [queueCode, u20]
-  obtain ⟨rv, av⟩ := straight (o := o) (show At 5218 u from a')
-    (show covers 5218 queueCode = true by decide +kernel) ok
+  obtain ⟨rv, av⟩ := straight (o := o) (show At 5222 u from a')
+    (show covers 5222 queueCode = true by decide +kernel) ok
   have lhu : (u.getHalfword (bv a)).zeroExtend 64 = bv n := by
     apply BitVec.eq_of_toNat_eq
     rw [BitVec.toNat_setWidth_of_le (by decide), uh, bv_toNat (by omega)]
@@ -188,43 +188,43 @@ theorem queue_run (o : Oracle) {s : MachineState} {a b n : Nat} (pc : At 5217 s)
     rw [getReg_setReg_other _ _ _ _ (Ne.symm h27)]
     simp only [MachineState.getReg_setPC]
     rw [getReg_setReg_other _ _ _ _ (Ne.symm h26)]
-  have op2 : instr 5222 = some (.BLTU .x26 .x1 96) := by decide +kernel
-  have run := one_step (o := o) (show At 5222 v from av) op2 (by simp) (branch_ok _ _ _ _)
+  have op2 : instr 5226 = some (.BLTU .x26 .x1 96) := by decide +kernel
+  have run := one_step (o := o) (show At 5226 v from av) op2 (by simp) (branch_ok _ _ _ _)
   have cond : BitVec.ult (v.getReg .x26) (v.getReg .x1) = decide (n < 256) := by
     rw [x26, x1, ult_bv (by omega) (by decide)]
-  have step : ∃ w, Reach o v (v.setPC w) [] ∧ At (if n < 256 then 5246 else 5223) (v.setPC w) := by
+  have step : ∃ w, Reach o v (v.setPC w) [] ∧ At (if n < 256 then 5250 else 5227) (v.setPC w) := by
     by_cases small : n < 256
     · rw [if_pos small]
       simp only [execInstrBr, cond, decide_eq_true small] at run
-      exact ⟨_, run, C19B.pc_branch (show At 5222 v from av) (signExtend13 96) rfl rfl⟩
+      exact ⟨_, run, C19B.pc_branch (show At 5226 v from av) (signExtend13 96) rfl rfl⟩
     · rw [if_neg small]
       simp only [execInstrBr, cond, decide_eq_false small] at run
-      exact ⟨_, run, at_step (show At 5222 v from av) (by decide)⟩
+      exact ⟨_, run, at_step (show At 5226 v from av) (by decide)⟩
   obtain ⟨w, rw', aw⟩ := step
   exact ⟨_, (r.trans rv).trans rw', aw, x27, fun q h1 h26 h27 => by
     show v.getReg q = _; rw [vg q h1 h26 h27, G], fun c => by
     show v.getMem c = _; rw [vm]; exact M c⟩
 
 theorem front_jump (o : Oracle) {s : MachineState} {n : Nat}
-    (pc : At ((if n < 256 then 5246 else 5223) + 22) s) :
-    ∃ u, Reach o s u [] ∧ At 5268 u ∧ (∀ q, u.getReg q = s.getReg q) ∧ (∀ c, u.getMem c = s.getMem c) := by
+    (pc : At ((if n < 256 then 5250 else 5227) + 22) s) :
+    ∃ u, Reach o s u [] ∧ At 5272 u ∧ (∀ q, u.getReg q = s.getReg q) ∧ (∀ c, u.getMem c = s.getMem c) := by
   by_cases low : n < 256
   · rw [if_pos low] at pc
     exact ⟨s, .refl _, pc, fun _ => rfl, fun _ => rfl⟩
   · rw [if_neg low] at pc
-    have op : instr 5245 = some (.JAL .x0 (BitVec.ofNat 21 (4 * (5268 - 5245)))) := by decide +kernel
-    obtain ⟨t, r, a, G, M, _⟩ := jal_to (o := o) 5268 pc op (by decide) (by decide)
+    have op : instr 5249 = some (.JAL .x0 (BitVec.ofNat 21 (4 * (5272 - 5249)))) := by decide +kernel
+    obtain ⟨t, r, a, G, M, _⟩ := jal_to (o := o) 5272 pc op (by decide) (by decide)
     exact ⟨t, r, a, G, M⟩
 
 theorem front_latch (o : Oracle) {s : MachineState} {a : Nat}
-    (pc : At 5268 s) (r20 : s.getReg .x20 = bv a) :
-    ∃ u, Reach o s u [] ∧ At 5217 u ∧ u.getReg .x20 = bv (a + 2) ∧
+    (pc : At 5272 s) (r20 : s.getReg .x20 = bv a) :
+    ∃ u, Reach o s u [] ∧ At 5221 u ∧ u.getReg .x20 = bv (a + 2) ∧
       (∀ q, q ≠ .x20 → u.getReg q = s.getReg q) ∧ (∀ c, u.getMem c = s.getMem c) := by
   let code := [Instr.ADDI .x20 .x20 2]
-  obtain ⟨r, h⟩ := straight (o := o) pc (show covers 5268 code = true by decide +kernel) (by sym [code])
-  have op : instr 5269 = some (.JAL .x0 (BitVec.ofNat 21 (2097152 - 4 * (5269 - 5217)))) := by
+  obtain ⟨r, h⟩ := straight (o := o) pc (show covers 5272 code = true by decide +kernel) (by sym [code])
+  have op : instr 5273 = some (.JAL .x0 (BitVec.ofNat 21 (2097152 - 4 * (5273 - 5221)))) := by
     decide +kernel
-  obtain ⟨t, rt, at', G, M, _⟩ := jal_back (o := o) 5217 h op (by decide) (by decide)
+  obtain ⟨t, rt, at', G, M, _⟩ := jal_back (o := o) 5221 h op (by decide) (by decide)
   refine ⟨t, r.trans rt, at', ?_, ?_, fun c => by rw [M]; rfl⟩
   · rw [G]; sym [code, r20]
   · intro q ne; have h' := Ne.symm ne; rw [G]; sym [code, ne, h']
@@ -233,20 +233,20 @@ theorem front_latch (o : Oracle) {s : MachineState} {a : Nat}
 def remBits (n : Nat) : Nat := if n < 256 then 46 else 39
 
 theorem front_code (n : Nat) :
-    covers (if n < 256 then 5246 else 5223) (fieldPart .x27 (remBits n)) = true := by
+    covers (if n < 256 then 5250 else 5227) (fieldPart .x27 (remBits n)) = true := by
   unfold remBits; split
   · decide +kernel
   · decide +kernel
 
 /-- One frontier entry: read node `n`, fill its cap slot with a `192 + remBits n`-bit field. -/
-theorem front_step (o : Oracle) {s : MachineState} {a b A Q n : Nat} (pc : At 5217 s)
+theorem front_step (o : Oracle) {s : MachineState} {a b A Q n : Nat} (pc : At 5221 s)
     (r20 : s.getReg .x20 = bv a) (r21 : s.getReg .x21 = bv b) (lt : a < b) (hb : b ≤ 9216) (al2 : a % 2 = 0)
     (r9 : s.getReg .x9 = bv 16384) (r15 : s.getReg .x15 = bv A)
     (r22 : s.getReg .x22 = bv (8 * (Q / 64))) (r23 : s.getReg .x23 = bv (Q % 64))
     (hn : (s.getHalfword (bv a)).toNat = n) (hn5 : n < 512)
     (aA : A % 8 = 0) (lA : 32768 ≤ A) (hA : A + 32 ≤ 68719476736)
     (lQ : 32768 * 8 ≤ Q) (hQ : 8 * (Q / 64) + 16 ≤ 68719476736) :
-    ∃ t, Reach o s t [] ∧ At 5217 t ∧ t.getReg .x20 = bv (a + 2) ∧ t.getReg .x15 = bv (A + 24) ∧
+    ∃ t, Reach o s t [] ∧ At 5221 t ∧ t.getReg .x20 = bv (a + 2) ∧ t.getReg .x15 = bv (A + 24) ∧
       t.getReg .x22 = bv (8 * ((Q + remBits n) / 64)) ∧ t.getReg .x23 = bv ((Q + remBits n) % 64) ∧
       (∀ q, FKept q → t.getReg q = s.getReg q) ∧ nw t (16384 + 32 * n) 4 < 2 ^ 238 ∧
       (∀ c, c % 8 = 0 → c + 8 ≤ W64 → (c + 8 ≤ 16384 + 32 * n ∨ 16384 + 32 * n + 32 ≤ c) →
@@ -267,7 +267,7 @@ theorem front_step (o : Oracle) {s : MachineState} {a b A Q n : Nat} (pc : At 52
   obtain ⟨w, R3, A3, y⟩ := field_end o A2 c2 (by rw [mb]; exact x.x1) x.x2 x.x3 x.x22 x.x23 x.x27 hu hr hr1
     (by omega) (by omega) (by omega) (by omega)
   obtain ⟨z, R4, A4, G4, M4⟩ := front_jump (n := n) o (by
-    have : (if n < 256 then 5246 else 5223) + 11 + 11 = (if n < 256 then 5246 else 5223) + 22 := by omega
+    have : (if n < 256 then 5250 else 5227) + 11 + 11 = (if n < 256 then 5250 else 5227) + 22 := by omega
     rw [← this]; exact A3)
   have z20 : z.getReg .x20 = bv a := by
     rw [G4, y.regs _ (by unfold FPKept; decide), x.regs _ (by unfold FPKept; decide),

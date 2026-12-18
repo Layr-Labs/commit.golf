@@ -14,7 +14,7 @@ theorem Loop.next {o : Oracle} {m : Message} {p : Positions} {z : CompleteSaltTa
     {i : {i // i ∈ p}} {xs : List {i // i ∈ p}} {done : List Nat}
     {s : MachineState} {j A Q : Nat} (adv : Advances o)
     (h : Loop o m p z (i::xs) done s j A Q) :
-    ∃ t L, Reach o s t L ∧ Loop o m p z xs (c4Group i.val::done) t (j+1) (A+416) (Q+610) := by
+    ∃ t L, Reach o s t L ∧ Loop o m p z xs (c4Group i.val::done) t (j+1) (A+416) (Q+609) := by
   have lim := h.count.le.trans (card_bound p)
   have lim' := lim
   rw [List.length_cons] at lim'

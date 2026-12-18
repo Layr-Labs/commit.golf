@@ -228,7 +228,7 @@ theorem retainedP8 {o : Oracle} {m : Message} {salts : CompleteSaltTape} {r : Pu
 theorem retainedP10 {o : Oracle} {m : Message} {salts : CompleteSaltTape} {r : Published}
     (ok : Matches o m salts r) (i : Index) :
     Stage o r.2 (TaggedK i) (TaggedK i) 3354 3396 [sibling r.2 o i 10, sibling r.2 o i 11] :=
-  pair_stageN ok i (h1 := 10) (h2 := 11) (w1 := 41) (w2 := 40) (by decide +kernel) (by decide +kernel)
+  pair_stageN ok i (h1 := 10) (h2 := 11) (w1 := 41) (w2 := 39) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
     rfl rfl (by decide) (by decide) (by decide) (by decide)
 theorem retainedP12 {o : Oracle} {m : Message} {salts : CompleteSaltTape} {r : Published}

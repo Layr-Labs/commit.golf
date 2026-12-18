@@ -17,14 +17,14 @@ def row (o : Oracle) (s : MachineState) (n : Nat) : PublicRow :=
   .compression (cin s (addr (2*n))) (o.compression (cin s (addr (2*n))))
 
 /-- Refine C20E.capWrite at its existential row cut, using the same setup and mask. -/
-theorem write_row (o : Oracle) {s : MachineState} {n : Nat} (pc : At 5279 s)
+theorem write_row (o : Oracle) {s : MachineState} {n : Nat} (pc : At 5283 s)
     (g : CapRegs s n) (hi : n < 256) :
-    ∃ t, Reach o s t [row o s n] ∧ At 5287 t ∧ CapRegs t n ∧
+    ∃ t, Reach o s t [row o s n] ∧ At 5291 t ∧ CapRegs t n ∧
       nw t (addr n) 4 = (o.compression (cin s (addr (2*n)))).toNat % 2^238 ∧
       ∀ a, a%8=0 → a+8 ≤ W64 → (a+8 ≤ addr n ∨ addr n+32 ≤ a) →
         t.getMem (bv a) = s.getMem (bv a) := by
   have ok : linearOK s setupCap := by sym [setupCap]
-  obtain ⟨r,a⟩ := straight (o := o) pc (show covers 5279 setupCap = true by decide +kernel) ok
+  obtain ⟨r,a⟩ := straight (o := o) pc (show covers 5283 setupCap = true by decide +kernel) ok
   let u := seq s setupCap
   have sh : bv n <<< (5 : Nat) = bv (n*32) := bv_shl 5 (by norm_num;omega)
   have x12 : u.getReg .x12 = bv (addr n) := by
@@ -33,7 +33,7 @@ theorem write_row (o : Oracle) {s : MachineState} {n : Nat} (pc : At 5279 s)
     unfold u;sym [setupCap,g.x26,g.x9,sh];congr 1;unfold addr;omega
   have al : addr n%8=0 := by unfold addr;omega
   have lim : addr n+32 ≤ 32768 := by unfold addr;omega
-  obtain ⟨v,r',a',G,e,M⟩ := compress_run (o := o) (show At 5282 u from a)
+  obtain ⟨v,r',a',G,e,M⟩ := compress_run (o := o) (show At 5286 u from a)
     (by decide +kernel) g.x5 g.x13 g.x11 x10 x12 (by unfold addr;omega) al (by unfold addr;omega) (by omega)
   obtain ⟨t,rt,at',val,F,T⟩ := capMask o a' ((G _).trans x12) al lim
   refine ⟨t,?_,at',⟨?_,?_,?_,?_,?_,?_⟩,?_,?_⟩

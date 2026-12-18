@@ -7,7 +7,7 @@ open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp C19B C19B.Prover
 set_option autoImplicit false
 
 def Seg (x y e k : Nat) (a z : Env) (c : Nat) (ops : List Act) : Prop :=
-  ∀ (t i p q c' : Nat) (s : MachineState) (b : Ctx), t ≤ x → i ≤ y → At p s → p+k ≤ 95253 →
+  ∀ (t i p q c' : Nat) (s : MachineState) (b : Ctx), t ≤ x → i ≤ y → At p s → p+k ≤ 95349 →
     (∀ j, j < k → read (p+j) = read (e+j)) → Fit a t i s →
     (∀ n r, At (p+k) n → Fit z t i n → see n r = play b t i (see s q) ops → Runs b n c' r) →
     Runs b s (c+c') q
@@ -39,7 +39,7 @@ theorem Seg.join {x y e k1 k2 : Nat} {a m z : Env} {c1 c2 : Nat} {o1 o2 : List A
 
 theorem Seg.line {x y t i : Nat} (ht : t ≤ x) (hi : i ≤ y)
     {k p e c q c' : Nat} {s : MachineState} {a z : Env} {b : Ctx} {ops : List Act} {P Q : Inv}
-    (hp : At p s) (inside : p+k ≤ 95253)
+    (hp : At p s) (inside : p+k ≤ 95349)
     (same : ∀ j, j < k → read (p+j) = read (e+j)) (fit : Fit a t i s)
     (h : Seg x y e k a z c ops) (tr : Maps b t i ops P Q) (pre : P (view s) q)
     (tail : ∀ n r, At (p+k) n → Fit z t i n → Q (view n) r → Runs b n c' r) :
@@ -53,14 +53,14 @@ theorem Seg.line {x y t i : Nat} (ht : t ≤ x) (hi : i ≤ y)
 
 theorem unrolledS {x : Nat} {a z : Site} {c : Nat} {ops : List Act}
     (m k : Nat) (out : Env)
-    (len : z.pc = a.pc+k*(m+1)) (bound : z.pc ≤ 95253) (period : Periodic a.pc k m)
+    (len : z.pc = a.pc+k*(m+1)) (bound : z.pc ≤ 95349) (period : Periodic a.pc k m)
     (ok : Seg x m a.pc k a.env out c ops)
     (again : link out a.env id bumpI = true)
     (done : link out z.env (fixI m) id = true) : Repeats x m a z c ops := by
   intro b t ht P tr
   apply repeatWay m k P
   intro j hj s hp fit q pre c' tail
-  have le : a.pc+k*j+k ≤ 95253 := by
+  have le : a.pc+k*j+k ≤ 95349 := by
     have u := Nat.mul_le_mul_left k hj
     rw [len,Nat.mul_succ] at bound;omega
   apply Seg.line (e := a.pc) ht hj hp le (period j hj) fit ok (tr j hj) pre

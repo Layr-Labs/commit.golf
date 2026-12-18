@@ -2,7 +2,7 @@ import CommitGolfCandidate.C20C.EpiRun
 import CommitGolfCandidate.C20C.Adv
 set_option linter.deprecated false
 
-/-! # C20-C. One complete record (4398 → next record or 5217) -/
+/-! # C20-C. One complete record (4398 → next record or 5221) -/
 namespace C20C
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp
 open GradedTwoPermutation.Checker GradedTwoPermutation.Sampling
@@ -44,9 +44,9 @@ theorem record_run {o : Oracle} {s : MachineState} {X v A Q c : Nat} (i : Index)
     (Ev : ∀ k, k < 32 → (s.getMem (bv (v + 8 * k))).toNat = e.toNat / 2 ^ (64 * k) % 2 ^ 64)
     (alX : X % 8 = 0) (hX : X + 8 ≤ 68719476736) (alv : v % 8 = 0) (lov : 32768 ≤ v) (hvA : v + 256 ≤ A)
     (alA : A % 8 = 0) (hA : A + 448 ≤ 68719476736)
-    (loT : 32768 * 8 ≤ Q) (hiT : 8 * ((Q + 610) / 64) + 16 ≤ 68719476736) :
-    (∃ t L, Reach o s t L ∧ At 5309 t) ∨
-    (∃ t L, Reach o s t L ∧ At (if c = 1 then 5217 else 4398) t ∧
+    (loT : 32768 * 8 ≤ Q) (hiT : 8 * ((Q + 609) / 64) + 16 ≤ 68719476736) :
+    (∃ t L, Reach o s t L ∧ At 5313 t) ∨
+    (∃ t L, Reach o s t L ∧ At (if c = 1 then 5221 else 4398) t ∧
       C18.Trace L o.compression o.permutation i
         (BitVec.ofNat 128 ((s.getMem (bv A)).toNat + 2 ^ 64 * (s.getMem (bv (A + 8))).toNat)) (entryWords e) ∧
       T.Rows.Path (T.Rows.GradedStep L) (nodeAt i.val 0) 0 16
@@ -55,8 +55,8 @@ theorem record_run {o : Oracle} {s : MachineState} {X v A Q c : Nat} (i : Index)
         (BitVec.ofNat 256 (nw t (slotOf i.val) 4)) ∧
       nw t (slotOf i.val) 4 < 2 ^ 231 ∧ t.getByte (bv (seenOf i.val)) ≠ 0 ∧
       t.getReg .x18 = bv (X + 8) ∧ t.getReg .x14 = bv (v + 256) ∧ t.getReg .x16 = bv (c - 1) ∧
-      t.getReg .x15 = bv (A + 416) ∧ t.getReg .x22 = bv (8 * ((Q + 610) / 64)) ∧
-      t.getReg .x23 = bv ((Q + 610) % 64) ∧ t.getReg .x5 = 0 ∧
+      t.getReg .x15 = bv (A + 416) ∧ t.getReg .x22 = bv (8 * ((Q + 609) / 64)) ∧
+      t.getReg .x23 = bv ((Q + 609) % 64) ∧ t.getReg .x5 = 0 ∧
       (∀ q, RK q → t.getReg q = s.getReg q) ∧
       (∀ x < W64, 328 ≤ x → (x < v ∨ v + 256 ≤ x) → x ≠ seenOf i.val →
         (x < slotOf i.val ∨ slotOf i.val + 32 ≤ x) → t.getByte (bv x) = s.getByte (bv x)) ∧

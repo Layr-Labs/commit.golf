@@ -11,12 +11,12 @@ set_option exponentiation.threshold 2048
 
 /-- At the comparison entry, either control reaches the rejecting branch or
 all four words in the original state are equal. -/
-theorem compare_four (o : Oracle) {s : MachineState} (pc : At 5290 s)
+theorem compare_four (o : Oracle) {s : MachineState} (pc : At 5294 s)
     (x8 : s.getReg .x8 = bv 4294971392) (x26 : s.getReg .x26 = bv (addr 1)) :
-    (∃ t, Reach o s t [] ∧ At 5309 t) ∨ nw s 4294971392 4 = nw s (addr 1) 4 := by
+    (∃ t, Reach o s t [] ∧ At 5313 t) ∨ nw s 4294971392 4 = nw s (addr 1) 4 := by
   have loop (k : Nat) (lim : k ≤ 4) :
-      (∃ t, Reach o s t [] ∧ At 5309 t) ∨
-      (∃ t, Reach o s t [] ∧ At (5290+4*k) t ∧ C20E.Same s t ∧ ∀ j < k, equalWord s j) := by
+      (∃ t, Reach o s t [] ∧ At 5313 t) ∨
+      (∃ t, Reach o s t [] ∧ At (5294+4*k) t ∧ C20E.Same s t ∧ ∀ j < k, equalWord s j) := by
     induction k with
     | zero => exact .inr ⟨s,.refl _,pc,⟨fun _ _ _ => rfl,rfl⟩,fun j hj => by omega⟩
     | succ k ih =>
@@ -45,15 +45,15 @@ theorem compare_four (o : Oracle) {s : MachineState} (pc : At 5290 s)
   rw [w0,w1,w2,w3]
   rfl
 
-theorem root_eq (o : Oracle) {s : MachineState} (pc : At 5289 s) (g : CapRegs s 0) :
+theorem root_eq (o : Oracle) {s : MachineState} (pc : At 5293 s) (g : CapRegs s 0) :
     WP o s (fun e _ => e = .success → nw s 4294971392 4 = nw s (addr 1) 4) := by
   let l := [Instr.ADDI .x26 .x9 32]
-  obtain ⟨r,a⟩ := straight (o := o) pc (show covers 5289 l = true by decide +kernel)
+  obtain ⟨r,a⟩ := straight (o := o) pc (show covers 5293 l = true by decide +kernel)
     (by sym [l])
   have x26 : (seq s l).getReg .x26 = bv (addr 1) := by
     change s.getReg .x9 + signExtend12 32 = _
     rw [g.x9];rfl
-  rcases compare_four o (show At 5290 (seq s l) from a) g.x8 x26 with ⟨v,rv,av⟩|eq
+  rcases compare_four o (show At 5294 (seq s l) from a) g.x8 x26 with ⟨v,rv,av⟩|eq
   · exact wp_reach (r.trans rv) (wp_mono (rejection o av)
       (fun _ _ no yes => False.elim (no yes)))
   · intro _ _ _ _

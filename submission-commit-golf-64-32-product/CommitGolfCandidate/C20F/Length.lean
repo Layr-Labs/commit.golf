@@ -54,7 +54,7 @@ Both natural numbers are in range, so there is no equality by 64-bit wraparound.
 theorem length_fail (o : Oracle) {p : Positions} {s : MachineState} {len : Nat}
     (pc : At 4376 s) (h : ScanState p.card len (sortedGroups p) (frontier p) s)
     (bound : len ≤ candidate.sizes.proof) (bad : len ≠ expected p) :
-    ∃ t, Reach o s t [] ∧ At 5309 t := by
+    ∃ t, Reach o s t [] ∧ At 5313 t := by
   have lim := card_bound p
   have cap : C19B.Op.Caps (frontier p).length (leaves16 (frontier p)) := C20B.actual_caps p
   have ok : linearOK s arithmetic := by
@@ -64,7 +64,7 @@ theorem length_fail (o : Oracle) {p : Positions} {s : MachineState} {len : Nat}
   let u := seq s arithmetic
   have computed : u.getReg .x25 = bv (expected p) := by
     change s.getReg .x16 * bv 416 + s.getReg .x26 * bv 24 +
-      ((s.getReg .x16 * bv 610 + s.getReg .x26 * bv 46 - s.getReg .x27 * bv 7 + bv 7) >>> (3 : Nat)) = _
+      ((s.getReg .x16 * bv 609 + s.getReg .x26 * bv 46 - s.getReg .x27 * bv 7 + bv 7) >>> (3 : Nat)) = _
     have count : s.getReg .x26 = bv (frontier p).length := h.core.regs.count
     have lower : s.getReg .x27 = bv (leaves16 (frontier p)) := h.core.regs.lower
     have size : s.getReg .x16 = bv p.card := h.core.regs.size
@@ -81,7 +81,7 @@ theorem length_fail (o : Oracle) {p : Positions} {s : MachineState} {len : Nat}
   obtain ⟨v,rv,av,_⟩ := beq_to (o := o) 2 (show At 4393 u from a) op
     (by decide) (by decide) (by decide)
   rw [ite_eq_right ne] at av
-  obtain ⟨t,rt,at',_⟩ := jal_to (o := o) 5309 (show At 4394 v from av)
+  obtain ⟨t,rt,at',_⟩ := jal_to (o := o) 5313 (show At 4394 v from av)
     (by decide +kernel) (by decide) (by decide)
   exact ⟨t,(r.trans rv).trans rt,at'⟩
 

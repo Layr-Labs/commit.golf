@@ -66,7 +66,7 @@ theorem path9 : Piece Tall Tall 4684 4709 24 43 20 0 :=
 theorem path10 : Piece Tall Tall 4709 4734 24 41 20 0 :=
   high_piece (i := 10) (by decide +kernel) (by decide +kernel) (by decide) (by decide)
 
-theorem path11 : Piece Tall Tall 4734 4759 24 40 20 0 :=
+theorem path11 : Piece Tall Tall 4734 4759 24 39 20 0 :=
   high_piece (i := 11) (by decide +kernel) (by decide +kernel) (by decide) (by decide)
 
 theorem path12 : Piece Tall Tall 4759 4784 24 39 20 0 :=
@@ -81,10 +81,10 @@ theorem path14 : Piece Tall Tall 4809 4834 24 39 20 0 :=
 theorem path15 : Piece Tall Tall 4834 4859 24 39 20 0 :=
   high_piece (i := 15) (by decide +kernel) (by decide +kernel) (by decide) (by decide)
 
-theorem path_tail : Piece Tall Tall 4609 4859 240 418 200 0 :=
+theorem path_tail : Piece Tall Tall 4609 4859 240 417 200 0 :=
   (path6.join (path7.join (path8.join (path9.join (path10.join (path11.join (path12.join (path13.join (path14.join path15 (by decide)) (by decide)) (by decide)) (by decide)) (by decide)) (by decide)) (by decide)) (by decide)) (by decide))
 
-theorem upper (x y : Nat) : Piece (Ready x y) Tall 4607 4859 240 418 202 0 :=
+theorem upper (x y : Nat) : Piece (Ready x y) Tall 4607 4859 240 417 202 0 :=
   Piece.join (@start_path x y) path_tail (by decide)
 
 end C19B.Op

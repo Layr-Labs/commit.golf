@@ -34,7 +34,7 @@ theorem honest_wire (o : Oracle) (m : Message) (s : CompleteSaltTape) (p : Posit
 theorem split_widths (heap : Nat → Digest) (p : Positions) (s : CompleteSaltTape) :
     widths (· / 64) (payload heap p s) = 52*p.card+3*(frontier p).length ∧
     widths (· % 64) (payload heap p s) + 7*leaves16 (frontier p) =
-      610*p.card+46*(frontier p).length := by
+      609*p.card+46*(frontier p).length := by
   have a := widths_positions p heap (fun i => s i.val) (ordered p)
   have b := widths_frontier heap (frontier p)
   have c := (node_sums (frontier p)).2.1

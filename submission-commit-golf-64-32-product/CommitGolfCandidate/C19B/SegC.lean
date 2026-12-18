@@ -7,7 +7,7 @@ open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 set_option autoImplicit false
 
 def SegC (x y e k : Nat) (a b : Env) (c q : Nat) : Prop :=
-  ∀ (t i p c' q' : Nat) (s : MachineState), t ≤ x → i ≤ y → At p s → p+k ≤ 95253 →
+  ∀ (t i p c' q' : Nat) (s : MachineState), t ≤ x → i ≤ y → At p s → p+k ≤ 95349 →
     (∀ j, j < k → read (p+j) = read (e+j)) → Fit a t i s →
     (∀ n, At (p+k) n → Fit b t i n → Good n c' q') → Good s (c+c') (q+q')
 
@@ -29,14 +29,14 @@ theorem SegC.join {x y e k1 k2 : Nat} {a m b : Env} {c1 q1 c2 q2 : Nat}
 
 theorem unrollS {x : Nat} {a b : Site} {c q : Nat}
     (m k : Nat) (out : Env)
-    (len : b.pc = a.pc+k*(m+1)) (bound : b.pc ≤ 95253) (period : Periodic a.pc k m)
+    (len : b.pc = a.pc+k*(m+1)) (bound : b.pc ≤ 95349) (period : Periodic a.pc k m)
     (ok : SegC x m a.pc k a.env out c q)
     (again : link out a.env id bumpI = true)
     (done : link out b.env (fixI m) id = true) :
     Path x a b ((m+1)*c) ((m+1)*q) := by
   apply repeatPath m k
   intro t ht j hj s hp fit c' q' tail
-  have le : a.pc+k*j+k ≤ 95253 := by
+  have le : a.pc+k*j+k ≤ 95349 := by
     have u := Nat.mul_le_mul_left k hj
     rw [len,Nat.mul_succ] at bound; omega
   apply ok t j _ _ _ s ht hj hp le (period j hj) fit

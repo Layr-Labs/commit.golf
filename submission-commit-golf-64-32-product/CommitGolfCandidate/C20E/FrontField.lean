@@ -16,38 +16,38 @@ theorem width_rem (n : Nat) : capWidth n = 192+remBits n := by
   unfold capWidth remBits;split_ifs <;> omega
 
 theorem frontier_code (n : Nat) :
-    covers (if n < 256 then 5246 else 5223) (fieldPart .x27 (remBits n)) = true := by
+    covers (if n < 256 then 5250 else 5227) (fieldPart .x27 (remBits n)) = true := by
   unfold remBits
   split
   · decide +kernel
   · decide +kernel
 
 theorem frontier_jump (o : Oracle) {s : MachineState} {n : Nat}
-    (pc : At ((if n < 256 then 5246 else 5223)+22) s) :
-    ∃ u, Reach o s u [] ∧ At 5268 u ∧ (∀ q, u.getReg q = s.getReg q) ∧ u.mem = s.mem := by
+    (pc : At ((if n < 256 then 5250 else 5227)+22) s) :
+    ∃ u, Reach o s u [] ∧ At 5272 u ∧ (∀ q, u.getReg q = s.getReg q) ∧ u.mem = s.mem := by
   by_cases low : n < 256
   · rw [ite_eq_left low] at pc
     exact ⟨s,.refl _,pc,fun _ => rfl,rfl⟩
   · rw [ite_eq_right low] at pc
-    have op : instr 5245 = some (.JAL .x0 (BitVec.ofNat 21 (4*(5268-5245)))) := by decide +kernel
-    obtain ⟨t,r,a,G,M,_⟩ := jal_to (o := o) 5268 pc op (by decide) (by decide)
+    have op : instr 5249 = some (.JAL .x0 (BitVec.ofNat 21 (4*(5272-5249)))) := by decide +kernel
+    obtain ⟨t,r,a,G,M,_⟩ := jal_to (o := o) 5272 pc op (by decide) (by decide)
     exact ⟨t,r,a,G,funext M⟩
 
 theorem frontier_latch (o : Oracle) {s : MachineState} {a : Nat}
-    (pc : At 5268 s) (r20 : s.getReg .x20 = bv a) :
-    ∃ u, Reach o s u [] ∧ At 5217 u ∧ u.getReg .x20 = bv (a+2) ∧
+    (pc : At 5272 s) (r20 : s.getReg .x20 = bv a) :
+    ∃ u, Reach o s u [] ∧ At 5221 u ∧ u.getReg .x20 = bv (a+2) ∧
       (∀ q, q ≠ .x20 → u.getReg q = s.getReg q) ∧ u.mem = s.mem := by
   let code := [Instr.ADDI .x20 .x20 2]
-  obtain ⟨r,h⟩ := straight (o := o) pc (show covers 5268 code = true by decide +kernel)
+  obtain ⟨r,h⟩ := straight (o := o) pc (show covers 5272 code = true by decide +kernel)
     (by sym [code])
-  have op : instr 5269 = some (.JAL .x0 (BitVec.ofNat 21 (2097152-4*(5269-5217)))) := by decide +kernel
-  obtain ⟨t,rt,at',G,M,_⟩ := jal_back (o := o) 5217 h op (by decide) (by decide)
+  have op : instr 5273 = some (.JAL .x0 (BitVec.ofNat 21 (2097152-4*(5273-5221)))) := by decide +kernel
+  obtain ⟨t,rt,at',G,M,_⟩ := jal_back (o := o) 5221 h op (by decide) (by decide)
   refine ⟨t,r.trans rt,at',?_,?_,show t.mem=(seq s code).mem from funext M⟩
   · rw [G];sym [code,r20]
   · intro q ne;have h' := Ne.symm ne;rw [G];sym [code,ne,h']
 
 structure Filled (s t : MachineState) (A Q a n : Nat) (ns : List Nat) (f : Nat → Digest) : Prop where
-  pc : At 5217 t
+  pc : At 5221 t
   regs : Common t (A+24) (Q+remBits n)
   x20 : t.getReg .x20 = bv (a+2)
   x21 : t.getReg .x21 = bv (a+2+2*ns.length)

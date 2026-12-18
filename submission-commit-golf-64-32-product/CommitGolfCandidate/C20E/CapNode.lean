@@ -13,13 +13,13 @@ set_option maxHeartbeats 3000000
 def clear18 : List Instr :=
   [.LD .x1 .x12 24,.SLLI .x1 .x1 18,.SRLI .x1 .x1 18,.SD .x12 .x1 24]
 
-theorem capMask (o : Oracle) {s : MachineState} {a : Nat} (pc : At 5283 s)
+theorem capMask (o : Oracle) {s : MachineState} {a : Nat} (pc : At 5287 s)
     (dst : s.getReg .x12 = bv a) (al : a%8=0) (hi : a+32 ≤ 32768) :
-    ∃ t, Reach o s t [] ∧ At 5287 t ∧ nw t a 4 = nw s a 4 % 2^238 ∧
+    ∃ t, Reach o s t [] ∧ At 5291 t ∧ nw t a 4 = nw s a 4 % 2^238 ∧
       (∀ q, q ≠ .x1 → t.getReg q = s.getReg q) ∧
       (∀ b, b%8=0 → b+8 ≤ W64 → b ≠ a+24 → t.getMem (bv b) = s.getMem (bv b)) := by
   have ok : linearOK s clear18 := by sym [clear18,dst]
-  obtain ⟨r,a'⟩ := straight (o := o) pc (show covers 5283 clear18 = true by decide +kernel) ok
+  obtain ⟨r,a'⟩ := straight (o := o) pc (show covers 5287 clear18 = true by decide +kernel) ok
   let t := seq s clear18
   have mem (b : Nat) (bl : b%8=0) (bh : b+8 ≤ W64) (ne : b ≠ a+24) :
       t.getMem (bv b) = s.getMem (bv b) := by unfold t; sym [clear18,dst]
@@ -42,14 +42,14 @@ structure CapRegs (s : MachineState) (n : Nat) : Prop where
 
 def setupCap : List Instr := [.SLLI .x1 .x26 5,.ADD .x12 .x9 .x1,.ADD .x10 .x12 .x1]
 
-theorem capWrite (o : Oracle) {s : MachineState} {n : Nat} (pc : At 5279 s)
+theorem capWrite (o : Oracle) {s : MachineState} {n : Nat} (pc : At 5283 s)
     (g : CapRegs s n) (hi : n < 256) :
-    ∃ t L, Reach o s t L ∧ At 5287 t ∧ CapRegs t n ∧
+    ∃ t L, Reach o s t L ∧ At 5291 t ∧ CapRegs t n ∧
       nw t (addr n) 4 = (o.compression (cin s (addr (2*n)))).toNat % 2^238 ∧
       ∀ a, a%8=0 → a+8 ≤ W64 → (a+8 ≤ addr n ∨ addr n+32 ≤ a) →
         t.getMem (bv a) = s.getMem (bv a) := by
   have ok : linearOK s setupCap := by sym [setupCap]
-  obtain ⟨r,a⟩ := straight (o := o) pc (show covers 5279 setupCap = true by decide +kernel) ok
+  obtain ⟨r,a⟩ := straight (o := o) pc (show covers 5283 setupCap = true by decide +kernel) ok
   let u := seq s setupCap
   have sh : bv n <<< (5 : Nat) = bv (n*32) := bv_shl 5 (by norm_num;omega)
   have x12 : u.getReg .x12 = bv (addr n) := by
@@ -58,7 +58,7 @@ theorem capWrite (o : Oracle) {s : MachineState} {n : Nat} (pc : At 5279 s)
     unfold u;sym [setupCap,g.x26,g.x9,sh];congr 1;unfold addr;omega
   have al : addr n%8=0 := by unfold addr;omega
   have lim : addr n+32 ≤ 32768 := by unfold addr;omega
-  obtain ⟨v,r',a',G,e,M⟩ := compress_run (o := o) (show At 5282 u from a)
+  obtain ⟨v,r',a',G,e,M⟩ := compress_run (o := o) (show At 5286 u from a)
     (by decide +kernel) g.x5 g.x13 g.x11 x10 x12 (by unfold addr;omega) al (by unfold addr;omega) (by omega)
   obtain ⟨t,rt,at',val,F,T⟩ := capMask o a' ((G _).trans x12) al lim
   refine ⟨t,_,(r.trans r').trans rt,at',⟨?_,?_,?_,?_,?_,?_⟩,?_,?_⟩

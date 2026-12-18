@@ -14,20 +14,20 @@ def Unchanged (q : Reg) : Prop := Kept q ∧ q ≠ .x11 ∧ q ≠ .x13 ∧ q ≠
 
 structure RecordPost (s t : MachineState) (i : Index) (v A Q : Nat) (fs : Fields)
     (heap : Nat → Digest) : Prop where
-  pc : At 5178 t
+  pc : At 5181 t
   x19 : t.getReg .x19 = bv i.val
   x26 : t.getReg .x26 = bv 128
   x15 : t.getReg .x15 = bv (A+416)
-  x22 : t.getReg .x22 = bv (8*((Q+610)/64))
-  x23 : t.getReg .x23 = bv ((Q+610)%64)
-  dec : Decoder t (A+416) (Q+610) fs
+  x22 : t.getReg .x22 = bv (8*((Q+609)/64))
+  x23 : t.getReg .x23 = bv ((Q+609)%64)
+  dec : Decoder t (A+416) (Q+609) fs
   group : nw t 128 4 = (heap (c4Group i)).toNat
   regs : ∀ q, Unchanged q → t.getReg q = s.getReg q
   mem : ∀ a, a%8=0 → a+8 ≤ W64 → 328 ≤ a → (a+8 ≤ v ∨ v+256 ≤ a) →
     t.getMem (bv a) = s.getMem (bv a)
 
 theorem widths_path (f : Nat → Digest) (i : Index) :
-    widths (· / 64) (pathFields f i) = 50 ∧ widths (· % 64) (pathFields f i) = 610 := by
+    widths (· / 64) (pathFields f i) = 50 ∧ widths (· % 64) (pathFields f i) = 609 := by
   simp only [pathFields,widths,List.map_map,Function.comp_def,sibling]
   decide +kernel
 
@@ -67,7 +67,7 @@ theorem record (o : Oracle) (m : Message) (z : CompleteSaltTape) (i : Index)
     · exact dec.tail.move fun j h l r => M j h l (by unfold proofBase at r;omega) (.inr (by omega))
   obtain ⟨t,L',R',frame,path⟩ := all_levels o d i start
   have w := widths_path f i
-  change Path f i 16 5178 (A+16+8*widths (· / 64) (pathFields f i)) (Q+widths (· % 64) (pathFields f i)) fs t at path
+  change Path f i 16 5181 (A+16+8*widths (· / 64) (pathFields f i)) (Q+widths (· % 64) (pathFields f i)) fs t at path
   rw [w.1,w.2,show A+16+8*50=A+416 by omega] at path
   refine ⟨t,_,R.trans R',path.pc,path.x19,path.x26,path.x15,path.x22,path.x23,path.decode,
     path.value,?_,?_⟩

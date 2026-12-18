@@ -13,7 +13,7 @@ open CommitGolf.C18
 def lengths : List Instr := [
   .ADDI .x1 .x0 416, .MUL .x1 .x16 .x1, .ADDI .x2 .x0 24,
   .MUL .x2 .x26 .x2, .ADD .x1 .x1 .x2, .ADD .x22 .x15 .x1,
-  .ADDI .x2 .x0 610, .MUL .x2 .x16 .x2, .ADDI .x3 .x0 46,
+  .ADDI .x2 .x0 609, .MUL .x2 .x16 .x2, .ADDI .x3 .x0 46,
   .MUL .x3 .x26 .x3, .ADD .x2 .x2 .x3, .ADDI .x3 .x0 7,
   .MUL .x3 .x27 .x3, .SUB .x2 .x2 .x3, .ADDI .x2 .x2 7,
   .SRLI .x2 .x2 3, .ADD .x25 .x1 .x2, .ADDI .x23 .x0 0,
@@ -35,10 +35,10 @@ theorem div8 (t : Nat) (h : t < 18446744073709551616) :
   omega
 
 theorem mulB (k f l : Nat) (lim : k ≤ 16777216) (cap : Caps f l) :
-    (w k * w 610 + w f * w 46 - w l * w 7 + w 7) >>> (3 : Nat) =
+    (w k * w 609 + w f * w 46 - w l * w 7 + w 7) >>> (3 : Nat) =
       w ((tailBits k f l + 7)/8) := by
   obtain ⟨a,b,_⟩ := cap
-  have h : w k * w 610 + w f * w 46 - w l * w 7 + w 7 = w (tailBits k f l + 7) := by
+  have h : w k * w 609 + w f * w 46 - w l * w 7 + w 7 = w (tailBits k f l + 7) := by
     unfold w tailBits
     rw [BitVec.ofNat_mul_ofNat,BitVec.ofNat_mul_ofNat,BitVec.ofNat_mul_ofNat,
       BitVec.ofNat_add_ofNat,BitVec.ofNat_sub_ofNat_of_le _ _ (by omega) (by omega),
@@ -58,8 +58,8 @@ structure Live (k f l j : Nat) (s : MachineState) : Prop where
   len : s.getReg .x25 = w (wire k f l)
   pairs : s.getReg .x28 = 9126805504
   fast : s.getReg .x15 = w (34359738368+416*j)
-  slow : s.getReg .x22 = w (origin k f+8*(610*j/64))
-  bit : s.getReg .x23 = w ((610*j)%64)
+  slow : s.getReg .x22 = w (origin k f+8*(609*j/64))
+  bit : s.getReg .x23 = w ((609*j)%64)
 
 theorem length_block {s : MachineState} {k f l : Nat} {g : List Nat}
     (pc : At 4374 s) (h : Scan k g f l s) (cap : Caps f l) (lim : k ≤ 16777216) :
@@ -68,7 +68,7 @@ theorem length_block {s : MachineState} {k f l : Nat} {g : List Nat}
     simp only [lengths,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcPut]; simp
   let x := s.getReg .x16 * w 416 + s.getReg .x26 * w 24
-  let y := (s.getReg .x16 * w 610 + s.getReg .x26 * w 46 - s.getReg .x27 * w 7 + w 7) >>> (3 : Nat)
+  let y := (s.getReg .x16 * w 609 + s.getReg .x26 * w 46 - s.getReg .x27 * w 7 + w 7) >>> (3 : Nat)
   have hx : x = w (416*k+24*f) := by unfold x; rw [h.size,h.count,mulA]
   have hy : y = w ((tailBits k f l+7)/8) := by
     unfold y; rw [h.size,h.count,h.lower,mulB _ _ _ lim cap]

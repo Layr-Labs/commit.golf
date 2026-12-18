@@ -12,14 +12,14 @@ namespace Prover
 abbrev img := Artifact.submission.image .commit
 
 def word (p : Nat) : BitVec 32 :=
-  if h : p < 95253 then Artifact.commitCode.get 32 ⟨p,h⟩ else 0
+  if h : p < 95349 then Artifact.commitCode.get 32 ⟨p,h⟩ else 0
 
 def read (p : Nat) : Instr :=
   match decodeInstruction (word p) with
   | some (.base i) => i
   | _ => .NOP
 
-theorem fetch_at {s : MachineState} {p : Nat} (h : At p s) (lt : p < 95253)
+theorem fetch_at {s : MachineState} {p : Nat} (h : At p s) (lt : p < 95349)
     (valid : read p ≠ .NOP) : fetch img s = some (.base (read p)) := by
   have look : (ArtifactEncoding.decode 32 Artifact.commitCode)[p]? = some (word p) := by
     simp only [ArtifactEncoding.decode,List.getElem?_ofFn,lt,↓reduceDIte,word]

@@ -15,7 +15,7 @@ def pathFields (f : Nat → Digest) (i : Index) := (List.range 16).map (sibling 
 /-- All sixteen levels of a single record. C20C.Chain supplies the
 instruction checks for every block in the frozen checker. -/
 theorem all_levels (o : Oracle) (d : DigestTape) (i : Index) :
-    Advance o (gradedHeap o.compression d) i 4437 0 5178 16
+    Advance o (gradedHeap o.compression d) i 4437 0 5181 16
       (pathFields (gradedHeap o.compression d) i) := by
   have b1 : Advance o (gradedHeap o.compression d) i 4437 0 4466 1
       [sibling (gradedHeap o.compression d) i 0] := full1 o d i code1
@@ -37,17 +37,17 @@ theorem all_levels (o : Oracle) (d : DigestTape) (i : Index) :
       [sibling (gradedHeap o.compression d) i 8] := tagged o d i 0 code9 rfl rfl rfl rfl rfl (by decide) (by decide) (by decide)
   have b10 : Advance o (gradedHeap o.compression d) i 4788 9 4839 10
       [sibling (gradedHeap o.compression d) i 9] := tagged o d i 1 code10 rfl rfl rfl rfl rfl (by decide) (by decide) (by decide)
-  have b11 : Advance o (gradedHeap o.compression d) i 4839 10 4893 11
+  have b11 : Advance o (gradedHeap o.compression d) i 4839 10 4896 11
       [sibling (gradedHeap o.compression d) i 10] := tagged o d i 2 code11 rfl rfl rfl rfl rfl (by decide) (by decide) (by decide)
-  have b12 : Advance o (gradedHeap o.compression d) i 4893 11 4950 12
+  have b12 : Advance o (gradedHeap o.compression d) i 4896 11 4953 12
       [sibling (gradedHeap o.compression d) i 11] := tagged o d i 3 code12 rfl rfl rfl rfl rfl (by decide) (by decide) (by decide)
-  have b13 : Advance o (gradedHeap o.compression d) i 4950 12 5007 13
+  have b13 : Advance o (gradedHeap o.compression d) i 4953 12 5010 13
       [sibling (gradedHeap o.compression d) i 12] := tagged o d i 4 code13 rfl rfl rfl rfl rfl (by decide) (by decide) (by decide)
-  have b14 : Advance o (gradedHeap o.compression d) i 5007 13 5064 14
+  have b14 : Advance o (gradedHeap o.compression d) i 5010 13 5067 14
       [sibling (gradedHeap o.compression d) i 13] := tagged o d i 5 code14 rfl rfl rfl rfl rfl (by decide) (by decide) (by decide)
-  have b15 : Advance o (gradedHeap o.compression d) i 5064 14 5121 15
+  have b15 : Advance o (gradedHeap o.compression d) i 5067 14 5124 15
       [sibling (gradedHeap o.compression d) i 14] := tagged o d i 6 code15 rfl rfl rfl rfl rfl (by decide) (by decide) (by decide)
-  have b16 : Advance o (gradedHeap o.compression d) i 5121 15 5178 16
+  have b16 : Advance o (gradedHeap o.compression d) i 5124 15 5181 16
       [sibling (gradedHeap o.compression d) i 15] := tagged o d i 7 code16 rfl rfl rfl rfl rfl (by decide) (by decide) (by decide)
   intro s A Q fs g
   exact (b1.trans (b2.trans (b3.trans (b4.trans (b5.trans (b6.trans (b7.trans (b8.trans (b9.trans (b10.trans (b11.trans (b12.trans (b13.trans (b14.trans (b15.trans (b16)))))))))))))))) g

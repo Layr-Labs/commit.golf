@@ -40,7 +40,7 @@ theorem restP_run {o : Oracle} {s : MachineState} {p A B D u c r : Nat} (pc : At
   rw [fp2_len, show p + 20 + 1 + 6 = p + 27 by omega] at c5
   have opb : instr (p + 20) = some (.BLTU .x2 .x3 28) := by
     have := cb; simp only [covers, Bool.and_eq_true, decide_eq_true_eq] at this; exact this.1
-  have op5 : p + 27 < 5312 := by
+  have op5 : p + 27 < 5316 := by
     have := c5; unfold fp3 at this
     simp only [covers, Bool.and_eq_true, decide_eq_true_eq] at this
     exact instr_lt this.1

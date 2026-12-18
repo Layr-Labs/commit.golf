@@ -92,7 +92,7 @@ theorem gradedHeap_leaf (compress : Compression) (leaves : DigestTape) (i : Inde
 /-- Field width of the sibling at `level` (the sibling node has height `level`). -/
 def levelWidth (level : Nat) : Nat :=
   if level ≤ 1 then 256 else if level ≤ 5 then 240 else if level ≤ 8 then 238
-  else if level = 9 then 235 else if level = 10 then 233 else if level = 11 then 232 else 231
+  else if level = 9 then 235 else if level = 10 then 233 else 231
 
 /-- Field width of a cap-frontier node: height 16 nodes are `[256, 512)`. -/
 def capWidth (node : Nat) : Nat := if 256 ≤ node then 231 else 238
@@ -339,16 +339,16 @@ theorem hardIndex_frozen :
     [256, 511, 512, 1023, 1024, 2047, 2048, 4095, 4096, 8191, 8192, 16383, 16384, 32767, 32768, 65535].map
       (fun n => (k (hardIndex n), b (hardIndex n))) =
     [(12,231), (12,231), (12,231), (12,231), (12,231), (12,231), (12,231), (12,231),
-     (12,231), (12,231), (9,232), (9,232), (6,233), (6,233), (3,235), (3,235)] := by decide
+     (12,231), (12,231), (12,231), (12,231), (6,233), (6,233), (3,235), (3,235)] := by decide
 
 theorem levelWidth_frozen :
-    (List.range 16).map levelWidth = [256, 256, 240, 240, 240, 240, 238, 238, 238, 235, 233, 232, 231, 231, 231, 231] := by
+    (List.range 16).map levelWidth = [256, 256, 240, 240, 240, 240, 238, 238, 238, 235, 233, 231, 231, 231, 231, 231] := by
   decide
 
-/-- The record of one position carries `52` aligned words and `610` remainder bits. -/
+/-- The record of one position carries `52` aligned words and `609` remainder bits. -/
 theorem position_field_split :
     ((128 :: (List.range 16).map levelWidth).map (fun w => w / 64)).sum = 52 ∧
-      ((128 :: (List.range 16).map levelWidth).map (fun w => w % 64)).sum = 610 := by decide
+      ((128 :: (List.range 16).map levelWidth).map (fun w => w % 64)).sum = 609 := by decide
 
 #print axioms c8_hiding_of_refines
 #print axioms tdProof_honest

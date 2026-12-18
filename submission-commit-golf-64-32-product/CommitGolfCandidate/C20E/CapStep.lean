@@ -28,18 +28,18 @@ theorem node_height {n : Nat} (pos : 0 < n) (hi : n < 256) : ∃ d < 8, lvl (d+1
   · exact ⟨6,by decide,by norm_num [lvl];omega⟩
   exact ⟨7,by decide,by norm_num [lvl];omega⟩
 
-theorem capBranch (o : Oracle) {s : MachineState} {n : Nat} (pc : At 5277 s)
+theorem capBranch (o : Oracle) {s : MachineState} {n : Nat} (pc : At 5281 s)
     (h : CapRegs s n) (hi : n < 256) :
-    ∃ t, Reach o s t [] ∧ At (if C19B.Op.flag s n=0 then 5287 else 5279) t ∧
+    ∃ t, Reach o s t [] ∧ At (if C19B.Op.flag s n=0 then 5291 else 5283) t ∧
       CapRegs t n ∧ t.mem=s.mem := by
   let l := [Instr.LBU .x1 .x26 1024]
   have ok : linearOK s l := by sym [l,h.x26]
-  obtain ⟨r,a⟩ := straight (o := o) pc (show covers 5277 l = true by decide +kernel) ok
+  obtain ⟨r,a⟩ := straight (o := o) pc (show covers 5281 l = true by decide +kernel) ok
   let u := seq s l
   have x1 : u.getReg .x1 = (C19B.Op.flag s n).zeroExtend 64 := by
     unfold u C19B.Op.flag C19B.mb;sym [l,h.x26,Nat.add_comm n 1024]
-  have op : instr 5278 = some (.BEQ .x1 .x0 (BitVec.ofNat 13 (4*9))) := by decide +kernel
-  obtain ⟨t,rt,at',G,M,_⟩ := beq_to (o := o) 9 (show At 5278 u from a) op
+  have op : instr 5282 = some (.BEQ .x1 .x0 (BitVec.ofNat 13 (4*9))) := by decide +kernel
+  obtain ⟨t,rt,at',G,M,_⟩ := beq_to (o := o) 9 (show At 5282 u from a) op
     (by decide) (by decide) (by decide)
   refine ⟨t,r.trans rt,?_,⟨(G .x5).trans h.x5,(G .x8).trans h.x8,(G .x9).trans h.x9,
     (G .x11).trans h.x11,(G .x13).trans h.x13,(G .x26).trans h.x26⟩,show t.mem=u.mem from funext M⟩
@@ -57,8 +57,8 @@ structure CapState (o : Oracle) (d : DigestTape) (p : Positions) (s : MachineSta
   ready : Ready (gradedHeap o.compression d) (sortedGroups p) s n
 
 theorem cap_body (o : Oracle) {s : MachineState} {n : Nat} {d : DigestTape} {p : Positions}
-    (pc : At 5277 s) (h : CapState o d p s n) (pos : 0 < n) (hi : n < 256) :
-    ∃ t L, Reach o s t L ∧ At 5287 t ∧ CapRegs t n ∧
+    (pc : At 5281 s) (h : CapState o d p s n) (pos : 0 < n) (hi : n < 256) :
+    ∃ t L, Reach o s t L ∧ At 5291 t ∧ CapRegs t n ∧
       Locked (gradedHeap o.compression d) p t ∧
       Ready (gradedHeap o.compression d) (sortedGroups p) t (n-1) := by
   obtain ⟨u,r,a,g,m⟩ := capBranch o pc h.regs hi

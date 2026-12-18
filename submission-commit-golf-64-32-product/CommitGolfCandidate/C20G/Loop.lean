@@ -32,8 +32,8 @@ theorem join {s u t : MachineState} {n : Nat} {A B : List PublicRow} (hi : n < 2
     exact gs_mono (fun _ hv => List.mem_append_right _ hv) (b.step k h pos (by omega) lo nz)
 
 theorem run_cap (o : Oracle) {s : MachineState} {n : Nat} (hi : n ≤ 255)
-    (pc : At (if n=0 then 5289 else 5277) s) (g : CapRegs s n) (small : Small s) :
-    ∃ t L, Reach o s t L ∧ At 5289 t ∧ CapRegs t 0 ∧ Links s t n L := by
+    (pc : At (if n=0 then 5293 else 5281) s) (g : CapRegs s n) (small : Small s) :
+    ∃ t L, Reach o s t L ∧ At 5293 t ∧ CapRegs t 0 ∧ Links s t n L := by
   induction n generalizing s with
   | zero =>
     exact ⟨s,[],.refl _,pc,g,rfl,fun _ _ _ => rfl,fun _ _ pos lim => False.elim (by omega)⟩

@@ -23,8 +23,21 @@ theorem tagCall {i : Instr} (h : isCall i = true) : i = .ECALL := by
   · rfl
   contradiction
 
+theorem cnt_byte_safe (s : MachineState) (x : Word) (v : BitVec 8) {t : Nat} (ht : t ≤ 255)
+    (out : 1280 ≤ x.toNat ∨ x.toNat + 1 ≤ 1024) :
+    cnt (s.setByte x v) t = cnt s t := by
+  unfold cnt flags
+  congr 1
+  apply Finset.filter_congr
+  intro j hj
+  have le := Finset.mem_Icc.mp hj
+  have g := getByte_setByte s (word_lt x) (m := 1024+j) (by omega) v
+  have ne : x.toNat ≠ 1024+j := by omega
+  simp only [mb, BitVec.ofNat_toNat, BitVec.setWidth_eq, ne, ↓reduceIte] at g ⊢
+  rw [g]
+
 theorem transfer {b : Block} {p : Nat} {s n : MachineState} {i : Instr} {fee t : Nat}
-    (hp : At p s) (small : p < 5312) (hs : Holds (b.pre p) s) (ok : row b p = true)
+    (hp : At p s) (small : p < 5316) (hs : Holds (b.pre p) s) (ok : row b p = true)
     (hi : instr p = some i) (step : Move s i n fee) (ht : t ≤ 255) :
     ∃ (q : Nat × AState) (d : Nat), edge b p d q = true ∧ At q.1 n ∧
       Holds q.2 n ∧ Keeps b s n ∧ cnt n t + fee ≤ cnt s t + d := by
@@ -41,22 +54,34 @@ theorem transfer {b : Block} {p : Nat} {s n : MachineState} {i : Instr} {fee t :
       cases tagCall e
       contradiction
     split at ok
-    · rename_i e
-      obtain ⟨a,v,off,rfl⟩ := tagSB e
+    · rename_i a v off _
       simp only [ordinaryStep] at st
       split at st
       · cases st
-        refine ⟨_,1,ok,pc_next hp low,holds_same hs ?_,?_,?_⟩
-        · intro r; simp [execInstrBr,getReg_setByte]
-        · intro r _; simp [execInstrBr,getReg_setByte]
-        · exact cnt_byte _ _ _ ht
+        by_cases hsafe : sbSafe (b.pre p) a off = true
+        · simp only [hsafe, ↓reduceIte] at ok
+          have am := address_mem hs a off
+          simp only [sbSafe, writeOK, Bool.and_eq_true, decide_eq_true_eq] at hsafe
+          have out : 1280 ≤ (s.getReg a + signExtend12 off).toNat ∨
+              (s.getReg a + signExtend12 off).toNat + 1 ≤ 1024 := by
+            have := am.1; have := am.2; omega
+          refine ⟨_,0,ok,pc_next hp low,holds_same hs ?_,?_,?_⟩
+          · intro r; simp [execInstrBr,getReg_setByte]
+          · intro r _; simp [execInstrBr,getReg_setByte]
+          · simp only [execInstrBr, cnt_pc]
+            rw [cnt_byte_safe _ _ _ ht out]
+        · simp [hsafe] at ok
+          refine ⟨_,1,ok,pc_next hp low,holds_same hs ?_,?_,?_⟩
+          · intro r; simp [execInstrBr,getReg_setByte]
+          · intro r _; simp [execInstrBr,getReg_setByte]
+          · exact cnt_byte _ _ _ ht
       contradiction
-    split at ok
-    · rename_i u hu
-      simp only [validEff, Bool.and_eq_true, List.all_eq_true,decide_eq_true_eq] at ok
-      obtain ⟨q,mem,pc,h,reg,frame⟩ := absStep_sound hu hp low hs ok.1.1 st
-      exact ⟨q,0,ok.2 q mem,pc,h,fun r hr => reg r (ok.1.2 r hr),by rw [cnt_eq frame ht]⟩
-    contradiction
+    · split at ok
+      · rename_i u hu
+        simp only [validEff, Bool.and_eq_true, List.all_eq_true,decide_eq_true_eq] at ok
+        obtain ⟨q,mem,pc,h,reg,frame⟩ := absStep_sound hu hp low hs ok.1.1 st
+        exact ⟨q,0,ok.2 q mem,pc,h,fun r hr => reg r (ok.1.2 r hr),by rw [cnt_eq frame ht]⟩
+      contradiction
 
 theorem stop {p : Nat} {s : MachineState} (hp : At p s) (hi : instr p = some .ECALL)
     (tag : regs s .x5 = 1) : Safe s 0 0 := by
@@ -83,13 +108,13 @@ theorem ordinary {p : Nat} {s : MachineState} {t c : Nat} {i : Instr} (hp : At p
     · contradiction
   | pub _ _ _ _ => contradiction
 
-theorem reject {s : MachineState} (hp : At 5309 s) : Safe s 2 0 := by
+theorem reject {s : MachineState} (hp : At 5313 s) : Safe s 2 0 := by
   apply ordinary (i := .ADDI .x5 .x0 1) hp rfl rfl rfl
   intro _
-  have hp' : At 5310 (execInstrBr s (.ADDI .x5 .x0 1)) := pc_next hp (by decide)
+  have hp' : At 5314 (execInstrBr s (.ADDI .x5 .x0 1)) := pc_next hp (by decide)
   apply ordinary (i := .ADDI .x10 .x0 1) hp' rfl rfl rfl
   intro _
-  have hp'' : At 5311 (execInstrBr (execInstrBr s (.ADDI .x5 .x0 1)) (.ADDI .x10 .x0 1)) :=
+  have hp'' : At 5315 (execInstrBr (execInstrBr s (.ADDI .x5 .x0 1)) (.ADDI .x10 .x0 1)) :=
     pc_next hp' (by decide)
   exact stop hp'' rfl rfl
 

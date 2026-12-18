@@ -104,10 +104,10 @@ private theorem recordB_4654 : rows recordB 4654 128 = true := by decide +kernel
 private theorem recordB_4782 : rows recordB 4782 128 = true := by decide +kernel
 private theorem recordB_4910 : rows recordB 4910 128 = true := by decide +kernel
 private theorem recordB_5038 : rows recordB 5038 128 = true := by decide +kernel
-private theorem recordB_5166 : rows recordB 5166 46 = true := by decide +kernel
+private theorem recordB_5166 : rows recordB 5166 50 = true := by decide +kernel
 theorem recordB_valid : Valid recordB :=
-  ⟨by decide +kernel, by decide +kernel, rows_spec recordB 4398 814
-    (rows_join (p := 4398) (m := 768) (n := 46) (rows_join (p := 4398) (m := 640) (n := 128) (rows_join (p := 4398) (m := 512) (n := 128) (rows_join (p := 4398) (m := 384) (n := 128) (rows_join (p := 4398) (m := 256) (n := 128) (rows_join (p := 4398) (m := 128) (n := 128) recordB_4398
+  ⟨by decide +kernel, by decide +kernel, rows_spec recordB 4398 818
+    (rows_join (p := 4398) (m := 768) (n := 50) (rows_join (p := 4398) (m := 640) (n := 128) (rows_join (p := 4398) (m := 512) (n := 128) (rows_join (p := 4398) (m := 384) (n := 128) (rows_join (p := 4398) (m := 256) (n := 128) (rows_join (p := 4398) (m := 128) (n := 128) recordB_4398
     recordB_4526)
     recordB_4654)
     recordB_4782)
@@ -115,34 +115,34 @@ theorem recordB_valid : Valid recordB :=
     recordB_5038)
     recordB_5166)⟩
 
-private theorem advanceB_5213 : rows advanceB 5213 1 = true := by decide +kernel
+private theorem advanceB_5217 : rows advanceB 5217 1 = true := by decide +kernel
 theorem advanceB_valid : Valid advanceB :=
-  ⟨by decide +kernel, by decide +kernel, rows_spec advanceB 5213 1
-    advanceB_5213⟩
+  ⟨by decide +kernel, by decide +kernel, rows_spec advanceB 5217 1
+    advanceB_5217⟩
 
-private theorem frontB_5219 : rows frontB 5219 49 = true := by decide +kernel
+private theorem frontB_5223 : rows frontB 5223 49 = true := by decide +kernel
 theorem frontB_valid : Valid frontB :=
-  ⟨by decide +kernel, by decide +kernel, rows_spec frontB 5219 49
-    frontB_5219⟩
+  ⟨by decide +kernel, by decide +kernel, rows_spec frontB 5223 49
+    frontB_5223⟩
 
-private theorem padB_5270 : rows padB 5270 7 = true := by decide +kernel
+private theorem padB_5274 : rows padB 5274 7 = true := by decide +kernel
 theorem padB_valid : Valid padB :=
-  ⟨by decide +kernel, by decide +kernel, rows_spec padB 5270 7
-    padB_5270⟩
+  ⟨by decide +kernel, by decide +kernel, rows_spec padB 5274 7
+    padB_5274⟩
 
-private theorem capB_5279 : rows capB 5279 8 = true := by decide +kernel
+private theorem capB_5283 : rows capB 5283 8 = true := by decide +kernel
 theorem capB_valid : Valid capB :=
-  ⟨by decide +kernel, by decide +kernel, rows_spec capB 5279 8
-    capB_5279⟩
+  ⟨by decide +kernel, by decide +kernel, rows_spec capB 5283 8
+    capB_5283⟩
 
-private theorem rootB_5289 : rows rootB 5289 19 = true := by decide +kernel
+private theorem rootB_5293 : rows rootB 5293 19 = true := by decide +kernel
 theorem rootB_valid : Valid rootB :=
-  ⟨by decide +kernel, by decide +kernel, rows_spec rootB 5289 19
-    rootB_5289⟩
+  ⟨by decide +kernel, by decide +kernel, rows_spec rootB 5293 19
+    rootB_5293⟩
 
-private theorem rejectB_5309 : rows rejectB 5309 2 = true := by decide +kernel
+private theorem rejectB_5313 : rows rejectB 5313 2 = true := by decide +kernel
 theorem rejectB_valid : Valid rejectB :=
-  ⟨by decide +kernel, by decide +kernel, rows_spec rejectB 5309 2
-    rejectB_5309⟩
+  ⟨by decide +kernel, by decide +kernel, rows_spec rejectB 5313 2
+    rejectB_5313⟩
 
 end C19B

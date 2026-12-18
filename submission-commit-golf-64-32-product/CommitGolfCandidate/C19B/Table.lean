@@ -11,7 +11,7 @@ abbrev image := Artifact.submission.image .check
 def At (p : Nat) (s : MachineState) : Prop := s.pc.toNat = 4096 + 4*p
 
 def code (p : Nat) : Option Instruction :=
-  if h : p < 5312 then decodeInstruction (Artifact.checkCode.get 32 ⟨p,h⟩) else none
+  if h : p < 5316 then decodeInstruction (Artifact.checkCode.get 32 ⟨p,h⟩) else none
 
 def instr (p : Nat) : Option Instr := match code p with
   | some (.base i) => some i
@@ -45,10 +45,10 @@ structure Block where
   weight : Nat → Nat
 
 def Block.time (b : Block) (p : Nat) :=
-  if b.stop = 5268 ∧ p ≤ 5245 then 5246 - p else b.stop - p
+  if b.stop = 5272 ∧ p ≤ 5249 then 5250 - p else b.stop - p
 
 def edge (b : Block) (p fee : Nat) (q : Nat × AState) : Bool :=
-  if q.1 = 5309 then decide (fee = 0) else
+  if q.1 = 5313 then decide (fee = 0) else
     decide (b.first ≤ q.1 ∧ q.1 ≤ b.stop ∧ b.time q.1 < b.time p ∧
       b.weight q.1 + fee ≤ b.weight p) && ale q.2 (b.pre q.1)
 
@@ -58,19 +58,22 @@ def validEff (b : Block) (p : Nat) (u : AStep) : Bool :=
 
 def isCall : Instr → Bool | .ECALL => true | _ => false
 def isByte : Instr → Bool | .SB .. => true | _ => false
+def sbSafe (a : AState) (rs1 : Reg) (off : BitVec 12) : Bool :=
+  writeOK (some (iAddC (rv a rs1) (sx12 off), 1))
 
 def row (b : Block) (p : Nat) : Bool :=
   match instr p with
   | none => false
   | some i =>
     if isCall i then writeOK (some (rv (b.pre p) .x12,200)) && edge b p 1 (p+1,b.pre p)
-    else if isByte i then edge b p 1 (p+1,b.pre p)
-    else match absStep p (b.pre p) i with
-    | some u => validEff b p u
-    | none => false
+    else match i with
+    | .SB rs1 _ off => edge b p (if sbSafe (b.pre p) rs1 off then 0 else 1) (p+1,b.pre p)
+    | _ => match absStep p (b.pre p) i with
+      | some u => validEff b p u
+      | none => false
 
 def Valid (b : Block) : Prop :=
-  b.stop ≤ 5312 ∧ b.weight b.stop = 0 ∧
+  b.stop ≤ 5316 ∧ b.weight b.stop = 0 ∧
   ∀ p, b.first ≤ p → p < b.stop → row b p = true
 
 def rows (b : Block) (p : Nat) : Nat → Bool

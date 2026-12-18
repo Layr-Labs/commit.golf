@@ -151,11 +151,11 @@ theorem code7 : covers 4658 (pre3 6 ++ restP 46 ++ tailN 18) = true := by decide
 theorem code8 : covers 4699 (pre3 7 ++ restP 46 ++ tailN 18) = true := by decide +kernel
 theorem code9 : covers 4740 (pre3 (9 - 1) ++ restP 46 ++ tailH 9 2 21) = true := by decide +kernel
 theorem code10 : covers 4788 (pre3 (10 - 1) ++ restP 43 ++ tailH 10 5 23) = true := by decide +kernel
-theorem code11 : covers 4839 (pre3 (11 - 1) ++ restP 41 ++ tailH 11 8 24) = true := by decide +kernel
-theorem code12 : covers 4893 (pre3 (12 - 1) ++ restP 40 ++ tailH 12 11 25) = true := by decide +kernel
-theorem code13 : covers 4950 (pre3 (13 - 1) ++ restP 39 ++ tailH 13 11 25) = true := by decide +kernel
-theorem code14 : covers 5007 (pre3 (14 - 1) ++ restP 39 ++ tailH 14 11 25) = true := by decide +kernel
-theorem code15 : covers 5064 (pre3 (15 - 1) ++ restP 39 ++ tailH 15 11 25) = true := by decide +kernel
-theorem code16 : covers 5121 (pre3 (16 - 1) ++ restP 39 ++ tailH 16 11 25) = true := by decide +kernel
+theorem code11 : covers 4839 (pre3 (11 - 1) ++ restP 41 ++ tailH 11 11 25) = true := by decide +kernel
+theorem code12 : covers 4896 (pre3 (12 - 1) ++ restP 39 ++ tailH 12 11 25) = true := by decide +kernel
+theorem code13 : covers 4953 (pre3 (13 - 1) ++ restP 39 ++ tailH 13 11 25) = true := by decide +kernel
+theorem code14 : covers 5010 (pre3 (14 - 1) ++ restP 39 ++ tailH 14 11 25) = true := by decide +kernel
+theorem code15 : covers 5067 (pre3 (15 - 1) ++ restP 39 ++ tailH 15 11 25) = true := by decide +kernel
+theorem code16 : covers 5124 (pre3 (16 - 1) ++ restP 39 ++ tailH 16 11 25) = true := by decide +kernel
 
 end C20C

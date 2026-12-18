@@ -60,7 +60,7 @@ record loop entry, without recorded rows. -/
 def PreRecordSpec : Prop :=
   ∀ (o : Oracle) (x : CheckInput), x.proof.length ≤ Artifact.submission.sizes.proof →
     0 < x.positions.card →
-    (∃ t, Reach o (Artifact.submission.initialState .check x) t [] ∧ At 5309 t) ∨
+    (∃ t, Reach o (Artifact.submission.initialState .check x) t [] ∧ At 5313 t) ∨
     (∃ t f, Reach o (Artifact.submission.initialState .check x) t [] ∧ PreRecord x f t)
 
 end C20C

@@ -22,8 +22,8 @@ structure Effect (s t : MachineState) (n : Nat) (L : List PublicRow) : Prop wher
     T.Rows.GradedStep L k h (value t k) (value t n)
 
 theorem iteration (o : Oracle) {s : MachineState} {n : Nat} (hn : n < 255)
-    (pc : At 5277 s) (regs : CapRegs s (n+1)) (small : Small s) :
-    ∃ t L, Reach o s t L ∧ At (if n=0 then 5289 else 5277) t ∧
+    (pc : At 5281 s) (regs : CapRegs s (n+1)) (small : Small s) :
+    ∃ t L, Reach o s t L ∧ At (if n=0 then 5293 else 5281) t ∧
       CapRegs t n ∧ Effect s t (n+1) L := by
   obtain ⟨u,r,a,g,m⟩ := C20E.capBranch o pc regs (by omega)
   by_cases zero : flag s (n+1) = 0

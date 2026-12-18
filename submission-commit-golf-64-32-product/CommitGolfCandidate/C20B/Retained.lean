@@ -96,7 +96,7 @@ theorem retained10 (o : Oracle) (td : TD) (i : Index) :
 
 theorem retained11 (o : Oracle) (td : TD) (i : Index) :
     Stage o td (Tagged i) (Tagged i) 4734 4759 [sibling td o i 11] :=
-  high_stage o td i (h := 11) (r := 40) (by decide +kernel) (by decide +kernel)
+  high_stage o td i (h := 11) (r := 39) (by decide +kernel) (by decide +kernel)
     (by decide) (by decide) rfl (by decide) (by decide)
 
 theorem retained12 (o : Oracle) (td : TD) (i : Index) :

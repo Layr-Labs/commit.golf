@@ -13,7 +13,7 @@ def more (h w : Nat) (a : Env) : Env :=
 def keep (h w : Nat) (s : Site) : Site := ⟨s.pc,more h w s.env⟩
 
 theorem once {x : Nat} {a z : Site} {c : Nat} {ops : List Act} (k : Nat)
-    (len : z.pc = a.pc+k) (bound : z.pc ≤ 95253)
+    (len : z.pc = a.pc+k) (bound : z.pc ≤ 95349)
     (ok : cert x 0 a.pc k a.env z.env c ops = true) : Repeats x 0 a z c ops := by
   intro b t ht P tr
   have w := straight (b := b) ht k len bound ok (tr 0 le_rfl)
@@ -71,8 +71,8 @@ theorem check_entry11 : Connects 0 header11 height11 10 (headerOps 11) := by
   intro b t ht P Q tr
   exact enterWay (ops := (headerOps 11)) ht 10 entry11Initial rfl (by decide) (by decide +kernel) (by decide +kernel) tr
 
-theorem check_loop11 : Repeats 0 255 height11 header12 2595 (batchOps 32 (hardOps 8192 11 9 232) 32) :=
-  looped (c := 2594) 255 578 loop11Step .x9 .x18 5880 rfl
+theorem check_loop11 : Repeats 0 255 height11 header12 3363 (batchOps 32 (hardOps 8192 11 12 231) 32) :=
+  looped (c := 3362) 255 674 loop11Step .x9 .x18 5496 rfl
     (by decide) (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by
       intro t j ht hj state h
       have hr := h .x9 ⟨8590460928,0,2048⟩ rfl
