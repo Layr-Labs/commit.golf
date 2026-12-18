@@ -63,7 +63,7 @@ theorem hardBand (law : Upper b tree) (msg : MessageAt) (j : Fin 8) (u m tot : N
 
 set_option maxHeartbeats 5000000 in
 theorem highBands (law : Upper b tree) (msg : MessageAt) :
-    Way b 0 header7 exitBlock 6092830 (Band b msg tree 262144) (Band b msg tree 1) := by
+    Way b 0 header7 exitBlock 6092793 (Band b msg tree 262144) (Band b msg tree 1) := by
   have h7 := softBand law msg 32 4095 131072 rfl (by decide) (by decide) check_entry7 check_loop7
   have h8 := softBand law msg 32 2047 65536 rfl (by decide) (by decide) check_entry8 check_loop8
   have h9 := hardBand law msg 0 16 2047 32768 rfl (by decide) rfl check_entry9 check_loop9

@@ -1,8 +1,8 @@
 # Split-stream opening with a graded commitment tree
 
 The certificate in Solution.lean binds the deployed images to 66,760 proof bytes,
-1,230,485,575 commitment cycles and 168,063 opening cycles for the 64–32 tracks.
-The product is 82,158,436,872,880.
+1,230,485,538 commitment cycles and 168,063 opening cycles for the 64–32 tracks.
+The product is 82,158,434,402,760.
 
 The two outer 64-byte message pieces are compressed separately. The middle 128 bytes,
 176 selected bits of the first answer, 240 bits of the last, a split 32-bit index tag and
@@ -39,3 +39,14 @@ The hash-chain and proof widths are implemented by GradedReference/C8Spec.lean
 and C7Tag. The new C18/Codec.lean proves the encoder length for arbitrary sets
 and uses C4ProofSize for the frontier maximum. C18/Exposure.lean classifies the marked
 rows. The C19-A probability proof ends in C18/Masking.lean.
+
+## Straight-line top levels (this revision)
+
+Heights 19 through 24 of the upper heap (32, 16, 8, 4, 2 and 1 rows) each ran as a single
+iteration of a BNE loop with a five- or six-instruction header. They are now straight-line
+blocks: two `ADDI` instructions set `a0`/`a2` from `s5`, the rows keep the same
+`ECALL; LD; AND; SD` body, the dead pointer bumps after each level's final row are dropped,
+and the never-taken branches disappear. Memory actions are unchanged, so the C20A level
+invariants are reused through `C20A.once`, which turns a branch-free certified block into a
+one-iteration `Repeats`. The image keeps its 77,295-word length by padding unreachable
+`ADDI x0,x0,0` words after HALT. This saves 37 commitment cycles.

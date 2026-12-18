@@ -306,163 +306,103 @@ theorem loop18 : Path 0 height18 header19 834 64 :=
       simp only [F.val,F.raw,con,modulus]
       omega)
 
-def height19 : Site := ⟨76875,
-  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some ⟨8589936640,0,2048⟩), (.x11,some (con 64)), (.x12,some ⟨8589935616,0,1024⟩), (.x13,some (con 0)), (.x18,some (con 8589938688)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]⟩
+def height19 : Site := ⟨76871,
+  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some ⟨8589936640,0,2048⟩), (.x11,some (con 64)), (.x12,some ⟨8589935616,0,1024⟩), (.x13,some (con 0)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]⟩
 
-def header20 : Site := ⟨77068,
+def header20 : Site := ⟨77061,
   [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x11,some (con 64)), (.x13,some (con 0)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]⟩
 
 def entry19Initial : Env :=
-  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some (con 8589936640)), (.x11,some (con 64)), (.x12,some (con 8589935616)), (.x13,some (con 0)), (.x18,some (con 8589938688)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]
+  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some (con 8589936640)), (.x11,some (con 64)), (.x12,some (con 8589935616)), (.x13,some (con 0)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]
 
-theorem entry19 : Path 0 header19 height19 6 0 :=
-  enter 6 entry19Initial rfl (by decide) (by decide +kernel) (by decide +kernel)
+theorem entry19 : Path 0 header19 height19 2 0 :=
+  enter 2 entry19Initial rfl (by decide) (by decide +kernel) (by decide +kernel)
 
-def loop19Step : Env :=
-  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some ⟨8589938688,0,2048⟩), (.x11,some (con 64)), (.x12,some ⟨8589936640,0,1024⟩), (.x13,some (con 0)), (.x18,some (con 8589938688)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]
+theorem loop19 : Path 0 height19 header20 414 32 :=
+  plain 190 rfl (by decide) (by decide +kernel)
 
-theorem loop19 : Path 0 height19 header20 417 32 :=
-  rolled (c := 416) (q := 32) 0 192 loop19Step .x10 .x18 7424 rfl
-    (by decide) (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by
-      intro t j ht hj state h
-      have hr := h .x10 ⟨8589938688,0,2048⟩ rfl
-      have hz := h .x18 (con 8589938688) rfl
-      rw [hr,hz]
-      simp only [F.val,F.raw,con,modulus]
-      omega)
+def height20 : Site := ⟨77063,
+  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some ⟨8589935616,0,1024⟩), (.x11,some (con 64)), (.x12,some ⟨8589935104,0,512⟩), (.x13,some (con 0)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]⟩
 
-def height20 : Site := ⟨77073,
-  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some ⟨8589935616,0,1024⟩), (.x11,some (con 64)), (.x12,some ⟨8589935104,0,512⟩), (.x13,some (con 0)), (.x18,some (con 8589936640)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]⟩
-
-def header21 : Site := ⟨77170,
+def header21 : Site := ⟨77157,
   [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x11,some (con 64)), (.x13,some (con 0)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]⟩
 
 def entry20Initial : Env :=
-  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some (con 8589935616)), (.x11,some (con 64)), (.x12,some (con 8589935104)), (.x13,some (con 0)), (.x18,some (con 8589936640)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]
+  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some (con 8589935616)), (.x11,some (con 64)), (.x12,some (con 8589935104)), (.x13,some (con 0)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]
 
-theorem entry20 : Path 0 header20 height20 5 0 :=
-  enter 5 entry20Initial rfl (by decide) (by decide +kernel) (by decide +kernel)
+theorem entry20 : Path 0 header20 height20 2 0 :=
+  enter 2 entry20Initial rfl (by decide) (by decide +kernel) (by decide +kernel)
 
-def loop20Step : Env :=
-  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some ⟨8589936640,0,1024⟩), (.x11,some (con 64)), (.x12,some ⟨8589935616,0,512⟩), (.x13,some (con 0)), (.x18,some (con 8589936640)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]
+theorem loop20 : Path 0 height20 header21 206 16 :=
+  plain 94 rfl (by decide) (by decide +kernel)
 
-theorem loop20 : Path 0 height20 header21 209 16 :=
-  rolled (c := 208) (q := 16) 0 96 loop20Step .x10 .x18 7808 rfl
-    (by decide) (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by
-      intro t j ht hj state h
-      have hr := h .x10 ⟨8589936640,0,1024⟩ rfl
-      have hz := h .x18 (con 8589936640) rfl
-      rw [hr,hz]
-      simp only [F.val,F.raw,con,modulus]
-      omega)
+def height21 : Site := ⟨77159,
+  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some ⟨8589935104,0,512⟩), (.x11,some (con 64)), (.x12,some ⟨8589934848,0,256⟩), (.x13,some (con 0)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]⟩
 
-def height21 : Site := ⟨77175,
-  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some ⟨8589935104,0,512⟩), (.x11,some (con 64)), (.x12,some ⟨8589934848,0,256⟩), (.x13,some (con 0)), (.x18,some (con 8589935616)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]⟩
-
-def header22 : Site := ⟨77224,
+def header22 : Site := ⟨77205,
   [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x11,some (con 64)), (.x13,some (con 0)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]⟩
 
 def entry21Initial : Env :=
-  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some (con 8589935104)), (.x11,some (con 64)), (.x12,some (con 8589934848)), (.x13,some (con 0)), (.x18,some (con 8589935616)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]
+  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some (con 8589935104)), (.x11,some (con 64)), (.x12,some (con 8589934848)), (.x13,some (con 0)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]
 
-theorem entry21 : Path 0 header21 height21 5 0 :=
-  enter 5 entry21Initial rfl (by decide) (by decide +kernel) (by decide +kernel)
+theorem entry21 : Path 0 header21 height21 2 0 :=
+  enter 2 entry21Initial rfl (by decide) (by decide +kernel) (by decide +kernel)
 
-def loop21Step : Env :=
-  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some ⟨8589935616,0,512⟩), (.x11,some (con 64)), (.x12,some ⟨8589935104,0,256⟩), (.x13,some (con 0)), (.x18,some (con 8589935616)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]
+theorem loop21 : Path 0 height21 header22 102 8 :=
+  plain 46 rfl (by decide) (by decide +kernel)
 
-theorem loop21 : Path 0 height21 header22 105 8 :=
-  rolled (c := 104) (q := 8) 0 48 loop21Step .x10 .x18 8000 rfl
-    (by decide) (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by
-      intro t j ht hj state h
-      have hr := h .x10 ⟨8589935616,0,512⟩ rfl
-      have hz := h .x18 (con 8589935616) rfl
-      rw [hr,hz]
-      simp only [F.val,F.raw,con,modulus]
-      omega)
+def height22 : Site := ⟨77207,
+  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some ⟨8589934848,0,256⟩), (.x11,some (con 64)), (.x12,some ⟨8589934720,0,128⟩), (.x13,some (con 0)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]⟩
 
-def height22 : Site := ⟨77229,
-  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some ⟨8589934848,0,256⟩), (.x11,some (con 64)), (.x12,some ⟨8589934720,0,128⟩), (.x13,some (con 0)), (.x18,some (con 8589935104)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]⟩
-
-def header23 : Site := ⟨77254,
+def header23 : Site := ⟨77229,
   [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x11,some (con 64)), (.x13,some (con 0)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]⟩
 
 def entry22Initial : Env :=
-  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some (con 8589934848)), (.x11,some (con 64)), (.x12,some (con 8589934720)), (.x13,some (con 0)), (.x18,some (con 8589935104)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]
+  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some (con 8589934848)), (.x11,some (con 64)), (.x12,some (con 8589934720)), (.x13,some (con 0)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]
 
-theorem entry22 : Path 0 header22 height22 5 0 :=
-  enter 5 entry22Initial rfl (by decide) (by decide +kernel) (by decide +kernel)
+theorem entry22 : Path 0 header22 height22 2 0 :=
+  enter 2 entry22Initial rfl (by decide) (by decide +kernel) (by decide +kernel)
 
-def loop22Step : Env :=
-  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some ⟨8589935104,0,256⟩), (.x11,some (con 64)), (.x12,some ⟨8589934848,0,128⟩), (.x13,some (con 0)), (.x18,some (con 8589935104)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]
+theorem loop22 : Path 0 height22 header23 50 4 :=
+  plain 22 rfl (by decide) (by decide +kernel)
 
-theorem loop22 : Path 0 height22 header23 53 4 :=
-  rolled (c := 52) (q := 4) 0 24 loop22Step .x10 .x18 8096 rfl
-    (by decide) (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by
-      intro t j ht hj state h
-      have hr := h .x10 ⟨8589935104,0,256⟩ rfl
-      have hz := h .x18 (con 8589935104) rfl
-      rw [hr,hz]
-      simp only [F.val,F.raw,con,modulus]
-      omega)
+def height23 : Site := ⟨77231,
+  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some ⟨8589934720,0,128⟩), (.x11,some (con 64)), (.x12,some ⟨8589934656,0,64⟩), (.x13,some (con 0)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]⟩
 
-def height23 : Site := ⟨77259,
-  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some ⟨8589934720,0,128⟩), (.x11,some (con 64)), (.x12,some ⟨8589934656,0,64⟩), (.x13,some (con 0)), (.x18,some (con 8589934848)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]⟩
-
-def header24 : Site := ⟨77272,
+def header24 : Site := ⟨77241,
   [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x11,some (con 64)), (.x13,some (con 0)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]⟩
 
 def entry23Initial : Env :=
-  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some (con 8589934720)), (.x11,some (con 64)), (.x12,some (con 8589934656)), (.x13,some (con 0)), (.x18,some (con 8589934848)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]
+  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some (con 8589934720)), (.x11,some (con 64)), (.x12,some (con 8589934656)), (.x13,some (con 0)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]
 
-theorem entry23 : Path 0 header23 height23 5 0 :=
-  enter 5 entry23Initial rfl (by decide) (by decide +kernel) (by decide +kernel)
+theorem entry23 : Path 0 header23 height23 2 0 :=
+  enter 2 entry23Initial rfl (by decide) (by decide +kernel) (by decide +kernel)
 
-def loop23Step : Env :=
-  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some ⟨8589934848,0,128⟩), (.x11,some (con 64)), (.x12,some ⟨8589934720,0,64⟩), (.x13,some (con 0)), (.x18,some (con 8589934848)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]
+theorem loop23 : Path 0 height23 header24 24 2 :=
+  plain 10 rfl (by decide) (by decide +kernel)
 
-theorem loop23 : Path 0 height23 header24 27 2 :=
-  rolled (c := 26) (q := 2) 0 12 loop23Step .x10 .x18 8144 rfl
-    (by decide) (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by
-      intro t j ht hj state h
-      have hr := h .x10 ⟨8589934848,0,128⟩ rfl
-      have hz := h .x18 (con 8589934848) rfl
-      rw [hr,hz]
-      simp only [F.val,F.raw,con,modulus]
-      omega)
+def height24 : Site := ⟨77243,
+  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some ⟨8589934656,0,64⟩), (.x11,some (con 64)), (.x12,some ⟨8589934624,0,32⟩), (.x13,some (con 0)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]⟩
 
-def height24 : Site := ⟨77277,
-  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some ⟨8589934656,0,64⟩), (.x11,some (con 64)), (.x12,some ⟨8589934624,0,32⟩), (.x13,some (con 0)), (.x18,some (con 8589934720)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]⟩
-
-def exitBlock : Site := ⟨77284,
+def exitBlock : Site := ⟨77247,
   [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x11,some (con 64)), (.x13,some (con 0)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]⟩
 
 def entry24Initial : Env :=
-  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some (con 8589934656)), (.x11,some (con 64)), (.x12,some (con 8589934624)), (.x13,some (con 0)), (.x18,some (con 8589934720)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]
+  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some (con 8589934656)), (.x11,some (con 64)), (.x12,some (con 8589934624)), (.x13,some (con 0)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]
 
-theorem entry24 : Path 0 header24 height24 5 0 :=
-  enter 5 entry24Initial rfl (by decide) (by decide +kernel) (by decide +kernel)
+theorem entry24 : Path 0 header24 height24 2 0 :=
+  enter 2 entry24Initial rfl (by decide) (by decide +kernel) (by decide +kernel)
 
-def loop24Step : Env :=
-  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some ⟨8589934720,0,64⟩), (.x11,some (con 64)), (.x12,some ⟨8589934656,0,32⟩), (.x13,some (con 0)), (.x18,some (con 8589934720)), (.x21,some (con 8589934592)), (.x27,some (con 70368744177663))]
+theorem loop24 : Path 0 height24 exitBlock 11 1 :=
+  plain 4 rfl (by decide) (by decide +kernel)
 
-theorem loop24 : Path 0 height24 exitBlock 14 1 :=
-  rolled (c := 13) (q := 1) 0 6 loop24Step .x10 .x18 8168 rfl
-    (by decide) (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by
-      intro t j ht hj state h
-      have hr := h .x10 ⟨8589934720,0,64⟩ rfl
-      have hz := h .x18 (con 8589934720) rfl
-      rw [hr,hz]
-      simp only [F.val,F.raw,con,modulus]
-      omega)
-
-def haltSite : Site := ⟨77294,
+def haltSite : Site := ⟨77257,
   [(.x5,some (con 1)), (.x10,some (con 0))]⟩
 
 theorem rootPath : Path 0 exitBlock haltSite 10 0 :=
   plain 10 rfl (by decide) (by decide +kernel)
 
-theorem upperPath : Path 0 header7 haltSite 6092840 562431 :=
+theorem upperPath : Path 0 header7 haltSite 6092803 562431 :=
   (((((entry7.join loop7).join (entry8.join loop8)).join ((entry9.join loop9).join (entry10.join (loop10.join entry11)))).join (((loop11.join entry12).join (loop12.join entry13)).join ((loop13.join entry14).join (loop14.join (entry15.join loop15))))).join ((((entry16.join loop16).join (entry17.join loop17)).join ((entry18.join loop18).join (entry19.join (loop19.join entry20)))).join (((loop20.join entry21).join (loop21.join (entry22.join loop22))).join ((entry23.join loop23).join (entry24.join (loop24.join rootPath))))))
 
 end C19B.Prover

@@ -25,7 +25,7 @@ theorem asBand (low : Bottom b msg tree) {m : Mem} {q : Nat}
 
 theorem runUpper {s : MachineState} {q : Nat} (low : Bottom b msg tree) (high : Upper b tree)
     (post : ∀ m j, Final b msg tree m j → b.post m)
-    (h : Ready header7 0 0 s) (p : start b msg tree 4096 (view s) q) : Runs b s 6092841 q := by
+    (h : Ready header7 0 0 s) (p : start b msg tree 4096 (view s) q) : Runs b s 6092804 q := by
   have way := (highBands high msg).join (check_rootPath b 0 le_rfl _ _ (rootMap b msg tree))
   apply way s h q (asBand low p) 1
   intro n r hn ok
@@ -78,12 +78,12 @@ theorem another {s : MachineState} {t c q : Nat} (h : Ready tileTest t 0 s)
 
 theorem doneTile {s : MachineState} {q : Nat} (low : Bottom b msg tree) (high : Upper b tree)
     (post : ∀ m j, Final b msg tree m j → b.post m) (h : Ready tileTest 4095 0 s) (p : start b msg tree 4096 (view s) q) :
-    Runs b s 6092842 q := by
+    Runs b s 6092805 q := by
   have x := h.2 .x16 ⟨1,1,0⟩ rfl
   have y := h.2.fixed (r := .x18) (v := 4096) rfl (by decide)
   have eq : s.getReg .x16 = s.getReg .x18 :=
     BitVec.eq_of_toNat_eq (x.trans y.symm)
-  apply ordinary (c := 6092841) (q := q) (direct h.1 (by decide)
+  apply ordinary (c := 6092804) (q := q) (direct h.1 (by decide)
     (show read tileTest.pc = .BEQ .x16 .x18 8 from rfl) (by simp))
     (by simp) (n := s.setPC (s.pc + signExtend13 8))
     (by simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,eq])
@@ -94,14 +94,14 @@ theorem doneTile {s : MachineState} {q : Nat} (low : Bottom b msg tree) (high : 
 theorem runTiles (low : Bottom b msg tree) (high : Upper b tree)
     (post : ∀ m j, Final b msg tree m j → b.post m)
     (k t : Nat) (e : k+t = 4095) (s : MachineState) (h : Ready tile t 0 s)
-    (q : Nat) (p : start b msg tree t (view s) q) : Runs b s (298924*k + 6391764) q := by
+    (q : Nat) (p : start b msg tree t (view s) q) : Runs b s (298924*k + 6391727) q := by
   induction k generalizing t s q with
   | zero =>
     have ht : t = 4095 := by omega
     subst t
-    exact oneTile low 4095 le_rfl s h q p 6092842 (fun _ _ => doneTile low high post)
+    exact oneTile low 4095 le_rfl s h q p 6092805 (fun _ _ => doneTile low high post)
   | succ k ih =>
-    rw [show 298924*(k+1)+6391764 = 298922+(1+(1+(298924*k+6391764))) by omega]
+    rw [show 298924*(k+1)+6391727 = 298922+(1+(1+(298924*k+6391727))) by omega]
     apply oneTile low t (by omega) s h q p
     intro n r hn pn
     apply another hn (by omega)
@@ -111,8 +111,8 @@ theorem runTiles (low : Bottom b msg tree) (high : Upper b tree)
 theorem machine (low : Bottom b msg tree) (high : Upper b tree)
     (post : ∀ m j, Final b msg tree m j → b.post m) (m : Message)
     (initial : start b msg tree 0 (view (Artifact.submission.initialState .commit m)) 0) :
-    Runs b (Artifact.submission.initialState .commit m) 1230485575 0 := by
-  apply check_initPath b 0 le_rfl _ _ (skip b 0 0 (start b msg tree 0)) _ (boot m) 0 initial 1230485544
+    Runs b (Artifact.submission.initialState .commit m) 1230485538 0 := by
+  apply check_initPath b 0 le_rfl _ _ (skip b 0 0 (start b msg tree 0)) _ (boot m) 0 initial 1230485507
   intro n r hn p
   have link0 : link tileZero.env tile.env id (fixT 0) = true := by decide +kernel
   exact runTiles low high post 4095 0 rfl n ⟨hn.1,link_ok link0 (idF 0 0) (fixT_ok 0 0 0) hn.2⟩ r p
