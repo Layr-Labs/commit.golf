@@ -1,8 +1,8 @@
 # Split-stream opening with a graded commitment tree
 
 The certificate in Solution.lean binds the deployed images to 66,760 proof bytes,
-1,230,485,524 commitment cycles and 166,540 opening cycles for the 64–32 tracks.
-The product is 82,158,331,792,640.
+1,230,485,524 commitment cycles and 150,668 opening cycles for the 64–32 tracks.
+The product is 82,157,272,177,920.
 
 The two outer 64-byte message pieces are compressed separately. The middle 128 bytes,
 176 selected bits of the first answer, 240 bits of the last, a split 32-bit index tag and
@@ -51,7 +51,7 @@ are unchanged, so the C20A level invariants are reused through `C20A.once`, whic
 branch-free certified block into a one-iteration `Repeats`. The commit image grows to
 78,016 words. This saves 51 commitment cycles relative to the #814d0e93 base.
 
-## Table-driven frontier scan (this revision)
+## Table-driven frontier scan
 
 The opening's cap-frontier scan (510 unrolled slots, words 34..4373) used nine instructions per
 slot (eight below height 16): two byte loads of the parent and child flags, XOR, the node id
@@ -65,3 +65,16 @@ The table (bytes 1536..1539 and 1792..1795) is written once by two `SD` stores; 
 (`C19B/OpenScanT.lean`) re-runs the frontier induction with the new invariant `ScanT` and the
 C20B meaning proof (`C20B/DFST.lean`) re-derives the queued frontier list; everything after
 word 4374 is unchanged. This saves 1,523 opening cycles.
+
+## Unrolled per-record rebuild rows (this revision)
+
+Each opened position rebuilds heights 1 through 5 of its 64-leaf group with 32, 16, 8, 4 and 2
+compressions. These ran as counted loops (`ECALL; [SH]; ADDI a0; ADDI a2; ADDI t1,-1; BNE`).
+The loop-count setup before each loop (`ADDI t1,zero,N`) is now a `JAL` into a straight-line
+block in the words freed by the frontier scan (2851..3066); each block repeats
+`ECALL; [SH zero,30(a2)]; ADDI a0,d; ADDI a2,32`, drops the dead source bump of the last row,
+and ends with a `JAL` to the old loop exit. The loop words stay in the image but are no longer
+reached. Per record this saves 2 cycles per row, 124 cycles in all, i.e. 15,872 opening cycles
+for a 128-position batch. Proofs: `C19B/OpenUnroll.lean` (`rowsU`, `rebuildU`), the new
+`lower`/`first_level` pieces, and `C20B/RowsU.lean` (`rebuild_rowsU`, `jump_stage`) for the
+exact row values; the counted-loop proofs (`LoopCode`, `rebuild`, `rebuild_rows`) are unused.

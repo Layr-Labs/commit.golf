@@ -26,7 +26,14 @@ def configure : List Instr := [
   .MUL .x2 .x2 .x1, .ADD .x10 .x28 .x2, .ADDI .x10 .x10 168,
   .LUI .x12 1, .ADDI .x12 .x12 2048, .ADDI .x11 .x0 64,
   .ADDI .x13 .x0 0, .ADDI .x26 .x12 0, .ADDI .x6 .x0 32]
-theorem configure_code : covers 4436 configure = true := by decide +kernel
+
+/-- The deployed prefix: the loop-count setup is replaced by a jump to the unrolled rows. -/
+def configureJ : List Instr := [
+  .LUI .x1 3, .ADDI .x1 .x1 1024, .SRLI .x2 .x19 6,
+  .MUL .x2 .x2 .x1, .ADD .x10 .x28 .x2, .ADDI .x10 .x10 168,
+  .LUI .x12 1, .ADDI .x12 .x12 2048, .ADDI .x11 .x0 64,
+  .ADDI .x13 .x0 0, .ADDI .x26 .x12 0]
+theorem configure_code : covers 4436 configureJ = true := by decide +kernel
 
 theorem shifted_small {x : Word} (i : Nat) (bnd : x.toNat < 16777216) :
     x >>> i = bv (x.toNat / 2^i) := by
@@ -37,10 +44,10 @@ theorem shifted_small {x : Word} (i : Nat) (bnd : x.toNat < 16777216) :
 
 theorem setup_first {s : MachineState} {a b u : Nat} (pc : At 4436 s)
     (g : WithIndex s) (c : Cursor a b u s) :
-    Seg s 15 0 (fun v => At 4448 v ∧ Rest s v ∧ Ready 2048 2048 v ∧ Cursor a b u v ∧
-      ∃ x, Row x 2048 32 v ∧ x%8=0 ∧ x+416*32 ≤ 68719476736) := by
-  have ok : linearOK s configure := by
-    simp only [configure,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
+    Seg s 14 0 (fun v => At 4447 v ∧ Rest s v ∧ Ready 2048 2048 v ∧ Cursor a b u v ∧
+      ∃ x, Row x 2048 (v.getReg .x6).toNat v ∧ x%8=0 ∧ x+416*32 ≤ 68719476736) := by
+  have ok : linearOK s configureJ := by
+    simp only [configureJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
   let x := 9126805504 + ((s.getReg .x19).toNat / 64)*13312+168
   have hi := g.idx
@@ -52,25 +59,33 @@ theorem setup_first {s : MachineState} {a b u : Nat} (pc : At 4436 s)
   apply (straight pc configure_code ok).imp
   rintro _ ⟨pt,rfl⟩
   refine ⟨pt,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨g.tag,g.trap,g.idx,rfl,rfl,?_,?_⟩,
-    ⟨c.fast,c.slow,c.used⟩,x,⟨g.tag,eq,rfl,?_,rfl,rfl⟩,by unfold x;omega,by unfold x;omega⟩
+    ⟨c.fast,c.slow,c.used⟩,x,row_any x 2048 g.tag eq rfl ?_ rfl,by unfold x;omega,by unfold x;omega⟩
   all_goals
-    simp (disch := decide) only [seq,configure,List.foldl_cons,List.foldl_nil,execInstrBr,
+    simp (disch := decide) only [seq,configureJ,List.foldl_cons,List.foldl_nil,execInstrBr,
       MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq]
     decide
 
-theorem first_code : LoopCode 4448 416 0 8176 :=
-  ⟨rfl,Or.inl rfl,by decide +kernel,rfl,rfl,by decide,by decide,by decide⟩
+theorem first_block : covers 2851 (rowsU 416 0 31) = true := by decide +kernel
 
-theorem first_level : Piece WithIndex (Ready 2048 3072) 4436 4467 32 0 413 32 := by
+theorem first_level : Piece WithIndex (Ready 2048 3072) 4436 4467 32 0 349 32 := by
   intro s a b u pc g cur hu aw _
   rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu]
   have loc : covers 4453 (scratchAt 1 31) = true := by decide +kernel
-  have h : Seg s 413 (0+32) (fun v => At 4467 v ∧ Ready 2048 3072 v ∧ Rest s v ∧ Cursor (a+32) b u v) := by
-    refine (setup_first pc g cur).bind (a := 398) (b := 32) ?_
+  have h : Seg s 349 (0+(0+(32+(0+0)))) (fun v => At 4467 v ∧ Ready 2048 3072 v ∧ Rest s v ∧
+      Cursor (a+32) b u v) := by
+    refine (setup_first pc g cur).bind (a := 1+(319+(1+14))) (b := 0+(32+(0+0))) ?_
     rintro v ⟨pv,rv,gv,cv,x,row,al,sz⟩
-    refine (rebuild first_code 31 pv cv row al (by decide) sz (by decide) (by decide)).bind
-      (a := 14) (b := 0) ?_
-    rintro t ⟨pt,st,dst,ct⟩
+    refine (jumpR (q := 2851) (off := 2090768) pv rfl rfl).bind (a := 319+(1+14)) (b := 32+(0+0)) ?_
+    rintro v1 ⟨p1,j1⟩
+    have built := rebuildU (by decide) (by decide) (by decide) 31 first_block p1 (j1.cursor cv)
+      (row.move j1) al (by decide) (by omega) (by decide)
+    refine built.bind (a := 1+14) (b := 0+0) ?_
+    rintro t0 ⟨pt0,st0,dst0,ct0⟩
+    refine (jumpR (q := 4453) (off := 6028) pt0 rfl rfl).bind (a := 14) (b := 0) ?_
+    rintro t ⟨pt,j2⟩
+    have st : Save v t := (j1.stable.save.trans st0).trans j2.stable.save
+    have dst : t.getReg .x12 = bv (2048+32*(31+1)) := (j2.reg _).trans dst0
+    have ct := j2.cursor ct0
     have gt := gv.saved st dst
     refine (scratch (p := 4453) pt loc (by decide) gt.base (by decide) (by decide) ct).bind
       (a := 9) (b := 0) ?_
@@ -79,6 +94,6 @@ theorem first_level : Piece WithIndex (Ready 2048 3072) 4436 4467 32 0 413 32 :=
     rintro n ⟨pn,sn,cn⟩
     have keep := sz.trans sn
     exact ⟨pn,gt.saved keep.save (keep.x12.trans dst),rv.trans (st.rest.trans keep.rest),cn⟩
-  exact h
+  simpa using h
 
 end C19B.Op

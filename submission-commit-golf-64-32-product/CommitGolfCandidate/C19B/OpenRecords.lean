@@ -19,18 +19,18 @@ theorem Loaded.protected {k : Nat} {s t : MachineState} (src : Loaded s k)
 def moveNext : List Instr := [.ADDI .x18 .x18 8, .ADDI .x16 .x16 4095]
 theorem moveNext_code : covers 4859 moveNext = true := by decide +kernel
 
-def chargeRecords (j n : Nat) := 1180*n - 1 + 5*(610*(j+n)/64 - 610*j/64)
+def chargeRecords (j n : Nat) := 1056*n - 1 + 5*(610*(j+n)/64 - 610*j/64)
 
 theorem record_step {s : MachineState} {k f l j : Nat} (body : RecordBody)
     (pc : At 4396 s) (live : Live k f l j s) (lt : j < k) (lim : k ≤ 16777216) (cap : Caps f l) :
-    Seg s (1178+5*((610*j%64+610)/64)) 63 (fun v => At 4861 v ∧ Live k f l (j+1) v) := by
+    Seg s (1054+5*((610*j%64+610)/64)) 63 (fun v => At 4861 v ∧ Live k f l (j+1) v) := by
   have readable : Readable (17179869184+8*j) := ⟨by omega,by omega⟩
   have src : (s.getMem (s.getReg .x18)).toNat < 16777216 := live.index.symm ▸ live.loaded j lt
   have hf := cap.count
   have h := body pc ⟨live.fast,live.slow,live.bit⟩ live.tag live.trap live.pairs live.index
     readable src (by omega) ⟨by omega,by omega,by omega⟩
     (by unfold Space origin; exact ⟨by omega,by omega,by omega⟩)
-  rw [show 1178+5*((610*j%64+610)/64)=1176+5*((610*j%64+610)/64)+2 by omega]
+  rw [show 1054+5*((610*j%64+610)/64)=1052+5*((610*j%64+610)/64)+2 by omega]
   refine h.bind (a := 2) (b := 0) ?_
   rintro t ⟨pt,r,c⟩
   have ok : linearOK t moveNext := by
@@ -74,7 +74,7 @@ theorem records (body : RecordBody) {k f l : Nat} (lim : k ≤ 16777216) (cap : 
     Seg s (chargeRecords j (n+1)) (63*(n+1)) (fun v => At 4863 v ∧ Live k f l k v) := by
   induction n generalizing j s with
   | zero =>
-    have len : chargeRecords j (0+1) = 1178+5*((610*j%64+610)/64)+1 := by
+    have len : chargeRecords j (0+1) = 1054+5*((610*j%64+610)/64)+1 := by
       unfold chargeRecords; omega
     rw [len]
     refine (record_step body pc h (by omega) lim cap).bind (a := 1) (b := 0) ?_
@@ -84,7 +84,7 @@ theorem records (body : RecordBody) {k f l : Nat} (lim : k ≤ 16777216) (cap : 
     rw [last,ite_eq_left rfl] at r
     exact r
   | succ n ih =>
-    have len : chargeRecords j (n+1+1) = 1178+5*((610*j%64+610)/64)+(1+(1+chargeRecords (j+1) (n+1))) := by
+    have len : chargeRecords j (n+1+1) = 1054+5*((610*j%64+610)/64)+(1+(1+chargeRecords (j+1) (n+1))) := by
       unfold chargeRecords
       rw [show j+1+(n+1)=j+(n+1+1) by omega,show 610*(j+1)/64=610*j/64+(610*j%64+610)/64 by omega]
       have monotone : 610*(j+1)/64 ≤ 610*(j+(n+1+1))/64 := Nat.div_le_div_right (by omega)

@@ -121,7 +121,7 @@ theorem node_sums (xs : List Nat) :
 
 theorem open_cycle_envelope (groups : List Nat) :
     let fs := capFrontierNodes groups 1 8
-    CommitGolf.C18.openCycles 128 fs.length (leaves16 fs) ≤ 166540 := by
+    CommitGolf.C18.openCycles 128 fs.length (leaves16 fs) ≤ 150668 := by
   have hf := frontier_count_le groups
   have a := node_sums (capFrontierNodes groups 1 8)
   dsimp only
