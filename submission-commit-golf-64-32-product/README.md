@@ -1,8 +1,8 @@
 # Split-stream opening with a graded commitment tree
 
 The certificate in Solution.lean binds the deployed images to 66,760 proof bytes,
-1,230,485,524 commitment cycles and 143,063 opening cycles for the 64–32 tracks.
-The product is 82,156,764,468,120.
+1,230,485,524 commitment cycles and 140,375 opening cycles for the 64–32 tracks.
+The product is 82,156,585,017,240.
 
 The two outer 64-byte message pieces are compressed separately. The middle 128 bytes,
 176 selected bits of the first answer, 240 bits of the last, a split 32-bit index tag and
@@ -121,10 +121,49 @@ nodes below 256 are `pad238` values and nodes 256..511 are hardened with `b = 23
 costs 19 cycles plus the amortized carry (charge 1446/64 instead of 1795/64); see `front_runK` in
 `C19B/OpenFinish.lean` and `front_loopK` in `C20B/FrontLoop.lean`.
 
-## Record loop tail in the path block (this revision)
+## Record loop tail in the path block
 
 The per-record path block used to end with `jal` to a shared tail (`addi x18,8; addi x16,-1;
 beq x16,x0 → frontier; jal → record head`). The tail now sits directly at the end of the path block
-(3519..3522) as `addi x18,8; addi x16,-1; bne x16,x0 → 4396; jal → 4863`: 3 instead of 5 cycles per
+(now 3509..3512) as `addi x18,8; addi x16,-1; bne x16,x0 → 4396; jal → 4863`: 3 instead of 5 cycles per
 record and one extra jump after the last record (`rec_more`/`rec_last` in `C19B/OpenRecords.lean`,
 `batch_latch` in `C20B/Batch.lean`), −254 cycles per batch.
+
+## Paired retained writers
+
+The ten retained heights are written in five pairs (6,7), (8,9), (10,11), (12,13), (14,15), each
+`locate; fieldA; locate; fieldB` (42 words at 3299 + 42k). `fieldA` is the unmasked writer without its
+final `addi x23,x2,0`, so the updated bit count stays in `x2`; the locator only touches `x1` and `x27`;
+`fieldB` shifts by `x2` (temporary `x3`), writes the new count to `x23` and spills with
+`sub x3,x11,x2`. That removes one move per field, 10 cycles per record. Resource side:
+`C19B/OpenFieldAB.lean` (`CursorX` holds the count in `x2`) and `pair_pieceN` in `C19B/OpenPath.lean`.
+Value side: `C20B/FieldCutAB.lean` describes the intermediate state through its *shadow*
+`s.setReg x23 (s.getReg x2)`, which satisfies the ordinary `Streams`/`Emitted` invariants; field B
+never reads `x23`, so `Emitted` relative to the real state transfers to the shadow
+(`Emitted.unshadow`). `pair_stageN` in `C20B/RetainedK.lean` composes the two.
+
+## First-level setup without the multiplier
+
+The first-level source address `x28 + 13312·(index>>6) + 168` is computed with three shifts and two
+adds (`times13312` in `C19B/OpenFirst.lean`) instead of `lui; addi; mul`, and the scratch base 2048 is
+`slli x12,x11,5` after `x11 = 64`. The setup block now sits at 4433..4444 with the jump to the unrolled rows at 4445. 2 cycles per record.
+
+## Buddy pointer from the pair read
+
+While the selected pair is read (`readWords`, 4404..4409) `x2` briefly holds `32·n` (n = index & 1);
+one `sub x27,x26,x2` there gives `x27 = pair − 32·n`, and the buddy leaf is copied with offsets
+200..224 (`= 168 + 32`) instead of recomputing `andi; xori; slli; add` after the inverse call.
+`x27` survives the inverse permutation (all registers are preserved) and the salt copy. The record
+prologue shrinks by three words (4396..4432), 3 cycles per record. Resource side:
+`read_words`/`recover`/`saltWords_run`/`first_bytes`; value side: `select_pair`, `recover_record`,
+`OnPair` (now carries `x27 = buddyLow i`) and `buddy_stage` in `C20B/Start.lean`.
+
+## Shift-and-mask locators (this revision)
+
+The sibling locator of a rebuilt level at height `h` (2^k nodes, h + k = 6) was
+`srli x1,x19,h; andi x1,x1,2^k−1; xori x1,x1,1; slli x1,x1,5; add x27,x26,x1`. It is now
+`slli x1,x19,5−h; andi x1,x1,(2^k−1)·32; xori x1,x1,32; add x27,x26,x1`, and at height 5 just
+`andi x1,x19,32; xori x1,x1,32; add x27,x26,x1`. The bit identities (`bits1`..`bits5` in
+`C19B/OpenLower.lean`) are proved bit by bit; `LocCode` packages a locator's facts so `scratchL`,
+`lowerL` (C19B) and `locate_stageL`/`heightN` (C20B) take any of them. Heights 1..5 save
+1+1+1+1+2 = 6 cycles per record; the path block is now 3067..3502 with the loop tail at 3503..3506.

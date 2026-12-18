@@ -43,7 +43,7 @@ theorem findPair_code : covers 4396 findPair = true := by decide +kernel
 theorem findPair_run {s : MachineState} {a b u : Nat} (pc : At 4396 s)
     (g : Start s) (cur : Cursor a b u s) :
     Seg s 11 0 (fun v => At 4404 v ∧ Rest s v ∧ Cursor a b u v ∧
-      ∃ y n, Pair y v ∧ n < 2 ∧ v.getReg .x1 = bv n ∧ v.getReg .x2 = bv (y+8*n)) := by
+      ∃ y n, Pair y v ∧ n < 2 ∧ v.getReg .x1 = bv n ∧ v.getReg .x2 = bv (y+8*n) ∧ 32 ≤ y) := by
   obtain ⟨tag,trap,pairs,⟨i,hi,hb,al⟩,idx⟩ := g
   have load := offset8 (i := 0) (x := 0) hi rfl (by omega) al (by decide)
   have ok : linearOK s findPair := by
@@ -63,18 +63,19 @@ theorem findPair_run {s : MachineState} {a b u : Nat} (pc : At 4396 s)
   apply (straight pc findPair_code ok).imp
   rintro _ ⟨pt,rfl⟩
   exact ⟨pt,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨cur.fast,cur.slow,cur.used⟩,y,n,
-    ⟨⟨tag,trap,pairs,iz⟩,base,by unfold y;omega,by unfold y;omega⟩,lt,hn,off⟩
+    ⟨⟨tag,trap,pairs,iz⟩,base,by unfold y;omega,by unfold y;omega⟩,lt,hn,off,by unfold y;omega⟩
 
+/-- The buddy's base minus 32 (`x27 = x26 − 32n`) is taken while `x2 = 32n`. -/
 def readWords : List Instr := [
-  .LD .x6 .x2 400, .SLLI .x2 .x1 5, .ADD .x2 .x26 .x2,
+  .LD .x6 .x2 400, .SLLI .x2 .x1 5, .SUB .x27 .x26 .x2, .ADD .x2 .x26 .x2,
   .LD .x7 .x2 168, .XOR .x6 .x7 .x6]
 theorem readWords_code : covers 4404 readWords = true := by decide +kernel
 
 theorem read_words {s : MachineState} {a b u y n : Nat} (pc : At 4404 s)
     (cur : Cursor a b u s) (g : Pair y s) (lt : n < 2)
-    (sel : s.getReg .x1 = bv n) (extra : s.getReg .x2 = bv (y+8*n)) :
-    Seg s 5 0 (fun v => At 4409 v ∧ Rest s v ∧ Cursor a b u v ∧ Pair y v ∧
-      v.getReg .x1 = bv n ∧ v.getReg .x2 = bv (y+32*n)) := by
+    (sel : s.getReg .x1 = bv n) (extra : s.getReg .x2 = bv (y+8*n)) (big : 32 ≤ y) :
+    Seg s 6 0 (fun v => At 4410 v ∧ Rest s v ∧ Cursor a b u v ∧ Pair y v ∧
+      v.getReg .x1 = bv n ∧ v.getReg .x2 = bv (y+32*n) ∧ v.getReg .x27 = bv (y-32*n)) := by
   have off : s.getReg .x26 + (s.getReg .x1 <<< (5 : Nat)) = bv (y+32*n) := by
     rw [g.base,sel,shift5,bvSmall lt];exact BitVec.ofNat_add_ofNat _ _
   have lim := g.lim;have align := g.al
@@ -88,6 +89,9 @@ theorem read_words {s : MachineState} {a b u y n : Nat} (pc : At 4404 s)
   apply (straight pc readWords_code ok).imp
   rintro _ ⟨pt,rfl⟩
   have st : Stable s (seq s readWords) := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
-  exact ⟨pt,st.rest,⟨cur.fast,cur.slow,cur.used⟩,g.move st,sel,off⟩
+  have bud : s.getReg .x26 - (s.getReg .x1 <<< (5 : Nat)) = bv (y-32*n) := by
+    rw [g.base,sel,shift5,bvSmall lt]
+    exact BitVec.ofNat_sub_ofNat_of_le _ _ (by omega) (by omega)
+  exact ⟨pt,st.rest,⟨cur.fast,cur.slow,cur.used⟩,g.move st,sel,off,bud⟩
 
 end C19B.Op

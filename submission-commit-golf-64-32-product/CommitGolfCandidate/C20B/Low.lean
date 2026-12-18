@@ -11,7 +11,7 @@ set_option exponentiation.threshold 2048
 
 
 theorem node_emit (o : Oracle) (td : TD) (i : Index) :
-    Stage o td (Located td o i 2048 32 1) (Layer td o i 2048 32) 3072 3081 [sibling td o i 1] := by
+    Stage o td (Located td o i 2048 32 1) (Layer td o i 2048 32) 3071 3080 [sibling td o i 1] := by
   intro s b fs pc pre _ stream room
   obtain ⟨layer,y,src,al,lim,read⟩ := pre
   have aw := room.left.fast
@@ -86,56 +86,57 @@ theorem local_emitN (o : Oracle) (td : TD) (i : Index) {p x n h : Nat}
   exact ⟨pt,layer.move st al lim keep,⟨st.rest,fun z _ hi => keep z hi⟩,wt⟩
 
 theorem height1 (o : Oracle) (td : TD) (i : Index) :
-    Stage o td (Chosen i) (Layer td o i 2048 32) 4436 3081 [sibling td o i 1] :=
+    Stage o td (Chosen i) (Layer td o i 2048 32) 4433 3080 [sibling td o i 1] :=
   Stage.join (configure_stage o td i)
-    (Stage.join (jump_stage o td (P := Config td o i 2048 32 416 0) (p := 4447) (q := 2851) (off := 2090768) (by decide +kernel) (by decide +kernel)
-      (fun s h => Config.jump h 2090768))
+    (Stage.join (jump_stage o td (P := Config td o i 2048 32 416 0) (p := 4445) (q := 2851) (off := 2090776) (by decide +kernel) (by decide +kernel)
+      (fun s h => Config.jump h 2090776))
     (Stage.join (build_stage o td i (p := 2851) (n := 31) (y := 2048) (d := 416) (e := 0) (z := 2946)
       (by decide) (by decide) (by decide) (by decide) first_block (by decide) (by decide) (by decide))
     (Stage.join (jump_stage o td (P := Layer td o i 2048 32) (p := 2946) (q := 3067) (off := 484) (by decide +kernel) (by decide +kernel)
       (fun s h => Layer.jump h (by decide) (by decide) 484))
-    (Stage.join (locate_stage o td i (p := 3067) (n := 32) (x := 2048) (h := 1)
+    (Stage.join (locate_stageL o td i (p := 3067) (n := 32) (x := 2048) (h := 1) loc1c rfl
       (by decide +kernel) (by decide) (by decide) rfl (by decide) (by decide))
       (node_emit o td i)))))
 
 /-- One lower level laid out straight-line: moves, rows, locator, unmasked field. -/
-theorem heightN (o : Oracle) (td : TD) (i : Index) {p x y n : Nat} {hb : BitVec 6}
+theorem heightN (o : Oracle) (td : TD) (i : Index) {p x y n L : Nat} {hb : BitVec 6}
+    {loc : List Instr} (lc : LocCode loc hb ((n+1)-1)) (ln : loc.length = L)
     (prep : covers p prepJ = true) (rows : covers (p+2) (rowsU 64 1 n) = true)
-    (loc : covers (p+4*n+5) (scratchAt hb ((n+1)-1)) = true)
-    (code : covers (p+4*n+5+5) (fieldN 48) = true) (bd : p+4*n+5+5+18 ≤ 4919)
+    (cov : covers (p+4*n+5) loc = true)
+    (code : covers (p+4*n+5+L) (fieldN 48) = true) (bd : p+4*n+5+L+18 ≤ 4919)
     (lo : 2 ≤ hb.toNat) (hi : hb.toNat ≤ 5) (width : n+1 = 2^(6-hb.toNat))
     (size : n+1 ≤ 16) (nlo : 2 ≤ n+1) (al : x%8=0) (adj : x+64*(n+1)=y) (lim : y+32*(n+1) ≤ 8192) :
-    Stage o td (Layer td o i x (2*(n+1))) (Layer td o i y (n+1)) p (p+4*n+5+5+18)
+    Stage o td (Layer td o i x (2*(n+1))) (Layer td o i y (n+1)) p (p+4*n+5+L+18)
       [sibling td o i hb.toNat] :=
   Stage.join (l := []) (prepare_stage o td i (p := p) (x := x) (y := y) (n := n+1) prep size nlo al adj (by omega))
     (Stage.join (l := []) (build_stage o td i (p := p+2) (n := n) (y := y) (d := 64) (e := 1) (z := p+4*n+5)
       (by decide) (by decide) (by decide) (by decide) rows (by ring) (by omega) lim)
-    (Stage.join (l := []) (locate_stage o td i (p := p+4*n+5) (n := n+1) (x := y) (h := hb)
-      loc (by omega) hi width (by omega) lim)
-    (local_emitN o td i (p := p+4*n+5+5) (n := n+1) (x := y) (h := hb.toNat)
+    (Stage.join (l := []) (locate_stageL o td i (p := p+4*n+5) (n := n+1) (x := y) (h := hb)
+      lc ln cov (by omega) hi width (by omega) lim)
+    (local_emitN o td i (p := p+4*n+5+L) (n := n+1) (x := y) (h := hb.toNat)
       code bd lo hi (by omega) lim)))
 
 theorem height2 (o : Oracle) (td : TD) (i : Index) :
-    Stage o td (Layer td o i 2048 32) (Layer td o i 3072 16) 3081 3169 [sibling td o i 2] :=
-  heightN o td i (p := 3081) (n := 15) (hb := 2) (by decide +kernel) (by decide +kernel)
+    Stage o td (Layer td o i 2048 32) (Layer td o i 3072 16) 3080 3167 [sibling td o i 2] :=
+  heightN o td i (p := 3080) (n := 15) (hb := 2) loc2c rfl (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) (by decide) (by decide)
 
 theorem height3 (o : Oracle) (td : TD) (i : Index) :
-    Stage o td (Layer td o i 3072 16) (Layer td o i 3584 8) 3169 3225 [sibling td o i 3] :=
-  heightN o td i (p := 3169) (n := 7) (hb := 3) (by decide +kernel) (by decide +kernel)
+    Stage o td (Layer td o i 3072 16) (Layer td o i 3584 8) 3167 3222 [sibling td o i 3] :=
+  heightN o td i (p := 3167) (n := 7) (hb := 3) loc3c rfl (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) (by decide) (by decide)
 
 theorem height4 (o : Oracle) (td : TD) (i : Index) :
-    Stage o td (Layer td o i 3584 8) (Layer td o i 3840 4) 3225 3265 [sibling td o i 4] :=
-  heightN o td i (p := 3225) (n := 3) (hb := 4) (by decide +kernel) (by decide +kernel)
+    Stage o td (Layer td o i 3584 8) (Layer td o i 3840 4) 3222 3261 [sibling td o i 4] :=
+  heightN o td i (p := 3222) (n := 3) (hb := 4) loc4c rfl (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) (by decide) (by decide)
 
 theorem height5 (o : Oracle) (td : TD) (i : Index) :
-    Stage o td (Layer td o i 3840 4) (Layer td o i 3968 2) 3265 3297 [sibling td o i 5] :=
-  heightN o td i (p := 3265) (n := 1) (hb := 5) (by decide +kernel) (by decide +kernel)
+    Stage o td (Layer td o i 3840 4) (Layer td o i 3968 2) 3261 3291 [sibling td o i 5] :=
+  heightN o td i (p := 3261) (n := 1) (hb := 5) loc5c rfl (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) (by decide) (by decide)
 
