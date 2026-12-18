@@ -12,21 +12,22 @@ set_option maxRecDepth 8192
 set_option exponentiation.threshold 2048
 
 
-theorem tag_after_last (o : Oracle) (td : TD) (i : Index) :
-    Stage o td (Layer td o i 3968 2) (Tagged i) 3297 4859
-      ([6,7,8,9,10,11,12,13,14,15].map (sibling td o i)) :=
-  retained_pathK o td i
+theorem tag_after_last {o : Oracle} {m : Message} {salts : CompleteSaltTape} {r : Published}
+    (ok : Matches o m salts r) (i : Index) :
+    Stage o r.2 (Layer r.2 o i 3968 2) (TaggedK i) 3297 3519
+      ([6,7,8,9,10,11,12,13,14,15].map (sibling r.2 o i)) :=
+  retained_pathK ok i
 
 /-- Full fixed-oracle value refinement of one executed record, with an
 arbitrary previous stream prefix and no freshness condition on the group. -/
 theorem record_stage {o : Oracle} {m : Message} {salts : CompleteSaltTape} {r : Published}
     (ok : Matches o m salts r) (i : Index) (addr : Nat) :
-    Stage o r.2 (Incoming i addr) (Tagged i) 4396 4859
+    Stage o r.2 (Incoming i addr) (TaggedK i) 4396 3519
       (record (sparse r.2) o.compression (perm o) i) :=
   Stage.join (salt_stage ok i addr) (Stage.join (buddy_stage o r.2 i)
     (Stage.join (height1 o r.2 i) (Stage.join (height2 o r.2 i)
     (Stage.join (height3 o r.2 i) (Stage.join (height4 o r.2 i)
-    (Stage.join (height5 o r.2 i) (tag_after_last o r.2 i)))))))
+    (Stage.join (height5 o r.2 i) (tag_after_last ok i)))))))
 
 def order (p : Positions) := p.sort (· ≤ ·)
 theorem attached_order (p : Positions) :

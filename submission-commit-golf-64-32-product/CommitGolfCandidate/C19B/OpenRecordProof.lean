@@ -32,12 +32,12 @@ theorem buddy_run {s : MachineState} {a b u y : Nat} (pc : At 4423 s)
   exact ⟨pt,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨cur.fast,cur.slow,cur.used⟩,y+32*x.toNat,
     ep,by have := g.lim;omega,by have := g.al;omega⟩
 
-theorem first_bytes : Piece Start WithIndex 4396 4436 48 0 75 1 := by
+theorem first_bytes : Piece Start WithIndex 4396 4436 48 0 72 1 := by
   intro s a b u pc g cur hu aw _
   rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu]
-  refine (findPair_run pc g cur).bind (a := 64) (b := 1) ?_
+  refine (findPair_run pc g cur).bind (a := 61) (b := 1) ?_
   rintro t ⟨pt,rt,ct,y,n,gt,lt,sel,extra⟩
-  refine (read_words pt ct gt lt sel extra).bind (a := 59) (b := 1) ?_
+  refine (read_words pt ct gt lt sel extra).bind (a := 56) (b := 1) ?_
   rintro v ⟨pv,rv,cv,gv,bit,ptr⟩
   refine (recover pv cv gv lt bit ptr).bind (a := 18) (b := 0) ?_
   rintro z ⟨pz,rz,cz,gz⟩
@@ -51,7 +51,7 @@ theorem first_bytes : Piece Start WithIndex 4396 4436 48 0 75 1 := by
   rw [show a+16+32=a+48 by omega] at cw
   exact ⟨pw,gz.idx.stable keep,rt.trans (rv.trans (rz.trans keep.rest)),cw⟩
 
-theorem whole_record : Piece Start Tall 4396 4859 416 610 1023 63 :=
+theorem whole_record : Piece Start TallK 4396 3519 416 610 999 63 :=
   first_bytes.join (first_level.join path (by decide)) (by decide)
 
 theorem record_body : RecordBody := by

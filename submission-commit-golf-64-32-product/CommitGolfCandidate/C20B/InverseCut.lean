@@ -59,7 +59,7 @@ private theorem inverse_tail (o : Oracle) {t : MachineState} {d : TD} {i : Index
 words and restores the selected pair, including all neighboring words. -/
 theorem undo_cut (o : Oracle) {s : MachineState} {d : TD} {i : Index}
     (pc : At 4409 s) (sel : Selected s d i) :
-    FixedCut o s 9 41 1 (fun v => At 4418 v ∧
+    FixedCut o s 9 38 1 (fun v => At 4418 v ∧
       SaltAt v (recoverSalt (sparse d) (perm o) i) ∧
       (∀ x : Word, 328 ≤ x.toNat → v.mem x = s.mem x) ∧
       ∀ r : Reg, r ∉ [Reg.x3, .x10, .x11, .x12, .x13] → v.getReg r = s.getReg r) := by
@@ -71,7 +71,7 @@ theorem undo_cut (o : Oracle) {s : MachineState} {d : TD} {i : Index}
   have valid : linearOK (unmask s) inverseArgs := by
     simp only [inverseArgs,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet];simp
-  refine (fixedOrd (o := o) (i := .SD .x2 .x6 168) pc rfl (by simp) store).bind (m := 8) (d := 40) (r := 1) ?_
+  refine (fixedOrd (o := o) (i := .SD .x2 .x6 168) pc rfl (by simp) store).bind (m := 8) (d := 37) (r := 1) ?_
   rintro _ rfl
   refine (fixedStraight next inverseArgs_code valid).bind (m := 2) (d := 31) (r := 1) ?_
   rintro _ ⟨pt,rfl⟩
@@ -95,11 +95,11 @@ theorem recover_record (o : Oracle) {s : MachineState} {r : Published} {i : Inde
     (pairs : s.getReg .x28 = 9126805504)
     (source : s.getReg .x18 = bv idx) (valid : Readable idx)
     (load : wordAt s idx = bv i.val) (cur : Cursor a b u s) :
-    FixedCut o s 22 57 1 (fun v => At 4418 v ∧ SaltAt v (salts i) ∧ Stored r.2 v ∧
+    FixedCut o s 22 54 1 (fun v => At 4418 v ∧ SaltAt v (salts i) ∧ Stored r.2 v ∧
       (∀ x : Word, 328 ≤ x.toNat → v.mem x = s.mem x) ∧
       Rest s v ∧ Cursor a b u v ∧ v.getReg .x24 = s.getReg .x24 ∧
       v.getReg .x19 = bv i.val ∧ Pair (8589934592+pairAt i) v) := by
-  refine (select_pair o pc stored tag pairs source valid load).bind (m := 9) (d := 41) (r := 1) ?_
+  refine (select_pair o pc stored tag pairs source valid load).bind (m := 9) (d := 38) (r := 1) ?_
   rintro t ⟨pt,sel,index,mem,rg⟩
   apply (undo_cut o pt sel).imp
   rintro v ⟨pv,salt,keep,reg⟩

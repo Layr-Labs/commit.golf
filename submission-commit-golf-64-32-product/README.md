@@ -1,8 +1,8 @@
 # Split-stream opening with a graded commitment tree
 
 The certificate in Solution.lean binds the deployed images to 66,760 proof bytes,
-1,230,485,524 commitment cycles and 146,956 opening cycles for the 64–32 tracks.
-The product is 82,157,024,364,800.
+1,230,485,524 commitment cycles and 143,063 opening cycles for the 64–32 tracks.
+The product is 82,156,764,468,120.
 
 The two outer 64-byte message pieces are compressed separately. The middle 128 bytes,
 176 selected bits of the first answer, 240 bits of the last, a split 32-bit index tag and
@@ -79,7 +79,7 @@ for a 128-position batch. Proofs: `C19B/OpenUnroll.lean` (`rowsU`, `rebuildU`), 
 `lower`/`first_level` pieces, and `C20B/RowsU.lean` (`rebuild_rowsU`, `jump_stage`) for the
 exact row values; the counted-loop proofs (`LoopCode`, `rebuild`, `rebuild_rows`) are unused.
 
-## Straight-line record path (this revision)
+## Straight-line record path
 
 The per-record path for heights 1..15 (sibling locate, field emission, rows of heights 2..5)
 now runs as one straight-line block in free opening words 3067..3539. The height-1 block's exit
@@ -94,3 +94,37 @@ bits (`local_top`). Per record: 8 jumps, 14 constant loads and 8 mask shifts, i.
 `C20B/FieldCutK.lean` (`field_cutK`, `field_cutN` with the same `Emitted` summary),
 `C20B/EmitK.lean` (`top_fit`, `emitK`, `emitN`), `C20B/Low.lean` (`local_top`, `heightN`) and
 `C20B/RetainedK.lean`.
+
+## Unmasked retained heights
+
+The ten retained siblings (heights 6..15) are read from the trapdoor's stored heap. For an honest
+trapdoor (`Matches`) these nodes are `pad238` values (heights 6..8) or `hardStore` values keeping
+`b h` low bits (heights 9..15), and `b h` equals the field width, so their top word already fits the
+remainder and the two mask shifts per field are dropped (`C20B/HeapTop.lean`: `heap_soft`,
+`heap_hard`, `upper_top`). The upper writers become `fieldN` (22 words per height, path block
+3067..3519), 20 cycles per record, 2,560 opening cycles per batch. `Matches` is threaded from
+`record_stage` into `retained_pathK`/`high_stageN` (`C20B/RetainedK.lean`).
+
+## Multiplier-free reply offset
+
+The inverse-permutation source `pairBase + 200·n` (n = index & 1) is computed as
+`sub x10,x0,x1 ; andi x10,x10,200` instead of `addi x3,x0,200 ; mul x10,x1,x3` (`pick200` in
+`C19B/OpenUndo.lean`), 3 cycles per record.
+
+## Frontier loop
+
+The frontier loop (opening words 4863..4918) sets `x11 = 64` and `x12 = 256` once, then runs a
+bottom-tested loop: `lhu; slli; add; addi x20,2; bltu x26,x12` followed by the 13-instruction
+unmasked writer (`fieldN 39` at 4871 or `fieldN 46` at 4895) and a closing `bne x20,x21` back to
+4866. Cap nodes of an honest trapdoor fit their cap width (`cap_top` in `C20B/HeapTop.lean`: the
+nodes below 256 are `pad238` values and nodes 256..511 are hardened with `b = 231`). An element
+costs 19 cycles plus the amortized carry (charge 1446/64 instead of 1795/64); see `front_runK` in
+`C19B/OpenFinish.lean` and `front_loopK` in `C20B/FrontLoop.lean`.
+
+## Record loop tail in the path block (this revision)
+
+The per-record path block used to end with `jal` to a shared tail (`addi x18,8; addi x16,-1;
+beq x16,x0 → frontier; jal → record head`). The tail now sits directly at the end of the path block
+(3519..3522) as `addi x18,8; addi x16,-1; bne x16,x0 → 4396; jal → 4863`: 3 instead of 5 cycles per
+record and one extra jump after the last record (`rec_more`/`rec_last` in `C19B/OpenRecords.lean`,
+`batch_latch` in `C20B/Batch.lean`), −254 cycles per batch.
