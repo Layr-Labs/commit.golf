@@ -116,28 +116,4 @@ theorem heightN (o : Oracle) (td : TD) (i : Index) {p x y n L : Nat} {hb : BitVe
     (local_emitN o td i (p := p+4*n+5+L) (n := n+1) (x := y) (h := hb.toNat)
       code bd lo hi (by omega) lim)))
 
-theorem height2 (o : Oracle) (td : TD) (i : Index) :
-    Stage o td (Layer td o i 2048 32) (Layer td o i 3072 16) 3080 3167 [sibling td o i 2] :=
-  heightN o td i (p := 3080) (n := 15) (hb := 2) loc2c rfl (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide) (by decide) (by decide)
-
-theorem height3 (o : Oracle) (td : TD) (i : Index) :
-    Stage o td (Layer td o i 3072 16) (Layer td o i 3584 8) 3167 3222 [sibling td o i 3] :=
-  heightN o td i (p := 3167) (n := 7) (hb := 3) loc3c rfl (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide) (by decide) (by decide)
-
-theorem height4 (o : Oracle) (td : TD) (i : Index) :
-    Stage o td (Layer td o i 3584 8) (Layer td o i 3840 4) 3222 3261 [sibling td o i 4] :=
-  heightN o td i (p := 3222) (n := 3) (hb := 4) loc4c rfl (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide) (by decide) (by decide)
-
-theorem height5 (o : Oracle) (td : TD) (i : Index) :
-    Stage o td (Layer td o i 3840 4) (Layer td o i 3968 2) 3261 3291 [sibling td o i 5] :=
-  heightN o td i (p := 3261) (n := 1) (hb := 5) loc5c rfl (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide) (by decide) (by decide)
-
 end C20B

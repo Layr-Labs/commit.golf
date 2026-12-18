@@ -17,20 +17,20 @@ theorem Loaded.protected {k : Nat} {s t : MachineState} (src : Loaded s k)
   exact src j lt
 
 def moveNext : List Instr := [.ADDI .x18 .x18 8, .ADDI .x16 .x16 4095]
-theorem moveNext_code : covers 3503 moveNext = true := by decide +kernel
+theorem moveNext_code : covers 3480 moveNext = true := by decide +kernel
 
-def chargeRecords (j n : Nat) := 981*n + 1 + 5*(610*(j+n)/64 - 610*j/64)
+def chargeRecords (j n : Nat) := 930*n + 1 + 5*(610*(j+n)/64 - 610*j/64)
 
 theorem record_step {s : MachineState} {k f l j : Nat} (body : RecordBody)
     (pc : At 4396 s) (live : Live k f l j s) (lt : j < k) (lim : k ≤ 16777216) (cap : Caps f l) :
-    Seg s (980+5*((610*j%64+610)/64)) 63 (fun v => At 3505 v ∧ Live k f l (j+1) v) := by
+    Seg s (929+5*((610*j%64+610)/64)) 59 (fun v => At 3482 v ∧ Live k f l (j+1) v) := by
   have readable : Readable (17179869184+8*j) := ⟨by omega,by omega⟩
   have src : (s.getMem (s.getReg .x18)).toNat < 16777216 := live.index.symm ▸ live.loaded j lt
   have hf := cap.count
   have h := body pc ⟨live.fast,live.slow,live.bit⟩ live.tag live.trap live.pairs live.index
     readable src (by omega) ⟨by omega,by omega,by omega⟩
     (by unfold Space origin; exact ⟨by omega,by omega,by omega⟩)
-  rw [show 980+5*((610*j%64+610)/64)=978+5*((610*j%64+610)/64)+2 by omega]
+  rw [show 929+5*((610*j%64+610)/64)=927+5*((610*j%64+610)/64)+2 by omega]
   refine h.bind (a := 2) (b := 0) ?_
   rintro t ⟨pt,r,c⟩
   have ok : linearOK t moveNext := by
@@ -52,10 +52,10 @@ theorem Live.pc {s : MachineState} {k f l j : Nat} (h : Live k f l j s) (x : Wor
     Live k f l j (s.setPC x) :=
   ⟨h.loaded,h.tag,h.trap,h.left,h.index,h.begin,h.endPtr,h.len,h.pairs,h.fast,h.slow,h.bit⟩
 
-theorem rec_more {s : MachineState} {k f l j : Nat} (pc : At 3505 s) (h : Live k f l j s)
+theorem rec_more {s : MachineState} {k f l j : Nat} (pc : At 3482 s) (h : Live k f l j s)
     (lt : j < k) (lim : k ≤ 16777216) :
     Seg s 1 0 (fun t => At 4396 t ∧ Live k f l j t) := by
-  apply ord (i := .BNE .x16 .x0 3564) (t := execInstrBr s (.BNE .x16 .x0 3564))
+  apply ord (i := .BNE .x16 .x0 3656) (t := execInstrBr s (.BNE .x16 .x0 3656))
     pc rfl (by simp) rfl rfl (by decide)
   have ne : (s.getReg .x16 != s.getReg .x0) = true := by
     rw [h.left]
@@ -64,31 +64,31 @@ theorem rec_more {s : MachineState} {k f l j : Nat} (pc : At 3505 s) (h : Live k
     intro e; have he := congrArg BitVec.toNat e
     change (k-j)%18446744073709551616 = 0 at he; omega
   simp only [execInstrBr,ne,↓reduceIte]
-  exact ⟨pc_branch pc (signExtend13 3564) rfl rfl,h.pc _⟩
+  exact ⟨pc_branch pc (signExtend13 3656) rfl rfl,h.pc _⟩
 
-theorem rec_last {s : MachineState} {k f l : Nat} (pc : At 3505 s) (h : Live k f l k s) :
+theorem rec_last {s : MachineState} {k f l : Nat} (pc : At 3482 s) (h : Live k f l k s) :
     Seg s 2 0 (fun t => At 4863 t ∧ Live k f l k t) := by
   have eq : (s.getReg .x16 != s.getReg .x0) = false := by
     rw [h.left]
     change (w (k-k) != 0#64) = false
     rw [Nat.sub_self]; rfl
   let t := s.setPC (s.pc+4)
-  have br : Seg s 1 0 (fun v => v = t) := ord (i := .BNE .x16 .x0 3564) pc rfl (by simp) (t := t)
+  have br : Seg s 1 0 (fun v => v = t) := ord (i := .BNE .x16 .x0 3656) pc rfl (by simp) (t := t)
     (by simp only [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,eq,
       Bool.false_eq_true,↓reduceIte,t]) rfl (by decide) rfl
-  have pt : At 3506 t := pc_next pc (by decide)
+  have pt : At 3483 t := pc_next pc (by decide)
   refine br.bind (a := 1) (b := 0) ?_
   rintro _ rfl
-  apply (jump0 (q := 4863) (off := 5428) pt rfl rfl).imp
+  apply (jump0 (q := 4863) (off := 5520) pt rfl rfl).imp
   rintro _ ⟨p,rfl⟩
   exact ⟨p,(h.pc _).pc _⟩
 
 theorem records (body : RecordBody) {k f l : Nat} (lim : k ≤ 16777216) (cap : Caps f l)
     (n j : Nat) (eq : j+(n+1)=k) (s : MachineState) (pc : At 4396 s) (h : Live k f l j s) :
-    Seg s (chargeRecords j (n+1)) (63*(n+1)) (fun v => At 4863 v ∧ Live k f l k v) := by
+    Seg s (chargeRecords j (n+1)) (59*(n+1)) (fun v => At 4863 v ∧ Live k f l k v) := by
   induction n generalizing j s with
   | zero =>
-    have len : chargeRecords j (0+1) = 980+5*((610*j%64+610)/64)+2 := by
+    have len : chargeRecords j (0+1) = 929+5*((610*j%64+610)/64)+2 := by
       unfold chargeRecords; omega
     rw [len]
     refine (record_step body pc h (by omega) lim cap).bind (a := 2) (b := 0) ?_
@@ -97,13 +97,13 @@ theorem records (body : RecordBody) {k f l : Nat} (lim : k ≤ 16777216) (cap : 
     rw [last] at ht
     exact rec_last pt ht
   | succ n ih =>
-    have len : chargeRecords j (n+1+1) = 980+5*((610*j%64+610)/64)+(1+chargeRecords (j+1) (n+1)) := by
+    have len : chargeRecords j (n+1+1) = 929+5*((610*j%64+610)/64)+(1+chargeRecords (j+1) (n+1)) := by
       unfold chargeRecords
       rw [show j+1+(n+1)=j+(n+1+1) by omega,show 610*(j+1)/64=610*j/64+(610*j%64+610)/64 by omega]
       have monotone : 610*(j+1)/64 ≤ 610*(j+(n+1+1))/64 := Nat.div_le_div_right (by omega)
       rw [show 610*(j+1)/64=610*j/64+(610*j%64+610)/64 by omega] at monotone
       omega
-    rw [len,show 63*(n+1+1)=63+(0+63*(n+1)) by omega]
+    rw [len,show 59*(n+1+1)=59+(0+59*(n+1)) by omega]
     refine (record_step body pc h (by omega) lim cap).bind ?_
     rintro t ⟨pt,ht⟩
     refine (rec_more pt ht (by omega) lim).bind ?_

@@ -1,8 +1,8 @@
 # Split-stream opening with a graded commitment tree
 
 The certificate in Solution.lean binds the deployed images to 66,760 proof bytes,
-1,230,485,524 commitment cycles and 140,375 opening cycles for the 64–32 tracks.
-The product is 82,156,585,017,240.
+1,230,485,524 commitment cycles and 133,847 opening cycles for the 64–32 tracks.
+The product is 82,156,149,207,960.
 
 The two outer 64-byte message pieces are compressed separately. The middle 128 bytes,
 176 selected bits of the first answer, 240 bits of the last, a split 32-bit index tag and
@@ -158,7 +158,7 @@ prologue shrinks by three words (4396..4432), 3 cycles per record. Resource side
 `read_words`/`recover`/`saltWords_run`/`first_bytes`; value side: `select_pair`, `recover_record`,
 `OnPair` (now carries `x27 = buddyLow i`) and `buddy_stage` in `C20B/Start.lean`.
 
-## Shift-and-mask locators (this revision)
+## Shift-and-mask locators
 
 The sibling locator of a rebuilt level at height `h` (2^k nodes, h + k = 6) was
 `srli x1,x19,h; andi x1,x1,2^k−1; xori x1,x1,1; slli x1,x1,5; add x27,x26,x1`. It is now
@@ -167,3 +167,34 @@ The sibling locator of a rebuilt level at height `h` (2^k nodes, h + k = 6) was
 `C19B/OpenLower.lean`) are proved bit by bit; `LocCode` packages a locator's facts so `scratchL`,
 `lowerL` (C19B) and `locate_stageL`/`heightN` (C20B) take any of them. Heights 1..5 save
 1+1+1+1+2 = 6 cycles per record; the path block is now 3067..3502 with the loop tail at 3503..3506.
+
+## Paired lower fields (superseded by sibling subtrees)
+
+Heights 2..5 now build two levels' rows before writing either sibling: rows(2), rows(3),
+then `locX; fieldA; locH; fieldB` for heights 2 and 3, and the same for 4 and 5. The
+lower level's row survives the upper level's rows because they are written strictly above it
+(`rows_keep` in `C20B/LowPair.lean` carries the lower `HeapRow` through `Away`). Its sibling
+is addressed from the upper base: `−d` folds into the `xori` constant
+(`((x<<3)&480)^(−480) = −512 + ((((x>>2)&15)^1)<<5)`, `offbits2`/`offbits4` in
+`C19B/OpenLower.lean`), so the locator still costs four instructions. The paired writers
+save one move per pair: 4 cycles per record, and the block shrinks to 3080..3502.
+
+## Sibling subtrees (this revision)
+
+Below height six only the siblings are emitted, so the opening no longer rebuilds whole
+levels 2..5 (16+8+4+2 = 30 compressions). Each sibling at height `h` is rebuilt from its own
+`2^(h-1)` level-one nodes (1+3+7+15 = 26 compressions), and there are no sibling locators:
+every sibling ends at a fixed scratch address, read with `addi x27,x12,-k`.
+
+* A subtree starts at `2048 + 2^(h+4)·(((i>>h) & (2^(6-h)-1)) ^ 1)`:
+  `slli x1,x19,4; andi x1,x1,M; xori x1,x1,C; add x10,x26,x1` (`sbits2`..`sbits5`,
+  `StartCode` in `C19B/OpenSub.lean`). `x26` stays at the level-one base 2048.
+* Each further level reads the row just written: `addi x10,x12,-64k`.
+* The value side (`C20B/Sub.lean`) tracks every scratch row written so far as a list of
+  `(address, first heap index, count)` facts below the write pointer (`Built`). A level
+  writes only at or above the pointer, so earlier rows survive (`HeapRow.away`). The start
+  takes a slice of the level-one row (`HeapRow.sub`, `local_address`), and each level halves the
+  index until it reaches the sibling `((LENGTH+i)/2^h) ^ 1` (`C20B/SubPath.lean`).
+
+Heights 2..5 drop from 397 to 350 cycles per record (−47) and from 30 to 26 calls. The block is
+3080..3267, the retained path 3268..3479 and the loop tail 3480..3483.

@@ -29,7 +29,7 @@ theorem first_bytes : Piece Start WithIndex 4396 4433 48 0 69 1 := by
   rw [show a+16+32=a+48 by omega] at cw
   exact ⟨pw,gz.idx.stable keep,rt.trans (rv.trans (rz.trans keep.rest)),cw⟩
 
-theorem whole_record : Piece Start TallK 4396 3503 416 610 978 63 :=
+theorem whole_record : Piece Start TallK 4396 3480 416 610 927 59 :=
   first_bytes.join (first_level.join path (by decide)) (by decide)
 
 theorem record_body : RecordBody := by
