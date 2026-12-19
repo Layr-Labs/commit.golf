@@ -85,9 +85,9 @@ private theorem allCaps (i : Nat) (h : i<171) : Group capSite capCode 0 i := by
   · simpa only [show 86+(i-86)=i by omega] using capGroup2 ⟨i-86,by omega⟩
   simpa only [show 129+(i-129)=i by omega] using capGroup3 ⟨i-129,by omega⟩
 attribute [local irreducible] List.flatMap List.length scan clocks
-theorem tileShape : tileCode.length=26407 ∧ clocks tileCode=27559 ∧ Machine.Matches .opening 19829 tileCode := by
+theorem tileShape : tileCode.length=26215 ∧ clocks tileCode=27367 ∧ Machine.Matches .opening 20021 tileCode := by
   obtain ⟨e,c,s⟩:=groups 64 rowSite rowCode 18 (fun i h=>allRows ⟨i,h⟩)
-  change 19829+tileCode.length=46236 at e
+  change 20021+tileCode.length=46236 at e
   change clocks tileCode=tileCode.length+18*64 at c
   exact ⟨by omega,by omega,scanSound _ _ s⟩
 theorem capShape : capProg.length=4984 ∧ clocks capProg=4984 ∧ Machine.Matches .opening 46247 capProg := by

@@ -148,13 +148,7 @@ def fastSetup : List HOp := [
   .addi .x2 .x2 2043,
   .slli .x2 .x2 11,
   .addi .x2 .x2 2000,
-  .addi .x16 .x0 7,
-  .slli .x16 .x16 11,
-  .addi .x16 .x16 2047,
-  .slli .x16 .x16 11,
-  .addi .x16 .x16 2047,
-  .slli .x16 .x16 11,
-  .addi .x16 .x16 2000,
+  .addi .x16 .x1 56,
   .addi .x11 .x0 3,
   .slli .x11 .x11 11,
   .addi .x11 .x11 0,
@@ -163,15 +157,10 @@ def fastSetup : List HOp := [
   .addi .x3 .x3 2,
   .slli .x3 .x3 11,
   .addi .x3 .x3 104,
-  .addi .x4 .x0 1024,
-  .slli .x4 .x4 11,
-  .addi .x4 .x4 2,
-  .slli .x4 .x4 11,
-  .addi .x4 .x4 32,
-  .addi .x5 .x0 184,
-  .addi .x10 .x0 96,
+  .addi .x4 .x0 6,
+  .addi .x10 .x0 552,
   .addi .x9 .x0 2]
-theorem fastSetupFacts : hValid (hFinal (hFinal abiRegs legacySetup) legacyTable) fastSetup ∧ scan 19788 (fastSetup.map HOp.code) ∧ (fastSetup.map HOp.code).length=41 ∧ clocks (fastSetup.map HOp.code)=41 := by decide +kernel
+theorem fastSetupFacts : hValid (hFinal (hFinal abiRegs legacySetup) legacyTable) fastSetup ∧ scan 19991 (fastSetup.map HOp.code) ∧ (fastSetup.map HOp.code).length=30 ∧ clocks (fastSetup.map HOp.code)=30 := by decide +kernel
 def capInit : List HOp := [
   .addi .x28 .x0 7,
   .slli .x28 .x28 11,

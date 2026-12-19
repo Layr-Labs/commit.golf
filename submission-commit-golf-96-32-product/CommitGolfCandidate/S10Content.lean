@@ -7,7 +7,7 @@ open Machine (W Safe indexBase)
 open Late (Levels SaltTape)
 
 structure Storage (td : Trapdoor) (tree : Levels) (salt : SaltTape) : Prop where
-  nodes : ∀ h,h≤16 → ∀ j,j<radix h*rowCount h → slice td (S4.nodeAddr h j) 32=Late.node tree h j
+  nodes : ∀ h,h≤16 → ∀ j,j<radix h*rowCount h → slice td (storeAddr h j) 32=Late.node tree h j
   salts : ∀ i : Index,slice td (sharedSaltAddr i.val) 24=salt i
 
 theorem indexInside (i : Index) (h : Nat) : nodeIndex i.val h<width h := by
@@ -31,13 +31,20 @@ theorem targetBounds (i : Index) (q : Nat) (bq : q<17) :
   · subst q;have hi:=i.isLt;change i.val<16777216 at hi
     change tdBase ≤ sharedSaltAddr i.val ∧ sharedSaltAddr i.val+32 ≤ indexBase ∧ sharedSaltAddr i.val%8=0
     unfold sharedSaltAddr rowBase tdBase indexBase;omega
+  by_cases bottom:q<3
+  · have hi:=i.isLt;change i.val<16777216 at hi
+    rw [targetAddr,if_neg z,if_pos bottom]
+    have e : q-2=0:=by omega
+    have j : peerIndex i q<16777218:=by
+      unfold peerIndex peerLane;rw [e];simp only [radix,ite_true,nodeIndex,span,childPos];omega
+    unfold leafAddr rowBase tdBase indexBase;omega
   · let h:=q-2
     have hrow : nodeIndex i.val (h+1)<rowCount h:=by rw [S4.row_width ⟨h,by unfold h;omega⟩];exact indexInside i _
     have pos : 0<radix h ∧ radix h≤3:=by unfold radix;split <;> decide
     have bk : peerLane i q<radix h:=Nat.mod_lt _ pos.1
     have cap:=S4.addressValid ⟨h,by unfold h;omega⟩
     change 4294971424+layerOffset h+96*rowCount h≤5905584160 at cap
-    rw [targetAddr,if_neg z];change tdBase ≤ rowAddress h _+32*_ ∧ rowAddress h _+32*_+32 ≤ indexBase ∧ (rowAddress h _+32*_)%8=0
+    rw [targetAddr,if_neg z,if_neg bottom];change tdBase ≤ rowAddress h _+32*_ ∧ rowAddress h _+32*_+32 ≤ indexBase ∧ (rowAddress h _+32*_)%8=0
     have aligned : layerOffset h%8=0:=by induction h with | zero=>rfl | succ h ih=>rw [layerOffset];omega
     change tdBase≤rowAddress h (nodeIndex i.val (h+1))+32*peerLane i q ∧ rowAddress h (nodeIndex i.val (h+1))+32*peerLane i q+32 ≤ indexBase ∧ (rowAddress h (nodeIndex i.val (h+1))+32*peerLane i q)%8=0
     unfold rowAddress tdBase indexBase;omega
@@ -74,8 +81,10 @@ theorem peerData (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTa
       change radix d*nodeIndex i.val (d+1)+peerLane i q<_
       have:=Nat.mul_le_mul_left (radix d) (show nodeIndex i.val (d+1)+1≤rowCount d by omega)
       rw [Nat.mul_add,Nat.mul_one] at this;omega
-    have addr : S4.nodeAddr d (peerIndex i q)=targetAddr i q:=by
-      rw [targetAddr,if_neg z];exact nodeRow _ _ _ k
+    have addr : storeAddr d (peerIndex i q)=targetAddr i q:=by
+      by_cases bottom:q<3
+      · rw [targetAddr,if_neg z,if_pos bottom,storeAddr,if_pos (by dsimp [d];omega)]
+      · rw [targetAddr,if_neg z,if_neg bottom,storeAddr,if_neg (by dsimp [d];omega)];exact nodeRow _ _ _ k
     have h:=equality _ (s:=s) (targetAddr i q) 32 j b al rfl (by omega) (by omega)
     rw [src.fixed _ _ lo hi,←addr,stored.nodes d (by dsimp [d];omega) _ jbound] at h
     rw [addr] at h
@@ -85,10 +94,10 @@ def capIndex (p tag : Nat) := if tag=0 then p else 2*p+(if tag=1 then 1 else 0)
 def capLevel (tag : Nat) := if tag=0 then 16 else 15
 theorem capGeometry (p tag : Nat) (bp : p<171) (bt : tag<4) :
     let h:=capLevel tag;let j:=capIndex p tag;let a:=capAddr p tag
-    j<radix h*rowCount h ∧ a=S4.nodeAddr h j ∧ tdBase ≤ a ∧ a+32 ≤ indexBase ∧ a%8=0 :=
+    j<radix h*rowCount h ∧ a=storeAddr h j ∧ tdBase ≤ a ∧ a+32 ≤ indexBase ∧ a%8=0 :=
   (show ∀ i : Fin 171,∀ k : Fin 4,
     let h:=capLevel k;let j:=capIndex i k;let a:=capAddr i k
-    j<radix h*rowCount h ∧ a=S4.nodeAddr h j ∧ tdBase ≤ a ∧ a+32 ≤ indexBase ∧ a%8=0 by decide +kernel) ⟨p,bp⟩ ⟨tag,bt⟩
+    j<radix h*rowCount h ∧ a=storeAddr h j ∧ tdBase ≤ a ∧ a+32 ≤ indexBase ∧ a%8=0 by decide +kernel) ⟨p,bp⟩ ⟨tag,bt⟩
 
 theorem capData (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (stored : Storage td tree salt)
     (s : MachineState) (src : Sources td ps s) (p tag j b : Nat) (bp : p<171) (bt : tag<4) (bj : j<4) (bb : b<64) :

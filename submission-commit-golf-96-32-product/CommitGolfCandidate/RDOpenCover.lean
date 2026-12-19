@@ -10,7 +10,27 @@ open RungA (Cover Cell tdAddress readEqual Novisit)
 open Late (levelCount nodeAddress)
 def copied (C : Cover) (i : Index) : Cover := fun h j=>C h j ∨ (h=0 ∧ j/3=i.val/3)
 def bank (C : Cover) (g h n : Nat) : Cover := fun u v=>C u v ∨ (0<u ∧ halfFront (fun _ _=>False) g h n u v)
-def seen (xs : List Index) : Cover := fun h j=>∃ i∈xs,(h=0 ∧ j/3=i.val/3) ∨ (0<h ∧ inHalf (i.val/48) h j)
+/-- Nodes rebuilt by the main loop (levels 1..4 of each opened 48-leaf half). -/
+def seen (xs : List Index) : Cover := fun h j=>∃ i∈xs,0<h ∧ inHalf (i.val/48) h j
+/-- Leaf triples copied to the trapdoor leaf area (ordinary mode only). -/
+def leaves (xs : List Index) : Cover := fun h j=>∃ i∈xs,h=0 ∧ j/3=i.val/3
+def withLeaves (A B : List Index) : Cover := fun h j=>seen A h j ∨ leaves B h j
+def full (xs : List Index) : Cover := withLeaves xs xs
+theorem noLeaves (A : List Index) (h j : Nat) : seen A h j ↔ withLeaves A [] h j := by
+  simp [withLeaves,leaves]
+theorem copiedStep (A B : List Index) (i : Index) (h j : Nat) :
+    copied (withLeaves A B) i h j ↔ withLeaves A (B++[i]) h j := by
+  simp only [copied,withLeaves,leaves,List.mem_append,List.mem_singleton]
+  constructor
+  · rintro ((p|⟨a,m,p⟩)|p)
+    · exact Or.inl p
+    · exact Or.inr ⟨a,Or.inl m,p⟩
+    · exact Or.inr ⟨i,Or.inr rfl,p⟩
+  · rintro (p|⟨a,m|rfl,p⟩)
+    · exact Or.inl (Or.inl p)
+    · exact Or.inl (Or.inr ⟨a,m,p⟩)
+    · exact Or.inr p
+theorem seenFull {xs : List Index} {h j : Nat} (p : seen xs h j) : full xs h j := Or.inl p
 theorem before {C g u v} : C u v ↔ bank C g 1 0 u v := by
   simp only [bank,halfFront,false_or];constructor
   · exact Or.inl
@@ -29,18 +49,15 @@ theorem skipped {C g h n} (bad:levelCount h≤halfBase g h+n) :
 theorem nextBank {C g h u v} : bank C g h (halfSize h) u v ↔ bank C g (h+1) 0 u v := by
   unfold bank;rw [halfEnd]
 theorem allDone (xs : List Index) (i : Index) (h j : Nat) :
-    bank (copied (seen xs) i) (i.val/48) 5 0 h j ↔ seen (xs++[i]) h j := by
-  simp only [bank,copied,seen,halfFront,false_or,List.mem_append,List.mem_singleton]
+    bank (seen xs) (i.val/48) 5 0 h j ↔ seen (xs++[i]) h j := by
+  simp only [bank,seen,halfFront,false_or,List.mem_append,List.mem_singleton]
   constructor
-  · rintro ((⟨a,mem,p⟩|p)|⟨pos,grp,_⟩)
+  · rintro (⟨a,mem,p⟩|⟨pos,grp,_⟩)
     · exact ⟨a,Or.inl mem,p⟩
-    · exact ⟨i,Or.inr rfl,Or.inl p⟩
-    · exact ⟨i,Or.inr rfl,Or.inr ⟨pos,grp⟩⟩
+    · exact ⟨i,Or.inr rfl,⟨pos,grp⟩⟩
   · rintro ⟨a,old|rfl,p⟩
-    · exact Or.inl (Or.inl ⟨a,old,p⟩)
-    · rcases p with l|⟨pos,grp⟩
-      · exact Or.inl (Or.inr l)
-      · exact Or.inr ⟨pos,grp,Or.inl grp.1⟩
+    · exact Or.inl ⟨a,old,p⟩
+    · exact Or.inr ⟨p.1,p.2,Or.inl p.2.1⟩
 theorem View.copied {o td ps C s u} (v:View o td ps C s) (i : Index)
     (move:Moved s u (triple (i.val/3)) (tdAddress+96*(i.val/3)) 96) :
     View o td ps (copied C i) u := by

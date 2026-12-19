@@ -8,6 +8,9 @@ def tdBase := 4294971424
 def rowBase := 5905584160
 def sharedSaltAddr (i : Nat) := rowBase+72+(i/2)*184+i%2*16
 def rowAddress (d p : Nat) := tdBase+S4.layerOffset d+96*p
+/-- Leaf digests are read from the commit's row cache (`RungD.cache`). -/
+def leafAddr (j : Nat) := rowBase+552*(j/6)+120+216*((j/3)%2)+32*(j%3)
+def storeAddr (h j : Nat) := if h=0 then leafAddr j else S4.nodeAddr h j
 def recordIndex (p : Positions) (r : Nat) : Index := (p.sort (· ≤ ·))[r]?.getD ⟨0,by decide⟩
 def slice (td : Trapdoor) (addr n : Nat) : BitVec (8*n) := td.extractLsb' (8*(addr-tdBase)) (8*n)
 def indices (p : Positions) := p.sort (· ≤ ·)

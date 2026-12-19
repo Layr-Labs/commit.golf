@@ -44,7 +44,7 @@ private theorem siblingGroup (i : Index) (h k : Nat) (lh:h<5) (bk:k<radix h) :
   interval_cases h <;> simp [halfSize,radix,nodeIndex,S4.span] at * <;> omega
 
 
-theorem reads {o td ps s m r} (v:View o td ps (seen (indices ps)) s) (f:Cached 5 o m r td) :
+theorem reads {o td ps s m r C} (v:View o td ps C s) (sub:∀ h j,full (indices ps) h j → C h j) (f:Cached 5 o m r td) :
     Reads o m r (savedTD s) ps := by
   have kept (a n : Nat) (lo:5335159072≤a) (hi:a+n ≤ indexBase) :
       slice (savedTD s) a n=slice td a n :=
@@ -67,17 +67,60 @@ theorem reads {o td ps s m r} (v:View o td ps (seen (indices ps)) s) (f:Cached 5
     have pp:p<levelCount (h+1):=by unfold levelCount;rw [Nat.min_eq_left (by omega)];exact S4.indexInside i _
     have ix:i∈indices ps:=by simpa [indices] using mem
     change slice (savedTD s) (unusedSlotAddr h p k) 32=node (tree o m r) h j
-    have useNode (hit:seen (indices ps) h j) : slice (savedTD s) (unusedSlotAddr h p k) 32=node (tree o m r) h j := by
-      obtain ⟨hl,jl⟩:=v.valid _ _ hit
+    have useNode (hit:full (indices ps) h j) : slice (savedTD s) (unusedSlotAddr h p k) 32=node (tree o m r) h j := by
+      obtain ⟨hl,jl⟩:=v.valid _ _ (sub _ _ hit)
       have range:=bounds hl jl
       rw [←eqv]
-      exact (savedSlice s _ _ range.1 (range.2.trans (by decide))).trans (v.nodes _ _ hit m r f)
+      exact (savedSlice s _ _ range.1 (range.2.trans (by decide))).trans (v.nodes _ _ (sub _ _ hit) m r f)
     by_cases z:h=0
-    · subst h;apply useNode;refine ⟨i,ix,Or.inl ⟨rfl,?_⟩⟩
+    · subst h;apply useNode;refine Or.inr ⟨i,ix,rfl,?_⟩
       change k<3 at hk;change (3*(i.val/3)+k)/3=i.val/3;omega
     · by_cases real:j<levelCount h
       · by_cases low:h<5
-        · exact useNode ⟨i,ix,Or.inr ⟨by omega,low,real,(siblingGroup i h k low hk).symm⟩⟩
+        · exact useNode (Or.inl ⟨i,ix,by omega,low,real,(siblingGroup i h k low hk).symm⟩)
+        · rw [←eqv];exact stored h j (by omega) bh.le real
+      · have gap:Late.Padding h p k:=⟨bh,pp,by rw [S4.radix,if_neg z] at hk;omega,Or.inr (show levelCount h≤j from Nat.le_of_not_gt real)⟩
+        have lo:tdAddress≤unusedSlotAddr h p k:=by unfold tdAddress unusedSlotAddr rowAddress;omega
+        have hi:unusedSlotAddr h p k+32 ≤ indexBase:=(Late.padValid _ _ _ gap).trans (by decide)
+        have nz:¬(8≤h ∧ h<16 ∧ k=2):=by rw [S4.radix,if_neg z] at hk;omega
+        rw [savedSlice s _ _ lo hi,v.gap _ _ _ (by omega) gap,f.gaps _ _ _ gap nz,RungC.refNode o m r _ _ bh.le,
+          S5Machine.missing_node _ _ _ _ (show levelCount h≤j from Nat.le_of_not_gt real)]
+
+theorem batchReads {o td ps s m r C} (v:View o td ps C s) (sub:∀ h j,seen (indices ps) h j → C h j) (f:Cached 5 o m r td) :
+    BatchReads o m r (savedTD s) ps := by
+  have kept (a n : Nat) (lo:5335159072≤a) (hi:a+n ≤ indexBase) :
+      slice (savedTD s) a n=slice td a n :=
+    (savedSlice s _ _ (by unfold tdAddress;omega) hi).trans (v.afterLow _ _ lo hi)
+  have stored (h j : Nat) (low:5≤h) (high:h≤24) (bj:j<levelCount h) :
+      slice (savedTD s) (nodeAddress h j) 32=node (tree o m r) h j := by
+    have b:=RungA.Upper.bounds h j (by omega) high bj
+    have start:=Late.levelOffset_mono (a:=5) (b:=h) low
+    change 1040187648≤Late.levelOffset h at start
+    exact (kept _ _ (by unfold nodeAddress;omega) (b.2.trans (by decide))).trans (f.stored h low high j bj)
+  refine ⟨?_,?_,?_,fun h j e b=>stored h j (by omega) (by omega) b⟩
+  · intro i;have b:i.val<16777216:=i.isLt
+    exact (kept _ _ (by unfold Late.sharedSaltAddr Late.rowBase;omega) (by unfold Late.sharedSaltAddr Late.rowBase indexBase;omega)).trans (f.salts i)
+  · intro j b
+    have bound:=cache_fit j b
+    exact (kept _ _ ((by decide : 5335159072≤Late.rowBase).trans bound.1) (bound.2.trans (by decide))).trans (f.leaves j b)
+  · intro i mem h n pos bh
+    let p:=nodeIndex i.val (h+1)
+    let k:=(childPos i.val h+n+1)%radix h
+    let j:=radix h*p+k
+    have hk:k<radix h:=Nat.mod_lt _ (by unfold radix;split <;> decide)
+    have eqv:nodeAddress h j=unusedSlotAddr h p k:=Late.row_slot _ _ _ hk
+    have pp:p<levelCount (h+1):=by unfold levelCount;rw [Nat.min_eq_left (by omega)];exact S4.indexInside i _
+    have ix:i∈indices ps:=by simpa [indices] using mem
+    change slice (savedTD s) (unusedSlotAddr h p k) 32=node (tree o m r) h j
+    have useNode (hit:seen (indices ps) h j) : slice (savedTD s) (unusedSlotAddr h p k) 32=node (tree o m r) h j := by
+      obtain ⟨hl,jl⟩:=v.valid _ _ (sub _ _ hit)
+      have range:=bounds hl jl
+      rw [←eqv]
+      exact (savedSlice s _ _ range.1 (range.2.trans (by decide))).trans (v.nodes _ _ (sub _ _ hit) m r f)
+    have z:h≠0:=by omega
+    · by_cases real:j<levelCount h
+      · by_cases low:h<5
+        · exact useNode ⟨i,ix,by omega,low,real,(siblingGroup i h k low hk).symm⟩
         · rw [←eqv];exact stored h j (by omega) bh.le real
       · have gap:Late.Padding h p k:=⟨bh,pp,by rw [S4.radix,if_neg z] at hk;omega,Or.inr (show levelCount h≤j from Nat.le_of_not_gt real)⟩
         have lo:tdAddress≤unusedSlotAddr h p k:=by unfold tdAddress unusedSlotAddr rowAddress;omega

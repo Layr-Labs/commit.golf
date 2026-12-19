@@ -22,24 +22,27 @@ inductive Op where
   | shl (d a : Reg) (k : Nat) | shr (d a : Reg) (k : Nat)
   | mask (d a : Reg) (k : Nat)
   | div3 (d a : Reg) | mod3 (d a : Reg)
+  | div6 (d a : Reg) | mod6 (d a : Reg)
   | ld (d a : Reg) (off key : Nat)
 deriving DecidableEq
 def Op.dest : Op→Reg
-  | .add d .. | .mul d .. | .shl d .. | .shr d .. | .mask d .. | .div3 d .. | .mod3 d .. | .ld d ..=>d
+  | .add d .. | .mul d .. | .shl d .. | .shr d .. | .mask d .. | .div3 d .. | .mod3 d .. | .div6 d .. | .mod6 d .. | .ld d ..=>d
 def Op.inputs : Op→List Reg
   | .add _ a b | .mul _ a b=>[a,b]
   | .shl _ a _ | .shr _ a _ | .mask _ a _ | .ld _ a ..=>[a]
   | .div3 _ a | .mod3 _ a=>[a,.x27]
+  | .div6 _ a | .mod6 _ a=>[a,.x4]
 def Op.code : Op→Instr
   | .add d a b=>.ADD d a b | .mul d a b=>.MUL d a b
   | .shl d a k=>.SLLI d a (imm6 k) | .shr d a k=>.SRLI d a (imm6 k)
   | .mask d a k=>.ANDI d a (imm12 (2^k-1))
   | .div3 d a=>.DIVU d a .x27 | .mod3 d a=>.REMU d a .x27
+  | .div6 d a=>.DIVU d a .x4 | .mod6 d a=>.REMU d a .x4
   | .ld d a off _=>.LD d a (imm12 off)
 def Op.val (op : Op) (x : Reads) (v : NRegs) : Nat := match op with
   | .add _ a b=>number v a+number v b | .mul _ a b=>number v a*number v b
   | .shl _ a k=>number v a*2^k | .shr _ a k=>number v a/2^k | .mask _ a k=>number v a%2^k
-  | .div3 _ a=>number v a/3 | .mod3 _ a=>number v a%3 | .ld _ _ _ k=>x.value k
+  | .div3 _ a=>number v a/3 | .mod3 _ a=>number v a%3 | .div6 _ a=>number v a/6 | .mod6 _ a=>number v a%6 | .ld _ _ _ k=>x.value k
 def Op.ok (op : Op) (x : Reads) (v : NRegs) : Prop :=
   op.dest≠.x0 ∧ (∀ r∈op.inputs,(v r).isSome=true) ∧ (match op with
   | .add .. | .mul ..=>True
@@ -47,6 +50,7 @@ def Op.ok (op : Op) (x : Reads) (v : NRegs) : Prop :=
   | .shr _ a k=>k<64 ∧ number v a<2^64
   | .mask _ a k=>(k=1 ∨ k=7) ∧ number v a<2^64
   | .div3 _ a | .mod3 _ a=>number v .x27=3 ∧ number v a<2^64
+  | .div6 _ a | .mod6 _ a=>number v .x4=6 ∧ number v a<2^64
   | .ld _ a off k=>off<2048 ∧ number v a+off=x.address k)
 def Op.put (op : Op) (x : Reads) (v : NRegs) : NRegs :=
   fun r=>if r=op.dest then some (op.val x v) else v r
@@ -97,6 +101,14 @@ theorem oneOp (s : MachineState) (op : Op) (x : Reads) (v : NRegs) (a : Agree v 
       apply Straight.one _ rfl
       change some (alu s d (rv64_remu (s.getReg i) (s.getReg .x27)))=_
       rw [get i (by simp [Op.inputs]),get .x27 (by simp [Op.inputs]),condition.1,show W 3=(3 : Word) from rfl,Machine.modThree _ condition.2];rfl
+    | div6 d i =>
+      apply Straight.one _ rfl
+      change some (alu s d (rv64_divu (s.getReg i) (s.getReg .x4)))=_
+      rw [get i (by simp [Op.inputs]),get .x4 (by simp [Op.inputs]),condition.1,show W 6=(6 : Word) from rfl,Machine.divSix _ condition.2];rfl
+    | mod6 d i =>
+      apply Straight.one _ rfl
+      change some (alu s d (rv64_remu (s.getReg i) (s.getReg .x4)))=_
+      rw [get i (by simp [Op.inputs]),get .x4 (by simp [Op.inputs]),condition.1,show W 6=(6 : Word) from rfl,Machine.modSix _ condition.2];rfl
     | ld d i off k =>
       have addr := (smallAddr s i (number v i) off (get i (by simp [Op.inputs])) condition.1).trans (congrArg W condition.2)
       have h:=justLoad s d i off _ addr (read k).1

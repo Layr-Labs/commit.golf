@@ -101,6 +101,15 @@ theorem modThree (n : Nat) (small : n<2^64) : rv64_remu (W n) 3=W (n%3) := by
   rw [BitVec.toNat_umod,BitVec.toNat_ofNat,Nat.mod_eq_of_lt small]
   change n%3=n%3%2^64;exact (Nat.mod_eq_of_lt (by omega)).symm
 
+theorem divSix (n : Nat) (small : n<2^64) : rv64_divu (W n) 6=W (n/6) := by
+  change W n/(6 : Word)=_;apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_udiv,BitVec.toNat_ofNat,Nat.mod_eq_of_lt small]
+  change n/6=n/6%2^64;exact (Nat.mod_eq_of_lt (by omega)).symm
+theorem modSix (n : Nat) (small : n<2^64) : rv64_remu (W n) 6=W (n%6) := by
+  change W n%(6 : Word)=_;apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_umod,BitVec.toNat_ofNat,Nat.mod_eq_of_lt small]
+  change n%6=n%6%2^64;exact (Nat.mod_eq_of_lt (by omega)).symm
+
 theorem prev (n : Nat) (pos : 0<n) : W n+18446744073709551615=W (n-1) := by
   change BitVec.ofNat 64 n+(-1)=_;rw [←BitVec.sub_eq_add_neg];exact BitVec.ofNat_sub_ofNat_of_le _ 1 (by decide) pos
 def stands (c : Code) (n : Nat) (op : Instr) : Bool :=

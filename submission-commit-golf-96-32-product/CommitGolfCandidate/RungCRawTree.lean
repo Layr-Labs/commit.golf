@@ -8,7 +8,7 @@ open Late (Levels SaltTape)
 
 /-- The raw view also witnesses successful termination and the cycle count for arbitrary trapdoors. -/
 def rawTree (td : Trapdoor) : Levels :=
-  (List.range 17).map fun h=>(List.range (S4.radix h*S4.rowCount h)).map fun j=>slice td (S4.nodeAddr h j) 32
+  (List.range 17).map fun h=>(List.range (S4.radix h*S4.rowCount h)).map fun j=>slice td (storeAddr h j) 32
 def rawSalts (td : Trapdoor) : SaltTape := fun i=>slice td (sharedSaltAddr i.val) 24
 
 theorem rawStorage (td : Trapdoor) : Storage td (rawTree td) (rawSalts td) := by

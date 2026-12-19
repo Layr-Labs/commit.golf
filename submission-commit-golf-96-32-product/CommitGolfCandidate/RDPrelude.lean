@@ -38,8 +38,10 @@ theorem boot (o : Oracle) (td : Late.Trapdoor) (ps : Positions) :
 
 /-- Restore x12 and x13, test the mode (word 1's test) and enter the S10 batch writer (18197) or the ordinary writer. -/
 theorem restore (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (s : MachineState)
-    (pc:s.pc=pcAt 37951) (ag:Agree (finishRegs ps.card) s) (view:Opener.View o td ps (Opener.seen (indices ps)) s) :
-    ∃ t,DetRun o image s 6 t 6 0 ∧ ReadyAtOne (savedTD t) ps t ∧ ∀ m r,Cached 5 o m r td → Reads o m r (savedTD t) ps := by
+    (pc:s.pc=pcAt 37951) (ag:Agree (finishRegs ps.card) s) {C : RungA.Cover} (view:Opener.View o td ps C s)
+    (hs:∀ h j,Opener.seen (indices ps) h j → C h j) (hf:ps.card≠128 → ∀ h j,Opener.full (indices ps) h j → C h j) :
+    ∃ t,DetRun o image s 6 t 6 0 ∧ ReadyAtOne (savedTD t) ps t ∧
+      ∀ m r,Cached 5 o m r td → (ps.card=BATCH → BatchReads o m r (savedTD t) ps) ∧ (ps.card≠BATCH → Reads o m r (savedTD t) ps) := by
   have bk:ps.card≤16777216:=by change ps.card≤LENGTH;simpa using Finset.card_le_univ ps
   obtain ⟨ok,back⟩:=restoreOK ps.card bk
   obtain ⟨u,math,ip,mem,regs,_⟩:=arithRun o 37951 4 4 restoreOps _ s pc ag ok (by decide +kernel)
@@ -63,7 +65,7 @@ theorem restore (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (s : MachineS
       rw [e];exact c1.trans c2
   have same:t.mem=s.mem:=mem
   have v:=view.same same
-  refine ⟨t,math.trans far,⟨rfl,?_,Opener.savedBytes v⟩,fun m r f=>reads v f⟩
+  refine ⟨t,math.trans far,⟨rfl,?_,Opener.savedBytes v⟩,fun m r f=>⟨fun _=>batchReads v hs f,fun nb=>reads v (hf nb) f⟩⟩
   intro reg sel
   change u.getReg reg=_
   rw [abiValue]
@@ -84,14 +86,16 @@ theorem prelude (o : Oracle) (td : Late.Trapdoor) (ps : Positions) : RebuildRun 
     have reg:Agree (finishRegs ps.card) u:=by rw [zero];exact Agree.weaken base emptyOK
     have xs:indices ps=[]:=by apply List.length_eq_zero_iff.mp;simpa only [indices,Finset.length_sort] using zero
     have view:Opener.View o td ps (Opener.seen (indices ps)) u:=by rw [xs];exact empty.same mem
-    obtain ⟨t,finish,ready,proof⟩:=restore o td ps u ip reg view
+    have none (h j : Nat) (p : Opener.full (indices ps) h j) : Opener.seen (indices ps) h j:=by
+      rw [xs] at p;rcases p with ⟨i,im,_⟩|⟨i,im,_⟩ <;> cases im
+    obtain ⟨t,finish,ready,proof⟩:=restore o td ps u ip reg view (fun _ _ p=>p) (fun _=>none)
     have calls:RungD.publicCalls 5 ps=0:=by unfold RungD.publicCalls;rw [Finset.card_eq_zero.mp zero];rfl
     rw [RebuildRun,calls]
     exact ⟨t,12,12,savedTD t,front.trans finish,by omega,fun _=>by decide,ready,proof⟩
   · rw [if_neg zero] at ip
-    obtain ⟨w,n,c,body,ns,cs,last,reg,v⟩:=Opener.fastLoopRun o td ps (by omega) u ip base (empty.same mem)
-    obtain ⟨t,done,ready,proof⟩:=restore o td ps w last reg v
+    obtain ⟨w,n,c,C,body,ns,cs,last,reg,v,hs,hf⟩:=Opener.fastLoopRun o td ps (by omega) u ip base (empty.same mem)
+    obtain ⟨t,done,ready,proof⟩:=restore o td ps w last reg v hs hf
     refine ⟨t,6+n+6,6+c+6,savedTD t,?_,by omega,?_,ready,proof⟩
     · simpa only [Nat.zero_add,Nat.add_zero,Nat.add_assoc] using (front.trans body).trans done
-    · intro batch;change ps.card=128 at batch;omega
+    · intro batch;change ps.card=128 at batch;have:=cs batch;omega
 end CommitGolfCandidate.RungD.Opener

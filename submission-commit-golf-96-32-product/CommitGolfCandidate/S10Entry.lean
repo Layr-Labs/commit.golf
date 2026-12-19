@@ -31,7 +31,7 @@ theorem initialFlags (td : Trapdoor) (ps : Positions) : Marked ps 0 (initial td 
 
 theorem enter (td : Trapdoor) (ps : Positions) (batch : ps.card=128) (tree : Levels) (salt : SaltTape)
     (s0 : MachineState) (ready : S4.Open.ReadyAtOne td ps s0) :
-    ∃ s,Runs .opening s0 s 157 157 ∧ s.pc=pcAt 19829 ∧ Frame td ps tree salt 0 0 s := by
+    ∃ s,Runs .opening s0 s 146 146 ∧ s.pc=pcAt 20021 ∧ Frame td ps tree salt 0 0 s := by
   have count : s0.getReg .x16=W 128:=(ready.regs .x16 (by simp)).trans (congrArg W batch)
   have at8 : s0.pc=pcAt 8:=by
     have h:=ready.pc;rw [if_pos batch] at h;exact h.trans rfl
@@ -43,9 +43,9 @@ theorem enter (td : Trapdoor) (ps : Positions) (batch : ps.card=128) (tree : Lev
   have j1:=Machine.jump .opening 21 43 s4 end1 (by decide)
   let s5:=s4.setPC (pcAt 43)
   obtain ⟨s6,r2,end2,v2,m2,_⟩:=runHeader 43 101 s5 _ legacyTable rfl (samePC _ _ _ v1) legacyTableFacts (by decide)
-  have j2:=Machine.jump .opening 144 19788 s6 end2 (by decide)
-  let s7:=s6.setPC (pcAt 19788)
-  obtain ⟨z,r3,ip,v3,m3,_⟩:=runHeader 19788 41 s7 _ fastSetup rfl (samePC _ _ _ v2) fastSetupFacts (by decide)
+  have j2:=Machine.jump .opening 144 19991 s6 end2 (by decide)
+  let s7:=s6.setPC (pcAt 19991)
+  obtain ⟨z,r3,ip,v3,m3,_⟩:=runHeader 19991 30 s7 _ fastSetup rfl (samePC _ _ _ v2) fastSetupFacts (by decide)
   have get (r : Reg) (v : Word) (h : expected r=some v) :=v3 r v (bootKnown r v h)
   have oldByte : ScratchOnly s0 z:=
     fun q h out=>(m3 _ h out).trans ((m2 _ h out).trans (m1 _ h out))

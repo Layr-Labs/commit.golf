@@ -11,13 +11,15 @@ def group (h : Nat) := h/7
 def part (h : Nat) := h%7
 def blockIndex (i g : Nat) := i/3/(128^g)
 def tableRow (i h : Nat) := 1024*group h+8*(blockIndex i (group h)%128)+part h
-def virtualSlot (i key : Nat) := if key<3 then 2048+3*(key-1)+i%3 else tableRow i ((key-3)%14)
+/-- Keys 1, 2 and 17 address the salt / first leaf / second leaf offsets, stored in unused (`j=7`) table words. -/
+def holeSlot (i c : Nat) := 8*(i%6+6*c)+7
+def virtualSlot (i key : Nat) := if key=1 then holeSlot i 0 else if key=2 then holeSlot i 1 else
+  if key=17 then holeSlot i 2 else tableRow i ((key-3)%14)
 def reads (r i : Nat) : Reads where
   address k := if k=0 then indexBase+8*r else tableBase+8*virtualSlot i k
   value k := if k=0 then i else slotWord (virtualSlot i k)
 theorem slotsFit (i k : Nat) : virtualSlot i k<2054 := by
-  unfold virtualSlot tableRow group part
-  split <;> omega
+  simp only [virtualSlot,holeSlot,tableRow,group,part];split_ifs <;> omega
 theorem memoryReads {s : MachineState} {td : Trapdoor} {ps : Positions} (r : Nat) (br : r<ps.card)
     (batch : ps.card=128) (sources : Sources td ps s) (table : TableMem s) :
     let x:=reads r (recordIndex ps r).val
@@ -31,27 +33,26 @@ theorem memoryReads {s : MachineState} {td : Trapdoor} {ps : Positions} (r : Nat
 
 def fixed (tile : Nat) : NRegs
   | .x1=>some tableBase | .x2=>some (tableBase+8192)
-  | .x3=>some (rowBase+72) | .x4=>some tdBase | .x5=>some 184
-  | .x10=>some 96 | .x11=>some 6144 | .x13=>some (indexBase+512*tile)
-  | .x16=>some (tableBase+16384) | .x27=>some 3 | _=>none
+  | .x3=>some (rowBase+72) | .x4=>some 6
+  | .x10=>some 552 | .x11=>some 6144 | .x13=>some (indexBase+512*tile)
+  | .x16=>some (tableBase+56) | .x27=>some 3 | _=>none
 def high (i h : Nat) := (blockIndex i (group h)/128)*6144/2^(part h)
 def pointer (i h : Nat) := tableBase+8192*group h+64*(blockIndex i (group h)%128)
 def locals (i q : Nat) : NRegs
   | .x8=>if q=1 then some i else none
   | .x28=>if 2≤q then some (if q≤10 then i/3 else i/3/128) else none
-  | .x21=>if q=2 then some (tdBase+96*(i/3)) else
+  | .x21=>if q=1 ∨ q=2 then some (rowBase+72+552*(i/6)) else
       if 3≤q ∧ q<17 ∧ part (q-3)≠0 then some (high i (q-3)) else none
-  | .x22=>if q=2 then some (tableBase+16384+8*(i%3)) else none
+  | .x22=>if q=1 ∨ q=2 then some (tableBase+56+64*(i%6)) else none
   | .x14=>if 3≤q ∧ q<17 ∧ part (q-3)≠0 then some (pointer i (q-3)) else none
   | _=>none
 def env (tile i q : Nat) : NRegs := fun r => (locals i q r).or (fixed tile r)
 
 def addressOps (lane q : Nat) : List Op :=
-  if q=0 then [.ld .x8 .x13 (8*lane) 0,.shr .x6 .x8 1,.mul .x6 .x6 .x5,.add .x12 .x3 .x6,
-               .mask .x6 .x8 1,.shl .x6 .x6 4,.add .x12 .x12 .x6]
-  else if q=1 then [.div3 .x28 .x8,.mod3 .x7 .x8,.mul .x21 .x28 .x10,.add .x21 .x21 .x4,
-               .shl .x7 .x7 3,.add .x22 .x16 .x7,.ld .x14 .x22 0 1,.add .x12 .x21 .x14]
-  else if q=2 then [.ld .x14 .x22 24 2,.add .x12 .x21 .x14]
+  if q=0 then [.ld .x8 .x13 (8*lane) 0,.div6 .x21 .x8,.mod6 .x7 .x8,.mul .x21 .x21 .x10,.add .x21 .x21 .x3,
+               .shl .x7 .x7 6,.add .x22 .x16 .x7,.ld .x14 .x22 0 1,.add .x12 .x21 .x14]
+  else if q=1 then [.div3 .x28 .x8,.ld .x14 .x22 384 2,.add .x12 .x21 .x14]
+  else if q=2 then [.ld .x14 .x22 768 17,.add .x12 .x21 .x14]
   else
     let h:=q-3;let j:=part h;let g:=group h
     (if j=0 then (if g=0 then [] else [Op.shr .x28 .x28 7])++
@@ -60,8 +61,8 @@ def addressOps (lane q : Nat) : List Op :=
     [.ld .x12 .x14 (8*j) q,.add .x12 .x12 .x21]++(if j<6 then [.shr .x21 .x21 1] else [])
 
 def logicalSource (i q : Nat) :=
-  if q=0 then rowBase+72+i/2*184+(i%2)*16
-  else if q<3 then tdBase+96*(i/3)+slotWord (virtualSlot i q)
+  if q=0 then rowBase+72+552*(i/6)+slotWord (virtualSlot i 1)
+  else if q<3 then rowBase+72+552*(i/6)+slotWord (virtualSlot i (if q=1 then 2 else 17))
   else slotWord (virtualSlot i q)+high i (q-3)
 
 def fieldFacts (tile l i q : Nat) : Prop :=
@@ -76,7 +77,7 @@ def peerLevel (q : Nat) := q-2
 def peerLane (i : Index) (q : Nat) :=
   (childPos i.val (q-2)+(if q=2 then 1 else 0)+1)%radix (q-2)
 def peerIndex (i : Index) (q : Nat) := radix (q-2)*nodeIndex i.val ((q-2)+1)+peerLane i q
-def targetAddr (i : Index) (q : Nat) := if q=0 then sharedSaltAddr i else
+def targetAddr (i : Index) (q : Nat) := if q=0 then sharedSaltAddr i else if q<3 then leafAddr (peerIndex i q) else
   rowAddress (q-2) (nodeIndex i.val ((q-2)+1))+32*peerLane i q
 def widthAt (q : Nat) := if q=0 then 192 else S5.bits (q-2)
 def offsetAt : Nat→Nat | 0=>0 | n+1=>offsetAt n+widthAt n
