@@ -31,7 +31,7 @@ def rest (x : Block) : BitVec 1184 :=
   let b := hi 1280 192 a
   (hi 128 1472 x ++ hi 16 240 (hi 256 1024 b)) ++ (lo 256 1024 b ++ hi 16 176 (lo 1280 192 a))
 
-theorem projections (c : Compression) (i : Index) (v : Words 32) (s : BitVec 128) :
+theorem projections (c : Compression) (i : Index) (v : Words 32) (s : Salt120) :
     projP (input c i v s) = retained (c3pQ c v) ∧
     projV (input c i v s) = low240 (c3pR c v) := by
   simp only [input,projP,projV,lo_app,hi_app,and_self]

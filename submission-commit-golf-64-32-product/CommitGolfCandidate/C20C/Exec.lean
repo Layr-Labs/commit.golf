@@ -47,16 +47,16 @@ theorem covers_at {p : Nat} {i : Instr} {l : List Instr} (h : covers p (i :: l) 
     instr p = some i ∧ covers (p + 1) l = true := by
   simpa only [covers, Bool.and_eq_true, decide_eq_true_eq] using h
 
-theorem instr_lt {p : Nat} {i : Instr} (h : instr p = some i) : p < 5316 := by
+theorem instr_lt {p : Nat} {i : Instr} (h : instr p = some i) : p < 5339 := by
   by_contra big
   simp [instr, C19B.instr, C19B.code, big] at h
 
-theorem at_next {s : MachineState} {p : Nat} (pc : At p s) (lt : p < 5316) :
+theorem at_next {s : MachineState} {p : Nat} (pc : At p s) (lt : p < 5339) :
     At (p + 1) (s.setPC (s.pc + 4)) := by
   unfold At C19B.At at *
   exact C19B.pc_next pc (by omega)
 
-theorem at_pc_add {s : MachineState} {p : Nat} (pc : At p s) (lt : p < 5316) :
+theorem at_pc_add {s : MachineState} {p : Nat} (pc : At p s) (lt : p < 5339) :
     (s.pc + 4).toNat = 4096 + 4 * (p + 1) := C19B.pc_next pc (by omega)
 
 /-! ### One ordinary step -/

@@ -83,15 +83,22 @@ theorem nw_entry (s : MachineState) (v E : Nat)
       show 64 * (n + 1) = 64 + 64 * n by ring, Nat.pow_add, Nat.mod_mul, Nat.div_div_eq_div_mul,
       ← Nat.pow_add, show 64 * j + 64 = 64 * (j + 1) by ring]
 
-theorem input_toNat (c : Compression) (i : Index) (e : Entry) (salt : BitVec 128) :
+theorem input_toNat (c : Compression) (i : Index) (e : Entry) (salt : BitVec 120) :
     (C18.input c i (entryWords e) salt).toNat =
       pinN (c3pQ c (entryWords e)).toNat (e.toNat / 2 ^ 512 % 2 ^ 1024) (c3pR c (entryWords e)).toNat
-        salt.toNat (i.val / 4096) ((i.val / 2 * 416 + i.val % 2 * 200) % 2 ^ 16) := by
+        (salt.toNat + 2 ^ 120 * (e.toNat / 2 ^ 1912 % 2 ^ 8))
+        (i.val / 4096) ((i.val / 2 * 416 + i.val % 2 * 200) % 2 ^ 16) := by
   have hi : i.val < 2 ^ 24 := i.isLt
+  have hb239 : (C18.msgByte239 (entryWords e)).toNat = e.toNat / 2 ^ 1912 % 2 ^ 8 := by
+    unfold C18.msgByte239
+    rw [extract_toNat, entryWords_toNat]
+    change (e.toNat / 2 ^ (64 * 29) % 2 ^ 64) / 2 ^ 56 % 2 ^ 8 = _
+    rw [show (2 : Nat) ^ 64 = 2 ^ 8 * 2 ^ 56 by norm_num, Nat.mod_mul_left_div_self,
+      Nat.div_div_eq_div_mul, ← Nat.pow_add, show 64 * 29 + 56 = 1912 by decide, Nat.mod_mod]
   unfold C18.input C18.retained C18.tile C18.offset C18.hi GradedParent.low240
   erw [app_toNat]
-  rw [app_toNat, app_toNat, app_toNat, app_toNat, middle_toNat, extract_toNat,
-    extract_toNat, extract_toNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
+  rw [app_toNat, app_toNat, app_toNat, app_toNat, app_toNat, middle_toNat, extract_toNat,
+    extract_toNat, extract_toNat, hb239, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
     Nat.mod_eq_of_lt (show i.val / 4096 < 2 ^ 16 by omega)]
   unfold pinN
   have q := (c3pQ c (entryWords e)).isLt
@@ -116,19 +123,19 @@ theorem window_toNat (i : Index) (P : Block) :
 
 /-- The prologue rows and memory are the trusted leaf trace and digest. -/
 theorem leaf_of_prologue {o : Oracle} {s t : MachineState} {v D : Nat} {L : List PublicRow}
-    {Pin : Block} (i : Index) (e : Entry) (S : Nat) (hS : S < 2 ^ 128)
+    {Pin : Block} (i : Index) (e : Entry) (S : Nat) (hS : S < 2 ^ 120)
     (Ev : ∀ k, k < 32 → (s.getMem (bv (v + 8 * k))).toNat = e.toNat / 2 ^ (64 * k) % 2 ^ 64)
     (alv : v % 8 = 0) (hv : v + 256 ≤ W64)
     (mq : PublicRow.compression (cin s v) (o.compression (cin s v)) ∈ L)
     (mr : PublicRow.compression (cin s (v + 192)) (o.compression (cin s (v + 192))) ∈ L)
     (mp : PublicRow.permutation Pin (o.permutation Pin) ∈ L)
     (PIN : Pin.toNat = pinN (o.compression (cin s v)).toNat (nw s (v + 64) 16)
-        (o.compression (cin s (v + 192))).toNat S
+        (o.compression (cin s (v + 192))).toNat (S + 2 ^ 120 * ((s.getMem (bv (v + 232))).toNat / 2 ^ 56))
         (i.val / 4096) ((i.val / 2 * 416 + i.val % 2 * 200) % 2 ^ 16))
     (DIG : nw t D 4 = ((o.permutation Pin).toNat / 2 ^ (64 * ((1 - i.val % 2) * 21)) % 2 ^ 256) ^^^
           ((o.compression (cin s v)).toNat % 2 ^ 64)) :
-    C18.Trace L o.compression o.permutation i (BitVec.ofNat 128 S) (entryWords e) ∧
-      nw t D 4 = (C18.digest o.compression o.permutation i (entryWords e) (BitVec.ofNat 128 S)).toNat := by
+    C18.Trace L o.compression o.permutation i (BitVec.ofNat 120 S) (entryWords e) ∧
+      nw t D 4 = (C18.digest o.compression o.permutation i (entryWords e) (BitVec.ofNat 120 S)).toNat := by
   have NE := nw_entry s v e.toNat Ev
   have cq : cin s v = c3pQInput (entryWords e) := by
     apply BitVec.eq_of_toNat_eq
@@ -138,15 +145,19 @@ theorem leaf_of_prologue {o : Oracle} {s t : MachineState} {v D : Nat} {L : List
     apply BitVec.eq_of_toNat_eq
     rw [cin_nw s _ (by omega) (by omega), rin_toNat, show v + 192 = v + 8 * 24 by ring,
       NE 8 24 (by norm_num)]
+  have hb239 : (s.getMem (bv (v + 232))).toNat / 2 ^ 56 = e.toNat / 2 ^ 1912 % 2 ^ 8 := by
+    rw [show v + 232 = v + 8 * 29 by ring, Ev 29 (by decide)]
+    rw [show (2 : Nat) ^ 64 = 2 ^ 8 * 2 ^ 56 by norm_num, Nat.mod_mul_left_div_self,
+      Nat.div_div_eq_div_mul, ← Nat.pow_add]
   have mid : nw s (v + 64) 16 = e.toNat / 2 ^ 512 % 2 ^ 1024 := by
     rw [show v + 64 = v + 8 * 8 by ring, NE 16 8 (by norm_num)]
   have tq : PublicRow.compression (c3pQInput (entryWords e)) (c3pQ o.compression (entryWords e)) ∈ L := by
     unfold c3pQ; rw [← cq]; exact mq
   have tr : PublicRow.compression (c3pRInput (entryWords e)) (c3pR o.compression (entryWords e)) ∈ L := by
     unfold c3pR; rw [← cr]; exact mr
-  have pin : Pin = C18.input o.compression i (entryWords e) (BitVec.ofNat 128 S) := by
+  have pin : Pin = C18.input o.compression i (entryWords e) (BitVec.ofNat 120 S) := by
     apply BitVec.eq_of_toNat_eq
-    rw [PIN, input_toNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hS, mid]
+    rw [PIN, input_toNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hS, mid, hb239]
     unfold c3pQ c3pR
     rw [cq, cr]
     all_goals rfl

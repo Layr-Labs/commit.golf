@@ -84,7 +84,7 @@ theorem query {s : MachineState} {c q price : Nat}
 
 theorem random16 {s : MachineState} {c q : Nat}
     (h : fetch img s = some (.base .ECALL)) (tag : regs s .x5 = 2)
-    (len : regs s .x11 = 16) (ok : randomArgumentsValid s = true)
+    (len : regs s .x11 = 15) (ok : randomArgumentsValid s = true)
     (tail : ∀ n : MachineState, n.pc = s.pc + 4 → (∀ r, n.getReg r = s.getReg r) →
       Good n c q) : Good s (3+c) q := by
   have tag' : s.getReg .x5 = 2 := BitVec.eq_of_toNat_eq tag

@@ -73,7 +73,7 @@ theorem Emitted.frame {s t : MachineState} {a b u y r : Nat}
   exact e
 
 theorem emit (o : Oracle) {s : MachineState} {b p y r : Nat} {fs : Fields} {val : Digest}
-    (pc : At p s) (cov : covers p (field r) = true) (bd : p+21 ≤ 4919)
+    (pc : At p s) (cov : covers p (field r) = true) (bd : p+21 ≤ 4937)
     (hr : 0 < r) (small : r < 64) (h : Streams s b fs)
     (room : Room b (fs++[(192+r,val)])) (hy : s.getReg .x27 = bv y)
     (al : y%8=0) (sep : y+32 ≤ proofBase) (read : readBuffer s y 32 = val) :

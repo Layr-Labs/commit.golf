@@ -26,13 +26,22 @@ theorem Rest.trans {s t v : MachineState} (a : Rest s t) (b : Rest t v) : Rest s
 theorem Stable.rest {s t : MachineState} (a : Stable s t) : Rest s t :=
   ⟨a.frame,a.x5,a.x9,a.x16,a.x18,a.x20,a.x21,a.x25,a.x28⟩
 
+def Space (a n : Nat) : Prop :=
+  34359738368 ≤ a ∧ a+n+40 ≤ 68719476736 ∧ a%8=0
+
+theorem Space.front {a n : Nat} (h : Space a n) : Window a :=
+  ⟨h.1,by have := h.2.1; omega,h.2.2⟩
+
+theorem Space.next {a n : Nat} (h : Space a n) (d r : Nat)
+    (bound : d+r ≤ n) (align : d%8=0) : Space (a+d) r := by
+  obtain ⟨x,y,z⟩ := h; exact ⟨by omega,by omega,by omega⟩
 
 def RecordBody : Prop :=
-  ∀ {s : MachineState} {a b u i : Nat}, At 4329 s → Cursor a b u s →
+  ∀ {s : MachineState} {a b u i : Nat}, At 4396 s → Cursor a b u s →
    s.getReg .x5 = 0 → s.getReg .x9 = 8589934592 → s.getReg .x28 = 9126805504 →
    s.getReg .x18 = bv i → Readable i → (s.getMem (s.getReg .x18)).toNat < 16777216 →
-   u < 64 → Space a 416 → Space b 80 →
-   Seg s (899+5*((u+609)/64)) 59 (fun v => At 4860 v ∧ Rest s v ∧
-      Cursor (a+416) (b+8*((u+609)/64)) ((u+609)%64) v)
+   u < 64 → Space a 408 → Space b 88 →
+   Seg s (923+5*((u+665)/64)) 59 (fun v => At 3480 v ∧ Rest s v ∧
+      Cursor (a+408) (b+8*((u+665)/64)) ((u+665)%64) v)
 
 end C19B.Op

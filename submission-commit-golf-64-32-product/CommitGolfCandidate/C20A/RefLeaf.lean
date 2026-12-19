@@ -14,7 +14,7 @@ attribute [local irreducible] rd put
 
 def ix (n : Nat) : Index := ⟨n % 16777216,Nat.mod_lt _ (by decide)⟩
 def messages (m : Message) : MessageAt := fun n => m (ix n)
-def tableOf (b : Ctx) : CompleteSaltTape := fun i => b.w i.val
+def tableOf (b : Ctx) : CompleteSaltTape120 := fun i => b.w i.val
 def permOf (b : Ctx) := BiPermutation.equiv GradedTwoPermutation.Sampling.Block b.o.permutation
 def refTree (b : Ctx) (m : Message) : Tree :=
   gradedHeap b.o.compression (tape b.o.compression (permOf b) m (tableOf b))
@@ -77,8 +77,17 @@ theorem refWire (b : Ctx) (m : Message) (i : Index) :
     intro j hj
     simp only [C18.retained,hi,low240,BitVec.getLsbD_extractLsb',decide_eq_true hj,
       decide_eq_true (show 64+j<240 by omega),Bool.true_and,zero_add]
+  have b239 : BitVec.extractLsb' 1912 8 (m i) = msgByte239 (messageWords m i) := by
+    apply BitVec.eq_of_getLsbD_eq
+    intro j hj
+    have h1 : (BitVec.extractLsb' 1912 8 (m i)).getLsbD j = (m i).getLsbD (1912 + j) := by
+      simp [BitVec.getLsbD_extractLsb', hj]
+    rw [h1]
+    simp only [msgByte239, messageWords, BitVec.getLsbD_extractLsb', decide_eq_true hj,
+      decide_eq_true (show 56+j < 64 by omega), Bool.true_and, show 64*29 + (56+j) = 1912 + j by omega]
   unfold wire
   rw [refQ b m i,refR b m i,refMid m i,off,rem]
+  erw [b239]
   rfl
 
 theorem twistEven (y : Reply) (u : Word) :

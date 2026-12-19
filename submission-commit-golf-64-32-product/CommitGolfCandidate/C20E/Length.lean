@@ -12,17 +12,11 @@ open C19B.Op (mulA mulB)
 open CommitGolf.C18 (tailBits)
 set_option maxHeartbeats 2700000
 
-def arithmetic : List Instr := [
-  .ADDI .x1 .x0 416, .MUL .x1 .x16 .x1, .ADDI .x2 .x0 24,
-  .MUL .x2 .x26 .x2, .ADD .x1 .x1 .x2, .ADD .x22 .x15 .x1,
-  .ADDI .x2 .x0 609, .MUL .x2 .x16 .x2, .ADDI .x3 .x0 46,
-  .MUL .x3 .x26 .x3, .ADD .x2 .x2 .x3, .ADDI .x3 .x0 7,
-  .MUL .x3 .x27 .x3, .SUB .x2 .x2 .x3, .ADDI .x2 .x2 7,
-  .SRLI .x2 .x2 3, .ADD .x25 .x1 .x2]
+def arithmetic : List Instr := C19B.Op.lengths.take 17
 def resetCode : List Instr := [.ADDI .x23 .x0 0,.ADDI .x24 .x0 0,.ADDI .x5 .x0 0]
 
 theorem lengths (o : Oracle) {s : MachineState} (pc : At 4376 s)
-    {p : Positions} {z : CompleteSaltTape} {f : Nat → Digest}
+    {p : Positions} {z : CompleteSaltTape120} {f : Nat → Digest}
     (h : ScanState p.card (encodeFields (payload f p z)).length
       (sortedGroups p) (frontier p) s) :
     ∃ t, Reach o s t [] ∧ At 4398 t ∧ t.mem = s.mem ∧
@@ -40,20 +34,20 @@ theorem lengths (o : Oracle) {s : MachineState} (pc : At 4376 s)
   have x27 : s.getReg .x27 = bv l := h.core.regs.lower
   have cap : C19B.Op.Caps n l := C20B.actual_caps p
   have w := split_widths f p z
-  have origin : slowBase fs = proofBase+(416*k+24*n) := by
+  have origin : slowBase fs = proofBase+(408*k+24*n) := by
     unfold slowBase fs;rw [w.1];unfold k n;omega
-  have length : (encodeFields fs).length = 416*k+24*n+(tailBits k n l+7)/8 := by
+  have length : (encodeFields fs).length = 408*k+24*n+(tailBits k n l+7)/8 := by
     rw [encode_len]
     unfold tailBits fs k n l
     omega
   have ok : linearOK s arithmetic := by
-    simp only [arithmetic,linearOK,
+    simp only [arithmetic,C19B.Op.lengths,List.take_succ_cons,List.take_zero,linearOK,
       ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,↓reduceIte,C19B.Op.pcPut];simp
   obtain ⟨r,a⟩ := straight (o := o) pc (show covers 4376 arithmetic = true by decide +kernel) ok
   let u := seq s arithmetic
-  let fast := s.getReg .x16 * bv 416 + s.getReg .x26 * bv 24
-  let slow := (s.getReg .x16 * bv 609 + s.getReg .x26 * bv 46 - s.getReg .x27 * bv 7 + bv 7) >>> (3 : Nat)
-  have hx : fast = bv (416*k+24*n) := by unfold fast;rw [x16,x26];exact mulA k n
+  let fast := s.getReg .x16 * bv 408 + s.getReg .x26 * bv 24
+  let slow := (s.getReg .x16 * bv 665 + s.getReg .x26 * bv 46 - s.getReg .x27 * bv 7 + bv 7) >>> (3 : Nat)
+  have hx : fast = bv (408*k+24*n) := by unfold fast;rw [x16,x26];exact mulA k n
   have hy : slow = bv ((tailBits k n l+7)/8) := by
     unfold slow;rw [x16,x26,x27];exact mulB k n l (card_bound p) cap
   have eq : u.getReg .x25 = u.getReg .x17 := by

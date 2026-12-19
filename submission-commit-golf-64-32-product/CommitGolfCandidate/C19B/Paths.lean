@@ -29,7 +29,7 @@ theorem Path.join {x : Nat} {a b d : Site} {c q u v : Nat}
   exact h t ht s r _ _ (fun n hn => k t ht n hn _ _ tail)
 
 theorem plain {x : Nat} {a b : Site} {c q : Nat} (k : Nat) (len : b.pc = a.pc+k)
-    (bound : b.pc ≤ 260868)
+    (bound : b.pc ≤ 95349)
     (ok : claims x 0 a.pc k a.env b.env c q = true) : Path x a b c q := by
   intro t ht s hs c' q' tail
   rw [len] at bound
@@ -37,7 +37,7 @@ theorem plain {x : Nat} {a b : Site} {c q : Nat} (k : Nat) (len : b.pc = a.pc+k)
     (fun n hn f => tail n ⟨by rw [len]; exact hn,f⟩)
 
 theorem enter {x : Nat} {a b : Site} {c q : Nat} (k : Nat) (out : Env)
-    (len : b.pc = a.pc+k) (bound : b.pc ≤ 260868)
+    (len : b.pc = a.pc+k) (bound : b.pc ≤ 95349)
     (ok : claims x 0 a.pc k a.env out c q = true)
     (init : link out b.env id (fixI 0) = true) : Path x a b c q := by
   intro t ht s hs c' q' tail
@@ -79,14 +79,14 @@ theorem repeatPath {x : Nat} {a b : Site} {c q : Nat} (m stride : Nat)
 
 theorem unroll {x : Nat} {a b : Site} {c q : Nat}
     (m k : Nat) (out : Env)
-    (len : b.pc = a.pc+k*(m+1)) (bound : b.pc ≤ 260868) (period : Periodic a.pc k m)
+    (len : b.pc = a.pc+k*(m+1)) (bound : b.pc ≤ 95349) (period : Periodic a.pc k m)
     (ok : claims x m a.pc k a.env out c q = true)
     (again : link out a.env id bumpI = true)
     (done : link out b.env (fixI m) id = true) :
     Path x a b ((m+1)*c) ((m+1)*q) := by
   apply repeatPath m k
   intro t ht j hj s hp fit c' q' tail
-  have le : a.pc+k*j+k ≤ 260868 := by
+  have le : a.pc+k*j+k ≤ 95349 := by
     have u := Nat.mul_le_mul_left k hj
     rw [len,Nat.mul_succ] at bound; omega
   apply linear (e := a.pc) ht hj hp le (period j hj) fit ok
@@ -100,13 +100,13 @@ theorem unroll {x : Nat} {a b : Site} {c q : Nat}
       link_ok again (idF t j) (bumpI_ok t j) f⟩
 
 theorem direct {s : MachineState} {p : Nat} {op : Instr} (hp : At p s)
-    (h : p < 260868) (hi : read p = op) (ne : op ≠ .NOP) :
+    (h : p < 95349) (hi : read p = op) (ne : op ≠ .NOP) :
     fetch img s = some (.base op) := by
   rw [fetch_at hp h (by rw [hi]; exact ne),hi]
 
 theorem rolled {x : Nat} {a b : Site} {c q : Nat}
     (m k : Nat) (out : Env) (r d : Reg) (off : BitVec 13)
-    (len : b.pc = a.pc+k+1) (bound : b.pc ≤ 260868)
+    (len : b.pc = a.pc+k+1) (bound : b.pc ≤ 95349)
     (ok : claims x m a.pc k a.env out c q = true)
     (br : read (a.pc+k) = .BNE r d off)
     (target : tgt (a.pc+k) (signExtend13 off).toNat = some a.pc)
@@ -117,7 +117,7 @@ theorem rolled {x : Nat} {a b : Site} {c q : Nat}
   apply repeatPath m 0
   intro t ht j hj s hp fit c' q' tail
   simp only [zero_mul,add_zero] at hp tail
-  have le : a.pc+k < 260868 := by omega
+  have le : a.pc+k < 95349 := by omega
   rw [Nat.add_assoc]
   apply linear (e := a.pc) ht hj hp le.le (fun _ _ => rfl) fit ok
   intro n hn f

@@ -104,6 +104,14 @@ theorem run_scan {s : MachineState} {T C t : Nat} (pc : At 36 s)
       (congrArg BitVec.toNat (g .x16 (by decide)))
   · exact holds_nil s
 
+private theorem jal_x0_regs (s : MachineState) (imm : BitVec 21) (r : Reg) :
+    regs (execInstrBr s (.JAL .x0 imm)) r = regs s r := by
+  simp [regs, execInstrBr, MachineState.getReg_setPC, MachineState.setReg]
+
+private theorem jal_x0_cnt (s : MachineState) (imm : BitVec 21) (t : Nat) :
+    cnt (execInstrBr s (.JAL .x0 imm)) t = cnt s t := by
+  rfl
+
 theorem run_recordB {s : MachineState} {T C t : Nat} (pc : At 4398 s)
     (h14 : 17179869184 ≤ regs s .x14 ∧ regs s .x14 ≤ 34359738368)
     (h9 : 16384 ≤ regs s .x9 ∧ regs s .x9 ≤ 16384)
@@ -113,14 +121,54 @@ theorem run_recordB {s : MachineState} {T C t : Nat} (pc : At 4398 s)
         regs n .x9 = regs s .x9 →
         regs n .x16 = regs s .x16 →
         Safe n T (C + cnt n t)) :
-    Safe s (T + 818) (C + cnt s t + 92) := by
-  apply span recordB_valid (by decide) pc _ ht hT (C := C)
-  · intro n hp h g
-    exact tail n hp
-      (congrArg BitVec.toNat (g .x14 (by decide)))
-      (congrArg BitVec.toNat (g .x9 (by decide)))
-      (congrArg BitVec.toNat (g .x16 (by decide)))
-  · exact holds_pair (x := .x14) (y := .x9) h14 h9
+    Safe s (T + 837) (C + cnt s t + 92) := by
+  have ht1 : recordB1.time recordB1.first = 9 := by decide
+  have hw1 : recordB1.weight recordB1.first = 2 := by decide
+  have htr_t : trampB.time trampB.first = 22 := by decide
+  have htr_w : trampB.weight trampB.first = 0 := by decide
+  have ht2 : recordB2.time recordB2.first = 804 := by decide
+  have hw2 : recordB2.weight recordB2.first = 90 := by decide
+  have h1 := span recordB1_valid (by decide) pc
+    (holds_pair (x := .x14) (y := .x9) h14 h9) ht (T := T + 828) (C := C + 90) (by omega) (by
+      intro n1 hp1 _ g1
+      have r14_1 : regs n1 .x14 = regs s .x14 := congrArg BitVec.toNat (g1 .x14 (by decide))
+      have r9_1 : regs n1 .x9 = regs s .x9 := congrArg BitVec.toNat (g1 .x9 (by decide))
+      have r16_1 : regs n1 .x16 = regs s .x16 := congrArg BitVec.toNat (g1 .x16 (by decide))
+      rw [show T + 828 = (T + 827) + 1 by omega]
+      apply ordinary (i := .JAL .x0 3636) hp1 rfl rfl rfl
+      intro _
+      have pt1 : At 5316 (execInstrBr n1 (.JAL .x0 3636)) :=
+        pc_branch hp1 (signExtend21 3636) rfl rfl
+      have htr := span trampB_valid (by decide) pt1
+        (holds_pair (x := .x14) (y := .x9)
+          (by rw [jal_x0_regs, r14_1]; exact h14)
+          (by rw [jal_x0_regs, r9_1]; exact h9))
+        ht (T := T + 805) (C := C + 90) (by omega) (by
+          intro n2 hp2 _ g2
+          have r14_2 : regs n2 .x14 = regs s .x14 :=
+            (congrArg BitVec.toNat (g2 .x14 (by decide))).trans ((jal_x0_regs ..).trans r14_1)
+          have r9_2 : regs n2 .x9 = regs s .x9 :=
+            (congrArg BitVec.toNat (g2 .x9 (by decide))).trans ((jal_x0_regs ..).trans r9_1)
+          have r16_2 : regs n2 .x16 = regs s .x16 :=
+            (congrArg BitVec.toNat (g2 .x16 (by decide))).trans ((jal_x0_regs ..).trans r16_1)
+          rw [show T + 805 = (T + 804) + 1 by omega]
+          apply ordinary (i := .JAL .x0 (BitVec.ofNat 21 2093448)) hp2 rfl rfl rfl
+          intro _
+          have pt2 : At 4412 (execInstrBr n2 (.JAL .x0 (BitVec.ofNat 21 2093448))) :=
+            pc_branch hp2 (signExtend21 (BitVec.ofNat 21 2093448)) rfl rfl
+          have h2 := span recordB2_valid (by decide) pt2
+            (holds_pair (x := .x14) (y := .x9)
+              (by rw [jal_x0_regs, r14_2]; exact h14)
+              (by rw [jal_x0_regs, r9_2]; exact h9))
+            ht (T := T) (C := C) hT (by
+              intro n3 hp3 _ g3
+              exact tail n3 hp3
+                ((congrArg BitVec.toNat (g3 .x14 (by decide))).trans ((jal_x0_regs ..).trans r14_2))
+                ((congrArg BitVec.toNat (g3 .x9 (by decide))).trans ((jal_x0_regs ..).trans r9_2))
+                ((congrArg BitVec.toNat (g3 .x16 (by decide))).trans ((jal_x0_regs ..).trans r16_2)))
+          exact h2.mono (by rw [ht2]; try omega) (by rw [hw2, jal_x0_cnt]; try omega))
+      exact htr.mono (by rw [htr_t]; try omega) (by rw [htr_w, jal_x0_cnt]; try omega))
+  exact h1.mono (by rw [ht1]; try omega) (by rw [hw1]; try omega)
 
 theorem run_advanceB {s : MachineState} {T C t : Nat} (pc : At 5217 s)
     (ht : t ≤ 255) (hT : 2 ≤ T)

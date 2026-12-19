@@ -65,9 +65,9 @@ theorem initial (b : Ctx) (m : Message) :
   have e := literalLoad m (ix n)
   rw [he] at e;exact e
 
-def extendTape (t : CompleteSaltTape) : Salts := fun n => t (ix n)
+def extendTape (t : CompleteSaltTape120) : Salts := fun n => t (ix n)
 
-theorem tapeRun (o : Oracle) (m : Message) (t : CompleteSaltTape) :
+theorem tapeRun (o : Oracle) (m : Message) (t : CompleteSaltTape120) :
     ∃ v, follow o (extendTape t) 2147483648 (candidate.initialState .commit m) 0 =
       some (LENGTH,v) ∧ Matches o m t (publish v) := by
   let b : Ctx := ⟨o,extendTape t,fun v => Matches o m t (publish v)⟩
@@ -121,11 +121,11 @@ theorem sampledRun (o : Oracle) (f : Nat) (s : MachineState) (n : Nat)
   exact distribute z o (execute img f s true) g act
 
 theorem completeRun (o : Oracle) (f : Nat) (s : MachineState)
-    (z : SampleableType CompleteSaltTape) (g : CompleteSaltTape → Mem)
+    (z : SampleableType CompleteSaltTape120) (g : CompleteSaltTape120 → Mem)
     (tr : ∀ t, follow o (extendTape t) f s 0 = some (LENGTH,g t)) :
     fixedOracleRun (α := Commitment × candidate.scheme.Trapdoor) o
       (candidate.readCommit <$> execute img f s true) =ᵈ
-      (@uniformSample CompleteSaltTape z >>= fun t => pure (publish (g t))) := by
+      (@uniformSample CompleteSaltTape120 z >>= fun t => pure (publish (g t))) := by
   exact sampledRun o f s LENGTH z extendTape g (fun t i => congrArg t (index i)) tr
 
 theorem entryEq (a : Submission) (m : Message) :
@@ -133,31 +133,29 @@ theorem entryEq (a : Submission) (m : Message) :
       (a.initialState .commit m) true := rfl
 
 theorem commitLaw (o : Oracle) (f : Nat) (s : MachineState)
-    (z : SampleableType CompleteSaltTape) (g : CompleteSaltTape → Mem)
+    (z : SampleableType CompleteSaltTape120) (g : CompleteSaltTape120 → Mem)
     (tr : ∀ t, follow o (extendTape t) f s 0 = some (LENGTH,g t))
-    (r : OracleComp World Published) (d : ProbComp CompleteSaltTape)
+    (r : OracleComp World Published) (d : ProbComp CompleteSaltTape120)
     (he : r = candidate.readCommit <$> execute img f s true)
-    (hd : d = @uniformSample CompleteSaltTape z) :
+    (hd : d = @uniformSample CompleteSaltTape120 z) :
     fixedOracleRun o r =ᵈ (d >>= fun t => pure (publish (g t))) := by
   subst r d
   exact completeRun o f s z g tr
 
 theorem fixed_commit (o : Oracle) (m : Message) :
-    ∃ g : CompleteSaltTape → Mem,
+    ∃ g : CompleteSaltTape120 → Mem,
       (fixedOracleRun o (candidate.scheme.commit m) =ᵈ
-        (sampleCompleteSaltTape >>= fun t => pure (publish (g t)))) ∧
+        (sampleCompleteSaltTape120 >>= fun t => pure (publish (g t)))) ∧
       ∀ t, Matches o m t (publish (g t)) := by
   choose g run fit using tapeRun o m
   refine ⟨g,?_,fit⟩
-  exact commitLaw o 2147483648 (candidate.initialState .commit m) completeSaltSampler g run
-    (candidate.scheme.commit m) sampleCompleteSaltTape (entryEq candidate m) rfl
+  exact commitLaw o 2147483648 (candidate.initialState .commit m) completeSalt120Sampler g run
+    (candidate.scheme.commit m) sampleCompleteSaltTape120 (entryEq candidate m) rfl
 
 /-- Full fixed-public-oracle commitment semantics for the frozen image. -/
 theorem commit_meaning : C19B.Op.CommitMeaning := by
   intro o m
   obtain ⟨g,run,fit⟩ := fixed_commit o m
-  refine ⟨fun s => publish (g s),?_,fit⟩
-  exact run.trans (packed_salt_tape_uniform
-    (fun s => (pure (publish (g s)) : ProbComp Published))).symm
+  exact ⟨fun s => publish (g s), run, fit⟩
 
 end C20A

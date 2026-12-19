@@ -11,20 +11,27 @@ set_option exponentiation.threshold 2048
 
 abbrev perm (o : Oracle) := BiPermutation.equiv GradedTwoPermutation.Sampling.Block o.permutation
 
-def SaltAt (s : MachineState) (salt : BitVec 128) : Prop :=
-  wordAt s 312 = salt.extractLsb' 0 64 ∧ wordAt s 320 = salt.extractLsb' 64 64
+def SaltAt (s : MachineState) (salt : Salt120) : Prop :=
+  wordAt s 312 = salt.extractLsb' 0 64 ∧ (wordAt s 320).extractLsb' 0 56 = salt.extractLsb' 64 56
 
-/-- The inverse writes 200 bytes to scratch. Words 23 and 24 are precisely
-the low and high halves of the salt in the reference reconstruction. -/
+/-- The inverse writes 200 bytes to scratch. Word 23 and the low 56 bits of word 24 are
+precisely the low 64 bits and high 56 bits of the 120-bit salt in the reference reconstruction. -/
 theorem inverse_salt (s : MachineState) (o : Oracle) (d : TD) (i : Index) :
     SaltAt (writeBits s (bv 128) (o.permutation.symm (raw (sparse d) i)))
       (recoverSalt (sparse d) (perm o) i) := by
   let ans : BitVec 1600 := o.permutation.symm (raw (sparse d) i)
-  change SaltAt (writeBits s (bv 128) ans) (ans.extractLsb' 1472 128)
+  have hsalt : recoverSalt (sparse d) (perm o) i = ans.extractLsb' 1472 120 := by
+    change (ans.extractLsb' 1472 128).extractLsb' 0 120 = ans.extractLsb' 1472 120
+    exact extract_extract ans (by decide : 0 + 120 ≤ 128)
+  rw [hsalt]
   unfold SaltAt
-  rw [extract_extract ans (by decide : 0+64 ≤ 128), extract_extract ans (by decide : 64+64 ≤ 128)]
-  exact ⟨write_bits_word s 128 23 ans (by decide) (by decide) (by decide),
-    write_bits_word s 128 24 ans (by decide) (by decide) (by decide)⟩
+  have w23 := write_bits_word s 128 23 ans (by decide) (by decide) (by decide)
+  have w24 := write_bits_word s 128 24 ans (by decide) (by decide) (by decide)
+  refine ⟨?_, ?_⟩
+  · rw [extract_extract ans (by decide : 0+64 ≤ 120)]
+    exact w23
+  · change (wordAt (writeBits s (bv 128) ans) (128 + 8 * 24)).extractLsb' 0 56 = _
+    rw [w24, extract_extract ans (by decide : 0+56 ≤ 64), extract_extract ans (by decide : 64+56 ≤ 120)]
 
 theorem inverse_frame (s : MachineState) (answer : BitVec 1600)
     (x : Word) (large : 328 ≤ x.toNat) :

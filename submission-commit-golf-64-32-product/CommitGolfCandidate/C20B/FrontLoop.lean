@@ -11,7 +11,7 @@ set_option exponentiation.threshold 2048
 
 /-- In order, load all remaining halfwords, branch on the real node
 number, append the appropriate field and reach the physical flush. -/
-theorem front_loopK {o : Oracle} {m : Message} {salts : CompleteSaltTape} {R : Published}
+theorem front_loopK {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {R : Published}
     (ok : Matches o m salts R) {b len a n : Nat} {fs : Fields} {ns : List Nat}
     {s : MachineState} (pc : At 4866 s) (h : FrontK R.2 b len a fs (n::ns) s)
     (lo : 8192 ≤ a) (even : a%2=0) (lim : a+2*(ns.length+1) ≤ 8448)
@@ -39,7 +39,7 @@ theorem front_loopK {o : Oracle} {m : Message} {salts : CompleteSaltTape} {R : P
     rintro z ⟨pz,hz⟩
     exact ih pz hz (by omega) (by omega) (by omega) (fun j hj => bounded j (by simp at hj ⊢; tauto)) room
 
-theorem front_loop {o : Oracle} {m : Message} {salts : CompleteSaltTape} {R : Published}
+theorem front_loop {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {R : Published}
     (ok : Matches o m salts R) {b len a : Nat} {fs : Fields} {ns : List Nat}
     {s : MachineState} (pc : At 4863 s) (h : Front R.2 b len a fs ns s)
     (lo : 8192 ≤ a) (even : a%2=0) (lim : a+2*ns.length ≤ 8448)
@@ -71,7 +71,7 @@ def AtFront (td : TD) (o : Oracle) (p : Positions) (s : MachineState) : Prop :=
   At 4863 s ∧ Front td (slowBase (fields o td p)) (encodeFields (fields o td p)).length
     8192 (recordsFor td o p) (frontier p) s
 
-theorem reference_room {o : Oracle} {m : Message} {s : CompleteSaltTape} {r : Published}
+theorem reference_room {o : Oracle} {m : Message} {s : CompleteSaltTape120} {r : Published}
     (ok : Matches o m s r) (p : Positions) :
     Room (slowBase (fields o r.2 p)) (fields o r.2 p) ∧
       (encodeFields (fields o r.2 p)).length < 2^64 := by
@@ -84,7 +84,7 @@ theorem reference_room {o : Oracle} {m : Message} {s : CompleteSaltTape} {r : Pu
   · rw [slowEnd,cursorAt,base,slow]; unfold origin CommitGolf.C18.tailBits;omega
   · rw [len]; unfold CommitGolf.C18.wire CommitGolf.C18.tailBits;omega
 
-theorem finish_front {o : Oracle} {m : Message} {salts : CompleteSaltTape} {r : Published}
+theorem finish_front {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) {p : Positions} {s : MachineState}
     (pre : AtFront r.2 o p s) : Reaches o s (fun t => ReadyToFlush t (fields o r.2 p)) := by
   obtain ⟨pc,h⟩ := pre
@@ -97,7 +97,7 @@ theorem finish_front {o : Oracle} {m : Message} {salts : CompleteSaltTape} {r : 
   rw [len,bv,BitVec.toNat_ofNat,Nat.mod_eq_of_lt size]
 
 def FrontCut : Prop :=
-  ∀ (o : Oracle) (m : Message) (salts : CompleteSaltTape) (r : Published),
+  ∀ (o : Oracle) (m : Message) (salts : CompleteSaltTape120) (r : Published),
     Matches o m salts r → ∀ p : Positions, 0 < p.card →
       Reaches o (init r.2 p) (AtFront r.2 o p)
 

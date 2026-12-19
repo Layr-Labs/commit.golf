@@ -100,7 +100,7 @@ theorem sampleFollow (o : Oracle) (f : Nat) (s : MachineState) (q n : Nat)
           split
           · rename_i ok
             simp only [ok,↓reduceIte] at tr
-            by_cases len : (s.getReg .x11).toNat = 16
+            by_cases len : (s.getReg .x11).toNat = 15
             · simp only [len,↓reduceIte] at tr
               cases n with
               | zero =>

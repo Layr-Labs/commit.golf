@@ -1,6 +1,6 @@
 import CommitGolfCandidate.C19B.Semantics
 import CommitGolfCandidate.C18.Binding
-import CommitGolfCandidate.C18.Hiding
+import CommitGolfCandidate.C18.DirectHiding
 import CommitGolfCandidate.C18.Trapdoor
 import CommitGolfCandidate.C18.Codec
 import CommitGolfCandidate.C18.Masking
@@ -20,20 +20,20 @@ theorem submission_matches_artifact : submission = CommitGolf.Artifact.submissio
 theorem image_admission : submission.Admission := CommitGolf.C18.admission
 
 abbrev Refinement : Prop :=
-  TranscriptRefinesView submission.scheme (GradedTwoPermutation.Sampling.C18.honestView c4Builder)
+  TranscriptRefinesView120 submission.scheme (GradedTwoPermutation.Sampling.C18.honestView c4Builder120)
 
 theorem hiding_from_view (h : Refinement) : submission.scheme.Hiding HIDING_ERROR := by
   rw [hiding_error_eq]
-  exact Mirror.c18_scheme_hiding_of_mirror_transcript _ _ h
+  exact c18_scheme_hiding_direct _ _ h
 
-theorem bytes_from_view (h : Refinement) : submission.scheme.ProofSize 66744 :=
+theorem bytes_from_view (h : Refinement) : submission.scheme.ProofSize 66616 :=
   proof_size_from_view _ h
 
 theorem binding_from_replay (h : AcceptedTrace submission) (b : MaskBound) :
     submission.scheme.Binding := binding _ h b
 
 structure Remaining : Prop where
-  commit : CommitFacts submission 1230527465
+  commit : CommitFacts submission 1230535008
   opening : OpenRuns submission
   termination : CheckTerminates submission
   checkCalls : ∀ o x, (checkObservation submission o x).2 ≤ 100 * x.positions.card
@@ -43,7 +43,7 @@ structure Remaining : Prop where
   masking : MaskBound
 
 theorem certificate_of_remaining (h : Remaining) :
-    CommitGolf.Certificate submission 66744 1230527465 130120 where
+    CommitGolf.Certificate submission 66616 1230535008 133885 where
   admission := image_admission
   machineSuccess := machine_success' h.commit h.opening
   termination := termination' h.commit h.opening h.termination
@@ -55,7 +55,7 @@ theorem certificate_of_remaining (h : Remaining) :
   hidingProperty := hiding_from_view h.view
 
 /-! Unconditional executable facts and the corresponding certificate fields. -/
-theorem commit_facts : CommitFacts submission 1230527465 := C19B.Prover.commit
+theorem commit_facts : CommitFacts submission 1230535008 := C19B.Prover.commit
 
 theorem open_runs : OpenRuns submission := C19B.Op.opening C19B.Op.record_body
 
@@ -72,9 +72,9 @@ theorem all_terminate : submission.Termination :=
 theorem honest_budgets : submission.scheme.HonestBudgets :=
   honest_budgets' commit_facts open_runs checker_budget
 
-theorem proof_bytes : submission.scheme.ProofSize 66744 := proof_size' open_runs
+theorem proof_bytes : submission.scheme.ProofSize 66616 := proof_size' open_runs
 
-theorem prover_cycles : submission.ProverCycles 1230527465 130120 :=
+theorem prover_cycles : submission.ProverCycles 1230535008 133885 :=
   prover_cycles' commit_facts open_runs
 
 theorem binding_of_paths (p : C19B.RecordedPaths) : submission.scheme.Binding :=
@@ -94,19 +94,19 @@ theorem remaining_of_machine (v : Refinement) (a : C19B.PositiveAcceptance)
 
 theorem certificate_of_machine (v : Refinement) (a : C19B.PositiveAcceptance)
     (p : C19B.RecordedPaths) :
-    CommitGolf.Certificate submission 66744 1230527465 130120 :=
+    CommitGolf.Certificate submission 66616 1230535008 133885 :=
   certificate_of_remaining (remaining_of_machine v a p)
 
 /-- A sufficient split of the transcript hypothesis into concrete values.
 Neither of these premises follows merely from resource accounting. -/
 theorem certificate_of_values (c : C19B.Op.CommitMeaning) (o : C19B.Op.OpenMeaning)
     (a : C19B.PositiveAcceptance) (p : C19B.RecordedPaths) :
-    CommitGolf.Certificate submission 66744 1230527465 130120 :=
+    CommitGolf.Certificate submission 66616 1230535008 133885 :=
   certificate_of_machine (C19B.Op.refinement c o) a p
 
 /-- Complete certificate for the artifact generated from programs.json. -/
 theorem certificate :
-    CommitGolf.Certificate CommitGolf.Challenge.submission 66744 1230527465 130120 :=
+    CommitGolf.Certificate CommitGolf.Challenge.submission 66616 1230535008 133885 :=
   certificate_of_values C20A.commit_meaning C20B.open_meaning
     C20E.positive_acceptance C20C.recorded_paths
 

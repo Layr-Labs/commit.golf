@@ -84,7 +84,7 @@ theorem Reaches.imp {o : Oracle} {s : MachineState} {P Q : MachineState → Prop
 
 /-- The remaining loop invariant is phrased at the entry to the final SD. -/
 def FlushCut : Prop :=
-  ∀ (o : Oracle) (m : Message) (salts : CompleteSaltTape) (r : Published),
+  ∀ (o : Oracle) (m : Message) (salts : CompleteSaltTape120) (r : Published),
     Matches o m salts r → ∀ p : Positions, 0 < p.card →
       Reaches o (init r.2 p)
         (fun t => ReadyToFlush t (fields o r.2 p))

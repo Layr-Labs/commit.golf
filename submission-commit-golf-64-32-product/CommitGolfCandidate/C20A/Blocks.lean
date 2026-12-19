@@ -122,44 +122,4 @@ def headerOps (h : Nat) : List Act := [.sh (con 62) (con (h+257))]
 def copyOps (j : Nat) : List Act := [.ld7 (con (8589934624+j)),.sd7 (con (4294971392+j))]
 def rootOps := copyOps 0 ++ copyOps 8 ++ copyOps 16 ++ copyOps 24
 
-
-def subFT (u : Nat) (f : F) : F := ⟨f.b, f.x + f.y * u, f.y⟩
-
-theorem subFT_val (u t i : Nat) (f : F) : (subFT u f).val t i = f.val t (u * t + i) := by
-  simp only [subFT, F.val, F.raw, Nat.add_mul, Nat.mul_add]
-  ac_rfl
-
-def subActT (u : Nat) : Act → Act
-  | .hash a d => .hash (subFT u a) (subFT u d)
-  | .perm a d => .perm (subFT u a) (subFT u d)
-  | .coin a => .coin (subFT u a)
-  | .sh a d => .sh (subFT u a) (subFT u d)
-  | .ld29 a => .ld29 (subFT u a)
-  | .ld30 a => .ld30 (subFT u a)
-  | .ld7 a => .ld7 (subFT u a)
-  | .lh7 a => .lh7 (subFT u a)
-  | .sd29 a => .sd29 (subFT u a)
-  | .sd30 a => .sd30 (subFT u a)
-  | .sd7 a => .sd7 (subFT u a)
-  | .sw7 a => .sw7 (subFT u a)
-  | .xor => .xor
-  | .mask f => .mask (subFT u f)
-  | .set29 f => .set29 (subFT u f)
-
-theorem tick_subActT (b : Ctx) (u t i : Nat) (d : Data) (a : Act) :
-    tick b t i d (subActT u a) = tick b t (u * t + i) d a := by
-  cases a <;> dsimp only [subActT, tick] <;> repeat rw [subFT_val]
-
-theorem play_subActT (b : Ctx) (u t i : Nat) (d : Data) (ops : List Act) :
-    play b t i d (ops.map (subActT u)) = play b t (u * t + i) d ops := by
-  unfold play
-  rw [List.foldl_map, show (fun acc x => tick b t i acc (subActT u x)) = tick b t (u * t + i) from
-    funext fun acc => funext fun x => tick_subActT b u t i acc x]
-
-theorem map_subActT {b : Ctx} {u t i : Nat} {ops : List Act} {P Q : Inv}
-    (h : Maps b t (u * t + i) ops P Q) : Maps b t i (ops.map (subActT u)) P Q := by
-  intro d hd
-  rw [play_subActT]
-  exact h d hd
-
 end C20A

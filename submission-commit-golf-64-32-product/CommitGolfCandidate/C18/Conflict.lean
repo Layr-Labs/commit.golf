@@ -57,7 +57,7 @@ theorem join_projection (a : BitVec 256) : retained a ++ feed a = low240 a :=
   BitVec.extractLsb'_append_extractLsb'
 
 theorem same_input {c : Compression} {p : Block → Block} {i : Index}
-    {s t : BitVec 128} {v w : Words 32} (h : input c i v s = input c i w t)
+    {s t : Salt120} {v w : Words 32} (h : input c i v s = input c i w t)
     (e : digest c p i v s = digest c p i w t) :
     middle v = middle w ∧ low240 (c3pQ c v) = low240 (c3pQ c w) ∧
       low240 (c3pR c v) = low240 (c3pR c w) := by
@@ -72,18 +72,18 @@ theorem same_input {c : Compression} {p : Block → Block} {i : Index}
   rw [← join_projection, ← join_projection (c3pQ c w), hp, hu]
 
 structure Trace (rs : List PublicRow) (c : Compression) (p : Block → Block)
-    (i : Index) (s : BitVec 128) (v : Words 32) : Prop where
+    (i : Index) (s : Salt120) (v : Words 32) : Prop where
   q : PublicRow.compression (c3pQInput v) (c3pQ c v) ∈ rs
   r : PublicRow.compression (c3pRInput v) (c3pR c v) ∈ rs
   final : PublicRow.permutation (input c i v s) (p (input c i v s)) ∈ rs
 
 theorem Trace.mono {rs us : List PublicRow} (inc : ∀ x ∈ rs, x ∈ us)
-    {c : Compression} {p : Block → Block} {i : Index} {s : BitVec 128} {v : Words 32}
+    {c : Compression} {p : Block → Block} {i : Index} {s : Salt120} {v : Words 32}
     (h : Trace rs c p i s v) : Trace us c p i s v :=
   ⟨inc _ h.q, inc _ h.r, inc _ h.final⟩
 
 def MaskEvent (rs : List PublicRow) : Prop :=
-  ∃ (c : Compression) (p : Block → Block) (i : Index) (s t : BitVec 128) (v w : Words 32),
+  ∃ (c : Compression) (p : Block → Block) (i : Index) (s t : Salt120) (v w : Words 32),
     Trace rs c p i s v ∧ Trace rs c p i t w ∧ input c i v s ≠ input c i w t ∧
       digest c p i v s = digest c p i w t
 
@@ -96,7 +96,7 @@ theorem event_mono {rs us : List PublicRow} (inc : ∀ x ∈ rs, x ∈ us)
   · exact Or.inr ⟨c,p,i,s,t,v,w,l.mono inc,r.mono inc,n,e⟩
 
 theorem leaf_conflict (rs : List PublicRow) (c : Compression) (p : Block → Block)
-    (i : Index) (s t : BitVec 128) (v w : Words 32)
+    (i : Index) (s t : Salt120) (v w : Words 32)
     (l : Trace rs c p i s v) (r : Trace rs c p i t w)
     (e : digest c p i v s = digest c p i w t) (n : v ≠ w) : Evidence rs := by
   by_cases same : input c i v s = input c i w t
@@ -111,7 +111,7 @@ theorem leaf_conflict (rs : List PublicRow) (c : Compression) (p : Block → Blo
 
 structure Opening (o : Oracle) (i : Index) (e : Entry) (root : Commitment)
     (rs : List PublicRow) where
-  salt : BitVec 128
+  salt : Salt120
   leaf : Trace rs o.compression o.permutation i salt (entryWords e)
   path : Path (GradedStep rs) (LENGTH + i.val) 0 LOG_LENGTH
     (digest o.compression o.permutation i (entryWords e) salt) root

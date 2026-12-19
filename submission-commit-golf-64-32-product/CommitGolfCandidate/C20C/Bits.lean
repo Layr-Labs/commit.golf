@@ -75,4 +75,24 @@ theorem window_small (a b : Word) (u r : Nat) (hur : u + r < 64) (hr1 : 1 ≤ r)
     ring
   rw [this, Nat.add_mul_mod_self_left]
 
+theorem lo56_or_hi8_toNat (x y : Word) :
+    (((x <<< 8) >>> 8) ||| ((y >>> 56) <<< 56)).toNat =
+      ((x <<< 8) >>> 8).toNat + 2 ^ 56 * (y.toNat / 2 ^ 56) := by
+  have disj : ((x <<< 8) >>> 8) &&& ((y >>> 56) <<< 56) = 0 := by
+    ext j hj
+    simp only [BitVec.getElem_and, BitVec.getElem_ushiftRight, BitVec.getElem_shiftLeft,
+      BitVec.getElem_zero]
+    by_cases h : j < 56
+    · simp [h]
+    · have : 64 ≤ 8 + j := by omega
+      simp [h, BitVec.getLsbD_of_ge _ _ this]
+  have hy' : ((y >>> 56) <<< 56).toNat = 2 ^ 56 * (y.toNat / 2 ^ 56) := by
+    rw [BitVec.toNat_shiftLeft, BitVec.toNat_ushiftRight, Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow]
+    have hy := y.isLt
+    rw [Nat.mod_eq_of_lt (by omega : y.toNat / 2 ^ 56 * 2 ^ 56 < 2 ^ 64)]; ring
+  rw [← BitVec.add_eq_or_of_and_eq_zero _ _ disj, BitVec.toNat_add, hy']
+  have hx := shl_shr_toNat x 8 (by decide)
+  have hy := y.isLt
+  rw [Nat.mod_eq_of_lt (by omega)]
+
 end C20C

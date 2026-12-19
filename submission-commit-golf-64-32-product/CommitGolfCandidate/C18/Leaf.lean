@@ -1,14 +1,37 @@
 import CommitGolfCandidate.GradedReference.C3PHidingScheme
 import CommitGolfCandidate.GradedReference.ProjectedCollisionROM
 
-/-! C18. All entries and buffer fields are little endian. Concatenation puts
-the left operand in the more significant positions. Only the output window
-varies with parity. For hiding, fix the challenge *after* the choose phase. -/
+/-! C18 (120-bit / 15-byte leaf salt). All entries and buffer fields are little endian.
+Concatenation puts the left operand in the more significant positions. Byte 239 of the
+leaf buffer retains `msg[239]` (`msgByte239`), while bytes 224..238 hold the 120-bit
+random salt `s : Salt120`. Only the output window varies with parity. -/
 namespace GradedTwoPermutation.Sampling.C18
 open CommitGolf GradedParent OracleComp GradedTwoPermutation.RV64
 set_option autoImplicit false
 set_option maxRecDepth 8192
 set_option maxHeartbeats 1000000
+
+abbrev Salt120 := BitVec 120
+abbrev CompleteSaltTape120 := Index → Salt120
+abbrev OpenedSalts120 (positions : Positions) := {i : Index // i ∈ positions} → Salt120
+abbrev UnopenedSalts120 (positions : Positions) := HiddenIndex positions → Salt120
+abbrev TranscriptBuilder120 := Compression → (positions : Positions) →
+  OpenedSalts120 positions → DigestTape → Commitment × Proof
+abbrev TranscriptView120 := Compression → BiPermutation Block → Message → Positions →
+  CompleteSaltTape120 → Commitment × Proof
+
+noncomputable local instance completeSalt120Sampler : SampleableType CompleteSaltTape120 := by
+  classical
+  exact SampleableType.ofFintype _
+
+noncomputable def sampleCompleteSaltTape120 : ProbComp CompleteSaltTape120 :=
+  $ᵗ CompleteSaltTape120
+
+def TranscriptRefinesView120 (scheme : Scheme) (view : TranscriptView120) : Prop :=
+  ∀ (oracle : Oracle) (message : Message) (positions : Positions),
+    fixedOracleRun oracle (executableTranscript scheme message positions) =ᵈ
+      (do let salts ← sampleCompleteSaltTape120
+          pure (view oracle.compression (BiPermutation.equiv Block oracle.permutation) message positions salts))
 
 def lo (a b : Nat) (x : BitVec (a+b)) : BitVec b := x.extractLsb' 0 b
 def hi (a b : Nat) (x : BitVec (a+b)) : BitVec a := x.extractLsb' b a
@@ -62,12 +85,40 @@ def middle (v : Words 32) : BitVec 1024 := packWords8 (midB v) ++ packWords8 (mi
 def retained (u : BitVec 256) : BitVec 176 := hi 176 64 (low240 u)
 def feed (u : BitVec 256) : BitVec 64 := lo 176 64 (low240 u)
 def mask (u : BitVec 256) : BitVec 256 := (0 : BitVec 192) ++ feed u
-def input (c : Compression) (i : Index) (v : Words 32) (s : BitVec 128) : Block :=
-  s ++ (((offset i ++ low240 (c3pR c v)) ++ middle v) ++ (tile i ++ retained (c3pQ c v)))
+def msgByte239 (v : Words 32) : BitVec 8 := (v ⟨29, by omega⟩).extractLsb' 56 8
+
+def input (c : Compression) (i : Index) (v : Words 32) (s : Salt120) : Block :=
+  (msgByte239 v ++ s) ++ (((offset i ++ low240 (c3pR c v)) ++ middle v) ++ (tile i ++ retained (c3pQ c v)))
+
 def tagField (x : Block) : BitVec 64 :=
   let body := lo 128 1472 x
   (0 : BitVec 32) ++ (hi 16 176 (lo 1280 192 body) ++ hi 16 240 (hi 256 1024 (hi 1280 192 body)))
-def digest (c : Compression) (p : Block → Block) (i : Index) (v : Words 32) (s : BitVec 128) :=
+
+def saltField (x : Block) : Salt120 :=
+  lo 8 120 (hi 128 1472 x)
+
+theorem tag_input (c : Compression) (i : Index) (v : Words 32) (s : Salt120) :
+    tagField (input c i v s) = tag i := by
+  simp only [tagField, input, lo_app, hi_app, tag]
+
+theorem salt_input (c : Compression) (i : Index) (v : Words 32) (s : Salt120) :
+    saltField (input c i v s) = s := by
+  simp only [saltField, input, hi_app, lo_app]
+
+theorem input_injective (c : Compression) (i : Index) (v : Words 32) :
+    Function.Injective (input c i v) := by
+  intro s t h
+  have hs := congrArg saltField h
+  rwa [salt_input, salt_input] at hs
+
+theorem input_disjoint {c : Compression} {i j : Index} {v w : Words 32} {s t : Salt120}
+    (ne : i ≠ j) : input c i v s ≠ input c j w t := by
+  intro h
+  have ht := congrArg tagField h
+  rw [tag_input, tag_input] at ht
+  exact ne (index_eq i j ht)
+
+def digest (c : Compression) (p : Block → Block) (i : Index) (v : Words 32) (s : Salt120) :=
   c3pDigestWindow i (p (input c i v s)) ^^^ mask (c3pQ c v)
 
 def twist (d : BitVec 256) : (BitVec 256 × BitVec 1344) ≃ (BitVec 256 × BitVec 1344) where
@@ -76,34 +127,41 @@ def twist (d : BitVec 256) : (BitVec 256 × BitVec 1344) ≃ (BitVec 256 × BitV
   left_inv z := by simp [BitVec.xor_assoc]
   right_inv z := by simp [BitVec.xor_assoc]
 
-def fixedLayout (c : Compression) (msg : Message) : Mirror.MirrorLayout where
-  input := input
-  side := fun _ => false
-  tagField := fun _ => tagField
-  tag := tag
-  saltField := fun side x => if side then 0 else hi 128 1472 x
-  split := fun i => (c3pSplit i).trans (twist (mask (c3pQ c (messageWords msg i))))
-  tag_injective i j _ := index_eq i j
-  tag_input := by intros; simp only [tagField,input,lo_app,hi_app,tag]
-  salt_input := by intros; simp only [input,hi_app, Bool.false_eq_true,ite_false]
-  salt_foreign := by intros; simp only [Bool.not_false, ite_true]
+def split (c : Compression) (msg : Message) (i : Index) :
+    Block ≃ BitVec 256 × BitVec 1344 :=
+  (c3pSplit i).trans (twist (mask (c3pQ c (messageWords msg i))))
 
-theorem fixedLayout_digest (c : Compression) (msg : Message) (i : Index) (y : Block) :
-    (fixedLayout c msg).digest i y = c3pDigestWindow i y ^^^ mask (c3pQ c (messageWords msg i)) := by
-  rw [← c3p_split_digest]
+def c18Digest (c : Compression) (msg : Message) (i : Index) (y : Block) : BitVec 256 :=
+  (split c msg i y).1
+
+def leafReply (c : Compression) (msg : Message) (i : Index) (d : BitVec 256) (tail : BitVec 1344) :
+    Block :=
+  (split c msg i).symm (d, tail)
+
+theorem c18Digest_eq (c : Compression) (msg : Message) (i : Index) (y : Block) :
+    c18Digest c msg i y = c3pDigestWindow i y ^^^ mask (c3pQ c (messageWords msg i)) := by
+  unfold c18Digest split
+  rw [Equiv.trans_apply, ← c3p_split_digest]
   rfl
 
-def honestView (build : TranscriptBuilder) : TranscriptView := fun c p msg pos salts =>
-  Mirror.mirrorView (fixedLayout c msg) build c p msg pos salts
+theorem c18Digest_reply (c : Compression) (msg : Message) (i : Index)
+    (d : BitVec 256) (tail : BitVec 1344) :
+    c18Digest c msg i (leafReply c msg i d tail) = d := by
+  simp [c18Digest, leafReply]
 
-theorem view_eq (build : TranscriptBuilder) (c : Compression) (p : BiPermutation Block)
-    (msg : Message) (pos : Positions) (salts : CompleteSaltTape) :
+theorem leafReply_injective (c : Compression) (msg : Message) (i : Index) (d : BitVec 256) :
+    Function.Injective (leafReply c msg i d) := by
+  intro a b h
+  exact (Prod.mk.inj ((split c msg i).symm.injective h)).2
+
+def honestView (build : TranscriptBuilder120) : TranscriptView120 := fun c p msg pos salts =>
+  build c pos (fun i => salts i.val)
+    (fun i => digest c p.forward i (messageWords msg i) (salts i))
+
+theorem view_eq (build : TranscriptBuilder120) (c : Compression) (p : BiPermutation Block)
+    (msg : Message) (pos : Positions) (salts : CompleteSaltTape120) :
     honestView build c p msg pos salts =
-      build c pos (fun i => salts i.val) (fun i => digest c p.forward i (messageWords msg i) (salts i)) := by
-  unfold honestView Mirror.mirrorView Mirror.fullLeafDigests
-  congr 1
-  funext i
-  rw [fixedLayout_digest]
-  rfl
+      build c pos (fun i => salts i.val)
+        (fun i => digest c p.forward i (messageWords msg i) (salts i)) := rfl
 
 end GradedTwoPermutation.Sampling.C18

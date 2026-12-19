@@ -1,5 +1,4 @@
 import CommitGolfCandidate.C20A.Blocks
-import CommitGolfCandidate.C20A.Seg
 
 namespace C20A
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp C19B C19B.Prover
@@ -7,8 +6,14 @@ set_option autoImplicit false
 set_option maxRecDepth 65536
 set_option maxHeartbeats 10000000
 
+def more (h w : Nat) (a : Env) : Env :=
+  (.x27,some (con (2^(w-192)-1))) ::
+    (if 9 ≤ h ∧ h ≤ 16 then (.x19,some (con (h+1))) :: a else a)
+
+def keep (h w : Nat) (s : Site) : Site := ⟨s.pc,more h w s.env⟩
+
 theorem once {x : Nat} {a z : Site} {c : Nat} {ops : List Act} (k : Nat)
-    (len : z.pc = a.pc+k) (bound : z.pc ≤ 260868)
+    (len : z.pc = a.pc+k) (bound : z.pc ≤ 95349)
     (ok : cert x 0 a.pc k a.env z.env c ops = true) : Repeats x 0 a z c ops := by
   intro b t ht P tr
   have w := straight (b := b) ht k len bound ok (tr 0 le_rfl)
@@ -16,282 +21,122 @@ theorem once {x : Nat} {a z : Site} {c : Nat} {ops : List Act} (k : Nat)
 
 theorem check_entry7 : Connects 0 header7 height7 7 [] := by
   intro b t ht P Q tr
-  exact straight (ops := []) ht 7 rfl (by decide) (by decide +kernel) tr
+  exact enterWay (ops := []) ht 7 entry7Initial rfl (by decide) (by decide +kernel) (by decide +kernel) tr
 
-theorem check_loop7Inner : Repeats 31 4095 loop7Body loop7Latch 13 ((softOps 131072).map (subActT 4096)) :=
-  unrolled (c := 13) 4095 6 loop7Step rfl (by decide) loop7Period
-    (by decide +kernel) (by decide +kernel) (by decide +kernel)
-
-theorem check_loop7 : OuterRepeats 31 4095 height7 header8 13 ((softOps 131072).map (subActT 4096)) :=
-  outerWayJ (a₀ := height7) (a := loop7Body) (latch := loop7Latch) (z := header8) 31 4095 .x10 .x18 1998844 rfl (by decide +kernel) check_loop7Inner rfl (by decide)
-    rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by
-      intro t ht state h
-      have hr := h .x10 ⟨8598585344,262144,0⟩ rfl
+theorem check_loop7 : Repeats 0 1023 height7 header8 1665 (batchOps 128 (softOps 131072) 128) :=
+  looped (c := 1664) 1023 768 loop7Step .x10 .x18 5120 rfl
+    (by decide) (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by
+      intro t j ht hj state h
+      have hr := h .x10 ⟨8598331392,0,8192⟩ rfl
       have hz := h .x18 (con 8606711808) rfl
       rw [hr,hz]; simp only [F.val,F.raw,con,modulus]; omega)
 
 theorem check_entry8 : Connects 0 header8 height8 5 [] := by
   intro b t ht P Q tr
-  exact straight (ops := []) ht 5 rfl (by decide) (by decide +kernel) tr
+  exact enterWay (ops := []) ht 5 entry8Initial rfl (by decide) (by decide +kernel) (by decide +kernel) tr
 
-theorem check_loop8Inner : Repeats 31 2047 loop8Body loop8Latch 13 ((softOps 65536).map (subActT 2048)) :=
-  unrolled (c := 13) 2047 6 loop8Step rfl (by decide) loop8Period
-    (by decide +kernel) (by decide +kernel) (by decide +kernel)
-
-theorem check_loop8 : OuterRepeats 31 2047 height8 header9 13 ((softOps 65536).map (subActT 2048)) :=
-  outerWayJ (a₀ := height8) (a := loop8Body) (latch := loop8Latch) (z := header9) 31 2047 .x10 .x18 2047996 rfl (by decide +kernel) check_loop8Inner rfl (by decide)
-    rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by
-      intro t ht state h
-      have hr := h .x10 ⟨8594259968,131072,0⟩ rfl
+theorem check_loop8 : Repeats 0 511 height8 header9 1665 (batchOps 128 (softOps 65536) 128) :=
+  looped (c := 1664) 511 768 loop8Step .x10 .x18 5120 rfl
+    (by decide) (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by
+      intro t j ht hj state h
+      have hr := h .x10 ⟨8594137088,0,8192⟩ rfl
       have hz := h .x18 (con 8598323200) rfl
       rw [hr,hz]; simp only [F.val,F.raw,con,modulus]; omega)
 
-
-theorem check_entry9 : Connects 0 header9 height9 16 (headerOps 9) := by
+theorem check_entry9 : Connects 0 header9 height9 13 (headerOps 9) := by
   intro b t ht P Q tr
-  exact straight (ops := (headerOps 9)) ht 16 rfl (by decide) (by decide +kernel) tr
+  exact enterWay (ops := (headerOps 9)) ht 13 entry9Initial rfl (by decide) (by decide +kernel) (by decide +kernel) tr
 
-private def h9Ops (lo cnt : Nat) : List Act :=
-  ((List.range cnt).flatMap fun k => (hardOps 32768 9 3 235).map (subAct 128 (lo + k))).map (subActT 8)
-
-private theorem cl9c0 : Seg 31 7 209621 384 loop9Body.env loop9Mid1 1056 (h9Ops 0 32) := Seg.of (by decide +kernel)
-private theorem cl9c1 : Seg 31 7 210005 384 loop9Mid1 loop9Mid2 1056 (h9Ops 32 32) := Seg.of (by decide +kernel)
-private theorem cl9c2 : Seg 31 7 210389 384 loop9Mid2 loop9Mid3 1056 (h9Ops 64 32) := Seg.of (by decide +kernel)
-private theorem cl9c3 : Seg 31 7 210773 387 loop9Mid3 loop9Step 1059 (h9Ops 96 32) := Seg.of (by decide +kernel)
-
-private theorem cl9eq : (h9Ops 0 32 ++ h9Ops 32 32) ++ (h9Ops 64 32 ++ h9Ops 96 32) =
-    (batchOps 128 (hardOps 32768 9 3 235) 128).map (subActT 8) := by decide +kernel
-
-theorem check_loop9Inner : Repeats 31 7 loop9Body loop9Latch 4227
-    ((batchOps 128 (hardOps 32768 9 3 235) 128).map (subActT 8)) :=
-  unrolledS (c := 4227) 7 1539 loop9Step
-    rfl (by decide) loop9Period (cl9eq ▸ ((cl9c0.join cl9c1).join (cl9c2.join cl9c3)))
-    (by decide +kernel) (by decide +kernel)
-
-theorem check_loop9 : OuterRepeats 31 7 height9 header10 4227
-    ((batchOps 128 (hardOps 32768 9 3 235) 128).map (subActT 8)) :=
-  outerWayJ (a₀ := height9) (a := loop9Body) (latch := loop9Latch) (z := header10) 31 7 .x9 .x18 2047900 rfl (by decide +kernel) check_loop9Inner rfl (by decide)
-    rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by
-      intro t ht state h
-      have hr := h .x9 ⟨8592099328,65536,0⟩ rfl
+theorem check_loop9 : Repeats 0 511 height9 header10 2115 (batchOps 64 (hardOps 32768 9 3 235) 64) :=
+  looped (c := 2114) 511 770 loop9Step .x9 .x18 5112 rfl
+    (by decide) (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by
+      intro t j ht hj state h
+      have hr := h .x9 ⟨8592037888,0,4096⟩ rfl
       have hz := h .x18 (con 8594130944) rfl
       rw [hr,hz]; simp only [F.val,F.raw,con,modulus]; omega)
 
-
-theorem check_entry10 : Connects 0 header10 height10 13 (headerOps 10) := by
+theorem check_entry10 : Connects 0 header10 height10 11 (headerOps 10) := by
   intro b t ht P Q tr
-  exact straight (ops := (headerOps 10)) ht 13 rfl (by decide) (by decide +kernel) tr
+  exact enterWay (ops := (headerOps 10)) ht 11 entry10Initial rfl (by decide) (by decide +kernel) (by decide +kernel) tr
 
-private def h10Ops (lo cnt : Nat) : List Act :=
-  ((List.range cnt).flatMap fun k => (hardOps 16384 10 6 233).map (subAct 128 (lo + k))).map (subActT 4)
-
-private theorem cl10c0 : Seg 31 3 221948 480 loop10Body.env loop10Mid1 1824 (h10Ops 0 32) := Seg.of (by decide +kernel)
-private theorem cl10c1 : Seg 31 3 222428 480 loop10Mid1 loop10Mid2 1824 (h10Ops 32 32) := Seg.of (by decide +kernel)
-private theorem cl10c2 : Seg 31 3 222908 480 loop10Mid2 loop10Mid3 1824 (h10Ops 64 32) := Seg.of (by decide +kernel)
-private theorem cl10c3 : Seg 31 3 223388 483 loop10Mid3 loop10Step 1827 (h10Ops 96 32) := Seg.of (by decide +kernel)
-
-private theorem cl10eq : (h10Ops 0 32 ++ h10Ops 32 32) ++ (h10Ops 64 32 ++ h10Ops 96 32) =
-    (batchOps 128 (hardOps 16384 10 6 233) 128).map (subActT 4) := by decide +kernel
-
-theorem check_loop10Inner : Repeats 31 3 loop10Body loop10Latch 7299
-    ((batchOps 128 (hardOps 16384 10 6 233) 128).map (subActT 4)) :=
-  unrolledS (c := 7299) 3 1923 loop10Step
-    rfl (by decide) loop10Period (cl10eq ▸ ((cl10c0.join cl10c1).join (cl10c2.join cl10c3)))
-    (by decide +kernel) (by decide +kernel)
-
-theorem check_loop10 : OuterRepeats 31 3 height10 header11 7299
-    ((batchOps 128 (hardOps 16384 10 6 233) 128).map (subActT 4)) :=
-  outerWayJ (a₀ := height10) (a := loop10Body) (latch := loop10Latch) (z := header11) 31 3 .x9 .x18 2066380 rfl (by decide +kernel) check_loop10Inner rfl (by decide)
-    rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by
-      intro t ht state h
-      have hr := h .x9 ⟨8591017984,32768,0⟩ rfl
+theorem check_loop10 : Repeats 0 255 height10 header11 3651 (batchOps 64 (hardOps 16384 10 6 233) 64) :=
+  looped (c := 3650) 255 962 loop10Step .x9 .x18 4344 rfl
+    (by decide) (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by
+      intro t j ht hj state h
+      have hr := h .x9 ⟨8590989312,0,4096⟩ rfl
       have hz := h .x18 (con 8592033792) rfl
       rw [hr,hz]; simp only [F.val,F.raw,con,modulus]; omega)
 
-
-theorem check_entry11 : Connects 0 header11 height11 13 (headerOps 11) := by
+theorem check_entry11 : Connects 0 header11 height11 10 (headerOps 11) := by
   intro b t ht P Q tr
-  exact straight (ops := (headerOps 11)) ht 13 rfl (by decide) (by decide +kernel) tr
+  exact enterWay (ops := (headerOps 11)) ht 10 entry11Initial rfl (by decide) (by decide +kernel) (by decide +kernel) tr
 
-private def h11Ops (lo cnt : Nat) : List Act :=
-  ((List.range cnt).flatMap fun k => (hardOps 8192 11 12 231).map (subAct 128 (lo + k))).map (subActT 4)
-
-private theorem cl11c0 : Seg 15 3 229655 672 loop11Body.env loop11Mid1 3360 (h11Ops 0 32) := Seg.of (by decide +kernel)
-private theorem cl11c1 : Seg 15 3 230327 672 loop11Mid1 loop11Mid2 3360 (h11Ops 32 32) := Seg.of (by decide +kernel)
-private theorem cl11c2 : Seg 15 3 230999 672 loop11Mid2 loop11Mid3 3360 (h11Ops 64 32) := Seg.of (by decide +kernel)
-private theorem cl11c3 : Seg 15 3 231671 675 loop11Mid3 loop11Step 3363 (h11Ops 96 32) := Seg.of (by decide +kernel)
-
-private theorem cl11eq : (h11Ops 0 32 ++ h11Ops 32 32) ++ (h11Ops 64 32 ++ h11Ops 96 32) =
-    (batchOps 128 (hardOps 8192 11 12 231) 128).map (subActT 4) := by decide +kernel
-
-theorem check_loop11Inner : Repeats 15 3 loop11Body loop11Latch 13443
-    ((batchOps 128 (hardOps 8192 11 12 231) 128).map (subActT 4)) :=
-  unrolledS (c := 13443) 3 2691 loop11Step
-    rfl (by decide) loop11Period (cl11eq ▸ ((cl11c0.join cl11c1).join (cl11c2.join cl11c3)))
-    (by decide +kernel) (by decide +kernel)
-
-theorem check_loop11 : OuterRepeats 15 3 height11 header12 13443
-    ((batchOps 128 (hardOps 8192 11 12 231) 128).map (subActT 4)) :=
-  outerWayJ (a₀ := height11) (a := loop11Body) (latch := loop11Latch) (z := header12) 15 3 .x9 .x18 2054092 rfl (by decide +kernel) check_loop11Inner rfl (by decide)
-    rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by
-      intro t ht state h
-      have hr := h .x9 ⟨8590493696,32768,0⟩ rfl
-      have hz := h .x18 (con 8590985216) rfl
+theorem check_loop11 : Repeats 0 255 height11 header12 3363 (batchOps 32 (hardOps 8192 11 12 231) 32) :=
+  looped (c := 3362) 255 674 loop11Step .x9 .x18 5496 rfl
+    (by decide) (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by
+      intro t j ht hj state h
+      have hr := h .x9 ⟨8590460928,0,2048⟩ rfl
+      have hz := h .x18 (con 8590983168) rfl
       rw [hr,hz]; simp only [F.val,F.raw,con,modulus]; omega)
 
-
-theorem check_entry12 : Connects 0 header12 height12 11 (headerOps 12) := by
+theorem check_entry12 : Connects 0 header12 height12 10 (headerOps 12) := by
   intro b t ht P Q tr
-  exact straight (ops := (headerOps 12)) ht 11 rfl (by decide) (by decide +kernel) tr
+  exact enterWay (ops := (headerOps 12)) ht 10 entry12Initial rfl (by decide) (by decide +kernel) (by decide +kernel) tr
 
-private def h12Ops (lo cnt : Nat) : List Act :=
-  ((List.range cnt).flatMap fun k => (hardOps 4096 12 12 231).map (subAct 128 (lo + k))).map (subActT 2)
-
-private theorem cl12c0 : Seg 15 1 240432 672 loop12Body.env loop12Mid1 3360 (h12Ops 0 32) := Seg.of (by decide +kernel)
-private theorem cl12c1 : Seg 15 1 241104 672 loop12Mid1 loop12Mid2 3360 (h12Ops 32 32) := Seg.of (by decide +kernel)
-private theorem cl12c2 : Seg 15 1 241776 672 loop12Mid2 loop12Mid3 3360 (h12Ops 64 32) := Seg.of (by decide +kernel)
-private theorem cl12c3 : Seg 15 1 242448 675 loop12Mid3 loop12Step 3363 (h12Ops 96 32) := Seg.of (by decide +kernel)
-
-private theorem cl12eq : (h12Ops 0 32 ++ h12Ops 32 32) ++ (h12Ops 64 32 ++ h12Ops 96 32) =
-    (batchOps 128 (hardOps 4096 12 12 231) 128).map (subActT 2) := by decide +kernel
-
-theorem check_loop12Inner : Repeats 15 1 loop12Body loop12Latch 13443
-    ((batchOps 128 (hardOps 4096 12 12 231) 128).map (subActT 2)) :=
-  unrolledS (c := 13443) 1 2691 loop12Step
-    rfl (by decide) loop12Period (cl12eq ▸ ((cl12c0.join cl12c1).join (cl12c2.join cl12c3)))
-    (by decide +kernel) (by decide +kernel)
-
-theorem check_loop12 : OuterRepeats 15 1 height12 header13 13443
-    ((batchOps 128 (hardOps 4096 12 12 231) 128).map (subActT 2)) :=
-  outerWayJ (a₀ := height12) (a := loop12Body) (latch := loop12Latch) (z := header13) 15 1 .x9 .x18 2075620 rfl (by decide +kernel) check_loop12Inner rfl (by decide)
-    rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by
-      intro t ht state h
-      have hr := h .x9 ⟨8590215168,16384,0⟩ rfl
-      have hz := h .x18 (con 8590460928) rfl
+theorem check_loop12 : Repeats 0 127 height12 header13 3363 (batchOps 32 (hardOps 4096 12 12 231) 32) :=
+  looped (c := 3362) 127 674 loop12Step .x9 .x18 5496 rfl
+    (by decide) (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by
+      intro t j ht hj state h
+      have hr := h .x9 ⟨8590198784,0,2048⟩ rfl
+      have hz := h .x18 (con 8590458880) rfl
       rw [hr,hz]; simp only [F.val,F.raw,con,modulus]; omega)
 
-
-theorem check_entry13 : Connects 0 header13 height13 11 (headerOps 13) := by
+theorem check_entry13 : Connects 0 header13 height13 8 (headerOps 13) := by
   intro b t ht P Q tr
-  exact straight (ops := (headerOps 13)) ht 11 rfl (by decide) (by decide +kernel) tr
+  exact enterWay (ops := (headerOps 13)) ht 8 entry13Initial rfl (by decide) (by decide +kernel) (by decide +kernel) tr
 
-private def h13Ops (lo cnt : Nat) : List Act :=
-  ((List.range cnt).flatMap fun k => (hardOps 2048 13 12 231).map (subAct 128 (lo + k))).map (subActT 2)
-
-private theorem cl13c0 : Seg 7 1 245827 672 loop13Body.env loop13Mid1 3360 (h13Ops 0 32) := Seg.of (by decide +kernel)
-private theorem cl13c1 : Seg 7 1 246499 672 loop13Mid1 loop13Mid2 3360 (h13Ops 32 32) := Seg.of (by decide +kernel)
-private theorem cl13c2 : Seg 7 1 247171 672 loop13Mid2 loop13Mid3 3360 (h13Ops 64 32) := Seg.of (by decide +kernel)
-private theorem cl13c3 : Seg 7 1 247843 675 loop13Mid3 loop13Step 3363 (h13Ops 96 32) := Seg.of (by decide +kernel)
-
-private theorem cl13eq : (h13Ops 0 32 ++ h13Ops 32 32) ++ (h13Ops 64 32 ++ h13Ops 96 32) =
-    (batchOps 128 (hardOps 2048 13 12 231) 128).map (subActT 2) := by decide +kernel
-
-theorem check_loop13Inner : Repeats 7 1 loop13Body loop13Latch 13443
-    ((batchOps 128 (hardOps 2048 13 12 231) 128).map (subActT 2)) :=
-  unrolledS (c := 13443) 1 2691 loop13Step
-    rfl (by decide) loop13Period (cl13eq ▸ ((cl13c0.join cl13c1).join (cl13c2.join cl13c3)))
-    (by decide +kernel) (by decide +kernel)
-
-theorem check_loop13 : OuterRepeats 7 1 height13 header14 13443
-    ((batchOps 128 (hardOps 2048 13 12 231) 128).map (subActT 2)) :=
-  outerWayJ (a₀ := height13) (a := loop13Body) (latch := loop13Latch) (z := header14) 7 1 .x9 .x18 2075620 rfl (by decide +kernel) check_loop13Inner rfl (by decide)
-    rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by
-      intro t ht state h
-      have hr := h .x9 ⟨8590084096,16384,0⟩ rfl
-      have hz := h .x18 (con 8590198784) rfl
+theorem check_loop13 : Repeats 0 63 height13 header14 3363 (batchOps 32 (hardOps 2048 13 12 231) 32) :=
+  looped (c := 3362) 63 674 loop13Step .x9 .x18 5496 rfl
+    (by decide) (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by
+      intro t j ht hj state h
+      have hr := h .x9 ⟨8590067712,0,2048⟩ rfl
+      have hz := h .x18 (con 8590196736) rfl
       rw [hr,hz]; simp only [F.val,F.raw,con,modulus]; omega)
 
-
-theorem check_entry14 : Connects 0 header14 height14 11 (headerOps 14) := by
+theorem check_entry14 : Connects 0 header14 height14 8 (headerOps 14) := by
   intro b t ht P Q tr
-  exact straight (ops := (headerOps 14)) ht 11 rfl (by decide) (by decide +kernel) tr
+  exact enterWay (ops := (headerOps 14)) ht 8 entry14Initial rfl (by decide) (by decide +kernel) (by decide +kernel) tr
 
-private def h14Ops (lo cnt : Nat) : List Act :=
-  ((List.range cnt).flatMap fun k => (hardOps 1024 14 12 231).map (subAct 128 (lo + k))).map (subActT 1)
-
-private theorem cl14c0 : Seg 7 0 251222 672 loop14Body.env loop14Mid1 3360 (h14Ops 0 32) := Seg.of (by decide +kernel)
-private theorem cl14c1 : Seg 7 0 251894 672 loop14Mid1 loop14Mid2 3360 (h14Ops 32 32) := Seg.of (by decide +kernel)
-private theorem cl14c2 : Seg 7 0 252566 672 loop14Mid2 loop14Mid3 3360 (h14Ops 64 32) := Seg.of (by decide +kernel)
-private theorem cl14c3 : Seg 7 0 253238 675 loop14Mid3 loop14Step 3363 (h14Ops 96 32) := Seg.of (by decide +kernel)
-
-private theorem cl14eq : (h14Ops 0 32 ++ h14Ops 32 32) ++ (h14Ops 64 32 ++ h14Ops 96 32) =
-    (batchOps 128 (hardOps 1024 14 12 231) 128).map (subActT 1) := by decide +kernel
-
-theorem check_loop14Inner : Repeats 7 0 loop14Body loop14Latch 13443
-    ((batchOps 128 (hardOps 1024 14 12 231) 128).map (subActT 1)) :=
-  unrolledS (c := 13443) 0 2691 loop14Step
-    rfl (by decide) loop14Period (cl14eq ▸ ((cl14c0.join cl14c1).join (cl14c2.join cl14c3)))
-    (by decide +kernel) (by decide +kernel)
-
-theorem check_loop14 : OuterRepeats 7 0 height14 header15 13443
-    ((batchOps 128 (hardOps 1024 14 12 231) 128).map (subActT 1)) :=
-  outerWayJ (a₀ := height14) (a := loop14Body) (latch := loop14Latch) (z := header15) 7 0 .x9 .x18 2086384 rfl (by decide +kernel) check_loop14Inner rfl (by decide)
-    rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by
-      intro t ht state h
-      have hr := h .x9 ⟨8590010368,8192,0⟩ rfl
-      have hz := h .x18 (con 8590067712) rfl
+theorem check_loop14 : Repeats 0 31 height14 header15 3363 (batchOps 32 (hardOps 1024 14 12 231) 32) :=
+  looped (c := 3362) 31 674 loop14Step .x9 .x18 5496 rfl
+    (by decide) (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by
+      intro t j ht hj state h
+      have hr := h .x9 ⟨8590002176,0,2048⟩ rfl
+      have hz := h .x18 (con 8590065664) rfl
       rw [hr,hz]; simp only [F.val,F.raw,con,modulus]; omega)
 
-
-theorem check_entry15 : Connects 0 header15 height15 11 (headerOps 15) := by
+theorem check_entry15 : Connects 0 header15 height15 8 (headerOps 15) := by
   intro b t ht P Q tr
-  exact straight (ops := (headerOps 15)) ht 11 rfl (by decide) (by decide +kernel) tr
+  exact enterWay (ops := (headerOps 15)) ht 8 entry15Initial rfl (by decide) (by decide +kernel) (by decide +kernel) tr
 
-private def h15Ops (lo cnt : Nat) : List Act :=
-  ((List.range cnt).flatMap fun k => (hardOps 512 15 12 231).map (subAct 128 (lo + k))).map (subActT 1)
-
-private theorem cl15c0 : Seg 3 0 253926 672 loop15Body.env loop15Mid1 3360 (h15Ops 0 32) := Seg.of (by decide +kernel)
-private theorem cl15c1 : Seg 3 0 254598 672 loop15Mid1 loop15Mid2 3360 (h15Ops 32 32) := Seg.of (by decide +kernel)
-private theorem cl15c2 : Seg 3 0 255270 672 loop15Mid2 loop15Mid3 3360 (h15Ops 64 32) := Seg.of (by decide +kernel)
-private theorem cl15c3 : Seg 3 0 255942 675 loop15Mid3 loop15Step 3363 (h15Ops 96 32) := Seg.of (by decide +kernel)
-
-private theorem cl15eq : (h15Ops 0 32 ++ h15Ops 32 32) ++ (h15Ops 64 32 ++ h15Ops 96 32) =
-    (batchOps 128 (hardOps 512 15 12 231) 128).map (subActT 1) := by decide +kernel
-
-theorem check_loop15Inner : Repeats 3 0 loop15Body loop15Latch 13443
-    ((batchOps 128 (hardOps 512 15 12 231) 128).map (subActT 1)) :=
-  unrolledS (c := 13443) 0 2691 loop15Step
-    rfl (by decide) loop15Period (cl15eq ▸ ((cl15c0.join cl15c1).join (cl15c2.join cl15c3)))
-    (by decide +kernel) (by decide +kernel)
-
-theorem check_loop15 : OuterRepeats 3 0 height15 header16 13443
-    ((batchOps 128 (hardOps 512 15 12 231) 128).map (subActT 1)) :=
-  outerWayJ (a₀ := height15) (a := loop15Body) (latch := loop15Latch) (z := header16) 3 0 .x9 .x18 2086384 rfl (by decide +kernel) check_loop15Inner rfl (by decide)
-    rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by
-      intro t ht state h
-      have hr := h .x9 ⟨8589977600,8192,0⟩ rfl
-      have hz := h .x18 (con 8590002176) rfl
+theorem check_loop15 : Repeats 0 15 height15 header16 3363 (batchOps 32 (hardOps 512 15 12 231) 32) :=
+  looped (c := 3362) 15 674 loop15Step .x9 .x18 5496 rfl
+    (by decide) (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by
+      intro t j ht hj state h
+      have hr := h .x9 ⟨8589969408,0,2048⟩ rfl
+      have hz := h .x18 (con 8590000128) rfl
       rw [hr,hz]; simp only [F.val,F.raw,con,modulus]; omega)
 
-
-theorem check_entry16 : Connects 0 header16 height16 11 (headerOps 16) := by
+theorem check_entry16 : Connects 0 header16 height16 8 (headerOps 16) := by
   intro b t ht P Q tr
-  exact straight (ops := (headerOps 16)) ht 11 rfl (by decide) (by decide +kernel) tr
+  exact enterWay (ops := (headerOps 16)) ht 8 entry16Initial rfl (by decide) (by decide +kernel) (by decide +kernel) tr
 
-private def h16Ops (lo cnt : Nat) : List Act :=
-  ((List.range cnt).flatMap fun k => (hardOps 256 16 12 231).map (subAct 128 (lo + k))).map (subActT 1)
-
-private theorem cl16c0 : Seg 1 0 256630 672 loop16Body.env loop16Mid1 3360 (h16Ops 0 32) := Seg.of (by decide +kernel)
-private theorem cl16c1 : Seg 1 0 257302 672 loop16Mid1 loop16Mid2 3360 (h16Ops 32 32) := Seg.of (by decide +kernel)
-private theorem cl16c2 : Seg 1 0 257974 672 loop16Mid2 loop16Mid3 3360 (h16Ops 64 32) := Seg.of (by decide +kernel)
-private theorem cl16c3 : Seg 1 0 258646 675 loop16Mid3 loop16Step 3363 (h16Ops 96 32) := Seg.of (by decide +kernel)
-
-private theorem cl16eq : (h16Ops 0 32 ++ h16Ops 32 32) ++ (h16Ops 64 32 ++ h16Ops 96 32) =
-    (batchOps 128 (hardOps 256 16 12 231) 128).map (subActT 1) := by decide +kernel
-
-theorem check_loop16Inner : Repeats 1 0 loop16Body loop16Latch 13443
-    ((batchOps 128 (hardOps 256 16 12 231) 128).map (subActT 1)) :=
-  unrolledS (c := 13443) 0 2691 loop16Step
-    rfl (by decide) loop16Period (cl16eq ▸ ((cl16c0.join cl16c1).join (cl16c2.join cl16c3)))
-    (by decide +kernel) (by decide +kernel)
-
-theorem check_loop16 : OuterRepeats 1 0 height16 header17 13443
-    ((batchOps 128 (hardOps 256 16 12 231) 128).map (subActT 1)) :=
-  outerWayJ (a₀ := height16) (a := loop16Body) (latch := loop16Latch) (z := header17) 1 0 .x9 .x18 2086384 rfl (by decide +kernel) check_loop16Inner rfl (by decide)
-    rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by
-      intro t ht state h
-      have hr := h .x9 ⟨8589961216,8192,0⟩ rfl
-      have hz := h .x18 (con 8589969408) rfl
+theorem check_loop16 : Repeats 0 7 height16 header17 3363 (batchOps 32 (hardOps 256 16 12 231) 32) :=
+  looped (c := 3362) 7 674 loop16Step .x9 .x18 5496 rfl
+    (by decide) (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by
+      intro t j ht hj state h
+      have hr := h .x9 ⟨8589953024,0,2048⟩ rfl
+      have hz := h .x18 (con 8589967360) rfl
       rw [hr,hz]; simp only [F.val,F.raw,con,modulus]; omega)
 
 theorem check_entry17 : Connects 0 header17 height17 5 [] := by

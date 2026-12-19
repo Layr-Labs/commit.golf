@@ -102,7 +102,7 @@ theorem begin_scanT (o : Oracle) {s : MachineState} {k : Nat} {gs : List Nat}
 theorem scan_bothT (o : Oracle) {s : MachineState} {k : Nat} {g : List Nat}
     (pc : At 41 s) (lim : k ≤ 16777216) (h : ScanningT k g [] s)
     (root : capIsMarked g 1 8 = true) :
-    Reaches o s (fun t => At 4306 t ∧ Scanning k g (capFrontierNodes g 1 8) t ∧ high s t) := by
+    Reaches o s (fun t => At 4374 t ∧ Scanning k g (capFrontierNodes g 1 8) t ∧ high s t) := by
   have l := dfs_valuesT o 7 pc leftT_code h lim (by rw [leftT_len];decide)
     (by decide) (by unfold lvl;decide)
   rw [leftT_len] at l
@@ -125,10 +125,10 @@ theorem scan_bothT (o : Oracle) {s : MachineState} {k : Nat} {g : List Nat}
   obtain ⟨fs,fm⟩ := finish_state ht.regs len lv
   refine (fixedStraight pt' finish_code (finish_ok t)).reaches.bind ?_
   rintro _ ⟨pa,rfl⟩
-  apply (fixedOrd (i := .JAL .x0 5824) pa rfl (by simp)
-    (t := execInstrBr (seq t finishScan) (.JAL .x0 5824)) rfl).reaches.imp
+  apply (fixedOrd (i := .JAL .x0 6096) pa rfl (by simp)
+    (t := execInstrBr (seq t finishScan) (.JAL .x0 6096)) rfl).reaches.imp
   rintro _ rfl
-  refine ⟨pc_branch pa (signExtend21 5824) rfl rfl,?_,?_⟩
+  refine ⟨pc_branch pa (signExtend21 6096) rfl rfl,?_,?_⟩
   · rw [e]; exact ⟨fs,ht.values.congr fm⟩
   · intro x hx
     rw [fm]

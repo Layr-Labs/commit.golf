@@ -8,13 +8,137 @@ set_option maxHeartbeats 1200000
 set_option maxRecDepth 8192
 set_option exponentiation.threshold 2048
 
-theorem salt_extract (x : BitVec 128) (k : Nat) (hk : k < 2) :
-    (x.setWidth 256).extractLsb' (64*k) 64 = x.extractLsb' (64*k) 64 := by
+
+theorem salt_extract0 (x : Salt120) :
+    (x.setWidth 256).extractLsb' 0 64 = x.extractLsb' 0 64 := by
   apply BitVec.eq_of_getLsbD_eq
   intro j hj
-  simp only [BitVec.getLsbD_extractLsb',BitVec.getLsbD_setWidth,decide_eq_true (by omega : 64*k+j < 256),
+  simp only [BitVec.getLsbD_extractLsb',BitVec.getLsbD_setWidth,decide_eq_true (by omega : 0+j < 256),
     Bool.true_and]
 
+theorem salt_extract1 (x : Salt120) :
+    (x.setWidth 256).extractLsb' 64 56 = x.extractLsb' 64 56 := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro j hj
+  simp only [BitVec.getLsbD_extractLsb',BitVec.getLsbD_setWidth,decide_eq_true (by omega : 64+j < 256),
+    Bool.true_and]
+
+theorem SaltEmitted.frame {s t : MachineState} {a b u y : Nat}
+    (e : SaltEmitted s t a b u y) (ha : proofBase ≤ a) (hb : proofBase ≤ b) (hi : b < 2^64)
+    (hiA : a < 2^64) : Frame s t := by
+  refine ⟨e.stable.rest, fun z _ hz => ?_⟩
+  have ez : z = bv z.toNat := by
+    apply BitVec.eq_of_toNat_eq
+    rw [bv, BitVec.toNat_ofNat, Nat.mod_eq_of_lt z.isLt]
+  rw [ez]
+  change wordAt t z.toNat = wordAt s z.toNat
+  rw [e.below (hz.trans_le hb) hi]
+  unfold storeSalt wordAt
+  exact MachineState.getMem_setMem_ne (address_ne ((hz.trans_le hb).trans hi) hiA (by omega))
+
+theorem SaltEmitted.streams {s t : MachineState} {base y : Nat} {fs : Fields} {v : Digest}
+    (e : SaltEmitted s t (fastEnd fs) (slowEnd base fs) (fill fs) y)
+    (h : Streams s base fs) (room : Room base (fs ++ [(120, v)]))
+    (src0 : wordAt s (y+312) = v.extractLsb' 0 64)
+    (src1 : (wordAt s (y+320)).extractLsb' 0 56 = v.extractLsb' 64 56) :
+    Streams t base (fs ++ [(120, v)]) := by
+  let a := fastEnd fs
+  let b := slowEnd base fs
+  have apart : a + 8 ≤ base := by
+    have hf := room.fits
+    rw [fastEnd_append] at hf
+    simp only [widths, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil] at hf
+    unfold a; omega
+  have high : b < 2^64 := by
+    have hhi := room.left.hi
+    unfold b slowEnd cursorAt at hhi ⊢; omega
+  have roomab : a + 8 ≤ b := apart.trans (Nat.le_add_right _ _)
+  have hiA : a < 2^64 := by omega
+  have fast : Written t proofBase (fastBits fs) := by
+    apply h.fast.move
+    intro x _ lt
+    have hlt : x < a := lt
+    rw [e.below (by omega) high]
+    unfold storeSalt wordAt
+    exact MachineState.getMem_setMem_ne (address_ne (by omega) hiA (by omega))
+  have wa : fastBits (fs ++ [(120, v)]) = fastBits fs ++ wordPart 120 v := by simp [fastBits]
+  have wb : slowBits (fs ++ [(120, v)]) = slowBits fs ++ restPart 120 v := by simp [slowBits]
+  have rem_eq : restPart 120 v = (List.range 56).map (s.getMem (bv (y+320))).getLsbD := by
+    apply List.ext_getElem
+    · simp [restPart, fieldBits]
+    · intro j hj1 hj2
+      simp only [restPart, fieldBits, List.getElem_drop, List.getElem_map, List.getElem_range]
+      have hj : j < 56 := by simpa using hj2
+      have hb := congrArg (fun w => w.getLsbD j) src1
+      simp only [BitVec.getLsbD_extractLsb', decide_eq_true hj, Bool.true_and, Nat.zero_add] at hb
+      exact hb.symm
+  have prev' : Written t base (slowBits fs) := by
+    apply h.slow.move
+    intro x lo hi
+    rw [e.below hi high]
+    unfold storeSalt wordAt
+    exact MachineState.getMem_setMem_ne (address_ne (hi.trans high) hiA (by omega))
+  have ⟨sl, cr⟩ : Written t base (slowBits fs ++ restPart 120 v) ∧
+      WordBits (t.getReg .x24) (remainder (slowBits fs ++ restPart 120 v)) := by
+    rw [rem_eq]
+    apply slow_extend prev' h.carry (by decide : 0 < 56) (by decide : 56 < 64)
+    · exact fun lt => (e.small lt).2
+    · intro ge
+      refine ⟨?_, (e.full ge).2⟩
+      unfold wordAt MachineState.getMem
+      rw [(e.full ge).1]
+      exact MachineState.getMem_setMem_eq
+  constructor
+  · rw [wa]
+    apply fast_extend fast
+    intro k hk
+    have hk0 : k = 0 := by omega
+    subst hk0
+    rw [Nat.mul_zero, Nat.add_zero, e.below (by change a < b; omega) high]
+    unfold storeSalt wordAt
+    rw [MachineState.getMem_setMem_eq]
+    exact src0
+  · rw [wb]; exact sl
+  · rw [wb]; exact cr
+  · have size : (wordPart 120 v).length = 64 := by
+      simp only [wordPart, fieldBits, List.length_take, List.length_map, List.length_range]; omega
+    have tail : (restPart 120 v).length = 56 := by
+      simp only [restPart, fieldBits, List.length_drop, List.length_map, List.length_range]
+    rw [wa, wb]
+    change Cursor (cursorAt proofBase (fastBits fs ++ wordPart 120 v))
+      (cursorAt base (slowBits fs ++ restPart 120 v))
+      ((slowBits fs ++ restPart 120 v).length % 64) t
+    simp only [cursorAt, List.length_append, size, tail]
+    have cur := e.cursor
+    unfold fastEnd slowEnd fill cursorAt at cur
+    convert cur using 1 <;> omega
+
+theorem salt_stage {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
+    (ok : Matches o m salts r) (i : Index) (addr : Nat) :
+    Stage o r.2 (Incoming i addr) (OnPair i) 4396 4424 [saltField r.2 o i] := by
+  intro s b fs pc pre stored stream room
+  refine (recover_record o ok pc stored pre.tag pre.trap pre.pairs pre.loc pre.valid pre.value
+    stream.cursor).reaches.bind ?_
+  rintro v ⟨pv,salt,_,mem,rest,cur,carry,idx,pair,bud⟩
+  have sv := stream.move room.left (fun z hz => mem z (by unfold proofBase at hz;omega)) cur carry
+  have aw := room.left.fast
+  have bw := room.left.slow
+  apply (saltWords_cut o (y := 0) pv cur (Nat.mod_lt _ (by decide)) rfl (by decide) (by decide) aw bw
+    (le_trans (by decide : 0+328 ≤ proofBase) aw.1)).reaches.imp
+  rintro t ⟨pt,ct,kt⟩
+  have fr : Frame s v := ⟨rest,fun z lo _ => mem z (by omega)⟩
+  have hiA : fastEnd fs < 2^64 := by have := aw.2.1; omega
+  have hiB : slowEnd b fs < 2^64 := by have := bw.2.1; omega
+  refine ⟨pt,⟨⟨pair.idx.stable ct.stable,ct.stable.x19.trans idx⟩,ct.stable.x26.trans pair.base,
+    kt.trans bud⟩,
+    fr.trans (ct.frame aw.1 bw.1 hiB hiA),?_⟩
+  apply ct.streams sv room
+  · rw [salt_extract0, show recoverSalt (sparse r.2) (perm o) i = salts i from read_salt ok.2 i]
+    exact salt.1
+  · rw [salt_extract1, show recoverSalt (sparse r.2) (perm o) i = salts i from read_salt ok.2 i]
+    exact salt.2
+
+/-- The buddy's base minus 32, as computed by `sub x27,x26,x2` with `x2 = 32·(i mod 2)`. -/
 def buddyLow (i : Index) := 8589934592+pairAt i-32*(i.val%2)
 
 theorem buddy_eq (i : Index) : buddyLow i + 200 = 8589934592+digestAt (mate i) := by
@@ -25,84 +149,23 @@ theorem buddy_eq (i : Index) : buddyLow i + 200 = 8589934592+digestAt (mate i) :
   · have odd : i.val%2=1 := by omega
     rw [Nat.xor_one_of_odd (Nat.odd_iff.mpr odd),odd];omega
 
-theorem salt_buddy_stage {o : Oracle} {m : Message} {salts : CompleteSaltTape} {r : Published}
-    (ok : Matches o m salts r) (i : Index) (addr : Nat) :
-    Stage o r.2 (Incoming i addr) (Chosen i) 4329 4365 [saltField r.2 o i, sibling r.2 o i 0] := by
+theorem buddy_stage (o : Oracle) (td : TD) (i : Index) :
+    Stage o td (OnPair i) (Chosen i) 4424 4433 [sibling td o i 0] := by
   intro s b fs pc pre stored stream room
-  rw [show ∀ (x y : Nat × Digest), fs ++ [x,y] = (fs ++ [x]) ++ [y] from fun _ _ => by simp] at room ⊢
-  refine (recover_record o ok pc stored pre.tag pre.trap pre.pairs pre.loc pre.valid pre.value
-    stream.cursor).reaches.bind ?_
-  rintro v ⟨pv,salt,_,mem,rest,cur,carry,idx,pair,bud⟩
-  have sv := stream.move room.left.left (fun z hz => mem z (by unfold proofBase at hz;omega)) cur carry
-  let a0 := cursorAt proofBase (fastBits fs)
-  have aw0 : Window a0 := room.left.left.fast
-  have hstep : a0 + 48 ≤ b := by
-    have step := room.fits
-    rw [fastEnd_append, fastEnd_append] at step
-    simp [saltField, sibling, levelWidth, widths] at step
-    unfold fastEnd at step
-    dsimp only [a0]
-    omega
-  have sp48 : Space a0 48 := by
-    have hbw := room.slow.2.1
-    unfold slowEnd cursorAt at hbw
-    exact ⟨aw0.1, by omega, aw0.2.2⟩
-  refine (saltWords_cut o (a := a0) (y := 0) pv cur rfl (by decide) (by decide) sp48
-    (by have := sp48.1; omega)).reaches.bind ?_
-  rintro t ⟨pt,f0,ct,kt⟩
-  have fr1 : Frame s t := ⟨rest.trans ct.stable.of_shiftF.rest,
-    fun z lo u => (ct.keep z (Or.inl (u.trans_le sp48.1))).trans (mem z (by omega))⟩
-  have st1 : Streams (shiftF 16 t) b (fs ++ [saltField r.2 o i]) := by
-    apply ct.streams (v := (recoverSalt (sparse r.2) (perm o) i).setWidth 256) sv (by decide) room.left
-    intro k hk
-    rw [salt_extract _ _ (by omega),show recoverSalt (sparse r.2) (perm o) i = salts i from read_salt ok.2 i]
-    have lt : k < 2 := by omega
-    interval_cases k
-    · exact salt.1
-    · exact salt.2
   have eq := buddy_eq i
   have limit : (mate i).val < 16777216 := (mate i).isLt
   have al : buddyLow i%8=0 := by unfold buddyLow pairAt;omega
-  have hi : buddyLow i+232 ≤ 34359738368 := by
+  have hi : buddyLow i+232 ≤ proofBase := by
     have lim2 : i.val < 16777216 := i.isLt
-    unfold buddyLow pairAt; omega
-  have feq : fastEnd (fs ++ [saltField r.2 o i]) = a0 + 16 := by
-    rw [fastEnd_append]
-    simp [saltField, widths]
-    rfl
-  have c1 : Cursor (a0+16) (cursorAt b (slowBits (fs ++ [saltField r.2 o i])))
-      ((slowBits (fs ++ [saltField r.2 o i])).length % 64) (shiftF 16 t) := by
-    have cc := st1.cursor
-    exact ⟨cc.fast.trans (congrArg bv feq), cc.slow, cc.used⟩
-  apply (pairWords_cut o (a0 := a0) (y := buddyLow i) pt f0 c1 (kt.trans bud)
-    (by omega) al sp48 (by have := sp48.1; omega)).reaches.imp
-  rintro w ⟨pw,cw⟩
-  have st_tw : Stable t w :=
-    ⟨cw.stable.frame,
-     cw.stable.x5.trans (shiftF_reg 16 t (by decide)),
-     cw.stable.x9.trans (shiftF_reg 16 t (by decide)),
-     cw.stable.x11.trans (shiftF_reg 16 t (by decide)),
-     cw.stable.x12.trans (shiftF_reg 16 t (by decide)),
-     cw.stable.x13.trans (shiftF_reg 16 t (by decide)),
-     cw.stable.x16.trans (shiftF_reg 16 t (by decide)),
-     cw.stable.x18.trans (shiftF_reg 16 t (by decide)),
-     cw.stable.x19.trans (shiftF_reg 16 t (by decide)),
-     cw.stable.x20.trans (shiftF_reg 16 t (by decide)),
-     cw.stable.x21.trans (shiftF_reg 16 t (by decide)),
-     cw.stable.x25.trans (shiftF_reg 16 t (by decide)),
-     cw.stable.x26.trans (shiftF_reg 16 t (by decide)),
-     cw.stable.x28.trans (shiftF_reg 16 t (by decide))⟩
-  have ch_t : Chosen i t := ⟨pair.idx.stable ct.stable.of_shiftF, ct.stable.of_shiftF.x19.trans idx⟩
-  refine ⟨pw, ch_t.stable st_tw,
-    fr1.trans ⟨st_tw.rest, fun x _ u => cw.keep x (Or.inl (u.trans_le (by unfold proofBase; have := sp48.1; omega)))⟩, ?_⟩
-  have cw' : Copied (shiftF 16 t) w (fastEnd (fs ++ [saltField r.2 o i]))
-      (slowEnd b (fs ++ [saltField r.2 o i])) (fill (fs ++ [saltField r.2 o i]))
-      (buddyLow i + 200) 32 := by
-    rw [feq]; exact cw
-  apply cw'.streams (v := leaves (sparse r.2) (mate i)) st1 (by decide) room
+    unfold buddyLow pairAt; unfold proofBase; omega
+  have aw := room.left.fast
+  apply (pairWords_cut o (y := buddyLow i) pc stream.cursor pre.2.2 (by unfold proofBase at hi;omega) al aw
+    (hi.trans aw.1)).reaches.imp
+  rintro v ⟨pv,cv⟩
+  refine ⟨pv,pre.1.stable cv.stable,cv.frame aw.1,?_⟩
+  apply cv.streams (v := leaves (sparse td) (mate i)) stream (by decide) room
   intro k hk
-  change wordAt t (buddyLow i + 200 + 8 * k) = _
-  rw [eq, ← (fr1.stored stored).digest (mate i)]
+  rw [eq,← stored.digest (mate i)]
   exact (read_digest_word _ _ _ (by omega) (by omega)).symm
 
 end C20B

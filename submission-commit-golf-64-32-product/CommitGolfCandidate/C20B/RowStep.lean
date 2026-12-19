@@ -37,7 +37,7 @@ theorem latch (o : Oracle) {m : MachineState} {p d e x y n a b u : Nat} {off : B
     FixedCut o m 1 1 0 (fun t => At (if n=0 then p+1+e+3+1 else p) t ∧
       SameRegs m t ∧ Row x y n t ∧ Cursor a b u t ∧ t.mem = m.mem) := by
   have op := code.latch
-  have bound : p+1+e+3 < 4919 := by by_contra h';simp [atWord,h'] at op
+  have bound : p+1+e+3 < 4937 := by by_contra h';simp [atWord,h'] at op
   apply (fixedOrd pm op (by simp) (t := execInstrBr m (.BNE .x6 .x0 off)) rfl).imp
   rintro _ rfl
   have eq : m.getReg .x6 = m.getReg .x0 ↔ n=0 := by

@@ -37,23 +37,24 @@ def nodes (t : Sparse) (c : Compression) (n : Nat) : Digest :=
   if n < 524288 then t.high n else gradedHeap c (leaves t) n
 
 def raw (t : Sparse) (i : Index) := toggle i (t.lowWord i) (t.stored i)
-def recoverSalt (t : Sparse) (p : BiPermutation Block) (i : Index) := hi 128 1472 (p.inverse (raw t i))
+def recoverSalt (t : Sparse) (p : BiPermutation Block) (i : Index) : Salt120 :=
+  saltField (p.inverse (raw t i))
 
-def tape (c : Compression) (p : BiPermutation Block) (m : Message) (s : CompleteSaltTape) :
+def tape (c : Compression) (p : BiPermutation Block) (m : Message) (s : CompleteSaltTape120) :
     DigestTape := fun i => digest c p.forward i (messageWords m i) (s i)
 
 structure Fits (t : Sparse) (c : Compression) (p : BiPermutation Block) (m : Message)
-    (s : CompleteSaltTape) : Prop where
+    (s : CompleteSaltTape120) : Prop where
   u : ∀ i, t.lowWord i = feed (c3pQ c (messageWords m i))
   z : ∀ i, t.stored i = toggle i (t.lowWord i) (p.forward (input c i (messageWords m i) (s i)))
   high : ∀ n, 0 < n → n < 524288 → t.high n = gradedHeap c (tape c p m s) n
 
-variable {t : Sparse} {c : Compression} {p : BiPermutation Block} {m : Message} {s : CompleteSaltTape}
+variable {t : Sparse} {c : Compression} {p : BiPermutation Block} {m : Message} {s : CompleteSaltTape120}
 
 theorem read_salt (h : Fits t c p m s) (i : Index) : recoverSalt t p i = s i := by
   unfold recoverSalt raw
   rw [h.z i,toggle_twice,p.leftInverse]
-  exact hi_app _ _
+  exact salt_input _ _ _ _
 
 theorem read_leaves (h : Fits t c p m s) : leaves t = tape c p m s := by
   funext i
@@ -70,14 +71,14 @@ theorem read_node (h : Fits t c p m s) (n : Nat) (g : 0 < n) :
 
 def record (a : Sparse) (f : Compression) (π : BiPermutation Block) (i : Index) :
     List (Nat × Digest) :=
-  (128, (recoverSalt a π i).setWidth 256) ::
+  (120, (recoverSalt a π i).setWidth 256) ::
     (List.range 16).map fun h => (levelWidth h,
       if h = 0 then leaves a (mate i)
       else nodes a f (((LENGTH+i.val) / 2^h) ^^^ 1))
 
 theorem read_record (h : Fits t c p m s) (i : Index) :
-    record t c p i = positionFields (gradedHeap c (tape c p m s)) i (s i) := by
-  unfold record positionFields
+    record t c p i = positionFields120 (gradedHeap c (tape c p m s)) i (s i) := by
+  unfold record positionFields120
   rw [read_salt h]
   congr 1
   refine List.map_congr_left fun level hl => ?_
@@ -94,10 +95,10 @@ def reconstruct (a : Sparse) (f : Compression) (π : BiPermutation Block) (pos :
       (capFrontierNodes (sortedGroups pos) 1 8).map (fun n => (capWidth n,nodes a f n)))
 
 theorem sparse_view (h : Fits t c p m s) (pos : Positions) :
-    (t.high 1,reconstruct t c p pos) = honestView c4Builder c p m pos s := by
+    (t.high 1,reconstruct t c p pos) = honestView c4Builder120 c p m pos s := by
   rw [view_eq]
-  change _ = (gradedHeap c (tape c p m s) 1, c4Proof (gradedHeap c (tape c p m s)) pos (fun i => s i.val))
-  rw [h.high 1 (by decide) (by decide),c4Proof_eq]
+  change _ = (gradedHeap c (tape c p m s) 1, c4Proof120 (gradedHeap c (tape c p m s)) pos (fun i => s i.val))
+  rw [h.high 1 (by decide) (by decide),c4Proof120_eq]
   congr 1
   unfold reconstruct
   split_ifs with hc

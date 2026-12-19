@@ -8,7 +8,7 @@ set_option maxHeartbeats 1200000
 set_option maxRecDepth 8192
 set_option exponentiation.threshold 2048
 
-private theorem restore_salt {u : MachineState} {i : Index} {salt : BitVec 128}
+private theorem restore_salt {u : MachineState} {i : Index} {salt : Salt120}
     (ptr : u.getReg .x2 + signExtend12 168 = bv (8589934592+digestAt i))
     (saltIn : SaltAt u salt) : SaltAt (restore u) salt := by
     have lo : 328 ≤ 8589934592 + digestAt i := by omega
@@ -29,10 +29,10 @@ private theorem restore_salt {u : MachineState} {i : Index} {salt : BitVec 128}
     exact saltIn
 
 private theorem inverse_tail (o : Oracle) {t : MachineState} {d : TD} {i : Index}
-    (pc : At 4350 t) (tag : t.getReg .x5 = 0) (dst : t.getReg .x12 = bv 128)
+    (pc : At 4417 t) (tag : t.getReg .x5 = 0) (dst : t.getReg .x12 = bv 128)
     (input : oracleInput t = some (.inr (.inr (raw (sparse d) i))))
     (ptr : t.getReg .x2 + signExtend12 168 = bv (8589934592+digestAt i)) :
-    FixedCut o t 2 31 1 (fun v => At 4352 v ∧
+    FixedCut o t 2 31 1 (fun v => At 4419 v ∧
       SaltAt v (recoverSalt (sparse d) (perm o) i) ∧
       (∀ r, v.getReg r = t.getReg r) ∧
       v = restore (writeBits t (bv 128) (o.permutation.symm (raw (sparse d) i)))) := by
@@ -45,7 +45,7 @@ private theorem inverse_tail (o : Oracle) {t : MachineState} {d : TD} {i : Index
   have loc : u.getReg .x2 + signExtend12 168 = bv (8589934592+digestAt i) := by
     rw [regs, ptr]
   have salt : SaltAt u (recoverSalt (sparse d) (perm o) i) := by rw [hu]; exact inverse_salt t o d i
-  have pu : At 4351 u := by rw [hu]; exact pc_next pc (by decide)
+  have pu : At 4418 u := by rw [hu]; exact pc_next pc (by decide)
   have last : ordinaryStep u (.base (.SD .x2 .x7 168)) = some (restore u) := by
     simp only [ordinaryStep, memoryArgumentsValid, memAccess, selected_valid loc, ↓reduceIte, restore]
   apply (fixedOrd (i := .SD .x2 .x7 168) pu rfl (by simp) last).imp
@@ -58,8 +58,8 @@ private theorem inverse_tail (o : Oracle) {t : MachineState} {d : TD} {i : Index
 /-- The fixed-oracle execution through the second SD recovers both salt
 words and restores the selected pair, including all neighboring words. -/
 theorem undo_cut (o : Oracle) {s : MachineState} {d : TD} {i : Index}
-    (pc : At 4343 s) (sel : Selected s d i) :
-    FixedCut o s 9 38 1 (fun v => At 4352 v ∧
+    (pc : At 4410 s) (sel : Selected s d i) :
+    FixedCut o s 9 38 1 (fun v => At 4419 v ∧
       SaltAt v (recoverSalt (sparse d) (perm o) i) ∧
       (∀ x : Word, 328 ≤ x.toNat → v.mem x = s.mem x) ∧
       ∀ r : Reg, r ∉ [Reg.x3, .x10, .x11, .x12, .x13] → v.getReg r = s.getReg r) := by
@@ -67,7 +67,7 @@ theorem undo_cut (o : Oracle) {s : MachineState} {d : TD} {i : Index}
     simp only [ordinaryStep, memoryArgumentsValid, memAccess, selected_valid sel.ptr, ↓reduceIte, unmask]
   let t := seq (unmask s) inverseArgs
   let ans : BitVec 1600 := o.permutation.symm (raw (sparse d) i)
-  have next : At 4344 (unmask s) := pc_next pc (by decide)
+  have next : At 4411 (unmask s) := pc_next pc (by decide)
   have valid : linearOK (unmask s) inverseArgs := by
     simp only [inverseArgs,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet];simp
@@ -75,7 +75,7 @@ theorem undo_cut (o : Oracle) {s : MachineState} {d : TD} {i : Index}
   rintro _ rfl
   refine (fixedStraight next inverseArgs_code valid).bind (m := 2) (d := 31) (r := 1) ?_
   rintro _ ⟨pt,rfl⟩
-  apply (inverse_tail o (show At 4350 t from pt) sel.tag rfl (inverse_args sel) sel.ptr).imp
+  apply (inverse_tail o (show At 4417 t from pt) sel.tag rfl (inverse_args sel) sel.ptr).imp
   rintro v ⟨pv,saved,regs,post⟩
   refine ⟨pv,saved,?_,?_⟩
   · rw [post]
@@ -88,14 +88,14 @@ theorem undo_cut (o : Oracle) {s : MachineState} {d : TD} {i : Index}
 The frame covers the next index, retained nodes, prior output and all
 other groups, even when the next position reuses this very pair. -/
 theorem recover_record (o : Oracle) {s : MachineState} {r : Published} {i : Index}
-    {m : Message} {salts : CompleteSaltTape} {idx a b u : Nat}
+    {m : Message} {salts : CompleteSaltTape120} {idx a b u : Nat}
     (matchesD : Matches o m salts r)
-    (pc : At 4329 s) (stored : Stored r.2 s)
+    (pc : At 4396 s) (stored : Stored r.2 s)
     (tag : s.getReg .x5 = 0) (trap : s.getReg .x9 = 8589934592)
     (pairs : s.getReg .x28 = 9126805504)
     (source : s.getReg .x18 = bv idx) (valid : Readable idx)
     (load : wordAt s idx = bv i.val) (cur : Cursor a b u s) :
-    FixedCut o s 23 55 1 (fun v => At 4352 v ∧ SaltAt v (salts i) ∧ Stored r.2 v ∧
+    FixedCut o s 23 55 1 (fun v => At 4419 v ∧ SaltAt v (salts i) ∧ Stored r.2 v ∧
       (∀ x : Word, 328 ≤ x.toNat → v.mem x = s.mem x) ∧
       Rest s v ∧ Cursor a b u v ∧ v.getReg .x24 = s.getReg .x24 ∧
       v.getReg .x19 = bv i.val ∧ Pair (8589934592+pairAt i) v ∧

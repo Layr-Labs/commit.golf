@@ -164,7 +164,7 @@ theorem store_nextK {s : MachineState} {p a b x : Nat} (pc : At p s)
 
 /-- The comparison, optional spill and cursor update. -/
 theorem tail_stepK {p a b u r : Nat} {s : MachineState}
-    (pc : At p s) (cov : covers p tailK = true) (bd : p+7 ≤ 4919)
+    (pc : At p s) (cov : covers p tailK = true) (bd : p+7 ≤ 4937)
     (hu : u < 64) (small : r < 64) (c : Cursor a b u s)
     (x2 : s.getReg .x2 = bv (u+r)) (k64 : s.getReg .x11 = 64) (bw : Window b) :
     Seg s (2+5*((u+r)/64)) 0 (fun v => At (p+7) v ∧ Stable s v ∧
@@ -208,7 +208,7 @@ theorem tail_stepK {p a b u r : Nat} {s : MachineState}
     exact ⟨pm,(mid.trans hv).trans hm,cm⟩
 
 theorem field_stepK {p a b u y r : Nat} {s : MachineState}
-    (pc : At p s) (cov : covers p (fieldK r) = true) (bd : p+20 ≤ 4919)
+    (pc : At p s) (cov : covers p (fieldK r) = true) (bd : p+20 ≤ 4937)
     (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
     (c : Cursor a b u s) (hy : s.getReg .x27 = bv y) (aw : Window a) (bw : Window b)
     (yw : Readable y) :
@@ -223,7 +223,7 @@ theorem field_stepK {p a b u y r : Nat} {s : MachineState}
   exact ⟨pv,keep.trans sv,cv⟩
 
 theorem field_stepN {p a b u y r : Nat} {s : MachineState}
-    (pc : At p s) (cov : covers p (fieldN r) = true) (bd : p+18 ≤ 4919)
+    (pc : At p s) (cov : covers p (fieldN r) = true) (bd : p+18 ≤ 4937)
     (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
     (c : Cursor a b u s) (hy : s.getReg .x27 = bv y) (aw : Window a) (bw : Window b)
     (yw : Readable y) :

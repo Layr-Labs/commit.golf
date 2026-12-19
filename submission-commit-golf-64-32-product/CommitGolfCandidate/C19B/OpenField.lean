@@ -33,7 +33,7 @@ theorem finish {s : MachineState} {p a b x : Nat}
     (fa : s.getReg .x15 = bv a) (sl : s.getReg .x22 = bv b)
     (num : s.getReg .x2 = bv x) :
     Seg s 1 0 (fun v => At (p+1) v ∧ Stable s v ∧ Cursor a b x v) := by
-  have lt : p < 4919 := by by_contra h; simp [atWord,h] at op
+  have lt : p < 4937 := by by_contra h; simp [atWord,h] at op
   apply ord pc op (by simp) (t := execInstrBr s (.ADDI .x23 .x2 0)) rfl rfl (by decide)
   have ex : s.getReg .x2 + signExtend12 0 = bv x := by
     rw [num,show signExtend12 0 = 0#64 by decide,BitVec.add_zero]
@@ -67,7 +67,7 @@ theorem store_next {s : MachineState} {p a b x : Nat} (pc : At p s)
   exact ⟨hp,⟨st,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,fa,add,sub⟩
 
 theorem field_step {p a b u y r : Nat} {s : MachineState}
-    (pc : At p s) (cov : covers p (field r) = true) (bd : p+21 ≤ 4919)
+    (pc : At p s) (cov : covers p (field r) = true) (bd : p+21 ≤ 4937)
     (hu : u < 64) (small : r < 64)
     (c : Cursor a b u s) (hy : s.getReg .x27 = bv y) (aw : Window a) (bw : Window b)
     (yw : Readable y) :

@@ -129,25 +129,25 @@ theorem frontier_bits_le (groups : List Nat) :
 
 /-- Byte length of the split codec for `k` positions with occupied cap groups `groups`. -/
 def splitLength (k : Nat) (groups : List Nat) : Nat :=
-  8 * (52 * k + 3 * (capFrontierNodes groups 1 8).length) +
-    (609 * k + ((capFrontierNodes groups 1 8).map (nodeWidth 39 46)).sum + 7) / 8
+  8 * (51 * k + 3 * (capFrontierNodes groups 1 8).length) +
+    (665 * k + ((capFrontierNodes groups 1 8).map (nodeWidth 39 46)).sum + 7) / 8
 
-/-- The frozen worst case: every 128-position opening has a proof of at most 66,744 bytes. -/
-theorem splitLength_le (groups : List Nat) : splitLength 128 groups ≤ 66744 := by
+/-- The frozen worst case: every 128-position opening has a proof of at most 66,616 bytes. -/
+theorem splitLength_le (groups : List Nat) : splitLength 128 groups ≤ 66616 := by
   have hF := frontier_count_le groups
   have hR := frontier_rem_le groups
   unfold splitLength
   omega
 
-/-- The record part is exactly `3937` bits per position: `52` words and `609` remainder bits. -/
-theorem record_bits : 64 * 52 + 609 = 3937 ∧
-    128 + 256 + 256 + 4 * 240 + 3 * 238 + 235 + 233 + 5 * 231 = 3937 := by decide
+/-- The record part is exactly `3929` bits per position: `51` words and `665` remainder bits. -/
+theorem record_bits : 64 * 51 + 665 = 3929 ∧
+    120 + 256 + 256 + 4 * 240 + 3 * 238 + 235 + 233 + 5 * 231 = 3929 := by decide
 
 /-- Occupied cap groups (`capGroup = 256 + index / 2^16`) of `{4j·2^16 + e : j < 64, e < 2}`. -/
 def worstGroups : List Nat := (List.range 64).map (fun j => 256 + 4 * j)
 
 set_option maxRecDepth 200000 in
-theorem worst_splitLength : splitLength 128 worstGroups = 66744 := by decide
+theorem worst_splitLength : splitLength 128 worstGroups = 66616 := by decide
 
 /-- The opening-cycle formula measured in C4 (`ALPHA = 49,335`, 21 cycles per frontier node,
 5 per completed section-B word, 1 for a partial final word) is at most 52,448 whenever the

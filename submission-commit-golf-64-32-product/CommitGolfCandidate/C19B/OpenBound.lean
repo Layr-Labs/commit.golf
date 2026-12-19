@@ -10,14 +10,14 @@ set_option maxHeartbeats 2400000
 open CommitGolf.C18 GradedParent.C18Machine
 
 theorem from_record {s : MachineState} {k f l : Nat} (body : RecordBody)
-    (pc : At 4329 s) (h : Live k f l 0 s) (cap : Caps f l) (pos : 0 < k) (lim : k ≤ 16777216) :
-    Budget s (64*(902*k+5*(609*k/64))+allowance f (609*k%64)) (59*k) (wire k f l) := by
+    (pc : At 4396 s) (h : Live k f l 0 s) (cap : Caps f l) (pos : 0 < k) (lim : k ≤ 16777216) :
+    Budget s (64*(926*k+1+5*(665*k/64))+allowance f (665*k%64)) (59*k) (wire k f l) := by
   have run := records body lim cap (k-1) 0 (by omega) s pc h
   rw [show k-1+1=k by omega,chargeRecords,Nat.zero_add,Nat.mul_zero,Nat.zero_div,Nat.sub_zero] at run
-  refine before run (calls := 0) (cost := allowance f (609*k%64)) ?_
+  refine before run (calls := 0) (cost := allowance f (665*k%64)) ?_
   rintro v ⟨pv,live⟩
   have b := cap.count
-  have e : Edge 8192 f (34359738368+416*k) (origin k f+8*(609*k/64)) (609*k%64) (wire k f l) v :=
+  have e : Edge 8192 f (34359738368+408*k) (origin k f+8*(665*k/64)) (665*k%64) (wire k f l) v :=
     ⟨⟨live.fast,live.slow,live.bit⟩,live.trap,live.begin,live.endPtr,live.len⟩
   exact front_run pv e (by decide) (by omega) (by omega) ⟨by omega,by omega,by omega⟩
     (by unfold Window origin; exact ⟨by omega,by omega,by omega⟩) (by omega) (by unfold origin; omega)
@@ -26,7 +26,7 @@ theorem enabled_run (enable : Bool) (body : RecordBody) (d : candidate.scheme.Tr
     (pos : 0 < p.card) (e : Execution) (he : e ∈ support (execute im 1099511627776 (init d p) enable)) :
     e.exit = .success ∧ e.oracleCalls = 59*p.card ∧ ∃ f l, Caps f l ∧
     (e.state.getReg .x11).toNat = wire p.card f l ∧
-    64*e.cycles ≤ 64*(2866+924*p.card)+3045*p.card+1446*f := by
+    64*e.cycles ≤ 64*(2871+949*p.card)+3325*p.card+1446*f := by
   have lim : p.card ≤ 16777216 := by
     change p.card ≤ LENGTH; simpa [Index] using Finset.card_le_univ p
   obtain ⟨s,fuel,z,⟨pc,f,l,cap,h⟩,hf,hz,rfl⟩ :=
@@ -36,7 +36,7 @@ theorem enabled_run (enable : Bool) (body : RecordBody) (d : candidate.scheme.Tr
   refine ⟨ok,(Nat.zero_add _).trans calls,f,l,cap,?_,?_⟩
   · change (z.state.getReg .x11).toNat = _
     rw [len,bv,BitVec.toNat_ofNat,two_pow_64,Nat.mod_eq_of_lt (by unfold wire tailBits;omega)]
-  · change 64*(2857+22*p.card+z.cycles) ≤ _
+  · change 64*(2861+23*p.card+z.cycles) ≤ _
     unfold allowance at t; omega
 
 theorem positive (body : RecordBody) : PositiveOpening := by

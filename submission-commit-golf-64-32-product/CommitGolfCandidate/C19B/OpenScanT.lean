@@ -344,8 +344,8 @@ theorem finish_ok (s : MachineState) : linearOK s finishScan := by
 
 theorem finish_state {s : MachineState} {k f l : Nat} {gs : List Nat}
     (h : ScanT k gs f l s) (hf : f ≤ 1000) (hl : l ≤ 1000) :
-    Scan k gs f l (execInstrBr (seq s finishScan) (.JAL .x0 5824)) ∧
-      (execInstrBr (seq s finishScan) (.JAL .x0 5824)).mem = s.mem := by
+    Scan k gs f l (execInstrBr (seq s finishScan) (.JAL .x0 6096)) ∧
+      (execInstrBr (seq s finishScan) (.JAL .x0 6096)).mem = s.mem := by
   have cnt : (s.getReg .x21 - s.getReg .x20) >>> (1 : Nat) = w f := by
     rw [h.endPtr,h.begin]; exact finish_value (by omega)
   have low : s.getReg .x27 >>> (1 : Nat) = w l := by
@@ -354,16 +354,16 @@ theorem finish_state {s : MachineState} {k f l : Nat} {gs : List Nat}
 
 theorem finishT {s : MachineState} {k f l : Nat} {gs : List Nat}
     (pc : At 2847 s) (h : ScanT k gs f l s) (hf : f ≤ 1000) (hl : l ≤ 1000) :
-    Seg s 4 0 (fun v => At 4306 v ∧ Scan k gs f l v ∧ v.mem = s.mem) := by
+    Seg s 4 0 (fun v => At 4374 v ∧ Scan k gs f l v ∧ v.mem = s.mem) := by
   refine (straight pc finish_code (finish_ok s)).bind (a := 1) (b := 0) ?_
   rintro _ ⟨a,rfl⟩
-  apply ord (i := .JAL .x0 5824) a rfl (by simp)
-    (t := execInstrBr (seq s finishScan) (.JAL .x0 5824)) rfl rfl (by exact Nat.le_refl 1)
-  exact ⟨pc_branch a (signExtend21 5824) rfl rfl,finish_state h hf hl⟩
+  apply ord (i := .JAL .x0 6096) a rfl (by simp)
+    (t := execInstrBr (seq s finishScan) (.JAL .x0 6096)) rfl rfl (by exact Nat.le_refl 1)
+  exact ⟨pc_branch a (signExtend21 6096) rfl rfl,finish_state h hf hl⟩
 
 theorem scannedT {s : MachineState} {k : Nat} {gs : List Nat}
     (pc : At 41 s) (lim : k ≤ 16777216) (h : ScanT k gs 0 0 s) :
-    Seg s 2810 0 (fun v => At 4306 v ∧ Total k v) := by
+    Seg s 2810 0 (fun v => At 4374 v ∧ Total k v) := by
   have u := scan_countT 7 pc leftT_code h lim (by rw [leftT_len]; decide)
     (by decide) (by unfold lvl; decide)
   rw [leftT_len] at u
@@ -384,10 +384,10 @@ theorem scannedT {s : MachineState} {k : Nat} {gs : List Nat}
   exact ⟨pv,gs,_,_,hv,c⟩
 
 theorem prefix_runT (d : TD) (p : Positions) (pos : 0 < p.card) :
-    Seg (init d p) (2825 + 22*p.card) 0 (fun v => At 4306 v ∧ Total p.card v) := by
+    Seg (init d p) (2824 + 23*p.card) 0 (fun v => At 4374 v ∧ Total p.card v) := by
   have lim : p.card ≤ 16777216 := by
     change p.card ≤ LENGTH; simpa [Index] using Finset.card_le_univ p
-  rw [show 2825+22*p.card = (8+22*p.card) + (7+2810) by omega]
+  rw [show 2824+23*p.card = (7+23*p.card) + (7+2810) by omega]
   refine (marked d p pos lim).bind (a:=7+2810) (b:=0) ?_
   rintro n ⟨pn,h,gs,g⟩
   refine (scan_initT pn h g lim).bind (a:=2810) (b:=0) ?_

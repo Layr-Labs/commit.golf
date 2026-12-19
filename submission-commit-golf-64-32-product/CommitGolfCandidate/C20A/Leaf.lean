@@ -23,6 +23,7 @@ theorem firstStep (b : Ctx) (msg : MessageAt) (t j : Nat) (ht : t ≤ 4095) (hj 
   have q := part (l := 512) lit 0 (by decide)
   have r := part (l := 512) lit 192 (by decide)
   have mid := part (l := 1024) lit 64 (by decide)
+  have b239 := part (l := 8) lit 239 (by decide)
   let m := put d.m (a+32) (qWord b (msg n))
   have eq : rd m (a+192) 512 = (msg n).extractLsb' 1536 512 := by
     unfold m;rw [far _ _ (by omega)];exact r
@@ -33,11 +34,15 @@ theorem firstStep (b : Ctx) (msg : MessageAt) (t j : Nat) (ht : t ≤ 4095) (hj 
   refine ⟨rfl,?_,?_⟩
   · rw [out];change Mixed b msg _ n
     unfold Mixed
-    change rd _ (a+32) 256 = _ ∧ rd _ (a+64) 1024 = _ ∧ rd _ (a+192) 256 = _
-    rw [far m _ (by omega),far m _ (by omega),selfRead]
-    unfold m
-    rw [selfRead,far _ _ (by omega)]
-    exact ⟨rfl,mid,rfl⟩
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · change rd (put m (a+192) (rWord b (msg n))) (a+32) 256 = qWord b (msg n)
+      rw [far m _ (by omega)]; exact selfRead _ _ _
+    · change rd (put m (a+192) (rWord b (msg n))) (a+64) 1024 = (msg n).extractLsb' 512 1024
+      rw [far m _ (by omega)]; unfold m; rw [far _ _ (by omega)]; exact mid
+    · change rd (put m (a+192) (rWord b (msg n))) (a+192) 256 = rWord b (msg n)
+      exact selfRead _ _ _
+    · change rd (put m (a+192) (rWord b (msg n))) (a+239) 8 = (msg n).extractLsb' 1912 8
+      rw [far m _ (by omega)]; unfold m; rw [far _ _ (by omega)]; exact b239
   · rw [out]
     exact Frame.more (Frame.write (by unfold a n;omega) (by unfold a n;omega))
       (by unfold a n;omega) (by unfold a n;omega)
@@ -48,9 +53,9 @@ theorem coinStep (b : Ctx) (msg : MessageAt) (t j : Nat) (ht : t ≤ 4095) (hj :
     let e := play b t j d coinOps
     e.q = d.q+1 ∧ Salted b msg e.m n ∧ Frame d.m e.m (msgAt n+224) (msgAt n+240) := by
   simp only [play,coinOps,List.foldl_cons,List.foldl_nil,tick,inAddr ht hj 224 (by decide),idx]
-  have frame : Frame d.m (put d.m (msgAt (4096*t+j)+224) (b.w (4096*t+j)))
-      (msgAt (4096*t+j)+224) (msgAt (4096*t+j)+240) := Frame.write le_rfl (by omega)
-  exact ⟨trivial,⟨frame.mixed pre (by omega),selfRead _ _ _⟩,frame⟩
+  have frame15 : Frame d.m (put d.m (msgAt (4096*t+j)+224) (b.w (4096*t+j)))
+      (msgAt (4096*t+j)+224) (msgAt (4096*t+j)+239) := Frame.write le_rfl (by omega)
+  exact ⟨trivial,⟨frame15.mixed pre (by omega),selfRead _ _ _⟩,frame15.grow le_rfl (by omega)⟩
 
 def tagMem (m : Mem) (n : Nat) :=
   put (put m (msgAt n+62) (BitVec.ofNat 16 (n/4096))) (msgAt n+222) (BitVec.ofNat 16 (outAt n))
@@ -62,7 +67,7 @@ theorem assembled {m : Mem} {b : Ctx} {msg : MessageAt} {n : Nat}
     (pre : Salted b msg m n) :
     rd (tagMem m n) (msgAt n+32) 64 = lowWord b (msg n) ∧
     rd (tagMem m n) (msgAt n+40) 1600 = wire b (msg n) n := by
-  obtain ⟨⟨q,mid,r⟩,salt⟩ := pre
+  obtain ⟨⟨q,mid,r,b239⟩,salt⟩ := pre
   let a := msgAt n
   let y := tagMem m n
   have fr := tagFrame m n
@@ -76,10 +81,13 @@ theorem assembled {m : Mem} {b : Ctx} {msg : MessageAt} {n : Nat}
   have ri : rd y (a+192) 240 = (rWord b (msg n)).extractLsb' 0 240 := by
     unfold y a tagMem;rw [far _ _ (by omega),far _ _ (by omega)];exact part r 0 (by decide)
   have ofst : rd y (a+222) 16 = BitVec.ofNat 16 (outAt n) := selfRead _ _ _
-  have si : rd y (a+224) 128 = b.w n := (fr.read (by unfold a;omega)).trans salt
+  have si : rd y (a+224) 120 = b.w n := (fr.read (by unfold a;omega)).trans salt
+  have bi : rd y (a+239) 8 = (msg n).extractLsb' 1912 8 := (fr.read (by unfold a;omega)).trans b239
+  have sb : rd y (a+224) 128 = (msg n).extractLsb' 1912 8 ++ b.w n :=
+    splitAt _ _ _ _ _ (by omega) bi si
   constructor
   · rw [fr.read (by omega)];exact part q 0 (by decide)
-  exact splitAt _ _ _ _ _ (by omega) si
+  exact splitAt _ _ _ _ _ (by omega) sb
     (splitAt _ _ _ _ _ (by omega) (splitAt _ _ _ _ _ (by omega)
       (splitAt _ _ _ _ _ (by omega) ofst ri) mi)
       (splitAt _ _ _ _ _ (by omega) ti q'))

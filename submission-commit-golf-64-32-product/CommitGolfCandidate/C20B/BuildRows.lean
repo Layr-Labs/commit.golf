@@ -64,7 +64,7 @@ theorem build_stage (o : Oracle) (td : TD) (i : Index) {p d e n y z : Nat}
   exact stream.move room (fun z lo => keep z (Or.inr (by unfold proofBase at lo;omega))) cur c
 
 theorem configure_stage (o : Oracle) (td : TD) (i : Index) :
-    Stage o td (Chosen i) (Config td o i 2048 32 416 0) 4365 4377 [] := by
+    Stage o td (Chosen i) (Config td o i 2048 32 416 0) 4433 4445 [] := by
   intro s b fs pc pre stored stream room
   have ok : linearOK s configureJ := by
     simp only [configureJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,

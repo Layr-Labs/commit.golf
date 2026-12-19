@@ -125,26 +125,25 @@ theorem window (d : BitVec (8*candidate.sizes.trapdoor)) (i : Index) :
       decide_eq_true bound,Bool.true_and]
     rw [show 8*replyAt i+(0+j)=8*digestAt i+j by unfold replyAt digestAt; omega]
 
-abbrev PackedSalts := BitVec (128*LENGTH)
 abbrev Published := Commitment × candidate.scheme.Trapdoor
-def Matches (o : Oracle) (m : Message) (s : CompleteSaltTape) (r : Published) : Prop :=
+def Matches (o : Oracle) (m : Message) (s : CompleteSaltTape120) (r : Published) : Prop :=
   r.1 = (sparse r.2).high 1 ∧
   Fits (sparse r.2) o.compression (BiPermutation.equiv GradedTwoPermutation.Sampling.Block o.permutation) m s
 
 def CommitMeaning : Prop :=
-  ∀ (o : Oracle) (m : Message), ∃ result : CompleteSaltTape → Published,
+  ∀ (o : Oracle) (m : Message), ∃ result : CompleteSaltTape120 → Published,
     (fixedOracleRun o (candidate.scheme.commit m) =ᵈ
-      (($ᵗ PackedSalts) >>= fun w => pure (result (splitBlocks 128 LENGTH w)))) ∧
+      (sampleCompleteSaltTape120 >>= fun t => pure (result t))) ∧
     ∀ salts, Matches o m salts (result salts)
 
 def OpenMeaning : Prop :=
-  ∀ (o : Oracle) (m : Message) (s : CompleteSaltTape) (r : Published),
+  ∀ (o : Oracle) (m : Message) (s : CompleteSaltTape120) (r : Published),
     Matches o m s r → ∀ p : Positions, 0 < p.card →
     output o r.2 p = reconstruct (sparse r.2) o.compression (BiPermutation.equiv GradedTwoPermutation.Sampling.Block o.permutation) p
 
-theorem sparse_fields (values : OpenMeaning) {o : Oracle} {m : Message} {s : CompleteSaltTape}
+theorem sparse_fields (values : OpenMeaning) {o : Oracle} {m : Message} {s : CompleteSaltTape120}
     {r : Published} (ok : Matches o m s r) (p : Positions) :
-    (r.1,output o r.2 p) = GradedTwoPermutation.Sampling.C18.honestView c4Builder o.compression
+    (r.1,output o r.2 p) = GradedTwoPermutation.Sampling.C18.honestView c4Builder120 o.compression
       (BiPermutation.equiv GradedTwoPermutation.Sampling.Block o.permutation) m p s := by
   rw [← sparse_view ok.2]
   apply Prod.ext
@@ -156,20 +155,18 @@ theorem sparse_fields (values : OpenMeaning) {o : Oracle} {m : Message} {s : Com
   · exact values o m s r ok p (by omega)
 
 theorem sparse_refinement (free : CoinFree) (commit : CommitMeaning) (values : OpenMeaning) :
-    TranscriptRefinesView candidate.scheme (GradedTwoPermutation.Sampling.C18.honestView c4Builder) := by
+    TranscriptRefinesView120 candidate.scheme (GradedTwoPermutation.Sampling.C18.honestView c4Builder120) := by
   intro o m p
   obtain ⟨result,run,ok⟩ := commit o m
   rw [one_phase free]
   apply (run.bind_left (fun r : Published => (pure (r.1,output o r.2 p) : ProbComp _))).trans
   simp only [bind_assoc,pure_bind]
-  apply (packed_salt_tape_uniform (fun t =>
-    (pure ((result t).1,output o (result t).2 p) : ProbComp _))).trans
   apply EvalDistEq.bind_right
   intro salts
   rw [sparse_fields values (ok salts) p]
 
 theorem refinement (commit : CommitMeaning) (values : OpenMeaning) :
-    TranscriptRefinesView candidate.scheme (GradedTwoPermutation.Sampling.C18.honestView c4Builder) :=
+    TranscriptRefinesView120 candidate.scheme (GradedTwoPermutation.Sampling.C18.honestView c4Builder120) :=
   sparse_refinement coin_free commit values
 
 end C19B.Op

@@ -34,7 +34,7 @@ theorem length_pass (o : Oracle) {p : Positions} {s : MachineState} (pc : At 437
     (h : ScanState p.card (expected p) (sortedGroups p) (frontier p) s) :
     ∃ t, Reach o s t [] ∧ t.mem = s.mem ∧ Registers p t := by
   let f : Nat → Digest := fun _ => 0
-  let z : CompleteSaltTape := fun _ => 0
+  let z : CompleteSaltTape120 := fun _ => 0
   obtain ⟨fast,slow⟩ := split_widths f p z
   have len : (encodeFields (payload f p z)).length = expected p := by
     rw [encode_len,fast]
@@ -58,13 +58,13 @@ theorem length_fail (o : Oracle) {p : Positions} {s : MachineState} {len : Nat}
   have lim := card_bound p
   have cap : C19B.Op.Caps (frontier p).length (leaves16 (frontier p)) := C20B.actual_caps p
   have ok : linearOK s arithmetic := by
-    simp only [arithmetic,linearOK,
+    simp only [arithmetic,C19B.Op.lengths,List.take_succ_cons,List.take_zero,linearOK,
       ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,↓reduceIte,C19B.Op.pcPut];simp
   obtain ⟨r,a⟩ := straight (o := o) pc (show covers 4376 arithmetic = true by decide +kernel) ok
   let u := seq s arithmetic
   have computed : u.getReg .x25 = bv (expected p) := by
-    change s.getReg .x16 * bv 416 + s.getReg .x26 * bv 24 +
-      ((s.getReg .x16 * bv 609 + s.getReg .x26 * bv 46 - s.getReg .x27 * bv 7 + bv 7) >>> (3 : Nat)) = _
+    change s.getReg .x16 * bv 408 + s.getReg .x26 * bv 24 +
+      ((s.getReg .x16 * bv 665 + s.getReg .x26 * bv 46 - s.getReg .x27 * bv 7 + bv 7) >>> (3 : Nat)) = _
     have count : s.getReg .x26 = bv (frontier p).length := h.core.regs.count
     have lower : s.getReg .x27 = bv (leaves16 (frontier p)) := h.core.regs.lower
     have size : s.getReg .x16 = bv p.card := h.core.regs.size

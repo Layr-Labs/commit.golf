@@ -83,13 +83,13 @@ theorem front_loadK (o : Oracle) {td : TD} {b len a n : Nat} {fs : Fields} {ns :
     rw [show s.getReg .x9 = bv 8589934592 from hf.trap,shift5,val]
     exact BitVec.ofNat_add_ofNat _ _
 
-theorem front_fieldK {o : Oracle} {m : Message} {salts : CompleteSaltTape} {R : Published}
+theorem front_fieldK {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {R : Published}
     (ok : Matches o m salts R) {b len a n p r : Nat} {fs : Fields} {ns : List Nat}
     {s : MachineState} (pc : At p s) (h : FrontK R.2 b len a fs ns s)
     (lo : 8192 ≤ a) (lim : a+2*ns.length ≤ 8448) (pos : 0 < n) (hn : n < 512)
     (src : s.getReg .x27 = bv (8589934592+32*n))
     (room : Room b (fs++[capField R.2 o n])) (size : capWidth n = 192+r)
-    (cov : covers p (fieldN r) = true) (bd : p+18 ≤ 4919) :
+    (cov : covers p (fieldN r) = true) (bd : p+18 ≤ 4937) :
     Reaches o s (fun t => At (p+18) t ∧ FrontK R.2 b len a (fs++[capField R.2 o n]) ns t) := by
   have hr : 0 < r ∧ r < 64 := by unfold capWidth at size; split at size <;> omega
   have hf := h.front
@@ -103,7 +103,7 @@ theorem front_fieldK {o : Oracle} {m : Message} {salts : CompleteSaltTape} {R : 
     st.x9.trans hf.trap,st.x20.trans hf.start,st.x21.trans hf.last,st.x25.trans hf.reported,
     hf.data.move lo lim (fun z _ hi => keep z hi)⟩,st.x11.trans h.k64,st.x12.trans h.k256⟩
 
-theorem front_routeK {o : Oracle} {m : Message} {salts : CompleteSaltTape} {R : Published}
+theorem front_routeK {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {R : Published}
     (ok : Matches o m salts R) {b len a n : Nat} {fs : Fields} {ns : List Nat}
     {s : MachineState} (pc : At 4870 s) (h : FrontK R.2 b len a fs ns s)
     (lo : 8192 ≤ a) (lim : a+2*ns.length ≤ 8448) (pos : 0 < n) (hn : n < 512)

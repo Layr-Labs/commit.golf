@@ -52,7 +52,7 @@ theorem upper_words {s t : MachineState} (h : high s t) (a : Nat)
     (lo : 16384 ≤ a) (hi : a < W64) : t.getMem (bv a) = s.getMem (bv a) :=
   h _ (by rw [bv_toNat hi];exact lo)
 
-theorem incoming_init (o : Oracle) (m : Message) (p : Positions) (z : CompleteSaltTape)
+theorem incoming_init (o : Oracle) (m : Message) (p : Positions) (z : CompleteSaltTape120)
     {s : MachineState} (h : high (checkStart (C18Machine.honestCheckInput o m p z)) s) :
     Incoming m s 0 (ordered p) := by
   let x := C18Machine.honestCheckInput o m p z

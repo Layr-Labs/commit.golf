@@ -176,7 +176,7 @@ theorem setS {s : MachineState} {p w k c : Nat} (pc : At p s) (cov : covers p (s
 theorem subPairP {p w k1 k2 c1 c2 : Nat}
     (set1 : covers p (setJ c1) = true) (code1 : covers (p+1) (fieldA 48) = true)
     (set2 : covers (p+18) (setJ c2) = true) (code2 : covers (p+19) (fieldB 48) = true)
-    (bd : p+36 ≤ 4919)
+    (bd : p+36 ≤ 4937)
     (h1 : signExtend12 (BitVec.ofNat 12 c1) = BitVec.ofNat 64 (2^64-k1))
     (h2 : signExtend12 (BitVec.ofNat 12 c2) = BitVec.ofNat 64 (2^64-k2))
     (le1 : k1 ≤ w) (le2 : k2 ≤ w) (a1 : k1%8=0) (a2 : k2%8=0) (wa : w%8=0) (lim : w ≤ 8192) :

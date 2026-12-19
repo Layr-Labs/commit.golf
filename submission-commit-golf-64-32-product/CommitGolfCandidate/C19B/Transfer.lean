@@ -22,8 +22,8 @@ def prep (x y k : Nat) (a : Env) : Bool :=
   (get a .x12).any (aligned x y 8 (if k = 0 then 32 else 200))
 
 def coins (x y : Nat) (a : Env) : Bool :=
-  decide (get a .x5 = some (con 2)) && decide (get a .x11 = some (con 16)) &&
-  (get a .x10).any (aligned x y 8 16)
+  decide (get a .x5 = some (con 2)) && decide (get a .x11 = some (con 15)) &&
+  (get a .x10).any (aligned x y 8 15)
 
 def syscall (x y : Nat) (a : Env) : Option Result :=
   if prep x y 0 a then some ⟨a,8,1⟩ else

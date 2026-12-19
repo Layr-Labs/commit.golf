@@ -18,7 +18,7 @@ def Advances (o : Oracle) : Prop :=
       (∀ q, q ≠ .x14 → q ≠ .x18 → q ≠ .x16 → t.getReg q = u.getReg q) ∧
       (∀ a, t.getMem a = u.getMem a) ∧ (∀ a, t.getByte a = u.getByte a)
 
-abbrev tree (o : Oracle) (m : Message) (z : CompleteSaltTape) :=
+abbrev tree (o : Oracle) (m : Message) (z : CompleteSaltTape120) :=
   gradedHeap o.compression (honestTape o m z)
 
 structure Common (s : MachineState) (A Q : Nat) : Prop where
@@ -40,7 +40,7 @@ structure Bordered (s : MachineState) (f : Nat → Digest) (p : Positions) (A Q 
   lock : Locked f p s
   groups : ∀ n ∈ sortedGroups p, Stored f s n
 
-structure Loop (o : Oracle) (m : Message) (p : Positions) (z : CompleteSaltTape)
+structure Loop (o : Oracle) (m : Message) (p : Positions) (z : CompleteSaltTape120)
     (xs : List {i // i ∈ p}) (done : List Nat) (s : MachineState) (j A Q : Nat) : Prop where
   pc : At (if xs.length = 0 then 5221 else 4398) s
   common : Common s A Q
@@ -64,7 +64,7 @@ theorem group_range (p : Positions) (n : Nat) (h : n ∈ sortedGroups p) : 256 �
   have : i.val.val < 16777216 := i.val.isLt
   omega
 
-theorem Loop.empty {o : Oracle} {m : Message} {p : Positions} {z : CompleteSaltTape}
+theorem Loop.empty {o : Oracle} {m : Message} {p : Positions} {z : CompleteSaltTape120}
     {done : List Nat} {s : MachineState} {j A Q : Nat} (h : Loop o m p z [] done s j A Q) :
     Bordered s (tree o m z) p A Q 8192 (frontier p) := by
   refine ⟨h.pc,h.common,h.x20,h.x21,h.queue,h.dec,h.lock,?_⟩

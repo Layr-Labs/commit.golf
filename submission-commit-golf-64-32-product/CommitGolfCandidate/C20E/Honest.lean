@@ -11,30 +11,30 @@ set_option exponentiation.threshold 2048
 
 open GradedParent.C4 GradedParent.C18Machine
 
-def honestTape (o : Oracle) (m : Message) (s : CompleteSaltTape) : DigestTape :=
+def honestTape (o : Oracle) (m : Message) (s : CompleteSaltTape120) : DigestTape :=
   fun i => digest o.compression o.permutation i (messageWords m i) (s i)
 
 abbrev ordered (p : Positions) := p.attach.sort (fun i j => i.val ≤ j.val)
 abbrev frontier (p : Positions) := capFrontierNodes (sortedGroups p) 1 8
 
-def records (heap : Nat → Digest) (s : CompleteSaltTape) {p : Positions}
-    (xs : List {i // i ∈ p}) := xs.flatMap (fun i => positionFields heap i.val (s i.val))
+def records (heap : Nat → Digest) (s : CompleteSaltTape120) {p : Positions}
+    (xs : List {i // i ∈ p}) := xs.flatMap (fun i => positionFields120 heap i.val (s i.val))
 def border (heap : Nat → Digest) (xs : List Nat) := xs.map (fun n => (capWidth n,heap n))
-def payload (heap : Nat → Digest) (p : Positions) (s : CompleteSaltTape) :=
+def payload (heap : Nat → Digest) (p : Positions) (s : CompleteSaltTape120) :=
   records heap s (ordered p) ++ border heap (frontier p)
 
-theorem honest_wire (o : Oracle) (m : Message) (s : CompleteSaltTape) (p : Positions)
+theorem honest_wire (o : Oracle) (m : Message) (s : CompleteSaltTape120) (p : Positions)
     (pos : 0 < p.card) :
     let x := honestCheckInput o m p s
     let heap := gradedHeap o.compression (honestTape o m s)
     x.commitment = heap 1 ∧ x.proof = encodeFields (payload heap p s) := by
-  simp only [honestCheckInput,view_eq,c4Builder,c4Proof_eq,ite_eq_right pos.ne']
+  simp only [honestCheckInput,view_eq,c4Builder120,c4Proof120_eq,ite_eq_right pos.ne']
   exact ⟨rfl,rfl⟩
 
-theorem split_widths (heap : Nat → Digest) (p : Positions) (s : CompleteSaltTape) :
-    widths (· / 64) (payload heap p s) = 52*p.card+3*(frontier p).length ∧
+theorem split_widths (heap : Nat → Digest) (p : Positions) (s : CompleteSaltTape120) :
+    widths (· / 64) (payload heap p s) = 51*p.card+3*(frontier p).length ∧
     widths (· % 64) (payload heap p s) + 7*leaves16 (frontier p) =
-      609*p.card+46*(frontier p).length := by
+      665*p.card+46*(frontier p).length := by
   have a := widths_positions p heap (fun i => s i.val) (ordered p)
   have b := widths_frontier heap (frontier p)
   have c := (node_sums (frontier p)).2.1
@@ -44,7 +44,7 @@ theorem split_widths (heap : Nat → Digest) (p : Positions) (s : CompleteSaltTa
   rw [widths_append,widths_append,a.1,b.1,a.2,b.2,l]
   exact ⟨rfl,by omega⟩
 
-theorem capacity (heap : Nat → Digest) (p : Positions) (s : CompleteSaltTape) :
+theorem capacity (heap : Nat → Digest) (p : Positions) (s : CompleteSaltTape120) :
     (encodeFields (payload heap p s)).length ≤ candidate.sizes.proof := by
   change _ ≤ 8589934592
   rw [encode_len]
@@ -53,7 +53,7 @@ theorem capacity (heap : Nat → Digest) (p : Positions) (s : CompleteSaltTape) 
   have d : (frontier p).length ≤ 128 := frontier_count_le (sortedGroups p)
   omega
 
-theorem honest_decoder (o : Oracle) (m : Message) (s : CompleteSaltTape) (p : Positions)
+theorem honest_decoder (o : Oracle) (m : Message) (s : CompleteSaltTape120) (p : Positions)
     (pos : 0 < p.card) :
     let x := honestCheckInput o m p s
     let fs := payload (gradedHeap o.compression (honestTape o m s)) p s

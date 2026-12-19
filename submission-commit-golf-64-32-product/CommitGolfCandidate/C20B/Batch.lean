@@ -8,6 +8,7 @@ set_option maxHeartbeats 1200000
 set_option maxRecDepth 8192
 set_option exponentiation.threshold 2048
 
+
 structure Batch (td : TD) (b len : Nat) (ns : List Nat) (j : Nat) (xs : List Index)
     (fs : Fields) (s : MachineState) : Prop where
   front : Front td b len 8192 fs ns s
@@ -22,13 +23,13 @@ theorem Batch.pc {td : TD} {b len j : Nat} {ns : List Nat} {xs : List Index} {fs
     Batch td b len ns j xs fs (s.setPC x) :=
   ⟨h.front.pc x,h.tag,h.pairs,h.left,h.ptr,h.input⟩
 
-theorem batch_step {o : Oracle} {m : Message} {salts : CompleteSaltTape} {r : Published}
+theorem batch_step {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) {b len j : Nat} {ns : List Nat} {xs : List Index} {i : Index}
-    {fs : Fields} {s : MachineState} (pc : At 4329 s)
+    {fs : Fields} {s : MachineState} (pc : At 4396 s)
     (h : Batch r.2 b len ns j (i::xs) fs s) (lim : j+(i::xs).length ≤ 16777216)
-    (_cap : ns.length ≤ 128)
+    (cap : ns.length ≤ 128)
     (room : Room b (fs++record (sparse r.2) o.compression (perm o) i)) :
-    Reaches o s (fun t => At 4862 t ∧ Batch r.2 b len ns (j+1) xs
+    Reaches o s (fun t => At 3482 t ∧ Batch r.2 b len ns (j+1) xs
       (fs++record (sparse r.2) o.compression (perm o) i) t) := by
   rw [List.length_cons] at lim
   have pre : Incoming i (17179869184+8*j) s :=
@@ -53,9 +54,9 @@ theorem batch_step {o : Oracle} {m : Message} {salts : CompleteSaltTape} {r : Pu
     fr.rest.x5.trans h.tag,fr.rest.x28.trans h.pairs,next,ptr,tail⟩
 
 theorem batch_latch (o : Oracle) {td : TD} {b len j : Nat} {ns : List Nat} {xs : List Index}
-    {fs : Fields} {s : MachineState} (pc : At 4862 s) (h : Batch td b len ns j xs fs s)
+    {fs : Fields} {s : MachineState} (pc : At 3482 s) (h : Batch td b len ns j xs fs s)
     (lim : xs.length ≤ 16777216) :
-    Reaches o s (fun t => At (if xs.length=0 then 4863 else 4329) t ∧ Batch td b len ns j xs fs t) := by
+    Reaches o s (fun t => At (if xs.length=0 then 4863 else 4396) t ∧ Batch td b len ns j xs fs t) := by
   have eq : s.getReg .x16 = s.getReg .x0 ↔ xs.length=0 := by
     rw [h.left]
     change bv xs.length = 0#64 ↔ _
@@ -63,14 +64,20 @@ theorem batch_latch (o : Oracle) {td : TD} {b len j : Nat} {ns : List Nat} {xs :
     · intro e; have he := congrArg BitVec.toNat e
       change xs.length%18446744073709551616 = 0 at he;omega
     · intro e; rw [e]
-  apply (fixedOrd (i := .BNE .x16 .x0 6060) pc rfl (by simp)
-    (t := execInstrBr s (.BNE .x16 .x0 6060)) rfl).reaches.imp
+  refine (fixedOrd (i := .BNE .x16 .x0 3656) pc rfl (by simp)
+    (t := execInstrBr s (.BNE .x16 .x0 3656)) rfl).reaches.bind ?_
   rintro _ rfl
   simp only [execInstrBr,bne_iff_ne,ne_eq,eq]
   by_cases done : xs.length=0
   · simp only [done,not_true_eq_false,↓reduceIte]
-    exact ⟨pc_next pc (by decide), h.pc _⟩
+    let t := s.setPC (s.pc+4)
+    have pt : At 3483 t := pc_next pc (by decide)
+    apply (fixedOrd (i := .JAL .x0 5520) pt rfl (by simp)
+      (t := execInstrBr t (.JAL .x0 5520)) rfl).reaches.imp
+    rintro _ rfl
+    exact ⟨pc_branch pt (signExtend21 5520) rfl rfl,(h.pc _).pc _⟩
   · simp only [done,not_false_eq_true,↓reduceIte]
-    exact ⟨pc_branch pc (signExtend13 6060) rfl rfl, h.pc _⟩
+    exact ⟨0,0,0,s.setPC (s.pc+signExtend13 3656),⟨pc_branch pc (signExtend13 3656) rfl rfl,h.pc _⟩,
+      fun _ => by simp [Execution.charge]⟩
 
 end C20B

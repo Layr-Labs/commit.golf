@@ -30,7 +30,7 @@ theorem heap_hard (c : Compression) (t : DigestTape) {j : Nat} (lo : 256 ≤ j) 
   exact lt_of_le_of_lt (Nat.mod_le _ _) (Nat.mod_lt _ (by positivity))
 
 /-- The sibling node at heights six to fifteen of an honest trapdoor fits its field. -/
-theorem upper_top {o : Oracle} {m : Message} {salts : CompleteSaltTape} {r : Published}
+theorem upper_top {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) (i : Index) {h : Nat} (ge : 6 ≤ h) (le : h ≤ 15) :
     (nodes (sparse r.2) o.compression (((LENGTH+i.val)/2^h) ^^^ 1)).toNat < 2^(levelWidth h) := by
   have size : LENGTH = 16777216 := rfl
@@ -81,7 +81,7 @@ theorem upper_top {o : Oracle} {m : Message} {salts : CompleteSaltTape} {r : Pub
     interval_cases h <;> norm_num at lo hi <;> split_ifs <;> omega
 
 /-- A frontier (cap) node of an honest trapdoor fits its cap width. -/
-theorem cap_top {o : Oracle} {m : Message} {salts : CompleteSaltTape} {r : Published}
+theorem cap_top {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) {n : Nat} (pos : 0 < n) (lt : n < 512) :
     (nodes (sparse r.2) o.compression n).toNat < 2^(capWidth n) := by
   have size : LENGTH = 16777216 := rfl

@@ -17,10 +17,10 @@ structure RecordPost (s t : MachineState) (i : Index) (v A Q : Nat) (fs : Fields
   pc : At 5181 t
   x19 : t.getReg .x19 = bv i.val
   x26 : t.getReg .x26 = bv 128
-  x15 : t.getReg .x15 = bv (A+416)
-  x22 : t.getReg .x22 = bv (8*((Q+609)/64))
-  x23 : t.getReg .x23 = bv ((Q+609)%64)
-  dec : Decoder t (A+416) (Q+609) fs
+  x15 : t.getReg .x15 = bv (A+408)
+  x22 : t.getReg .x22 = bv (8*((Q+665)/64))
+  x23 : t.getReg .x23 = bv ((Q+665)%64)
+  dec : Decoder t (A+408) (Q+665) fs
   group : nw t 128 4 = (heap (c4Group i)).toNat
   regs : ∀ q, Unchanged q → t.getReg q = s.getReg q
   mem : ∀ a, a%8=0 → a+8 ≤ W64 → 328 ≤ a → (a+8 ≤ v ∨ v+256 ≤ a) →
@@ -31,7 +31,7 @@ theorem widths_path (f : Nat → Digest) (i : Index) :
   simp only [pathFields,widths,List.map_map,Function.comp_def,sibling]
   decide +kernel
 
-theorem record (o : Oracle) (m : Message) (z : CompleteSaltTape) (i : Index)
+theorem record (o : Oracle) (m : Message) (z : CompleteSaltTape120) (i : Index)
     {s : MachineState} {X v A Q : Nat} {fs : Fields} (pc : At 4398 s)
     (r18 : s.getReg .x18 = bv X) (r14 : s.getReg .x14 = bv v) (r15 : s.getReg .x15 = bv A)
     (r22 : s.getReg .x22 = bv (8*(Q/64))) (r23 : s.getReg .x23 = bv (Q%64))
@@ -40,17 +40,19 @@ theorem record (o : Oracle) (m : Message) (z : CompleteSaltTape) (i : Index)
     (alv : v%8=0) (lov : 328 ≤ v) (hv : v+256 ≤ proofBase)
     (Ev : ∀ k, k < 32 → (s.getMem (bv (v+8*k))).toNat = (m i).toNat / 2^(64*k) % 2^64)
     (decode : Decoder s A Q
-      (positionFields (gradedHeap o.compression (honestTape o m z)) i (z i) ++ fs)) :
+      (positionFields120 (gradedHeap o.compression (honestTape o m z)) i (z i) ++ fs)) :
     ∃ t L, Reach o s t L ∧ RecordPost s t i v A Q fs
       (gradedHeap o.compression (honestTape o m z)) := by
   let d := honestTape o m z
   let f := gradedHeap o.compression d
-  have dec : Decoder s A Q ((128,(z i).setWidth 256)::(pathFields f i ++ fs)) := decode
+  have dec : Decoder s A Q ((120,(z i).setWidth 256)::(pathFields f i ++ fs)) := decode
   have low := dec.low
-  have room := dec.field_room (by decide)
-  obtain ⟨u,L,P,R,pc',a,b,c,pin,dig,r19,r26,x15,x11,x13,G,M⟩ :=
-    prologue_run (o := o) pc r18 r14 r15 r5 mI i.isLt alX hX alv lov
+  have qsep := dec.sep
+  have qlim := dec.lim
+  obtain ⟨u,L,P,R,pc',a,b,c,pin,dig,r19,r26,x15,x22,x23,x11,x13,G,M⟩ :=
+    prologue_run (o := o) pc r18 r14 r15 r22 r23 r5 mI i.isLt alX hX alv lov
       (by unfold proofBase at hv;omega) dec.align (by omega) (by omega)
+      (by unfold proofBase at hv low; omega) (by omega)
   rw [dec.salt] at pin
   have value : nw u (slot i 0) 4 = (f (nodeAt i.val 0)).toNat := by
     have eq := (leaf_of_prologue (o := o) i (m i) (z i).toNat (z i).isLt Ev alv
@@ -59,22 +61,20 @@ theorem record (o : Oracle) (m : Message) (z : CompleteSaltTape) (i : Index)
     rw [show nodeAt i.val 0 = LENGTH+i.val by unfold nodeAt;rw [Nat.pow_zero,Nat.div_one];rfl]
     change _ = (gradedHeap o.compression d (LENGTH+i.val)).toNat
     rw [gradedHeap_leaf];exact eq
-  have start : Path f i 0 4437 (A+16) Q (pathFields f i ++ fs) u := by
-    refine ⟨pc',r19,r26,x15,?_,?_,?_,x11,x13,by simp,?_,value⟩
-    · rw [G] <;> first | decide | exact r22
-    · rw [G] <;> first | decide | exact r23
+  have start : Path f i 0 4437 (A+8) (Q+56) (pathFields f i ++ fs) u := by
+    refine ⟨pc',r19,r26,x15,x22,x23,?_,x11,x13,by simp,?_,value⟩
     · rw [G] <;> first | decide | exact r5
     · exact dec.tail.move fun j h l r => M j h l (by unfold proofBase at r;omega) (.inr (by omega))
   obtain ⟨t,L',R',frame,path⟩ := all_levels o d i start
   have w := widths_path f i
-  change Path f i 16 5181 (A+16+8*widths (· / 64) (pathFields f i)) (Q+widths (· % 64) (pathFields f i)) fs t at path
-  rw [w.1,w.2,show A+16+8*50=A+416 by omega] at path
+  change Path f i 16 5181 (A+8+8*widths (· / 64) (pathFields f i)) (Q+56+widths (· % 64) (pathFields f i)) fs t at path
+  rw [w.1,w.2,show A+8+8*50=A+408 by omega,show Q+56+609=Q+665 by omega] at path
   refine ⟨t,_,R.trans R',path.pc,path.x19,path.x26,path.x15,path.x22,path.x23,path.decode,
     path.value,?_,?_⟩
   · rintro q ⟨kept,h11,h13,h19⟩
     rw [frame.reg _ kept]
-    obtain ⟨h1,h2,h3,_,h10,h12,h15,_,_,h26,_⟩ := kept
-    exact G q h1 h2 h3 h10 h11 h12 h13 h15 h19 h26
+    obtain ⟨h1,h2,h3,h4,h10,h12,h15,h22,h23,h26,_⟩ := kept
+    exact G q h1 h2 h3 h4 h10 h11 h12 h13 h15 h19 h22 h23 h26
   · intro j al l r h
     exact (frame.mem j al l (by omega)).trans (M j al l r h)
 

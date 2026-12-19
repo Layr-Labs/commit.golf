@@ -135,7 +135,7 @@ theorem spill_cutK {s : MachineState} {p a b u r : Nat} (o : Oracle)
 
 /-- Shared tail: both successors of the BLTU against `x11`. -/
 theorem tail_cutK (o : Oracle) {p a b u y r : Nat} {s t : MachineState}
-    (pt : At p t) (code : covers p tailK = true) (bd : p+7 ≤ 4919)
+    (pt : At p t) (code : covers p tailK = true) (bd : p+7 ≤ 4937)
     (hu : u < 64) (small : r < 64) (bw : Window b)
     (stable : Stable s t) (cur : Cursor (a+24) b u t) (num : t.getReg .x2 = bv (u+r))
     (size : t.getReg .x11 = 64)
@@ -194,7 +194,7 @@ theorem tail_cutK (o : Oracle) {p a b u y r : Nat} {s t : MachineState}
         exact congrArg (fun x : Word => x >>> (64-u)) x1
 
 theorem field_cutK (o : Oracle) {p a b u y r : Nat} {s : MachineState}
-    (pc : At p s) (cov : covers p (fieldK r) = true) (bd : p+20 ≤ 4919)
+    (pc : At p s) (cov : covers p (fieldK r) = true) (bd : p+20 ≤ 4937)
     (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
     (c : Cursor a b u s) (hy : s.getReg .x27 = bv y) (aw : Window a) (bw : Window b)
     (yw : Readable y) (sep : y+32 ≤ a) :
@@ -221,7 +221,7 @@ theorem field_cutK (o : Oracle) {p a b u y r : Nat} {s : MachineState}
   exact ⟨by simpa [writeFirstK] using pv,ev⟩
 
 theorem field_cutN (o : Oracle) {p a b u y r : Nat} {s : MachineState}
-    (pc : At p s) (cov : covers p (fieldN r) = true) (bd : p+18 ≤ 4919)
+    (pc : At p s) (cov : covers p (fieldN r) = true) (bd : p+18 ≤ 4937)
     (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
     (fit : maskRemainder (s.getMem (bv (y+24))) r = s.getMem (bv (y+24)))
     (c : Cursor a b u s) (hy : s.getReg .x27 = bv y) (aw : Window a) (bw : Window b)

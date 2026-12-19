@@ -13,10 +13,10 @@ open GradedTwoPermutation.Sampling GradedTwoPermutation.Sampling.C18 GradedParen
 
 abbrev oi := Artifact.submission.image .opening
 def openWord (p : Nat) : Option Instruction :=
-  if h : p < 4919 then decodeInstruction (Artifact.openingCode.get 32 ⟨p,h⟩) else none
+  if h : p < 4937 then decodeInstruction (Artifact.openingCode.get 32 ⟨p,h⟩) else none
 
 theorem open_fetch {s : MachineState} {i : Instr} {p : Nat} (hp : At p s)
-    (lt : p < 4919) (h : openWord p = some (.base i)) : fetch oi s = some (.base i) := by
+    (lt : p < 4937) (h : openWord p = some (.base i)) : fetch oi s = some (.base i) := by
   have g : (ArtifactEncoding.decode 32 Artifact.openingCode)[p]? = some
       (Artifact.openingCode.get 32 ⟨p,lt⟩) := by
     simp only [ArtifactEncoding.decode,List.getElem?_ofFn,lt,↓reduceDIte]
@@ -134,11 +134,11 @@ theorem check_empty_run (x : CheckInput) (z : x.positions.card = 0) (h : x.proof
   obtain ⟨n,_,eq⟩ := g
   exact ⟨n,run.trans eq⟩
 
-theorem empty_accepts (o : Oracle) (m : Message) (p : Positions) (salts : CompleteSaltTape)
+theorem empty_accepts (o : Oracle) (m : Message) (p : Positions) (salts : CompleteSaltTape120)
     (z : p.card = 0) :
     (checkObservation Artifact.submission o (honestCheckInput o m p salts)).1.1.exit = .success := by
   have h : (honestCheckInput o m p salts).proof = [] := by
-    simp only [honestCheckInput,view_eq,c4Builder,c4Proof,z,↓reduceIte]
+    simp only [honestCheckInput,view_eq,c4Builder120,c4Proof120,z,↓reduceIte]
   obtain ⟨n,eq⟩ := check_empty_run (honestCheckInput o m p salts) z h
   have erase := congrArg Prod.fst (check_record_erase o
     (Artifact.submission.run .check (honestCheckInput o m p salts)))

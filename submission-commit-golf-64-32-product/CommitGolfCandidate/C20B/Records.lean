@@ -9,9 +9,9 @@ set_option maxRecDepth 8192
 set_option exponentiation.threshold 2048
 
 
-theorem batch_loop {o : Oracle} {m : Message} {salts : CompleteSaltTape} {r : Published}
+theorem batch_loop {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) {b len j : Nat} {ns : List Nat} {xs : List Index}
-    {fs : Fields} {s : MachineState} (pc : At 4329 s)
+    {fs : Fields} {s : MachineState} (pc : At 4396 s)
     (h : Batch r.2 b len ns j xs fs s) (lim : j+xs.length ≤ 16777216) (pos : 0 < xs.length)
     (cap : ns.length ≤ 128)
     (room : Room b (fs++xs.flatMap (record (sparse r.2) o.compression (perm o)))) :
@@ -36,10 +36,10 @@ theorem batch_loop {o : Oracle} {m : Message} {salts : CompleteSaltTape} {r : Pu
     exact ih pt ht (by omega) (by omega) room
 
 def AtScan (td : TD) (p : Positions) (s : MachineState) : Prop :=
-  At 4306 s ∧ Scan p.card (sortedGroups p) (frontier p).length (leaves16 (frontier p)) s ∧
+  At 4374 s ∧ Scan p.card (sortedGroups p) (frontier p).length (leaves16 (frontier p)) s ∧
   Stored td s ∧ Indices s 0 (order p) ∧ Queue s 8192 (frontier p)
 
-theorem finish_scan {o : Oracle} {m : Message} {salts : CompleteSaltTape} {r : Published}
+theorem finish_scan {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) {p : Positions} (pos : 0 < p.card) {s : MachineState}
     (start : AtScan r.2 p s) : Reaches o s (AtFront r.2 o p) := by
   obtain ⟨pc,scan,stored,idx,data⟩ := start

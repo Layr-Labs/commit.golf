@@ -15,7 +15,7 @@ set_option maxHeartbeats 2700000
 
 /-- All preconditions of the record loop follow from the trusted input,
 the two checker prefix loops and the exact layout computation. -/
-theorem prepare (o : Oracle) (m : Message) (p : Positions) (z : CompleteSaltTape)
+theorem prepare (o : Oracle) (m : Message) (p : Positions) (z : CompleteSaltTape120)
     (pos : 0 < p.card) :
     ∃ t, Reach o (checkStart (honestCheckInput o m p z)) t [] ∧
       Loop o m p z (ordered p) [] t 0 proofBase (8*slowBase (payload (tree o m z) p z)) := by
@@ -57,7 +57,7 @@ theorem prepare (o : Oracle) (m : Message) (p : Positions) (z : CompleteSaltTape
   · simp
   · intro n;simp only [sortedGroups,ordered,List.mem_map,Function.comp_apply,List.not_mem_nil,false_or]
 
-theorem through_records (o : Oracle) (m : Message) (p : Positions) (z : CompleteSaltTape)
+theorem through_records (o : Oracle) (m : Message) (p : Positions) (z : CompleteSaltTape120)
     (pos : 0 < p.card) :
     ∃ t L A Q, Reach o (checkStart (honestCheckInput o m p z)) t L ∧
       Bordered t (tree o m z) p A Q 8192 (frontier p) := by

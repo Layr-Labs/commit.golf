@@ -13,12 +13,12 @@ set_option maxHeartbeats 1200000
 theorem records (k : Nat) (s : MachineState) (hp : At 4398 s)
     (x : regs s .x16 = k+1) (b : regs s .x9 = 16384)
     (lo : 17179869184 ≤ regs s .x14) (hi : regs s .x14 + 256*(k+1) ≤ 34359738368) :
-    Safe s (1065151892510 + 823*(k+1)) (92*(k+1) + cnt s 255) := by
+    Safe s (1065151892510 + 842*(k+1)) (92*(k+1) + cnt s 255) := by
   induction k using Nat.strong_induction_on generalizing s with
   | h k ih =>
     have latch : ∀ z, At 5218 z → regs z .x16 = k+1 → regs z .x9 = 16384 →
         regs z .x14 = regs s .x14 + 256 →
-        Safe z (1065151892510 + 823*k+3) (92*k + cnt z 255) := by
+        Safe z (1065151892510 + 842*k+3) (92*k + cnt z 255) := by
       intro z hz zx zb za
       apply dec (a := .x16) hz (by decide) rfl (by decide) (by omega)
       intro n hn nx nk nc
@@ -43,7 +43,7 @@ theorem records (k : Nat) (s : MachineState) (hp : At 4398 s)
         rw [vc,mc,nc] at a
         exact a.mono (by omega) (by omega)
     have body := run_recordB hp ⟨lo, by omega⟩ ⟨by omega,by omega⟩ (t := 255) le_rfl
-      (T := 1065151892510 + 823*k+5) (C := 92*k) (by omega) (by
+      (T := 1065151892510 + 842*k+5) (C := 92*k) (by omega) (by
         intro m hm ma mb' mx
         apply plus (a := .x14) (b := .x14) (u := 256) hm (by decide) rfl (by decide)
         intro n hn na nk nc
@@ -59,9 +59,9 @@ theorem records (k : Nat) (s : MachineState) (hp : At 4398 s)
 theorem checked_scan {s : MachineState} {K : Nat} (hp : At 36 s)
     (x : regs s .x16 = K) (pos : 1 ≤ K) (lim : K ≤ 16777216)
     (b : regs s .x9 = 16384) (v : regs s .x14 = 17314086912) :
-    Safe s (1065151896872 + 823*K) (92*K + cnt s 255) := by
+    Safe s (1065151896872 + 842*K) (92*K + cnt s 255) := by
   obtain ⟨j,hj⟩ := Nat.exists_eq_succ_of_ne_zero (show K ≠ 0 by omega)
-  have run := run_scan hp (t := 255) le_rfl (T := 1065151892510 + 823*K)
+  have run := run_scan hp (t := 255) le_rfl (T := 1065151892510 + 842*K)
     (C := 92*K) (by omega) (by
       intro n hn nb nv nx
       have val := nv.trans v
@@ -73,11 +73,11 @@ theorem mark_loop {K : Nat} (pos : 1 ≤ K) (lim : K ≤ 16777216)
     (k : Nat) (s : MachineState) (hp : At 13 s)
     (x : regs s .x16 = K) (b : regs s .x9 = 16384) (v : regs s .x14 = 17314086912)
     (r : regs s .x2 = k+1) :
-    Safe s (1065151896872 + 823*K + 23*(k+1)) (92*K + 8*(k+1) + cnt s 255) := by
+    Safe s (1065151896872 + 842*K + 23*(k+1)) (92*K + 8*(k+1) + cnt s 255) := by
   induction k using Nat.strong_induction_on generalizing s with
   | h k ih =>
     have body := run_marks hp (t := 255) le_rfl
-      (T := 1065151896872 + 823*K + 23*k+2) (C := 92*K+8*k) (by omega) (by
+      (T := 1065151896872 + 842*K + 23*k+2) (C := 92*K+8*k) (by omega) (by
         intro m hm mr mb' mv mx
         apply dec (a := .x2) hm (by decide) rfl (by decide) (by omega)
         intro n hn nr nk nc
@@ -102,14 +102,14 @@ theorem mark_loop {K : Nat} (pos : 1 ≤ K) (lim : K ≤ 16777216)
 theorem checker_entry {K : Nat} {s : MachineState} (hp : At 0 s)
     (x : regs s .x16 = K) (lim : K ≤ 16777216)
     (v : regs s .x14 = 17314086912) (c : cnt s 255 = 0) :
-    Safe s (1065151896879 + 846*K) (100*K) := by
-  rw [show 1065151896879+846*K = 1065151896878+846*K+1 by omega]
+    Safe s (1065151896879 + 865*K) (100*K) := by
+  rw [show 1065151896879+865*K = 1065151896878+865*K+1 by omega]
   apply branch (a := .x16) (b := .x0) (off := 28) (q := 7) true hp (by decide) rfl rfl
   · intro nz m hm mk mc
     change regs s .x16 ≠ regs s .x0 at nz
     rw [zero] at nz
     obtain ⟨j,hj⟩ := Nat.exists_eq_succ_of_ne_zero (show K ≠ 0 by omega)
-    have run := run_startB hm (t := 255) le_rfl (T := 1065151896872+846*K+2)
+    have run := run_startB hm (t := 255) le_rfl (T := 1065151896872+865*K+2)
       (C := 100*K) (by omega) (by
         intro n hn nb nv nx
         have nx' := nx.trans ((mk _).trans x)

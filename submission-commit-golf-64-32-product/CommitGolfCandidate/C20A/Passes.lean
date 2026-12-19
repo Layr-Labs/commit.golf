@@ -112,26 +112,4 @@ theorem passes (b : Ctx) (msg : MessageAt) (tree : Tree) (t : Nat) (ht : t ≤ 4
     (fun _ p => ⟨p.1,p.2.1⟩)
   exact (((((((((c.join f).join ft).join d).join g).join gt).join e).join r).join rt).join l)
 
-
-theorem passesB (b : Ctx) (msg : MessageAt) (tree : Tree) (t : Nat) (ht : t ≤ 4095) :
-    Way b t (tile.sh 86346) (groups64.sh 86346) 258056 (start b msg tree t) (pass4 b msg tree t 0) := by
-  have c := check_compEntryB b t ht (start b msg tree t) (pass1 b msg tree t 0)
-    (fun _ p => ⟨p.1,p.2,fun _ _ _ => by omega⟩)
-  have f := check_compPathB b t ht (pass1 b msg tree t) (fun j hj => firstMap b msg tree t j ht (by omega))
-  have ft := check_compTailB b t ht (pass1 b msg tree t 4095) (pass1 b msg tree t 4096)
-    (tailMap (firstMap b msg tree t 4095 ht le_rfl))
-  have d := check_drawEntryB b t ht (pass1 b msg tree t 4096) (pass2 b msg tree t 0)
-    (fun _ p => ⟨p.1,p.2.1,p.2.2,fun _ _ _ => by omega⟩)
-  have g := check_drawPathB b t ht (pass2 b msg tree t) (fun j hj => secondMap b msg tree t j ht (by omega))
-  have gt := check_drawTailB b t ht (pass2 b msg tree t 4095) (pass2 b msg tree t 4096)
-    (tailMap (secondMap b msg tree t 4095 ht le_rfl))
-  have e := check_permEntryB b t ht (pass2 b msg tree t 4096) (pass3 b msg tree t 0)
-    (fun _ p => ⟨p.1,p.2.1,p.2.2.2⟩)
-  have r := check_permPathB b t ht (pass3 b msg tree t) (fun j hj => thirdMap b msg tree t j ht (by omega))
-  have rt := check_permTailB b t ht (pass3 b msg tree t 2047) (pass3 b msg tree t 2048)
-    (tailMap (thirdMap b msg tree t 2047 ht le_rfl))
-  have l := check_groupEntryB b t ht (pass3 b msg tree t 2048) (pass4 b msg tree t 0)
-    (fun _ p => ⟨p.1,p.2.1⟩)
-  exact (((((((((c.join f).join ft).join d).join g).join gt).join e).join r).join rt).join l)
-
 end C20A

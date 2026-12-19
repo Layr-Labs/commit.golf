@@ -56,7 +56,7 @@ def qWord (b : Ctx) (v : BitVec 2048) : Dg := b.o.compression (v.extractLsb' 0 5
 def rWord (b : Ctx) (v : BitVec 2048) : Dg := b.o.compression (v.extractLsb' 1536 512)
 def lowWord (b : Ctx) (v : BitVec 2048) := (qWord b v).extractLsb' 0 64
 def wire (b : Ctx) (v : BitVec 2048) (n : Nat) : Reply :=
-  b.w n ++ (((BitVec.ofNat 16 (outAt n) ++ (rWord b v).extractLsb' 0 240) ++
+  (v.extractLsb' 1912 8 ++ b.w n) ++ (((BitVec.ofNat 16 (outAt n) ++ (rWord b v).extractLsb' 0 240) ++
     v.extractLsb' 512 1024) ++ (BitVec.ofNat 16 (n/4096) ++ (qWord b v).extractLsb' 64 176))
 
 def twistWord (y : Reply) (u : Word) (off : Nat) : Reply :=
@@ -88,9 +88,10 @@ def Literal (msg : MessageAt) (m : Mem) (n : Nat) := rd m (msgAt n) 2048 = msg n
 def Mixed (b : Ctx) (msg : MessageAt) (m : Mem) (n : Nat) :=
   rd m (msgAt n+32) 256 = qWord b (msg n) ∧
   rd m (msgAt n+64) 1024 = (msg n).extractLsb' 512 1024 ∧
-  rd m (msgAt n+192) 256 = rWord b (msg n)
+  rd m (msgAt n+192) 256 = rWord b (msg n) ∧
+  rd m (msgAt n+239) 8 = (msg n).extractLsb' 1912 8
 def Salted (b : Ctx) (msg : MessageAt) (m : Mem) (n : Nat) :=
-  Mixed b msg m n ∧ rd m (msgAt n+224) 128 = b.w n
+  Mixed b msg m n ∧ rd m (msgAt n+224) 120 = b.w n
 
 theorem Frame.saved {m m' : Mem} {a z n : Nat} {b : Ctx} {msg : MessageAt}
     (e : Frame m m' a z) (h : Saved b msg m n)
@@ -112,8 +113,8 @@ theorem Frame.literal {m m' : Mem} {a z n : Nat} {msg : MessageAt}
 
 theorem Frame.mixed {m m' : Mem} {a z n : Nat} {b : Ctx} {msg : MessageAt}
     (e : Frame m m' a z) (h : Mixed b msg m n)
-    (dis : msgAt n + 224 ≤ a ∨ z ≤ msgAt n+32) : Mixed b msg m' n := by
-  unfold Mixed;rw [e.read (by omega),e.read (by omega),e.read (by omega)];exact h
+    (dis : msgAt n + 240 ≤ a ∨ z ≤ msgAt n+32 ∨ (msgAt n + 224 ≤ a ∧ z ≤ msgAt n + 239)) : Mixed b msg m' n := by
+  unfold Mixed;rw [e.read (by omega),e.read (by omega),e.read (by omega),e.read (by omega)];exact h
 
 theorem Frame.salted {m m' : Mem} {a z n : Nat} {b : Ctx} {msg : MessageAt}
     (e : Frame m m' a z) (h : Salted b msg m n)

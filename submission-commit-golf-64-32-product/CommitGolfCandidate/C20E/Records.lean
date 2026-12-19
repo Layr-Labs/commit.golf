@@ -10,11 +10,11 @@ set_option exponentiation.threshold 2048
 
 set_option maxHeartbeats 3200000
 
-theorem Loop.next {o : Oracle} {m : Message} {p : Positions} {z : CompleteSaltTape}
+theorem Loop.next {o : Oracle} {m : Message} {p : Positions} {z : CompleteSaltTape120}
     {i : {i // i ∈ p}} {xs : List {i // i ∈ p}} {done : List Nat}
     {s : MachineState} {j A Q : Nat} (adv : Advances o)
     (h : Loop o m p z (i::xs) done s j A Q) :
-    ∃ t L, Reach o s t L ∧ Loop o m p z xs (c4Group i.val::done) t (j+1) (A+416) (Q+609) := by
+    ∃ t L, Reach o s t L ∧ Loop o m p z xs (c4Group i.val::done) t (j+1) (A+408) (Q+665) := by
   have lim := h.count.le.trans (card_bound p)
   have lim' := lim
   rw [List.length_cons] at lim'
@@ -86,7 +86,7 @@ theorem Loop.next {o : Oracle} {m : Message} {p : Positions} {z : CompleteSaltTa
   · intro n;rw [h.cover];simp only [List.mem_cons]
     grind
 
-theorem records_run {o : Oracle} {m : Message} {p : Positions} {z : CompleteSaltTape}
+theorem records_run {o : Oracle} {m : Message} {p : Positions} {z : CompleteSaltTape120}
     {xs : List {i // i ∈ p}} {done : List Nat} {s : MachineState} {j A Q : Nat}
     (adv : Advances o) (h : Loop o m p z xs done s j A Q) :
     ∃ t L a q, Reach o s t L ∧ Bordered t (tree o m z) p a q 8192 (frontier p) := by

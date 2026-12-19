@@ -47,16 +47,17 @@ def CheckTerminates (s : Submission) : Prop :=
   ∀ (oracle : Oracle) (input : CheckInput), (Checker.checkObservation s oracle input).1.1.exit ≠ .unfinished
 
 /-- The check input of the corrected builder's honest view (the leader's `honestCheckInput` at
-`C8.c4Builder`). -/
+`C8.c4Builder120`). -/
 def honestCheckInput (oracle : Oracle) (message : Message) (positions : Positions)
-    (salts : CompleteSaltTape) : CheckInput :=
-  let view := GradedTwoPermutation.Sampling.C18.honestView c4Builder oracle.compression
+    (salts : GradedTwoPermutation.Sampling.C18.CompleteSaltTape120) : CheckInput :=
+  let view := GradedTwoPermutation.Sampling.C18.honestView c4Builder120 oracle.compression
     (BiPermutation.equiv Block oracle.permutation) message positions salts
   ⟨view.1, positions, message.restrict positions, view.2⟩
 
 /-- The check image accepts the corrected builder's honest view (Phase D, functional decoding). -/
 def HonestAccepted (s : Submission) : Prop :=
-  ∀ (oracle : Oracle) (message : Message) (positions : Positions) (salts : CompleteSaltTape),
+  ∀ (oracle : Oracle) (message : Message) (positions : Positions)
+    (salts : GradedTwoPermutation.Sampling.C18.CompleteSaltTape120),
     (Checker.checkObservation s oracle (honestCheckInput oracle message positions salts)).1.1.exit = .success
 
 /-- The opener facts with the candidate's constants (the leader's `OpeningFacts.runs`). -/
@@ -64,7 +65,7 @@ def OpenRuns (s : Submission) : Prop :=
   ∀ (trapdoor : s.scheme.Trapdoor) (positions : Positions) (result : Execution),
     result ∈ support (s.run .opening (trapdoor, positions)) → result.exit = .success ∧
     s.openingSucceeded result = true ∧ result.oracleCalls ≤ OPEN_BUDGET positions.card ∧
-    (positions.card = BATCH → result.cycles ≤ 130120 ∧ (s.readProof result).length ≤ 66744)
+    (positions.card = BATCH → result.cycles ≤ 133885 ∧ (s.readProof result).length ≤ 66616)
 
 
 /-! ### Generic assembly (the leader's lemmas at the candidate's constants) -/
@@ -116,7 +117,7 @@ theorem scheme_commit_budget' {commitCycles : Nat} (commit : CommitFacts s commi
 theorem scheme_open_budget' (opens : OpenRuns s) (oracle : Oracle) (trapdoor : s.scheme.Trapdoor)
     (positions : Positions) (opened : Proof × Nat)
     (reached : opened ∈ support (oracle.run (s.scheme.opening trapdoor positions))) :
-    opened.2 ≤ OPEN_BUDGET positions.card ∧ (positions.card = BATCH → opened.1.length ≤ 66744) := by
+    opened.2 ≤ OPEN_BUDGET positions.card ∧ (positions.card = BATCH → opened.1.length ≤ 66616) := by
   change opened ∈ support (oracle.run (s.readProof <$> s.run .opening (trapdoor, positions))) at reached
   rw [oracle_run_map oracle s.readProof, support_map] at reached
   obtain ⟨execution, execReached, same⟩ := reached
@@ -134,7 +135,7 @@ theorem honest_machine_resources' {commitCycles : Nat} (commit : CommitFacts s c
     (opens : OpenRuns s) (message : Message) (positions : Positions)
     (result : MachineResult) (reached : result ∈ support (s.honestMachine message positions)) :
     result.success = true ∧
-      (positions.card = BATCH → result.commitCycles ≤ commitCycles ∧ result.openingCycles ≤ 130120) := by
+      (positions.card = BATCH → result.commitCycles ≤ commitCycles ∧ result.openingCycles ≤ 133885) := by
   change result ∈ support (do
     let committed ← s.run .commit message
     let opened ← s.run .opening ((s.readCommit committed).2, positions)
@@ -149,7 +150,7 @@ theorem honest_machine_resources' {commitCycles : Nat} (commit : CommitFacts s c
   · intro batch
     exact ⟨finished.2.1, (physical.2.2.2 batch).1⟩
 
-theorem proof_size' (opens : OpenRuns s) : s.scheme.ProofSize 66744 := by
+theorem proof_size' (opens : OpenRuns s) : s.scheme.ProofSize 66616 := by
   intro oracle message positions batch
   apply (OracleComp.prEvent_eq_one_iff _ _).mpr
   intro result reached
@@ -169,7 +170,7 @@ theorem machine_success' {commitCycles : Nat} (commit : CommitFacts s commitCycl
     (writer_support' (oracle.world.withAddCost Oracle.callCost) _ result reached)).1
 
 theorem prover_cycles' {commitCycles : Nat} (commit : CommitFacts s commitCycles) (opens : OpenRuns s) :
-    s.ProverCycles commitCycles 130120 := by
+    s.ProverCycles commitCycles 133885 := by
   intro oracle message positions batch
   apply (OracleComp.prEvent_eq_one_iff _ _).mpr
   intro result reached
@@ -227,8 +228,8 @@ theorem honest_check_event' (scheme : Scheme) (oracle : Oracle) (message : Messa
   simp only [fixedOracleRun, bind_map_left]
 
 set_option linter.constructorNameAsVariable false in
-/-- **Conditional completeness**: the leader's argument, at the corrected builder `C8.c4Builder`. -/
-theorem completeness_of (refines : TranscriptRefinesView s.scheme (GradedTwoPermutation.Sampling.C18.honestView c4Builder)) (accepts : HonestAccepted s) :
+/-- **Conditional completeness**: the leader's argument, at the corrected builder `C8.c4Builder120`. -/
+theorem completeness_of (refines : GradedTwoPermutation.Sampling.C18.TranscriptRefinesView120 s.scheme (GradedTwoPermutation.Sampling.C18.honestView c4Builder120)) (accepts : HonestAccepted s) :
     s.scheme.Completeness := by
   intro oracle message positions
   rw [honest_check_event']

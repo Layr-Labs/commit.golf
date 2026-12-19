@@ -37,7 +37,7 @@ theorem Same.trans {s t u : MachineState} (h : Same s t) (g : Same t u) : Same s
   ⟨fun q a b => (g.1 q a b).trans (h.1 q a b),g.2.trans h.2⟩
 
 theorem compareWord (o : Oracle) {s : MachineState} {p k X Y : Nat} {a b : Reg}
-    (pc : At (p+4*k) s) (hk : k < 4) (hp : p+16 < 5316)
+    (pc : At (p+4*k) s) (hk : k < 4) (hp : p+16 < 5339)
     (code : covers (p+4*k) (compareCode p a b k) = true)
     (rA : s.getReg a = bv X) (rB : s.getReg b = bv Y) (nb : b ≠ .x1)
     (xa : X%8=0) (xb : X+32 ≤ 68719476736) (ya : Y%8=0) (yb : Y+32 ≤ 68719476736)
@@ -69,7 +69,7 @@ theorem compareWord (o : Oracle) {s : MachineState} {p k X Y : Nat} {a b : Reg}
     g.trans ⟨fun q _ _ => regs q,funext mem⟩⟩
 
 theorem matchDigest (o : Oracle) {s : MachineState} {p X Y : Nat} {a b : Reg}
-    (pc : At p s) (hp : p+16 < 5316)
+    (pc : At p s) (hp : p+16 < 5339)
     (codes : ∀ k < 4, covers (p+4*k) (compareCode p a b k) = true)
     (rA : s.getReg a = bv X) (rB : s.getReg b = bv Y)
     (a1 : a ≠ .x1) (a2 : a ≠ .x2) (b1 : b ≠ .x1) (b2 : b ≠ .x2)

@@ -8,9 +8,10 @@ set_option maxHeartbeats 1200000
 set_option maxRecDepth 8192
 set_option exponentiation.threshold 2048
 
+
 theorem positive_entry (o : Oracle) (td : TD) (p : Positions) (pos : 0 < p.card)
-    (_lim : p.card ≤ 16777216) :
-    Reaches o (init td p) (fun t => At 12 t ∧ MarkInv p.card 0 t ∧ Marks t [] ∧
+    (lim : p.card ≤ 16777216) :
+    Reaches o (init td p) (fun t => At 11 t ∧ MarkInv p.card 0 t ∧ Marks t [] ∧
       high (init td p) t) := by
   let s := init td p
   have pc : At 0 s := rfl
@@ -37,7 +38,9 @@ theorem positive_entry (o : Oracle) (td : TD) (p : Positions) (pos : 0 < p.card)
     change flag (init td p) n = _
     rw [clear_init _ _ _ (lvl_lt b)]
     rfl
-  exact ⟨pt,⟨⟨rfl,rfl,rfl,rfl,load_init td p⟩,rfl,rfl,markEnd_eq p.card _lim,⟨[],empty⟩⟩,empty,fun _ _ => rfl⟩
+  refine ⟨pt,⟨⟨rfl,rfl,rfl,rfl,load_init td p⟩,rfl,rfl,?_,⟨[],empty⟩⟩,empty,fun _ _ => rfl⟩
+  change w p.card + 0#64 = w (p.card-0)
+  rw [BitVec.add_zero,Nat.sub_zero]
 
 theorem group_bounds (i : Index) : 256 ≤ c4Group i ∧ c4Group i < 512 := by
   have len : LENGTH = 16777216 := rfl
@@ -45,9 +48,9 @@ theorem group_bounds (i : Index) : 256 ≤ c4Group i ∧ c4Group i < 512 := by
   unfold c4Group;omega
 
 theorem group_read (o : Oracle) {k j : Nat} {s : MachineState} {gs : List Nat} {i : Index}
-    (pc : At 12 s) (h : MarkInv k j s) (marks : Marks s gs) (lt : j < k)
+    (pc : At 11 s) (h : MarkInv k j s) (marks : Marks s gs) (lt : j < k)
     (lim : k ≤ 16777216) (idx : wordAt s (17179869184+8*j) = bv i.val) :
-    Reaches o s (fun v => At 15 v ∧ MarkInv k j v ∧ Marks v gs ∧ regs v .x4 = c4Group i ∧
+    Reaches o s (fun v => At 14 v ∧ MarkInv k j v ∧ Marks v gs ∧ regs v .x4 = c4Group i ∧
       high s v) := by
   have ok : accessValid (s.getReg .x1 + signExtend12 0) 8 = true := by
     rw [h.ptr,show signExtend12 0 = 0#64 by decide,BitVec.add_zero]
@@ -70,9 +73,9 @@ theorem group_read (o : Oracle) {k j : Nat} {s : MachineState} {gs : List Nat} {
   omega
 
 theorem group_walk (o : Oracle) {k j : Nat} {s : MachineState} {gs : List Nat} {i : Index}
-    (pc : At 15 s) (h : MarkInv k j s) (marks : Marks s gs) (lim : k ≤ 16777216)
+    (pc : At 14 s) (h : MarkInv k j s) (marks : Marks s gs) (lim : k ≤ 16777216)
     (reg : regs s .x4 = c4Group i) :
-    Reaches o s (fun v => At 32 v ∧ MarkInv k j v ∧ Marks v (c4Group i::gs) ∧ high s v) := by
+    Reaches o s (fun v => At 31 v ∧ MarkInv k j v ∧ Marks v (c4Group i::gs) ∧ high s v) := by
   obtain ⟨lo,hi⟩ := group_bounds i
   have v := walk_effect 8 s _ hi reg h.tag
   have run := fixedStraight (o := o) pc walk_code v.1

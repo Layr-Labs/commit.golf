@@ -33,7 +33,7 @@ structure PreRecord (x : CheckInput) (f : Nat) (s : MachineState) : Prop where
   x18 : s.getReg .x18 = bv 17179869184
   x20 : s.getReg .x20 = bv 8192
   x21 : s.getReg .x21 = bv (8192 + 2 * f)
-  x22 : s.getReg .x22 = bv (34359738368 + 416 * x.positions.card + 24 * f)
+  x22 : s.getReg .x22 = bv (34359738368 + 408 * x.positions.card + 24 * f)
   x23 : s.getReg .x23 = 0
   front : f ≤ 510
   /-- Every record slot holds some index and some 256-byte entry. -/

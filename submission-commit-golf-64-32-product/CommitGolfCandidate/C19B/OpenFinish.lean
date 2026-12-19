@@ -20,7 +20,7 @@ theorem routeK {s : MachineState} {i r a b u len y : Nat} (pc : At 4870 s)
     ∃ bits p, bits ≤ 46 ∧ (p = 4889 ∨ p = 4913) ∧
       Seg s (1+(13+5*((u+bits)/64))) 0 (fun v => At p v ∧ EdgeAt i r a b u len bits v) := by
   have fin : ∀ {p q : Nat} {bits : Nat} {t : MachineState}, At p t → EdgeK i r a b u len t →
-      t.getReg .x27 = bv y → covers p (fieldN bits) = true → p+18 ≤ 4919 → bits < 64 → q = p+18 →
+      t.getReg .x27 = bv y → covers p (fieldN bits) = true → p+18 ≤ 4937 → bits < 64 → q = p+18 →
       Seg t (13+5*((u+bits)/64)) 0 (fun v => At q v ∧ EdgeAt i r a b u len bits v) := by
     intro p q bits t pt ht yt cov bd sm hq
     subst hq

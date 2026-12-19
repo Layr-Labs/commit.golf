@@ -273,7 +273,7 @@ theorem lower {p q n m x y : Nat} {i : BitVec 6} {offA offB : BitVec 21}
     (destB : tgt (q+4*n+3) (signExtend21 offB).toNat = some (p+9))
     (source : covers (p+9) (scratchAt i m) = true)
     (code : covers (p+14) (field 48) = true)
-    (bd : p+35 ≤ 4919) (mask : m < 32) (size : n < 32)
+    (bd : p+35 ≤ 4937) (mask : m < 32) (size : n < 32)
     (sx : x ≤ 8192) (al : x%8=0) (lim : y+32*(n+1) ≤ 8192) (ya : y%8=0) :
     Piece (Ready x y) (Ready y (y+32*(n+1))) p (p+35) 24 48 (35+11*n) (n+1) := by
   intro s a b u pc g cur hu aw bw

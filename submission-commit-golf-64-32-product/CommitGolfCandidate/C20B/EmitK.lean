@@ -26,7 +26,7 @@ theorem top_fit {s : MachineState} {y r : Nat} {val : Digest} (hr : 0 < r) (smal
   exact lt_of_le_of_lt (Nat.mod_le _ _) this
 
 theorem emitK (o : Oracle) {s : MachineState} {b p y r : Nat} {fs : Fields} {val : Digest}
-    (pc : At p s) (cov : covers p (fieldK r) = true) (bd : p+20 ≤ 4919)
+    (pc : At p s) (cov : covers p (fieldK r) = true) (bd : p+20 ≤ 4937)
     (hr : 0 < r) (small : r < 64) (k64 : s.getReg .x11 = 64) (h : Streams s b fs)
     (room : Room b (fs++[(192+r,val)])) (hy : s.getReg .x27 = bv y)
     (al : y%8=0) (sep : y+32 ≤ proofBase) (read : readBuffer s y 32 = val) :
@@ -47,7 +47,7 @@ theorem emitK (o : Oracle) {s : MachineState} {b p y r : Nat} {fs : Fields} {val
   exact extend_field h hr small space (by have := bw.2.1; unfold slowEnd at *; omega) al e
 
 theorem emitN (o : Oracle) {s : MachineState} {b p y r : Nat} {fs : Fields} {val : Digest}
-    (pc : At p s) (cov : covers p (fieldN r) = true) (bd : p+18 ≤ 4919)
+    (pc : At p s) (cov : covers p (fieldN r) = true) (bd : p+18 ≤ 4937)
     (hr : 0 < r) (small : r < 64) (k64 : s.getReg .x11 = 64) (h : Streams s b fs)
     (room : Room b (fs++[(192+r,val)])) (hy : s.getReg .x27 = bv y)
     (al : y%8=0) (sep : y+32 ≤ proofBase) (read : readBuffer s y 32 = val)

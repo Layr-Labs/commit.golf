@@ -139,7 +139,7 @@ theorem sysTrace {a : Env} {s : MachineState} {x y t i c q : Nat} {z : Result} {
     obtain ⟨pc,reg⟩ := after_bits s (s.getReg .x10) (b.w q)
     apply tail _ _ pc (h.same reg)
     unfold regs at a₀ l
-    simp only [play,List.foldl_cons,List.foldl_nil,tick,see,reg,write_view s (s.getReg .x10) (b.w q) (by decide : 128%8=0) (by omega),a₀]
+    simp only [play,List.foldl_cons,List.foldl_nil,tick,see,reg,write_view s (s.getReg .x10) (b.w q) (by decide : 120%8=0) (by omega),a₀]
   contradiction
 
 end C20A

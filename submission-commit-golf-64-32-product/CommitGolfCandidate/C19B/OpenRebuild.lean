@@ -34,7 +34,7 @@ theorem cycle_row {p d e x y n a b u : Nat} {off : BitVec 13} {s : MachineState}
   refine (inc pz code.tick code.hi (row.move h) (h.cursor cur)).bind (a := 1) (b := 0) ?_
   rintro m ⟨pm,sm,rm,cm⟩
   have op := code.latch
-  have bound : p+1+e+3 < 4919 := by by_contra h';simp [atWord,h'] at op
+  have bound : p+1+e+3 < 4937 := by by_contra h';simp [atWord,h'] at op
   apply ord pm op (by simp) (t := execInstrBr m (.BNE .x6 .x0 off)) rfl rfl (by exact Nat.le_refl 1)
   have eq : m.getReg .x6 = m.getReg .x0 ↔ n=0 := by
     rw [rm.count]

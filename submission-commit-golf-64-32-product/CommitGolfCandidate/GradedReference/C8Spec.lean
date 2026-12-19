@@ -350,6 +350,44 @@ theorem position_field_split :
     ((128 :: (List.range 16).map levelWidth).map (fun w => w / 64)).sum = 52 ∧
       ((128 :: (List.range 16).map levelWidth).map (fun w => w % 64)).sum = 609 := by decide
 
+/-- The seventeen fields of one opened position with a 120-bit salt. -/
+def positionFields120 (heap : Nat → Digest) (index : Index) (salt : BitVec 120) : List (Nat × Digest) :=
+  (120, salt.setWidth 256) ::
+    (List.range 16).map fun level => (levelWidth level, heap (((LENGTH + index.val) / 2 ^ level) ^^^ 1))
+
+/-- The split-codec proof of the 120-bit salt candidate. -/
+def c4Proof120 (heap : Nat → Digest) (positions : Positions)
+    (salts : {i : Index // i ∈ positions} → BitVec 120) : Proof :=
+  if positions.card = 0 then []
+  else
+    let ordered := positions.attach.sort (fun i j => i.val ≤ j.val)
+    let frontier := capFrontierNodes (ordered.map (c4Group ∘ Subtype.val)) 1 8
+    let fields := ordered.flatMap (fun index => positionFields120 heap index.val (salts index)) ++
+      frontier.map (fun node => (capWidth node, heap node))
+    bitsToBytes (fields.flatMap fun f => wordPart f.1 f.2) ++
+      bitsToBytes (fields.flatMap fun f => restPart f.1 f.2)
+
+theorem c4Proof120_eq (heap : Nat → Digest) (positions : Positions)
+    (salts : {i : Index // i ∈ positions} → BitVec 120) :
+    c4Proof120 heap positions salts =
+      if positions.card = 0 then []
+      else encodeFields ((positions.attach.sort (fun i j => i.val ≤ j.val)).flatMap
+          (fun index => positionFields120 heap index.val (salts index)) ++
+        (capFrontierNodes (sortedGroups positions) 1 8).map (fun node => (capWidth node, heap node))) :=
+  rfl
+
+/-- The 120-bit salt C4 transcript builder. -/
+def c4Builder120 : Compression → (positions : Positions) →
+    ({i : Index // i ∈ positions} → BitVec 120) → DigestTape → Commitment × Proof :=
+  fun compress positions salts leaves =>
+    let heap := gradedHeap compress leaves
+    (heap 1, c4Proof120 heap positions salts)
+
+/-- The 120-bit salt record of one position carries `51` aligned words and `665` remainder bits. -/
+theorem position_field_split120 :
+    ((120 :: (List.range 16).map levelWidth).map (fun w => w / 64)).sum = 51 ∧
+      ((120 :: (List.range 16).map levelWidth).map (fun w => w % 64)).sum = 665 := by decide
+
 #print axioms c8_hiding_of_refines
 #print axioms tdProof_honest
 #print axioms honest_view_proof

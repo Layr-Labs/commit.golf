@@ -45,7 +45,7 @@ theorem trace_of_paths (h : RecordedPaths) : AcceptedTrace candidate := by
   exact ⟨replay_limit o x,h o x (accepted_length o x ok) ok⟩
 
 def PositiveAcceptance : Prop :=
-  ∀ (o : Oracle) (m : Message) (p : Positions) (s : CompleteSaltTape), 0 < p.card →
+  ∀ (o : Oracle) (m : Message) (p : Positions) (s : CompleteSaltTape120), 0 < p.card →
     (checkObservation candidate o (honestCheckInput o m p s)).1.1.exit = .success
 
 theorem accepts_of_positive (h : PositiveAcceptance) : HonestAccepted candidate := by
@@ -58,7 +58,7 @@ def PositiveOpening : Prop :=
   ∀ (d : candidate.scheme.Trapdoor) (p : Positions), 0 < p.card →
     ∀ e ∈ support (candidate.run .opening (d,p)), e.exit = .success ∧
       candidate.openingSucceeded e = true ∧ e.oracleCalls ≤ OPEN_BUDGET p.card ∧
-      (p.card = BATCH → e.cycles ≤ 130120 ∧ (candidate.readProof e).length ≤ 66744)
+      (p.card = BATCH → e.cycles ≤ 133885 ∧ (candidate.readProof e).length ≤ 66616)
 
 theorem opening_of_positive (h : PositiveOpening) : OpenRuns candidate := by
   intro d p e he

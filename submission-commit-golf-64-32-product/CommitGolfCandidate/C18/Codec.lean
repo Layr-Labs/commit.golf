@@ -37,21 +37,21 @@ theorem encode_len (fs : Fields) : (encodeFields fs).length =
     (sections fs).1,(sections fs).2]
   omega
 
-theorem pos_width (g : Nat → Nat) (heap : Nat → Digest) (i : Index) (s : BitVec 128) :
-    widths g (positionFields heap i s) =
-      ((128 :: (List.range 16).map levelWidth).map g).sum := by
-  simp [widths,positionFields,List.map_map,Function.comp_def]
+theorem pos_width (g : Nat → Nat) (heap : Nat → Digest) (i : Index) (s : Salt120) :
+    widths g (positionFields120 heap i s) =
+      ((120 :: (List.range 16).map levelWidth).map g).sum := by
+  simp [widths,positionFields120,List.map_map,Function.comp_def]
 
-theorem widths_positions (p : Positions) (heap : Nat → Digest) (s : OpenedSalts p)
+theorem widths_positions (p : Positions) (heap : Nat → Digest) (s : OpenedSalts120 p)
     (xs : List {i // i ∈ p}) :
-    let fs := xs.flatMap (fun i => positionFields heap i.val (s i))
-    widths (· / 64) fs = 52 * xs.length ∧ widths (· % 64) fs = 609 * xs.length := by
+    let fs := xs.flatMap (fun i => positionFields120 heap i.val (s i))
+    widths (· / 64) fs = 51 * xs.length ∧ widths (· % 64) fs = 665 * xs.length := by
   induction xs with
   | nil => simp [widths]
   | cons i xs ih =>
     dsimp only at ih ⊢
     simp only [List.flatMap_cons,List.length_cons,widths_append,pos_width,
-      position_field_split.1,position_field_split.2,ih.1,ih.2]
+      position_field_split120.1,position_field_split120.2,ih.1,ih.2]
     omega
 
 theorem widths_frontier (heap : Nat → Digest) (xs : List Nat) :
@@ -66,10 +66,10 @@ theorem widths_frontier (heap : Nat → Digest) (xs : List Nat) :
     unfold capWidth nodeWidth
     split <;> omega
 
-theorem exact_bytes (heap : Nat → Digest) (p : Positions) (s : OpenedSalts p)
+theorem exact_bytes (heap : Nat → Digest) (p : Positions) (s : OpenedSalts120 p)
     (ne : p.card ≠ 0) :
-    (c4Proof heap p s).length = splitLength p.card (sortedGroups p) := by
-  rw [c4Proof_eq, ite_eq_right ne, encode_len]
+    (c4Proof120 heap p s).length = splitLength p.card (sortedGroups p) := by
+  rw [c4Proof120_eq, ite_eq_right ne, encode_len]
   let xs := p.attach.sort (fun i j => i.val ≤ j.val)
   have hx : xs.length = p.card := by simp [xs]
   have a := widths_positions p heap s xs
@@ -78,25 +78,25 @@ theorem exact_bytes (heap : Nat → Digest) (p : Positions) (s : OpenedSalts p)
   unfold splitLength
   rw [widths_append,widths_append,a.1,a.2,b.1,b.2,hx]
 
-theorem builder_size (c : Compression) (p : Positions) (s : OpenedSalts p)
-    (v : DigestTape) (h : p.card = BATCH) : (c4Builder c p s v).2.length ≤ 66744 := by
-  change (c4Proof (gradedHeap c v) p s).length ≤ _
+theorem builder_size (c : Compression) (p : Positions) (s : OpenedSalts120 p)
+    (v : DigestTape) (h : p.card = BATCH) : (c4Builder120 c p s v).2.length ≤ 66616 := by
+  change (c4Proof120 (gradedHeap c v) p s).length ≤ _
   rw [exact_bytes _ _ _ (by rw [h]; decide), h]
   exact splitLength_le _
 
 section
 local instance {α : Type} : MeasurableSpace α := ⊤
 theorem length_event (s : Scheme) (o : Oracle) (m : Message) (p : Positions) :
-    (fun r : Scheme.HonestResult => r.proofBytes ≤ 66744) <$> s.honest o m p =
-      (fun v : Commitment × Proof => v.2.length ≤ 66744) <$>
+    (fun r : Scheme.HonestResult => r.proofBytes ≤ 66616) <$> s.honest o m p =
+      (fun v : Commitment × Proof => v.2.length ≤ 66616) <$>
         fixedOracleRun o (executableTranscript s m p) := by
   simp only [Scheme.honest, executableTranscript, fixed_oracle_run_bind,
     fixed_oracle_run_pure, map_bind, map_pure]
   simp only [fixedOracleRun, bind_map_left]
 
 set_option linter.constructorNameAsVariable false in
-theorem proof_size_from_view (s : Scheme) (h : TranscriptRefinesView s (honestView c4Builder)) :
-    s.ProofSize 66744 := by
+theorem proof_size_from_view (s : Scheme) (h : TranscriptRefinesView120 s (honestView c4Builder120)) :
+    s.ProofSize 66616 := by
   intro o m p k
   rw [length_event, (h o m p).prEvent_eq]
   apply (OracleComp.prEvent_eq_one_iff _ _).mpr
@@ -121,7 +121,7 @@ theorem node_sums (xs : List Nat) :
 
 theorem open_cycle_envelope (groups : List Nat) :
     let fs := capFrontierNodes groups 1 8
-    CommitGolf.C18.openCycles 128 fs.length (leaves16 fs) ≤ 130120 := by
+    CommitGolf.C18.openCycles 128 fs.length (leaves16 fs) ≤ 133885 := by
   have hf := frontier_count_le groups
   have a := node_sums (capFrontierNodes groups 1 8)
   dsimp only
