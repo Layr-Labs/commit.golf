@@ -35,7 +35,7 @@ theorem joinedRegs {s : MachineState} {tile i q : Nat} (f : Agree (fixed tile) s
 theorem fieldRun (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (stored : Storage td tree salt) (batch : ps.card=128) (t l q : Nat)
     (bt : t<2) (bl : l<64) (bq : q<17) (s : MachineState) (src : Sources td ps s) (table : TableMem s)
     (consts : Agree (fixed t) s) (states : Agree (locals (recordIndex ps (64*t+l)).val q) s)
-    (out : s.getReg .x19=W (proofBase+8*((4029*(64*t+l))/64)))
+    (out : s.getReg .x19=W (proofBase+8*((4029*(64*t+lead l))/64)))
     (cur : Good tree salt ps → Cursor (tape tree salt ps) (4029*(64*t+l)+offsetAt q) s) :
     ∃ z,Straight s (fieldCode l q) z ∧ Protect s z ∧ Kept s z ∧
       Agree (locals (recordIndex ps (64*t+l)).val (q+1)) z ∧
@@ -56,12 +56,13 @@ theorem fieldRun (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTa
   have address := (regs .x12 _ addr).trans (congrArg W (sourceEq i q bq))
   let start:=4029*r
   let a:=targetAddr i q
-  let off:=start%64+offsetAt q
-  let o:=proofBase+8*(start/64)
+  let off:=rowOff l+offsetAt q
+  let o:=proofBase+8*((4029*(64*t+lead l))/64)
+  have layout : start=64*((4029*(64*t+lead l))/64)+rowOff l ∧ rowOff l≤12160:=by
+    dsimp [start,r];unfold rowOff lead;omega
   have size:=fieldWidthFacts q bq
   have bound:=targetBounds i q bq
   have br:r<128:=by dsimp [r];omega
-  have col : (4029*l)%64=start%64:=by dsimp [start,r];omega
   have field (m : MachineState) (keep : Protect u m) (j : Nat) (bj : j<(widthAt q+63)/64)
       (b : Nat) (bb : b<min 64 (widthAt q-64*j)) :
       (m.getMem (W (a+8*j))).getLsbD b=tape tree salt ps (start+offsetAt q+64*j+b) := by
@@ -77,7 +78,7 @@ theorem fieldRun (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTa
       (g.1 r br q bq))
   have kept : Kept u z:=by
     intro k no;apply scratch <;> intro e <;> subst k <;> contradiction
-  refine ⟨z,by simpa only [fieldCode,col,off] using prep.append copy,(Protect.ofMem mem).trans away,saved.trans kept,?_,?_⟩
+  refine ⟨z,by simpa only [fieldCode,off] using prep.append copy,(Protect.ofMem mem).trans away,saved.trans kept,?_,?_⟩
   · intro k n h
     have non : k≠.x6 ∧ k≠.x7 ∧ k≠.x20:=by
       cases k <;> first | decide | simp [locals] at h
@@ -86,7 +87,7 @@ theorem fieldRun (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTa
 
 theorem fieldsRun (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (stored : Storage td tree salt) (batch : ps.card=128) (t l : Nat)
     (bt : t<2) (bl : l<64) (s : MachineState) (src : Sources td ps s) (table : TableMem s)
-    (consts : Agree (fixed t) s) (out : s.getReg .x19=W (proofBase+8*((4029*(64*t+l))/64)))
+    (consts : Agree (fixed t) s) (out : s.getReg .x19=W (proofBase+8*((4029*(64*t+lead l))/64)))
     (cur : Good tree salt ps → Cursor (tape tree salt ps) (4029*(64*t+l)) s) (q : Nat) (bound : q≤17) :
     ∃ z,Straight s ((List.range q).flatMap (fieldCode l)) z ∧ Protect s z ∧ Kept s z ∧
       Agree (locals (recordIndex ps (64*t+l)).val q) z ∧

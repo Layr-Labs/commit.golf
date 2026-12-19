@@ -34,16 +34,13 @@ def fastSetup : List HOp := [
   .addi .x4 .x0 6,
   .addi .x10 .x0 92,
   .addi .x9 .x0 2]
-theorem fastSetupFacts : hValid abiRegs fastSetup ∧ scan 20949 (fastSetup.map HOp.code) ∧ (fastSetup.map HOp.code).length=22 ∧ clocks (fastSetup.map HOp.code)=22 := by decide +kernel
+theorem fastSetupFacts : hValid abiRegs fastSetup ∧ scan 20997 (fastSetup.map HOp.code) ∧ (fastSetup.map HOp.code).length=22 ∧ clocks (fastSetup.map HOp.code)=22 := by decide +kernel
+def capMap : HMap | .x0=>some 0 | .x1=>some (W tableBase) | _=>none
 def capInit : List HOp := [
-  .addi .x28 .x0 7,
-  .slli .x28 .x28 11,
-  .addi .x28 .x28 2047,
-  .slli .x28 .x28 11,
-  .addi .x28 .x28 2035,
-  .slli .x28 .x28 11,
-  .addi .x28 .x28 4064]
-theorem capInitFacts : hValid (emptyRegs) capInit ∧ scan 47086 (capInit.map HOp.code) ∧ (capInit.map HOp.code).length=7 ∧ clocks (capInit.map HOp.code)=7 := by decide +kernel
+  .lui .x28 1048574,
+  .addi .x28 .x28 2064,
+  .add .x28 .x1 .x28]
+theorem capInitFacts : hValid capMap capInit ∧ scan 47090 (capInit.map HOp.code) ∧ (capInit.map HOp.code).length=3 ∧ clocks (capInit.map HOp.code)=3 := by decide +kernel
 def exitRegs : List HOp := [
   .addi .x11 .x0 33,
   .slli .x11 .x11 11,
@@ -58,7 +55,7 @@ def expected (r : Reg) : Option Word := match r with
 
 theorem bootKnown (r : Reg) (v : Word) (h : expected r=some v) : bootRegs r=some v := by
   cases r <;> cases h <;> decide +kernel
-theorem capConst : hFinal emptyRegs capInit .x28=some (W capBase) := by decide +kernel
+theorem capConst : hFinal capMap capInit .x28=some (W capBase) := by decide +kernel
 theorem capUnwritten (r : Reg) (diff : r≠.x28) : some r∉capInit.map HOp.dst := by cases r <;> first | decide | contradiction
 theorem exitKnown : hFinal emptyRegs exitRegs .x5=some 1 ∧ hFinal emptyRegs exitRegs .x10=some 0 ∧ hFinal emptyRegs exitRegs .x11=some (W 69380) := by decide +kernel
 theorem exitNoStores : exitRegs.all (fun op=>op.dst.isSome) := by decide

@@ -85,10 +85,12 @@ def chunkCount (q : Nat) := (widthAt q+63)/64
 def emitChunk (bits pos j : Nat) := let k:=pos+64*j
   chunkOps (k%64) (min 64 (bits-64*j)) (8*j) (8*(k/64))
 def emitCode (bits pos : Nat) := (List.range ((bits+63)/64)).flatMap (emitChunk bits pos)
-def fieldCode (l q : Nat) := (addressOps l q).map Op.code ++ emitCode (widthAt q) ((4029*l)%64+offsetAt q)
-def rowBytes (l : Nat) := 8*(((4029*l)%64+4029)/64)
+def lead (l : Nat) := 4*(l/4)
+def rowOff (l : Nat) := 4029*l-64*((4029*lead l)/64)
+def fieldCode (l q : Nat) := (addressOps l q).map Op.code ++ emitCode (widthAt q) (rowOff l+offsetAt q)
+def rowBytes (l : Nat) := 8*((4029*(lead l+4))/64-(4029*lead l)/64)
 def markCode (l : Nat) : List Instr :=
-  [.SRLI .x8 .x28 7,.SB .x8 .x25 (imm12 512),.ADDI .x19 .x19 (imm12 (rowBytes l))]
+  [.SRLI .x8 .x28 7,.SB .x8 .x25 (imm12 512)]++(if l%4=3 then [.ADDI .x19 .x19 (imm12 (rowBytes l))] else [])
 def rowCode (l : Nat) := (List.range 17).flatMap (fieldCode l)++markCode l
 def tileCode := (List.range 64).flatMap rowCode
 end CommitGolfCandidate.S10

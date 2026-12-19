@@ -6,7 +6,7 @@ open Machine (W Safe byte proofBase)
 def Scratch (s t : MachineState) := ∀ r,r≠.x6 → r≠.x7 → r≠.x20 → t.getReg r=s.getReg r
 
 theorem emit (s : MachineState) (tape : Nat→Bool) (k width src base off : Nat)
-    (wpos : 0<width) (wlim : width≤256) (space : k+width≤555042) (localLim : off+width≤8192)
+    (wpos : 0<width) (wlim : width≤256) (space : k+width≤555042) (localLim : off+width≤16384)
     (location : base+8*(off/64)=proofBase+8*(k/64)) (residue : off%64=k%64)
     (source : src%8=0 ∧ src+8*((width+63)/64)≤MEMORY_BYTES)
     (address : s.getReg .x12=W src) (out : s.getReg .x19=W base)

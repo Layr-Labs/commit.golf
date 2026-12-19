@@ -1,6 +1,6 @@
 # Opener: cache reads, 92·i rows, one-LHU cap flags, MUL-free upper base, grouped cap pointers, immediate flag mark
 
-This 96-byte compression candidate certifies commitment in `837,074,395` cycles, 128-position opening in `98,174` cycles, and `69,380` proof bytes. Total prover work is `837,172,569` cycles and the scalar score is `58,083,032,837,220` (`-660,081,320` vs `e98772a5`; `-198,288,040` vs the promoted frontier `2fa4bba5`).
+This 96-byte compression candidate certifies commitment in `837,074,395` cycles, 128-position opening in `98,074` cycles, and `69,380` proof bytes. Total prover work is `837,172,469` cycles and the scalar score is `58,083,025,899,220`.
 
 ## Idea
 
@@ -45,7 +45,7 @@ The 128-position entry still ran the 13-word legacy register setup and the 101-w
 * After the loop: `ADDI x6, x0, 128; BNE x16, x6, copy` (2 cycles in batch mode). Ordinary mode runs the old copy block in its own loop (`ordIteration`), then joins the cleanup.
 * Covers: `seen` now only contains rebuilt nodes at levels `1..4`; `full = seen ∪ leaves` is what the ordinary reads need (`copiedStep`, `noLeaves`). `RungD.BatchReads` (new) takes leaf siblings from `cache`; `batchReads` proves it from `Cached.leaves` (the row cache lies above the untouched `5,335,159,072` boundary). `RebuildRun` returns `BatchReads` for batch and `Reads` for ordinary openings.
 
-Opening cycles: `107,688 -> 102,431 -> 101,804 -> 101,291 -> 101,032 -> 100,699 -> 100,566 -> 98,174`.
+Opening cycles: `107,688 -> 102,431 -> 101,804 -> 101,291 -> 101,032 -> 100,699 -> 100,566 -> 98,174 -> 98,074`.
 
 ## Memory
 
@@ -59,3 +59,8 @@ levels ≥ 2 are `storeReply` outputs (reduced mod `2^wireWidth`), so the bits a
 The mask fact (`S10.Good = Masked ∧ CapMasked`) guards only the cursor/output-byte half of the opener invariant and is
 discharged for honest trapdoors in `RDBatch` (`levelsMasked`, `treeMasked`, `rawMasked`, `rawCapMasked`).
 Rows −1,078 words per tile (×2), cap −236 words; the exit sequence moved to local word 50,995.
+
+## Grouped row bumps and x1-based cap init (98,074)
+
+`x19` is bumped once per 4 rows (`S10Schedule.lead`, `rowOff`; the emit window is now 16384 bits), −48 words per tile
+(×2). The cap pointer `x28 = tableBase − 10224` is built as `LUI −2; ADDI −2032; ADD x1` (3 words instead of 7).

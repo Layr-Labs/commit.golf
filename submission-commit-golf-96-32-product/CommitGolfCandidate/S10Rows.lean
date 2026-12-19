@@ -22,7 +22,7 @@ theorem markChanged {ps : Positions} {r : Nat} {s t : MachineState} (br : r<ps.c
 
 structure Frame (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (t l : Nat) (s : MachineState) : Prop where
   consts : Agree (fixed t) s
-  out : s.getReg .x19=W (proofBase+8*((4029*(64*t+l))/64))
+  out : s.getReg .x19=W (proofBase+8*((4029*(64*t+lead l))/64))
   count : s.getReg .x9=W (2-t)
   flagBase : s.getReg .x24=512
   one : s.getReg .x25=1
@@ -81,19 +81,29 @@ theorem recordRun (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltT
     rw [eq] at bytes
     refine ⟨fun j hj=>?_,fun nz j hj=>by rw [carryWord];exact bytes.pending nz j hj⟩
     unfold outBit;rw [away _ (by unfold proofBase;omega) (by unfold completed proofBase at *;omega)];exact bytes.filled _ hj
-  have step : rowBytes l<2048:=by unfold rowBytes;omega
-  let a:=proofBase+8*((4029*(64*t+l))/64)
-  obtain ⟨add,mem,dest,other⟩:=addImm z .x19 a (rowBytes l) step (by decide) ((pres _ rfl).trans f.out)
-  let w:=alu z .x19 (W (a+rowBytes l))
+  let a:=proofBase+8*((4029*(64*t+lead l))/64)
+  have bump : ∃ w,Straight z (if l%4=3 then [.ADDI .x19 .x19 (imm12 (rowBytes l))] else []) w ∧ w.mem=z.mem ∧
+      w.getReg .x19=W (proofBase+8*((4029*(64*t+lead (l+1)))/64)) ∧ ∀ r,r≠.x19 → w.getReg r=z.getReg r := by
+    by_cases e:l%4=3
+    · have step : rowBytes l<2048:=by unfold rowBytes lead;omega
+      obtain ⟨add,mem,dest,other⟩:=addImm z .x19 a (rowBytes l) step (by decide) ((pres _ rfl).trans f.out)
+      refine ⟨_,by rw [if_pos e];exact add,mem,dest.trans (congrArg W ?_),other⟩
+      have sp (x : Nat) : (4029*(64*t+x))/64=4029*t+(4029*x)/64:=by omega
+      dsimp [a];rw [sp,sp];unfold rowBytes lead
+      rw [show (l+1)/4=l/4+1 by omega];generalize l/4=k
+      have mono : (4029*(4*k))/64≤(4029*(4*k+4))/64:=Nat.div_le_div_right (by omega)
+      rw [show 4*(k+1)=4*k+4 by ring];omega
+    · refine ⟨z,by rw [if_neg e];exact .nil _,rfl,((pres _ rfl).trans f.out).trans (congrArg W ?_),fun _ _=>rfl⟩
+      unfold lead;congr 3;omega
+  obtain ⟨w,add,mem,dest,other⟩:=bump
   have cb : Agree (fixed t) w := by
     intro ix n h
     have ne : ix≠.x19:=by rintro rfl;cases h
     exact (other _ ne).trans (pres.fixed f.consts ix n h)
-  have base : a+rowBytes l=proofBase+8*((4029*(64*t+(l+1)))/64):= (show ∀ x : Fin 2,∀ y : Fin 64,(proofBase+8*((4029*(64*x.val+y.val))/64))+rowBytes y=proofBase+8*((4029*(64*x.val+(y.val+1)))/64) by decide) ⟨t,bt⟩ ⟨l,bl⟩
   have frameS : Sources td ps z := fun q lo hi=>(away q (by unfold tdBase at lo;omega) (by unfold Machine.valueBase at hi;omega)).trans (ss q lo hi)
   have frameT : TableMem z:=tableOfBytes ts (fun q lo hi=>away q (by unfold capBase tableBase at lo;omega) (by unfold capBase tableBase at hi;omega))
   have mk := markChanged inside (protectMarks frame f.flags) wr
-  refine ⟨w,body.append (mark.append add),⟨cb,dest.trans (congrArg W base),(other .x9 (by decide)).trans ((pres _ rfl).trans f.count),
+  refine ⟨w,body.append (mark.append add),⟨cb,dest,(other .x9 (by decide)).trans ((pres _ rfl).trans f.count),
     (other .x24 (by decide)).trans ((pres _ rfl).trans f.flagBase),(other .x25 (by decide)).trans ((pres _ rfl).trans f.one),
     (other .x15 (by decide)).trans ((pres _ rfl).trans f.buffer),(Protect.ofMem mem).sources frameS,
     (Protect.ofMem mem).table frameT,protectMarks (Protect.ofMem mem) mk,fun g=>(cur g).mem mem (other _ (by decide))⟩⟩
