@@ -8,10 +8,10 @@ open Machine (W Runs proofBase)
 open Late (Levels SaltTape)
 
 private theorem startCap (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (s : MachineState)
-    (pc : s.pc=pcAt 46753) (frame : Frame td ps tree salt 2 0 s) :
-    ∃ t,Runs .opening s t 7 7 ∧ t.pc=pcAt 46760 ∧ CapFrame td ps tree salt 0 t := by
+    (pc : s.pc=pcAt 47086) (frame : Frame td ps tree salt 2 0 s) :
+    ∃ t,Runs .opening s t 7 7 ∧ t.pc=pcAt 47093 ∧ CapFrame td ps tree salt 0 t := by
   have ag : HAgree emptyRegs s:=by intro r v h;cases r <;> cases h;rfl
-  obtain ⟨t,run,ip,regs,mem,keep⟩:=runHeader 46753 7 s _ capInit pc ag capInitFacts (by decide)
+  obtain ⟨t,run,ip,regs,mem,keep⟩:=runHeader 47086 7 s _ capInit pc ag capInitFacts (by decide)
   have saved (r : Reg) (ne : r≠.x28):=keep r (capUnwritten _ ne)
   refine ⟨t,run,ip,⟨(saved _ (by decide)).trans frame.out,regs _ _ capConst,(saved _ (by decide)).trans frame.flagBase,
     ?_,?_,?_,?_⟩⟩
@@ -30,17 +30,17 @@ private theorem pricedPath {s t : MachineState} {p n cy : Nat} {ops : List Instr
 
 private theorem capRun (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape)
     (agreement : Storage td tree salt) (batch : ps.card=128) (u : MachineState)
-    (capPC : u.pc=pcAt 46753) (marked : Frame td ps tree salt 2 0 u) :
-    ∃ w,Runs .opening u w 4478 4478 ∧ w.pc=pcAt 51231 ∧ CapFrame td ps tree salt 171 w := by
+    (capPC : u.pc=pcAt 47086) (marked : Frame td ps tree salt 2 0 u) :
+    ∃ w,Runs .opening u w 4145 4145 ∧ w.pc=pcAt 51231 ∧ CapFrame td ps tree salt 171 w := by
   obtain ⟨v,init,start,cap⟩:=startCap td ps tree salt u capPC marked
   obtain ⟨w,walk,endState⟩:=capWalk td ps tree salt agreement batch v cap
-  obtain ⟨last,endPC⟩:=pricedPath (p:=46760) (n:=4471) (cy:=4471) walk start capShape (by decide)
+  obtain ⟨last,endPC⟩:=pricedPath (p:=47093) (n:=4138) (cy:=4138) walk start capShape (by decide)
   exact ⟨w,init.trans last,endPC,endState⟩
 
 private theorem fullPath (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape)
     (agreement : Storage td tree salt) (batch : ps.card=128)
     (s0 : MachineState) (ready : S4.Open.ReadyAtOne td ps s0) :
-    ∃ w,Runs .opening s0 w 57327 58479 ∧ w.pc=pcAt 51231 ∧ CapFrame td ps tree salt 171 w := by
+    ∃ w,Runs .opening s0 w 56861 58013 ∧ w.pc=pcAt 51231 ∧ CapFrame td ps tree salt 171 w := by
   obtain ⟨s,firstPart,ip,rows⟩:=enter td ps batch tree salt s0 ready
   obtain ⟨u,mid,capPC,marked⟩:=runTiles td ps tree salt agreement batch s ip rows
   obtain ⟨w,last,endPC,frame⟩:=capRun td ps tree salt agreement batch u capPC marked
@@ -49,16 +49,16 @@ private theorem fullPath (td : Trapdoor) (ps : Positions) (tree : Levels) (salt 
 attribute [local irreducible] execute List.range S5.encode S5.opening
 theorem batchResumed (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape)
     (agreement : Storage td tree salt) (batch : ps.card=BATCH) (s0 : MachineState)
-    (ready : S4.Open.ReadyAtOne td ps s0) (fuel : Nat) (enough : 57334≤fuel) :
+    (ready : S4.Open.ReadyAtOne td ps s0) (fuel : Nat) (enough : 56868≤fuel) :
     ∃ e : Execution,execute Machine.Code.opening.image fuel s0 true=pure e ∧ e.exit=.success ∧
-      Artifact.submission.openingSucceeded e=true ∧ e.oracleCalls=0 ∧ e.cycles=58486 ∧
+      Artifact.submission.openingSucceeded e=true ∧ e.oracleCalls=0 ∧ e.cycles=58020 ∧
       Artifact.submission.readProof e=S5.opening tree salt ps := by
   obtain ⟨w,run,endPC,endState⟩:=fullPath td ps tree salt agreement batch s0 ready
-  let slack:=fuel-57334
+  let slack:=fuel-56868
   obtain ⟨z,stop,len,bytes⟩:=finish td ps tree salt batch w endPC endState slack
-  let e : Execution:=⟨.success,z,58486,0⟩
+  let e : Execution:=⟨.success,z,58020,0⟩
   refine ⟨e,?_,rfl,?_,rfl,rfl,returned td ps tree salt batch z len _ bytes⟩
-  · rw [show fuel=(slack+7)+57327 by dsimp [slack];omega,run (slack+7) true,stop,pure_bind];rfl
+  · rw [show fuel=(slack+7)+56861 by dsimp [slack];omega,run (slack+7) true,stop,pure_bind];rfl
   · change (true && decide ((z.getReg .x11).toNat≤17179869184))=true;rw [len];decide
 
 end CommitGolfCandidate.S10

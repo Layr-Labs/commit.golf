@@ -1,6 +1,6 @@
-# Opener: cache reads, 92·i row addressing, one-LHU cap flags, MUL-free upper base
+# Opener: cache reads, 92·i rows, one-LHU cap flags, MUL-free upper base, grouped cap pointers, immediate flag mark
 
-This 96-byte compression candidate certifies commitment in `837,074,395` cycles, 128-position opening in `101,032` cycles, and `69,380` proof bytes. Total prover work is `837,175,427` cycles and the scalar score is `58,083,231,125,260` (`-461,793,280` vs `58,083,692,918,540`, the promoted level-5 persistence candidate `e98772a5`; `-97,062,620` vs `97844de7`; `-53,561,360` vs `77c6f343`).
+This 96-byte compression candidate certifies commitment in `837,074,395` cycles, 128-position opening in `100,566` cycles, and `69,380` proof bytes. Total prover work is `837,174,961` cycles and the scalar score is `58,083,198,794,180` (`-494,124,360` vs `e98772a5`; `-50,300,500` vs the promoted frontier `9a381e07`).
 
 ## Idea
 
@@ -12,6 +12,16 @@ The commit already leaves every leaf digest in its row cache (`RungD.cache j = r
 * Fields `q = 0, 1, 2` (salt, two leaf siblings) of every row now use one shared row base `x21 = rowBase + 72 + 552 (i/6)` and a per-`i mod 6` table pointer `x22 = tableBase + 56 + 64 (i mod 6)`; the three offsets are stored in previously unused (`j = 7`) words of the S10 table (`holeWord`). Each row is 3 instructions shorter (`14` instead of `17` address ops for `q <= 2`), `-192` words per tile, `-384` cycles for the two tiles.
 * `fastSetup` shrinks from 41 to 30 words (`x4 = 6`, `x10 = 552`, `x16 = x1 + 56`).
 * The tile is placed at local word `20,021` so all later PCs are unchanged; `S10Geometry.sourceEq`, `S10Content.targetBounds`, `S10FieldFacts` re-proved; `S10.Storage.nodes` now describes leaves at `storeAddr 0 j = leafAddr j` (the cache) and interior nodes at `S4.nodeAddr`.
+
+## Row flag mark with an immediate (`-128` cycles)
+
+Each row marked its cap flag with `SRLI x8,x28,7; ADD x6,x24,x8; SB x25,0(x6)`. `x24` is the constant flag base 512, so `SB x25,512(x8)` stores to the same byte: one instruction less per row, −64 per tile. Rows shrink by one word; the tile now starts at local word 19,893 (setup at 19,866) and still ends at 46,236. Lean: `S10Schedule.markCode`, `S10Rows.finalMark` (address from `smallAddr`).
+
+`fastSetup` also built `x2 = tableBase + 8192` with seven `ADDI/SLLI` words although `x1 = tableBase` is already set; it is now `LUI x2,2; ADD x2,x1,x2` (−5 cycles, setup 22 words at 19,871).
+
+## Cap pointers bumped once per 35 slots (`-333` cycles)
+
+Every cap slot ended with `ADDI x19,x19,capBytes p` and `ADDI x28,x28,48`. Slots are now grouped by 35: within a group `x19` stays at `proofBase + capOut p` (the byte containing the group's first bit) and the slot's bit offset `capOff p = (230·35⌊p/35⌋ mod 64) + 230·(p mod 35)` (≤ 8,113 bits, inside `emit`'s 8,192-bit window) rides in the `SD` immediates; the pointer-table load becomes `LD x12, 48·(p mod 35)(x6)` with `x28 = capBase + 1680·⌊p/35⌋`. Only slots 34, 69, 104, 139 bump (`x19 += 1000/1008`, `x28 += 1680`) and slot 170 moves `x19` to the final flush word (`+888`): 9 `ADDI`s instead of 342. The cap code shrinks to 4,138 words and now starts at 47,093 (`capInit` at 47,086, still reached directly by the tile loop's exit branch). Lean: `S10CapCode` (`capOut`, `capOff`, `capBump`), `S10Cap.capBumpRun`, `CapFrame.out/lookup` restated with the group base; `emit` was already general in the in-window offset.
 
 ## Upper-group base without `MUL` (`-259` cycles)
 
@@ -35,7 +45,7 @@ The 128-position entry still ran the 13-word legacy register setup and the 101-w
 * After the loop: `ADDI x6, x0, 128; BNE x16, x6, copy` (2 cycles in batch mode). Ordinary mode runs the old copy block in its own loop (`ordIteration`), then joins the cleanup.
 * Covers: `seen` now only contains rebuilt nodes at levels `1..4`; `full = seen ∪ leaves` is what the ordinary reads need (`copiedStep`, `noLeaves`). `RungD.BatchReads` (new) takes leaf siblings from `cache`; `batchReads` proves it from `Cached.leaves` (the row cache lies above the untouched `5,335,159,072` boundary). `RebuildRun` returns `BatchReads` for batch and `Reads` for ordinary openings.
 
-Opening cycles: `107,688 -> 102,431 -> 101,804 -> 101,291 -> 101,032`.
+Opening cycles: `107,688 -> 102,431 -> 101,804 -> 101,291 -> 101,032 -> 100,699 -> 100,566`.
 
 ## Memory
 

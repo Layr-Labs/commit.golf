@@ -23,13 +23,8 @@ def fastSetup : List HOp := [
   .addi .x1 .x1 2039,
   .slli .x1 .x1 11,
   .addi .x1 .x1 2000,
-  .addi .x2 .x0 7,
-  .slli .x2 .x2 11,
-  .addi .x2 .x2 2047,
-  .slli .x2 .x2 11,
-  .addi .x2 .x2 2043,
-  .slli .x2 .x2 11,
-  .addi .x2 .x2 2000,
+  .lui .x2 2,
+  .add .x2 .x1 .x2,
   .addi .x16 .x1 56,
   .addi .x3 .x0 1408,
   .slli .x3 .x3 11,
@@ -39,7 +34,7 @@ def fastSetup : List HOp := [
   .addi .x4 .x0 6,
   .addi .x10 .x0 92,
   .addi .x9 .x0 2]
-theorem fastSetupFacts : hValid abiRegs fastSetup ∧ scan 19802 (fastSetup.map HOp.code) ∧ (fastSetup.map HOp.code).length=27 ∧ clocks (fastSetup.map HOp.code)=27 := by decide +kernel
+theorem fastSetupFacts : hValid abiRegs fastSetup ∧ scan 19871 (fastSetup.map HOp.code) ∧ (fastSetup.map HOp.code).length=22 ∧ clocks (fastSetup.map HOp.code)=22 := by decide +kernel
 def capInit : List HOp := [
   .addi .x28 .x0 7,
   .slli .x28 .x28 11,
@@ -48,7 +43,7 @@ def capInit : List HOp := [
   .addi .x28 .x28 2035,
   .slli .x28 .x28 11,
   .addi .x28 .x28 4064]
-theorem capInitFacts : hValid (emptyRegs) capInit ∧ scan 46753 (capInit.map HOp.code) ∧ (capInit.map HOp.code).length=7 ∧ clocks (capInit.map HOp.code)=7 := by decide +kernel
+theorem capInitFacts : hValid (emptyRegs) capInit ∧ scan 47086 (capInit.map HOp.code) ∧ (capInit.map HOp.code).length=7 ∧ clocks (capInit.map HOp.code)=7 := by decide +kernel
 def exitRegs : List HOp := [
   .addi .x11 .x0 33,
   .slli .x11 .x11 11,

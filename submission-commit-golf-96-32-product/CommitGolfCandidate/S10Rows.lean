@@ -32,36 +32,31 @@ structure Frame (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTap
   flags : Marked ps (64*t+l) s
   cursor : Cursor (tape tree salt ps) (4029*(64*t+l)) s
 
+set_option maxRecDepth 20000 in
 private theorem finalMark (s : MachineState) (i : Index) (ix : s.getReg .x28=W (i.val/3/128))
     (fb : s.getReg .x24=512) (one : s.getReg .x25=1) :
     let n:=nodeIndex i.val 15
-    ∃ z,Straight s [.SRLI .x8 .x28 7,.ADD .x6 .x24 .x8,.SB .x6 .x25 0] z ∧ Kept s z ∧ z.getReg .x20=s.getReg .x20 ∧
+    ∃ z,Straight s [.SRLI .x8 .x28 7,.SB .x8 .x25 (imm12 512)] z ∧ Kept s z ∧ z.getReg .x20=s.getReg .x20 ∧
       Wrote s z (512+n) 1 (fun _=>1) := by
   let n:=nodeIndex i.val 15
   let u:=alu s .x8 (W n)
   have a:=shiftR s .x8 .x28 7 (by decide)
   have ixBound : i.val<16777216:=i.isLt
   rw [ix,Machine.shr _ _ (by omega),show i.val/3/128/2^7=n by dsimp [n,nodeIndex,span];omega] at a
-  let v:=alu u .x6 (W (512+n))
-  have bu : u.getReg .x24=W 512:=(aluKeep _ _ _ _ (by decide)).trans fb
-  have b : Straight u [.ADD .x6 .x24 .x8] v:=by
-    apply Straight.one _ rfl
-    change some (alu u .x6 (u.getReg .x24+u.getReg .x8))=some v
-    rw [bu,show u.getReg .x8=W n from aluGet _ _ _ (by decide),←BitVec.ofNat_add]
-  have addr : v.getReg .x6+signExtend12 0=W (512+n):=by
-    rw [show v.getReg .x6=W (512+n) from aluGet _ _ _ (by decide)];exact BitVec.add_zero _
-  have value : v.getReg .x25=1:=(aluKeep _ _ _ _ (by decide)).trans ((aluKeep _ _ _ _ (by decide)).trans one)
-  let w:=execInstrBr v (.SB .x6 .x25 0)
+  have addr : u.getReg .x8+signExtend12 (imm12 512)=W (512+n):=
+    (smallAddr u .x8 n 512 (aluGet _ _ _ (by decide)) (by decide)).trans (congrArg W (Nat.add_comm _ _))
+  have value : u.getReg .x25=1:=(aluKeep _ _ _ _ (by decide)).trans one
+  let w:=execInstrBr u (.SB .x8 .x25 (imm12 512))
   have limit : n<342:=by dsimp [n,nodeIndex,span];omega
-  have valid : memoryArgumentsValid v (.SB .x6 .x25 0)=true:=by
+  have valid : memoryArgumentsValid u (.SB .x8 .x25 (imm12 512))=true:=by
     change accessValid _ 1=true;rw [addr];apply Safe.valid;exact ⟨by change 512+n+1≤68719476736;omega,Nat.mod_one _⟩
-  have c : Straight v [.SB .x6 .x25 0] w:=.one (by simp only [ordinaryStep,if_pos valid];rfl) rfl
-  have kept (k : Reg) (a : k≠.x8) (b : k≠.x6) : w.getReg k=s.getReg k:=
-    (show w.getReg k=v.getReg k by cases k <;> rfl).trans ((aluKeep u .x6 _ k b.symm).trans (aluKeep s .x8 _ k a.symm))
-  refine ⟨w,(a.append b).append c,fun k h=>kept k (by intro e;subst k;contradiction) (by intro e;subst k;contradiction),
-    kept _ (by decide) (by decide),?_⟩
-  have store:=Machine.storedFlag v (512+n) (1 : Byte) (by omega)
-  have equal : w.mem=(v.setByte (W (512+n)) 1).mem:=by simp only [w,execInstrBr,addr,value];rfl
+  have c : Straight u [.SB .x8 .x25 (imm12 512)] w:=.one (by simp only [ordinaryStep,if_pos valid];rfl) rfl
+  have kept (k : Reg) (a : k≠.x8) : w.getReg k=s.getReg k:=
+    (show w.getReg k=u.getReg k by cases k <;> rfl).trans (aluKeep s .x8 _ k a.symm)
+  refine ⟨w,a.append c,fun k h=>kept k (by intro e;subst k;contradiction),
+    kept _ (by decide),?_⟩
+  have store:=Machine.storedFlag u (512+n) (1 : Byte) (by omega)
+  have equal : w.mem=(u.setByte (W (512+n)) 1).mem:=by simp only [w,execInstrBr,addr,value];rfl
   have eqv:=store.mem equal
   intro q h
   exact (eqv q h).trans (by rfl)
