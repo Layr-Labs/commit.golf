@@ -141,4 +141,32 @@ theorem subPairPX {p w c1 c2 : Nat}
     show b+8*((u+(48+48))/64) = b+8*((u+48)/64)+8*(((u+48)%64+48)/64) by omega]
   exact cr
 
+
+theorem subPairPXD {d p w c1 c2 : Nat}
+    (code1 : covers p (fieldAXD d c1 48) = true)
+    (code2 : covers (p+16) (fieldBXD (d+24) c2 48) = true)
+    (bd : p+32 ≤ 4919) (hd : d+40 < 2048) (dal : d%8=0)
+    (hc1 : c1+24 < 2048) (hc2 : c2+24 < 2048) (ca1 : c1%8=0) (ca2 : c2%8=0) :
+    PieceD d (Ready 2048 w) (Ready 2048 w) p (p+32) 48 (48+48) 22 0 := by
+  intro s a0 b u pc g f0 cur hu aw bw
+  have sum : (u+48)/64 + ((u+48)%64+48)/64 = (u+(48+48))/64 := by omega
+  have rem : ((u+48)%64+48)%64 = (u+(48+48))%64 := by omega
+  rw [show 22+5*((u+(48+48))/64) = (11+5*((u+48)/64))+(11+5*(((u+48)%64+48)/64)) by omega]
+  have bw1 : Window (b+8*((u+48)/64)) :=
+    (bw.next (8*((u+48)/64)) (8*(((u+48)%64+48)/64)) (by omega) (by omega)).front
+  refine (field_stepAXD pc code1 (by omega) hu (by decide) g.bytes f0 cur g.base
+    (by omega) dal hc1 ca1 ⟨aw.1,by have := aw.2.1;omega,aw.2.2⟩ bw.front ⟨by omega,by omega⟩).bind
+    (a := 11+5*(((u+48)%64+48)/64)) (b := 0) ?_
+  rintro v ⟨pv,sv,fv,cv⟩
+  have gv : Ready 2048 w v := g.saved sv.save (sv.x12.trans g.dst)
+  apply (field_stepBXD pv code2 (by omega) (by omega) (by decide) gv.bytes fv cv gv.base
+    (by omega) (by omega) hc2 ca2 ⟨aw.1,by have := aw.2.1;omega,aw.2.2⟩ bw1 ⟨by omega,by omega⟩).imp
+  rintro r ⟨pr,sr,fr,cr⟩
+  rw [show p+16+16 = p+32 by omega] at pr
+  have str := sv.trans sr
+  refine ⟨pr, g.saved str.save (str.x12.trans g.dst), str.rest, fr, ?_⟩
+  rw [show d+48 = d+24+24 by omega, ← rem,
+      show b+8*((u+(48+48))/64) = b+8*((u+48)/64)+8*(((u+48)%64+48)/64) by omega]
+  exact cr
+
 end C19B.Op

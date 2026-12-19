@@ -68,4 +68,35 @@ structure Incoming (i : Index) (addr : Nat) (s : MachineState) : Prop where
   valid : Readable addr
   value : wordAt s addr = bv i.val
 
+
+def StageD (d : Nat) (o : Oracle) (td : TD) (P Q : MachineState → Prop) (p q : Nat) (more : Fields) : Prop :=
+  ∀ {s : MachineState} {a0 b : Nat} {fs : Fields}, At p s → P s → Stored td s →
+    s.getReg .x15 = bv a0 → proofBase ≤ a0 → a0 + d = fastEnd fs → Streams (shiftF d s) b fs → Room b (fs++more) →
+    Reaches o s (fun t => At q t ∧ Q t ∧ Frame s t ∧ t.getReg .x15 = bv a0 ∧
+      Streams (shiftF (d + 8 * widths (· / 64) more) t) b (fs++more))
+
+theorem StageD.join {d d2 : Nat} {o : Oracle} {td : TD} {P Q R : MachineState → Prop} {p q z : Nat}
+    {l r : Fields} (h : StageD d o td P Q p q l) (g : StageD d2 o td Q R q z r)
+    (hd2 : d + 8 * widths (· / 64) l = d2 := by simp [widths, sibling, levelWidth]) :
+    StageD d o td P R p z (l++r) := by
+  subst d2
+  intro s a0 b fs pc pre stored f0 hlo ha0 stream room
+  rw [← List.append_assoc] at room ⊢
+  refine (h pc pre stored f0 hlo ha0 stream room.left).bind ?_
+  rintro t ⟨pt,qt,fr,ft,wt⟩
+  have ha1 : a0 + (d + 8 * widths (· / 64) l) = fastEnd (fs ++ l) := by
+    rw [fastEnd_append]; omega
+  apply (g pt qt (fr.stored stored) ft hlo ha1 wt room).imp
+  rintro v ⟨pv,rv,gv,fv,wv⟩
+  rw [widths_append, Nat.mul_add, ← Nat.add_assoc]
+  exact ⟨pv,rv,fr.trans gv,fv,wv⟩
+
+theorem StageD.mono {d : Nat} {o : Oracle} {td : TD} {P Q P' Q' : MachineState → Prop} {p q : Nat} {l : Fields}
+    (h : StageD d o td P Q p q l) (f : ∀ s, P' s → P s) (g : ∀ s, Q s → Q' s) :
+    StageD d o td P' Q' p q l := by
+  intro s a0 b fs pc pre stored f0 hlo ha0 stream room
+  apply (h pc (f s pre) stored f0 hlo ha0 stream room).imp
+  rintro t ⟨pt,qt,fr,ft,wt⟩
+  exact ⟨pt,g t qt,fr,ft,wt⟩
+
 end C20B

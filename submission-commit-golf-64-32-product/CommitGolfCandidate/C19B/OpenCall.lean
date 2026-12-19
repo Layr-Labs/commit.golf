@@ -56,11 +56,11 @@ theorem ask {s : MachineState} {p cost : Nat} (pc : At p s) (op : atWord p = som
     · unfold At; rw [pp]; exact pc_next pc (by omega)
     · rcases q with _|_|_ <;> exact write_protect _ _ _ dest (by decide)
 
-theorem inverse {s : MachineState} {a : Nat} (pc : At 4417 s)
+theorem inverse {s : MachineState} {a : Nat} (pc : At 4350 s)
     (tag : s.getReg .x5 = 0) (source : s.getReg .x10 = bv a)
     (bytes : s.getReg .x11 = 200) (dst : s.getReg .x12 = 128) (kind : s.getReg .x13 = 2)
     (sz : a+200 ≤ 68719476736) (al : a%8=0) :
-    Seg s 30 1 (fun v => At 4418 v ∧ SameRegs s v) := by
+    Seg s 30 1 (fun v => At 4351 v ∧ SameRegs s v) := by
   refine ask pc rfl tag (by rw [dst]; decide) ?_
   have src : (s.getReg .x10).toNat = a := by
     rw [source,bv,BitVec.toNat_ofNat,two_pow_64,Nat.mod_eq_of_lt (by omega)]

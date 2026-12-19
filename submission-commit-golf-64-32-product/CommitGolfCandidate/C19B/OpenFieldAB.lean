@@ -215,4 +215,153 @@ theorem field_stepB {p a b u y r : Nat} {s : MachineState}
   rintro v ⟨pv,sv,cv⟩
   exact ⟨pv,keep.trans sv,cv⟩
 
+
+def writeFirstND (d r : Nat) : List Instr :=
+  [.LD .x1 .x27 0, .SD .x15 .x1 (BitVec.ofNat 12 d),
+   .LD .x1 .x27 8, .SD .x15 .x1 (BitVec.ofNat 12 (d+8)),
+   .LD .x1 .x27 16, .SD .x15 .x1 (BitVec.ofNat 12 (d+16)),
+   .LD .x1 .x27 24,
+   .SLL .x2 .x1 .x23, .OR .x24 .x24 .x2, .ADDI .x2 .x23 (BitVec.ofNat 12 r)]
+
+def writeFirstBD (d r : Nat) : List Instr :=
+  [.LD .x1 .x27 0, .SD .x15 .x1 (BitVec.ofNat 12 d),
+   .LD .x1 .x27 8, .SD .x15 .x1 (BitVec.ofNat 12 (d+8)),
+   .LD .x1 .x27 16, .SD .x15 .x1 (BitVec.ofNat 12 (d+16)),
+   .LD .x1 .x27 24,
+   .SLL .x3 .x1 .x2, .OR .x24 .x24 .x3, .ADDI .x23 .x2 (BitVec.ofNat 12 r)]
+
+def fieldAD (d r : Nat) : List Instr := writeFirstND d r ++ tailA
+def fieldBD (d r : Nat) : List Instr := writeFirstBD d r ++ tailB
+
+theorem offD {s : MachineState} {a0 d k : Nat} (h0 : s.getReg .x15 = bv a0) (hd : d+16 < 2048)
+    (hk : k ≤ 16) (room : a0+d+24 ≤ 68719476736) (a0al : a0%8=0) (dal : d%8=0) (kal : k%8=0) :
+    accessValid (s.getReg .x15 + signExtend12 (BitVec.ofNat 12 (d+k))) 8 = true :=
+  offset8 (x := d+k) h0 (smallOff (by omega)) (by omega) a0al (by omega)
+
+theorem apartD {p r : Word} {a0 off : Nat} (h0 : r = bv a0) (hoff : off < 2048)
+    (lo : 34359738368 ≤ a0) (hi_a : a0 + off + 8 ≤ 68719476736) (u : p.toNat < 34359738368) :
+    p ≠ r + signExtend12 (BitVec.ofNat 12 off) := by
+  intro eq; rw [h0, smallOff hoff] at eq; unfold bv at eq; rw [BitVec.ofNat_add_ofNat] at eq
+  rw [eq, BitVec.toNat_ofNat, two_pow_64] at u; omega
+
+theorem firstND_ok {s : MachineState} {a0 d y : Nat} (r : Nat) (h0 : s.getReg .x15 = bv a0)
+    (hy : s.getReg .x27 = bv y) (hd : d+16 < 2048) (dal : d%8=0)
+    (aw : Space a0 (d+24)) (yw : Readable y) :
+    linearOK s (writeFirstND d r) := by
+  obtain ⟨_,ha,al⟩ := aw
+  obtain ⟨hl,yl⟩ := yw
+  have r0 := offset8 (i := 0) (x := 0) hy rfl (by omega) yl (by decide)
+  have r8 := offset8 (i := 8) (x := 8) hy rfl (by omega) yl (by decide)
+  have r16 := offset8 (i := 16) (x := 16) hy rfl (by omega) yl (by decide)
+  have r24 := offset8 (i := 24) (x := 24) hy rfl (by omega) yl (by decide)
+  have w0 : accessValid (s.getReg .x15 + signExtend12 (BitVec.ofNat 12 d)) 8 = true :=
+    offD (k := 0) h0 hd (by decide) (by omega) al dal (by decide)
+  have w8 := offD (k := 8) h0 hd (by decide) (by omega) al dal (by decide)
+  have w16 := offD (k := 16) h0 hd (by decide) (by omega) al dal (by decide)
+  simp (disch := decide) only [writeFirstND,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
+    execInstrBr,pcSet,instructionCycles,MachineState.getReg_setPC,MachineState.getReg_setReg_ne,
+    MachineState.getReg_setReg_eq,getReg_setMem,r0,r8,r16,r24,w0,w8,w16,↓reduceIte]
+  simp
+
+theorem firstBD_ok {s : MachineState} {a0 d y : Nat} (r : Nat) (h0 : s.getReg .x15 = bv a0)
+    (hy : s.getReg .x27 = bv y) (hd : d+16 < 2048) (dal : d%8=0)
+    (aw : Space a0 (d+24)) (yw : Readable y) :
+    linearOK s (writeFirstBD d r) := by
+  obtain ⟨_,ha,al⟩ := aw
+  obtain ⟨hl,yl⟩ := yw
+  have r0 := offset8 (i := 0) (x := 0) hy rfl (by omega) yl (by decide)
+  have r8 := offset8 (i := 8) (x := 8) hy rfl (by omega) yl (by decide)
+  have r16 := offset8 (i := 16) (x := 16) hy rfl (by omega) yl (by decide)
+  have r24 := offset8 (i := 24) (x := 24) hy rfl (by omega) yl (by decide)
+  have w0 : accessValid (s.getReg .x15 + signExtend12 (BitVec.ofNat 12 d)) 8 = true :=
+    offD (k := 0) h0 hd (by decide) (by omega) al dal (by decide)
+  have w8 := offD (k := 8) h0 hd (by decide) (by omega) al dal (by decide)
+  have w16 := offD (k := 16) h0 hd (by decide) (by omega) al dal (by decide)
+  simp (disch := decide) only [writeFirstBD,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
+    execInstrBr,pcSet,instructionCycles,MachineState.getReg_setPC,MachineState.getReg_setReg_ne,
+    MachineState.getReg_setReg_eq,getReg_setMem,r0,r8,r16,r24,w0,w8,w16,↓reduceIte]
+  simp
+
+theorem frameND {s : MachineState} {a0 d : Nat} (r : Nat) (h0 : s.getReg .x15 = bv a0)
+    (hd : d+16 < 2048) (aw : Space a0 (d+24)) : Protect s (seq s (writeFirstND d r)) := by
+  obtain ⟨lo,ha,_⟩ := aw
+  intro p _ u
+  have ne0 := apartD h0 (off := d) (by omega) lo (by omega) u
+  have ne8 := apartD h0 (off := d+8) (by omega) lo (by omega) u
+  have ne16 := apartD h0 (off := d+16) (by omega) lo (by omega) u
+  simp (disch := decide) only [seq,writeFirstND,List.foldl_cons,List.foldl_nil,execInstrBr,memPC,memReg,
+    MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,getReg_setMem]
+  simp only [memPC,memReg,memFar _ _ ne16,memFar _ _ ne8,memFar _ _ ne0]
+
+theorem frameBD {s : MachineState} {a0 d : Nat} (r : Nat) (h0 : s.getReg .x15 = bv a0)
+    (hd : d+16 < 2048) (aw : Space a0 (d+24)) : Protect s (seq s (writeFirstBD d r)) := by
+  obtain ⟨lo,ha,_⟩ := aw
+  intro p _ u
+  have ne0 := apartD h0 (off := d) (by omega) lo (by omega) u
+  have ne8 := apartD h0 (off := d+8) (by omega) lo (by omega) u
+  have ne16 := apartD h0 (off := d+16) (by omega) lo (by omega) u
+  simp (disch := decide) only [seq,writeFirstBD,List.foldl_cons,List.foldl_nil,execInstrBr,memPC,memReg,
+    MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,getReg_setMem]
+  simp only [memPC,memReg,memFar _ _ ne16,memFar _ _ ne8,memFar _ _ ne0]
+
+theorem field_stepAD {p a0 d b u y r : Nat} {s : MachineState}
+    (pc : At p s) (cov : covers p (fieldAD d r) = true) (bd : p+16 ≤ 4919)
+    (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
+    (h0 : s.getReg .x15 = bv a0) (c : Cursor (a0+d) b u (shiftF d s))
+    (hy : s.getReg .x27 = bv y) (hd : d+16 < 2048) (dal : d%8=0)
+    (aw : Space a0 (d+24)) (bw : Window b) (yw : Readable y) :
+    Seg s (11+5*((u+r)/64)) 0 (fun v => At (p+16) v ∧ Stable s v ∧
+      v.getReg .x15 = bv a0 ∧
+      CursorX (a0+(d+24)) (b+8*((u+r)/64)) ((u+r)%64) (shiftF (d+24) v)) := by
+  rw [fieldAD,covers_append] at cov
+  rw [show 11+5*((u+r)/64) = 10+(1+5*((u+r)/64)) by omega]
+  refine (straight pc cov.1 (firstND_ok r h0 hy hd dal aw yw)).bind (a := 1+5*((u+r)/64)) (b := 0) ?_
+  rintro _ ⟨ht,rfl⟩
+  let t := seq s (writeFirstND d r)
+  have keep : Stable s t := ⟨frameND r h0 hd aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have su : s.getReg .x23 = bv u := (shiftF_reg d s (by decide)).symm.trans c.used
+  have sl : s.getReg .x22 = bv b := (shiftF_reg d s (by decide)).symm.trans c.slow
+  have x2 : t.getReg .x2 = bv (u+r) := by
+    change s.getReg .x23 + signExtend12 (BitVec.ofNat 12 r) = _
+    rw [su, smallOff (by omega)]; exact BitVec.ofNat_add_ofNat _ _
+  have ct : Cursor a0 b u t := ⟨h0, sl, su⟩
+  apply (tail_stepA (p := p+10) ht (by simpa [writeFirstND] using cov.2) (by omega) hu small ct x2
+    (keep.x11.trans k64) bw).imp
+  rintro v ⟨pv,sv,cv⟩
+  rw [show p+10+6 = p+16 by omega] at pv
+  have fv : (shiftF (d+24) v).getReg .x15 = bv (a0+(d+24)) := by
+    rw [shiftF_x15, cv.fast]; exact BitVec.ofNat_add_ofNat a0 (d+24)
+  exact ⟨pv, keep.trans sv, cv.fast, ⟨fv, (shiftF_reg (d+24) v (by decide)).trans cv.slow,
+    (shiftF_reg (d+24) v (by decide)).trans cv.used⟩⟩
+
+theorem field_stepBD {p a0 d b u y r : Nat} {s : MachineState}
+    (pc : At p s) (cov : covers p (fieldBD d r) = true) (bd : p+16 ≤ 4919)
+    (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
+    (h0 : s.getReg .x15 = bv a0) (c : CursorX (a0+d) b u (shiftF d s))
+    (hy : s.getReg .x27 = bv y) (hd : d+16 < 2048) (dal : d%8=0)
+    (aw : Space a0 (d+24)) (bw : Window b) (yw : Readable y) :
+    Seg s (11+5*((u+r)/64)) 0 (fun v => At (p+16) v ∧ Stable s v ∧
+      v.getReg .x15 = bv a0 ∧
+      Cursor (a0+(d+24)) (b+8*((u+r)/64)) ((u+r)%64) (shiftF (d+24) v)) := by
+  rw [fieldBD,covers_append] at cov
+  rw [show 11+5*((u+r)/64) = 10+(1+5*((u+r)/64)) by omega]
+  refine (straight pc cov.1 (firstBD_ok r h0 hy hd dal aw yw)).bind (a := 1+5*((u+r)/64)) (b := 0) ?_
+  rintro _ ⟨ht,rfl⟩
+  let t := seq s (writeFirstBD d r)
+  have keep : Stable s t := ⟨frameBD r h0 hd aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have su : s.getReg .x2 = bv u := (shiftF_reg d s (by decide)).symm.trans c.used
+  have sl : s.getReg .x22 = bv b := (shiftF_reg d s (by decide)).symm.trans c.slow
+  have x23 : t.getReg .x23 = bv (u+r) := by
+    change s.getReg .x2 + signExtend12 (BitVec.ofNat 12 r) = _
+    rw [su, smallOff (by omega)]; exact BitVec.ofNat_add_ofNat _ _
+  have ct : CursorX a0 b u t := ⟨h0, sl, su⟩
+  apply (tail_stepB (p := p+10) ht (by simpa [writeFirstBD] using cov.2) (by omega) hu small ct x23
+    (keep.x11.trans k64) bw).imp
+  rintro v ⟨pv,sv,cv⟩
+  rw [show p+10+6 = p+16 by omega] at pv
+  have fv : (shiftF (d+24) v).getReg .x15 = bv (a0+(d+24)) := by
+    rw [shiftF_x15, cv.fast]; exact BitVec.ofNat_add_ofNat a0 (d+24)
+  exact ⟨pv, keep.trans sv, cv.fast, ⟨fv, (shiftF_reg (d+24) v (by decide)).trans cv.slow,
+    (shiftF_reg (d+24) v (by decide)).trans cv.used⟩⟩
+
 end C19B.Op

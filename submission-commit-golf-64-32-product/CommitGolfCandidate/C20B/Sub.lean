@@ -389,4 +389,57 @@ theorem sub_pairX (o : Oracle) (td : TD) (i : Index) {p w c1 c2 y1 y2 : Nat}
   refine ⟨pz,bv'.move sz keep2,
     ⟨sv.rest.trans sz.rest,fun q lo hi => (keep2 q hi).trans (keep1 q hi)⟩,wz⟩
 
+
+theorem sub_pairXD (o : Oracle) (td : TD) (i : Index) {d p w c1 c2 y1 y2 : Nat}
+    {hA hB : Nat} {l : List (Nat × Nat × Nat)}
+    (code1 : covers p (fieldAXD d c1 48) = true) (code2 : covers (p+16) (fieldBXD (d+24) c2 48) = true)
+    (bd : p+32 ≤ 4919) (hd : d+40 < 2048) (dal : d%8=0)
+    (e1 : 2048+c1 = y1) (e2 : 2048+c2 = y2)
+    (hc1 : c1+24 < 2048) (hc2 : c2+24 < 2048) (ca1 : c1%8=0) (ca2 : c2%8=0)
+    (loA : 2 ≤ hA) (hiA : hA ≤ 5) (loB : 2 ≤ hB) (hiB : hB ≤ 5)
+    (m1 : (y1,((LENGTH+i.val)/2^hA) ^^^ 1,1) ∈ l)
+    (m2 : (y2,((LENGTH+i.val)/2^hB) ^^^ 1,1) ∈ l) :
+    StageD d o td (Built td o i w l) (Built td o i w l) p (p+32)
+      [sibling td o i hA, sibling td o i hB] := by
+  intro s a0 b fs pc pre stored f0 hlo ha0 stream room
+  have w1 : levelWidth hA = 192+48 := by
+    simp [levelWidth,hiA,show ¬ hA ≤ 1 by omega]
+  have w2 : levelWidth hB = 192+48 := by
+    simp [levelWidth,hiB,show ¬ hB ≤ 1 by omega]
+  have top1 := local_top o td i loA hiA
+  have top2 := local_top o td i loB hiB
+  simp only [sibling,w1,w2,ite_eq_right (by omega : hA ≠ 0),
+    ite_eq_right (by omega : hB ≠ 0)] at room ⊢
+  rw [show ∀ (x y : Nat × Digest), fs ++ [x,y] = (fs ++ [x]) ++ [y] from fun _ _ => by simp] at room ⊢
+  obtain ⟨r1,a1,b1⟩ := pre.rows _ m1
+  dsimp only at r1 a1 b1
+  have read1 : readBuffer s y1 32 = nodes (sparse td) o.compression (((LENGTH+i.val)/2^hA) ^^^ 1) := by
+    have := r1 0 (by norm_num)
+    simpa using this
+  refine (emitAXD o pc code1 (by omega) (by omega) dal (by decide) (by decide) pre.ready.bytes
+    f0 hlo ha0 stream room.left pre.ready.base e1 hc1 ca1 a1
+    (by unfold proofBase;have := pre.lim;omega) read1 top1).bind ?_
+  rintro v ⟨pv,sv,fv,wv,keep1⟩
+  have bv' : Built td o i w l v := pre.move sv keep1
+  obtain ⟨r2,a2,b2⟩ := bv'.rows _ m2
+  dsimp only at r2 a2 b2
+  have read2 : readBuffer v y2 32 = nodes (sparse td) o.compression (((LENGTH+i.val)/2^hB) ^^^ 1) := by
+    have := r2 0 (by norm_num)
+    simpa using this
+  have ha1 : a0 + (d + 24) = cursorAt proofBase (fastBits (fs ++ [(192+48, nodes (sparse td) o.compression (((LENGTH+i.val)/2^hA) ^^^ 1))])) := by
+    change a0 + (d + 24) = fastEnd (fs ++ [(192+48, _)])
+    rw [fastEnd_append]; simp only [widths,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil]; omega
+  apply (emitBXD o pv code2 (by omega) (by omega) (by omega) (by decide) (by decide) bv'.ready.bytes
+    fv hlo ha1 wv room bv'.ready.base e2 hc2 ca2 a2
+    (by unfold proofBase;have := pre.lim;omega) read2 top2).imp
+  rintro z ⟨pz,sz,fz,wz,keep2⟩
+  rw [show p+16+16 = p+32 by omega] at pz
+  have hw48 : d + 8 * widths (· / 64)
+      [(192+48, nodes (sparse td) o.compression (((LENGTH+i.val)/2^hA) ^^^ 1)),
+       (192+48, nodes (sparse td) o.compression (((LENGTH+i.val)/2^hB) ^^^ 1))] = (d + 24) + 24 := by
+    simp only [widths,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil]; omega
+  rw [hw48]
+  exact ⟨pz, bv'.move sz keep2,
+    ⟨sv.rest.trans sz.rest, fun q lo hi => (keep2 q hi).trans (keep1 q hi)⟩, fz, wz⟩
+
 end C20B

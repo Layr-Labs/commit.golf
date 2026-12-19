@@ -19,11 +19,11 @@ theorem side_bit {i : Index} {z : Word} (h : z = bv i.val) :
   exact Nat.and_two_pow_sub_one_eq_mod i.val 1
 
 theorem select_pair {s : MachineState} {d : TD} {idx : Nat} {i : Index}
-    (o : Oracle) (pc : At 4396 s) (stored : Stored d s)
+    (o : Oracle) (pc : At 4329 s) (stored : Stored d s)
     (tag : s.getReg .x5 = 0) (pairs : s.getReg .x28 = 9126805504)
     (source : s.getReg .x18 = bv idx) (valid : Readable idx)
     (load : wordAt s idx = bv i.val) :
-    FixedCut o s 14 17 0 (fun v => At 4410 v ∧ Selected v d i ∧
+    FixedCut o s 14 17 0 (fun v => At 4343 v ∧ Selected v d i ∧
       v.getReg .x19 = bv i.val ∧ v.mem = s.mem ∧
       v.getReg .x27 = bv (8589934592+pairAt i-32*(i.val%2)) ∧
       ∀ r : Reg, r ∉ [Reg.x1, .x2, .x6, .x7, .x19, .x26, .x27] → v.getReg r = s.getReg r) := by

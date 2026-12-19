@@ -7,8 +7,6 @@ set_option autoImplicit false
 set_option maxRecDepth 16384
 set_option maxHeartbeats 2400000
 
-/-! Every nonempty list of sorted indices marks precisely its cap ancestors.
-A list of group numbers suffices for the count and resource arguments. -/
 open GradedTwoPermutation.Sampling
 
 abbrev w := BitVec.ofNat 64
@@ -44,15 +42,22 @@ structure Base (k : Nat) (s : MachineState) : Prop where
   start : s.getReg .x18 = 17179869184
   loaded : Loaded s k
 
-structure MarkInv (k j : Nat) (s : MachineState)  : Prop extends Base k s where
+structure MarkInv (k j : Nat) (s : MachineState) : Prop extends Base k s where
   tag : s.getReg .x3 = 1
   ptr : s.getReg .x1 = w (17179869184+8*j)
-  left : s.getReg .x2 = w (k-j)
+  left : s.getReg .x2 = w (17179869184+8*k)
   flags : ∃ gs, Marks s gs
+
+theorem markEnd_eq (k : Nat) (lim : k ≤ 16777216) :
+    w 17179869184 + ((w k) <<< (3 : BitVec 6).toNat) = w (17179869184+8*k) := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [w, BitVec.toNat_add, BitVec.toNat_shiftLeft, BitVec.toNat_ofNat,
+    show (3 : BitVec 6).toNat = 3 by decide, Nat.shiftLeft_eq, two_pow_64]
+  omega
 
 theorem pcPut (s : MachineState) (x : Word) : (s.setPC x).pc = x := rfl
 theorem begin_mark (d : TD) (p : Positions) (pos : 0 < p.card) (lim : p.card ≤ 16777216) :
-    Seg (init d p) 7 0 (fun n => At 11 n ∧ MarkInv p.card 0 n) := by
+    Seg (init d p) 8 0 (fun n => At 12 n ∧ MarkInv p.card 0 n) := by
   let s := init d p
   have pc : At 0 s := rfl
   have x16 : s.getReg .x16 = w p.card := rfl
@@ -67,23 +72,22 @@ theorem begin_mark (d : TD) (p : Positions) (pos : 0 < p.card) (lim : p.card ≤
       (t := u) (by simp only [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,x16,x0,
         bne_iff_ne,↓reduceIte,u]; rw [ite_eq_left nz]) rfl (by decide) rfl
   have hp : At 5 u := pc_branch pc (signExtend13 20) rfl rfl
-  refine fst.bind (a := 6) (b := 0) ?_
+  refine fst.bind (a := 7) (b := 0) ?_
   rintro _ rfl
   have v : linearOK u boot := by simp only [boot,linearOK,ordinaryStep,memoryArgumentsValid,
     memAccess,execInstrBr,instructionCycles,↓reduceIte,pcPut] <;> simp
   apply (straight hp boot_code v).imp
   rintro _ ⟨pc',rfl⟩
   refine ⟨pc',⟨⟨rfl,rfl,rfl,rfl,load_init d p⟩,rfl,rfl,?_,⟨[],?_⟩⟩⟩
-  · change w p.card + 0#64 = w (p.card-0)
-    rw [BitVec.add_zero,Nat.sub_zero]
+  · exact markEnd_eq p.card lim
   intro e n he b
   change flag (init d p) n = _
   rw [clear_init _ _ _ (lvl_lt b)]
   rfl
 
-theorem load_group {s : MachineState} {k j : Nat} (pc : At 11 s) (h : MarkInv k j s)
+theorem load_group {s : MachineState} {k j : Nat} (pc : At 12 s) (h : MarkInv k j s)
     (lt : j < k) (lim : k ≤ 16777216) :
-    Seg s 3 0 (fun v => At 14 v ∧ MarkInv k j v ∧
+    Seg s 3 0 (fun v => At 15 v ∧ MarkInv k j v ∧
       256 ≤ regs v .x4 ∧ regs v .x4 < 512) := by
   have ok : accessValid (s.getReg .x1 + signExtend12 0) 8 = true := by
     rw [h.ptr,show signExtend12 0 = 0#64 by decide,BitVec.add_zero]
