@@ -27,7 +27,7 @@ private theorem prologue_length : prologueOps.length = 11 := by decide
 private theorem prologue_setup : prologueOps.all setupOp = true := by decide
 
 private theorem prologue_table : ∀ j : Fin 11,
-    decodeInstruction (atWord .commit ⟨261007 + j.val, by change 261007+j.val<261734;omega⟩) =
+    decodeInstruction (atWord .commit ⟨261071 + j.val, by change 261071+j.val<261798;omega⟩) =
       some (.base (prologueOps[j.val]'(by rw [prologue_length];exact j.isLt))) := by
   decide +kernel
 
@@ -43,19 +43,19 @@ private theorem prologue_known :
       q .x25 = some 4032 ∧ q .x26 = some 4032 ∧ q .x27 = some 4032 := by
   decide
 
-theorem prologue_run (s : MachineState) (pc : s.pc = pcAt 261007) (fuel : Nat) :
+theorem prologue_run (s : MachineState) (pc : s.pc = pcAt 261071) (fuel : Nat) :
     execute commitImage (fuel + 11) s true =
       (do let r ← execute commitImage fuel (prologueState s) true; return r.charge 11 0) := by
-  have law := execute_linear .commit true prologueOps 261007 s fuel pc
+  have law := execute_linear .commit true prologueOps 261071 s fuel pc
     (fun op mem => header_straight op (List.all_eq_true.mp prologue_setup op mem))
     (fun j hj => by
       have f := prologue_table ⟨j, by simpa [prologue_length] using hj⟩
-      apply site (by change 261007+j<261734; have := hj; rw [prologue_length] at this;omega)
+      apply site (by change 261071+j<261798; have := hj; rw [prologue_length] at this;omega)
       exact f)
   simpa only [prologueState, prologue_length] using law
 
-theorem prologue_common (s : MachineState) (pc : s.pc = pcAt 261007) (mode : RungD.Stream.Mode s) :
-    Common (prologueState s) ∧ (prologueState s).mem = s.mem ∧ (prologueState s).pc = pcAt 261018 := by
+theorem prologue_common (s : MachineState) (pc : s.pc = pcAt 261071) (mode : RungD.Stream.Mode s) :
+    Common (prologueState s) ∧ (prologueState s).mem = s.mem ∧ (prologueState s).pc = pcAt 261082 := by
   have sane : ∀ op ∈ prologueOps, setupOp op :=
     fun op mem => List.all_eq_true.mp prologue_setup op mem
   have agrees : Agrees prologueSeed s := by

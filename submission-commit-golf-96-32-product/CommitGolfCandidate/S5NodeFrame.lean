@@ -60,7 +60,7 @@ theorem physical_child {s H h base salt} (st : TreeState H base salt h.val s) (p
     (valid : k<S4.radix h.val) :
     physicalChild s h.val p k=treeNode H base h.val (S4.radix h.val*p+k) := by
   by_cases exists_ : S4.radix h.val*p+k<levelCount h.val
-  · exact (congrArg (fun a=>readBuffer s a 32) (row_slot h.val p k valid).symm).trans (by simpa only [if_neg (Nat.not_lt.mpr st.deep)] using st.nodes _ le_rfl _ exists_)
+  · exact (congrArg (fun a=>readBuffer s a 32) (row_slot h.val p k valid).symm).trans (by simpa only [if_neg (show ¬h.val<5 by have := st.deep;omega)] using st.nodes _ le_rfl _ exists_)
   · have pad : Padding h.val p k := ⟨h.isLt,inside,by unfold S4.radix at valid;split at valid <;> omega,Or.inr (by omega)⟩
     obtain ⟨high,low⟩:=st.pads _ _ _ pad
     have plain : ¬(8≤h.val ∧ h.val<16 ∧ k=2) := by unfold S4.radix at valid;split at valid <;> omega
@@ -94,6 +94,6 @@ theorem close_level {H h base salt s} (before : TreeState H base salt h.val s)
     (built : doneRows H base h.val (count h) s) : TreeState H base salt (h.val+1) s := by
   refine ⟨?_,before.salts,by have := before.deep; omega,before.pads⟩
   intro k hk i hi;by_cases same : k=h.val+1
-  · subst k;simpa only [if_neg (show ¬h.val+1<6 by have := before.deep;omega)] using built _ hi
+  · subst k;simpa only [if_neg (show ¬h.val+1<5 by have := before.deep;omega)] using built _ hi
   · exact before.nodes _ (by omega) _ hi
 end CommitGolfCandidate.S5Machine

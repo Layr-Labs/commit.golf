@@ -1,4 +1,3 @@
-import CommitGolfCandidate.RDOpenOrd
 import CommitGolfCandidate.RDOpenFast
 import CommitGolfCandidate.RDOpenReads
 import CommitGolfCandidate.RDWriter
@@ -10,48 +9,6 @@ open R4b (Agree)
 open S4.Open (initial indices ReadyAtOne)
 open S4.Machine (W)
 open Late (pcAt)
-def batchCount (xs : List Index) := (xs.map per).sum
-theorem countBatch (ps : Positions) : batchCount (indices ps)=RungD.publicCalls 6 ps := by
-  have eqv : (↑(indices ps) : Multiset Index)=ps.val:=Finset.sort_eq _ _
-  have eq : RungD.publicCalls 6 ps=ps.sum per:=by
-    apply Finset.sum_congr rfl;intro i _;exact calls96 i
-  rw [eq];change _=(ps.val.map per).sum;rw [←eqv];rfl
-theorem loopRun (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (non:0<ps.card) (s : MachineState)
-    (pc:s.pc=pcAt 37365) (ag : Agree (baseRegs ps.card 0) s) (mem:Opener.View o td ps (Opener.seen []) s) :
-    ∃ t n c,DetRun o image s n t c (RungD.publicCalls 6 ps) ∧ n≤524*ps.card ∧ c≤967*ps.card ∧
-       t.pc=pcAt 37951 ∧ Agree (finishRegs ps.card) t ∧ Opener.View o td ps (Opener.seen (indices ps)) t := by
-  let k:=ps.card;let xs:=indices ps
-  have ind (r : Nat) (br:r≤k) : ∃ t n c,DetRun o image s n t c (batchCount (xs.take r)) ∧ n≤524*r ∧
-      c≤967*r ∧ t.pc=pcAt (Opener.edgePC k r) ∧ Agree (baseRegs k r) t ∧
-      Opener.View o td ps (Opener.seen (xs.take r)) t := by
-    induction r with
-    | zero=>
-      refine ⟨s,0,0,DetRun.refl o image s,by decide,by decide,?_,ag,mem⟩
-      simpa only [Opener.edgePC,k,if_neg (by omega : ¬0=ps.card)] using pc
-    | succ r ih=>
-      obtain ⟨u,n,c,pre,ns,cs,ip,regs,known⟩:=ih (by omega)
-      have lt:r<k:=by omega
-      rw [Opener.edgePC,if_neg (by omega : r≠k)] at ip
-      obtain ⟨t,step,out,ready,view⟩:=Opener.iteration o td ps r lt u ip regs known
-      let i:=S4.recordIndex ps r
-      have hx:r<xs.length:=by simpa only [xs,indices,Finset.length_sort] using lt
-      have pick : xs[r]=i:=(show (xs[r]?).getD ⟨0,by decide⟩=xs[r] by rw [List.getElem?_eq_getElem hx];rfl).symm
-      have nextCount : batchCount (xs.take (r+1))=batchCount (xs.take r)+per i:=by
-        rw [List.take_succ_eq_append_getElem hx,pick];simp [batchCount]
-      rw [nextCount]
-      refine ⟨_,_,_,pre.trans step,?_,?_,out,ready,view⟩
-      · have a:bodySteps (i.val/96)≤521:=by unfold bodySteps;split <;> decide
-        change n+(1+bodySteps (i.val/96)+1+1)≤524*(r+1)
-        omega
-      · have a:bodyCycles (i.val/96)≤964:=by unfold bodyCycles;split <;> decide
-        change c+(1+bodyCycles (i.val/96)+1+1)≤967*(r+1)
-        omega
-  obtain ⟨t,n,c,whole,ns,cs,atEnd,ready,known⟩:=ind k le_rfl
-  have len:xs.length=k:=Finset.length_sort ..
-  rw [List.take_of_length_le len.le,countBatch] at whole
-  rw [List.take_of_length_le len.le] at known
-  exact ⟨t,n,c,whole,ns,cs,by simpa [Opener.edgePC] using atEnd,Agree.weaken ready (lastOK k),known⟩
-
 private theorem abiValue (td : Late.Trapdoor) (ps : Positions) (r : Reg) :
     (initial td ps).getReg r=W ((abi ps.card r).getD 0) := by
   cases r
@@ -82,7 +39,7 @@ theorem boot (o : Oracle) (td : Late.Trapdoor) (ps : Positions) :
 /-- Restore x12 and x13, test the mode (word 1's test) and enter the S10 batch writer (18197) or the ordinary writer. -/
 theorem restore (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (s : MachineState)
     (pc:s.pc=pcAt 37951) (ag:Agree (finishRegs ps.card) s) (view:Opener.View o td ps (Opener.seen (indices ps)) s) :
-    ∃ t,DetRun o image s 6 t 6 0 ∧ ReadyAtOne (savedTD t) ps t ∧ ∀ m r,Cached 6 o m r td → Reads o m r (savedTD t) ps := by
+    ∃ t,DetRun o image s 6 t 6 0 ∧ ReadyAtOne (savedTD t) ps t ∧ ∀ m r,Cached 5 o m r td → Reads o m r (savedTD t) ps := by
   have bk:ps.card≤16777216:=by change ps.card≤LENGTH;simpa using Finset.card_le_univ ps
   obtain ⟨ok,back⟩:=restoreOK ps.card bk
   obtain ⟨u,math,ip,mem,regs,_⟩:=arithRun o 37951 4 4 restoreOps _ s pc ag ok (by decide +kernel)
@@ -128,7 +85,7 @@ theorem prelude (o : Oracle) (td : Late.Trapdoor) (ps : Positions) : RebuildRun 
     have xs:indices ps=[]:=by apply List.length_eq_zero_iff.mp;simpa only [indices,Finset.length_sort] using zero
     have view:Opener.View o td ps (Opener.seen (indices ps)) u:=by rw [xs];exact empty.same mem
     obtain ⟨t,finish,ready,proof⟩:=restore o td ps u ip reg view
-    have calls:RungD.publicCalls 6 ps=0:=by rw [←countBatch,xs];rfl
+    have calls:RungD.publicCalls 5 ps=0:=by unfold RungD.publicCalls;rw [Finset.card_eq_zero.mp zero];rfl
     rw [RebuildRun,calls]
     exact ⟨t,12,12,savedTD t,front.trans finish,by omega,fun _=>by decide,ready,proof⟩
   · rw [if_neg zero] at ip

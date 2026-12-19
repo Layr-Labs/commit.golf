@@ -6,15 +6,15 @@ set_option maxHeartbeats 600000
 namespace CommitGolfCandidate.RungD.Tile
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 open Late (Digest Salt Block)
-inductive Space | mem | msg | rows | roots deriving DecidableEq, Repr
+inductive Space | mem | msg | rows | roots | l5 deriving DecidableEq, Repr
 structure Addr where
   space : Space
   off : Nat
   deriving DecidableEq, Repr
 def Addr.next (a : Addr) (k : Nat) : Addr:={a with off:=a.off+k}
 def Addr.atTile (a : Addr) (t : Nat) := (match a.space with
-  | .mem=>0 | .msg=>4096+24576*t | .rows=>5905584160+8832*t | .roots=>5351936320+2016*(t/42))+a.off
-def Space.size : Space→Nat | .mem=>4096 | .msg=>24576 | .rows=>8832 | .roots=>2016
+  | .mem=>0 | .msg=>4096+24576*t | .rows=>5905584160+8832*t | .roots=>5351936320+2016*(t/42) | .l5=>5335159072+96*t)+a.off
+def Space.size : Space→Nat | .mem=>4096 | .msg=>24576 | .rows=>8832 | .roots=>2016 | .l5=>96
 def Fits (a : Addr) (n : Nat) : Prop := a.off+n≤a.space.size ∧ a.off%8=0
 instance (a n) : Decidable (Fits a n) := inferInstanceAs (Decidable (_ ∧ _))
 def Disjoint (a : Addr) (n : Nat) (b : Addr) (m : Nat) : Prop := a.space≠b.space ∨ a.off+n≤b.off ∨ b.off+m≤a.off

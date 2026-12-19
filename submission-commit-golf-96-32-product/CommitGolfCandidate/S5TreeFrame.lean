@@ -60,7 +60,7 @@ def gaps (s : MachineState) := ∀ h p k,Padding h p k →
   (¬(8≤h ∧ h<16 ∧ k=2) → readBuffer s (unusedSlotAddr h p k) 8=0)
 
 structure TreeState (H : Compression) (base : Nat→Output) (salt : MachineState) (d : Nat) (s : MachineState) : Prop where
-  nodes : ∀ k≤d,∀ i<levelCount k,readBuffer s (nodeAddress k i) 32=(if k<6 then 0 else treeNode H base k i)
+  nodes : ∀ k≤d,∀ i<levelCount k,readBuffer s (nodeAddress k i) 32=(if k<5 then 0 else treeNode H base k i)
   salts : ∀ a n,rowBase≤a → a+n≤scratchBase → readBuffer s a n=readBuffer salt a n
   deep : 6≤d
   pads : gaps s

@@ -8,14 +8,14 @@ set_option maxHeartbeats 900000
 namespace CommitGolfCandidate.RungD.Tile
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 R4
 attribute [local irreducible] R4.DetRun readBuffer Late.treeNode
-def bulkSteps (k : Nat) := 1016*k+(k/42)+2*(k/126)-(if 174762≤k then 1 else 0)
-def bulkCycles (k : Nat) := 3473*k+(k/42)+2*(k/126)-(if 174762≤k then 1 else 0)
+def bulkSteps (k : Nat) := 1016*k+2*(k/42)+2*(k/126)-(if 174762≤k then 1 else 0)
+def bulkCycles (k : Nat) := 3473*k+2*(k/42)+2*(k/126)-(if 174762≤k then 1 else 0)
 private theorem clocks (t : Nat) (b:t<174762) :
     bulkSteps t+(1007+backCost t)=bulkSteps (t+1) ∧ bulkCycles t+(3464+backCost t)=bulkCycles (t+1) := by
   unfold bulkSteps bulkCycles backCost;split_ifs <;> omega
 private theorem here (t : Nat) (b:t<174762) :
-    listed (tilePC t) (instructions fullCore) ∧ listed (tilePC t+(instructions fullCore).length) (instructions (finishOps (t%42))) := by
-  have len:(instructions fullCore).length=1002:=fullFacts.2.2.2.2.1
+    listed (tilePC t) (instructions (t%42) fullCore) ∧ listed (tilePC t+(instructions (t%42) fullCore).length) (instructions (t%42) (finishOps (t%42))) := by
+  have len:(instructions (t%42) fullCore).length=1002:=(instructions_length _ 0 _).trans fullFacts.2.2.2.2.1
   let j:Fin 126:=⟨t%126,by omega⟩
   have matchPC:refPC j=tilePC t:=by simp [j,refPC,tilePC,b]
   have mod_:j.val%42=t%42:=by dsimp [j];omega
@@ -32,7 +32,7 @@ theorem tiles (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip:s.pc=
     let d:=inputs o m r k
     have count:d.count=96:=by change min 96 (16777216-96*k)=96;omega
     obtain ⟨site,end_⟩:=here k bound
-    obtain ⟨u,body,pos,f,data,out⟩:=groupRun o d k _ bound.le (Or.inr count) a fa pa fullCore (by rw [count];exact fullFacts) site end_ (startGroup sa)
+    obtain ⟨u,body,pos,f,data,out⟩:=groupRun o d k _ bound.le (Or.inr count) a fa pa fullCore (by rw [count];exact fullFacts) site end_ (startGroup bound.le sa)
     simp only [count,show ¬96=64 by decide,ite_false] at body pos
     have next:=finishGroup bound.le sa out data
     obtain ⟨v,latch_,vp,mem,vf⟩:=latch o u k bound pos f
@@ -42,23 +42,26 @@ theorem tiles (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip:s.pc=
     rw [steps,cycles] at run
     exact ⟨v,by simpa only [Nat.mul_succ] using run,vp,vf,next.same mem⟩
 theorem cacheLoop (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip:s.pc=Late.pcAt 81952) (e:Env s)
-    (st:State o m r 0 s) : ∃ u,MRun o s 177565854 u 606957747 61341699 ∧ u.pc=Late.pcAt 210701 ∧ Env u ∧
+    (st:State o m r 0 s) : ∃ u,MRun o s 177570024 u 606961917 61341699 ∧ u.pc=Late.pcAt 210765 ∧ Env u ∧
       u.getReg .x28=16383 ∧ State o m r 174763 u := by
   obtain ⟨v,head,pc,mem,fx⟩:=setup o s ip e
   obtain ⟨a,bulk,pa,fa,sa⟩:=tiles o m r v pc fx (st.same mem) 174762 le_rfl
   obtain ⟨site,tail⟩:=raggedListed
-  have len:(instructions raggedCore).length=694:=raggedFacts.2.2.2.2.1
-  have end_:listed (210002+(instructions raggedCore).length) (instructions (finishOps (174762%42))):=by rw [len];exact tail
-  obtain ⟨b,body,pb,fb,data,out⟩:=groupRun o (inputs o m r 174762) 174762 210002 le_rfl (Or.inl rfl) a fa pa raggedCore raggedFacts site end_ (startGroup sa)
+  have len:(instructions (174762%42) raggedCore).length=696:=(instructions_length _ 0 _).trans raggedFacts.2.2.2.2.1
+  have end_:listed (210064+(instructions (174762%42) raggedCore).length) (instructions (174762%42) (finishOps (174762%42))):=by rw [len];exact tail
+  obtain ⟨b,body,pb,fb,data,out⟩:=groupRun o (inputs o m r 174762) 174762 210064 le_rfl (Or.inl rfl) a fa pa raggedCore raggedFacts site end_ (startGroup le_rfl sa)
   exact ⟨b,(head.trans bulk).trans body,pb,fb.env,fb.mask,finishGroup le_rfl sa out data⟩
 theorem lowPhase : RungD.LowPhase := by
   intro o m r s draw
   obtain ⟨a,pre,pc,env,initial⟩:=prehash o m r s draw
   obtain ⟨u,run,pos,env',mask,st⟩:=cacheLoop o m r a pc env initial
-  refine ⟨u,pre.trans run,pos,env',mask,⟨?_,st.salts,st.omitted,st.gaps⟩,?_,st.blank⟩
+  refine ⟨u,pre.trans run,pos,env',mask,⟨?_,st.salts,?_,st.omitted,st.gaps⟩,?_,st.blank⟩
   · intro i b
     have e:=st.leaves i b (by change i<16777218 at b;omega)
     exact e.trans ((R5.low_node _ _ 0 i (by decide)).trans (RungC.refNode o m r 0 i (by decide)).symm)
+  · intro j b
+    have e:=st.fives j (by change j<349526 at b;omega) b
+    exact e.trans ((R5.low_node _ _ 5 j (by decide)).trans (RungC.refNode o m r 5 j (by decide)).symm)
   · intro h l b j ok;have eq:h=6:=by omega
     subst h;exact st.roots j ok
 end CommitGolfCandidate.RungD.Tile

@@ -25,11 +25,13 @@ structure Fixed (g : Nat) (s : MachineState) : Prop where
   stepRow : s.getReg .x16=8832
   mask : s.getReg .x28=16383
   endPtr : s.getReg .x20=Z (5351936320+2016*4161)
+  five : s.getReg .x29=Z (5335159072+4032*(g/42)+2016)
+  fiveStep : s.getReg .x30=4032
 theorem Fixed.stable {t s u} (f:Fixed t s) (h:Stable s u) : Fixed t u := by
   refine ⟨⟨(h _ (by decide)).trans f.env.mode,(h _ (by decide)).trans f.env.kind,
     (h _ (by decide)).trans f.env.width,(h _ (by decide)).trans f.env.root⟩,?_,
     (h _ (by decide)).trans f.stepMsg,(h _ (by decide)).trans f.stepRow,(h _ (by decide)).trans f.mask,
-    (h _ (by decide)).trans f.endPtr⟩
+    (h _ (by decide)).trans f.endPtr,(h _ (by decide)).trans f.five,(h _ (by decide)).trans f.fiveStep⟩
   intro r a v
   have ok : stableReg r:=by cases r <;> first | decide | simp [Tile.origin] at v
   exact (h _ ok).trans (f.origin _ _ v)
@@ -37,7 +39,7 @@ theorem Fixed.masked {t s u} (f:Fixed t s) (h:∀ q : Reg,q≠.x31 → u.getReg 
   refine ⟨⟨(h _ (by decide)).trans f.env.mode,(h _ (by decide)).trans f.env.kind,
     (h _ (by decide)).trans f.env.width,(h _ (by decide)).trans f.env.root⟩,?_,
     (h _ (by decide)).trans f.stepMsg,(h _ (by decide)).trans f.stepRow,(h _ (by decide)).trans f.mask,
-    (h _ (by decide)).trans f.endPtr⟩
+    (h _ (by decide)).trans f.endPtr,(h _ (by decide)).trans f.five,(h _ (by decide)).trans f.fiveStep⟩
   intro r a e
   have ne:r≠.x31:=by rintro rfl;cases e
   exact (h _ ne).trans (f.origin _ _ e)

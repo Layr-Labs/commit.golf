@@ -32,7 +32,7 @@ theorem prehash (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (a:Rung
     zero x n (by omega) (Or.inr (by omega)) (fun _ _=>Or.inl (by unfold Late.rowBase;omega))
   refine ⟨u,go,ip,⟨(reg _ (by decide) (by decide)).trans a.mode,(reg _ (by decide) (by decide)).trans a.kind,
       (reg _ (by decide) (by decide)).trans a.width,(reg _ (by decide) (by decide)).trans a.root⟩,
-      blocks,saltread,?_,?_,(fun _ _ h=>by omega),(fun _ h=>by omega),?_,?_,?_⟩
+      blocks,saltread,?_,?_,(fun _ _ h=>by omega),(fun _ h=>by omega),(fun _ h=>by omega),?_,?_,?_⟩
   · intro i _;have b:i.val<16777216:=i.isLt
     refine zero _ _ ?_ ?_ ?_ <;> unfold padAddr Late.rowBase
     · omega

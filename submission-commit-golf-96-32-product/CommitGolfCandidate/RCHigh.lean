@@ -6,7 +6,7 @@ namespace CommitGolfCandidate.RungC.High
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp S5Machine
 open Chained (Output)
 attribute [local irreducible] execute readBuffer treeNode
-theorem computed (o : Oracle) (base : Nat→Output) (s : MachineState) (pc:s.pc=pcAt 250132)
+theorem computed (o : Oracle) (base : Nat→Output) (s : MachineState) (pc:s.pc=pcAt 250196)
     (st:TreeState o.compression base s 8 s) (blank:∀ a n,5366616544≤a → a+n≤5905584160 → readBuffer s a n=0) :
     ∃ z,Common z ∧ TreeState o.compression base s 24 z ∧
       (∀ fuel, o.run (execute commitImage (648658+fuel) s true)=
@@ -18,7 +18,7 @@ theorem computed (o : Oracle) (base : Nat→Output) (s : MachineState) (pc:s.pc=
   rw [sums.1,sums.2.1,sums.2.2] at path
   have joined:=runs_comp (runs_pure (pg:=.commit) (coins:=true) (o:=o) (R5.prologue_run w atPlain)) path
   have total:=runs_comp high joined
-  have halt:=root_exit z (show z.pc=pcAt 261720 from atEnd) ctx
+  have halt:=root_exit z (show z.pc=pcAt 261784 from atEnd) ctx
   refine ⟨z,ctx,full,?_,?_⟩
   · intro fuel
     have run:=total (fuel+14)

@@ -14,7 +14,8 @@ structure State (o : Oracle) (m : Message) (r : Tape) (k : Nat) (s : MachineStat
   scratch : ∀ h,2≤h → h≤6 → readBuffer s (128*h+64) 32=0
   leaves : ∀ i,i<LENGTH+2 → i<96*k → readBuffer s (cache i) 32=model o m r 0 i
   roots : ∀ j,j<k → readBuffer s (root j) 32=model o m r 6 j
-  omitted : ∀ h,h<6 → ∀ j,j<Late.levelCount h → readBuffer s (Late.nodeAddress h j) 32=0
+  fives : ∀ j,j<2*k → j<Late.levelCount 5 → readBuffer s (Late.nodeAddress 5 j) 32=model o m r 5 j
+  omitted : ∀ h,h<5 → ∀ j,j<Late.levelCount h → readBuffer s (Late.nodeAddress h j) 32=0
   gaps : Late.Gaps s
   blank : ∀ a n,5360324992≤a → a+n≤5905584160 → readBuffer s a n=0
 attribute [local irreducible] readBuffer Late.treeNode
@@ -27,12 +28,24 @@ theorem State.same {o m r s u k} (st:State o m r k s) (eqm:u.mem=s.mem) : State 
   · intro h l b;exact (e _ _).trans (st.scratch h l b)
   · intro i l b;exact (e _ _).trans (st.leaves i l b)
   · intro j b;exact (e _ _).trans (st.roots j b)
+  · intro j b l;exact (e _ _).trans (st.fives j b l)
   · intro h l j b;exact (e _ _).trans (st.omitted h l j b)
   · intro h p k a;exact (e _ _).trans (st.gaps h p k a)
   · intro a n lo hi;exact (e _ _).trans (st.blank _ _ lo hi)
-theorem startGroup {o m r t s} (st:State o m r t s) :
+theorem fiveRowAt (t off : Nat) : (Addr.mk .l5 off).atTile t=Late.rowAddress 5 t+off := by
+  have e:Late.levelOffset 5=1040187648:=rfl
+  simp only [Addr.atTile,Late.rowAddress,e]
+  try omega
+theorem startGroup {o m r t s} (bt:t≤174762) (st:State o m r t s) :
     Known o.compression (inputs o m r t) t s (initialFacts (inputs o m r t).count) := by
-  intro f e
+  intro f e0
+  rcases List.mem_append.mp e0 with e|z
+  rotate_left
+  · have fz:f=fiveZero:=List.mem_singleton.mp z
+    subst fz
+    change readBuffer s ((Addr.mk .l5 64).atTile t) 32=(0 : BitVec 256)
+    rw [fiveRowAt]
+    exact st.gaps 5 t 2 ⟨by decide,by change t<174763;omega,by decide,Or.inl (by decide)⟩
   rcases List.mem_append.mp e with real|scratch
   · obtain ⟨j,mem,field⟩:=List.mem_flatMap.mp real
     have hi:j<min 96 (LENGTH-96*t):=List.mem_range.mp mem

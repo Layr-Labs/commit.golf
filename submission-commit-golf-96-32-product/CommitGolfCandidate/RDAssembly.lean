@@ -33,7 +33,7 @@ private noncomputable def viewOf (o : Oracle) (m : Message) (ps : Positions) (r 
 private noncomputable def outcome (o : Oracle) (m : Message) (ps : Positions) (r : Draw) : Scheme.HonestResult :=
   let i:=viewOf o m ps r
   let ev:=o.eval (Late.submission.scheme.check i.commitment ps (m.restrict ps) i.proof)
-  ⟨ev.1,78430596,RungD.publicCalls 6 ps,ev.2,i.proof.length⟩
+  ⟨ev.1,78430596,RungD.publicCalls 5 ps,ev.2,i.proof.length⟩
 
 private theorem prEvent_uniform_bind_pure_eq_one {α β : Type} [SampleableType α]
     (f : α → β) (p : β → Prop) (h : ∀ a, p (f a)) :
@@ -71,9 +71,9 @@ private theorem commitView (pre : Prelude)
   exact Prod.ext (Prod.ext (works r).1 rfl) rfl
 
 private theorem openRun (pre : Prelude) (o : Oracle) (td : Late.Trapdoor) (ps : Positions) :
-    o.run (Late.submission.run .opening (td,ps))=pure (result pre o td ps,RungD.publicCalls 6 ps) :=(specification pre o td ps).run
+    o.run (Late.submission.run .opening (td,ps))=pure (result pre o td ps,RungD.publicCalls 5 ps) :=(specification pre o td ps).run
 private theorem openScheme (pre : Prelude) (o : Oracle) (td : Late.Trapdoor) (ps : Positions) :
-    o.run (Late.submission.scheme.opening td ps)=pure (Late.submission.readProof (result pre o td ps),RungD.publicCalls 6 ps) := by
+    o.run (Late.submission.scheme.opening td ps)=pure (Late.submission.readProof (result pre o td ps),RungD.publicCalls 5 ps) := by
   change o.run (Late.submission.readProof <$> Late.submission.run .opening (td,ps))=_
   rw [oracle_run_map,openRun pre,map_pure]
 private theorem honest (pre : Prelude) (o : Oracle) (m : Message) (ps : Positions) :
@@ -125,18 +125,18 @@ private theorem term (pre : Prelude) : Late.submission.Termination := by
     rw [support_pure,Set.mem_singleton_iff] at hx;subst x;exact ch.terminates o input
 
 private theorem machineProperty (pre : Prelude) (o : Oracle) (m : Message) (ps : Positions) :
-    ∃ f : Draw→MachineResult, (o.run (Late.submission.honestMachine m ps) =ᵈ (($ᵗ Draw) >>= fun r=>pure (f r,78430596+RungD.publicCalls 6 ps))) ∧
-        ∀ r,(f r).success=true ∧ (f r).commitCycles≤837070225 ∧ (ps.card=BATCH → (f r).openingCycles≤150824) := by
+    ∃ f : Draw→MachineResult, (o.run (Late.submission.honestMachine m ps) =ᵈ (($ᵗ Draw) >>= fun r=>pure (f r,78430596+RungD.publicCalls 5 ps))) ∧
+        ∀ r,(f r).success=true ∧ (f r).commitCycles≤837074395 ∧ (ps.card=BATCH → (f r).openingCycles≤107688) := by
   obtain ⟨s,run,_⟩:=law o m
   let td (r : Draw):=(Late.submission.readCommit (issued (s r))).2
   let oe (r : Draw):=result pre o (td r) ps
-  let f (r : Draw) : MachineResult:=⟨true,837070225,(oe r).cycles,(Late.submission.readProof (oe r)).length⟩
+  let f (r : Draw) : MachineResult:=⟨true,837074395,(oe r).cycles,(Late.submission.readProof (oe r)).length⟩
   refine ⟨f,?_,fun r=>⟨rfl,le_rfl,(specification pre o _ _).price⟩⟩
   rw [Submission.honestMachine,oracle_run_bind]
   refine (run.bind_left _).trans (distOfEq ?_)
   rw [bind_assoc];apply bind_congr;intro r
   simp only [pure_bind,oracle_run_bind,openRun pre,oracle_run_pure,Nat.add_zero]
-  change (pure ((⟨true && Late.submission.openingSucceeded (oe r),837070225,(oe r).cycles,(Late.submission.readProof (oe r)).length⟩ : MachineResult),78430596+RungD.publicCalls 6 ps) : ProbComp (MachineResult×Nat))=_
+  change (pure ((⟨true && Late.submission.openingSucceeded (oe r),837074395,(oe r).cycles,(Late.submission.readProof (oe r)).length⟩ : MachineResult),78430596+RungD.publicCalls 5 ps) : ProbComp (MachineResult×Nat))=_
   rw [show Late.submission.openingSucceeded (oe r)=true from (specification pre o (td r) ps).succeeded];rfl
 
 private theorem honestSupport (pre : Prelude) (o : Oracle) (m : Message) (ps : Positions) (x : Scheme.HonestResult)
@@ -145,17 +145,17 @@ private theorem honestSupport (pre : Prelude) (o : Oracle) (m : Message) (ps : P
   obtain ⟨r,_,h⟩:=hx;exact ⟨r,by simpa only [support_pure,Set.mem_singleton_iff] using h⟩
 
 include ch in
-theorem certified (pre : Prelude) (hidden : Late.submission.scheme.Hiding HIDING_ERROR) : Certificate Late.submission 69380 837070225 150824 where
+theorem certified (pre : Prelude) (hidden : Late.submission.scheme.Hiding HIDING_ERROR) : Certificate Late.submission 69380 837074395 107688 where
   admission:=Late.admission
   termination:=term ch pre
   machineSuccess:=by
     intro o m p;obtain ⟨f,run,ok⟩:=machineProperty pre o m p
     rw [run.prEvent_eq (fun x=>x.1.success=true)]
-    exact prEvent_uniform_bind_pure_eq_one (fun r=>(f r,78430596+RungD.publicCalls 6 p)) _ (fun r=>(ok r).1)
+    exact prEvent_uniform_bind_pure_eq_one (fun r=>(f r,78430596+RungD.publicCalls 5 p)) _ (fun r=>(ok r).1)
   proverCycles:=by
     intro o m p b;obtain ⟨f,run,ok⟩:=machineProperty pre o m p
-    rw [run.prEvent_eq (fun x=>x.1.commitCycles≤837070225 ∧ x.1.openingCycles≤150824)]
-    exact prEvent_uniform_bind_pure_eq_one (fun r=>(f r,78430596+RungD.publicCalls 6 p)) _ (fun r=>⟨(ok r).2.1,(ok r).2.2 b⟩)
+    rw [run.prEvent_eq (fun x=>x.1.commitCycles≤837074395 ∧ x.1.openingCycles≤107688)]
+    exact prEvent_uniform_bind_pure_eq_one (fun r=>(f r,78430596+RungD.publicCalls 5 p)) _ (fun r=>⟨(ok r).2.1,(ok r).2.2 b⟩)
   completeness:=by
     intro o m p;apply (prEvent_eq_one_iff _ _).mpr;intro x hx
     obtain ⟨r,rfl⟩:=honestSupport pre o m p x hx
@@ -163,7 +163,7 @@ theorem certified (pre : Prelude) (hidden : Late.submission.scheme.Hiding HIDING
   honestBudgets:=by
     intro o m p;apply (prEvent_eq_one_iff _ _).mpr;intro x hx
     obtain ⟨r,rfl⟩:=honestSupport pre o m p x hx
-    exact ⟨by exact (by decide : 78430596≤COMMIT_BUDGET),RungD.calls_le 6 (Or.inr rfl) p,(ch.honest o m p (pairSalts r)).2⟩
+    exact ⟨by exact (by decide : 78430596≤COMMIT_BUDGET),RungD.calls_le 5 (Or.inr (Or.inl rfl)) p,(ch.honest o m p (pairSalts r)).2⟩
   proofSize:=by
     intro o m p b;apply (prEvent_eq_one_iff _ _).mpr;intro x hx
     obtain ⟨r,rfl⟩:=honestSupport pre o m p x hx

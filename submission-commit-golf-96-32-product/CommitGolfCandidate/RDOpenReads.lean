@@ -4,7 +4,7 @@ set_option Elab.async false
 set_option maxHeartbeats 700000
 namespace CommitGolfCandidate.RungD.Opener
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
-open RungA (tdAddress savedTD savedSlice sizeAt slots leaves depth)
+open RungA (tdAddress savedTD savedSlice)
 open Late (Trapdoor nodeAddress rowAddress levelCount unusedSlotAddr Digest slice node)
 open S4 (radix nodeIndex childPos)
 open S4.Machine (W byte indexBase)
@@ -39,21 +39,21 @@ theorem savedBytes {o td ps s C} (view : View o td ps C s) (a : Nat) (bound:a<2^
     have lower : tdAddress≤nodeAddress h j:=by unfold nodeAddress tdAddress;omega
     unfold indexBase at out;omega
 
-private theorem siblingGroup (i : Index) (h k : Nat) (lh:h<6) (bk:k<radix h) :
-    i.val/96=(radix h*nodeIndex i.val (h+1)+k)/sizeAt h := by
-  interval_cases h <;> simp [sizeAt,slots,leaves,depth,radix,nodeIndex,S4.span] at * <;> omega
+private theorem siblingGroup (i : Index) (h k : Nat) (lh:h<5) (bk:k<radix h) :
+    i.val/48=(radix h*nodeIndex i.val (h+1)+k)/halfSize h := by
+  interval_cases h <;> simp [halfSize,radix,nodeIndex,S4.span] at * <;> omega
 
 
-theorem reads {o td ps s m r} (v:View o td ps (seen (indices ps)) s) (f:Cached 6 o m r td) :
+theorem reads {o td ps s m r} (v:View o td ps (seen (indices ps)) s) (f:Cached 5 o m r td) :
     Reads o m r (savedTD s) ps := by
-  have kept (a n : Nat) (lo:5351936320≤a) (hi:a+n ≤ indexBase) :
+  have kept (a n : Nat) (lo:5335159072≤a) (hi:a+n ≤ indexBase) :
       slice (savedTD s) a n=slice td a n :=
     (savedSlice s _ _ (by unfold tdAddress;omega) hi).trans (v.afterLow _ _ lo hi)
-  have stored (h j : Nat) (low:6≤h) (high:h≤24) (bj:j<levelCount h) :
+  have stored (h j : Nat) (low:5≤h) (high:h≤24) (bj:j<levelCount h) :
       slice (savedTD s) (nodeAddress h j) 32=node (tree o m r) h j := by
     have b:=RungA.Upper.bounds h j (by omega) high bj
-    have start:=Late.levelOffset_mono (a:=6) (b:=h) low
-    change 1056964896≤Late.levelOffset h at start
+    have start:=Late.levelOffset_mono (a:=5) (b:=h) low
+    change 1040187648≤Late.levelOffset h at start
     exact (kept _ _ (by unfold nodeAddress;omega) (b.2.trans (by decide))).trans (f.stored h low high j bj)
   refine ⟨?_,?_,fun h j e b=>stored h j (by omega) (by omega) b⟩
   · intro i;have b:i.val<16777216:=i.isLt
@@ -76,7 +76,7 @@ theorem reads {o td ps s m r} (v:View o td ps (seen (indices ps)) s) (f:Cached 6
     · subst h;apply useNode;refine ⟨i,ix,Or.inl ⟨rfl,?_⟩⟩
       change k<3 at hk;change (3*(i.val/3)+k)/3=i.val/3;omega
     · by_cases real:j<levelCount h
-      · by_cases low:h<6
+      · by_cases low:h<5
         · exact useNode ⟨i,ix,Or.inr ⟨by omega,low,real,(siblingGroup i h k low hk).symm⟩⟩
         · rw [←eqv];exact stored h j (by omega) bh.le real
       · have gap:Late.Padding h p k:=⟨bh,pp,by rw [S4.radix,if_neg z] at hk;omega,Or.inr (show levelCount h≤j from Nat.le_of_not_gt real)⟩
