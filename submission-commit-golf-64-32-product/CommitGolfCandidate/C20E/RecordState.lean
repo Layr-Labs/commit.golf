@@ -39,6 +39,7 @@ structure Bordered (s : MachineState) (f : Nat → Digest) (p : Positions) (A Q 
   dec : Decoder s A Q (border f ns)
   lock : Locked f p s
   groups : ∀ n ∈ sortedGroups p, Stored f s n
+  pad : PadOK s
 
 structure Loop (o : Oracle) (m : Message) (p : Positions) (z : CompleteSaltTape120)
     (xs : List {i // i ∈ p}) (done : List Nat) (s : MachineState) (j A Q : Nat) : Prop where
@@ -56,23 +57,25 @@ structure Loop (o : Oracle) (m : Message) (p : Positions) (z : CompleteSaltTape1
   count : j+xs.length = p.card
   saved : Saved (tree o m z) done s
   cover : ∀ n, n ∈ sortedGroups p ↔ n ∈ done ∨ ∃ i ∈ xs, c4Group i.val = n
+  pad : 0 < j → PadOK s
 
-theorem group_range (p : Positions) (n : Nat) (h : n ∈ sortedGroups p) : 256 ≤ n ∧ n < 512 := by
+theorem group_range (p : Positions) (n : Nat) (h : n ∈ sortedGroups p) : 512 ≤ n ∧ n < 1024 := by
   obtain ⟨i,_,rfl⟩ := List.mem_map.mp h
-  change 256 ≤ c4Group i.val ∧ c4Group i.val < 512
+  change 512 ≤ c4Group i.val ∧ c4Group i.val < 1024
   rw [c4_val]
   have : i.val.val < 16777216 := i.val.isLt
   omega
 
 theorem Loop.empty {o : Oracle} {m : Message} {p : Positions} {z : CompleteSaltTape120}
-    {done : List Nat} {s : MachineState} {j A Q : Nat} (h : Loop o m p z [] done s j A Q) :
+    {done : List Nat} {s : MachineState} {j A Q : Nat} (pos : 0 < p.card)
+    (h : Loop o m p z [] done s j A Q) :
     Bordered s (tree o m z) p A Q 8192 (frontier p) := by
-  refine ⟨h.pc,h.common,h.x20,h.x21,h.queue,h.dec,h.lock,?_⟩
+  refine ⟨h.pc,h.common,h.x20,h.x21,h.queue,h.dec,h.lock,?_,h.pad (by have := h.count; simp at this; omega)⟩
   intro n hn
   apply h.saved.values
   simpa using (h.cover n).mp hn
 
-theorem front_limit (p : Positions) : (frontier p).length ≤ 128 :=
+theorem front_limit (p : Positions) : (frontier p).length ≤ 256 :=
   C4.frontier_count_le (sortedGroups p)
 
 end C20E

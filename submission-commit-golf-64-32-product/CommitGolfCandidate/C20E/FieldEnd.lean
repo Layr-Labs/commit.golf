@@ -23,7 +23,7 @@ theorem field_end (o : Oracle) {p B D u r : Nat} {s : MachineState} (pc : At p s
     (y2 : s.getReg .x2 = bv (u+r)) (y3 : s.getReg .x3 = bv 64)
     (y22 : s.getReg .x22 = bv B) (y23 : s.getReg .x23 = bv u) (y27 : s.getReg .x27 = bv D)
     (hu : u < 64) (hr : r < 64) (hr1 : 1 ≤ r)
-    (ad : D%8=0) (hd : D+32 ≤ 32768) (ab : B%8=0) (hb : B+16 ≤ 68719476736) :
+    (ad : D%8=0) (hd : D+32 ≤ 49152) (ab : B%8=0) (hb : B+16 ≤ 68719476736) :
     ∃ t, Reach o s t [] ∧ At (p+11) t ∧ FieldEnd s t B D u r := by
   obtain ⟨op,c⟩ := covers_at code
   change covers (p+1) (fp2 ++ fp3 .x27 r) = true at c

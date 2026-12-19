@@ -44,7 +44,7 @@ theorem records_cover {x : CheckInput} {s : MachineState}
 
 /-- Between the end of the mark area and the first ABI buffer, input memory
 is zero. The cap slots are entirely inside this gap. -/
-private theorem unfilled (x : CheckInput) (a : Nat) (ha : a < 32768) :
+private theorem unfilled (x : CheckInput) (a : Nat) (ha : a < 49152) :
     inputByte C20C.candidate .check x a = 0 := by
   have h₁ : ¬ C20C.candidate.layout.commitment ≤ a := by change ¬4294971392 ≤ a; omega
   have h₂ : ¬ C20C.candidate.layout.indices ≤ a := by change ¬17179869184 ≤ a; omega
@@ -58,9 +58,9 @@ private theorem unfilled (x : CheckInput) (a : Nat) (ha : a < 32768) :
     h₁,h₂,h₃,h₄,h₅]
 
 theorem slots_zero {x : CheckInput} {s : MachineState}
-    (h : C19B.Op.high (checkStart x) s) (n : Nat) (hn : n < 512) :
+    (h : C19B.Op.high (checkStart x) s) (n : Nat) (hn : n < 1024) :
     nw s (16384+32*n) 4 = 0 := by
-  have blank (a : Nat) (lo : 16384 ≤ a) (hi : a+8 ≤ 32768) : s.getMem (bv a) = 0 := by
+  have blank (a : Nat) (lo : 16384 ≤ a) (hi : a+8 ≤ 49152) : s.getMem (bv a) = 0 := by
     rw [upper_words h _ lo (by omega),checkStart,bv,initial_input_word C20C.candidate .check x _ (by omega)]
     rw [Finset.sum_eq_zero]
     · rfl

@@ -11,7 +11,7 @@ abbrev image := Artifact.submission.image .check
 def At (p : Nat) (s : MachineState) : Prop := s.pc.toNat = 4096 + 4*p
 
 def code (p : Nat) : Option Instruction :=
-  if h : p < 5339 then decodeInstruction (Artifact.checkCode.get 32 ⟨p,h⟩) else none
+  if h : p < 14344 then decodeInstruction (Artifact.checkCode.get 32 ⟨p,h⟩) else none
 
 def instr (p : Nat) : Option Instr := match code p with
   | some (.base i) => some i
@@ -73,7 +73,7 @@ def row (b : Block) (p : Nat) : Bool :=
       | none => false
 
 def Valid (b : Block) : Prop :=
-  b.stop ≤ 5339 ∧ b.weight b.stop = 0 ∧
+  b.stop ≤ 14344 ∧ b.weight b.stop = 0 ∧
   ∀ p, b.first ≤ p → p < b.stop → row b p = true
 
 def rows (b : Block) (p : Nat) : Nat → Bool

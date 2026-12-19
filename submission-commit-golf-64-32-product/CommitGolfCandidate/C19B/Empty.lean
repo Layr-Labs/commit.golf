@@ -13,10 +13,10 @@ open GradedTwoPermutation.Sampling GradedTwoPermutation.Sampling.C18 GradedParen
 
 abbrev oi := Artifact.submission.image .opening
 def openWord (p : Nat) : Option Instruction :=
-  if h : p < 4937 then decodeInstruction (Artifact.openingCode.get 32 ⟨p,h⟩) else none
+  if h : p < 10819 then decodeInstruction (Artifact.openingCode.get 32 ⟨p,h⟩) else none
 
 theorem open_fetch {s : MachineState} {i : Instr} {p : Nat} (hp : At p s)
-    (lt : p < 4937) (h : openWord p = some (.base i)) : fetch oi s = some (.base i) := by
+    (lt : p < 10819) (h : openWord p = some (.base i)) : fetch oi s = some (.base i) := by
   have g : (ArtifactEncoding.decode 32 Artifact.openingCode)[p]? = some
       (Artifact.openingCode.get 32 ⟨p,lt⟩) := by
     simp only [ArtifactEncoding.decode,List.getElem?_ofFn,lt,↓reduceDIte]

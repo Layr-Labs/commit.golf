@@ -50,7 +50,7 @@ theorem fixedStraight {o : Oracle} {s : MachineState} {p : Nat} {code : List Ins
   | cons i rest ih =>
     obtain ⟨op, cov⟩ := covers_at covered
     obtain ⟨ne, run, next, _, ok⟩ := valid
-    have bound : p < 4937 := by
+    have bound : p < 10819 := by
       by_contra h
       simp [atWord, h] at op
     have atNext : C19B.At (p+1) (execInstrBr s i) := by

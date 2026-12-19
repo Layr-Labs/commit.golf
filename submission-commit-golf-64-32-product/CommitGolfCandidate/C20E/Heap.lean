@@ -37,12 +37,14 @@ theorem heap_bound (c : Compression) (d : DigestTape) (n : Nat) (pos : 0 < n) :
     rw [storedWidth,ite_eq_right (by omega),ite_eq_right (by omega)]
     exact BitVec.isLt _
 
-theorem cap_stored (c : Compression) (d : DigestTape) (n : Nat) (pos : 0 < n) (lim : n < 512) :
+theorem cap_stored (c : Compression) (d : DigestTape) (n : Nat) (pos : 0 < n) (lim : n < 1024) :
     (gradedHeap c d n).toNat < 2 ^ capWidth n := by
   have e : storedWidth n = capWidth n := by
     unfold storedWidth capWidth
     by_cases h : 256 ≤ n
-    · rw [ite_eq_left ⟨h,by omega⟩,hardIndex,ite_eq_left lim,ite_eq_left h];rfl
+    · by_cases h5 : n < 512
+      · rw [ite_eq_left ⟨h,by omega⟩,hardIndex,ite_eq_left h5,ite_eq_left h];rfl
+      · rw [ite_eq_left ⟨h,by omega⟩,hardIndex,ite_eq_right h5,ite_eq_left lim,ite_eq_left h];rfl
     · rw [ite_eq_right (by omega),ite_eq_left (by omega),ite_eq_left (by omega),ite_eq_right h]
   rw [← e];exact heap_bound c d n pos
 

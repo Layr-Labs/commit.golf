@@ -72,7 +72,7 @@ theorem read_node (h : Fits t c p m s) (n : Nat) (g : 0 < n) :
 def record (a : Sparse) (f : Compression) (π : BiPermutation Block) (i : Index) :
     List (Nat × Digest) :=
   (120, (recoverSalt a π i).setWidth 256) ::
-    (List.range 16).map fun h => (levelWidth h,
+    (List.range 15).map fun h => (levelWidth h,
       if h = 0 then leaves a (mate i)
       else nodes a f (((LENGTH+i.val) / 2^h) ^^^ 1))
 
@@ -87,12 +87,12 @@ theorem read_record (h : Fits t c p m s) (i : Index) :
   · subst z
     rw [ite_eq_left rfl,read_leaves h,pow_zero,Nat.div_one,leaf_mate_node i.val i.isLt]
     exact congrArg (fun v => (levelWidth 0,v)) (gradedHeap_leaf c (tape c p m s) (mate i)).symm
-  · rw [ite_eq_right z, read_node h _ (level_node_pos i.val i.isLt level (by omega) hl').1]
+  · rw [ite_eq_right z, read_node h _ (level_node_pos i.val i.isLt level (by omega) (by omega)).1]
 
 def reconstruct (a : Sparse) (f : Compression) (π : BiPermutation Block) (pos : Positions) : Proof :=
   if pos.card = 0 then [] else
     encodeFields ((pos.attach.sort (fun i j => i.val ≤ j.val)).flatMap (fun i => record a f π i.val) ++
-      (capFrontierNodes (sortedGroups pos) 1 8).map (fun n => (capWidth n,nodes a f n)))
+      (capFrontierNodes (sortedGroups pos) 1 9).map (fun n => (capWidth n,nodes a f n)))
 
 theorem sparse_view (h : Fits t c p m s) (pos : Positions) :
     (t.high 1,reconstruct t c p pos) = honestView c4Builder120 c p m pos s := by
@@ -108,7 +108,7 @@ theorem sparse_view (h : Fits t c p m s) (pos : Positions) :
       funext i
       exact read_record h i.val
     · refine List.map_congr_left fun n hn => ?_
-      obtain ⟨a,_⟩ := frontier_range (sortedGroups pos) 8 1 le_rfl (by norm_num) n hn
+      obtain ⟨a,_⟩ := frontier_range (sortedGroups pos) 9 1 le_rfl (by norm_num) n hn
       rw [read_node h n a]
 
 end GradedTwoPermutation.Sampling.C18

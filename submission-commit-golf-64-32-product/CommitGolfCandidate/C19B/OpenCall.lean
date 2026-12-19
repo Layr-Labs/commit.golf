@@ -43,7 +43,7 @@ theorem ask {s : MachineState} {p cost : Nat} (pc : At p s) (op : atWord p = som
     Seg s cost 1 (fun v => At (p+1) v ∧ SameRegs s v) := by
   obtain ⟨q,hq,rfl⟩ := arg
   have pos : 0 < oracleCycles q := by cases q <;> simp [oracleCycles,COMPRESSION_CYCLES,PERMUTATION_CYCLES]
-  have bound : p < 4937 := by by_contra h; simp [atWord,h] at op
+  have bound : p < 10819 := by by_contra h; simp [atWord,h] at op
   have fetch := fetchO pc op
   intro enable f hf e he
   cases f with

@@ -5,7 +5,7 @@ open GradedTwoPermutation.Sampling GradedTwoPermutation.Sampling.C18
 open C20B (fastBits slowBits proofBase slowBase)
 set_option autoImplicit false
 set_option maxHeartbeats 1800000
-set_option maxRecDepth 8192
+set_option maxRecDepth 200000
 set_option exponentiation.threshold 2048
 
 open C19B.Op (Marks high lvl lvl_lt scanStep dfs picked left_len right_len)
@@ -14,7 +14,7 @@ set_option maxHeartbeats 4000000
 theorem traverse (o : Oracle) {s : MachineState} {g ns : List Nat} {k len p n : Nat} (d : Nat)
     (pc : At p s) (code : covers p (dfs n d) = true) (h : ScanState k len g ns s)
     (lim : k ≤ 16777216) (space : 8*ns.length+(dfs n d).length ≤ 8000)
-    (hd : d < 8) (b : lvl d n) :
+    (hd : d < 9) (b : lvl d n) :
     ∃ t, Reach o s t [] ∧ At (p+(dfs n d).length) t ∧
       ScanState k len g (ns++picked g n d) t ∧ high s t ∧ 8*(picked g n d).length ≤ (dfs n d).length := by
   have lenSlot (m : Nat) : 8 ≤ (scanStep m).length := by
@@ -45,28 +45,81 @@ theorem traverse (o : Oracle) {s : MachineState} {g ns : List Nat} {k len p n : 
     · simpa only [List.append_assoc] using vu
     · simp only [List.length_append];omega
 
-set_option maxHeartbeats 12000000 in
-theorem scan_left : covers 40 (dfs 2 7) = true := by decide +kernel
-set_option maxHeartbeats 12000000 in
-theorem scan_right : covers 2208 (dfs 3 7) = true := by decide +kernel
+set_option maxHeartbeats 24000000 in
+theorem scan_left : covers 5339 (dfs 2 8) = true := by decide +kernel
+set_option maxHeartbeats 24000000 in
+theorem scan_right : covers 9811 (dfs 3 8) = true := by decide +kernel
+
+private theorem jal_eq_setPC (s : MachineState) (k : BitVec 21) :
+    execInstrBr s (.JAL .x0 k) = s.setPC (s.pc + signExtend21 k) := rfl
+
+private theorem setPC_mem (s : MachineState) (w : Word) :
+    (s.setPC w).mem = s.mem := rfl
+
+private theorem setPC_shadow_mem (s : MachineState) (w : Word) :
+    (shadow (s.setPC w)).mem = (shadow s).mem := rfl
+
+private theorem ScanState_setPC {k len : Nat} {g ns : List Nat} {t : MachineState} {w : Word}
+    (vt : ScanState k len g ns t) : ScanState k len g ns (t.setPC w) := by
+  have hreg : ∀ r, (t.setPC w).getReg r = t.getReg r := fun r => MachineState.getReg_setPC ..
+  have hmem : (t.setPC w).mem = t.mem := setPC_mem t w
+  have hsh : (shadow (t.setPC w)).mem = (shadow t).mem := setPC_shadow_mem t w
+  have hshr : ∀ r, (shadow (t.setPC w)).getReg r = (shadow t).getReg r :=
+    fun r => by simp [shadow, MachineState.getReg, MachineState.setReg, MachineState.setPC]
+  refine ⟨⟨⟨⟨by rw [hshr];exact vt.core.regs.trap,
+    by rw [hshr];exact vt.core.regs.out,
+    by rw [hshr];exact vt.core.regs.size,
+    by rw [hshr];exact vt.core.regs.start,
+    fun j hj => by
+      have := vt.core.regs.loaded j hj
+      simpa only [C19B.Op.Loaded, MachineState.getMem, hsh] using this⟩,
+    fun d n hd b' => by
+      have := vt.core.regs.flags d n hd b'
+      simpa only [C19B.Op.flag, C19B.mb, MachineState.getByte, MachineState.getMem, hsh] using this,
+    by rw [hshr];exact vt.core.regs.begin,
+    by rw [hshr];exact vt.core.regs.endPtr,
+    by rw [hshr];exact vt.core.regs.count,
+    by rw [hshr];exact vt.core.regs.lower⟩,
+    vt.core.values.congr hsh⟩,
+    by rw [hreg];exact vt.root, by rw [hreg];exact vt.base,
+    by rw [hreg];exact vt.values, by rw [hreg];exact vt.size,
+    fun n hn => by
+      have := vt.empty n hn
+      simpa only [MachineState.getByte, MachineState.getMem, hmem] using this⟩
 
 theorem scan_frontier (o : Oracle) {s : MachineState} {k len : Nat} {g : List Nat}
-    (pc : At 40 s) (lim : k ≤ 16777216) (h : ScanState k len g [] s)
-    (root : capIsMarked g 1 8 = true) :
-    ∃ t, Reach o s t [] ∧ At 4376 t ∧ ScanState k len g (capFrontierNodes g 1 8) t ∧ high s t := by
-  have l := traverse o 7 pc scan_left h lim (by rw [left_len];decide)
+    (pc : At 5339 s) (lim : k ≤ 16777216) (h : ScanState k len g [] s)
+    (root : capIsMarked g 1 9 = true) :
+    ∃ t, Reach o s t [] ∧ At 4376 t ∧ ScanState k len g (capFrontierNodes g 1 9) t ∧ high s t := by
+  have c := (C19B.Op.caps g).count
+  have l := traverse o 8 pc scan_left h lim (by rw [left_len];decide)
     (by decide) (by unfold lvl;decide)
   rw [left_len] at l
   obtain ⟨u,ru,au,vu,mu,b⟩ := l
   rw [List.nil_append] at vu
-  have r := traverse o 7 (show At 2208 u from au) scan_right vu lim (by rw [right_len];omega)
+  have r := traverse o 8 (show At 9811 u from au) scan_right vu lim (by rw [right_len];omega)
     (by decide) (by unfold lvl;decide)
   rw [right_len] at r
   obtain ⟨t,rt,at',vt,mt,_⟩ := r
-  have e : capFrontierNodes g 1 8 = picked g 2 7 ++ picked g 3 7 := by
-    rw [show (8:Nat) = 7+1 by rfl,capFrontierNodes,ite_eq_left root,picked,picked,
+  let z := execInstrBr t (.JAL .x0 2057524)
+  have rz : Reach o t z [] :=
+    one_step (o := o) (show At 14283 t from at')
+      (show instr 14283 = some (.JAL .x0 2057524) by decide +kernel)
+      (fun h => by cases h)
+      (by simp [ordinaryStep, memoryArgumentsValid, memAccess])
+  have az : At 4376 z := by
+    have tpc : At 14283 t := at'
+    unfold At C19B.At at tpc ⊢
+    change (t.pc + signExtend21 2057524).toNat = 4096 + 4 * 4376
+    have hse : signExtend21 2057524 = bv (18446744073709551616 - 4 * (14283 - 4376)) := by decide
+    rw [hse, BitVec.toNat_add, tpc, bv_toNat (by omega), two64]
+  have e : capFrontierNodes g 1 9 = picked g 2 8 ++ picked g 3 8 := by
+    rw [show (9:Nat) = 8+1 by rfl,capFrontierNodes,ite_eq_left root,picked,picked,
       ite_eq_left root,ite_eq_left root]
   rw [e]
-  exact ⟨t,ru.trans rt,at',vt,C20B.high_trans mu mt⟩
+  have jal_eq : z = t.setPC (t.pc + signExtend21 2057524) := jal_eq_setPC t 2057524
+  have vz : ScanState k len g (picked g 2 8 ++ picked g 3 8) z := by
+    rw [jal_eq]; exact ScanState_setPC vt
+  exact ⟨z,(ru.trans rt).trans rz,az,vz,C20B.high_trans (C20B.high_trans mu mt) (fun a _ => by rw [jal_eq]; exact congrFun (setPC_mem t _) a)⟩
 
 end C20E

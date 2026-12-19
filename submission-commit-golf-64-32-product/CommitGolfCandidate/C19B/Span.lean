@@ -23,8 +23,8 @@ theorem tagCall {i : Instr} (h : isCall i = true) : i = .ECALL := by
   · rfl
   contradiction
 
-theorem cnt_byte_safe (s : MachineState) (x : Word) (v : BitVec 8) {t : Nat} (ht : t ≤ 255)
-    (out : 1280 ≤ x.toNat ∨ x.toNat + 1 ≤ 1024) :
+theorem cnt_byte_safe (s : MachineState) (x : Word) (v : BitVec 8) {t : Nat} (ht : t ≤ 511)
+    (out : 1536 ≤ x.toNat ∨ x.toNat + 1 ≤ 1024) :
     cnt (s.setByte x v) t = cnt s t := by
   unfold cnt flags
   congr 1
@@ -37,8 +37,8 @@ theorem cnt_byte_safe (s : MachineState) (x : Word) (v : BitVec 8) {t : Nat} (ht
   rw [g]
 
 theorem transfer {b : Block} {p : Nat} {s n : MachineState} {i : Instr} {fee t : Nat}
-    (hp : At p s) (small : p < 5339) (hs : Holds (b.pre p) s) (ok : row b p = true)
-    (hi : instr p = some i) (step : Move s i n fee) (ht : t ≤ 255) :
+    (hp : At p s) (small : p < 14344) (hs : Holds (b.pre p) s) (ok : row b p = true)
+    (hi : instr p = some i) (step : Move s i n fee) (ht : t ≤ 511) :
     ∃ (q : Nat × AState) (d : Nat), edge b p d q = true ∧ At q.1 n ∧
       Holds q.2 n ∧ Keeps b s n ∧ cnt n t + fee ≤ cnt s t + d := by
   have low : 4096 + 4 * p + 4 < 18446744073709551616 := by omega
@@ -62,7 +62,7 @@ theorem transfer {b : Block} {p : Nat} {s n : MachineState} {i : Instr} {fee t :
         · simp only [hsafe, ↓reduceIte] at ok
           have am := address_mem hs a off
           simp only [sbSafe, writeOK, Bool.and_eq_true, decide_eq_true_eq] at hsafe
-          have out : 1280 ≤ (s.getReg a + signExtend12 off).toNat ∨
+          have out : 1536 ≤ (s.getReg a + signExtend12 off).toNat ∨
               (s.getReg a + signExtend12 off).toNat + 1 ≤ 1024 := by
             have := am.1; have := am.2; omega
           refine ⟨_,0,ok,pc_next hp low,holds_same hs ?_,?_,?_⟩
@@ -120,7 +120,7 @@ theorem reject {s : MachineState} (hp : At 5313 s) : Safe s 2 0 := by
 
 theorem span {b : Block} (hb : Valid b) (ordered : b.first ≤ b.stop) {s : MachineState}
     (hp : At b.first s) (hs : Holds (b.pre b.first) s) {t T C : Nat}
-    (ht : t ≤ 255) (hT : 2 ≤ T)
+    (ht : t ≤ 511) (hT : 2 ≤ T)
     (endB : ∀ n, At b.stop n → Holds (b.pre b.stop) n → Keeps b s n →
        Safe n T (C + cnt n t)) :
     Safe s (T + b.time b.first) (C + cnt s t + b.weight b.first) := by

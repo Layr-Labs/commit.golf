@@ -18,10 +18,10 @@ def hit : Nat → Nat → Nat → Bool
 def unchanged (s t : MachineState) : Prop :=
   ∀ r, r ≠ .x4 → t.getReg r = s.getReg r
 def doneWalk (s : MachineState) (k g : Nat) (t : MachineState) : Prop :=
-  unchanged s t ∧ high s t ∧ ∀ n, n < 512 →
+  unchanged s t ∧ high s t ∧ ∀ n, n < 1024 →
     flag t n = if hit k g n then 1 else flag s n
 
-theorem walk_once {s : MachineState} {g : Nat} (lt : g < 512)
+theorem walk_once {s : MachineState} {g : Nat} (lt : g < 1024)
     (reg : regs s .x4 = g) (one : s.getReg .x3 = 1) :
     let i := Instr.SB .x4 .x3 1024
     ordinaryStep s (.base i) = some (execInstrBr s i) ∧ doneWalk s 0 g (execInstrBr s i) := by
@@ -52,7 +52,7 @@ theorem walk_len (k : Nat) : (walk k).length = 2*k+1 ∧ price (walk k) = 2*k+1 
     simp only [walk,price,instructionCycles,List.length_cons,ih.1,ih.2]
     constructor <;> omega
 
-theorem walk_effect (k : Nat) (s : MachineState) (g : Nat) (lt : g < 512)
+theorem walk_effect (k : Nat) (s : MachineState) (g : Nat) (lt : g < 1024)
     (reg : regs s .x4 = g) (one : s.getReg .x3 = 1) :
     linearOK s (walk k) ∧ doneWalk s k g (seq s (walk k)) := by
   induction k generalizing s g with

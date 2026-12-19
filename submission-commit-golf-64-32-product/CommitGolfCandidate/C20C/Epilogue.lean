@@ -9,7 +9,7 @@ set_option maxHeartbeats 8000000
 set_option maxRecDepth 32768
 
 def epiA : List Instr :=
-  [.SRLI .x27 .x19 16, .ANDI .x27 .x27 255, .SLLI .x28 .x27 5, .LUI .x1 2, .ADD .x28 .x28 .x1,
+  [.SRLI .x27 .x19 15, .ANDI .x27 .x27 511, .SLLI .x28 .x27 5, .LUI .x1 4, .ADD .x28 .x28 .x1,
    .ADD .x28 .x28 .x9, .LBU .x1 .x27 512]
 
 def cmpBlk (k : Nat) : List Instr :=
@@ -45,7 +45,7 @@ theorem bv_shl {a : Nat} (k : Nat) (h : a * 2 ^ k < W64) : bv a <<< k = bv (a * 
   rw [BitVec.toNat_shiftLeft, bv_toNat (lt_of_le_of_lt (Nat.le_mul_of_pos_right _ (by positivity)) h),
     bv_toNat h, Nat.shiftLeft_eq, Nat.mod_eq_of_lt (by rw [two64] at *; omega)]
 
-theorem lui2 : BitVec.signExtend 64 (BitVec.zeroExtend 32 2#20 <<< 12) = bv 8192 := by decide
+theorem lui4 : BitVec.signExtend 64 (BitVec.zeroExtend 32 4#20 <<< 12) = bv 16384 := by decide
 
 theorem zext_ne {b : BitVec 8} (h : b ≠ 0) : b.zeroExtend 64 ≠ 0 := by
   intro e
@@ -59,24 +59,24 @@ theorem zext_ne {b : BitVec 8} (h : b ≠ 0) : b.zeroExtend 64 ≠ 0 := by
 theorem epiA_run {o : Oracle} {s : MachineState} {I : Nat} (pc : At 5181 s) (hI : I < 2 ^ 24)
     (r19 : s.getReg .x19 = bv I) (r9 : s.getReg .x9 = bv 16384) :
     Reach o s (seq s epiA) [] ∧ At 5188 (seq s epiA) ∧
-      ((seq s epiA).getReg .x27 = bv (I / 65536) ∧
-        (seq s epiA).getReg .x28 = bv (24576 + 32 * (I / 65536)) ∧
-        (seq s epiA).getReg .x1 = (s.getByte (bv (512 + I / 65536))).zeroExtend 64) ∧
+      ((seq s epiA).getReg .x27 = bv (I / 32768) ∧
+        (seq s epiA).getReg .x28 = bv (32768 + 32 * (I / 32768)) ∧
+        (seq s epiA).getReg .x1 = (s.getByte (bv (512 + I / 32768))).zeroExtend 64) ∧
       (∀ q, q ≠ .x1 → q ≠ .x27 → q ≠ .x28 → (seq s epiA).getReg q = s.getReg q) ∧
       (seq s epiA).mem = s.mem := by
-  have e1 : bv I >>> 16 = bv (I / 65536) := by rw [bv_shr 16 (by omega)]; norm_num
-  have e1b : bv (I / 65536) &&& 255#64 = bv (I / 65536) := by
+  have e1 : bv I >>> 15 = bv (I / 32768) := by rw [bv_shr 15 (by omega)]; norm_num
+  have e1b : bv (I / 32768) &&& 511#64 = bv (I / 32768) := by
     apply BitVec.eq_of_toNat_eq
-    rw [BitVec.toNat_and, bv_toNat (by omega), show (255#64 : BitVec 64).toNat = 255 by decide,
-      Nat.and_two_pow_sub_one_eq_mod _ 8, Nat.mod_eq_of_lt (by omega)]
-  have e2 : bv (I / 65536) <<< 5 = bv (I / 65536 * 32) := bv_shl 5 (by omega)
-  have ok : linearOK s epiA := by sym [epiA, r19, r9, e1, e1b, e2, lui2]
+    rw [BitVec.toNat_and, bv_toNat (by omega), show (511#64 : BitVec 64).toNat = 511 by decide,
+      Nat.and_two_pow_sub_one_eq_mod _ 9, Nat.mod_eq_of_lt (by omega)]
+  have e2 : bv (I / 32768) <<< 5 = bv (I / 32768 * 32) := bv_shl 5 (by omega)
+  have ok : linearOK s epiA := by sym [epiA, r19, r9, e1, e1b, e2, lui4]
   obtain ⟨R, A⟩ := straight (o := o) pc cEpiA ok
   refine ⟨R, A, ?_, ?_, ?_⟩
   · refine ⟨?_, ?_, ?_⟩
-    · sym [epiA, r19, r9, e1, e1b, e2, lui2]
-    · sym [epiA, r19, r9, e1, e1b, e2, lui2]; congr 1; omega
-    · sym [epiA, r19, r9, e1, e1b, e2, lui2]; rw [Nat.add_comm]
+    · sym [epiA, r19, r9, e1, e1b, e2, lui4]
+    · sym [epiA, r19, r9, e1, e1b, e2, lui4]; congr 1; omega
+    · sym [epiA, r19, r9, e1, e1b, e2, lui4]; rw [Nat.add_comm]
   · intro q h1 h27 h28
     have h1' := Ne.symm h1
     have h27' := Ne.symm h27
@@ -138,11 +138,11 @@ theorem cmp_run {o : Oracle} {u : MachineState} {k Sl : Nat} (pc : At (5189 + 4 
       i3' (by omega) (by norm_num)
     exact ⟨u3, (R1.trans R2).trans R3, A3⟩
 
-theorem save_run {o : Oracle} {u : MachineState} {g : Nat} (pc : At 5206 u) (hg : g < 256)
-    (r27 : u.getReg .x27 = bv g) (r28 : u.getReg .x28 = bv (24576 + 32 * g)) (r26 : u.getReg .x26 = bv 128) :
+theorem save_run {o : Oracle} {u : MachineState} {g : Nat} (pc : At 5206 u) (hg : g < 512)
+    (r27 : u.getReg .x27 = bv g) (r28 : u.getReg .x28 = bv (32768 + 32 * g)) (r26 : u.getReg .x26 = bv 128) :
     ∃ t, Reach o u t [] ∧ At 5216 t ∧
       (∀ x < W64, t.getByte (bv x) =
-        if 24576 + 32 * g ≤ x ∧ x < 24576 + 32 * g + 32 then u.getByte (bv (128 + (x - (24576 + 32 * g))))
+        if 32768 + 32 * g ≤ x ∧ x < 32768 + 32 * g + 32 then u.getByte (bv (128 + (x - (32768 + 32 * g))))
         else if x = 512 + g then 1 else u.getByte (bv x)) ∧
       (∀ q, q ≠ .x1 → t.getReg q = u.getReg q) := by
   obtain ⟨cS, cC⟩ := (covers_append _ _ _).mp cSave
@@ -151,7 +151,7 @@ theorem save_run {o : Oracle} {u : MachineState} {g : Nat} (pc : At 5206 u) (hg 
   obtain ⟨u1, hu1⟩ : ∃ u1, u1 = seq u saveA := ⟨_, rfl⟩
   rw [← hu1] at R1 A1
   have y26 : u1.getReg .x26 = bv 128 := by rw [hu1]; sym [saveA, r27, getReg_x0', r26]
-  have y28 : u1.getReg .x28 = bv (24576 + 32 * g) := by rw [hu1]; sym [saveA, r27, getReg_x0', r28]
+  have y28 : u1.getReg .x28 = bv (32768 + 32 * g) := by rw [hu1]; sym [saveA, r27, getReg_x0', r28]
   have yb : ∀ x < W64, u1.getByte (bv x) = if g + 512 = x then 1 else u.getByte (bv x) := by
     intro x hx
     rw [hu1]

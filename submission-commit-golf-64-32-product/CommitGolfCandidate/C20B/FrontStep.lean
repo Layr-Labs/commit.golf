@@ -27,7 +27,7 @@ theorem FrontK.pc {td : TD} {b len a : Nat} {fs : Fields} {ns : List Nat} {s : M
 
 theorem front_enter (o : Oracle) {td : TD} {b len a n : Nat} {fs : Fields} {ns : List Nat}
     {s : MachineState} (pc : At 4863 s) (h : Front td b len a fs (n::ns) s)
-    (lo : 8192 ≤ a) (lim : a+2*(ns.length+1) ≤ 8448) :
+    (lo : 8192 ≤ a) (lim : a+2*(ns.length+1) ≤ 8704) :
     Reaches o s (fun t => At 4866 t ∧ FrontK td b len a fs (n::ns) t) := by
   have ne : s.getReg .x20 ≠ s.getReg .x21 := by
     rw [h.start,h.last,List.length_cons]
@@ -52,7 +52,7 @@ theorem front_enter (o : Oracle) {td : TD} {b len a n : Nat} {fs : Fields} {ns :
 /-- Load the next node number, locate its heap word and advance the cursor. -/
 theorem front_loadK (o : Oracle) {td : TD} {b len a n : Nat} {fs : Fields} {ns : List Nat}
     {s : MachineState} (pc : At 4866 s) (h : FrontK td b len a fs (n::ns) s)
-    (lo : 8192 ≤ a) (even : a%2=0) (lim : a+2*(ns.length+1) ≤ 8448) :
+    (lo : 8192 ≤ a) (even : a%2=0) (lim : a+2*(ns.length+1) ≤ 8704) :
     Reaches o s (fun t => At 4870 t ∧ FrontK td b len (a+2) fs ns t ∧
       (t.getReg .x26).toNat = n ∧ t.getReg .x27 = bv (8589934592+32*n)) := by
   have hf := h.front
@@ -86,7 +86,7 @@ theorem front_loadK (o : Oracle) {td : TD} {b len a n : Nat} {fs : Fields} {ns :
 theorem front_fieldK {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {R : Published}
     (ok : Matches o m salts R) {b len a n p r : Nat} {fs : Fields} {ns : List Nat}
     {s : MachineState} (pc : At p s) (h : FrontK R.2 b len a fs ns s)
-    (lo : 8192 ≤ a) (lim : a+2*ns.length ≤ 8448) (pos : 0 < n) (hn : n < 512)
+    (lo : 8192 ≤ a) (lim : a+2*ns.length ≤ 8704) (pos : 0 < n) (hn : n < 1024)
     (src : s.getReg .x27 = bv (8589934592+32*n))
     (room : Room b (fs++[capField R.2 o n])) (size : capWidth n = 192+r)
     (cov : covers p (fieldN r) = true) (bd : p+18 ≤ 4937) :
@@ -106,7 +106,7 @@ theorem front_fieldK {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {R
 theorem front_routeK {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {R : Published}
     (ok : Matches o m salts R) {b len a n : Nat} {fs : Fields} {ns : List Nat}
     {s : MachineState} (pc : At 4870 s) (h : FrontK R.2 b len a fs ns s)
-    (lo : 8192 ≤ a) (lim : a+2*ns.length ≤ 8448) (pos : 0 < n) (hn : n < 512)
+    (lo : 8192 ≤ a) (lim : a+2*ns.length ≤ 8704) (pos : 0 < n) (hn : n < 1024)
     (key : (s.getReg .x26).toNat = n)
     (src : s.getReg .x27 = bv (8589934592+32*n))
     (room : Room b (fs++[capField R.2 o n])) :
@@ -141,7 +141,7 @@ theorem front_routeK {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {R
 /-- More elements: the BNE returns to the load. -/
 theorem front_again (o : Oracle) {td : TD} {b len a n : Nat} {fs : Fields} {ns : List Nat}
     {s : MachineState} (pc : At 4889 s ∨ At 4913 s) (h : FrontK td b len a fs (n::ns) s)
-    (lim : a+2*(ns.length+1) ≤ 8448) :
+    (lim : a+2*(ns.length+1) ≤ 8704) :
     Reaches o s (fun t => At 4866 t ∧ FrontK td b len a fs (n::ns) t) := by
   have hf := h.front
   have ne : s.getReg .x20 ≠ s.getReg .x21 := by

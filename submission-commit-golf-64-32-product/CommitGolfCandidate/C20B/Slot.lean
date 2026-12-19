@@ -37,7 +37,7 @@ structure Scanning (k : Nat) (g ns : List Nat) (s : MachineState) : Prop where
   values : Queue s 8192 ns
 
 theorem slot_store {s : MachineState} {k n : Nat} {g ns : List Nat}
-    (h : Scanning k g ns s) (hn : n < 512) :
+    (h : Scanning k g ns s) (hn : n < 1024) :
     (seq s (C19B.Op.scanStep n)).mem =
       (s.setHalfword (bv (8192+2*ns.length)) (BitVec.ofNat 16 n)).mem := by
   have addr : s.getReg .x21 + signExtend12 0 = bv (8192+2*ns.length) := by
@@ -50,7 +50,7 @@ theorem slot_store {s : MachineState} {k n : Nat} {g ns : List Nat}
   split <;> rfl
 
 theorem slot_values {s : MachineState} {k n d : Nat} {g ns : List Nat} (h : Scanning k g ns s)
-    (lim : k ≤ 16777216) (size : ns.length ≤ 1000) (hd : d < 8) (b : lvl d n) :
+    (lim : k ≤ 16777216) (size : ns.length ≤ 1000) (hd : d < 9) (b : lvl d n) :
     Scanning k g (ns ++ selectedNodes g n d) (seq s (C19B.Op.scanStep n)) ∧
       high s (seq s (C19B.Op.scanStep n)) := by
   have lt := lvl_lt b
@@ -69,7 +69,7 @@ theorem slot_values {s : MachineState} {k n d : Nat} {g ns : List Nat} (h : Scan
 theorem scan_slot (o : Oracle) {s : MachineState} {k n d p : Nat} {g ns : List Nat}
     (pc : At p s) (cov : covers p (C19B.Op.scanStep n) = true)
     (h : Scanning k g ns s) (lim : k ≤ 16777216) (size : ns.length ≤ 1000)
-    (hd : d < 8) (b : lvl d n) :
+    (hd : d < 9) (b : lvl d n) :
     Reaches o s (fun v => At (p+(C19B.Op.scanStep n).length) v ∧
       Scanning k g (ns ++ selectedNodes g n d) v ∧ high s v) := by
   apply (fixedStraight pc cov (slot_ok (lvl_lt b) size h.regs.endPtr)).reaches.imp

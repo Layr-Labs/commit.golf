@@ -45,7 +45,7 @@ def frConst : List Instr := [.ADDI .x11 .x0 64, .ADDI .x12 .x0 256]
 theorem frConst_code : covers 4864 frConst = true := by decide +kernel
 
 theorem enter {s : MachineState} {i r a b u len : Nat} (pc : At 4863 s)
-    (h : Edge i (r+1) a b u len s) (lim : i+2*(r+1) ≤ 8448) :
+    (h : Edge i (r+1) a b u len s) (lim : i+2*(r+1) ≤ 8704) :
     Seg s 3 0 (fun v => At 4866 v ∧ EdgeK i (r+1) a b u len v) := by
   have ne : s.getReg .x20 ≠ s.getReg .x21 := by
     rw [h.start,h.last]
@@ -70,7 +70,7 @@ def frLoadK : List Instr := [
 theorem frLoadK_code : covers 4866 frLoadK = true := by decide +kernel
 
 theorem locateK {s : MachineState} {i r a b u len : Nat} (pc : At 4866 s)
-    (h : EdgeK i (r+1) a b u len s) (even : i%2=0) (lim : i+2*(r+1) ≤ 8448) :
+    (h : EdgeK i (r+1) a b u len s) (even : i%2=0) (lim : i+2*(r+1) ≤ 8704) :
     Seg s 4 0 (fun v => At 4870 v ∧ EdgeK (i+2) r a b u len v ∧
       ∃ y, v.getReg .x27 = bv y ∧ Readable y) := by
   have ok : accessValid (s.getReg .x20 + signExtend12 0) 2 = true := by

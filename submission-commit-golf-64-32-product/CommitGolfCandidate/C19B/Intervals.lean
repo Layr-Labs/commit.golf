@@ -140,7 +140,7 @@ theorem holds_same {a : AState} {st nxt : MachineState} (h : Holds a st)
 /-! ### Memory predicates -/
 
 def LowFrame (st nxt : MachineState) : Prop :=
-  ∀ a : Word, 1024 ≤ a.toNat → a.toNat < 1280 → nxt.mem a = st.mem a
+  ∀ a : Word, 1024 ≤ a.toNat → a.toNat < 1536 → nxt.mem a = st.mem a
 
 theorem LowFrame.refl (st : MachineState) : LowFrame st st := fun _ _ _ => rfl
 theorem LowFrame.trans {a b c : MachineState} (ab : LowFrame a b) (bc : LowFrame b c) : LowFrame a c :=
@@ -369,7 +369,7 @@ def absStep (pc : Nat) (a : AState) : Instr → Option AStep
 /-- The whole store or response lies outside the protected array, without wrap. -/
 def writeOK : Option (Itv × Nat) → Bool
   | none => true
-  | some (address, width) => decide (1280 ≤ address.lo ∨ address.hi + width ≤ 1024) && decide (address.hi + width ≤ 18446744073709551616)
+  | some (address, width) => decide (1536 ≤ address.lo ∨ address.hi + width ≤ 1024) && decide (address.hi + width ≤ 18446744073709551616)
 
 /-! ### Soundness of one ordinary step -/
 
@@ -455,7 +455,7 @@ theorem store_case {pc : Nat} {a : AState} {address : Itv} {width : Nat} {st nxt
     (hH : Holds a st) (x : Word) (hx : address.Mem x.toNat)
     (hw : writeOK (storeStep pc a address width).write = true)
     (shape : nxt.pc = st.pc + 4) (regs : ∀ r, nxt.getReg r = st.getReg r)
-    (frame : (1280 ≤ x.toNat ∨ x.toNat < 1024) → LowFrame st nxt) (pos : 0 < width) :
+    (frame : (1536 ≤ x.toNat ∨ x.toNat < 1024) → LowFrame st nxt) (pos : 0 < width) :
     ∃ q ∈ (storeStep pc a address width).succs, nxt.pc.toNat = 4096 + 4 * q.1 ∧ Holds q.2 nxt ∧
       (∀ r : Reg, (storeStep pc a address width).dest ≠ some r → nxt.getReg r = st.getReg r) ∧
       LowFrame st nxt := by
@@ -688,7 +688,7 @@ theorem absStep_sound {pc : Nat} {a : AState} {i : Instr} {s : AStep} (hs : absS
 /-! ### The oracle reply write -/
 
 theorem foldl_setByte_frame (f : Nat → BitVec 8) (addr : Word)
-    (hlo : 1280 ≤ addr.toNat ∨ addr.toNat + 200 ≤ 1024) (hhi : addr.toNat + 200 ≤ 18446744073709551616) :
+    (hlo : 1536 ≤ addr.toNat ∨ addr.toNat + 200 ≤ 1024) (hhi : addr.toNat + 200 ≤ 18446744073709551616) :
     ∀ (l : List Nat) (st : MachineState), (∀ i ∈ l, i < 200) →
       (l.foldl (fun s i => s.setByte (addr + BitVec.ofNat 64 i) (f i)) st).regs = st.regs ∧
       (l.foldl (fun s i => s.setByte (addr + BitVec.ofNat 64 i) (f i)) st).pc = st.pc ∧
@@ -712,7 +712,7 @@ theorem foldl_setByte_frame (f : Nat → BitVec 8) (addr : Word)
     simp [MachineState.setByte, MachineState.setMem, ne]
 
 theorem writeBits_frame {bits : Nat} (st : MachineState) (addr : Word) (answer : BitVec bits)
-    (hb : (bits + 7) / 8 ≤ 200) (hlo : 1280 ≤ addr.toNat ∨ addr.toNat + 200 ≤ 1024) (hhi : addr.toNat + 200 ≤ 18446744073709551616) :
+    (hb : (bits + 7) / 8 ≤ 200) (hlo : 1536 ≤ addr.toNat ∨ addr.toNat + 200 ≤ 1024) (hhi : addr.toNat + 200 ≤ 18446744073709551616) :
     (writeBits st addr answer).pc = st.pc + 4 ∧ (∀ r, (writeBits st addr answer).getReg r = st.getReg r) ∧
       LowFrame st (writeBits st addr answer) := by
   obtain ⟨r1, _, r3⟩ := foldl_setByte_frame (fun i => BitVec.ofNat 8 (answer.toNat / 2 ^ (8 * i))) addr hlo hhi
@@ -735,7 +735,7 @@ theorem ecall_sound {a : AState} {st : MachineState} {pc : Nat}
       LowFrame st (writeOracleAnswer st (st.getReg .x12) input answer) := by
   simp only [writeOK, Bool.and_eq_true, decide_eq_true_eq] at hw
   have m := rv_mem hH .x12
-  have hlo : 1280 ≤ (st.getReg .x12).toNat ∨ (st.getReg .x12).toNat + 200 ≤ 1024 := by
+  have hlo : 1536 ≤ (st.getReg .x12).toNat ∨ (st.getReg .x12).toNat + 200 ≤ 1024 := by
     have := m.1; have := m.2; omega
   have hhi : (st.getReg .x12).toNat + 200 ≤ 18446744073709551616 := by have := m.2; omega
   have key : ∀ {bits : Nat} (answer' : BitVec bits), (bits + 7) / 8 ≤ 200 →

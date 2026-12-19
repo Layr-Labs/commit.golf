@@ -97,7 +97,7 @@ theorem load_init (d : TD) (p : Positions) : Loaded (init d p) p.card := by
     ((p.sort (· ≤ ·))[j]'(by simpa using hj)).isLt
   omega
 
-theorem clear_init (d : TD) (p : Positions) (n : Nat) (lt : n < 512) :
+theorem clear_init (d : TD) (p : Positions) (n : Nat) (lt : n < 1024) :
     flag (init d p) n = 0 := by
   have h₁ : ¬ Artifact.submission.layout.trapdoor ≤ 1024+n := by change ¬8589934592 ≤ _; omega
   have h₂ : ¬ Artifact.submission.layout.indices ≤ 1024+n := by change ¬17179869184 ≤ _; omega

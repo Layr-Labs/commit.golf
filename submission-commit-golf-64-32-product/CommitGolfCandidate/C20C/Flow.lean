@@ -32,12 +32,12 @@ theorem flow {o : Oracle} {s : MachineState} {p q : Nat} {i : Instr} (pc : At p 
   ⟨s.setPC (s.pc + w), by rw [← ex]; exact one_step pc op ne st, by unfold At C19B.At; exact hw,
     fun _ => rfl, fun _ => rfl, fun _ => rfl⟩
 
-theorem fwd {s : MachineState} {p : Nat} (pc : At p s) (k : Nat) (hk : p + k < 5339) :
+theorem fwd {s : MachineState} {p : Nat} (pc : At p s) (k : Nat) (hk : p + k < 14344) :
     (s.pc + bv (4 * k)).toNat = 4096 + 4 * (p + k) := by
   unfold At C19B.At at pc
   rw [BitVec.toNat_add, pc, bv_toNat (by omega), two64]; omega
 
-theorem bwd {s : MachineState} {p : Nat} (pc : At p s) (d : Nat) (h0 : 0 < d) (hd : d ≤ p) (hp : p < 5339) :
+theorem bwd {s : MachineState} {p : Nat} (pc : At p s) (d : Nat) (h0 : 0 < d) (hd : d ≤ p) (hp : p < 14344) :
     (s.pc + bv (18446744073709551616 - 4 * d)).toNat = 4096 + 4 * (p - d) := by
   unfold At C19B.At at pc
   rw [BitVec.toNat_add, pc, bv_toNat (by omega), two64]; omega
@@ -58,7 +58,7 @@ theorem se21_neg (d : Nat) (h1 : 0 < d) (h2 : d ≤ 1048576) :
   rw [decide_eq_true (by omega)]; simp; omega
 
 theorem jal_to {o : Oracle} {s : MachineState} {p : Nat} (q : Nat) (pc : At p s)
-    (op : instr p = some (.JAL .x0 (BitVec.ofNat 21 (4 * (q - p))))) (hpq : p < q) (hq : q < 5339) :
+    (op : instr p = some (.JAL .x0 (BitVec.ofNat 21 (4 * (q - p))))) (hpq : p < q) (hq : q < 14344) :
     ∃ t, Reach o s t [] ∧ At q t ∧ (∀ r, t.getReg r = s.getReg r) ∧ (∀ a, t.getMem a = s.getMem a) ∧
       (∀ a, t.getByte a = s.getByte a) := by
   refine flow (o := o) (q := q) pc op (fun h => by cases h) (jal_ok _ _) (w := bv (4 * (q - p))) ?_ ?_
@@ -67,7 +67,7 @@ theorem jal_to {o : Oracle} {s : MachineState} {p : Nat} (q : Nat) (pc : At p s)
   · rw [fwd pc _ (by omega)]; congr 1; omega
 
 theorem jal_back {o : Oracle} {s : MachineState} {p : Nat} (q : Nat) (pc : At p s)
-    (op : instr p = some (.JAL .x0 (BitVec.ofNat 21 (2097152 - 4 * (p - q))))) (hqp : q < p) (hp : p < 5339) :
+    (op : instr p = some (.JAL .x0 (BitVec.ofNat 21 (2097152 - 4 * (p - q))))) (hqp : q < p) (hp : p < 14344) :
     ∃ t, Reach o s t [] ∧ At q t ∧ (∀ r, t.getReg r = s.getReg r) ∧ (∀ a, t.getMem a = s.getMem a) ∧
       (∀ a, t.getByte a = s.getByte a) := by
   refine flow (o := o) (q := q) pc op (fun h => by cases h) (jal_ok _ _)
@@ -79,7 +79,7 @@ theorem jal_back {o : Oracle} {s : MachineState} {p : Nat} (q : Nat) (pc : At p 
 /-- A conditional branch on equality. -/
 theorem beq_to {o : Oracle} {s : MachineState} {p : Nat} {a b : Reg} (k : Nat) (pc : At p s)
     (op : instr p = some (.BEQ a b (BitVec.ofNat 13 (4 * k)))) (hk : 0 < k) (hk' : 4 * k < 4096)
-    (hq : p + k < 5339) :
+    (hq : p + k < 14344) :
     ∃ t, Reach o s t [] ∧ At (if s.getReg a = s.getReg b then p + k else p + 1) t ∧
       (∀ r, t.getReg r = s.getReg r) ∧ (∀ x, t.getMem x = s.getMem x) ∧ (∀ x, t.getByte x = s.getByte x) := by
   by_cases e : s.getReg a = s.getReg b

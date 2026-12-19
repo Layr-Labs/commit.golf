@@ -16,7 +16,7 @@ def Queue (s : MachineState) : Nat → List Nat → Prop
   | a, n::ns => (s.getHalfword (bv a)).toNat = n ∧ Queue s (a+2) ns
 
 theorem Queue.move {s t : MachineState} {a : Nat} {ns : List Nat}
-    (h : Queue s a ns) (lo : 8192 ≤ a) (hi : a+2*ns.length ≤ 8448)
+    (h : Queue s a ns) (lo : 8192 ≤ a) (hi : a+2*ns.length ≤ 8704)
     (mem : ∀ z : Word, 8192 ≤ z.toNat → z.toNat < proofBase → t.mem z = s.mem z) :
     Queue t a ns := by
   induction ns generalizing a with

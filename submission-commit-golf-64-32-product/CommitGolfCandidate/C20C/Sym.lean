@@ -69,11 +69,11 @@ theorem one_step {o : Oracle} {s : MachineState} {p : Nat} {i : Instr}
     (st : ordinaryStep s (.base i) = some (execInstrBr s i)) :
     Reach o s (execInstrBr s i) [] := Reach.one (ord_step pc op ne st)
 
-theorem at_jump {s : MachineState} {p k : Nat} (pc : At p s) (lt : p + k < 5339) (w : Word)
+theorem at_jump {s : MachineState} {p k : Nat} (pc : At p s) (lt : p + k < 14344) (w : Word)
     (hw : w = BitVec.ofNat 64 (4 * k)) : At (p + k) (s.setPC (s.pc + w)) := by
   subst hw; exact at_of_pc pc lt
 
-theorem at_step {s : MachineState} {p : Nat} (pc : At p s) (lt : p + 1 < 5339) :
+theorem at_step {s : MachineState} {p : Nat} (pc : At p s) (lt : p + 1 < 14344) :
     At (p + 1) (s.setPC (s.pc + 4)) := by
   have := at_of_pc (k := 1) pc lt
   simpa using this

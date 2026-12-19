@@ -42,7 +42,7 @@ theorem positive_entry (o : Oracle) (td : TD) (p : Positions) (pos : 0 < p.card)
   change w p.card + 0#64 = w (p.card-0)
   rw [BitVec.add_zero,Nat.sub_zero]
 
-theorem group_bounds (i : Index) : 256 ≤ c4Group i ∧ c4Group i < 512 := by
+theorem group_bounds (i : Index) : 512 ≤ c4Group i ∧ c4Group i < 1024 := by
   have len : LENGTH = 16777216 := rfl
   have lt := i.isLt
   unfold c4Group;omega
@@ -68,18 +68,18 @@ theorem group_read (o : Oracle) {k j : Nat} {s : MachineState} {gs : List Nat} {
   have lt' := i.isLt
   simp only [regs,seq,load,List.foldl_cons,List.foldl_nil,execInstrBr,MachineState.getReg_setPC,
     MachineState.getReg_setReg_eq (by decide : Reg.x4 ≠ .x0),addr,BitVec.toNat_add,BitVec.toNat_ushiftRight,
-    show (16 : BitVec 6).toNat = 16 by decide,show (signExtend12 256).toNat = 256 by decide,
+    show (15 : BitVec 6).toNat = 15 by decide,show (signExtend12 512).toNat = 512 by decide,
     Nat.shiftRight_eq_div_pow,bv,BitVec.toNat_ofNat,two_pow_64,c4Group]
   omega
 
 theorem group_walk (o : Oracle) {k j : Nat} {s : MachineState} {gs : List Nat} {i : Index}
     (pc : At 14 s) (h : MarkInv k j s) (marks : Marks s gs) (lim : k ≤ 16777216)
     (reg : regs s .x4 = c4Group i) :
-    Reaches o s (fun v => At 31 v ∧ MarkInv k j v ∧ Marks v (c4Group i::gs) ∧ high s v) := by
+    Reaches o s (fun v => At 33 v ∧ MarkInv k j v ∧ Marks v (c4Group i::gs) ∧ high s v) := by
   obtain ⟨lo,hi⟩ := group_bounds i
-  have v := walk_effect 8 s _ hi reg h.tag
+  have v := walk_effect 9 s _ hi reg h.tag
   have run := fixedStraight (o := o) pc walk_code v.1
-  rw [(walk_len 8).1] at run
+  rw [(walk_len 9).1] at run
   apply run.reaches.imp
   rintro _ ⟨pt,rfl⟩
   exact ⟨pt,moved h lo hi lim v.2,insert_group lo hi marks v.2,v.2.2.1⟩

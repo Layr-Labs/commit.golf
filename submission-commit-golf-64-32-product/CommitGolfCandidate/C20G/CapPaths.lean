@@ -15,9 +15,9 @@ are used. The initial group slot and the supplied commitment are the two
 endpoints required by the trusted opening witness. -/
 theorem cap_paths : C20C.CapSpec := by
   intro o x s entry
-  have regs : CapRegs s 255 :=
+  have regs : CapRegs s 511 :=
     ⟨entry.x5,entry.x8,entry.x9,entry.x11,entry.x13,entry.x26⟩
-  obtain ⟨t,L,r,pc,g,links⟩ := run_cap o le_rfl entry.pc regs entry.slots
+  obtain ⟨t,L,r,pc,g,links⟩ := run_capA o (by decide) le_rfl entry.pc regs entry.slots entry.pad
   refine wp_reach r (wp_mono (root_eq o pc g) ?_)
   intro e ts compare ok i hi
   have root : value t 1 = x.commitment := by

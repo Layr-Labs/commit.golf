@@ -12,7 +12,7 @@ def boot : List Instr :=
   [.ADDI .x8 .x11 0, .ADDI .x9 .x12 0, .ADDI .x18 .x13 0, .ADDI .x1 .x13 0,
    .ADDI .x2 .x16 0, .ADDI .x3 .x0 1]
 
-def load : List Instr := [.LD .x4 .x1 0, .SRLI .x4 .x4 16, .ADDI .x4 .x4 256]
+def load : List Instr := [.LD .x4 .x1 0, .SRLI .x4 .x4 15, .ADDI .x4 .x4 512]
 
 def walk : Nat → List Instr
   | 0 => [.SB .x4 .x3 1024]
@@ -36,7 +36,7 @@ def dfs (n : Nat) : Nat → List Instr
 
 theorem boot_code : covers 5 boot = true := by decide +kernel
 theorem load_code : covers 11 load = true := by decide +kernel
-theorem walk_code : covers 14 (walk 8) = true := by decide +kernel
-theorem bump_code : covers 31 bump = true := by decide +kernel
+theorem walk_code : covers 14 (walk 9) = true := by decide +kernel
+theorem bump_code : covers 33 bump = true := by decide +kernel
 
 end C19B.Op

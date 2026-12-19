@@ -40,8 +40,8 @@ def RecordBody : Prop :=
   ∀ {s : MachineState} {a b u i : Nat}, At 4396 s → Cursor a b u s →
    s.getReg .x5 = 0 → s.getReg .x9 = 8589934592 → s.getReg .x28 = 9126805504 →
    s.getReg .x18 = bv i → Readable i → (s.getMem (s.getReg .x18)).toNat < 16777216 →
-   u < 64 → Space a 408 → Space b 88 →
-   Seg s (923+5*((u+665)/64)) 59 (fun v => At 3480 v ∧ Rest s v ∧
-      Cursor (a+408) (b+8*((u+665)/64)) ((u+665)%64) v)
+   u < 64 → Space a 384 → Space b 88 →
+   Seg s (909+5*((u+626)/64)) 59 (fun v => At 3480 v ∧ Rest s v ∧
+      Cursor (a+384) (b+8*((u+626)/64)) ((u+626)%64) v)
 
 end C19B.Op

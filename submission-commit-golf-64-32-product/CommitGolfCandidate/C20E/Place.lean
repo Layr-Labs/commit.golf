@@ -23,14 +23,15 @@ theorem place (o : Oracle) {p A Q D r : Nat} {s : MachineState} {w : Digest} {fs
     (pc : At p s) (code : covers p (fieldPart .x27 r) = true)
     (c : Common s A Q) (dest : s.getReg .x27 = bv D)
     (h : Decoder s A Q ((192+r,w)::fs)) (hr1 : 1 ≤ r) (hr : r < 64) (lt : w.toNat < 2^(192+r))
-    (ad : D%8=0) (hd : D+32 ≤ 32768) :
+    (ad : D%8=0) (hd : D+32 ≤ 49152) :
     ∃ t, Reach o s t [] ∧ At (p+22) t ∧ Placed s t A Q D r w := by
   let B := 8*(Q/64)
   let u := Q%64
   have hu : u < 64 := Nat.mod_lt _ (by decide)
-  obtain ⟨la,ha,lq,hb⟩ := h.field_room (by omega)
+  obtain ⟨la32,ha,lq32,hb⟩ := h.field_room (by omega)
+  have la : 49152 ≤ A := by have := h.low; unfold proofBase at this; omega
   have ab : B%8=0 := by unfold B;omega
-  have lb : 32768 ≤ B := by unfold B;omega
+  have lb : 49152 ≤ B := by have := h.low; have := h.sep; unfold proofBase at *; unfold B; omega
   have b : B+16 ≤ 68719476736 := hb
   rw [fieldPart,List.append_assoc,List.append_assoc] at code
   obtain ⟨c1,c2⟩ := (covers_append _ _ _).mp code

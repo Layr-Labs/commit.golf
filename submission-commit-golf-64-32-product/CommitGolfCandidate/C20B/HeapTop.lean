@@ -82,7 +82,7 @@ theorem upper_top {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : 
 
 /-- A frontier (cap) node of an honest trapdoor fits its cap width. -/
 theorem cap_top {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
-    (ok : Matches o m salts r) {n : Nat} (pos : 0 < n) (lt : n < 512) :
+    (ok : Matches o m salts r) {n : Nat} (pos : 0 < n) (lt : n < 1024) :
     (nodes (sparse r.2) o.compression n).toNat < 2^(capWidth n) := by
   have size : LENGTH = 16777216 := rfl
   rw [read_node ok.2 _ pos]

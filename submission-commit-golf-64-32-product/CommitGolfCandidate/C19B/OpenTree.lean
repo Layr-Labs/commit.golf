@@ -16,20 +16,17 @@ def picked (g : List Nat) (n d : Nat) : List Nat :=
 theorem picked_zero (g : List Nat) (n : Nat) (b : lvl 0 n) :
     (picked g n 0).length = addSlot g n 0 ∧
     leaves16 (picked g n 0) = extra n (addSlot g n 0) := by
-  have ge : 256 ≤ n := b.1
+  have ge : 256 ≤ n := by unfold lvl at b; omega
   unfold picked addSlot extra
   cases capIsMarked g (n/2) (0+1) <;> cases hv : capIsMarked g n 0 <;>
     simp [capFrontierNodes,leaves16,hv,ge]
 
-theorem picked_succ (g : List Nat) (d n : Nat) (lt : d+1 < 8) (b : lvl (d+1) n) :
+theorem picked_succ (g : List Nat) (d n : Nat) (lt : d+1 < 9) (b : lvl (d+1) n) :
     let l := picked g (2*n) d
     let r := picked g (2*n+1) d
     let h := picked g n (d+1)
     h.length = addSlot g n (d+1) + l.length + r.length ∧
       leaves16 h = extra n (addSlot g n (d+1)) + leaves16 l + leaves16 r := by
-  have low : n < 256 := by
-    have u : 2^(8-(d+1)) ≤ (128:Nat) := Nat.pow_le_pow_right (n:=2) (by decide) (show 8-(d+1) ≤ 7 by omega)
-    exact b.2.trans_le (by omega)
   dsimp only [picked]
   rw [show 2*n/2=n by omega,show (2*n+1)/2=n by omega]
   have cl : capIsMarked g n (d+1) = true → capIsMarked g (n/2) (d+1+1) = true := by
@@ -39,20 +36,25 @@ theorem picked_succ (g : List Nat) (d n : Nat) (lt : d+1 < 8) (b : lvl (d+1) n) 
     · left; rwa [← h]
     · right; rwa [← h]
   unfold extra addSlot
-  cases hm : capIsMarked g n (d+1)
-  · cases hp : capIsMarked g (n/2) (d+1+1) <;>
-      simp [capFrontierNodes,hm,leaves16,Nat.not_le.mpr low]
-  · rw [cl hm]; simp [capFrontierNodes,hm,leaves16,Nat.not_le.mpr low]
+  by_cases h256 : 256 ≤ n
+  · cases hm : capIsMarked g n (d+1)
+    · cases hp : capIsMarked g (n/2) (d+1+1) <;>
+        simp [capFrontierNodes,hm,leaves16,h256]
+    · rw [cl hm]; simp [capFrontierNodes,hm,leaves16,h256]
+  · cases hm : capIsMarked g n (d+1)
+    · cases hp : capIsMarked g (n/2) (d+1+1) <;>
+        simp [capFrontierNodes,hm,leaves16,h256]
+    · rw [cl hm]; simp [capFrontierNodes,hm,leaves16,h256]
 
-theorem child_bounds {d n : Nat} (lt : d+1 < 8) (b : lvl (d+1) n) :
+theorem child_bounds {d n : Nat} (lt : d+1 < 9) (b : lvl (d+1) n) :
     lvl d (2*n) ∧ lvl d (2*n+1) := by
-  have e : 2^(8-d) = 2*2^(8-(d+1)) := by
-    rw [show 8-d=8-(d+1)+1 by omega,pow_succ,Nat.mul_comm]
+  have e : 2^(9-d) = 2*2^(9-(d+1)) := by
+    rw [show 9-d=9-(d+1)+1 by omega,pow_succ,Nat.mul_comm]
   unfold lvl at *; omega
 
 theorem scan_count {s : MachineState} {g : List Nat} {k f l p n : Nat} (d : Nat)
     (pc : At p s) (cov : covers p (dfs n d) = true) (state : Scan k g f l s)
-    (lim : k ≤ 16777216) (space : 8*f+(dfs n d).length ≤ 8000) (hd : d < 8) (b : lvl d n) :
+    (lim : k ≤ 16777216) (space : 8*f+(dfs n d).length ≤ 8000) (hd : d < 9) (b : lvl d n) :
     Seg s (dfs n d).length 0 (fun v => At (p+(dfs n d).length) v ∧
       Scan k g (f+(picked g n d).length) (l+leaves16 (picked g n d)) v ∧
       8*(picked g n d).length ≤ (dfs n d).length) := by

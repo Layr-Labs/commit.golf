@@ -13,14 +13,14 @@ duplicate-group slot `256 + I / 2^16`, whose seen byte is set. -/
 theorem epi_run {o : Oracle} {s : MachineState} {I : Nat} (pc : At 5181 s) (hI : I < 2 ^ 24)
     (r19 : s.getReg .x19 = bv I) (r26 : s.getReg .x26 = bv 128) (r9 : s.getReg .x9 = bv 16384) :
     (∃ t, Reach o s t [] ∧ At 5313 t) ∨
-    (∃ t, Reach o s t [] ∧ At 5216 t ∧ nw t (24576 + 32 * (I / 65536)) 4 = nw s 128 4 ∧
-      t.getByte (bv (512 + I / 65536)) ≠ 0 ∧
+    (∃ t, Reach o s t [] ∧ At 5216 t ∧ nw t (32768 + 32 * (I / 32768)) 4 = nw s 128 4 ∧
+      t.getByte (bv (512 + I / 32768)) ≠ 0 ∧
       (∀ q, q ≠ .x1 → q ≠ .x2 → q ≠ .x27 → q ≠ .x28 → t.getReg q = s.getReg q) ∧
-      (∀ x < W64, x ≠ 512 + I / 65536 →
-        (x < 24576 + 32 * (I / 65536) ∨ 24576 + 32 * (I / 65536) + 32 ≤ x) →
+      (∀ x < W64, x ≠ 512 + I / 32768 →
+        (x < 32768 + 32 * (I / 32768) ∨ 32768 + 32 * (I / 32768) + 32 ≤ x) →
         t.getByte (bv x) = s.getByte (bv x)) ∧
-      (s.getByte (bv (512 + I / 65536)) ≠ 0 → ∀ a, t.getMem a = s.getMem a)) := by
-  have hg : I / 65536 < 256 := by omega
+      (s.getByte (bv (512 + I / 32768)) ≠ 0 → ∀ a, t.getMem a = s.getMem a)) := by
+  have hg : I / 32768 < 512 := by omega
   obtain ⟨R1, A1, ⟨y27, y28, y1⟩, G1, M1⟩ := epiA_run (o := o) pc hI r19 r9
   obtain ⟨s1, hs1⟩ : ∃ s1, s1 = seq s epiA := ⟨_, rfl⟩
   rw [← hs1] at R1 A1 y27 y28 y1 G1 M1
@@ -29,21 +29,21 @@ theorem epi_run {o : Oracle} {s : MachineState} {I : Nat} (pc : At 5181 s) (hI :
   have gm1 : ∀ a, s1.getMem a = s.getMem a := fun a => by unfold MachineState.getMem; rw [M1]
   have y26 : s1.getReg .x26 = bv 128 := by rw [G1 _ (by decide) (by decide) (by decide)]; exact r26
   obtain ⟨u2, R2, A2, g2, m2, b2⟩ := beq_to (o := o) 18 A1 i5184 (by norm_num) (by norm_num) (by norm_num)
-  by_cases hb : s.getByte (bv (512 + I / 65536)) = 0
+  by_cases hb : s.getByte (bv (512 + I / 32768)) = 0
   · -- first record of its group: save
     have cnd : s1.getReg .x1 = s1.getReg .x0 := by rw [y1, hb, getReg_x0']; rfl
     rw [if_pos cnd] at A2
     obtain ⟨t, R3, A3, B3, G3⟩ := save_run (o := o) A2 hg (by rw [g2]; exact y27) (by rw [g2]; exact y28)
       (by rw [g2]; exact y26)
     right
-    have bt : ∀ x < W64, (x < 24576 + 32 * (I / 65536) ∨ 24576 + 32 * (I / 65536) + 32 ≤ x) →
-        x ≠ 512 + I / 65536 → t.getByte (bv x) = s.getByte (bv x) := by
+    have bt : ∀ x < W64, (x < 32768 + 32 * (I / 32768) ∨ 32768 + 32 * (I / 32768) + 32 ≤ x) →
+        x ≠ 512 + I / 32768 → t.getByte (bv x) = s.getByte (bv x) := by
       intro x hx o1 o2
       rw [B3 x hx, if_neg (by omega), if_neg o2, b2, gb1]
     refine ⟨t, R1.trans (R2.trans R3), A3, ?_, ?_, ?_, fun x hx o2 o1 => bt x hx o1 o2,
       fun h => absurd hb h⟩
     · rw [nw_four, nw_four]
-      have w : ∀ j, j < 4 → t.getMem (bv (24576 + 32 * (I / 65536) + 8 * j)) = s.getMem (bv (128 + 8 * j)) := by
+      have w : ∀ j, j < 4 → t.getMem (bv (32768 + 32 * (I / 32768) + 8 * j)) = s.getMem (bv (128 + 8 * j)) := by
         intro j hj
         apply mem_of_bytes (by omega) (by omega) (by omega) (by omega)
         intro i hi
@@ -64,7 +64,7 @@ theorem epi_run {o : Oracle} {s : MachineState} {I : Nat} (pc : At 5181 s) (hI :
     have z26 : ∀ u : MachineState, (∀ q, q ≠ .x1 → q ≠ .x2 → u.getReg q = u2.getReg q) →
         u.getReg .x26 = bv 128 := fun u h => by rw [h _ (by decide) (by decide), g2]; exact y26
     have z28 : ∀ u : MachineState, (∀ q, q ≠ .x1 → q ≠ .x2 → u.getReg q = u2.getReg q) →
-        u.getReg .x28 = bv (24576 + 32 * (I / 65536)) := fun u h => by
+        u.getReg .x28 = bv (32768 + 32 * (I / 32768)) := fun u h => by
       rw [h _ (by decide) (by decide), g2]; exact y28
     have A2' : At (5189 + 4 * 0) u2 := A2
     rcases cmp_run (o := o) A2' cCmp0 (by norm_num) (z26 u2 (fun _ _ _ => rfl)) (z28 u2 (fun _ _ _ => rfl))

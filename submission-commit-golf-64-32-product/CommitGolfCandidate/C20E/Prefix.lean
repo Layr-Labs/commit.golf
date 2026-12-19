@@ -22,13 +22,22 @@ theorem mark_run (o : Oracle) (x : CheckInput) (pos : 0 < x.positions.card)
     obtain ⟨t,a,b⟩ := mark_step o h le
     exact ⟨t,r.trans a,b⟩
 
+private theorem start_jal_eq (s : MachineState) (k : BitVec 21) :
+    execInstrBr s (.JAL .x0 k) = s.setPC (s.pc + signExtend21 k) := rfl
+
+private theorem start_setPC_mem (s : MachineState) (w : Word) :
+    (s.setPC w).mem = s.mem := rfl
+
+private theorem start_setPC_shadow_mem (s : MachineState) (w : Word) :
+    (shadow (s.setPC w)).mem = (shadow s).mem := rfl
+
 theorem mark_scan (o : Oracle) (x : CheckInput) (pos : 0 < x.positions.card) :
     ∃ t, Reach o (checkStart x) t [] ∧ At 4376 t ∧
       ScanState x.positions.card x.proof.length (sortedGroups x.positions)
         (frontier x.positions) t ∧ high (checkStart x) t := by
   have lim := card_bound x.positions
   obtain ⟨s,r,h⟩ := mark_run o x pos x.positions.card le_rfl
-  have a : At 36 s := by simpa using h.pc
+  have a : At 38 s := by simpa using h.pc
   have len : (ordered x.positions).length = x.positions.card := by simp [ordered]
   have marks : Marks s (sortedGroups x.positions) := by
     have g := h.marks
@@ -41,12 +50,55 @@ theorem mark_scan (o : Oracle) (x : CheckInput) (pos : 0 < x.positions.card) :
       ((ordered x.positions)[j]'(by omega)).val.isLt
     rw [bv_toNat (by omega)];exact bound
   have ok : linearOK s startScan := by sym [startScan]
-  obtain ⟨r',a'⟩ := straight (o := o) a (show covers 36 startScan = true by decide +kernel) ok
-  have st : ScanState x.positions.card x.proof.length (sortedGroups x.positions) [] (seq s startScan) :=
-    ⟨⟨⟨⟨rfl,h.x15,h.x16,h.x18,load⟩,marks,rfl,rfl,rfl,rfl⟩,trivial⟩,
-      h.x8,h.x9,h.x14,h.x17,h.empty⟩
-  obtain ⟨t,rt,at',sc,mem⟩ := scan_frontier o a' lim st (root_set x.positions pos)
-  exact ⟨t,(r.trans r').trans rt,at',sc,C20B.high_trans h.mem (show high s t from mem)⟩
+  obtain ⟨r',a'⟩ := straight (o := o) a (show covers 38 startScan = true by decide +kernel) ok
+  let u := execInstrBr (seq s startScan) (.JAL .x0 21188)
+  have ru : Reach o (seq s startScan) u [] :=
+    one_step (o := o) (show At 42 (seq s startScan) from a')
+      (show instr 42 = some (.JAL .x0 21188) by decide +kernel)
+      (fun h => by cases h)
+      (by simp [ordinaryStep, memoryArgumentsValid, memAccess])
+  have u_eq : u = (seq s startScan).setPC ((seq s startScan).pc + signExtend21 21188) :=
+    start_jal_eq _ _
+  have au : At 5339 u := by
+    rw [u_eq]
+    have spc : At 42 (seq s startScan) := a'
+    unfold At C19B.At at spc ⊢
+    change ((seq s startScan).pc + signExtend21 21188).toNat = 4096 + 4 * 5339
+    have hse : signExtend21 21188 = bv (4 * (5339 - 42)) := by decide
+    rw [hse, BitVec.toNat_add, spc, bv_toNat (by omega), two64]
+  have st : ScanState x.positions.card x.proof.length (sortedGroups x.positions) [] u := by
+    rw [u_eq]
+    have hreg : ∀ q, ((seq s startScan).setPC ((seq s startScan).pc + signExtend21 21188)).getReg q =
+        (seq s startScan).getReg q := fun q => MachineState.getReg_setPC ..
+    have hmem : ((seq s startScan).setPC ((seq s startScan).pc + signExtend21 21188)).mem = s.mem :=
+      start_setPC_mem _ _
+    have hsh : (shadow ((seq s startScan).setPC ((seq s startScan).pc + signExtend21 21188))).mem = s.mem :=
+      start_setPC_shadow_mem _ _
+    have hshr : ∀ q, (shadow ((seq s startScan).setPC ((seq s startScan).pc + signExtend21 21188))).getReg q =
+        (shadow (seq s startScan)).getReg q :=
+      fun q => by simp [shadow, MachineState.getReg, MachineState.setReg, MachineState.setPC]
+    exact ⟨⟨⟨⟨by rw [hshr]; rfl,
+      by rw [hshr]; exact h.x15,
+      by rw [hshr]; exact h.x16,
+      by rw [hshr]; exact h.x18,
+      fun j hj => by
+        have := load j hj
+        simpa only [C19B.Op.Loaded, MachineState.getMem, hsh] using this⟩,
+      fun d n hd b' => by
+        have := marks d n hd b'
+        simpa only [C19B.Op.flag, C19B.mb, MachineState.getByte, MachineState.getMem, hsh] using this,
+      by rw [hshr]; rfl,
+      by rw [hshr]; rfl,
+      by rw [hshr]; rfl,
+      by rw [hshr]; rfl⟩, trivial⟩,
+      by rw [hreg]; exact h.x8, by rw [hreg]; exact h.x9,
+      by rw [hreg]; exact h.x14, by rw [hreg]; exact h.x17,
+      fun n hn => by
+        have := h.empty n hn
+        simpa only [MachineState.getByte, MachineState.getMem, hmem] using this⟩
+  obtain ⟨t,rt,at',sc,mem⟩ := scan_frontier o au lim st (root_set x.positions pos)
+  exact ⟨t,((r.trans r').trans ru).trans rt,at',sc,
+    C20B.high_trans h.mem (C20B.high_trans (fun a _ => by rw [u_eq]; exact congrFun (start_setPC_mem _ _) a) mem)⟩
 
 theorem upper_words {s t : MachineState} (h : high s t) (a : Nat)
     (lo : 16384 ≤ a) (hi : a < W64) : t.getMem (bv a) = s.getMem (bv a) :=

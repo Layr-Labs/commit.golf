@@ -12,25 +12,25 @@ A list of group numbers suffices for the count and resource arguments. -/
 open GradedTwoPermutation.Sampling
 
 abbrev w := BitVec.ofNat 64
-def lvl (d n : Nat) := 2^(8-d) ≤ n ∧ n < 2*2^(8-d)
+def lvl (d n : Nat) := 2^(9-d) ≤ n ∧ n < 2*2^(9-d)
 def lit (b : Bool) : BitVec 8 := if b then 1 else 0
 
 def Marks (s : MachineState) (gs : List Nat) : Prop :=
-  ∀ d n, d ≤ 8 → lvl d n → flag s n = lit (capIsMarked gs n d)
+  ∀ d n, d ≤ 9 → lvl d n → flag s n = lit (capIsMarked gs n d)
 
-theorem lvl_lt {d n : Nat} (b : lvl d n) : n < 512 := by
-  have h : 2^(8-d) ≤ (256:Nat) := Nat.pow_le_pow_right (n := 2) (by decide) (show 8-d ≤ 8 by omega)
+theorem lvl_lt {d n : Nat} (b : lvl d n) : n < 1024 := by
+  have h : 2^(9-d) ≤ (512:Nat) := Nat.pow_le_pow_right (n := 2) (by decide) (show 9-d ≤ 9 by omega)
   exact lt_of_lt_of_le b.2 (by omega)
 
-theorem hit_at (g d n : Nat) (lo : 256 ≤ g) (hi : g < 512)
-    (hd : d ≤ 8) (b : lvl d n) : hit 8 g n = (g/2^d == n) := by
+theorem hit_at (g d n : Nat) (lo : 512 ≤ g) (hi : g < 1024)
+    (hd : d ≤ 9) (b : lvl d n) : hit 9 g n = (g/2^d == n) := by
   apply Bool.eq_iff_iff.mpr
   simp only [hit,Bool.or_eq_true,beq_iff_eq]
   unfold lvl at b
   interval_cases d <;> norm_num at b ⊢ <;> omega
 
 theorem insert_group {s t : MachineState} {gs : List Nat} {g : Nat}
-    (lo : 256 ≤ g) (hi : g < 512) (m : Marks s gs) (e : doneWalk s 8 g t) :
+    (lo : 512 ≤ g) (hi : g < 1024) (m : Marks s gs) (e : doneWalk s 9 g t) :
     Marks t (g::gs) := by
   intro d n hd b
   rw [e.2.2 _ (lvl_lt b),hit_at _ _ _ lo hi hd b,m _ _ hd b]
@@ -84,7 +84,7 @@ theorem begin_mark (d : TD) (p : Positions) (pos : 0 < p.card) (lim : p.card ≤
 theorem load_group {s : MachineState} {k j : Nat} (pc : At 11 s) (h : MarkInv k j s)
     (lt : j < k) (lim : k ≤ 16777216) :
     Seg s 3 0 (fun v => At 14 v ∧ MarkInv k j v ∧
-      256 ≤ regs v .x4 ∧ regs v .x4 < 512) := by
+      512 ≤ regs v .x4 ∧ regs v .x4 < 1024) := by
   have ok : accessValid (s.getReg .x1 + signExtend12 0) 8 = true := by
     rw [h.ptr,show signExtend12 0 = 0#64 by decide,BitVec.add_zero]
     simp [accessValid,rangeValid,w,MEMORY_BYTES,BitVec.toNat_ofNat] <;> omega
@@ -99,7 +99,7 @@ theorem load_group {s : MachineState} {k j : Nat} (pc : At 11 s) (h : MarkInv k 
   simp only [regs,seq,load,List.foldl_cons,List.foldl_nil,execInstrBr,MachineState.getReg_setPC,
     MachineState.getReg_setReg_eq (by decide : Reg.x4 ≠ .x0),h.ptr,
     show signExtend12 0 = 0#64 by decide,BitVec.add_zero,BitVec.toNat_add,BitVec.toNat_ushiftRight,
-    show (16 : BitVec 6).toNat = 16 by decide,show (signExtend12 256).toNat = 256 by decide,
+    show (15 : BitVec 6).toNat = 15 by decide,show (signExtend12 512).toNat = 512 by decide,
     Nat.shiftRight_eq_div_pow,two_pow_64]
   unfold w at *
   omega

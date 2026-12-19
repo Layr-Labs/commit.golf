@@ -32,7 +32,7 @@ theorem at_record {x : CheckInput} {s t : MachineState}
     exact eq.trans (scan.core.regs.flags d n hd b)
   have queue : C20B.Queue t 8192 (frontier x.positions) := scan.core.values.congr mem
   have start : 8*(bitStart x.positions/64) =
-      34359738368+408*x.positions.card+24*(frontier x.positions).length := by
+      34359738368+384*x.positions.card+24*(frontier x.positions).length := by
     unfold bitStart C19B.Op.origin
     omega
   have off : bitStart x.positions%64 = 0 := by

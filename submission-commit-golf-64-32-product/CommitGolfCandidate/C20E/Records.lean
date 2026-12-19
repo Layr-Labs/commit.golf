@@ -14,7 +14,7 @@ theorem Loop.next {o : Oracle} {m : Message} {p : Positions} {z : CompleteSaltTa
     {i : {i // i ∈ p}} {xs : List {i // i ∈ p}} {done : List Nat}
     {s : MachineState} {j A Q : Nat} (adv : Advances o)
     (h : Loop o m p z (i::xs) done s j A Q) :
-    ∃ t L, Reach o s t L ∧ Loop o m p z xs (c4Group i.val::done) t (j+1) (A+408) (Q+665) := by
+    ∃ t L, Reach o s t L ∧ Loop o m p z xs (c4Group i.val::done) t (j+1) (A+384) (Q+626) := by
   have lim := h.count.le.trans (card_bound p)
   have lim' := lim
   rw [List.length_cons] at lim'
@@ -27,7 +27,7 @@ theorem Loop.next {o : Oracle} {m : Message} {p : Positions} {z : CompleteSaltTa
     h.x18 h.x14 h.common.x15 h.common.x22 h.common.x23 h.common.x5 src
     (by unfold ix;omega) (by unfold ix;omega) (by unfold valptr;omega)
     (by unfold valptr;omega) (by unfold valptr proofBase;omega) msg dec
-  have bound : ∀ n ∈ done, 256 ≤ n ∧ n < 512 :=
+  have bound : ∀ n ∈ done, 512 ≤ n ∧ n < 1024 :=
     fun n hn => group_range p n ((h.cover n).mpr (.inl hn))
   have gn := group_range p (c4Group i.val) ((h.cover _).mpr (.inr ⟨i,by simp,rfl⟩))
   have early (x : Nat) (lo : 512 ≤ x) (hi : x < 4294971424) :
@@ -46,17 +46,17 @@ theorem Loop.next {o : Oracle} {m : Message} {p : Positions} {z : CompleteSaltTa
     ((same _ (by unfold Unchanged Kept;decide) (by decide)).trans h.x16)
     (by simp) (by rw [List.length_cons];omega)
   have e (x : Nat) (lo : 1024 ≤ x) (hi : x < 4294971424)
-      (far : x < 24576 ∨ 32768 ≤ x) : t.getByte (bv x) = s.getByte (bv x) := by
+      (far : x < 32768 ∨ 49152 ≤ x) : t.getByte (bv x) = s.getByte (bv x) := by
     rw [B,b.other _ (by omega) (by omega) (by unfold addr;omega)]
     exact early _ (by omega) hi
-  have large (x : Nat) (al : x%8=0) (lo : 32768 ≤ x) (hi : x+8 ≤ W64) :
+  have large (x : Nat) (al : x%8=0) (lo : 49152 ≤ x) (hi : x+8 ≤ W64) :
       t.getMem (bv x) = u.getMem (bv x) := by
     rw [M]
     exact word_congr al hi fun l hl =>
       b.other _ (by omega) (by omega) (by unfold addr;omega)
   have regs (q : Reg) (k : Unchanged q) (e : q ≠ .x28) (l : q ≠ .x14)
       (m : q ≠ .x18) (n : q ≠ .x16) := (G _ l m n).trans (same q k e)
-  refine ⟨t,_,(r.trans rv).trans rt,?_,⟨?_,?_,?_,?_,?_,?_⟩,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩
+  refine ⟨t,_,(r.trans rv).trans rt,?_,⟨?_,?_,?_,?_,?_,?_⟩,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩
   · simpa using pc'
   · rw [regs] <;> first | exact h.common.x8 | decide | unfold Unchanged Kept;decide
   · rw [regs] <;> first | exact h.common.x9 | decide | unfold Unchanged Kept;decide
@@ -85,13 +85,22 @@ theorem Loop.next {o : Oracle} {m : Message} {p : Positions} {z : CompleteSaltTa
     · exact bound n hn
   · intro n;rw [h.cover];simp only [List.mem_cons]
     grind
+  · intro _
+    have pm (x : Nat) (al : x%8=0) (hx : x < 328) : t.getMem (bv x) = u.getMem (bv x) := by
+      rw [M]
+      exact word_congr al (by omega) fun l hl =>
+        b.other _ (by omega) (by omega) (by unfold addr;omega)
+    exact ⟨by rw [pm 160 (by decide) (by decide)]; exact a.pad.1,
+      by rw [pm 168 (by decide) (by decide)]; exact a.pad.2.1,
+      by rw [pm 176 (by decide) (by decide)]; exact a.pad.2.2.1,
+      by rw [pm 184 (by decide) (by decide)]; exact a.pad.2.2.2⟩
 
 theorem records_run {o : Oracle} {m : Message} {p : Positions} {z : CompleteSaltTape120}
     {xs : List {i // i ∈ p}} {done : List Nat} {s : MachineState} {j A Q : Nat}
-    (adv : Advances o) (h : Loop o m p z xs done s j A Q) :
+    (adv : Advances o) (pos : 0 < p.card) (h : Loop o m p z xs done s j A Q) :
     ∃ t L a q, Reach o s t L ∧ Bordered t (tree o m z) p a q 8192 (frontier p) := by
   induction xs generalizing s j A Q done with
-  | nil => exact ⟨s,[],A,Q,.refl s,h.empty⟩
+  | nil => exact ⟨s,[],A,Q,.refl s,h.empty pos⟩
   | cons i xs ih =>
     obtain ⟨u,L,r,v⟩ := h.next adv
     obtain ⟨t,_,a,q,r',b⟩ := ih v

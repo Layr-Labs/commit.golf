@@ -49,7 +49,7 @@ theorem routeK {s : MachineState} {i r a b u len y : Nat} (pc : At 4870 s)
 
 /-- The closing BNE at 4889 (leaf) or 4913 (internal): back to 4866 while elements remain. -/
 theorem closeK {s : MachineState} {i r a b u len p : Nat} (pc : At p s) (hp : p = 4889 ∨ p = 4913)
-    (h : EdgeK i (r+1) a b u len s) (lim : i+2*(r+1) ≤ 8448) :
+    (h : EdgeK i (r+1) a b u len s) (lim : i+2*(r+1) ≤ 8704) :
     Seg s 1 0 (fun v => At 4866 v ∧ EdgeK i (r+1) a b u len v) := by
   have ne : s.getReg .x20 ≠ s.getReg .x21 := by
     rw [h.edge.start,h.edge.last]
@@ -94,7 +94,7 @@ theorem lastK {s : MachineState} {i a b u len p : Nat} (pc : At p s) (hp : p = 4
     exact flush_run pn hn.report hn.cursor.slow win
 
 theorem front_runK {r i a b u len : Nat} {s : MachineState} (pc : At 4866 s)
-    (h : EdgeK i (r+1) a b u len s) (even : i%2=0) (lim : i+2*(r+1) ≤ 8448)
+    (h : EdgeK i (r+1) a b u len s) (even : i%2=0) (lim : i+2*(r+1) ≤ 8704)
     (hu : u < 64) (aw : Window a) (bw : Window b)
     (ar : a+24*(r+1)+40 ≤ 68719476736) (br : b+8*(r+1)+40 ≤ 68719476736) :
     Budget s (384+1446*(r+1)+5*u) 0 len := by
@@ -124,7 +124,7 @@ theorem front_runK {r i a b u len : Nat} {s : MachineState} (pc : At 4866 s)
       (by unfold Window; exact ⟨by omega,by omega,by omega⟩) (by omega) (by omega)
 
 theorem front_run {r i a b u len : Nat} {s : MachineState} (pc : At 4863 s)
-    (h : Edge i r a b u len s) (even : i%2=0) (lim : i+2*r ≤ 8448)
+    (h : Edge i r a b u len s) (even : i%2=0) (lim : i+2*r ≤ 8704)
     (hu : u < 64) (aw : Window a) (bw : Window b)
     (ar : a+24*r+40 ≤ 68719476736) (br : b+8*r+40 ≤ 68719476736) :
     Budget s (allowance r u) 0 len := by

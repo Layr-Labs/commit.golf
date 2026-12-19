@@ -11,13 +11,13 @@ set_option exponentiation.threshold 2048
 
 open C19B.Op (bump)
 
-theorem bump_run (o : Oracle) {s : MachineState} {X n : Nat} (pc : At 33 s)
+theorem bump_run (o : Oracle) {s : MachineState} {X n : Nat} (pc : At 35 s)
     (r1 : s.getReg .x1 = bv X) (r2 : s.getReg .x2 = bv n) (pos : 1 ≤ n) :
-    ∃ t, Reach o s t [] ∧ At 35 t ∧ t.getReg .x1 = bv (X+8) ∧ t.getReg .x2 = bv (n-1) ∧
+    ∃ t, Reach o s t [] ∧ At 37 t ∧ t.getReg .x1 = bv (X+8) ∧ t.getReg .x2 = bv (n-1) ∧
       (∀ q, q ≠ .x1 → q ≠ .x2 → t.getReg q = s.getReg q) ∧ t.mem = s.mem := by
   have d := dec1 pos
   have ok : linearOK s bump := by sym [bump,r1,r2,d]
-  obtain ⟨r,a⟩ := straight (o := o) pc (show covers 33 bump = true by decide +kernel) ok
+  obtain ⟨r,a⟩ := straight (o := o) pc (show covers 35 bump = true by decide +kernel) ok
   refine ⟨_,r,a,?_,?_,?_,rfl⟩
   · sym [bump,r1,r2,d]
   · sym [bump,r1,r2,d]

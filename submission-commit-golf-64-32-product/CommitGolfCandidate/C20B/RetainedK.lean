@@ -239,15 +239,53 @@ theorem retainedP12 {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r 
     rfl rfl (by decide) (by decide) (by decide) (by decide)
 theorem retainedP14 {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) (i : Index) :
-    Stage o r.2 (TaggedK i) (TaggedK i) 3438 3480 [sibling r.2 o i 14, sibling r.2 o i 15] :=
-  pair_stageN ok i (h1 := 14) (h2 := 15) (w1 := 39) (w2 := 39) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
-    rfl rfl (by decide) (by decide) (by decide) (by decide)
+    Stage o r.2 (TaggedK i) (TaggedK i) 3438 3480 [sibling r.2 o i 14] := by
+  intro s b fs pc pre stored stream room
+  have ok1 : linearOK s (highAt 14) := by
+    simp only [highAt,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
+      instructionCycles,↓reduceIte,pcSet]; simp
+  obtain ⟨small1,ptr1⟩ := high_ptr (s := s) (h := 14) pre (by decide)
+  let t := seq s (highAt 14)
+  have st : Stable s t := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have fr : Frame s t := ⟨st.rest,fun _ _ _ => rfl⟩
+  have c := stream.cursor
+  have ts : Streams t b fs := ⟨stream.fast,stream.slow,stream.carry,c.fast,c.slow,c.used⟩
+  have top1 := upper_top ok i (h := 14) (by decide) (by decide)
+  have w1 : levelWidth 14 = 192 + 39 := rfl
+  rw [w1] at top1
+  simp only [sibling,w1,ite_eq_right (by decide : (14 : Nat) ≠ 0)] at room ⊢
+  refine (fixedStraight pc (by decide +kernel : covers 3438 (highAt 14) = true) ok1).reaches.bind ?_
+  rintro _ ⟨pt,rfl⟩
+  replace pt : At 3442 t := pt
+  refine (emitA o pt (by decide +kernel : covers 3442 (fieldA 39) = true) (by decide)
+    (by decide) (by decide) (st.x11.trans pre.2) ts room ptr1 (by omega)
+    (by unfold proofBase;omega) ((fr.stored stored).heap o.compression _ small1) top1).bind ?_
+  rintro v ⟨pv,sv,wv,keep1⟩
+  replace pv : At 3459 v := pv
+  have sv' := st.trans sv
+  let w := execInstrBr v (.ADDI .x23 .x2 0)
+  refine (fixedOrd (i := .ADDI .x23 .x2 0) pv (by decide +kernel) (by simp) (t := w) rfl).reaches.bind ?_
+  rintro _ rfl
+  have pw : At 3460 w := pc_next pv (by decide)
+  apply (fixedOrd (i := .JAL .x0 80) pw (by decide +kernel) (by simp)
+    (t := execInstrBr w (.JAL .x0 80)) rfl).reaches.imp
+  rintro _ rfl
+  have pz : At 3480 (execInstrBr w (.JAL .x0 80)) := pc_branch pw (signExtend21 80) rfl (by decide)
+  have sw : Stable v w := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have sz : Stable w (execInstrBr w (.JAL .x0 80)) :=
+    ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have stz := sv'.trans (sw.trans sz)
+  refine ⟨pz,⟨⟨stz.x9.trans pre.1.trap,stz.x26.trans pre.1.idx⟩,stz.x11.trans pre.2⟩,
+    fr.trans ⟨(sv.trans (sw.trans sz)).rest,fun z _ hi => keep1 z hi⟩,?_⟩
+  have cw := wv.cursor
+  refine ⟨wv.fast,wv.slow,wv.carry,cw.fast,cw.slow,?_⟩
+  change (v.getReg .x2 + signExtend12 0) = _
+  rw [← shadow_x23 v,cw.used,show signExtend12 0 = 0#64 by decide,BitVec.add_zero]
 
 theorem retained_pathK {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) (i : Index) :
     Stage o r.2 (fun s => Chosen i s ∧ s.getReg .x11 = 64) (TaggedK i) 3268 3480
-      ([6,7,8,9,10,11,12,13,14,15].map (sibling r.2 o i)) :=
+      ([6,7,8,9,10,11,12,13,14].map (sibling r.2 o i)) :=
   Stage.join (l := []) (tag_stageK o r.2 i) (Stage.join (retainedP6 ok i) (Stage.join (retainedP8 ok i)
   (Stage.join (retainedP10 ok i) (Stage.join (retainedP12 ok i) (retainedP14 ok i)))))
 

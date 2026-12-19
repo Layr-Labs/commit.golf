@@ -62,7 +62,7 @@ def fields (o : Oracle) (d : TD) (p : Positions) : Fields :=
   (p.attach.sort (fun i j => i.val ≤ j.val)).flatMap
     (fun i => record (sparse d) o.compression (BiPermutation.equiv GradedTwoPermutation.Sampling.Block
       o.permutation) i.val) ++
-  (capFrontierNodes (sortedGroups p) 1 8).map (fun n => (capWidth n, nodes (sparse d) o.compression n))
+  (capFrontierNodes (sortedGroups p) 1 9).map (fun n => (capWidth n, nodes (sparse d) o.compression n))
 
 def Reaches (o : Oracle) (s : MachineState) (P : MachineState → Prop) : Prop :=
   ∃ n c q, FixedCut o s n c q P

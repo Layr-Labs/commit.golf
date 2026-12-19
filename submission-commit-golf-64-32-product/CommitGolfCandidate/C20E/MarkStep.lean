@@ -19,18 +19,18 @@ theorem ix_high {s : MachineState} {x : CheckInput} (h : high (checkStart x) s)
     h _ (by rw [bv_toNat (by unfold ix;omega)];unfold ix;omega)
   rw [e];exact ix_word x j (List.getElem?_eq_getElem _)
 
-theorem mark_back (o : Oracle) {s : MachineState} {n : Nat} (pc : At 35 s)
+theorem mark_back (o : Oracle) {s : MachineState} {n : Nat} (pc : At 37 s)
     (r2 : s.getReg .x2 = bv n) (lim : n ≤ 16777216) :
-    ∃ w, Reach o s (s.setPC w) [] ∧ At (if n=0 then 36 else 13) (s.setPC w) := by
+    ∃ w, Reach o s (s.setPC w) [] ∧ At (if n=0 then 38 else 13) (s.setPC w) := by
   have e : s.getReg .x2 = s.getReg .x0 ↔ n=0 := by
     rw [r2];exact bv_inj (by omega) (by decide : 0 < W64)
-  have r := one_step (o := o) (i := .BNE .x2 .x0 8104) pc rfl (by simp) rfl
+  have r := one_step (o := o) (i := .BNE .x2 .x0 8096) pc rfl (by simp) rfl
   simp only [execInstrBr,bne_iff_ne,ne_eq,e] at r
   by_cases hn : n=0
   · simp only [hn,not_true_eq_false,↓reduceIte] at r ⊢
     exact ⟨_,r,at_step pc (by decide)⟩
   · simp only [hn,not_false_eq_true,↓reduceIte] at r ⊢
-    exact ⟨_,r,C19B.pc_branch pc (signExtend13 8104) rfl rfl⟩
+    exact ⟨_,r,C19B.pc_branch pc (signExtend13 8096) rfl rfl⟩
 
 theorem first_next {p : Positions} {j : Nat} (hj : j < (ordered p).length) (d n : Nat) :
     capIsMarked (c4Group (ordered p)[j].val :: firstGroups p j) n d =
@@ -42,12 +42,12 @@ theorem first_next {p : Positions} {j : Nat} (hj : j < (ordered p).length) (d n 
   exact Bool.or_comm _ _
 
 theorem walk_result (o : Oracle) {s : MachineState} {g : Nat} (pc : At 16 s)
-    (reg : C19B.regs s .x4 = g) (lt : g < 512) (one : s.getReg .x3 = 1)
+    (reg : C19B.regs s .x4 = g) (lt : g < 1024) (one : s.getReg .x3 = 1)
     (e : EmptyFlags s) :
-    ∃ t, Reach o s t [] ∧ At 33 t ∧ EmptyFlags t ∧ C19B.Op.doneWalk s 8 g t := by
-  have eff := C19B.Op.walk_effect 8 s g lt reg one
-  obtain ⟨r,a⟩ := straight (o := o) pc (show covers 16 (walk 8) = true by decide +kernel) (linear eff.1)
-  exact ⟨_,r,a,walk_empty 8 s (by omega) e,eff.2⟩
+    ∃ t, Reach o s t [] ∧ At 35 t ∧ EmptyFlags t ∧ C19B.Op.doneWalk s 9 g t := by
+  have eff := C19B.Op.walk_effect 9 s g lt reg one
+  obtain ⟨r,a⟩ := straight (o := o) pc (show covers 16 (walk 9) = true by decide +kernel) (linear eff.1)
+  exact ⟨_,r,a,walk_empty 9 s (by omega) e,eff.2⟩
 
 
 theorem load_one (o : Oracle) {s : MachineState} {j : Nat} {i : Index}
@@ -66,7 +66,7 @@ theorem load_one (o : Oracle) {s : MachineState} {j : Nat} {i : Index}
     simp only [C19B.regs,u,seq,load,List.foldl_cons,List.foldl_nil,execInstrBr,MachineState.getReg_setPC,
       MachineState.getReg_setReg_eq (by decide : Reg.x4 ≠ .x0),x1,show signExtend12 0=0#64 by decide,
       BitVec.add_zero,idx,BitVec.toNat_add,BitVec.toNat_ushiftRight,
-      show (16 : BitVec 6).toNat = 16 by decide,show (signExtend12 256).toNat = 256 by decide,
+      show (15 : BitVec 6).toNat = 15 by decide,show (signExtend12 512).toNat = 512 by decide,
       Nat.shiftRight_eq_div_pow,bv,BitVec.toNat_ofNat,two64]
     omega
   refine ⟨_,r,a,num,?_,rfl⟩
@@ -76,7 +76,7 @@ theorem load_one (o : Oracle) {s : MachineState} {j : Nat} {i : Index}
 
 theorem mark_finish (o : Oracle) {x : CheckInput} {s v : MachineState} {j : Nat}
     (h : Marking x j s) (lt : j < x.positions.card)
-    (av' : At 33 v) (marks : Marks v (firstGroups x.positions (j+1)))
+    (av' : At 35 v) (marks : Marks v (firstGroups x.positions (j+1)))
     (save : ∀ q, q ≠ .x4 → v.getReg q = s.getReg q)
     (empty : EmptyFlags v) (mem : high (checkStart x) v) :
     ∃ t, Reach o v t [] ∧ Marking x (j+1) t := by
@@ -89,9 +89,9 @@ theorem mark_finish (o : Oracle) {x : CheckInput} {s v : MachineState} {j : Nat}
       y.getReg q = s.getReg q := (G q n1 n2).trans (save q n4)
   have byte (a : Word) : y.getByte a=v.getByte a := by
     unfold MachineState.getByte MachineState.getMem;rw [m]
-  obtain ⟨w,rw',aw⟩ := mark_back o (show At 35 y from av) reg2 (by omega)
-  have eq : (if x.positions.card-(j+1)=0 then 36 else 13) =
-      (if j+1=x.positions.card then 36 else 13) := by split_ifs <;> omega
+  obtain ⟨w,rw',aw⟩ := mark_back o (show At 37 y from av) reg2 (by omega)
+  have eq : (if x.positions.card-(j+1)=0 then 38 else 13) =
+      (if j+1=x.positions.card then 38 else 13) := by split_ifs <;> omega
   rw [eq] at aw
   refine ⟨_,rv.trans rw',aw,?_,?_,?_,?_,?_,?_,?_,reg1,reg2,?_,?_,?_,?_⟩
   · exact (keep .x8 (by decide) (by decide) (by decide)).trans h.x8
@@ -117,7 +117,7 @@ theorem mark_step (o : Oracle) {x : CheckInput} {s : MachineState} {j : Nat}
   have idx : s.getMem (bv (ix j)) = bv i.val := ix_high h.mem j lt
   obtain ⟨u,r,a,num,G,M⟩ := load_one o pc (by omega) h.x1 idx
   have il : i.val < 16777216 := i.isLt
-  have b : 256 ≤ c4Group i ∧ c4Group i < 512 := by rw [c4_val];omega
+  have b : 512 ≤ c4Group i ∧ c4Group i < 1024 := by rw [c4_val];omega
   have bytes (a : Word) : u.getByte a = s.getByte a := by
     unfold MachineState.getByte MachineState.getMem;rw [M]
   have emp : EmptyFlags u := fun n hn => (bytes _).trans (h.empty _ hn)

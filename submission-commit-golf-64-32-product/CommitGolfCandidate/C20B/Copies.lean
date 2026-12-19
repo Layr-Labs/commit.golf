@@ -104,7 +104,7 @@ private theorem salt_field_end {s : MachineState} {p : Nat} (o : Oracle)
       v.getReg .x24 = s.getReg .x24 ∧ v.getReg .x15 = s.getReg .x15 ∧
       v.getReg .x22 = s.getReg .x22 ∧ v.getReg .x23 = s.getReg .x2 ∧
       v.getReg .x27 = s.getReg .x27) := by
-  have lt : p < 4937 := by by_contra h; simp [atWord,h] at op
+  have lt : p < 10819 := by by_contra h; simp [atWord,h] at op
   apply (fixedOrd (o := o) pc op (by simp)
     (t := execInstrBr s (.ADDI .x23 .x2 0)) rfl).imp
   rintro _ rfl

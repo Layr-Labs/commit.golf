@@ -13,7 +13,7 @@ theorem batch_loop {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r :
     (ok : Matches o m salts r) {b len j : Nat} {ns : List Nat} {xs : List Index}
     {fs : Fields} {s : MachineState} (pc : At 4396 s)
     (h : Batch r.2 b len ns j xs fs s) (lim : j+xs.length ≤ 16777216) (pos : 0 < xs.length)
-    (cap : ns.length ≤ 128)
+    (cap : ns.length ≤ 256)
     (room : Room b (fs++xs.flatMap (record (sparse r.2) o.compression (perm o)))) :
     Reaches o s (fun t => At 4863 t ∧ Front r.2 b len 8192
       (fs++xs.flatMap (record (sparse r.2) o.compression (perm o))) ns t) := by

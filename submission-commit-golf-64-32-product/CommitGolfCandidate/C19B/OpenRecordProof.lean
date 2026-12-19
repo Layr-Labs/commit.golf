@@ -32,13 +32,13 @@ theorem first_bytes : Piece Start WithIndex 4396 4433 40 56 78 1 := by
   rw [show a+8+32=a+40 by omega] at cw
   exact ⟨pw,gz.idx.stable keep,rt.trans (rv.trans (rz.trans keep.rest)),cw⟩
 
-theorem whole_record : Piece Start TallK 4396 3480 408 665 923 59 :=
+theorem whole_record : Piece Start TallK 4396 3480 384 626 909 59 :=
   first_bytes.join (first_level.join path (by decide)) (by decide)
 
 theorem record_body : RecordBody := by
   intro s a b u i pc cur tag trap pairs src idx small hu aw bw
   have pre : Start s := ⟨tag,trap,pairs,⟨i,src,idx⟩,small⟩
-  have space : Space b (8*((u+665)/64)) :=
+  have space : Space b (8*((u+626)/64)) :=
     ⟨bw.1,by have := bw.2.1;omega,bw.2.2⟩
   apply (whole_record pc pre cur hu aw space).imp
   rintro t ⟨pt,_,rt,ct⟩

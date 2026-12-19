@@ -114,20 +114,20 @@ def byteOfBits (bits : List Bool) : Byte :=
 def bitsToBytes (bits : List Bool) : List Byte :=
   (List.range ((bits.length + 7) / 8)).map fun j => byteOfBits (bits.drop (8 * j))
 
-/-- The cap group (height-16 heap address) of a position. -/
-def c4Group (index : Index) : Nat := (LENGTH + index.val) / 2 ^ 16
+/-- The cap group (height-15 heap address) of a position. -/
+def c4Group (index : Index) : Nat := (LENGTH + index.val) / 2 ^ 15
 
-/-- The seventeen fields of one opened position: the salt and the siblings at levels 0–15. -/
+/-- The sixteen fields of one opened position: the salt and the siblings at levels 0–14. -/
 def positionFields (heap : Nat → Digest) (index : Index) (salt : BitVec 128) : List (Nat × Digest) :=
   (128, salt.setWidth 256) ::
-    (List.range 16).map fun level => (levelWidth level, heap (((LENGTH + index.val) / 2 ^ level) ^^^ 1))
+    (List.range 15).map fun level => (levelWidth level, heap (((LENGTH + index.val) / 2 ^ level) ^^^ 1))
 
 /-- The split-codec proof of the candidate (C4 `ref_encode`), verbatim from C5. -/
 def c4Proof (heap : Nat → Digest) (positions : Positions) (salts : OpenedSalts positions) : Proof :=
   if positions.card = 0 then []
   else
     let ordered := positions.attach.sort (fun i j => i.val ≤ j.val)
-    let frontier := capFrontierNodes (ordered.map (c4Group ∘ Subtype.val)) 1 8
+    let frontier := capFrontierNodes (ordered.map (c4Group ∘ Subtype.val)) 1 9
     let fields := ordered.flatMap (fun index => positionFields heap index.val (salts index)) ++
       frontier.map (fun node => (capWidth node, heap node))
     bitsToBytes (fields.flatMap fun f => wordPart f.1 f.2) ++
@@ -147,7 +147,7 @@ theorem c4Proof_eq (heap : Nat → Digest) (positions : Positions) (salts : Open
       if positions.card = 0 then []
       else encodeFields ((positions.attach.sort (fun i j => i.val ≤ j.val)).flatMap
           (fun index => positionFields heap index.val (salts index)) ++
-        (capFrontierNodes (sortedGroups positions) 1 8).map (fun node => (capWidth node, heap node))) :=
+        (capFrontierNodes (sortedGroups positions) 1 9).map (fun node => (capWidth node, heap node))) :=
   rfl
 
 /-- **The corrected C4 transcript builder**: commitment `gradedHeap 1`, proof `c4Proof`. Its inputs
@@ -190,7 +190,7 @@ mate's stored reply (its digest window), the levels 1–15 from the stored heap.
 def tdPositionFields (td : Nat → Digest) (reply : Index → Block) (inv : Block → Block) (index : Index) :
     List (Nat × Digest) :=
   (128, (c3pSaltField (c3pSide index) (inv (reply index))).setWidth 256) ::
-    (List.range 16).map fun level => (levelWidth level,
+    (List.range 15).map fun level => (levelWidth level,
       if level = 0 then c3pDigestWindow (mate index) (reply (mate index))
       else td (((LENGTH + index.val) / 2 ^ level) ^^^ 1))
 
@@ -201,7 +201,7 @@ def tdProof (td : Nat → Digest) (reply : Index → Block) (inv : Block → Blo
   else
     encodeFields ((positions.attach.sort (fun i j => i.val ≤ j.val)).flatMap
         (fun index => tdPositionFields td reply inv index.val) ++
-      (capFrontierNodes (sortedGroups positions) 1 8).map (fun node => (capWidth node, td node)))
+      (capFrontierNodes (sortedGroups positions) 1 9).map (fun node => (capWidth node, td node)))
 
 /-- The honest permutation input of leaf `i`. -/
 def honestInput (compress : Compression) (message : Message) (salts : CompleteSaltTape) (i : Index) : Block :=
@@ -262,9 +262,9 @@ theorem level_node_pos (i : Nat) (hi : i < LENGTH) (level : Nat) (h1 : 1 ≤ lev
   · have o' := Nat.odd_iff.mp o
     rw [Nat.xor_one_of_odd o]; constructor <;> omega
 
-/-- Every cap-frontier node lies in `[1, 512)` (invariant `(node + 1) · 2^height ≤ 512`). -/
+/-- Every cap-frontier node lies in `[1, 1024)` (invariant `(node + 1) · 2^height ≤ 1024`). -/
 theorem frontier_range (groups : List Nat) : ∀ (height node : Nat), 1 ≤ node →
-    (node + 1) * 2 ^ height ≤ 512 → ∀ n ∈ capFrontierNodes groups node height, 0 < n ∧ n < 512
+    (node + 1) * 2 ^ height ≤ 1024 → ∀ n ∈ capFrontierNodes groups node height, 0 < n ∧ n < 1024
   | 0, node, h1, h2, n, hn => by
     simp only [capFrontierNodes] at hn
     split at hn
@@ -304,7 +304,7 @@ theorem tdPositionFields_honest (compress : Compression) (p : BiPermutation Bloc
   · subst l0
     rw [ite_eq_left rfl, honest.replies (mate i), level0_sibling]
   · rw [ite_eq_right l0]
-    obtain ⟨a, b⟩ := level_node_pos i.val i.isLt level (by omega) hl'
+    obtain ⟨a, b⟩ := level_node_pos i.val i.isLt level (by omega) (by omega)
     rw [honest.heap _ a b]
 
 theorem tdProof_honest (compress : Compression) (p : BiPermutation Block) (message : Message)
@@ -322,7 +322,7 @@ theorem tdProof_honest (compress : Compression) (p : BiPermutation Block) (messa
       funext index
       exact tdPositionFields_honest compress p message salts td reply honest index.val
     · refine List.map_congr_left fun node hn => ?_
-      obtain ⟨a, b⟩ := frontier_range (sortedGroups positions) 8 1 le_rfl (by norm_num) node hn
+      obtain ⟨a, b⟩ := frontier_range (sortedGroups positions) 9 1 le_rfl (by norm_num) node hn
       rw [honest.heap node a (by have : LENGTH = 16777216 := rfl; omega)]
 
 /-- **H4 at the specification level, as a builder statement**: the honest transcript view of the
@@ -350,10 +350,10 @@ theorem position_field_split :
     ((128 :: (List.range 16).map levelWidth).map (fun w => w / 64)).sum = 52 ∧
       ((128 :: (List.range 16).map levelWidth).map (fun w => w % 64)).sum = 609 := by decide
 
-/-- The seventeen fields of one opened position with a 120-bit salt. -/
+/-- The sixteen fields of one opened position with a 120-bit salt. -/
 def positionFields120 (heap : Nat → Digest) (index : Index) (salt : BitVec 120) : List (Nat × Digest) :=
   (120, salt.setWidth 256) ::
-    (List.range 16).map fun level => (levelWidth level, heap (((LENGTH + index.val) / 2 ^ level) ^^^ 1))
+    (List.range 15).map fun level => (levelWidth level, heap (((LENGTH + index.val) / 2 ^ level) ^^^ 1))
 
 /-- The split-codec proof of the 120-bit salt candidate. -/
 def c4Proof120 (heap : Nat → Digest) (positions : Positions)
@@ -361,7 +361,7 @@ def c4Proof120 (heap : Nat → Digest) (positions : Positions)
   if positions.card = 0 then []
   else
     let ordered := positions.attach.sort (fun i j => i.val ≤ j.val)
-    let frontier := capFrontierNodes (ordered.map (c4Group ∘ Subtype.val)) 1 8
+    let frontier := capFrontierNodes (ordered.map (c4Group ∘ Subtype.val)) 1 9
     let fields := ordered.flatMap (fun index => positionFields120 heap index.val (salts index)) ++
       frontier.map (fun node => (capWidth node, heap node))
     bitsToBytes (fields.flatMap fun f => wordPart f.1 f.2) ++
@@ -373,7 +373,7 @@ theorem c4Proof120_eq (heap : Nat → Digest) (positions : Positions)
       if positions.card = 0 then []
       else encodeFields ((positions.attach.sort (fun i j => i.val ≤ j.val)).flatMap
           (fun index => positionFields120 heap index.val (salts index)) ++
-        (capFrontierNodes (sortedGroups positions) 1 8).map (fun node => (capWidth node, heap node))) :=
+        (capFrontierNodes (sortedGroups positions) 1 9).map (fun node => (capWidth node, heap node))) :=
   rfl
 
 /-- The 120-bit salt C4 transcript builder. -/
@@ -383,10 +383,10 @@ def c4Builder120 : Compression → (positions : Positions) →
     let heap := gradedHeap compress leaves
     (heap 1, c4Proof120 heap positions salts)
 
-/-- The 120-bit salt record of one position carries `51` aligned words and `665` remainder bits. -/
+/-- The 120-bit salt record of one position carries `48` aligned words and `626` remainder bits. -/
 theorem position_field_split120 :
-    ((120 :: (List.range 16).map levelWidth).map (fun w => w / 64)).sum = 51 ∧
-      ((120 :: (List.range 16).map levelWidth).map (fun w => w % 64)).sum = 665 := by decide
+    ((120 :: (List.range 15).map levelWidth).map (fun w => w / 64)).sum = 48 ∧
+      ((120 :: (List.range 15).map levelWidth).map (fun w => w % 64)).sum = 626 := by decide
 
 #print axioms c8_hiding_of_refines
 #print axioms tdProof_honest

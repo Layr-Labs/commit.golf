@@ -14,7 +14,7 @@ def flags (s : MachineState) (t : Nat) :=
   (Finset.Icc 1 t).filter fun j => mb s (1024+j) ≠ 0
 def cnt (s : MachineState) (t : Nat) := (flags s t).card
 
-theorem cnt_eq {s n : MachineState} (h : LowFrame s n) {t : Nat} (ht : t ≤ 255) :
+theorem cnt_eq {s n : MachineState} (h : LowFrame s n) {t : Nat} (ht : t ≤ 511) :
     cnt n t = cnt s t := by
   unfold cnt flags
   congr 1
@@ -25,7 +25,7 @@ theorem cnt_eq {s n : MachineState} (h : LowFrame s n) {t : Nat} (ht : t ≤ 255
   rw [h _ (by rw [align_toNat,BitVec.toNat_ofNat,two_pow_64]; omega)
           (by rw [align_toNat,BitVec.toNat_ofNat,two_pow_64]; omega)]
 
-theorem cnt_byte (s : MachineState) (x : Word) (v : BitVec 8) {t : Nat} (ht : t ≤ 255) :
+theorem cnt_byte (s : MachineState) (x : Word) (v : BitVec 8) {t : Nat} (ht : t ≤ 511) :
     cnt (s.setByte x v) t ≤ cnt s t + 1 := by
   have sub : flags (s.setByte x v) t ⊆ insert (x.toNat - 1024) (flags s t) := by
     intro j hj

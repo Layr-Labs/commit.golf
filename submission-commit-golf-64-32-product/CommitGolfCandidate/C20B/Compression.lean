@@ -51,7 +51,7 @@ theorem compress_cut (o : Oracle) {s : MachineState} {p x y n : Nat}
     (xa : x%8=0) (ya : y%8=0) (xb : x+64 ≤ 68719476736) (yb : y ≤ 8192) :
     FixedCut o s 1 8 1 (fun t => At (p+1) t ∧ RowResult s t y
       (combine o.compression (readBuffer s x 32) (readBuffer s (x+32) 32))) := by
-  have bound : p < 4937 := by by_contra h; simp [atWord,h] at op
+  have bound : p < 10819 := by by_contra h; simp [atWord,h] at op
   apply (fixedOracleCall (o := o) pc op row.tag (compression_input row xa ya xb yb)).imp
   rintro _ rfl
   rw [row.dst]
@@ -65,7 +65,7 @@ theorem trim_cut (o : Oracle) {s t : MachineState} {p e y : Nat} {d : Digest}
     FixedCut o t e e 0 (fun v => At (p+e) v ∧ RowResult s v y (projected e d)) := by
   rcases op with rfl|⟨rfl,op⟩
   · exact ⟨t,⟨pc,h⟩,fun _ => by simp [Execution.charge]⟩
-  have bound : p < 4937 := by by_contra h; simp [atWord,h] at op
+  have bound : p < 10819 := by by_contra h; simp [atWord,h] at op
   have loc : t.getReg .x12+signExtend12 30 = bv (y+30) := by
     rw [dst]; exact BitVec.ofNat_add_ofNat y 30
   have ok : accessValid (t.getReg .x12+signExtend12 30) 2 = true := by

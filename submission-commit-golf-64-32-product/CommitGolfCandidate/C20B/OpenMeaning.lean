@@ -14,7 +14,7 @@ set_option exponentiation.threshold 2048
 
 /-- Any positive position set marks the cap root. -/
 theorem root_marked (p : Positions) (pos : 0 < p.card) :
-    capIsMarked (sortedGroups p) 1 8 = true := by
+    capIsMarked (sortedGroups p) 1 9 = true := by
   obtain ⟨i,hi⟩ := Finset.card_pos.mp pos
   obtain ⟨lo,up⟩ := group_bounds i
   rw [groups_order,capIsMarked,List.any_eq_true]

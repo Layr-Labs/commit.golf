@@ -29,16 +29,16 @@ theorem offset_of_small {x : Nat} (h : x < 2048) :
   simp only [w,BitVec.toNat_ofNat,two_pow_64]
   rw [decide_eq_false (by omega)]; simp; omega
 
-theorem byte_addr (s : MachineState) (n : Nat) (lt : n < 512) :
+theorem byte_addr (s : MachineState) (n : Nat) (lt : n < 1024) :
     s.getReg .x0 + signExtend12 (BitVec.ofNat 12 (1024+n)) = w (1024+n) := by
   rw [offset_of_small (by omega),show s.getReg .x0 = 0#64 by rfl,BitVec.zero_add]
 
-theorem byte_valid (s : MachineState) (n : Nat) (lt : n < 512) :
+theorem byte_valid (s : MachineState) (n : Nat) (lt : n < 1024) :
     accessValid (s.getReg .x0 + signExtend12 (BitVec.ofNat 12 (1024+n))) 1 = true := by
   rw [byte_addr s n lt]
   simp [accessValid,rangeValid,w,MEMORY_BYTES,BitVec.toNat_ofNat]; omega
 
-theorem slot_ok {s : MachineState} {n f : Nat} (lt : n < 512) (size : f ≤ 1000)
+theorem slot_ok {s : MachineState} {n f : Nat} (lt : n < 1024) (size : f ≤ 1000)
     (endPtr : s.getReg .x21 = w (8192+2*f)) : linearOK s (scanStep n) := by
   have ok : accessValid (s.getReg .x21 + signExtend12 0) 2 = true := by
     rw [endPtr,show signExtend12 0 = 0#64 by decide,BitVec.add_zero]

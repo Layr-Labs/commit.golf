@@ -47,12 +47,12 @@ theorem prepare (o : Oracle) (m : Message) (p : Positions) (z : CompleteSaltTape
     (honest_decoder o m z p pos).2.move fun n _ hi lo =>
       upper_words high _ (by unfold proofBase at lo;omega) (by omega)
   refine ⟨t,r.trans rt,?_,c,x14,x18,?_,x20,x21,sc.core.values.congr tm,init,⟨marks,root⟩,
-    incoming_init o m p z high,by omega,⟨?_,?_⟩,?_⟩
+    incoming_init o m p z high,by omega,⟨?_,?_⟩,?_ ,fun h => absurd h (Nat.not_lt_zero _)⟩
   · rw [len,ite_eq_right pos.ne'];exact at'
   · rw [len];exact x16
   · intro n hn hi
-    have zero := empty (n-256) (by omega)
-    rw [show 512+(n-256)=256+n by omega] at zero
+    have zero := empty (n-512) (by omega)
+    rw [show 512+(n-512)=n by omega] at zero
     simp [flagAt,zero]
   · simp
   · intro n;simp only [sortedGroups,ordered,List.mem_map,Function.comp_apply,List.not_mem_nil,false_or]
@@ -62,7 +62,7 @@ theorem through_records (o : Oracle) (m : Message) (p : Positions) (z : Complete
     ∃ t L A Q, Reach o (checkStart (honestCheckInput o m p z)) t L ∧
       Bordered t (tree o m z) p A Q 8192 (frontier p) := by
   obtain ⟨u,r,loop⟩ := prepare o m p z pos
-  obtain ⟨t,L,A,Q,rt,end'⟩ := records_run (advance_run o) loop
+  obtain ⟨t,L,A,Q,rt,end'⟩ := records_run (advance_run o) pos loop
   exact ⟨t,_,A,Q,r.trans rt,end'⟩
 
 end C20E

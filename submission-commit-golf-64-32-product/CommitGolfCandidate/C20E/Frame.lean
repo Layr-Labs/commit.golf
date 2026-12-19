@@ -15,8 +15,8 @@ open C20B (Queue)
 set_option maxHeartbeats 2600000
 
 theorem queue_frame {s t : MachineState} {a : Nat} {ns : List Nat}
-    (h : Queue s a ns) (lo : 8192 ≤ a) (hi : a+2*ns.length ≤ 8448) (al : a%2=0)
-    (mem : ∀ x, 8192 ≤ x → x < 8448 → t.getByte (bv x) = s.getByte (bv x)) :
+    (h : Queue s a ns) (lo : 8192 ≤ a) (hi : a+2*ns.length ≤ 8704) (al : a%2=0)
+    (mem : ∀ x, 8192 ≤ x → x < 8704 → t.getByte (bv x) = s.getByte (bv x)) :
     Queue t a ns := by
   induction ns generalizing a with
   | nil => trivial
@@ -33,8 +33,8 @@ theorem byte_move {s t : MachineState} {x : Nat} (h : x < W64)
   rw [getByte_bv _ h,getByte_bv _ h,show x-x%8=8*(x/8) by omega,e]
 
 theorem Saved.move {f : Nat → Digest} {g : List Nat} {s t : MachineState}
-    (h : Saved f g s) (bound : ∀ n ∈ g, 256 ≤ n ∧ n < 512)
-    (e : ∀ x, 512 ≤ x → x < 32768 → t.getByte (bv x) = s.getByte (bv x)) :
+    (h : Saved f g s) (bound : ∀ n ∈ g, 512 ≤ n ∧ n < 1024)
+    (e : ∀ x, 512 ≤ x → x < 49152 → t.getByte (bv x) = s.getByte (bv x)) :
     Saved f g t := by
   constructor
   · intro n a b;unfold flagAt;rw [e _ (by omega) (by omega)];exact h.marks n a b
@@ -46,7 +46,7 @@ theorem Saved.move {f : Nat → Digest} {g : List Nat} {s t : MachineState}
 
 theorem Put.saved {f : Nat → Digest} {g : List Nat} {s t : MachineState} {n : Nat}
     (p : Put s t n) (value : nw s 128 4 = (f n).toNat)
-    (a : 256 ≤ n) (b : n < 512) (h : Saved f g s) (bound : ∀ m ∈ g, 256 ≤ m ∧ m < 512) :
+    (a : 512 ≤ n) (b : n < 1024) (h : Saved f g s) (bound : ∀ m ∈ g, 512 ≤ m ∧ m < 1024) :
     Saved f (n::g) t := by
   constructor
   · intro m lo hi
@@ -70,7 +70,7 @@ structure Locked (f : Nat → Digest) (p : Positions) (s : MachineState) : Prop 
 
 theorem Locked.move {f : Nat → Digest} {p : Positions} {s t : MachineState}
     (h : Locked f p s)
-    (flags : ∀ x, 1024 ≤ x → x < 1536 → t.getByte (bv x) = s.getByte (bv x))
+    (flags : ∀ x, 1024 ≤ x → x < 2048 → t.getByte (bv x) = s.getByte (bv x))
     (root : ∀ x, 4294971392 ≤ x → x < 4294971424 → t.getByte (bv x) = s.getByte (bv x)) :
     Locked f p t := by
   constructor
@@ -88,7 +88,7 @@ structure Incoming (m : Message) (s : MachineState) (j : Nat)
 theorem Incoming.tail {m : Message} {s t : MachineState} {j : Nat} {p : Positions}
     {i : {i // i ∈ p}} {xs : List {i // i ∈ p}}
     (h : Incoming m s j (i::xs)) (lim : j+(i::xs).length ≤ 16777216)
-    (e : ∀ a, a%8=0 → 32768 ≤ a → a+8 ≤ proofBase → (a+8 ≤ valptr j ∨ valptr j+256 ≤ a) →
+    (e : ∀ a, a%8=0 → 49152 ≤ a → a+8 ≤ proofBase → (a+8 ≤ valptr j ∨ valptr j+256 ≤ a) →
       t.getMem (bv a) = s.getMem (bv a)) :
     Incoming m t (j+1) xs := by
   rw [List.length_cons] at lim

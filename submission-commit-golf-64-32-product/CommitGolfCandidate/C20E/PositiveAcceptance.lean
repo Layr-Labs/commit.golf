@@ -13,7 +13,7 @@ open GradedParent.C18Machine
 set_option maxHeartbeats 2600000
 
 theorem Filled.keep {s t : MachineState} {A Q a n : Nat} {ns : List Nat} {f : Nat → Digest}
-    (h : Filled s t A Q a n ns f) (k : Nat) (hk : k < 512) (before : Stored f s k) :
+    (h : Filled s t A Q a n ns f) (k : Nat) (hk : k < 1024) (before : Stored f s k) :
     Stored f t k := by
   by_cases eq : k=n
   · rw [eq];exact h.val
@@ -24,29 +24,34 @@ theorem Filled.keep {s t : MachineState} {A Q a n : Nat} {ns : List Nat} {f : Na
 theorem border_loop (o : Oracle) (d : DigestTape) {p : Positions} (pos : 0 < p.card)
     {s : MachineState} {A Q a : Nat} (ns : List Nat)
     (h : Bordered s (gradedHeap o.compression d) p A Q a ns)
-    (al : a%2=0) (start : 8192 ≤ a) (hi : a+2*ns.length ≤ 8448)
+    (al : a%2=0) (start : 8192 ≤ a) (hi : a+2*ns.length ≤ 8704)
     (sub : ∀ k ∈ ns, k ∈ frontier p)
     (seen : ∀ k ∈ frontier p, k ∉ ns → Stored (gradedHeap o.compression d) s k) :
     Succeeds o s := by
-  have range (k : Nat) (hk : k ∈ frontier p) : 0 < k ∧ k < 512 :=
-    frontier_range (sortedGroups p) 8 1 le_rfl (by decide) k hk
+  have range (k : Nat) (hk : k ∈ frontier p) : 0 < k ∧ k < 1024 :=
+    frontier_range (sortedGroups p) 9 1 le_rfl (by decide) k hk
   induction ns generalizing s A Q a with
   | nil => exact after_border o d pos h (fun k hk => seen k hk (by simp))
   | cons n ns ih =>
     obtain ⟨lo,lim⟩ := range n (sub n (by simp))
     obtain ⟨t,r,u⟩ := fill o h al hi lo lim
-    have far (x : Nat) (low : x < 8448 ∨ 4294971392 ≤ x) (lt : x < 4294971424) :
+    have far (x : Nat) (low : x < 8704 ∨ 4294971392 ≤ x) (lt : x < 4294971424) :
         t.getByte (bv x) = s.getByte (bv x) :=
       byte_move (by omega) (u.mem _ (by omega) (by omega) (by unfold addr;omega))
     rw [List.length_cons] at hi
     have q := h.queue
     rw [C20B.Queue] at q
+    have tpad : PadOK t :=
+      ⟨(u.mem 160 (by decide) (by decide) (by unfold addr; omega)).trans h.pad.1,
+       (u.mem 168 (by decide) (by decide) (by unfold addr; omega)).trans h.pad.2.1,
+       (u.mem 176 (by decide) (by decide) (by unfold addr; omega)).trans h.pad.2.2.1,
+       by rw [u.mem 184 (by decide) (by decide) (by unfold addr; omega)]; exact h.pad.2.2.2⟩
     have next : Bordered t (gradedHeap o.compression d) p (A+24) (Q+remBits n) (a+2) ns :=
       ⟨u.pc,u.regs,u.x20,u.x21,queue_frame q.2 (by omega) (by omega) (by omega)
          (fun x _ hx => far _ (.inl hx) (by omega)),u.dec,
         h.lock.move (fun x _ hx => far _ (.inl (by omega)) (by omega))
           (fun x hx hy => far _ (.inr hx) hy),
-        fun k hk => u.keep _ (group_range p k hk).2 (h.groups k hk)⟩
+        fun k hk => u.keep _ (group_range p k hk).2 (h.groups k hk), tpad⟩
     have more (k : Nat) (hk : k ∈ frontier p) (ne : k ∉ ns) :
         Stored (gradedHeap o.compression d) t k := by
       by_cases eq : k=n

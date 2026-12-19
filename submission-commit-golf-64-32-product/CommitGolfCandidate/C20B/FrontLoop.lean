@@ -14,8 +14,8 @@ number, append the appropriate field and reach the physical flush. -/
 theorem front_loopK {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {R : Published}
     (ok : Matches o m salts R) {b len a n : Nat} {fs : Fields} {ns : List Nat}
     {s : MachineState} (pc : At 4866 s) (h : FrontK R.2 b len a fs (n::ns) s)
-    (lo : 8192 ≤ a) (even : a%2=0) (lim : a+2*(ns.length+1) ≤ 8448)
-    (bounded : ∀ k ∈ n::ns, 0 < k ∧ k < 512) (room : Room b (fs ++ (n::ns).map (capField R.2 o))) :
+    (lo : 8192 ≤ a) (even : a%2=0) (lim : a+2*(ns.length+1) ≤ 8704)
+    (bounded : ∀ k ∈ n::ns, 0 < k ∧ k < 1024) (room : Room b (fs ++ (n::ns).map (capField R.2 o))) :
     Reaches o s (fun t => At 4914 t ∧ Streams t b (fs ++ (n::ns).map (capField R.2 o)) ∧
       t.getReg .x25 = bv len) := by
   induction ns generalizing s fs a n with
@@ -42,8 +42,8 @@ theorem front_loopK {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {R 
 theorem front_loop {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {R : Published}
     (ok : Matches o m salts R) {b len a : Nat} {fs : Fields} {ns : List Nat}
     {s : MachineState} (pc : At 4863 s) (h : Front R.2 b len a fs ns s)
-    (lo : 8192 ≤ a) (even : a%2=0) (lim : a+2*ns.length ≤ 8448)
-    (bounded : ∀ n ∈ ns, 0 < n ∧ n < 512) (room : Room b (fs ++ ns.map (capField R.2 o))) :
+    (lo : 8192 ≤ a) (even : a%2=0) (lim : a+2*ns.length ≤ 8704)
+    (bounded : ∀ n ∈ ns, 0 < n ∧ n < 1024) (room : Room b (fs ++ ns.map (capField R.2 o))) :
     Reaches o s (fun t => At 4914 t ∧ Streams t b (fs ++ ns.map (capField R.2 o)) ∧
       t.getReg .x25 = bv len) := by
   cases ns with
@@ -91,7 +91,7 @@ theorem finish_front {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r
   obtain ⟨room,size⟩ := reference_room ok p
   have f := (actual_caps p).count
   apply (front_loop ok pc h le_rfl (by decide) (by omega)
-    (fun n hn => frontier_range (sortedGroups p) 8 1 le_rfl (by decide) n hn) room).imp
+    (fun n hn => frontier_range (sortedGroups p) 9 1 le_rfl (by decide) n hn) room).imp
   rintro t ⟨pt,st,len⟩
   refine ⟨pt,st,room.slow,?_⟩
   rw [len,bv,BitVec.toNat_ofNat,Nat.mod_eq_of_lt size]

@@ -34,9 +34,9 @@ theorem start_field (o : Oracle) {p A B D u r : Nat} {s : MachineState}
     (r15 : s.getReg .x15 = bv A) (r22 : s.getReg .x22 = bv B)
     (r23 : s.getReg .x23 = bv u) (r27 : s.getReg .x27 = bv D)
     (hu : u < 64) (hr : r < 64)
-    (ad : D%8=0) (hd : D+32 ≤ 32768)
-    (aa : A%8=0) (la : 32768 ≤ A) (ha : A+32 ≤ 68719476736)
-    (ab : B%8=0) (lb : 32768 ≤ B) (hb : B+16 ≤ 68719476736) :
+    (ad : D%8=0) (hd : D+32 ≤ 49152)
+    (aa : A%8=0) (la : 49152 ≤ A) (ha : A+32 ≤ 68719476736)
+    (ab : B%8=0) (lb : 49152 ≤ B) (hb : B+16 ≤ 68719476736) :
     ∃ t, Reach o s t [] ∧ At (p+11) t ∧ FieldStart s t A B D u r := by
   have er := se12 r (by omega)
   have eu : (bv u).toNat % 64 = u := by rw [bv_toNat (by omega)];omega

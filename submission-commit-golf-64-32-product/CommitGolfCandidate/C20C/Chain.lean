@@ -156,6 +156,6 @@ theorem code12 : covers 4896 (pre3 (12 - 1) ++ restP 39 ++ tailH 12 11 25) = tru
 theorem code13 : covers 4953 (pre3 (13 - 1) ++ restP 39 ++ tailH 13 11 25) = true := by decide +kernel
 theorem code14 : covers 5010 (pre3 (14 - 1) ++ restP 39 ++ tailH 14 11 25) = true := by decide +kernel
 theorem code15 : covers 5067 (pre3 (15 - 1) ++ restP 39 ++ tailH 15 11 25) = true := by decide +kernel
-theorem code16 : covers 5124 (pre3 (16 - 1) ++ restP 39 ++ tailH 16 11 25) = true := by decide +kernel
+theorem i5124_skip : instr 5124 = some (.JAL .x0 (BitVec.ofNat 21 (4 * (5181 - 5124)))) := by decide +kernel
 
 end C20C

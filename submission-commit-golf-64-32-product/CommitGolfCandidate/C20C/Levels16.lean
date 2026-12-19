@@ -15,15 +15,15 @@ theorem levels_run {o : Oracle} {s : MachineState} {I A Q D : Nat} (pc : At 4437
     (r22 : s.getReg .x22 = bv (8 * (Q / 64))) (r23 : s.getReg .x23 = bv (Q % 64))
     (r5 : s.getReg .x5 = 0) (r11 : s.getReg .x11 = 64) (r13 : s.getReg .x13 = 0)
     (alD : D % 8 = 0) (loD : 64 ≤ D) (hiD : D + 32 ≤ 32768)
-    (alA : A % 8 = 0) (loA : 32768 ≤ A) (hiA : A + 432 ≤ 68719476736)
-    (loT : 32768 * 8 ≤ Q) (hiT : 8 * ((Q + 609) / 64) + 16 ≤ 68719476736) :
+    (alA : A % 8 = 0) (loA : 32768 ≤ A) (hiA : A + 408 ≤ 68719476736)
+    (loT : 32768 * 8 ≤ Q) (hiT : 8 * ((Q + 570) / 64) + 16 ≤ 68719476736) :
     ∃ t L, Reach o s t L ∧ At 5181 t ∧
-      T.Rows.Path (T.Rows.GradedStep L) (nodeAt I 0) 0 16 (BitVec.ofNat 256 (nw s D 4))
+      T.Rows.Path (T.Rows.GradedStep L) (nodeAt I 0) 0 15 (BitVec.ofNat 256 (nw s D 4))
         (BitVec.ofNat 256 (nw t 128 4)) ∧
-      nw t 128 4 < 2 ^ 231 ∧ LI t I (A + 400) (Q + 609) ∧ Fr s t := by
-  have hQ : ∀ q, q ≤ Q + 609 → 8 * (q / 64) + 16 ≤ 68719476736 := fun q hq => by
+      nw t 128 4 < 2 ^ 231 ∧ LI t I (A + 376) (Q + 570) ∧ Fr s t := by
+  have hQ : ∀ q, q ≤ Q + 570 → 8 * (q / 64) + 16 ≤ 68719476736 := fun q hq => by
     have := Nat.div_le_div_right (c := 64) hq; omega
-  have bnd : ∀ a q, a % 8 = 0 → A ≤ a → a ≤ A + 400 → Q ≤ q → q ≤ Q + 609 → Bnd a q :=
+  have bnd : ∀ a q, a % 8 = 0 → A ≤ a → a ≤ A + 376 → Q ≤ q → q ≤ Q + 570 → Bnd a q :=
     fun a q h1 h2 h3 h4 h5 => ⟨h1, by omega, by omega, by omega, hQ q h5⟩
   -- levels 1 and 2 (full, wide)
   obtain ⟨t1, L1, R1, A1, S1, -, y26, y15, y22, y23, pad1, G1, M1⟩ :=
@@ -80,14 +80,35 @@ theorem levels_run {o : Oracle} {s : MachineState} {I A Q D : Nat} (pc : At 4437
     stepH (o := o) (hv := 15) (r := 39) (n := 11) (mk := 25) ⟨6, by decide⟩ A14 code15 rfl rfl rfl I14 hI
       (lt_of_lt_of_le b14 (by norm_num)) (by norm_num) (by norm_num) (by norm_num)
       (bnd _ _ (by omega) (by omega) (by omega) (by omega) (by omega))
-  obtain ⟨t16, L16, R16, A16, I16, S16, b16, F16⟩ :=
-    stepH (o := o) (hv := 16) (r := 39) (n := 11) (mk := 25) ⟨7, by decide⟩ A15 code16 rfl rfl rfl I15 hI
-      (lt_of_lt_of_le b15 (by norm_num)) (by norm_num) (by norm_num) (by norm_num)
-      (bnd _ _ (by omega) (by omega) (by omega) (by omega) (by omega))
+  let t16 := execInstrBr t15 (.JAL .x0 (BitVec.ofNat 21 (4 * (5181 - 5124))))
+  have R16 : Reach o t15 t16 [] :=
+    one_step (o := o) A15 i5124_skip (fun h => by cases h)
+      (by simp [ordinaryStep, memoryArgumentsValid, memAccess])
+  have A16 : At 5181 t16 := by
+    unfold At C19B.At at A15 ⊢
+    change (t15.pc + signExtend21 (BitVec.ofNat 21 (4 * (5181 - 5124)))).toNat = 4096 + 4 * 5181
+    have hse : signExtend21 (BitVec.ofNat 21 (4 * (5181 - 5124))) = bv 228 := by decide
+    rw [hse, BitVec.toNat_add, A15, bv_toNat (by omega), two64]
+  have G16 : ∀ q, t16.getReg q = t15.getReg q := fun _ => rfl
+  have M16 : ∀ a, t16.getMem a = t15.getMem a := fun _ => rfl
+  have nw16 : nw t16 128 4 = nw t15 128 4 := nw_congr (fun j _ => M16 _)
+  have I16 : LI t16 I (A + 376) (Q + 570) := by
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · rw [G16]; exact I15.r19
+    · rw [G16]; exact I15.r26
+    · rw [G16]; convert I15.r15 using 2
+    · rw [G16]; convert I15.r22 using 2
+    · rw [G16]; convert I15.r23 using 2
+    · rw [G16]; exact I15.r5
+    · rw [G16]; exact I15.r11
+    · rw [G16]; exact I15.r13
+    · exact I15.pad
+  have F16 : Fr t15 t16 := ⟨fun q _ => G16 q, fun a _ _ _ => M16 _⟩
   refine ⟨t16, _, R1.trans (R2.trans (R3.trans (R4.trans (R5.trans (R6.trans (R7.trans (R8.trans
     (R9.trans (R10.trans (R11.trans (R12.trans (R13.trans (R14.trans (R15.trans R16)))))))))))))),
-    A16, ?_, b16, by convert I16 using 2 <;> omega,
+    A16, ?_, by rw [nw16]; exact b15, I16,
     (Fr.trans (Fr.trans (Fr.trans (Fr.trans (Fr.trans (Fr.trans (Fr.trans (Fr.trans (Fr.trans (Fr.trans (Fr.trans (Fr.trans (Fr.trans (Fr.trans (Fr.trans (⟨G1, M1⟩ : Fr s t1) (⟨G2, M2⟩ : Fr t1 t2)) F3) F4) F5) F6) F7) F8) F9) F10) F11) F12) F13) F14) F15) F16)⟩
+  rw [nw16]
   have e1 : T.Rows.GradedStep L1 (nodeAt I 0) 0 _ _ := S1
   have e2 : T.Rows.GradedStep L2 (nodeAt I 1) 1 _ _ := S2
   refine seg_cons (gs_mono (fun v hv => by simp [hv]) e1) ?_
@@ -105,7 +126,6 @@ theorem levels_run {o : Oracle} {s : MachineState} {I A Q D : Nat} (pc : At 4437
   refine seg_cons (gs_mono (fun v hv => by simp [hv]) S13) ?_
   refine seg_cons (gs_mono (fun v hv => by simp [hv]) S14) ?_
   refine seg_cons (gs_mono (fun v hv => by simp [hv]) S15) ?_
-  refine seg_cons (gs_mono (fun v hv => by simp [hv]) S16) ?_
   exact .done _ _ _
 
 end C20C

@@ -11,7 +11,7 @@ set_option exponentiation.threshold 2048
 open C19B.Op (Marks high walk doneWalk)
 set_option maxHeartbeats 2100000
 
-theorem walk_empty (k : Nat) (s : MachineState) (lt : C19B.regs s .x4 < 512)
+theorem walk_empty (k : Nat) (s : MachineState) (lt : C19B.regs s .x4 < 1024)
     (e : EmptyFlags s) : EmptyFlags (seq s (walk k)) := by
   induction k generalizing s
   all_goals
@@ -28,7 +28,7 @@ theorem walk_empty (k : Nat) (s : MachineState) (lt : C19B.regs s .x4 < 512)
       exact e n hn
   case zero => exact step
   case succ k ih =>
-    have small : C19B.regs t .x4 < 512 := by
+    have small : C19B.regs t .x4 < 1024 := by
       have eq : v.getReg .x4 = s.getReg .x4 := by simp [v,execInstrBr,getReg_setByte']
       unfold C19B.regs at *
       simp only [t,execInstrBr,MachineState.getReg_setPC,getReg_setReg_same _ _ _ (by decide : Reg.x4 ≠ .x0),
@@ -40,7 +40,7 @@ def firstGroups (p : Positions) (j : Nat) :=
   ((ordered p).take j).map (c4Group ∘ Subtype.val)
 
 structure Marking (x : CheckInput) (j : Nat) (s : MachineState) : Prop where
-  pc : At (if j = x.positions.card then 36 else 13) s
+  pc : At (if j = x.positions.card then 38 else 13) s
   x8 : s.getReg .x8 = bv 4294971392
   x9 : s.getReg .x9 = bv 16384
   x14 : s.getReg .x14 = bv 17314086912

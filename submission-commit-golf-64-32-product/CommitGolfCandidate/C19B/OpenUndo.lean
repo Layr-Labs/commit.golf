@@ -14,7 +14,7 @@ theorem store_pair {s : MachineState} {p y n : Nat} {r : Reg}
     Seg s 1 0 (fun v => At (p+1) v ∧ SameRegs s v) := by
   have lim := g.lim; have align := g.al
   have valid := offset8 (i := 168) (x := 168) ptr rfl (by omega) (by omega) (by decide)
-  have bound : p < 4937 := by by_contra h;simp [atWord,h] at op
+  have bound : p < 10819 := by by_contra h;simp [atWord,h] at op
   apply ord pc op (by simp) (t := execInstrBr s (.SD .x2 r 168))
     (by simp only [ordinaryStep,memoryArgumentsValid,memAccess,valid,↓reduceIte]) rfl (by exact Nat.le_refl 1)
   refine ⟨pc_next pc (by omega),?_,fun i => by cases i <;> rfl⟩

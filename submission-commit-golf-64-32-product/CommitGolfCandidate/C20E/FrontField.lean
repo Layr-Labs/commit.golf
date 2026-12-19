@@ -59,7 +59,7 @@ structure Filled (s t : MachineState) (A Q a n : Nat) (ns : List Nat) (f : Nat �
 theorem fill (o : Oracle) {s : MachineState} {A Q a n : Nat} {ns : List Nat}
     {d : DigestTape} {p : Positions}
     (h : Bordered s (gradedHeap o.compression d) p A Q a (n::ns))
-    (al : a%2=0) (hi : a+2*(n::ns).length ≤ 8448) (lo : 0 < n) (hn : n < 512) :
+    (al : a%2=0) (hi : a+2*(n::ns).length ≤ 8704) (lo : 0 < n) (hn : n < 1024) :
     ∃ t, Reach o s t [] ∧ Filled s t A Q a n ns (gradedHeap o.compression d) := by
   let f := gradedHeap o.compression d
   obtain ⟨u,r,pc,c,x27,x20,x21,m⟩ := queueHead o h al hi hn

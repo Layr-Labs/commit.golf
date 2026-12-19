@@ -26,7 +26,7 @@ theorem hiding_from_view (h : Refinement) : submission.scheme.Hiding HIDING_ERRO
   rw [hiding_error_eq]
   exact c18_scheme_hiding_direct _ _ h
 
-theorem bytes_from_view (h : Refinement) : submission.scheme.ProofSize 66616 :=
+theorem bytes_from_view (h : Refinement) : submission.scheme.ProofSize 66560 :=
   proof_size_from_view _ h
 
 theorem binding_from_replay (h : AcceptedTrace submission) (b : MaskBound) :
@@ -43,7 +43,7 @@ structure Remaining : Prop where
   masking : MaskBound
 
 theorem certificate_of_remaining (h : Remaining) :
-    CommitGolf.Certificate submission 66616 1230535008 133885 where
+    CommitGolf.Certificate submission 66560 1230535008 137924 where
   admission := image_admission
   machineSuccess := machine_success' h.commit h.opening
   termination := termination' h.commit h.opening h.termination
@@ -72,9 +72,9 @@ theorem all_terminate : submission.Termination :=
 theorem honest_budgets : submission.scheme.HonestBudgets :=
   honest_budgets' commit_facts open_runs checker_budget
 
-theorem proof_bytes : submission.scheme.ProofSize 66616 := proof_size' open_runs
+theorem proof_bytes : submission.scheme.ProofSize 66560 := proof_size' open_runs
 
-theorem prover_cycles : submission.ProverCycles 1230535008 133885 :=
+theorem prover_cycles : submission.ProverCycles 1230535008 137924 :=
   prover_cycles' commit_facts open_runs
 
 theorem binding_of_paths (p : C19B.RecordedPaths) : submission.scheme.Binding :=
@@ -94,19 +94,19 @@ theorem remaining_of_machine (v : Refinement) (a : C19B.PositiveAcceptance)
 
 theorem certificate_of_machine (v : Refinement) (a : C19B.PositiveAcceptance)
     (p : C19B.RecordedPaths) :
-    CommitGolf.Certificate submission 66616 1230535008 133885 :=
+    CommitGolf.Certificate submission 66560 1230535008 137924 :=
   certificate_of_remaining (remaining_of_machine v a p)
 
 /-- A sufficient split of the transcript hypothesis into concrete values.
 Neither of these premises follows merely from resource accounting. -/
 theorem certificate_of_values (c : C19B.Op.CommitMeaning) (o : C19B.Op.OpenMeaning)
     (a : C19B.PositiveAcceptance) (p : C19B.RecordedPaths) :
-    CommitGolf.Certificate submission 66616 1230535008 133885 :=
+    CommitGolf.Certificate submission 66560 1230535008 137924 :=
   certificate_of_machine (C19B.Op.refinement c o) a p
 
 /-- Complete certificate for the artifact generated from programs.json. -/
 theorem certificate :
-    CommitGolf.Certificate CommitGolf.Challenge.submission 66616 1230535008 133885 :=
+    CommitGolf.Certificate CommitGolf.Challenge.submission 66560 1230535008 137924 :=
   certificate_of_values C20A.commit_meaning C20B.open_meaning
     C20E.positive_acceptance C20C.recorded_paths
 

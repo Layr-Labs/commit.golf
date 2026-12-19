@@ -34,16 +34,16 @@ theorem slot_effect {k f l n x : Nat} {gs : List Nat} {s : MachineState}
   · exact ⟨⟨b.trap,b.out,b.size,b.start,ld⟩,marks,b.begin,endp,count,lower⟩
   · exact ⟨⟨b.trap,b.out,b.size,b.start,ld⟩,marks,b.begin,endp,count,b.lower⟩
 
-theorem parent_lvl {d n : Nat} (hd : d < 8) (b : lvl d n) : lvl (d+1) (n/2) := by
-  have e : 2^(8-d) = 2*2^(8-(d+1)) := by
-    rw [show 8-d=8-(d+1)+1 by omega,pow_succ,Nat.mul_comm]
+theorem parent_lvl {d n : Nat} (hd : d < 9) (b : lvl d n) : lvl (d+1) (n/2) := by
+  have e : 2^(9-d) = 2*2^(9-(d+1)) := by
+    rw [show 9-d=9-(d+1)+1 by omega,pow_succ,Nat.mul_comm]
   unfold lvl at *; omega
 
 def addSlot (gs : List Nat) (n d : Nat) :=
   if capIsMarked gs (n/2) (d+1) && !capIsMarked gs n d then 1 else 0
 
 theorem pulse_eq {s : MachineState} {gs : List Nat} {n d : Nat}
-    (flags : Marks s gs) (hd : d < 8) (b : lvl d n) :
+    (flags : Marks s gs) (hd : d < 9) (b : lvl d n) :
     pulse s n = w (addSlot gs n d) := by
   have hl := lvl_lt b
   have cl : capIsMarked gs n d = true → capIsMarked gs (n/2) (d+1) = true := by
@@ -52,7 +52,7 @@ theorem pulse_eq {s : MachineState} {gs : List Nat} {n d : Nat}
     rcases (show n=2*(n/2) ∨ n=2*(n/2)+1 by omega) with h|h
     · left; rwa [← h]
     · right; rwa [← h]
-  have r (i : Nat) (lt : i < 512) : byteR s i = (flag s i).zeroExtend 64 := by
+  have r (i : Nat) (lt : i < 1024) : byteR s i = (flag s i).zeroExtend 64 := by
     unfold byteR; rw [byte_addr s i lt]; rfl
   unfold pulse addSlot
   rw [r _ (by omega),r n hl,flags _ _ hd (parent_lvl hd b),flags _ _ hd.le b]
@@ -63,7 +63,7 @@ theorem pulse_eq {s : MachineState} {gs : List Nat} {n d : Nat}
 theorem slot {s : MachineState} {gs : List Nat} {p k f l n d : Nat}
     (pc : At p s) (cov : covers p (scanStep n) = true)
     (state : Scan k gs f l s) (lim : k ≤ 16777216) (size : f ≤ 1000)
-    (hd : d < 8) (b : lvl d n) :
+    (hd : d < 9) (b : lvl d n) :
     Seg s (scanStep n).length 0 (fun v => At (p+(scanStep n).length) v ∧
       Scan k gs (f+addSlot gs n d) (l+extra n (addSlot gs n d)) v) := by
   have run := straight pc cov (slot_ok (lvl_lt b) size state.endPtr)

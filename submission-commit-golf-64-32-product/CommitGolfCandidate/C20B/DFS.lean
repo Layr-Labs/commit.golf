@@ -36,7 +36,7 @@ All stores, selected or discarded, are below the shared read-only area. -/
 theorem dfs_values (o : Oracle) {s : MachineState} {g ns : List Nat} {k p n : Nat} (d : Nat)
     (pc : At p s) (cov : covers p (C19B.Op.dfs n d) = true) (h : Scanning k g ns s)
     (lim : k ≤ 16777216) (space : 8*ns.length+(C19B.Op.dfs n d).length ≤ 8000)
-    (hd : d < 8) (b : lvl d n) :
+    (hd : d < 9) (b : lvl d n) :
     Reaches o s (fun v => At (p+(C19B.Op.dfs n d).length) v ∧
       Scanning k g (ns++picked g n d) v ∧ high s v ∧ 8*(picked g n d).length ≤ (C19B.Op.dfs n d).length) := by
   induction d generalizing s ns p n with

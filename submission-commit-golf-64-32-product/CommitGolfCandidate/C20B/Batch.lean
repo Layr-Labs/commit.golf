@@ -27,7 +27,7 @@ theorem batch_step {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r :
     (ok : Matches o m salts r) {b len j : Nat} {ns : List Nat} {xs : List Index} {i : Index}
     {fs : Fields} {s : MachineState} (pc : At 4396 s)
     (h : Batch r.2 b len ns j (i::xs) fs s) (lim : j+(i::xs).length ≤ 16777216)
-    (cap : ns.length ≤ 128)
+    (cap : ns.length ≤ 256)
     (room : Room b (fs++record (sparse r.2) o.compression (perm o) i)) :
     Reaches o s (fun t => At 3482 t ∧ Batch r.2 b len ns (j+1) xs
       (fs++record (sparse r.2) o.compression (perm o) i) t) := by

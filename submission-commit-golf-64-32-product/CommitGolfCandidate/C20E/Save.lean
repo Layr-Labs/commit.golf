@@ -12,9 +12,9 @@ set_option exponentiation.threshold 2048
 
 set_option maxHeartbeats 3000000
 
-def flagAt (s : MachineState) (n : Nat) := s.getByte (bv (256+n))
+def flagAt (s : MachineState) (n : Nat) := s.getByte (bv n)
 structure Saved (f : Nat → Digest) (done : List Nat) (s : MachineState) : Prop where
-  marks : ∀ n, 256 ≤ n → n < 512 → (flagAt s n ≠ 0 ↔ n ∈ done)
+  marks : ∀ n, 512 ≤ n → n < 1024 → (flagAt s n ≠ 0 ↔ n ∈ done)
   values : ∀ n ∈ done, Stored f s n
 
 structure Put (s t : MachineState) (n : Nat) : Prop where
@@ -22,7 +22,7 @@ structure Put (s t : MachineState) (n : Nat) : Prop where
   regs : ∀ q, q ≠ .x1 → q ≠ .x2 → q ≠ .x27 → q ≠ .x28 → t.getReg q = s.getReg q
   flag : flagAt t n ≠ 0
   cell : nw t (addr n) 4 = nw s 128 4
-  other : ∀ x < W64, x ≠ 256+n → (x < addr n ∨ addr n+32 ≤ x) →
+  other : ∀ x < W64, x ≠ n → (x < addr n ∨ addr n+32 ≤ x) →
     t.getByte (bv x) = s.getByte (bv x)
 
 theorem nw_copy {s t : MachineState} {a b : Nat}
@@ -48,8 +48,8 @@ theorem duplicate_blocks : ∀ k < 4, covers (5189+4*k) (compareCode 5189 .x26 .
   · exact cCmp2
   · exact cCmp3
 
-theorem c4_val (i : Index) : c4Group i = 256+i.val/65536 := by
-  change (16777216+i.val)/65536 = _;omega
+theorem c4_val (i : Index) : c4Group i = 512+i.val/32768 := by
+  change (16777216+i.val)/32768 = _;omega
 
 theorem save (o : Oracle) {s : MachineState} {f : Nat → Digest} {done : List Nat} (i : Index)
     (pc : At 5181 s) (r19 : s.getReg .x19 = bv i.val)
@@ -57,11 +57,11 @@ theorem save (o : Oracle) {s : MachineState} {f : Nat → Digest} {done : List N
     (value : nw s 128 4 = (f (c4Group i)).toNat) (saved : Saved f done s) :
     ∃ t, Reach o s t [] ∧ Put s t (c4Group i) := by
   have hi : i.val < 16777216 := i.isLt
-  let g := i.val/65536
-  have hg : g < 256 := by unfold g;omega
-  have num : c4Group i = 256+g := c4_val i
-  have fa : 256+c4Group i=512+g := by omega
-  have sl : addr (c4Group i) = 24576+32*g := by unfold addr;omega
+  let g := i.val/32768
+  have hg : g < 512 := by unfold g;omega
+  have num : c4Group i = 512+g := c4_val i
+  have fa : c4Group i=512+g := num
+  have sl : addr (c4Group i) = 32768+32*g := by unfold addr;omega
   obtain ⟨r,a,⟨x27,x28,x1⟩,reg,mem⟩ := epiA_run (o := o) pc i.isLt r19 r9
   let u := seq s epiA
   obtain ⟨v,r',a',reg',mem',_⟩ := beq_to (o := o) 18 a i5184 (by decide) (by decide) (by decide)
@@ -69,7 +69,7 @@ theorem save (o : Oracle) {s : MachineState} {f : Nat → Digest} {done : List N
       v.getReg q = s.getReg q := (reg' q).trans (reg q h j l)
   have vm : v.mem = s.mem := (show v.mem = u.mem from funext mem').trans mem
   have y26 := (reg0 .x26 (by decide) (by decide) (by decide)).trans r26
-  have y28 : v.getReg .x28 = bv (24576+32*g) := (reg' _).trans x28
+  have y28 : v.getReg .x28 = bv (32768+32*g) := (reg' _).trans x28
   have move (z : Nat) : nw v z 4 = nw s z 4 := nw_congr fun _ _ => congrFun vm _
   by_cases zero : s.getByte (bv (512+g)) = 0
   · have h : u.getReg .x1 = u.getReg .x0 := x1.trans (by rw [zero];rfl)
@@ -91,7 +91,7 @@ theorem save (o : Oracle) {s : MachineState} {f : Nat → Digest} {done : List N
     have old := saved.values _ ((saved.marks _ (by omega) (by omega)).mp present)
     unfold Stored at old
     rw [sl] at old
-    have eq : nw v 128 4 = nw v (24576+32*g) 4 := by rw [move,move,old,value]
+    have eq : nw v 128 4 = nw v (32768+32*g) 4 := by rw [move,move,old,value]
     obtain ⟨w,rw',aw,sw⟩ := matchDigest o a' (by decide) duplicate_blocks y26 y28
       (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by omega) (by omega) eq
     obtain ⟨t,rt,at',regs,mt,_⟩ := jal_to (o := o) 5216 aw i5201 (by decide) (by decide)

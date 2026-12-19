@@ -54,7 +54,7 @@ theorem half_at (s : MachineState) (y : Nat) (v : BitVec 16) :
 /-- An unselected node still executes its store. The next slot may
 replace it without changing earlier entries, even in the same word. -/
 theorem queue_store {s : MachineState} {a : Nat} {ns : List Nat} {n : Nat}
-    (q : Queue s a ns) (hi : a+2*ns.length < 2^64) (lt : n < 512) (take : Bool) :
+    (q : Queue s a ns) (hi : a+2*ns.length < 2^64) (lt : n < 1024) (take : Bool) :
     Queue (s.setHalfword (bv (a+2*ns.length)) (BitVec.ofNat 16 n)) a
       (ns ++ (if take then [n] else [])) := by
   induction ns generalizing a with

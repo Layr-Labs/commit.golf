@@ -41,9 +41,9 @@ theorem start_field (o : Oracle) {p A B D u r : Nat} {s : MachineState}
     (r15 : s.getReg .x15 = bv A) (r22 : s.getReg .x22 = bv B)
     (r23 : s.getReg .x23 = bv u) (r27 : s.getReg .x27 = bv D)
     (hu : u < 64) (hr : r < 64)
-    (ad : D%8=0) (hd : D+32 ≤ 32768)
-    (aa : A%8=0) (la : 32768 ≤ A) (ha : A+32 ≤ 68719476736)
-    (ab : B%8=0) (lb : 32768 ≤ B) (hb : B+16 ≤ 68719476736) :
+    (ad : D%8=0) (hd : D+32 ≤ 49152)
+    (aa : A%8=0) (la : 49152 ≤ A) (ha : A+32 ≤ 68719476736)
+    (ab : B%8=0) (lb : 49152 ≤ B) (hb : B+16 ≤ 68719476736) :
     ∃ t, Reach o s t [] ∧ At (p+11) t ∧ FieldStart s t A B D u r := by
   have er := se12 r (by omega)
   have eu : (bv u).toNat % 64 = u := by rw [bv_toNat (by omega)];omega
@@ -75,7 +75,7 @@ theorem field_end (o : Oracle) {p B D u r : Nat} {s : MachineState} (pc : At p s
     (y2 : s.getReg .x2 = bv (u+r)) (y3 : s.getReg .x3 = bv 64)
     (y22 : s.getReg .x22 = bv B) (y23 : s.getReg .x23 = bv u) (y27 : s.getReg .x27 = bv D)
     (hu : u < 64) (hr : r < 64) (hr1 : 1 ≤ r)
-    (ad : D%8=0) (hd : D+32 ≤ 32768) (ab : B%8=0) (hb : B+16 ≤ 68719476736) :
+    (ad : D%8=0) (hd : D+32 ≤ 49152) (ab : B%8=0) (hb : B+16 ≤ 68719476736) :
     ∃ t, Reach o s t [] ∧ At (p+11) t ∧ FieldEnd s t B D u r := by
   obtain ⟨op,c⟩ := covers_at code
   change covers (p+1) (fp2 ++ fp3 .x27 r) = true at c
@@ -149,7 +149,7 @@ def FKept (q : Reg) : Prop := FPKept q ∧ q ≠ .x20 ∧ q ≠ .x26 ∧ q ≠ .
 
 theorem queue_run (o : Oracle) {s : MachineState} {a b n : Nat} (pc : At 5221 s)
     (r20 : s.getReg .x20 = bv a) (r21 : s.getReg .x21 = bv b) (lt : a < b) (hb : b < W64)
-    (ha : a + 2 ≤ 68719476736) (al2 : a % 2 = 0) (r9 : s.getReg .x9 = bv 16384) (hn : (s.getHalfword (bv a)).toNat = n) (hn5 : n < 512) :
+    (ha : a + 2 ≤ 68719476736) (al2 : a % 2 = 0) (r9 : s.getReg .x9 = bv 16384) (hn : (s.getHalfword (bv a)).toNat = n) (hn5 : n < 1024) :
     ∃ t, Reach o s t [] ∧ At (if n < 256 then 5250 else 5227) t ∧
       t.getReg .x27 = bv (16384 + 32 * n) ∧
       (∀ q, q ≠ .x1 → q ≠ .x26 → q ≠ .x27 → t.getReg q = s.getReg q) ∧
@@ -240,12 +240,12 @@ theorem front_code (n : Nat) :
 
 /-- One frontier entry: read node `n`, fill its cap slot with a `192 + remBits n`-bit field. -/
 theorem front_step (o : Oracle) {s : MachineState} {a b A Q n : Nat} (pc : At 5221 s)
-    (r20 : s.getReg .x20 = bv a) (r21 : s.getReg .x21 = bv b) (lt : a < b) (hb : b ≤ 9216) (al2 : a % 2 = 0)
+    (r20 : s.getReg .x20 = bv a) (r21 : s.getReg .x21 = bv b) (lt : a < b) (hb : b ≤ 10240) (al2 : a % 2 = 0)
     (r9 : s.getReg .x9 = bv 16384) (r15 : s.getReg .x15 = bv A)
     (r22 : s.getReg .x22 = bv (8 * (Q / 64))) (r23 : s.getReg .x23 = bv (Q % 64))
-    (hn : (s.getHalfword (bv a)).toNat = n) (hn5 : n < 512)
-    (aA : A % 8 = 0) (lA : 32768 ≤ A) (hA : A + 32 ≤ 68719476736)
-    (lQ : 32768 * 8 ≤ Q) (hQ : 8 * (Q / 64) + 16 ≤ 68719476736) :
+    (hn : (s.getHalfword (bv a)).toNat = n) (hn5 : n < 1024)
+    (aA : A % 8 = 0) (lA : 49152 ≤ A) (hA : A + 32 ≤ 68719476736)
+    (lQ : 49152 * 8 ≤ Q) (hQ : 8 * (Q / 64) + 16 ≤ 68719476736) :
     ∃ t, Reach o s t [] ∧ At 5221 t ∧ t.getReg .x20 = bv (a + 2) ∧ t.getReg .x15 = bv (A + 24) ∧
       t.getReg .x22 = bv (8 * ((Q + remBits n) / 64)) ∧ t.getReg .x23 = bv ((Q + remBits n) % 64) ∧
       (∀ q, FKept q → t.getReg q = s.getReg q) ∧ nw t (16384 + 32 * n) 4 < 2 ^ 238 ∧

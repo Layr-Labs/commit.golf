@@ -11,9 +11,9 @@ set_option exponentiation.threshold 2048
 
 
 theorem bump_mark (o : Oracle) {s : MachineState} {k j : Nat} {gs : List Nat}
-    (pc : At 31 s) (h : MarkInv k j s) (m : Marks s gs)
+    (pc : At 33 s) (h : MarkInv k j s) (m : Marks s gs)
     (lt : j < k) (lim : k ≤ 16777216) :
-    Reaches o s (fun v => At 33 v ∧ MarkInv k (j+1) v ∧ Marks v gs ∧ high s v) := by
+    Reaches o s (fun v => At 35 v ∧ MarkInv k (j+1) v ∧ Marks v gs ∧ high s v) := by
   have ok : linearOK s bump := by
     simp only [bump,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcPut]; simp
@@ -24,10 +24,10 @@ theorem bump_mark (o : Oracle) {s : MachineState} {k j : Nat} {gs : List Nat}
   · exact (congrArg (· + signExtend12 4095) h.left).trans (sub1 k j lt lim)
 
 theorem mark_latch (o : Oracle) {s : MachineState} {k j : Nat} {gs : List Nat}
-    (pc : At 33 s) (h : MarkInv k j s) (m : Marks s gs)
+    (pc : At 35 s) (h : MarkInv k j s) (m : Marks s gs)
     (lt : j ≤ k) (lim : k ≤ 16777216) :
-    Reaches o s (fun t => At (if j=k then 34 else 11) t ∧ MarkInv k j t ∧ Marks t gs ∧ high s t) := by
-  apply (fixedOrd (i := .BNE .x2 .x0 8104) (t := execInstrBr s (.BNE .x2 .x0 8104))
+    Reaches o s (fun t => At (if j=k then 36 else 11) t ∧ MarkInv k j t ∧ Marks t gs ∧ high s t) := by
+  apply (fixedOrd (i := .BNE .x2 .x0 8096) (t := execInstrBr s (.BNE .x2 .x0 8096))
     pc rfl (by simp) rfl).reaches.imp
   rintro _ rfl
   have eq : s.getReg .x2 = s.getReg .x0 ↔ j=k := by
@@ -46,12 +46,12 @@ theorem mark_latch (o : Oracle) {s : MachineState} {k j : Nat} {gs : List Nat}
   · subst j; simp only [not_true_eq_false,↓reduceIte]
     exact ⟨pc_next pc (by decide),keep _,flags _,fun _ _ => rfl⟩
   · simp only [same,not_false_eq_true,↓reduceIte]
-    exact ⟨pc_branch pc (signExtend13 8104) rfl rfl,keep _,flags _,fun _ _ => rfl⟩
+    exact ⟨pc_branch pc (signExtend13 8096) rfl rfl,keep _,flags _,fun _ _ => rfl⟩
 
 theorem mark_iteration (o : Oracle) {s : MachineState} {k j : Nat} {gs : List Nat} {i : Index}
     (pc : At 11 s) (h : MarkInv k j s) (m : Marks s gs)
     (lt : j < k) (lim : k ≤ 16777216) (idx : wordAt s (17179869184+8*j) = bv i.val) :
-    Reaches o s (fun t => At (if j+1=k then 34 else 11) t ∧ MarkInv k (j+1) t ∧
+    Reaches o s (fun t => At (if j+1=k then 36 else 11) t ∧ MarkInv k (j+1) t ∧
       Marks t (gs++[c4Group i]) ∧ high s t) := by
   refine (group_read o pc h m lt lim idx).bind ?_
   rintro t ⟨pt,ht,mt,reg,ft⟩
@@ -69,7 +69,7 @@ theorem mark_iteration (o : Oracle) {s : MachineState} {k j : Nat} {gs : List Na
 theorem mark_all (o : Oracle) {s : MachineState} {k j : Nat} {gs : List Nat} {xs : List Index}
     (pc : At 11 s) (h : MarkInv k j s) (m : Marks s gs)
     (lim : k ≤ 16777216) (idx : Indices s j xs) (count : j+xs.length=k) (pos : 0 < xs.length) :
-    Reaches o s (fun t => At 34 t ∧ Base k t ∧ Marks t (gs++xs.map c4Group) ∧ high s t) := by
+    Reaches o s (fun t => At 36 t ∧ Base k t ∧ Marks t (gs++xs.map c4Group) ∧ high s t) := by
   induction xs generalizing s j gs with
   | nil => simp at pos
   | cons i xs ih =>

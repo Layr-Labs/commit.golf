@@ -34,9 +34,9 @@ theorem lengths (o : Oracle) {s : MachineState} (pc : At 4376 s)
   have x27 : s.getReg .x27 = bv l := h.core.regs.lower
   have cap : C19B.Op.Caps n l := C20B.actual_caps p
   have w := split_widths f p z
-  have origin : slowBase fs = proofBase+(408*k+24*n) := by
+  have origin : slowBase fs = proofBase+(384*k+24*n) := by
     unfold slowBase fs;rw [w.1];unfold k n;omega
-  have length : (encodeFields fs).length = 408*k+24*n+(tailBits k n l+7)/8 := by
+  have length : (encodeFields fs).length = 384*k+24*n+(tailBits k n l+7)/8 := by
     rw [encode_len]
     unfold tailBits fs k n l
     omega
@@ -45,9 +45,9 @@ theorem lengths (o : Oracle) {s : MachineState} (pc : At 4376 s)
       ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,↓reduceIte,C19B.Op.pcPut];simp
   obtain ⟨r,a⟩ := straight (o := o) pc (show covers 4376 arithmetic = true by decide +kernel) ok
   let u := seq s arithmetic
-  let fast := s.getReg .x16 * bv 408 + s.getReg .x26 * bv 24
-  let slow := (s.getReg .x16 * bv 665 + s.getReg .x26 * bv 46 - s.getReg .x27 * bv 7 + bv 7) >>> (3 : Nat)
-  have hx : fast = bv (408*k+24*n) := by unfold fast;rw [x16,x26];exact mulA k n
+  let fast := s.getReg .x16 * bv 384 + s.getReg .x26 * bv 24
+  let slow := (s.getReg .x16 * bv 626 + s.getReg .x26 * bv 46 - s.getReg .x27 * bv 7 + bv 7) >>> (3 : Nat)
+  have hx : fast = bv (384*k+24*n) := by unfold fast;rw [x16,x26];exact mulA k n
   have hy : slow = bv ((tailBits k n l+7)/8) := by
     unfold slow;rw [x16,x26,x27];exact mulB k n l (card_bound p) cap
   have eq : u.getReg .x25 = u.getReg .x17 := by

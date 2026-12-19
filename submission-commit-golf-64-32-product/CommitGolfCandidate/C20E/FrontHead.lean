@@ -22,7 +22,7 @@ structure BorderedData (s : MachineState) (A Q a n : Nat) (ns : List Nat) : Prop
 
 theorem queueOpen (o : Oracle) {s : MachineState} {A Q a n : Nat} {ns : List Nat}
     {f : Nat → Digest} {p : Positions}
-    (h : Bordered s f p A Q a (n::ns)) (_al : a%2=0) (hi : a+2*(n::ns).length ≤ 8448) :
+    (h : Bordered s f p A Q a (n::ns)) (_al : a%2=0) (hi : a+2*(n::ns).length ≤ 8704) :
     ∃ u, Reach o s u [] ∧ At 5222 u ∧ BorderedData u A Q a n ns ∧ u.mem = s.mem := by
   have op : instr 5221 = some (.BEQ .x20 .x21 (BitVec.ofNat 13 (4*53))) := by decide +kernel
   obtain ⟨u,r,a',G,M,_⟩ := beq_to (o := o) 53 h.pc op (by decide) (by decide) (by decide)
@@ -39,8 +39,8 @@ theorem queueOpen (o : Oracle) {s : MachineState} {A Q a n : Nat} {ns : List Nat
 
 theorem queueHead (o : Oracle) {s : MachineState} {A Q a n : Nat} {ns : List Nat}
     {f : Nat → Digest} {p : Positions}
-    (h : Bordered s f p A Q a (n::ns)) (al : a%2=0) (hi : a+2*(n::ns).length ≤ 8448)
-    (hn : n < 512) :
+    (h : Bordered s f p A Q a (n::ns)) (al : a%2=0) (hi : a+2*(n::ns).length ≤ 8704)
+    (hn : n < 1024) :
     ∃ t, Reach o s t [] ∧ At (if n<256 then 5250 else 5227) t ∧
       Common t A Q ∧ t.getReg .x27 = bv (addr n) ∧ t.getReg .x20 = bv a ∧
       t.getReg .x21 = bv (a+2*(n::ns).length) ∧ t.mem = s.mem := by

@@ -10,12 +10,12 @@ set_option maxRecDepth 8192
 set_option exponentiation.threshold 2048
 
 set_option maxHeartbeats 4000000
-def pathFields (f : Nat → Digest) (i : Index) := (List.range 16).map (sibling f i)
+def pathFields (f : Nat → Digest) (i : Index) := (List.range 15).map (sibling f i)
 
-/-- All sixteen levels of a single record. C20C.Chain supplies the
+/-- All fifteen levels of a single record. C20C.Chain supplies the
 instruction checks for every block in the frozen checker. -/
 theorem all_levels (o : Oracle) (d : DigestTape) (i : Index) :
-    Advance o (gradedHeap o.compression d) i 4437 0 5181 16
+    Advance o (gradedHeap o.compression d) i 4437 0 5181 15
       (pathFields (gradedHeap o.compression d) i) := by
   have b1 : Advance o (gradedHeap o.compression d) i 4437 0 4466 1
       [sibling (gradedHeap o.compression d) i 0] := full1 o d i code1
@@ -47,9 +47,26 @@ theorem all_levels (o : Oracle) (d : DigestTape) (i : Index) :
       [sibling (gradedHeap o.compression d) i 13] := tagged o d i 5 code14 rfl rfl rfl rfl rfl (by decide) (by decide) (by decide)
   have b15 : Advance o (gradedHeap o.compression d) i 5067 14 5124 15
       [sibling (gradedHeap o.compression d) i 14] := tagged o d i 6 code15 rfl rfl rfl rfl rfl (by decide) (by decide) (by decide)
-  have b16 : Advance o (gradedHeap o.compression d) i 5124 15 5181 16
-      [sibling (gradedHeap o.compression d) i 15] := tagged o d i 7 code16 rfl rfl rfl rfl rfl (by decide) (by decide) (by decide)
+  have jmp : Advance o (gradedHeap o.compression d) i 5124 15 5181 15 [] := by
+    intro s A Q fs g
+    let v := execInstrBr s (.JAL .x0 (BitVec.ofNat 21 (4 * (5181 - 5124))))
+    have hr : Reach o s v [] :=
+      one_step (o := o) g.pc i5124_skip (fun h => by cases h)
+        (by simp [ordinaryStep, memoryArgumentsValid, memAccess])
+    have hpc : At 5181 v := by
+      have gpc := g.pc
+      unfold At C19B.At at gpc ⊢
+      change (s.pc + signExtend21 (BitVec.ofNat 21 (4 * (5181 - 5124)))).toNat = 4096 + 4 * 5181
+      have hse : signExtend21 (BitVec.ofNat 21 (4 * (5181 - 5124))) = bv 228 := by decide
+      rw [hse, BitVec.toNat_add, gpc, bv_toNat (by omega), two64]
+    refine ⟨v, [], hr, ⟨fun _ _ => rfl, fun _ _ _ _ => rfl⟩,
+      ⟨hpc, g.x19, g.x26, g.x15, g.x22, g.x23, g.x5, g.x11, g.x13, g.pad,
+        by simpa [widths] using g.decode.move (t := v) (fun _ _ _ _ => rfl),
+        g.value⟩⟩
   intro s A Q fs g
-  exact (b1.trans (b2.trans (b3.trans (b4.trans (b5.trans (b6.trans (b7.trans (b8.trans (b9.trans (b10.trans (b11.trans (b12.trans (b13.trans (b14.trans (b15.trans (b16)))))))))))))))) g
+  have h := (b1.trans (b2.trans (b3.trans (b4.trans (b5.trans (b6.trans (b7.trans (b8.trans (b9.trans (b10.trans (b11.trans (b12.trans (b13.trans (b14.trans (b15.trans jmp))))))))))))))) g
+  have hr15 : List.range 15 = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14] := by decide
+  rw [pathFields, hr15]
+  simpa using h
 
 end C20E

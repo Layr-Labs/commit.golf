@@ -11,7 +11,7 @@ set_option exponentiation.threshold 2048
 
 open GradedParent.C4 CommitGolf.C18
 
-abbrev frontier (p : Positions) := capFrontierNodes (sortedGroups p) 1 8
+abbrev frontier (p : Positions) := capFrontierNodes (sortedGroups p) 1 9
 
 theorem fields_view {o : Oracle} {m : Message} {s : CompleteSaltTape120} {r : Published}
     (ok : Matches o m s r) {p : Positions} (pos : 0 < p.card) :
@@ -32,7 +32,7 @@ theorem fields_layout {o : Oracle} {m : Message} {s : CompleteSaltTape120} {r : 
     (fun i => s i.val) xs
   have b := widths_frontier (nodes (sparse r.2) o.compression) (frontier p)
   have c := (node_sums (frontier p)).2.1
-  have ws : widths (· / 64) (fields o r.2 p) = 51*p.card + 3*(frontier p).length ∧
+  have ws : widths (· / 64) (fields o r.2 p) = 48*p.card + 3*(frontier p).length ∧
       widths (· % 64) (fields o r.2 p) =
         tailBits p.card (frontier p).length (leaves16 (frontier p)) := by
     unfold fields
@@ -84,9 +84,9 @@ theorem layout_cut (o : Oracle) {s : MachineState} {m : Message} {salts : Comple
   have valid : linearOK s lengths := by
     simp only [lengths,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcPut]; simp
-  let x := s.getReg .x16 * w 408 + s.getReg .x26 * w 24
-  let y := (s.getReg .x16 * w 665 + s.getReg .x26 * w 46 - s.getReg .x27 * w 7 + w 7) >>> (3 : Nat)
-  have hx : x = w (408*k+24*f) := by unfold x; rw [h.size,h.count,mulA]
+  let x := s.getReg .x16 * w 384 + s.getReg .x26 * w 24
+  let y := (s.getReg .x16 * w 626 + s.getReg .x26 * w 46 - s.getReg .x27 * w 7 + w 7) >>> (3 : Nat)
+  have hx : x = w (384*k+24*f) := by unfold x; rw [h.size,h.count,mulA]
   have hy : y = w ((tailBits k f l+7)/8) := by
     unfold y; rw [h.size,h.count,h.lower,mulB _ _ _ lim cap]
   have len : x + y = w (wire k f l) := by rw [hx,hy]; exact BitVec.ofNat_add_ofNat _ _

@@ -17,17 +17,18 @@ structure RecordPost (s t : MachineState) (i : Index) (v A Q : Nat) (fs : Fields
   pc : At 5181 t
   x19 : t.getReg .x19 = bv i.val
   x26 : t.getReg .x26 = bv 128
-  x15 : t.getReg .x15 = bv (A+408)
-  x22 : t.getReg .x22 = bv (8*((Q+665)/64))
-  x23 : t.getReg .x23 = bv ((Q+665)%64)
-  dec : Decoder t (A+408) (Q+665) fs
+  x15 : t.getReg .x15 = bv (A+384)
+  x22 : t.getReg .x22 = bv (8*((Q+626)/64))
+  x23 : t.getReg .x23 = bv ((Q+626)%64)
+  dec : Decoder t (A+384) (Q+626) fs
   group : nw t 128 4 = (heap (c4Group i)).toNat
+  pad : PadOK t
   regs : ∀ q, Unchanged q → t.getReg q = s.getReg q
   mem : ∀ a, a%8=0 → a+8 ≤ W64 → 328 ≤ a → (a+8 ≤ v ∨ v+256 ≤ a) →
     t.getMem (bv a) = s.getMem (bv a)
 
 theorem widths_path (f : Nat → Digest) (i : Index) :
-    widths (· / 64) (pathFields f i) = 50 ∧ widths (· % 64) (pathFields f i) = 609 := by
+    widths (· / 64) (pathFields f i) = 47 ∧ widths (· % 64) (pathFields f i) = 570 := by
   simp only [pathFields,widths,List.map_map,Function.comp_def,sibling]
   decide +kernel
 
@@ -67,10 +68,10 @@ theorem record (o : Oracle) (m : Message) (z : CompleteSaltTape120) (i : Index)
     · exact dec.tail.move fun j h l r => M j h l (by unfold proofBase at r;omega) (.inr (by omega))
   obtain ⟨t,L',R',frame,path⟩ := all_levels o d i start
   have w := widths_path f i
-  change Path f i 16 5181 (A+8+8*widths (· / 64) (pathFields f i)) (Q+56+widths (· % 64) (pathFields f i)) fs t at path
-  rw [w.1,w.2,show A+8+8*50=A+408 by omega,show Q+56+609=Q+665 by omega] at path
+  change Path f i 15 5181 (A+8+8*widths (· / 64) (pathFields f i)) (Q+56+widths (· % 64) (pathFields f i)) fs t at path
+  rw [w.1,w.2,show A+8+8*47=A+384 by omega,show Q+56+570=Q+626 by omega] at path
   refine ⟨t,_,R.trans R',path.pc,path.x19,path.x26,path.x15,path.x22,path.x23,path.decode,
-    path.value,?_,?_⟩
+    path.value,path.pad (by decide),?_,?_⟩
   · rintro q ⟨kept,h11,h13,h19⟩
     rw [frame.reg _ kept]
     obtain ⟨h1,h2,h3,h4,h10,h12,h15,h22,h23,h26,_⟩ := kept

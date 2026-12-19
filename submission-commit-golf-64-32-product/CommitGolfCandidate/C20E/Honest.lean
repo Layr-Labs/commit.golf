@@ -15,7 +15,7 @@ def honestTape (o : Oracle) (m : Message) (s : CompleteSaltTape120) : DigestTape
   fun i => digest o.compression o.permutation i (messageWords m i) (s i)
 
 abbrev ordered (p : Positions) := p.attach.sort (fun i j => i.val ≤ j.val)
-abbrev frontier (p : Positions) := capFrontierNodes (sortedGroups p) 1 8
+abbrev frontier (p : Positions) := capFrontierNodes (sortedGroups p) 1 9
 
 def records (heap : Nat → Digest) (s : CompleteSaltTape120) {p : Positions}
     (xs : List {i // i ∈ p}) := xs.flatMap (fun i => positionFields120 heap i.val (s i.val))
@@ -32,9 +32,9 @@ theorem honest_wire (o : Oracle) (m : Message) (s : CompleteSaltTape120) (p : Po
   exact ⟨rfl,rfl⟩
 
 theorem split_widths (heap : Nat → Digest) (p : Positions) (s : CompleteSaltTape120) :
-    widths (· / 64) (payload heap p s) = 51*p.card+3*(frontier p).length ∧
+    widths (· / 64) (payload heap p s) = 48*p.card+3*(frontier p).length ∧
     widths (· % 64) (payload heap p s) + 7*leaves16 (frontier p) =
-      665*p.card+46*(frontier p).length := by
+      626*p.card+46*(frontier p).length := by
   have a := widths_positions p heap (fun i => s i.val) (ordered p)
   have b := widths_frontier heap (frontier p)
   have c := (node_sums (frontier p)).2.1
@@ -50,7 +50,7 @@ theorem capacity (heap : Nat → Digest) (p : Positions) (s : CompleteSaltTape12
   rw [encode_len]
   obtain ⟨a,b⟩ := split_widths heap p s
   have c := card_bound p
-  have d : (frontier p).length ≤ 128 := frontier_count_le (sortedGroups p)
+  have d : (frontier p).length ≤ 256 := frontier_count_le (sortedGroups p)
   omega
 
 theorem honest_decoder (o : Oracle) (m : Message) (s : CompleteSaltTape120) (p : Positions)

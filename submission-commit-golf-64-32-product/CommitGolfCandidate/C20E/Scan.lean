@@ -21,7 +21,7 @@ theorem linear {s : MachineState} {l : List Instr} (ok : C19B.Op.linearOK s l) :
     rw [linearOK]
     exact ⟨ok.1,ok.2.1,ok.2.2.1,ih ok.2.2.2.2⟩
 
-def EmptyFlags (s : MachineState) := ∀ n, n < 256 → s.getByte (bv (512+n)) = 0
+def EmptyFlags (s : MachineState) := ∀ n, n < 512 → s.getByte (bv (512+n)) = 0
 
 /-- Only the opener's unrelated x9 base differs. No slot reads it.
 The original C20B queue and mark invariant therefore applies directly. -/
@@ -38,7 +38,7 @@ structure ScanState (k len : Nat) (g ns : List Nat) (s : MachineState) : Prop wh
 theorem scan_slot (o : Oracle) {s : MachineState} {k len p d n : Nat} {g ns : List Nat}
     (pc : At p s) (code : covers p (scanStep n) = true)
     (h : ScanState k len g ns s) (lim : k ≤ 16777216)
-    (size : ns.length ≤ 1000) (hd : d < 8) (b : lvl d n) :
+    (size : ns.length ≤ 1000) (hd : d < 9) (b : lvl d n) :
     Reach o s (seq s (scanStep n)) [] ∧ At (p+(scanStep n).length) (seq s (scanStep n)) ∧
     ScanState k len g (ns ++ C20B.selectedNodes g n d) (seq s (scanStep n)) ∧
     high s (seq s (scanStep n)) := by
