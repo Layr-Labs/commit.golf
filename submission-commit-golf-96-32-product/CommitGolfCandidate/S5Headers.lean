@@ -49,9 +49,9 @@ theorem header_facts : ∀ d : Height,
       completeHeader d .x30=some (BitVec.ofNat 64 (2^(wireWidth d-224)-1))) ∧
     (tileSize d=0 → d.val<23 → completeHeader d .x7=some 0) := by decide +kernel
 
-private theorem bound_header : ∀ d : Height,(headerOps d).length≤32 ∧ pureEntry d+(headerOps d).length<261734 := by decide +kernel
+private theorem bound_header : ∀ d : Height,(headerOps d).length≤32 ∧ pureEntry d+(headerOps d).length<261798 := by decide +kernel
 private theorem header_table : ∀ d : Height, 16 ≤ d.val → ∀ j : Fin (headerOps d).length,
-    decodeInstruction (atWord .commit ⟨pureEntry d+j.val,by change pureEntry d+j.val<261734;have h:=(bound_header d).2;have :=j.isLt;omega⟩)=
+    decodeInstruction (atWord .commit ⟨pureEntry d+j.val,by change pureEntry d+j.val<261798;have h:=(bound_header d).2;have :=j.isLt;omega⟩)=
       some (.base ((headerOps d)[j.val]?.getD .EBREAK)) := by decide +kernel
 
 def entered (s : MachineState) (d : Height) := (headerOps d).foldl execInstrBr s
@@ -62,7 +62,7 @@ theorem header_run (d : Height) (ge : 16 ≤ d.val) (s : MachineState) (pc : s.p
   · intro op mem;exact header_straight op (List.all_eq_true.mp (header_facts d).1 op mem)
   · intro j inside
     have h:=bound_header d;let ix : Fin (headerOps d).length:=⟨j,inside⟩
-    apply site (p:=.commit) (by change pureEntry d+j<261734;omega)
+    apply site (p:=.commit) (by change pureEntry d+j<261798;omega)
     have f:=header_table d ge ix
     simpa only [ix,List.getElem?_eq_getElem inside,Option.getD_some] using f
 end CommitGolfCandidate.S5Machine

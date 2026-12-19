@@ -25,6 +25,9 @@ theorem bumpValues (t : Nat) (q : Reg) :
     case x22=>
       change some (Z (5351936320+2016*(t/42)+0)+Z 2016)=some (Z (5351936320+2016*((t+1)/42)+0))
       congr 1;exact (BitVec.ofNat_add ..).symm.trans (congrArg Z (by omega))
+    case x29=>
+      change some (Z (5335159072+4032*(t/42)+2016)+Z 4032)=some (Z (5335159072+4032*((t+1)/42)+2016))
+      congr 1;exact (BitVec.ofNat_add ..).symm.trans (congrArg Z (by omega))
     all_goals rfl
   · rw [show wrap t=false from decide_eq_false w]
     cases q
@@ -39,6 +42,9 @@ theorem bumpValues (t : Nat) (q : Reg) :
     case x27=>exact moved 5905584160 8832 7360
     case x22=>
       change some (Z (5351936320+2016*(t/42)+0))=some (Z (5351936320+2016*((t+1)/42)+0))
+      rw [show (t+1)/42=t/42 by omega]
+    case x29=>
+      change some (Z (5335159072+4032*(t/42)+2016))=some (Z (5335159072+4032*((t+1)/42)+2016))
       rw [show (t+1)/42=t/42 by omega]
     all_goals rfl
 end CommitGolfCandidate.RungD.Tile

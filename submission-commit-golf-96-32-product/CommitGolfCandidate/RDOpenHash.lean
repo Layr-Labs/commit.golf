@@ -5,7 +5,7 @@ import CommitGolfCandidate.RungARaw
 set_option Elab.async false
 set_option maxHeartbeats 700000
 namespace CommitGolfCandidate.RungD.Opener
-open RungA (rawInstruction DetRun image hashSite hashLength hashCycles masked Stored written rebuildDigest sizeAt baseIndex)
+open RungA (rawInstruction DetRun image hashSite hashLength hashCycles masked Stored written rebuildDigest)
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp
 open S4.Machine (W Code Runs Safe)
 open Late (pcAt nodeAddress rowAddress levelCount Digest)
@@ -59,10 +59,10 @@ private theorem atLow (o : Oracle) (m : Message) (r : Tape) (h j : Nat) (bh:h<6)
     Late.node (tree o m r) h j=Late.treeNode o.compression (RungA.leafAt o m r) h j :=
   (RungC.refNode _ _ _ _ _ (by omega)).trans (R5.low_node _ _ _ _ (by omega)).symm
 def source (h j : Nat) := if h=1 then triple j else rowAddress (h-1) j
-private theorem parentBlock {o td ps C s m r} (f:Cached 6 o m r td) (g d n : Nat) (height:d<5)
-    (hn:n<sizeAt (d+1)) (real:baseIndex g (d+1)+n<levelCount (d+1))
+private theorem parentBlock {o td ps C s m r} (f:Cached 5 o m r td) (g d n : Nat) (height:d<4)
+    (hn:n<halfSize (d+1)) (real:halfBase g (d+1)+n<levelCount (d+1))
     (view:View o td ps (bank C g (d+1) n) s) :
-    let j:=baseIndex g (d+1)+n
+    let j:=halfBase g (d+1)+n
     let child:=fun k=>Late.node (tree o m r) d (S4.radix d*j+k)
     readBuffer s (source (d+1) j) 96=S4.row d (child 0) (child 1) (child 2) := by
   intro j child
@@ -73,7 +73,7 @@ private theorem parentBlock {o td ps C s m r} (f:Cached 6 o m r td) (g d n : Nat
       rw [←slot j k b]
       have ok:3*j+k<LENGTH+2:=by change 3*j+k<16777218;omega
       have fit:=cache_fit _ ok
-      exact (view.afterLow _ _ ((by decide : 5351936320≤Late.rowBase).trans fit.1) (fit.2.trans (by decide))).trans (f.leaves _ ok)
+      exact (view.afterLow _ _ ((by decide : 5335159072≤Late.rowBase).trans fit.1) (fit.2.trans (by decide))).trans (f.leaves _ ok)
     exact Tile.joined3 s (triple j) _ _ _ (by simpa using cell 0 (by decide)) (cell 1 (by decide)) (cell 2 (by decide))
   · have loc:source (d+1) j=rowAddress d j:=by simp [source,z]
     rw [loc,Late.readTriple]
@@ -81,8 +81,8 @@ private theorem parentBlock {o td ps C s m r} (f:Cached 6 o m r td) (g d n : Nat
     have word (k : Nat) (b:k<3):readBuffer s (Late.unusedSlotAddr d j k) 32=lane k := by
       by_cases good:k<S4.radix d ∧ S4.radix d*j+k<levelCount d
       · rw [show Late.unusedSlotAddr d j k=nodeAddress d (S4.radix d*j+k) from (Late.row_slot _ _ _ good.1).symm]
-        have grp:(S4.radix d*j+k)/sizeAt d=g:=by
-          dsimp [j];interval_cases d <;> simp [sizeAt,baseIndex,RungA.slots,RungA.depth,RungA.leaves,S4.radix] at hn good ⊢ <;> omega
+        have grp:(S4.radix d*j+k)/halfSize d=g:=by
+          dsimp [j];interval_cases d <;> simp [halfSize,halfBase,S4.radix] at hn good ⊢ <;> omega
         have hit:bank C g (d+1) n d (S4.radix d*j+k):=Or.inr ⟨by omega,Or.inr ⟨⟨by omega,good.2,grp⟩,Or.inl (by omega)⟩⟩
         exact (view.nodes _ _ hit m r f).trans (if_pos good.1).symm
       · have gap:Late.Padding d j k:=⟨by omega,real,b,by omega⟩
@@ -101,13 +101,13 @@ private theorem parentBlock {o td ps C s m r} (f:Cached 6 o m r td) (g d n : Nat
 private theorem encoding (h : Nat) (bh:h≤4) (v : Digest) :
     (if masked (h+1) then Trunc.padLow v else v)=S4.retained S4.active (h+1) v := by interval_cases h <;> rfl
 attribute [local irreducible] RungC.tree Late.node Late.treeNode RungA.leafAt
-theorem hash {o td ps C s} (g h n p : Nat) (positive:0<h) (bh:h<6) (bn:n<sizeAt h)
-    (real:baseIndex g h+n<levelCount h) (view:View o td ps (bank C g h n) s)
+theorem hash {o td ps C s} (g h n p : Nat) (positive:0<h) (bh:h<5) (bn:n<halfSize h)
+    (real:halfBase g h+n<levelCount h) (view:View o td ps (bank C g h n) s)
     (pc:s.pc=pcAt p) (site:hashSite p h) (mode:s.getReg .x5=0) (width:s.getReg .x11=96) (kind:s.getReg .x13=0)
-    (src:s.getReg .x10=W (source h (baseIndex g h+n))) (dst:s.getReg .x12=W (nodeAddress h (baseIndex g h+n))) :
+    (src:s.getReg .x10=W (source h (halfBase g h+n))) (dst:s.getReg .x12=W (nodeAddress h (halfBase g h+n))) :
     ∃ t,DetRun o image s (hashLength h) t (hashCycles h) 1 ∧ t.pc=pcAt (p+hashLength h) ∧
       (∀ r,t.getReg r=s.getReg r) ∧ View o td ps (bank C g h (n+1)) t := by
-  let j:=baseIndex g h+n
+  let j:=halfBase g h+n
   let a:=nodeAddress h j
   let b:=source h j
   let w:=o.compression (readBuffer s b 96)
@@ -135,6 +135,6 @@ theorem hash {o td ps C s} (g h n p : Nat) (positive:0<h) (bh:h<6) (bn:n<sizeAt 
   let k:=S4.radix d*j
   change readBuffer s b 96=S4.row d (Late.node (tree o m r) d (k+0)) (Late.node (tree o m r) d (k+1)) (Late.node (tree o m r) d (k+2)) at row
   rw [Nat.add_zero,val k,val (k+1),val (k+2)] at row
-  rw [atLow _ _ _ _ _ bh,RungA.tn,if_pos real]
+  rw [atLow _ _ _ _ _ (by omega),RungA.tn,if_pos real]
   exact (encoding d (by omega) w).trans (congrArg (fun block : Late.Block=>S4.retained S4.active (d+1) (o.compression block)) row)
 end CommitGolfCandidate.RungD.Opener

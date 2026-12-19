@@ -9,6 +9,16 @@ private theorem stripeFits (i : Nat) (b:i<16777218) : stripe (i/96+1)≤2^64 := 
   have q:i/96+1≤174764:=by omega
   have m:=Nat.mul_le_mul_left 8832 q
   exact (Nat.add_le_add_left m Late.rowBase).trans (by decide)
+theorem fiveNode (t k : Nat) (bk:k<2) : Late.nodeAddress 5 (2*t+k)=fiveRow t+32*k := by
+  have e:Late.levelOffset 5=1040187648:=rfl
+  simp only [Late.nodeAddress,Late.gapOffset,e,fiveRow];split <;> omega
+theorem fiveApart (t j : Nat) (ne:j/2≠t) : Apart (Late.nodeAddress 5 j) 32 (fiveRow t) 64 := by
+  have e:Late.levelOffset 5=1040187648:=rfl
+  simp only [Apart,Late.nodeAddress,Late.gapOffset,e,fiveRow];split <;> omega
+theorem rootLow (t : Nat) : 5351936320≤root t := by
+  have e6:Late.levelOffset 6=1056964896:=rfl
+  show 5351936320≤4294971424+Late.levelOffset 6+(if 6=0 then 32*t else Late.gapOffset t)
+  rw [e6,if_neg (by decide)];omega
 theorem finishGroup {o m r t s u} (bt:t≤174762)
     (st:State o m r t s) (kept:Kept t s u)
     (facts:Known o.compression (inputs o m r t) t u (finalFacts (inputs o m r t).count (t%42))) :
@@ -25,9 +35,9 @@ theorem finishGroup {o m r t s u} (bt:t≤174762)
     unfold stripe Late.rowBase at lo hi
     have l:4096≤a:=by clear * - lo;omega
     have after:root t+32≤a:=by clear * - lo rb;omega
-    exact kept a n fit l sep (Or.inr after)
+    exact kept a n fit l sep (Or.inr after) (Or.inr (by unfold fiveRow;clear * - lo bt;omega))
   have keptMsg (a : Nat) (lo:4096≤a) (hi:a+96≤4294971392) : readBuffer u a 96=readBuffer s a 96 :=
-    kept a 96 (by omega) lo (Or.inl (by unfold stripe Late.rowBase;omega)) (Or.inl (by omega))
+    kept a 96 (by omega) lo (Or.inl (by unfold stripe Late.rowBase;omega)) (Or.inl (by omega)) (Or.inl (by unfold fiveRow;omega))
   have present (j : Nat) (b:j<96) (v:96*t+j<LENGTH) : j∈leavesOf d.count := by
     apply List.mem_range.mpr;change j<min 96 (LENGTH-96*t);omega
   have found (j : Nat) (mem:j∈leavesOf d.count) :
@@ -36,7 +46,7 @@ theorem finishGroup {o m r t s u} (bt:t≤174762)
     change Known o.compression d t u (finalFacts d.count (t%42)) at facts
     have field (f : Fact) (e:f∈[Fact.mk ⟨.rows,rowSlot j⟩ (.node 0 j),⟨⟨.rows,saltSlot j⟩,.salt j⟩]) :
         f.trueAt o.compression d t u :=
-      facts f (by apply List.mem_append_right;apply List.mem_append_left;apply List.mem_append_right;exact List.mem_flatMap.mpr ⟨j,mem,e⟩)
+      facts f (by apply List.mem_append_left;apply List.mem_append_right;apply List.mem_append_left;apply List.mem_append_right;exact List.mem_flatMap.mpr ⟨j,mem,e⟩)
     rw [←rowAt,←saltAt]
     exact ⟨field ⟨⟨.rows,rowSlot j⟩,.node 0 j⟩ (List.mem_cons_self ..),
       field ⟨⟨.rows,saltSlot j⟩,.salt j⟩ (List.mem_cons_of_mem _ (List.mem_cons_self ..))⟩
@@ -61,7 +71,7 @@ theorem finishGroup {o m r t s u} (bt:t≤174762)
     exact (keptRow _ _ _ (by have:=i.isLt;omega) (by omega) z.1 z.2).trans (st.pad i (by omega))
   · intro h lo hi
     have m:h∈([2,3,4,5,6]:List Nat):=by simp;omega
-    have fact:=facts ⟨⟨.mem,128*h+64⟩,.zero32⟩ (by apply List.mem_append_right;apply List.mem_append_left;apply List.mem_append_left;exact List.mem_map.mpr ⟨h,m,rfl⟩)
+    have fact:=facts ⟨⟨.mem,128*h+64⟩,.zero32⟩ (by apply List.mem_append_left;apply List.mem_append_right;apply List.mem_append_left;apply List.mem_append_left;exact List.mem_map.mpr ⟨h,m,rfl⟩)
     change readBuffer u (0+(128*h+64)) 32=(0 : BitVec 256) at fact
     rw [Nat.zero_add] at fact;exact fact
   · intro i bound proc
@@ -82,7 +92,7 @@ theorem finishGroup {o m r t s u} (bt:t≤174762)
         rw [show model o m r 0 i=0 from absent]
         have slot (x : Nat) (e:x=64 ∨ x=65): readBuffer u (cache (96*174762+x)) 32=0 := by
           rw [←rowAt]
-          exact facts ⟨⟨.rows,rowSlot x⟩,.zero32⟩ (by apply List.mem_append_right;apply List.mem_append_right;change _∈[_,_];rcases e with rfl|rfl <;> simp)
+          exact facts ⟨⟨.rows,rowSlot x⟩,.zero32⟩ (by apply List.mem_append_left;apply List.mem_append_right;apply List.mem_append_right;change _∈[_,_];rcases e with rfl|rfl <;> simp)
         rcases (show i=16777216 ∨ i=16777217 by omega) with rfl|rfl
         · exact slot 64 (Or.inl rfl)
         · exact slot 65 (Or.inr rfl)
@@ -103,19 +113,44 @@ theorem finishGroup {o m r t s u} (bt:t≤174762)
       change 5301604576≤root j ∧ root j+32≤5368714368 at b
       have dis:Apart (root j) 32 (root t) 32:=by
         change 5351936320+(96*(j/2)+32*(j%2))+32≤5351936320+(96*(t/2)+32*(t%2)) ∨ _;left;omega
-      exact (kept _ _ (by omega) (by omega) (Or.inl (by unfold stripe Late.rowBase;omega)) dis).trans (st.roots j bj')
+      exact (kept _ _ (by omega) (by omega) (Or.inl (by unfold stripe Late.rowBase;omega)) dis (Or.inr (by have:=rootLow j;unfold fiveRow;omega))).trans (st.roots j bj')
+  · intro j bj lj
+    by_cases e:j/2=t
+    · have k2:j%2<2:=Nat.mod_lt _ (by decide)
+      have jx:j=2*t+j%2:=by omega
+      have val:=local_ref o m r t 5 (j%2) (by decide) (by change j%2<2;omega)
+      change localNode o.compression d 5 (j%2)=model o m r 5 (2*t+j%2) at val
+      rw [jx,fiveNode t _ k2,←val]
+      rcases (show j%2=0 ∨ j%2=1 by omega) with z|z <;> rw [z]
+      · have got:=facts (Fact.mk ⟨.l5,0⟩ (.node 5 0)) (by simp [finalFacts,fiveFacts])
+        change readBuffer u ((Addr.mk .l5 0).atTile t) 32=_ at got
+        rw [fiveRowAt] at got;exact (congrArg (fun a=>readBuffer u a 32) (by unfold fiveRow;have e:Late.levelOffset 5=1040187648:=rfl;simp only [Late.rowAddress,e];try omega)).trans got
+      · have got:=facts (Fact.mk ⟨.l5,32⟩ (.node 5 1)) (by simp [finalFacts,fiveFacts])
+        change readBuffer u ((Addr.mk .l5 32).atTile t) 32=_ at got
+        rw [fiveRowAt] at got;exact (congrArg (fun a=>readBuffer u a 32) (by unfold fiveRow;have e:Late.levelOffset 5=1040187648:=rfl;simp only [Late.rowAddress,e];try omega)).trans got
+    · have bj':j<2*t:=by omega
+      have lj':j<349526:=lj
+      have lo5:=fiveNode (j/2) (j%2) (Nat.mod_lt _ (by decide))
+      rw [show 2*(j/2)+j%2=j by omega] at lo5
+      unfold fiveRow at lo5
+      have rl:=rootLow t
+      exact (kept _ _ (by rw [lo5];omega) (by rw [lo5];omega) (Or.inl (by rw [lo5];unfold stripe Late.rowBase;omega))
+        (Or.inl (by rw [lo5];omega)) (fiveApart t j e)).trans (st.fives j bj' lj)
   · intro h lh j hj
     have b:=Late.nodeEnd h j (by omega) hj
-    have lim:=Late.levelOffset_mono (a:=h+1) (b:=6) (by omega)
-    change Late.levelOffset (h+1)≤1056964896 at lim
+    have lim:=Late.levelOffset_mono (a:=h+1) (b:=5) (by omega)
+    change Late.levelOffset (h+1)≤1040187648 at lim
     have start : 4096≤Late.nodeAddress h j:=by unfold Late.nodeAddress;omega
-    exact (kept _ _ (by omega) start (Or.inl (by unfold stripe Late.rowBase;omega)) (Or.inl (by omega))).trans (st.omitted h lh j hj)
+    exact (kept _ _ (by omega) start (Or.inl (by unfold stripe Late.rowBase;omega)) (Or.inl (by have:=rootLow t;omega)) (Or.inl (by unfold fiveRow;omega))).trans (st.omitted h lh j hj)
   · intro h p z pad
     have hi:=Late.padValid _ _ _ pad
     change _≤5905584160 at hi
     have start : 4096≤Late.unusedSlotAddr h p z:=by unfold Late.unusedSlotAddr Late.rowAddress;omega
+    have p0:=Late.node_pad 5 (2*t+0) h p z (by decide) (by change 2*t+0<349526;omega) pad
+    have p1:=Late.node_pad 5 (2*t+1) h p z (by decide) (by change 2*t+1<349526;omega) pad
+    rw [fiveNode t 0 (by decide)] at p0;rw [fiveNode t 1 (by decide)] at p1
     exact (kept _ _ (by omega) start (Or.inl (by unfold stripe Late.rowBase;omega))
-      (Late.node_pad 6 t h p z (by decide) rootValid pad).symm).trans (st.gaps h p z pad)
+      (Late.node_pad 6 t h p z (by decide) rootValid pad).symm (by unfold Apart;omega)).trans (st.gaps h p z pad)
   · intro a n lo hi
-    exact (kept _ _ (by omega) (by omega) (Or.inl (by unfold stripe Late.rowBase;omega)) (Or.inr (by omega))).trans (st.blank _ _ lo hi)
+    exact (kept _ _ (by omega) (by omega) (Or.inl (by unfold stripe Late.rowBase;omega)) (Or.inr (by omega)) (Or.inr (by unfold fiveRow;omega))).trans (st.blank _ _ lo hi)
 end CommitGolfCandidate.RungD.Tile

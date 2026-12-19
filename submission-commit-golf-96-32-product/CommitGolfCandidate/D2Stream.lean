@@ -10,12 +10,12 @@ open S5Machine (pcAt count TreeState)
 def layer (k : Nat) : Layer := ⟨k%8,by omega⟩
 def charged (f : Layer→Nat) : Nat→Nat | 0=>0 | k+1=>charged f k+f (layer k)
 def totalQ (l : Layer) := count (height l)*calls (height l)
-def gate (k : Nat) := if k=8 then 261007 else entry (layer k)
+def gate (k : Nat) := if k=8 then 261071 else entry (layer k)
 private theorem link : ∀ l:Layer,gate l.val=entry l ∧ ending l=gate (l.val+1) := by decide +kernel
 private theorem sums : charged stageSteps 8=647165 ∧ charged totalQ 8=180434 := by decide +kernel
-theorem high (o : Oracle) (base : Nat→Output) (s : MachineState) (pc:s.pc=pcAt 250132)
+theorem high (o : Oracle) (base : Nat→Output) (s : MachineState) (pc:s.pc=pcAt 250196)
     (low:TreeState o.compression base s 8 s) (blank:∀ a n,5366616544≤a → a+n≤5905584160 → readBuffer s a n=0) :
-    ∃ u,Run o s u 647179 1910217 180434 ∧ u.pc=pcAt 261007 ∧ Mode u ∧ TreeState o.compression base s 16 u := by
+    ∃ u,Run o s u 647179 1910217 180434 ∧ u.pc=pcAt 261071 ∧ Mode u ∧ TreeState o.compression base s 16 u := by
   obtain ⟨a,start,pa,mode,frame⟩:=init o s pc
   have st:=lowFrame low frame
   have fresh:Fresh (words a) (floorAt 8 0):=by

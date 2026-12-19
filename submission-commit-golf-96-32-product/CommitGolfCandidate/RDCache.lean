@@ -70,14 +70,23 @@ theorem calls96 (i : Index) :
   simp only [Finset.sum_range_succ,Finset.sum_range_zero,Nat.zero_add]
   change min 32 (5592406-i.val/96*32)+min 16 (2796203-i.val/96*16)+min 8 (1398102-i.val/96*8)+min 4 (699051-i.val/96*4)+min 2 (349526-i.val/96*2)=_
   split <;> omega
-theorem calls_le (d : Nat) (which : d=4 ∨ d=6) (ps : Positions) : publicCalls d ps≤OPEN_BUDGET ps.card := by
+theorem calls48 (i : Index) :
+    (Finset.range 4).sum (fun h=>min (2^(5-(h+1)))
+      (Late.levelCount (h+1)-(i.val/48)*(2^(5-(h+1))))) =
+      30-(if i.val≥16777200 then 18 else 0) := by
+  have hi : i.val<16777216:=i.isLt
+  simp only [Finset.sum_range_succ,Finset.sum_range_zero,Nat.zero_add]
+  change min 16 (5592406-i.val/48*16)+min 8 (2796203-i.val/48*8)+min 4 (1398102-i.val/48*4)+min 2 (699051-i.val/48*2)=_
+  split <;> omega
+theorem calls_le (d : Nat) (which : d=4 ∨ d=5 ∨ d=6) (ps : Positions) : publicCalls d ps≤OPEN_BUDGET ps.card := by
   unfold publicCalls; change _≤100*ps.card
   rw [Nat.mul_comm]
   calc
     _ ≤ ps.sum (fun _=>100) := by
       apply Finset.sum_le_sum;intro i _
-      rcases which with rfl|rfl
+      rcases which with rfl|rfl|rfl
       · have h:=calls24 i;change (Finset.range 3).sum _≤100;exact h.le.trans (by omega)
+      · have h:=calls48 i;change (Finset.range 4).sum _≤100;exact h.le.trans (by omega)
       · have h:=calls96 i;change (Finset.range 5).sum _≤100;exact h.le.trans (by omega)
     _ = _ := by simp [Nat.mul_comm]
 structure Cached (d : Nat) (o : Oracle) (m : Message) (r : Tape) (td : Late.Trapdoor) : Prop where
@@ -86,4 +95,6 @@ structure Cached (d : Nat) (o : Oracle) (m : Message) (r : Tape) (td : Late.Trap
   stored : ∀ h,d≤h → h≤LOG_LENGTH → ∀ j,j<Late.levelCount h →
     Late.slice td (Late.nodeAddress h j) 32=Late.node (tree o m r) h j
   gaps : ∀ h p k,Late.Padding h p k → ¬(8≤h ∧ h<16 ∧ k=2) → Late.slice td (Late.unusedSlotAddr h p k) 32=0
+theorem Cached.mono {d e : Nat} {o m r td} (le : d≤e) (c : Cached d o m r td) : Cached e o m r td :=
+  ⟨c.leaves,c.salts,fun h l hi j b=>c.stored h (Nat.le_trans le l) hi j b,c.gaps⟩
 end CommitGolfCandidate.RungD

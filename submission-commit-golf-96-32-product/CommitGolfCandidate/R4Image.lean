@@ -181,7 +181,7 @@ theorem commit_fetch_commitMid0Instr (state : MachineState) (idx : Nat) (hlo : 3
 def lpc (i : Nat) := BitVec.ofNat 64 (0x1000 + 4 * i)
 def longOff (n first : Nat) := BitVec.ofInt 21 (4 * ((first : Int) - (n + 1 : Nat)))
 def longOp (n : Nat) (ins : Instr) : Bool :=
-  if h : n < 261734 then
+  if h : n < 261798 then
     match decodeInstruction (Artifact.commitCode.get 32 ⟨n,h⟩) with
     | some (.base i) => decide (i = ins)
     | _ => false

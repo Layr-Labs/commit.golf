@@ -6,31 +6,31 @@ set_option maxHeartbeats 700000
 namespace CommitGolfCandidate.RungD.Opener
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 open S4.Machine (W Moved byte indexBase)
-open RungA (Cover Cell sizeAt baseIndex tdAddress readEqual Novisit)
+open RungA (Cover Cell tdAddress readEqual Novisit)
 open Late (levelCount nodeAddress)
 def copied (C : Cover) (i : Index) : Cover := fun h j=>C h j ∨ (h=0 ∧ j/3=i.val/3)
-def bank (C : Cover) (g h n : Nat) : Cover := fun u v=>C u v ∨ (0<u ∧ RungA.frontier (fun _ _=>False) g h n u v)
-def seen (xs : List Index) : Cover := fun h j=>∃ i∈xs,(h=0 ∧ j/3=i.val/3) ∨ (0<h ∧ RungA.inGroup (i.val/96) h j)
+def bank (C : Cover) (g h n : Nat) : Cover := fun u v=>C u v ∨ (0<u ∧ halfFront (fun _ _=>False) g h n u v)
+def seen (xs : List Index) : Cover := fun h j=>∃ i∈xs,(h=0 ∧ j/3=i.val/3) ∨ (0<h ∧ inHalf (i.val/48) h j)
 theorem before {C g u v} : C u v ↔ bank C g 1 0 u v := by
-  simp only [bank,RungA.frontier,false_or];constructor
+  simp only [bank,halfFront,false_or];constructor
   · exact Or.inl
   · rintro (old|⟨pos,grp,lt|⟨eq,lt⟩⟩);exact old;omega;omega
-theorem entered {C g h n} (pos:0<h) (bh:h<6) (bn:n<sizeAt h) (real:baseIndex g h+n<levelCount h) :
-    ∀ u v,Cell (bank C g h n) h (baseIndex g h+n) u v ↔ bank C g h (n+1) u v := by
+theorem entered {C g h n} (pos:0<h) (bh:h<5) (bn:n<halfSize h) (real:halfBase g h+n<levelCount h) :
+    ∀ u v,Cell (bank C g h n) h (halfBase g h+n) u v ↔ bank C g h (n+1) u v := by
   intro u v
-  have eq:=RungA.frontierValidStep (fun _ _=>False) g h n bh bn real u v
+  have eq:=halfValidStep (fun _ _=>False) g h n bh bn real u v
   unfold Cell at eq ⊢;unfold bank
   by_cases hu:u=h
   · subst u;simp only [pos,true_and];tauto
   · simp only [hu,false_and,or_false] at eq ⊢;rw [eq]
-theorem skipped {C g h n} (bad:levelCount h≤baseIndex g h+n) :
+theorem skipped {C g h n} (bad:levelCount h≤halfBase g h+n) :
     ∀ u v,bank C g h n u v ↔ bank C g h (n+1) u v := by
-  intro u v;unfold bank;rw [RungA.frontierSkip _ _ _ _ bad]
-theorem nextBank {C g h u v} : bank C g h (sizeAt h) u v ↔ bank C g (h+1) 0 u v := by
-  unfold bank;rw [RungA.frontierEnd]
+  intro u v;unfold bank;rw [halfSkip _ _ _ _ bad]
+theorem nextBank {C g h u v} : bank C g h (halfSize h) u v ↔ bank C g (h+1) 0 u v := by
+  unfold bank;rw [halfEnd]
 theorem allDone (xs : List Index) (i : Index) (h j : Nat) :
-    bank (copied (seen xs) i) (i.val/96) 6 0 h j ↔ seen (xs++[i]) h j := by
-  simp only [bank,copied,seen,RungA.frontier,false_or,List.mem_append,List.mem_singleton]
+    bank (copied (seen xs) i) (i.val/48) 5 0 h j ↔ seen (xs++[i]) h j := by
+  simp only [bank,copied,seen,halfFront,false_or,List.mem_append,List.mem_singleton]
   constructor
   · rintro ((⟨a,mem,p⟩|p)|⟨pos,grp,_⟩)
     · exact ⟨a,Or.inl mem,p⟩
@@ -67,7 +67,7 @@ theorem View.copied {o td ps C s u} (v:View o td ps C s) (i : Index)
         rw [if_pos (by omega),show src+(dst+32*(j%3)+k-dst)=src+32*(j%3)+k by omega] at qr
         exact congrArg (fun v : Byte=>v.toNat*2^(8*k)) qr
       have bound:=cache_fit j b
-      exact moved.trans ((v.afterLow _ _ ((by decide : 5351936320≤Late.rowBase).trans bound.1) (bound.2.trans (by decide))).trans (f.leaves j b))
+      exact moved.trans ((v.afterLow _ _ ((by decide : 5335159072≤Late.rowBase).trans bound.1) (bound.2.trans (by decide))).trans (f.leaves j b))
     · have old:=hit.resolve_right local_
       obtain ⟨bh,bj⟩:=v.valid _ _ old
       have bx:=bounds bh bj
