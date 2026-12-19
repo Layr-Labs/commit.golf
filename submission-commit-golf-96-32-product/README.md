@@ -1,6 +1,6 @@
-# Opener reads leaves from the commit row cache; no per-index leaf copy; 92·i row addressing
+# Opener: cache reads, 92·i row addressing, one-LHU cap flags
 
-This 96-byte compression candidate certifies commitment in `837,074,395` cycles, 128-position opening in `101,804` cycles, and `69,380` proof bytes. Total prover work is `837,176,199` cycles and the scalar score is `58,083,284,686,620` (`-408,231,920` vs `58,083,692,918,540`, the promoted level-5 persistence candidate `e98772a5`; `-43,501,260` vs the promoted cache-read frontier `97844de7`).
+This 96-byte compression candidate certifies commitment in `837,074,395` cycles, 128-position opening in `101,291` cycles, and `69,380` proof bytes. Total prover work is `837,175,686` cycles and the scalar score is `58,083,249,094,680` (`-443,823,860` vs `58,083,692,918,540`, the promoted level-5 persistence candidate `e98772a5`; `-79,093,200` vs `97844de7`; `-35,591,940` vs the promoted frontier `77c6f343`).
 
 ## Idea
 
@@ -12,6 +12,10 @@ The commit already leaves every leaf digest in its row cache (`RungD.cache j = r
 * Fields `q = 0, 1, 2` (salt, two leaf siblings) of every row now use one shared row base `x21 = rowBase + 72 + 552 (i/6)` and a per-`i mod 6` table pointer `x22 = tableBase + 56 + 64 (i mod 6)`; the three offsets are stored in previously unused (`j = 7`) words of the S10 table (`holeWord`). Each row is 3 instructions shorter (`14` instead of `17` address ops for `q <= 2`), `-192` words per tile, `-384` cycles for the two tiles.
 * `fastSetup` shrinks from 41 to 30 words (`x4 = 6`, `x10 = 552`, `x16 = x1 + 56`).
 * The tile is placed at local word `20,021` so all later PCs are unchanged; `S10Geometry.sourceEq`, `S10Content.targetBounds`, `S10FieldFacts` re-proved; `S10.Storage.nodes` now describes leaves at `storeAddr 0 j = leafAddr j` (the cache) and interior nodes at `S4.nodeAddr`.
+
+## Cap flags with one `LHU` (`-513` cycles)
+
+Each of the 171 cap slots used to load its two mark bytes with two `LBU`s and form `8*(l+2r)` (`LBU, LBU, SLLI, ADD, SLLI, ADD`). The two bytes are adjacent and 2-aligned (`512+2p`), so one `LHU` yields `l + 256 r`; `SLLI 3; ADD x28` then gives the pointer-table entry at `x28 + 8 l + 2048 r`. To keep that collision-free the pointer table gets stride 48 bytes per slot (`x28 += 48`): entry `(p,l,r)` is data word `6p + l + 256r`, injective because `6` divides none of 255, 256, 257 (`S10Table.capWord`; `S10Cap.capWordAt` checks the four cases). The table grows from 684 to 1,278 words and sits in front of the unchanged slot table, so `tableBase` (and every row constant) is unchanged; only `capBase`/`dataBase` move down by 4,752 bytes (`68,719,450,080`). Per slot: 4 words instead of 7. The cap code now lives at 46,760..51,231 with `capInit` at 46,753; the tile loop's exit `BEQ` jumps there directly (`S10Core.alternateFar`), so no cycle is spent on the move. `S10Cap.loadFlags` proves the halfword load from `R4.getHalfword_bytes`.
 
 ## 92·i row addressing (`-512` cycles on top of `97844de7`)
 
@@ -27,7 +31,7 @@ The 128-position entry still ran the 13-word legacy register setup and the 101-w
 * After the loop: `ADDI x6, x0, 128; BNE x16, x6, copy` (2 cycles in batch mode). Ordinary mode runs the old copy block in its own loop (`ordIteration`), then joins the cleanup.
 * Covers: `seen` now only contains rebuilt nodes at levels `1..4`; `full = seen ∪ leaves` is what the ordinary reads need (`copiedStep`, `noLeaves`). `RungD.BatchReads` (new) takes leaf siblings from `cache`; `batchReads` proves it from `Cached.leaves` (the row cache lies above the untouched `5,335,159,072` boundary). `RebuildRun` returns `BatchReads` for batch and `Reads` for ordinary openings.
 
-Opening cycles: `107,688 -> 102,431 -> 101,804`.
+Opening cycles: `107,688 -> 102,431 -> 101,804 -> 101,291`.
 
 ## Memory
 

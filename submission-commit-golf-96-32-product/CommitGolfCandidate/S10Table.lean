@@ -18,22 +18,23 @@ def slotWord (k : Nat) : Nat :=
     if j=7 then holeWord (k/8) else rowAddress (7*g+j+1) ((k%1024/8)/2^(j+1))+32*(1-((k%1024/8)/2^j)%2)
   else ([32,64,0,64,0,32] : List Nat)[k-2048]?.getD 0
 
-def capBase := tableBase-5472
+def capBase := tableBase-10224
 def capAddr (p tag : Nat) := if tag=0 then S4.nodeAddr 16 p else rowAddress 15 p+(if tag=1 then 32 else 0)
-def dataWord (k : Nat) := if k<684 then capAddr (k/4) (k%4) else slotWord (k-684)
+def capWord (k : Nat) := if k%6<2 ∧ k/6<171 then capAddr (k/6) (k%6) else if 4≤k%6 ∧ 256≤k then capAddr ((k-256)/6) (k%6-2) else 0
+def dataWord (k : Nat) := if k<1278 then capWord k else slotWord (k-1278)
 private theorem basePacked {n m : Nat} (code : ArtifactEncoding.Packed n) (bytes : ArtifactEncoding.Packed m) :
     dataBase ⟨ArtifactEncoding.decode 32 code,ArtifactEncoding.decode 8 bytes⟩=16*((MEMORY_BYTES-m)/16) := by simp only [dataBase,ArtifactEncoding.length_decode]
 attribute [local irreducible] dataBase ArtifactEncoding.decode in
-theorem openingDataBase : dataBase (Artifact.submission.image .opening)=68719454832 := basePacked Artifact.openingCode Artifact.openingData
+theorem openingDataBase : dataBase (Artifact.submission.image .opening)=68719450080 := basePacked Artifact.openingCode Artifact.openingData
 private def packedByte (n : Nat) : Byte :=
-  if h:n<21904 then Artifact.openingData.get 8 ⟨n,h⟩ else 0
+  if h:n<26656 then Artifact.openingData.get 8 ⟨n,h⟩ else 0
 private def packedWord (k : Nat) : Word := BitVec.ofNat 64 (∑ j ∈ Finset.range 8,
     (packedByte (8*k+j)).toNat*2^(8*j))
 private theorem byteLookup {m : Nat} (a : ArtifactEncoding.Packed m) (k : Nat) (h : k<m) :
     (ArtifactEncoding.decode 8 a)[k]?=some (a.get 8 ⟨k,h⟩) := by
   simp only [ArtifactEncoding.decode,List.getElem?_ofFn,dif_pos h]
 attribute [local irreducible] ArtifactEncoding.decode
-private theorem dataByte (td : Trapdoor) (ps : Positions) (k : Nat) (hk : k<21904) :
+private theorem dataByte (td : Trapdoor) (ps : Positions) (k : Nat) (hk : k<26656) :
     byte (initial td ps) (capBase+k)=packedByte k := by
   rw [show byte (initial td ps) (capBase+k)=inputByte Artifact.submission .opening (td,ps) (capBase+k) from
     initial_input_byte _ _ _ _ (by unfold capBase tableBase;omega)]
@@ -57,7 +58,7 @@ private theorem dataByte (td : Trapdoor) (ps : Positions) (k : Nat) (hk : k<2190
   rw [Nat.add_sub_cancel_left]
   rw [byteLookup _ _ hk];simp only [packedByte,dif_pos hk,Option.getD_some]
 
-def TableMem (s : MachineState) := ∀ k,k<2738 → s.getMem (W (capBase+8*k))=W (dataWord k)
+def TableMem (s : MachineState) := ∀ k,k<3332 → s.getMem (W (capBase+8*k))=W (dataWord k)
 
 set_option maxRecDepth 6000
 set_option maxHeartbeats 4000000
@@ -82,8 +83,13 @@ private theorem block17 : ∀ i : Fin 128,packedWord (2176+i.val)=W (dataWord (2
 private theorem block18 : ∀ i : Fin 128,packedWord (2304+i.val)=W (dataWord (2304+i.val)) := by decide +kernel
 private theorem block19 : ∀ i : Fin 128,packedWord (2432+i.val)=W (dataWord (2432+i.val)) := by decide +kernel
 private theorem block20 : ∀ i : Fin 128,packedWord (2560+i.val)=W (dataWord (2560+i.val)) := by decide +kernel
-private theorem block21 : ∀ i : Fin 50,packedWord (2688+i.val)=W (dataWord (2688+i.val)) := by decide +kernel
-private theorem wordValue (k : Nat) (h : k<2738) : packedWord k=W (dataWord k) := by
+private theorem block21 : ∀ i : Fin 128,packedWord (2688+i.val)=W (dataWord (2688+i.val)) := by decide +kernel
+private theorem block22 : ∀ i : Fin 128,packedWord (2816+i.val)=W (dataWord (2816+i.val)) := by decide +kernel
+private theorem block23 : ∀ i : Fin 128,packedWord (2944+i.val)=W (dataWord (2944+i.val)) := by decide +kernel
+private theorem block24 : ∀ i : Fin 128,packedWord (3072+i.val)=W (dataWord (3072+i.val)) := by decide +kernel
+private theorem block25 : ∀ i : Fin 128,packedWord (3200+i.val)=W (dataWord (3200+i.val)) := by decide +kernel
+private theorem block26 : ∀ i : Fin 4,packedWord (3328+i.val)=W (dataWord (3328+i.val)) := by decide +kernel
+private theorem wordValue (k : Nat) (h : k<3332) : packedWord k=W (dataWord k) := by
   by_cases b0 : k<128
   · simpa only [show 0+(k-0)=k by omega] using block0 ⟨k-0,by omega⟩
   by_cases b1 : k<256
@@ -126,7 +132,17 @@ private theorem wordValue (k : Nat) (h : k<2738) : packedWord k=W (dataWord k) :
   · simpa only [show 2432+(k-2432)=k by omega] using block19 ⟨k-2432,by omega⟩
   by_cases b20 : k<2688
   · simpa only [show 2560+(k-2560)=k by omega] using block20 ⟨k-2560,by omega⟩
-  simpa only [show 2688+(k-2688)=k by omega] using block21 ⟨k-2688,by omega⟩
+  by_cases b21 : k<2816
+  · simpa only [show 2688+(k-2688)=k by omega] using block21 ⟨k-2688,by omega⟩
+  by_cases b22 : k<2944
+  · simpa only [show 2816+(k-2816)=k by omega] using block22 ⟨k-2816,by omega⟩
+  by_cases b23 : k<3072
+  · simpa only [show 2944+(k-2944)=k by omega] using block23 ⟨k-2944,by omega⟩
+  by_cases b24 : k<3200
+  · simpa only [show 3072+(k-3072)=k by omega] using block24 ⟨k-3072,by omega⟩
+  by_cases b25 : k<3328
+  · simpa only [show 3200+(k-3200)=k by omega] using block25 ⟨k-3200,by omega⟩
+  simpa only [show 3328+(k-3328)=k by omega] using block26 ⟨k-3328,by omega⟩
 
 theorem initialTable (td : Trapdoor) (ps : Positions) : TableMem (initial td ps) := by
   intro k h
@@ -140,7 +156,7 @@ theorem initialTable (td : Trapdoor) (ps : Positions) : TableMem (initial td ps)
   exact congrArg (fun x : Byte=>x.toNat*2^(8*j)) eqv
 
 theorem tableOfBytes {s t : MachineState} (h : TableMem s)
-    (eqv : ∀ a,capBase≤a → a<capBase+21904 → byte t a=byte s a) : TableMem t := by
+    (eqv : ∀ a,capBase≤a → a<capBase+26656 → byte t a=byte s a) : TableMem t := by
   intro k hk
   have al : (capBase+8*k)%8=0:=by unfold capBase tableBase;omega
   change t.getMem (W (capBase+8*k))=_
@@ -152,7 +168,7 @@ theorem tableOfBytes {s t : MachineState} (h : TableMem s)
 
 theorem TableMem.binary {s : MachineState} (m : TableMem s) (k : Nat) (hk : k<2054) :
     s.getMem (W (tableBase+8*k))=W (slotWord k) := by
-  have a:=m (684+k) (by omega)
+  have a:=m (1278+k) (by omega)
   rw [dataWord,if_neg (by omega),Nat.add_sub_cancel_left] at a
-  exact (show capBase+8*(684+k)=tableBase+8*k by unfold capBase tableBase;omega) ▸ a
+  exact (show capBase+8*(1278+k)=tableBase+8*k by unfold capBase tableBase;omega) ▸ a
 end CommitGolfCandidate.S10

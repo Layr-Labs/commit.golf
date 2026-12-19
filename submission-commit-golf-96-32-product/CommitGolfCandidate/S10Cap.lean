@@ -1,6 +1,7 @@
 import CommitGolfCandidate.S10CapCode
 import CommitGolfCandidate.S10Fields
 import CommitGolfCandidate.S10Actions
+import CommitGolfCandidate.R4Memory
 set_option Elab.async false
 set_option maxRecDepth 5000
 namespace CommitGolfCandidate.S10
@@ -22,20 +23,46 @@ private theorem flagsEq (ps : Positions) (p : Nat) (tree : Levels) :
 theorem tagBound (ps : Positions) (p : Nat) : tagAt ps p<4:=by
   unfold tagAt;cases markLeft ps p <;> cases markRight ps p <;> decide
 
-private theorem loadFlag (s : MachineState) (d : Reg) (a : Nat) (b : Bool) (bound : a<342)
-    (ptr : s.getReg .x24=512) (val : Machine.byte s (512+a)=if b then 1 else 0) :
-    Straight s [.LBU d .x24 (imm12 a)] (alu s d (W (bitN b))) := by
-  have addr:=smallAddr s .x24 512 a ptr (by omega)
-  have ok : memoryArgumentsValid s (.LBU d .x24 (imm12 a))=true:=by
-    change accessValid _ 1=true;rw [addr];apply Safe.valid;exact ⟨by change _≤68719476736;omega,Nat.mod_one _⟩
+private theorem loadFlags (s : MachineState) (p : Nat) (a b : Bool) (bound : 2*p+1<342)
+    (ptr : s.getReg .x24=512) (vl : Machine.byte s (512+2*p)=if a then 1 else 0) (vr : Machine.byte s (512+(2*p+1))=if b then 1 else 0) :
+    Straight s [.LHU .x6 .x24 (imm12 (2*p))] (alu s .x6 (W (bitN a+256*bitN b))) := by
+  have addr:=smallAddr s .x24 512 (2*p) ptr (by omega)
+  have ok : memoryArgumentsValid s (.LHU .x6 .x24 (imm12 (2*p)))=true:=by
+    change accessValid _ 2=true;rw [addr];apply Safe.valid;exact ⟨by change _≤68719476736;omega,by omega⟩
   apply Straight.one _ rfl
   simp only [ordinaryStep,if_pos ok,execInstrBr,addr]
-  change some (alu s d ((Machine.byte s (512+a)).zeroExtend 64))=_
-  rw [val];cases b <;> rfl
+  change some (alu s .x6 ((s.getHalfword (W (512+2*p))).zeroExtend 64))=_
+  have al : (W (512+2*p)).toNat%2=0:=by
+    simp only [W,BitVec.toNat_ofNat];omega
+  have hb:=R4.getHalfword_bytes s (W (512+2*p)) al
+  have one : W (512+2*p)+1#64=W (512+(2*p+1)):=by
+    change BitVec.ofNat 64 (512+2*p)+BitVec.ofNat 64 1=_;rw [←BitVec.ofNat_add];rfl
+  rw [one] at hb
+  have e1:=congrArg BitVec.toNat hb.1;have e2:=congrArg BitVec.toNat hb.2
+  change _=(Machine.byte s (512+2*p)).toNat at e1;change _=(Machine.byte s (512+(2*p+1))).toNat at e2
+  rw [vl] at e1;rw [vr] at e2
+  have lt:=(s.getHalfword (W (512+2*p))).isLt
+  congr 2;apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_setWidth]
+  change _=(bitN a+256*bitN b)%2^64
+  generalize s.getHalfword (W (512+2*p))=h at e1 e2 lt ⊢
+  have c1 : (if a=true then (1:Byte) else 0).toNat=bitN a:=by cases a <;> rfl
+  have c2 : (if b=true then (1:Byte) else 0).toNat=bitN b:=by cases b <;> rfl
+  rw [c1] at e1;rw [c2] at e2
+  have ba : bitN a<2:=by unfold bitN;split <;> omega
+  have bb : bitN b<2:=by unfold bitN;split <;> omega
+  simp only [BitVec.extractLsb'_toNat,Nat.shiftRight_eq_div_pow] at e1 e2
+  norm_num at e1 e2 lt ⊢
+  omega
+
+theorem capWordAt (p : Nat) (bp : p<171) (a b : Bool) :
+    capWord (6*p+bitN a+256*bitN b)=capAddr p (chooseCap a b) := by
+  cases a <;> cases b <;> simp only [bitN,chooseCap,Bool.false_eq_true,ite_false,ite_true] <;> unfold capWord <;>
+    split_ifs <;> first | omega | (congr 1 <;> omega)
 
 structure CapFrame (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (p : Nat) (s : MachineState) : Prop where
   out : s.getReg .x19=W (proofBase+8*((515712+230*p)/64))
-  lookup : s.getReg .x28=W (capBase+32*p)
+  lookup : s.getReg .x28=W (capBase+48*p)
   base : s.getReg .x24=512
   sources : Sources td ps s
   table : TableMem s
@@ -50,31 +77,29 @@ private theorem prepCap (td : Trapdoor) (ps : Positions) (tree : Levels) (salt :
   have len:(indices ps).length=128:=(Finset.length_sort ..).trans batch
   have mark (i : Nat) (bi:i<342) := f.marks i bi
   simp only [List.take_of_length_le len.le] at mark
-  let u:=alu s .x6 (W (bitN a))
-  have l:=loadFlag s .x6 (2*p) a (by omega) f.base (mark _ (by omega))
-  let v:=alu u .x7 (W (bitN b))
-  have addr : u.getReg .x24=512:=(aluKeep _ _ _ _ (by decide)).trans f.base
-  have r:=loadFlag u .x7 (2*p+1) b (by omega) addr (mark _ (by omega))
-  let x : Reads:=⟨fun _=>capBase+8*(4*p+tag),fun _=>capAddr p tag⟩
-  let val : NRegs := fun j=>match j with | .x6=>some (bitN a) | .x7=>some (bitN b) | .x28=>some (capBase+32*p) | _=>none
+  have l:=loadFlags s p a b (by omega) f.base (mark _ (by omega)) (mark _ (by omega))
+  let v:=alu s .x6 (W (bitN a+256*bitN b))
+  let x : Reads:=⟨fun _=>capBase+8*(6*p+bitN a+256*bitN b),fun _=>capAddr p tag⟩
+  let val : NRegs := fun j=>match j with | .x6=>some (bitN a+256*bitN b) | .x28=>some (capBase+48*p) | _=>none
   have bounds : tag<4:=tagBound ps p
   have ag : Agree val v:=by
     intro k n eq;cases k <;> simp only [val,Option.some.injEq,reduceCtorEq] at eq
     all_goals subst n
-    · exact (aluKeep _ _ _ _ (by decide)).trans (aluGet _ _ _ (by decide))
     · exact aluGet _ _ _ (by decide)
-    · exact (aluKeep _ _ _ _ (by decide)).trans ((aluKeep _ _ _ _ (by decide)).trans f.lookup)
+    · exact (aluKeep _ _ _ _ (by decide)).trans f.lookup
   have ok : okList x val capMath:=by
     simp [capMath,okList,Op.ok,Op.inputs,Op.dest,Op.put,Op.val,number,x,val,tag,tagAt,chooseCap,a,b] <;> omega
   have read (k : Nat) : Safe (x.address k) 8 ∧ v.getMem (W (x.address k))=W (x.value k):=by
-    have c:=f.table (4*p+tag) (by omega)
-    rw [dataWord,if_pos (by omega),show (4*p+tag)/4=p by omega,show (4*p+tag)%4=tag by omega] at c
-    exact ⟨⟨by change capBase+8*(4*p+tag)+8≤68719476736;unfold capBase tableBase;omega,by change (capBase+8*_)%8=0;unfold capBase tableBase;omega⟩,c⟩
+    have ba : bitN a<2:=by unfold bitN;split <;> omega
+    have bb : bitN b<2:=by unfold bitN;split <;> omega
+    have c:=f.table (6*p+bitN a+256*bitN b) (by omega)
+    rw [dataWord,if_pos (by omega),capWordAt p bp a b] at c
+    exact ⟨⟨by change capBase+8*(6*p+bitN a+256*bitN b)+8≤68719476736;unfold capBase tableBase;omega,by change (capBase+8*_)%8=0;unfold capBase tableBase;omega⟩,c⟩
   obtain ⟨z,math,mem,regs,keep⟩:=runAddress v capMath x val ag ok read
-  refine ⟨z,(l.append r).append math,mem,regs .x12 _ rfl,?_⟩
+  refine ⟨z,l.append math,mem,regs .x12 _ rfl,?_⟩
   intro k a6 a7 a12
   have ne:k∉capMath.map Op.dest:=by simp [capMath,Op.dest,a6,a7,a12]
-  exact (keep _ ne).trans ((aluKeep _ _ _ _ a7.symm).trans (aluKeep _ _ _ _ a6.symm))
+  exact (keep _ ne).trans (aluKeep _ _ _ _ a6.symm)
 
 theorem capStep (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (store : Storage td tree salt)
     (batch : ps.card=128) (p : Nat) (bp : p<171) (s : MachineState) (f : CapFrame td ps tree salt p s) :
@@ -99,7 +124,7 @@ theorem capStep (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTap
   obtain ⟨adv,mem1,next,other1⟩:=addImm w .x19 _ n (by unfold n capBytes;omega) (by decide)
     ((saved _ (by decide) (by decide) (by decide)).trans base)
   let u:=alu w .x19 (W ((proofBase+8*(k/64))+n))
-  obtain ⟨bump,mem2,look,other2⟩:=addImm u .x28 (capBase+32*p) 32 (by decide) (by decide)
+  obtain ⟨bump,mem2,look,other2⟩:=addImm u .x28 (capBase+48*p) 48 (by decide) (by decide)
     ((other1 _ (by decide)).trans ((saved _ (by decide) (by decide) (by decide)).trans ((keep _ (by decide) (by decide) (by decide)).trans f.lookup)))
   have endEq : k+230=515712+230*(p+1):=by dsimp [k];omega
   refine ⟨_,(prep.append copy).append (adv.append bump),⟨?_,?_,?_,?_,?_,?_,?_⟩⟩

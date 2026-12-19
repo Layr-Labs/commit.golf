@@ -17,7 +17,7 @@ open Late (pcAt rowBase rowAddress nodeAddress levelCount)
 def fastBaseRegs (k r : Nat) : NRegs
   | .x0 | .x5 | .x13 => some 0
   | .x1 => some (tdAddress + Late.levelOffset 2)
-  | .x2 => some 68719454832
+  | .x2 => some 68719450080
   | .x3 => some 48
   | .x4 => some 349525
   | .x8 => some tdAddress

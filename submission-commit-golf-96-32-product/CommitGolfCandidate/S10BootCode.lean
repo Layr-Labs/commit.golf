@@ -48,10 +48,10 @@ def capInit : List HOp := [
   .slli .x28 .x28 11,
   .addi .x28 .x28 2047,
   .slli .x28 .x28 11,
-  .addi .x28 .x28 2037,
+  .addi .x28 .x28 2035,
   .slli .x28 .x28 11,
-  .addi .x28 .x28 624]
-theorem capInitFacts : hValid (emptyRegs) capInit ∧ scan 46240 (capInit.map HOp.code) ∧ (capInit.map HOp.code).length=7 ∧ clocks (capInit.map HOp.code)=7 := by decide +kernel
+  .addi .x28 .x28 4064]
+theorem capInitFacts : hValid (emptyRegs) capInit ∧ scan 46753 (capInit.map HOp.code) ∧ (capInit.map HOp.code).length=7 ∧ clocks (capInit.map HOp.code)=7 := by decide +kernel
 def exitRegs : List HOp := [
   .addi .x11 .x0 33,
   .slli .x11 .x11 11,

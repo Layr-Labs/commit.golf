@@ -181,6 +181,17 @@ theorem alternate (c : Code) (site yes no : Nat) (a b : Reg) (equal : Bool)
   · have f : Runs c s (s.setPC (pcAt (site+1))) 1 1:=by simpa only [if_neg pick] using first
     have both:=f.trans (jump c (site+1) no (s.setPC (pcAt (site+1))) rfl far)
     simp only [if_neg pick];exact both
+theorem alternateFar (c : Code) (site yes no : Nat) (a b : Reg) (equal : Bool)
+    (short : conditional c site yes a b equal) (far : directs c (site+1) no)
+    (s : MachineState) (pc : s.pc=pcAt site) :
+    let choose:=((s.getReg a==s.getReg b)==equal)
+    Runs c s (s.setPC (pcAt (if choose then yes else no))) (if choose then 1 else 2) (if choose then 1 else 2) := by
+  have first:=branch c site yes a b equal short s pc
+  by_cases pick : ((s.getReg a==s.getReg b)==equal)=true
+  · simpa only [pick,ite_true] using first
+  · have f : Runs c s (s.setPC (pcAt (site+1))) 1 1:=by simpa only [if_neg pick] using first
+    have both:=f.trans (jump c (site+1) no (s.setPC (pcAt (site+1))) rfl far)
+    simp only [if_neg pick];exact both
 theorem stepAdd (c : Code) (s : MachineState) (pc : Nat) (d r : Reg) (imm : BitVec 12)
     (small : pc<c.count) (atPC : s.pc=pcAt pc)
     (code : decodeInstruction (c.word pc)=some (.base (.ADDI d r imm))) :

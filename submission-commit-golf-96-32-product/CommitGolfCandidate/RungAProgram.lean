@@ -8,11 +8,11 @@ open S4.Machine (W indexBase proofBase valueBase)
 open Late (nodeAddress rowAddress levelCount)
 def zeroRegs : NRegs
   | .x0 | .x1 | .x3 | .x4 | .x26 | .x30 | .x31=>some 0
-  | .x2=>some 68719454832 | .x14=>some valueBase | .x15=>some proofBase | .x17=>some 17179869184
+  | .x2=>some 68719450080 | .x14=>some valueBase | .x15=>some proofBase | .x17=>some 17179869184
   | _=>none
 def abi (k : Nat) : NRegs := fun reg=> match reg with
   | .x10=>some 4096 | .x11=>some 4294971392 | .x12=>some tdAddress | .x13=>some indexBase | .x16=>some k
-  | .x2=>some 68719454832 | .x14=>some valueBase | .x15=>some proofBase | .x17=>some 17179869184 | _=>some 0
+  | .x2=>some 68719450080 | .x14=>some valueBase | .x15=>some proofBase | .x17=>some 17179869184 | _=>some 0
 def baseRegs (k r : Nat) : NRegs := fun reg=>match reg with
   | .x5=>some 0 | .x8=>some tdAddress | .x9=>some (indexBase+8*r) | .x11=>some 96 | .x13=>some 0
   | .x16=>some k | .x18=>some (k*2^3+indexBase) | .x23=>some 96 | .x24=>some Late.rowBase | .x25=>some 216 | .x27=>some 16777216
