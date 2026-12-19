@@ -34,7 +34,7 @@ def fastSetup : List HOp := [
   .addi .x4 .x0 6,
   .addi .x10 .x0 92,
   .addi .x9 .x0 2]
-theorem fastSetupFacts : hValid abiRegs fastSetup ∧ scan 19871 (fastSetup.map HOp.code) ∧ (fastSetup.map HOp.code).length=22 ∧ clocks (fastSetup.map HOp.code)=22 := by decide +kernel
+theorem fastSetupFacts : hValid abiRegs fastSetup ∧ scan 20949 (fastSetup.map HOp.code) ∧ (fastSetup.map HOp.code).length=22 ∧ clocks (fastSetup.map HOp.code)=22 := by decide +kernel
 def capInit : List HOp := [
   .addi .x28 .x0 7,
   .slli .x28 .x28 11,
@@ -50,7 +50,7 @@ def exitRegs : List HOp := [
   .addi .x11 .x11 1796,
   .addi .x5 .x0 1,
   .addi .x10 .x0 0]
-theorem exitRegsFacts : hValid (emptyRegs) exitRegs ∧ scan 51232 (exitRegs.map HOp.code) ∧ (exitRegs.map HOp.code).length=5 ∧ clocks (exitRegs.map HOp.code)=5 := by decide +kernel
+theorem exitRegsFacts : hValid (emptyRegs) exitRegs ∧ scan 50996 (exitRegs.map HOp.code) ∧ (exitRegs.map HOp.code).length=5 ∧ clocks (exitRegs.map HOp.code)=5 := by decide +kernel
 def bootRegs:=hFinal abiRegs fastSetup
 def expected (r : Reg) : Option Word := match r with
   | .x9=>some 2 | .x19 | .x15=>some (W proofBase) | .x24=>some 512 | .x25=>some 1 | .x20=>none

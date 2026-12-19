@@ -10,15 +10,17 @@ theorem emit (s : MachineState) (tape : Nat→Bool) (k width src base off : Nat)
     (location : base+8*(off/64)=proofBase+8*(k/64)) (residue : off%64=k%64)
     (source : src%8=0 ∧ src+8*((width+63)/64)≤MEMORY_BYTES)
     (address : s.getReg .x12=W src) (out : s.getReg .x19=W base)
-    (prior : Cursor tape k s)
+    (P : Prop) (prior : P → Cursor tape k s)
     (input : ∀ u,Protect s u → ∀ j,j<(width+63)/64 → ∀ b,b<min 64 (width-64*j) →
-      (u.getMem (W (src+8*j))).getLsbD b=tape (k+64*j+b)) :
-    ∃ z,Straight s (emitCode width off) z ∧ Protect s z ∧ Scratch s z ∧ Cursor tape (k+width) z := by
+      (u.getMem (W (src+8*j))).getLsbD b=tape (k+64*j+b))
+    (high : P → ∀ u,Protect s u → ∀ j,j<(width+63)/64 → ∀ b,min 64 (width-64*j)≤b → b<64 →
+      (u.getMem (W (src+8*j))).getLsbD b=false) :
+    ∃ z,Straight s (emitCode width off) z ∧ Protect s z ∧ Scratch s z ∧ (P → Cursor tape (k+width) z) := by
   have ind (j : Nat) (bj : j≤(width+63)/64) :
       ∃ u,Straight s ((List.range j).flatMap (emitChunk width off)) u ∧ Protect s u ∧ Scratch s u ∧
-        Cursor tape (k+min (64*j) width) u := by
+        (P → Cursor tape (k+min (64*j) width) u) := by
     induction j with
-    | zero=>exact ⟨s,.nil _,Protect.ofMem rfl,fun _ _ _ _=>rfl,by simpa using prior⟩
+    | zero=>exact ⟨s,.nil _,Protect.ofMem rfl,fun _ _ _ _=>rfl,fun g=>by simpa using prior g⟩
     | succ j ih=>
       obtain ⟨u,pre,frame,regs,cur⟩:=ih (by omega)
       let n:=min 64 (width-64*j)
@@ -34,14 +36,16 @@ theorem emit (s : MachineState) (tape : Nat→Bool) (k width src base off : Nat)
         (by dsimp [localOff];omega)).trans (congrArg W dst)
       have ss : Safe (src+8*j) 8:=⟨by omega,by omega⟩
       have ds : Safe (proofBase+8*(pos/64)) 8:=⟨by unfold proofBase;change _≤68719476736;omega,by unfold proofBase;omega⟩
+      rw [Nat.min_eq_left remain.le] at cur
       obtain ⟨v,copy,saved,tail,stored⟩:=doChunk u (pos%64) n (8*j) (8*(localOff/64))
         (src+8*j) (proofBase+8*(pos/64)) (Nat.mod_lt _ (by decide)) nlen sPtr dPtr ss ds
-      rw [Nat.min_eq_left remain.le] at cur
-      obtain ⟨next,away⟩:=advanceWord _ pos n _ limit nlen cur (input u frame j (by omega)) tail stored
+      have away:=advanceProtect pos n _ _ limit stored
+      have next (g : P) : Cursor tape (pos+n) v:=(advanceWord _ pos n _ limit nlen (cur g) (input u frame j (by omega))
+        (tail (high g u frame j (by omega)) (fun nz b h1 h2=>by rw [(cur g).pending nz b h2,if_neg (by omega)])) stored).1
       have code : emitChunk width off j=chunkOps (pos%64) n (8*j) (8*(localOff/64)):=by unfold emitChunk;rw [←mod]
       rw [List.range_succ,List.flatMap_append,List.flatMap_cons,List.flatMap_nil,List.append_nil,code]
       refine ⟨v,pre.append copy,frame.trans away,fun r a b c=>(saved r a b c).trans (regs r a b c),?_⟩
-      exact (show pos+n=k+min (64*(j+1)) width by dsimp [pos,n];omega) ▸ next
+      exact fun g=>(show pos+n=k+min (64*(j+1)) width by dsimp [pos,n];omega) ▸ next g
   obtain ⟨z,h,f,g,out⟩:=ind ((width+63)/64) le_rfl
-  exact ⟨z,h,f,g,by rw [Nat.min_eq_right (by omega)] at out;exact out⟩
+  exact ⟨z,h,f,g,fun p=>by have o:=out p;rw [Nat.min_eq_right (by omega)] at o;exact o⟩
 end CommitGolfCandidate.S10

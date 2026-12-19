@@ -1,6 +1,6 @@
 # Opener: cache reads, 92·i rows, one-LHU cap flags, MUL-free upper base, grouped cap pointers, immediate flag mark
 
-This 96-byte compression candidate certifies commitment in `837,074,395` cycles, 128-position opening in `100,566` cycles, and `69,380` proof bytes. Total prover work is `837,174,961` cycles and the scalar score is `58,083,198,794,180` (`-494,124,360` vs `e98772a5`; `-50,300,500` vs the promoted frontier `9a381e07`).
+This 96-byte compression candidate certifies commitment in `837,074,395` cycles, 128-position opening in `98,174` cycles, and `69,380` proof bytes. Total prover work is `837,172,569` cycles and the scalar score is `58,083,032,837,220` (`-660,081,320` vs `e98772a5`; `-198,288,040` vs the promoted frontier `2fa4bba5`).
 
 ## Idea
 
@@ -45,8 +45,17 @@ The 128-position entry still ran the 13-word legacy register setup and the 101-w
 * After the loop: `ADDI x6, x0, 128; BNE x16, x6, copy` (2 cycles in batch mode). Ordinary mode runs the old copy block in its own loop (`ordIteration`), then joins the cleanup.
 * Covers: `seen` now only contains rebuilt nodes at levels `1..4`; `full = seen ∪ leaves` is what the ordinary reads need (`copiedStep`, `noLeaves`). `RungD.BatchReads` (new) takes leaf siblings from `cache`; `batchReads` proves it from `Cached.leaves` (the row cache lies above the untouched `5,335,159,072` boundary). `RebuildRun` returns `BatchReads` for batch and `Reads` for ordinary openings.
 
-Opening cycles: `107,688 -> 102,431 -> 101,804 -> 101,291 -> 101,032 -> 100,699 -> 100,566`.
+Opening cycles: `107,688 -> 102,431 -> 101,804 -> 101,291 -> 101,032 -> 100,699 -> 100,566 -> 98,174`.
 
 ## Memory
 
 Every module stays far below the 24 GiB verifier cgroup (largest ~7.6 GB, `D2CoreFull`); the 42-tile ROM exemplar check is split into 42 `decide +kernel` theorems.
+
+## Masked tail chunks (98,174)
+
+The last partial 64-bit word of every serialized field and cap slot no longer clears its high bits: stored nodes at
+levels ≥ 2 are `storeReply` outputs (reduced mod `2^wireWidth`), so the bits above the field width are already zero.
+`S10Chunk.chunkOps` uses `LD x20` (r = 0), `LD; SLLI; OR x20` (r+n < 64) or a single `SRLI x20,x6,64−r` (r+n > 64).
+The mask fact (`S10.Good = Masked ∧ CapMasked`) guards only the cursor/output-byte half of the opener invariant and is
+discharged for honest trapdoors in `RDBatch` (`levelsMasked`, `treeMasked`, `rawMasked`, `rawCapMasked`).
+Rows −1,078 words per tile (×2), cap −236 words; the exit sequence moved to local word 50,995.

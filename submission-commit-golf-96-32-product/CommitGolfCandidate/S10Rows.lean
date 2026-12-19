@@ -30,7 +30,7 @@ structure Frame (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTap
   sources : Sources td ps s
   table : TableMem s
   flags : Marked ps (64*t+l) s
-  cursor : Cursor (tape tree salt ps) (4029*(64*t+l)) s
+  cursor : Good tree salt ps → Cursor (tape tree salt ps) (4029*(64*t+l)) s
 
 set_option maxRecDepth 20000 in
 private theorem finalMark (s : MachineState) (i : Index) (ix : s.getReg .x28=W (i.val/3/128))
@@ -75,8 +75,9 @@ theorem recordRun (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltT
   have away (q : Nat) (above : 1024≤q) (h : q<2^64) : byte z q=byte u q:=(wr q h).trans (if_neg (by omega))
   have ss:=frame.sources f.sources
   have ts:=frame.table f.table
-  have cur : Cursor (tape tree salt ps) (4029*(64*t+(l+1))) z := by
+  have cur (g : Good tree salt ps) : Cursor (tape tree salt ps) (4029*(64*t+(l+1))) z := by
     have eq : 4029*(64*t+l)+offsetAt 17=4029*(64*t+(l+1)):=by change 4029*(64*t+l)+4029=_;omega
+    have bytes:=bytes g
     rw [eq] at bytes
     refine ⟨fun j hj=>?_,fun nz j hj=>by rw [carryWord];exact bytes.pending nz j hj⟩
     unfold outBit;rw [away _ (by unfold proofBase;omega) (by unfold completed proofBase at *;omega)];exact bytes.filled _ hj
@@ -95,7 +96,7 @@ theorem recordRun (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltT
   refine ⟨w,body.append (mark.append add),⟨cb,dest.trans (congrArg W base),(other .x9 (by decide)).trans ((pres _ rfl).trans f.count),
     (other .x24 (by decide)).trans ((pres _ rfl).trans f.flagBase),(other .x25 (by decide)).trans ((pres _ rfl).trans f.one),
     (other .x15 (by decide)).trans ((pres _ rfl).trans f.buffer),(Protect.ofMem mem).sources frameS,
-    (Protect.ofMem mem).table frameT,protectMarks (Protect.ofMem mem) mk,cur.mem mem (other _ (by decide))⟩⟩
+    (Protect.ofMem mem).table frameT,protectMarks (Protect.ofMem mem) mk,fun g=>(cur g).mem mem (other _ (by decide))⟩⟩
 
 theorem tileRun (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (stored : Storage td tree salt) (batch : ps.card=128) (t : Nat) (bt : t<2)
     (s : MachineState) (f : Frame td ps tree salt t 0 s) :

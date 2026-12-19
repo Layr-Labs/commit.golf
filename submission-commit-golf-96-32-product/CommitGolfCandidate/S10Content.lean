@@ -60,19 +60,13 @@ private theorem equality (v : Word) {s : MachineState} (a len j b : Nat) (al : a
   simp only [BitVec.getLsbD_extractLsb',show b<8*8 by omega,decide_true,Bool.true_and]
   congr 1;omega
 
-theorem peerData (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape)
+private theorem peerNode (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape)
     (stored : Storage td tree salt) (s : MachineState) (src : Sources td ps s)
     (i : Index) (q : Nat) (bq : q<17) (j b : Nat) (bj : j<(widthAt q+63)/64)
-    (bb : b<min 64 (widthAt q-64*j)) :
+    (bb : b<64) (z : q≠0) :
     (s.getMem (W (targetAddr i q+8*j))).getLsbD b=(bitValue tree salt i q).testBit (64*j+b) := by
   obtain ⟨lo,hi,al⟩:=targetBounds i q bq
   have sz:=fieldWidthFacts q bq
-  by_cases z:q=0
-  · subst q
-    have h:=equality _ (s:=s) (targetAddr i 0) 24 j b al rfl (by change j<(192+63)/64 at bj;omega) (by omega)
-    rw [src.fixed _ _ lo (by omega)] at h
-    change _ = (slice td (sharedSaltAddr i.val) 24).getLsbD _ at h
-    rw [stored.salts] at h;exact h
   · let d:=q-2
     have pos : 0<radix d:=by unfold radix;split <;> decide
     have k : peerLane i q<radix d:=Nat.mod_lt _ pos
@@ -90,6 +84,34 @@ theorem peerData (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTa
     rw [addr] at h
     simpa only [bitValue,if_neg z,BitVec.testBit_toNat] using h
 
+theorem peerData (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape)
+    (stored : Storage td tree salt) (s : MachineState) (src : Sources td ps s)
+    (i : Index) (q : Nat) (bq : q<17) (j b : Nat) (bj : j<(widthAt q+63)/64)
+    (bb : b<min 64 (widthAt q-64*j)) :
+    (s.getMem (W (targetAddr i q+8*j))).getLsbD b=(bitValue tree salt i q).testBit (64*j+b) := by
+  obtain ⟨lo,hi,al⟩:=targetBounds i q bq
+  have sz:=fieldWidthFacts q bq
+  by_cases z:q=0
+  · subst q
+    have h:=equality _ (s:=s) (targetAddr i 0) 24 j b al rfl (by change j<(192+63)/64 at bj;omega) (by omega)
+    rw [src.fixed _ _ lo (by omega)] at h
+    change _ = (slice td (sharedSaltAddr i.val) 24).getLsbD _ at h
+    rw [stored.salts] at h;exact h
+  · exact peerNode td ps tree salt stored s src i q bq j b bj (by omega) z
+
+def Masked (tree : Levels) (salt : SaltTape) (ps : Positions) : Prop :=
+  ∀ r,r<128 → ∀ q,q<17 → ∀ k,widthAt q≤k → (bitValue tree salt (recordIndex ps r) q).testBit k=false
+
+theorem peerHigh (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape)
+    (stored : Storage td tree salt) (s : MachineState) (src : Sources td ps s)
+    (i : Index) (q : Nat) (bq : q<17) (j b : Nat) (bj : j<(widthAt q+63)/64)
+    (lo : min 64 (widthAt q-64*j)≤b) (bb : b<64)
+    (mask : ∀ k,widthAt q≤k → (bitValue tree salt i q).testBit k=false) :
+    (s.getMem (W (targetAddr i q+8*j))).getLsbD b=false := by
+  by_cases z:q=0
+  · subst q;change j<(192+63)/64 at bj;change min 64 (192-64*j)≤b at lo;omega
+  · rw [peerNode td ps tree salt stored s src i q bq j b bj bb z];exact mask _ (by omega)
+
 def capIndex (p tag : Nat) := if tag=0 then p else 2*p+(if tag=1 then 1 else 0)
 def capLevel (tag : Nat) := if tag=0 then 16 else 15
 theorem capGeometry (p tag : Nat) (bp : p<171) (bt : tag<4) :
@@ -105,4 +127,7 @@ theorem capData (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTap
   obtain ⟨lim,addr,lo,hi,al⟩:=capGeometry p tag bp bt
   have h:=equality _ (s:=s) (capAddr p tag) 32 j b al rfl (by omega) bb
   rw [src.fixed _ _ lo hi,addr,stored.nodes _ (by unfold capLevel;split <;> decide) _ lim] at h;rw [←addr] at h;exact h
+def CapMasked (tree : Levels) (ps : Positions) : Prop :=
+  ∀ p,p<171 → ∀ k,230≤k → (S5.slot tree (indices ps) p).2.testBit k=false
+def Good (tree : Levels) (salt : SaltTape) (ps : Positions) : Prop := Masked tree salt ps ∧ CapMasked tree ps
 end CommitGolfCandidate.S10

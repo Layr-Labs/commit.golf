@@ -36,10 +36,10 @@ theorem fieldRun (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTa
     (bt : t<2) (bl : l<64) (bq : q<17) (s : MachineState) (src : Sources td ps s) (table : TableMem s)
     (consts : Agree (fixed t) s) (states : Agree (locals (recordIndex ps (64*t+l)).val q) s)
     (out : s.getReg .x19=W (proofBase+8*((4029*(64*t+l))/64)))
-    (cur : Cursor (tape tree salt ps) (4029*(64*t+l)+offsetAt q) s) :
+    (cur : Good tree salt ps → Cursor (tape tree salt ps) (4029*(64*t+l)+offsetAt q) s) :
     ∃ z,Straight s (fieldCode l q) z ∧ Protect s z ∧ Kept s z ∧
       Agree (locals (recordIndex ps (64*t+l)).val (q+1)) z ∧
-      Cursor (tape tree salt ps) (4029*(64*t+l)+offsetAt (q+1)) z := by
+      (Good tree salt ps → Cursor (tape tree salt ps) (4029*(64*t+l)+offsetAt (q+1)) z) := by
   let r:=64*t+l;let i:=recordIndex ps r
   have bi : i.val<16777216:=i.isLt
   obtain ⟨ok,addr,form⟩:=allFacts bq bt bl bi
@@ -72,7 +72,9 @@ theorem fieldRun (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTa
     size.1 size.2.1 (by dsimp [start];omega) (by dsimp [off];omega)
     (by dsimp [off,o];omega) (by dsimp [off];omega)
     ⟨bound.2.2,by change a+8*((widthAt q+63)/64)≤68719476736;change tdBase≤a ∧ a+32≤7650414624 ∧ a%8=0 at bound;omega⟩
-    address ((saved _ rfl).trans out) (cur.mem mem (stable _ noCarry)) field
+    address ((saved _ rfl).trans out) (Good tree salt ps) (fun g=>(cur g).mem mem (stable _ noCarry)) field
+    (fun g m keep j bj b lo bb=>peerHigh td ps tree salt stored m (((Protect.ofMem mem).trans keep).sources src) i q bq j b bj lo bb
+      (g.1 r br q bq))
   have kept : Kept u z:=by
     intro k no;apply scratch <;> intro e <;> subst k <;> contradiction
   refine ⟨z,by simpa only [fieldCode,col,off] using prep.append copy,(Protect.ofMem mem).trans away,saved.trans kept,?_,?_⟩
@@ -80,15 +82,15 @@ theorem fieldRun (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTa
     have non : k≠.x6 ∧ k≠.x7 ∧ k≠.x20:=by
       cases k <;> first | decide | simp [locals] at h
     exact (scratch k non.1 non.2.1 non.2.2).trans (regs k n (form k n h))
-  · simpa only [Nat.add_assoc,offsetAt] using next
+  · intro g;simpa only [Nat.add_assoc,offsetAt] using next g
 
 theorem fieldsRun (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (stored : Storage td tree salt) (batch : ps.card=128) (t l : Nat)
     (bt : t<2) (bl : l<64) (s : MachineState) (src : Sources td ps s) (table : TableMem s)
     (consts : Agree (fixed t) s) (out : s.getReg .x19=W (proofBase+8*((4029*(64*t+l))/64)))
-    (cur : Cursor (tape tree salt ps) (4029*(64*t+l)) s) (q : Nat) (bound : q≤17) :
+    (cur : Good tree salt ps → Cursor (tape tree salt ps) (4029*(64*t+l)) s) (q : Nat) (bound : q≤17) :
     ∃ z,Straight s ((List.range q).flatMap (fieldCode l)) z ∧ Protect s z ∧ Kept s z ∧
       Agree (locals (recordIndex ps (64*t+l)).val q) z ∧
-      Cursor (tape tree salt ps) (4029*(64*t+l)+offsetAt q) z := by
+      (Good tree salt ps → Cursor (tape tree salt ps) (4029*(64*t+l)+offsetAt q) z) := by
   induction q with
   | zero=>
     refine ⟨s,.nil _,Protect.ofMem rfl,fun _ _=>rfl,?_,cur⟩

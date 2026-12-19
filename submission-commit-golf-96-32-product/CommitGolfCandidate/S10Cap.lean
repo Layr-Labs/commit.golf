@@ -67,7 +67,7 @@ structure CapFrame (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : Salt
   sources : Sources td ps s
   table : TableMem s
   marks : Marked ps 128 s
-  cursor : Cursor (tape tree salt ps) (515712+230*p) s
+  cursor : Good tree salt ps → Cursor (tape tree salt ps) (515712+230*p) s
 
 private theorem prepCap (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (batch : ps.card=128)
     (p : Nat) (bp : p<171) (s : MachineState) (f : CapFrame td ps tree salt p s) :
@@ -148,7 +148,10 @@ theorem capStep (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTap
   obtain ⟨w,copy,frame,saved,cur⟩:=emit v (tape tree salt ps) k 230 (capAddr p tag) _ (capOff p)
     (by decide) (by decide) (by dsimp [k];omega) (by unfold capOff;omega) loc (by unfold capOff;dsimp [k];omega)
     ⟨geom.2.2.2.2,by change capAddr p tag+32≤68719476736;have:=geom.2.2.2.1;unfold Machine.indexBase at this;omega⟩ ptr base
-    (f.cursor.mem mem (keep _ (by decide) (by decide) (by decide))) inBits
+    (Good tree salt ps) (fun g=>(f.cursor g).mem mem (keep _ (by decide) (by decide) (by decide))) inBits
+    (fun g u away j hj b lo bb=>by
+      have h:=capData td ps tree salt store u (((Protect.ofMem mem).trans away).sources f.sources) p tag j b bp (tagBound ps p) (by omega) bb
+      rw [h,←BitVec.testBit_toNat,←flagsEq];exact g.2 p bp _ (by omega))
   have same := (Protect.ofMem mem).trans frame
   obtain ⟨z,bump,zmem,z19,z28,zo⟩:=capBumpRun w p bp ((saved _ (by decide) (by decide) (by decide)).trans base)
     ((saved _ (by decide) (by decide) (by decide)).trans ((keep _ (by decide) (by decide) (by decide)).trans f.lookup))
@@ -159,7 +162,7 @@ theorem capStep (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTap
   · exact (same.trans (Protect.ofMem zmem)).sources f.sources
   · exact (same.trans (Protect.ofMem zmem)).table f.table
   · exact protectMarks (same.trans (Protect.ofMem zmem)) f.marks
-  · rw [←endEq];exact cur.mem zmem (zo _ (by decide) (by decide))
+  · intro g;rw [←endEq];exact (cur g).mem zmem (zo _ (by decide) (by decide))
 
 theorem capWalk (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (store : Storage td tree salt)
     (batch : ps.card=128) (s : MachineState) (f : CapFrame td ps tree salt 0 s) :

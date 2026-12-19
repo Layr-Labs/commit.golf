@@ -33,29 +33,31 @@ theorem doPair (s : MachineState) (reg : Reg) (a b : Nat) (ha : a<64) (hb : b<64
   exact (aluGet u .x20 (u.getReg .x20 >>> b) (by decide)).trans (congrArg (fun x : Word=> x >>> b) (aluGet s .x20 _ (by decide)))
 
 def restOps (r n : Nat) : List Instr :=
-  if (r+n)%64=0 then [] else if r+n<64 then shiftPair (dataReg r) (64-(r+n)) (64-(r+n))
-  else if n=64 then [.SRLI .x20 .x6 (imm6 (64-r))] else shiftPair .x6 (64-n) (128-r-n)
-theorem doRest (s : MachineState) (r n : Nat) (r64 : r<64) (hn : 0<n ∧ n≤64) :
+  if (r+n)%64=0 then [] else [.SRLI .x20 .x6 (imm6 (64-r))]
+theorem doRest (s : MachineState) (r n : Nat) (r64 : r<64) (hn : 0<n ∧ n≤64) (big : 64≤r+n) :
     ∃ t,Straight s (restOps r n) t ∧ t.mem=s.mem ∧
-      ((r+n)%64≠0 → t.getReg .x20=restWord r n (s.getReg .x6) (s.getReg (dataReg r))) ∧ ∀ k,k≠.x20 → t.getReg k=s.getReg k := by
+      ((∀ k,n≤k → k<64 → (s.getReg .x6).getLsbD k=false) → (r+n)%64≠0 → ∀ m : Word,t.getReg .x20=restWord r n (s.getReg .x6) m) ∧
+      ∀ k,k≠.x20 → t.getReg k=s.getReg k := by
   unfold restOps
   split
-  next z=>exact ⟨s,.nil _,rfl,fun h=>False.elim (h z),fun _ _=>rfl⟩
+  next z=>exact ⟨s,.nil _,rfl,fun _ h=>False.elim (h z),fun _ _=>rfl⟩
   next nz=>
-    by_cases low:r+n<64
-    · rw [if_pos low];obtain ⟨t,a,m,v,k⟩:=doPair s (dataReg r) (64-(r+n)) (64-(r+n)) (by omega) (by omega)
-      exact ⟨t,a,m,fun _=>by simpa only [restWord,if_pos low] using v,k⟩
-    · rw [if_neg low];by_cases whole:n=64
-      · subst n;rw [if_pos rfl]
-        let t:=alu s .x20 (s.getReg .x6 >>> (64-r))
-        refine ⟨t,shiftR _ _ _ _ (by omega),rfl,fun _=>?_,fun k ne=>aluKeep _ _ _ _ ne.symm⟩
-        rw [restWord,if_neg low,show 128-r-64=64-r by omega];simpa using aluGet s .x20 _ (by decide)
-      · rw [if_neg whole];obtain ⟨t,a,m,v,k⟩:=doPair s .x6 (64-n) (128-r-n) (by omega) (by omega)
-        exact ⟨t,a,m,fun _=>by simpa only [restWord,if_neg low] using v,k⟩
+    let t:=alu s .x20 (s.getReg .x6 >>> (64-r))
+    refine ⟨t,shiftR _ _ _ _ (by omega),rfl,fun hv _ m=>?_,fun k ne=>aluKeep _ _ _ _ ne.symm⟩
+    rw [show t.getReg .x20=s.getReg .x6 >>> (64-r) from aluGet _ _ _ (by decide)]
+    apply BitVec.eq_of_getLsbD_eq;intro j hj
+    rw [bitRest r n j (s.getReg .x6) m r64 hn hj nz,BitVec.getLsbD_ushiftRight]
+    by_cases yes:j<(r+n)%64
+    · rw [if_pos yes,if_neg (show ¬r+n<64 by omega)]
+    · rw [if_neg yes]
+      by_cases in64:64-r+j<64
+      · exact hv _ (by omega) in64
+      · exact BitVec.getLsbD_of_ge _ _ (by omega)
 
 def storeOps (r n off : Nat) : List Instr := if 64≤r+n then [.SD .x19 (dataReg r) (imm12 off)] else []
 def chunkOps (r n so off : Nat) : List Instr :=
-  [.LD .x6 .x12 (imm12 so)] ++ joinOps r ++ storeOps r n off ++ restOps r n
+  if r+n<64 then (if r=0 then [.LD .x20 .x12 (imm12 so)] else [.LD .x6 .x12 (imm12 so),.SLLI .x7 .x6 (imm6 r),.OR .x20 .x7 .x20])
+  else [.LD .x6 .x12 (imm12 so)] ++ joinOps r ++ storeOps r n off ++ restOps r n
 
 theorem doChunk (s : MachineState) (r n so off src dst : Nat) (r8 : r<64) (n8 : 0<n ∧ n≤64)
     (srcPtr : s.getReg .x12+signExtend12 (imm12 so)=W src)
@@ -63,11 +65,47 @@ theorem doChunk (s : MachineState) (r n so off src dst : Nat) (r8 : r<64) (n8 : 
     let v:=s.getMem (W src)
     ∃ t,Straight s (chunkOps r n so off) t ∧
       (∀ k,k≠.x6 → k≠.x7 → k≠.x20 → t.getReg k=s.getReg k) ∧
-      ((r+n)%64≠0 → t.getReg .x20=restWord r n v (mergeWord r v (s.getReg .x20))) ∧
+      ((∀ k,n≤k → k<64 → v.getLsbD k=false) → (r≠0 → ∀ k,r≤k → k<64 → (s.getReg .x20).getLsbD k=false) →
+        (r+n)%64≠0 → t.getReg .x20=restWord r n v (mergeWord r v (s.getReg .x20))) ∧
       (if 64≤r+n then Wrote s t dst 8 (extractByte (mergeWord r v (s.getReg .x20))) else t.mem=s.mem) := by
   let v:=s.getMem (W src)
+  by_cases low:r+n<64
+  · by_cases z:r=0
+    · subst r
+      let u:=(s.setReg .x20 v).setPC (s.pc+4)
+      have load : Straight s [.LD .x20 .x12 (imm12 so)] u:=justLoad _ _ _ _ _ srcPtr ss
+      refine ⟨u,by rw [chunkOps,if_pos low,if_pos rfl];exact load,
+        fun k _ _ c=>MachineState.getReg_setPC.trans (MachineState.getReg_setReg_ne _ _ _ _ c.symm),fun hv _ nz=>?_,
+        by rw [if_neg (by omega)];rfl⟩
+      rw [show u.getReg .x20=v from MachineState.getReg_setPC.trans (MachineState.getReg_setReg_eq (by decide))]
+      apply BitVec.eq_of_getLsbD_eq;intro j hj
+      rw [bitRest 0 n j v _ (by omega) n8 hj nz,if_pos low,bitMerge v _ hj (fun _ h=>absurd rfl h)]
+      by_cases yes:j<(0+n)%64
+      · simp only [if_pos yes,Nat.not_lt_zero,if_false,Nat.sub_zero]
+      · rw [if_neg yes];exact hv j (by omega) hj
+    · let u:=(s.setReg .x6 v).setPC (s.pc+4)
+      have load : Straight s [.LD .x6 .x12 (imm12 so)] u:=justLoad _ _ _ _ _ srcPtr ss
+      let w:=alu u .x7 (u.getReg .x6 <<< r)
+      let t:=alu w .x20 (w.getReg .x7 ||| w.getReg .x20)
+      have a:=shiftL u .x7 .x6 r (by omega)
+      have b : Straight w [.OR .x20 .x7 .x20] t:=.one rfl rfl
+      have u6 : u.getReg .x6=v:=MachineState.getReg_setPC.trans (MachineState.getReg_setReg_eq (by decide))
+      have u20 : u.getReg .x20=s.getReg .x20:=MachineState.getReg_setPC.trans (MachineState.getReg_setReg_ne _ _ _ _ (by decide))
+      have val : t.getReg .x20=mergeWord r v (s.getReg .x20):=by
+        rw [show t.getReg .x20=_ from aluGet _ _ _ (by decide),show w.getReg .x7=_ from aluGet _ _ _ (by decide),
+          show w.getReg .x20=_ from aluKeep _ _ _ _ (by decide),u6,u20,mergeWord,if_neg z]
+      refine ⟨t,by simpa only [chunkOps,if_pos low,if_neg z,List.cons_append,List.nil_append] using load.append (a.append b),
+        fun k a6 a7 a20=>(aluKeep _ _ _ _ a20.symm).trans ((aluKeep _ _ _ _ a7.symm).trans
+          (MachineState.getReg_setPC.trans (MachineState.getReg_setReg_ne _ _ _ _ a6.symm))),fun hv hp nz=>?_,
+        by rw [if_neg (by omega)];rfl⟩
+      rw [val];apply BitVec.eq_of_getLsbD_eq;intro j hj
+      rw [bitRest r n j v _ r8 n8 hj nz,if_pos low]
+      by_cases yes:j<(r+n)%64
+      · rw [if_pos yes]
+      · rw [if_neg yes,bitMerge v _ hj (fun a b=>hp b j a hj)]
+        rw [if_neg (show ¬j<r by omega)];exact hv _ (by omega) (by omega)
+  have load : Straight s [.LD .x6 .x12 (imm12 so)] (alu s .x6 v):=justLoad _ _ _ _ _ srcPtr ss
   let u:=alu s .x6 v
-  have load : Straight s [.LD .x6 .x12 (imm12 so)] u:=justLoad _ _ _ _ _ srcPtr ss
   obtain ⟨m,join,memJ,regJ,keepJ⟩:=doJoin u r r8
   have six : u.getReg .x6=v:=aluGet _ _ _ (by decide)
   have saved : m.getReg .x6=v:=(keepJ _ (by decide)).trans six
@@ -75,21 +113,19 @@ theorem doChunk (s : MachineState) (r n so off src dst : Nat) (r8 : r<64) (n8 : 
   rw [six,prev] at regJ
   have out := (keepJ .x19 (by decide)).trans (aluKeep s .x6 v .x19 (by decide))
   let value := mergeWord r v (s.getReg .x20)
+  have flush : 64≤r+n:=by omega
   have store : ∃ w,Straight m (storeOps r n off) w ∧ (∀ k,w.getReg k=m.getReg k) ∧
-      (if 64≤r+n then Wrote s w dst 8 (extractByte value) else w.mem=s.mem) := by
-    by_cases flush:64≤r+n
-    · obtain ⟨x,wr⟩:=writeWord m .x19 (dataReg r) off dst (by rw [out];exact dstPtr) ds
-      simp only [storeOps,if_pos flush]
-      refine ⟨_,x,fun k=>by cases k <;> rfl,?_⟩
-      intro a ba;rw [wr a ba,regJ];change _=if _ then _ else byte s a
-      have eqB : byte m a=byte s a:=by simp only [byte,MachineState.getByte,MachineState.getMem,memJ];rfl
-      rw [eqB]
-    · simp only [storeOps,if_neg flush];exact ⟨m,.nil _,fun _=>rfl,memJ⟩
+      Wrote s w dst 8 (extractByte value) := by
+    obtain ⟨x,wr⟩:=writeWord m .x19 (dataReg r) off dst (by rw [out];exact dstPtr) ds
+    simp only [storeOps,if_pos flush]
+    refine ⟨_,x,fun k=>by cases k <;> rfl,?_⟩
+    intro a ba;rw [wr a ba,regJ];change _=if _ then _ else byte s a
+    have eqB : byte m a=byte s a:=by simp only [byte,MachineState.getByte,MachineState.getMem,memJ];rfl
+    rw [eqB]
   obtain ⟨w,wr,keepW,result⟩:=store
-  obtain ⟨t,rest,memT,tail,keepT⟩:=doRest w r n r8 n8
-  refine ⟨t,((load.append join).append wr).append rest,fun k a b c=>(keepT k c).trans
-    ((keepW k).trans ((keepJ k b).trans (aluKeep s .x6 v k a.symm))),fun h=>by rw [tail h,keepW,saved,keepW,regJ],?_⟩
-  by_cases h:64≤r+n
-  · simp only [if_pos h] at result ⊢;exact result.mem memT
-  · simp only [if_neg h] at result ⊢;exact memT.trans result
+  have w6 : w.getReg .x6=v:=(keepW _).trans saved
+  obtain ⟨t,rest,memT,tail,keepT⟩:=doRest w r n r8 n8 flush
+  refine ⟨t,by simpa only [chunkOps,if_neg low] using ((load.append join).append wr).append rest,fun k a b c=>(keepT k c).trans
+    ((keepW k).trans ((keepJ k b).trans (aluKeep s .x6 v k a.symm))),fun hv _ h=>by rw [tail (by rw [w6];exact hv) h,w6],?_⟩
+  simp only [if_pos flush] at result ⊢;exact result.mem memT
 end CommitGolfCandidate.S10

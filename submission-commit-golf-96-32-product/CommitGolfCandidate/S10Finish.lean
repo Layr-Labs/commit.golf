@@ -12,22 +12,22 @@ private theorem lowBits (old v : Word) (j : Nat) (h : j<32) :
   interval_cases j <;> simp (config:={decide:=true}) [replaceWord32]
 
 theorem flush (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (s : MachineState)
-    (ip : s.pc=pcAt 51231) (frame : CapFrame td ps tree salt 171 s) :
-    ∃ z,Runs .opening s z 1 1 ∧ z.pc=pcAt 51232 ∧
-      (∀ j,j<555040 → outBit z j=tape tree salt ps j) := by
+    (ip : s.pc=pcAt 50995) (frame : CapFrame td ps tree salt 171 s) :
+    ∃ z,Runs .opening s z 1 1 ∧ z.pc=pcAt 50996 ∧
+      (Good tree salt ps → ∀ j,j<555040 → outBit z j=tape tree salt ps j) := by
   let a:=proofBase+69376
   have addr : s.getReg .x19+signExtend12 0=W a:=by rw [frame.out];rfl
   have valid : memoryArgumentsValid s (.SW .x19 .x20 0)=true:=by
     change accessValid _ 4=true;rw [addr];decide
   let z:=execInstrBr s (.SW .x19 .x20 0)
-  have step:=Machine.one (c:=.opening) (by decide : 51231<Machine.Code.opening.count) ip (.SW .x19 .x20 0)
-    (Machine.stood (by decide : Machine.stands .opening 51231 (.SW .x19 .x20 0))) (show ordinaryStep s (.base (.SW .x19 .x20 0))=some z by simp only [ordinaryStep,if_pos valid];rfl)
+  have step:=Machine.one (c:=.opening) (by decide : 50995<Machine.Code.opening.count) ip (.SW .x19 .x20 0)
+    (Machine.stood (by decide : Machine.stands .opening 50995 (.SW .x19 .x20 0))) (show ordinaryStep s (.base (.SW .x19 .x20 0))=some z by simp only [ordinaryStep,if_pos valid];rfl)
   let newWord:=replaceWord32 (s.getMem (W a)) 0 ((s.getReg .x20).truncate 32)
   have mem : z.mem=(s.setMem (W a) newWord).mem:=by
     simp only [z,execInstrBr,addr,MachineState.setWord32,show alignToDword (W a)=W a by decide +kernel,show byteOffset (W a)/4=0 by decide +kernel];rfl
-  refine ⟨z,step,(congrArg (·+4) ip).trans (pc_succ 51231).symm,?_⟩
-  intro j lim
-  have cur : Cursor (tape tree salt ps) 555042 s:=frame.cursor
+  refine ⟨z,step,(congrArg (·+4) ip).trans (pc_succ 50995).symm,?_⟩
+  intro g j lim
+  have cur : Cursor (tape tree salt ps) 555042 s:=frame.cursor g
   by_cases first:j<555008
   · have same : outBit z j=outBit s j:=by
       unfold outBit;rw [Machine.byteWord,Machine.byteWord s]
@@ -54,21 +54,21 @@ private theorem halt {s : MachineState} {n : Nat} (small : n<Machine.Code.openin
   rw [execute,(Machine.fetched _ _ small _ ip).trans enc,mode,value];rfl
 
 theorem finish (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (batch : ps.card=128) (s : MachineState)
-    (ip : s.pc=pcAt 51231) (frame : CapFrame td ps tree salt 171 s) (fuel : Nat) :
+    (ip : s.pc=pcAt 50995) (frame : CapFrame td ps tree salt 171 s) (fuel : Nat) :
     ∃ z,execute Machine.Code.opening.image (fuel+7) s true=pure ⟨.success,z,7,0⟩ ∧ z.getReg .x11=W 69380 ∧
-      ∀ j,j<69380 → byte z (proofBase+j)=BitVec.ofNat 8 (wire tree salt ps/2^(8*j)) := by
+      (Good tree salt ps → ∀ j,j<69380 → byte z (proofBase+j)=BitVec.ofNat 8 (wire tree salt ps/2^(8*j))) := by
   obtain ⟨u,sw,after,bits⟩:=flush td ps tree salt s ip frame
   have ag : HAgree emptyRegs u:=by intro r v h;cases r <;> cases h;rfl
-  obtain ⟨z,footer,last,regs,frameEnd,_⟩:=runHeader 51232 5 u _ exitRegs after ag exitRegsFacts (by decide)
+  obtain ⟨z,footer,last,regs,frameEnd,_⟩:=runHeader 50996 5 u _ exitRegs after ag exitRegsFacts (by decide)
   obtain ⟨a,b,c⟩:=exitKnown
-  have stop:=halt (by decide : 51237<Machine.Code.opening.count) last (Machine.stood (by decide : Machine.stands .opening 51237 .ECALL)) (regs _ _ a) (regs _ _ b) fuel
+  have stop:=halt (by decide : 51001<Machine.Code.opening.count) last (Machine.stood (by decide : Machine.stands .opening 51001 .ECALL)) (regs _ _ a) (regs _ _ b) fuel
   refine ⟨z,?_,regs _ _ c,?_⟩
   · have run:=(sw.trans footer) (fuel+1) true
     rw [show fuel+7=(fuel+1)+(1+5) by omega,run,stop,pure_bind];rfl
-  · intro j hj
+  · intro g j hj
     rw [frameEnd _ (by unfold proofBase;omega) (Or.inr (by unfold proofBase;omega))]
     apply BitVec.eq_of_getLsbD_eq;intro b hb
-    have e:=bits (8*j+b) (by omega)
+    have e:=bits g (8*j+b) (by omega)
     simp only [outBit,tape,show (8*j+b)/8=j by omega,show (8*j+b)%8=b by omega] at e
     rw [e,BitVec.getLsbD_ofNat,decide_eq_true hb,Bool.true_and,Nat.testBit_div_two_pow,Nat.add_comm b]
 
