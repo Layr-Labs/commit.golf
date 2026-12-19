@@ -129,4 +129,68 @@ theorem first_frame {s : MachineState} {a : Nat} (r : Nat) (h : s.getReg .x15 = 
     MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,getReg_setMem]
   simp only [memPC,memReg,memFar _ _ ne16,memFar _ _ ne8,memFar _ _ ne0]
 
+
+def Space (a n : Nat) : Prop :=
+  34359738368 ≤ a ∧ a+n+40 ≤ 68719476736 ∧ a%8=0
+
+theorem Space.front {a n : Nat} (h : Space a n) : Window a :=
+  ⟨h.1,by have := h.2.1; omega,h.2.2⟩
+
+theorem Space.next {a n : Nat} (h : Space a n) (d r : Nat)
+    (bound : d+r ≤ n) (align : d%8=0) : Space (a+d) r := by
+  obtain ⟨x,y,z⟩ := h; exact ⟨by omega,by omega,by omega⟩
+
+def shiftF (d : Nat) (s : MachineState) : MachineState :=
+  s.setReg .x15 (s.getReg .x15 + bv d)
+
+theorem shiftF_mem (d : Nat) (s : MachineState) : (shiftF d s).mem = s.mem := rfl
+
+theorem shiftF_reg (d : Nat) (s : MachineState) {r : Reg} (h : Reg.x15 ≠ r) :
+    (shiftF d s).getReg r = s.getReg r :=
+  MachineState.getReg_setReg_ne s .x15 r _ h
+
+theorem shiftF_x15 (d : Nat) (s : MachineState) :
+    (shiftF d s).getReg .x15 = s.getReg .x15 + bv d :=
+  MachineState.getReg_setReg_eq (by decide)
+
+theorem Stable.shiftF_right {s v : MachineState} (d : Nat) (h : Stable s v) :
+    Stable s (shiftF d v) :=
+  ⟨h.frame,(shiftF_reg d v (by decide)).trans h.x5,(shiftF_reg d v (by decide)).trans h.x9,
+   (shiftF_reg d v (by decide)).trans h.x11,(shiftF_reg d v (by decide)).trans h.x12,
+   (shiftF_reg d v (by decide)).trans h.x13,(shiftF_reg d v (by decide)).trans h.x16,
+   (shiftF_reg d v (by decide)).trans h.x18,(shiftF_reg d v (by decide)).trans h.x19,
+   (shiftF_reg d v (by decide)).trans h.x20,(shiftF_reg d v (by decide)).trans h.x21,
+   (shiftF_reg d v (by decide)).trans h.x25,(shiftF_reg d v (by decide)).trans h.x26,
+   (shiftF_reg d v (by decide)).trans h.x28⟩
+
+theorem Stable.shiftF_left {s v : MachineState} (d : Nat) (h : Stable s v) :
+    Stable (shiftF d s) v :=
+  ⟨h.frame,h.x5.trans (shiftF_reg d s (by decide)).symm,h.x9.trans (shiftF_reg d s (by decide)).symm,
+   h.x11.trans (shiftF_reg d s (by decide)).symm,h.x12.trans (shiftF_reg d s (by decide)).symm,
+   h.x13.trans (shiftF_reg d s (by decide)).symm,h.x16.trans (shiftF_reg d s (by decide)).symm,
+   h.x18.trans (shiftF_reg d s (by decide)).symm,h.x19.trans (shiftF_reg d s (by decide)).symm,
+   h.x20.trans (shiftF_reg d s (by decide)).symm,h.x21.trans (shiftF_reg d s (by decide)).symm,
+   h.x25.trans (shiftF_reg d s (by decide)).symm,h.x26.trans (shiftF_reg d s (by decide)).symm,
+   h.x28.trans (shiftF_reg d s (by decide)).symm⟩
+
+theorem Stable.of_shiftF {s v : MachineState} {d : Nat} (h : Stable s (shiftF d v)) :
+    Stable s v :=
+  ⟨h.frame,(shiftF_reg d v (by decide)).symm.trans h.x5,(shiftF_reg d v (by decide)).symm.trans h.x9,
+   (shiftF_reg d v (by decide)).symm.trans h.x11,(shiftF_reg d v (by decide)).symm.trans h.x12,
+   (shiftF_reg d v (by decide)).symm.trans h.x13,(shiftF_reg d v (by decide)).symm.trans h.x16,
+   (shiftF_reg d v (by decide)).symm.trans h.x18,(shiftF_reg d v (by decide)).symm.trans h.x19,
+   (shiftF_reg d v (by decide)).symm.trans h.x20,(shiftF_reg d v (by decide)).symm.trans h.x21,
+   (shiftF_reg d v (by decide)).symm.trans h.x25,(shiftF_reg d v (by decide)).symm.trans h.x26,
+   (shiftF_reg d v (by decide)).symm.trans h.x28⟩
+
+theorem Stable.unshiftF_left {s v : MachineState} {d : Nat} (h : Stable (shiftF d s) v) :
+    Stable s v :=
+  ⟨h.frame,h.x5.trans (shiftF_reg d s (by decide)),h.x9.trans (shiftF_reg d s (by decide)),
+   h.x11.trans (shiftF_reg d s (by decide)),h.x12.trans (shiftF_reg d s (by decide)),
+   h.x13.trans (shiftF_reg d s (by decide)),h.x16.trans (shiftF_reg d s (by decide)),
+   h.x18.trans (shiftF_reg d s (by decide)),h.x19.trans (shiftF_reg d s (by decide)),
+   h.x20.trans (shiftF_reg d s (by decide)),h.x21.trans (shiftF_reg d s (by decide)),
+   h.x25.trans (shiftF_reg d s (by decide)),h.x26.trans (shiftF_reg d s (by decide)),
+   h.x28.trans (shiftF_reg d s (by decide))⟩
+
 end C19B.Op

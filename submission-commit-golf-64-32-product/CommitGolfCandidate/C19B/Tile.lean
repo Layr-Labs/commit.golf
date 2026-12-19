@@ -51,7 +51,7 @@ def latch : Site := ⟨86376,
 def tileTest : Site := ⟨86377,
   [(.x1,some (con 2144)), (.x2,some (con 2560)), (.x3,some (con 3808)), (.x4,some (con 4640)), (.x6,some (con 5472)), (.x8,some (con 4294971392)), (.x5,some (con 0)), (.x9,some ⟨1052672,1048576,0⟩), (.x11,some (con 64)), (.x13,some (con 0)), (.x14,some (con 5888)), (.x15,some (con 7136)), (.x16,some ⟨1,1,0⟩), (.x17,some (con 2048)), (.x18,some (con 4096)), (.x19,some (con 7968)), (.x21,some (con 8589934592)), (.x22,some ⟨8598326272,2048,0⟩), (.x23,some ⟨9127660072,851968,0⟩), (.x24,some (con 8800)), (.x25,some (con 9216)), (.x26,some (con 10464)), (.x27,some (con 16383)), (.x28,some (con 13312)), (.x31,some (con 18446744073709549016))]⟩
 
-def header7 : Site := ⟨86394,
+def header7 : Site := ⟨172725,
   [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x11,some (con 64)), (.x13,some (con 0)), (.x21,some (con 8589934592))]⟩
 
 def tileZero : Site := ⟨31,
@@ -322,5 +322,68 @@ theorem latchPath : Path 4095 latch tileTest 1 0 :=
 theorem tilePath : Path 4095 tile tileTest 298890 16320 :=
   ((((compEntry.join compPath).join compTail).join ((drawEntry.join drawPath).join drawTail)).join
     (((permEntry.join permPath).join permTail).join ((groupEntry.join groupPath).join latchPath)))
+
+
+theorem compEntryB : Path 4095 (tile.sh 86346) (compress.sh 86346) 2 0 :=
+  enterSh 2 compEntryInitial rfl (by decide) (tileSameAt _ _ (by decide) (by decide)) (by decide +kernel) (by decide +kernel)
+
+theorem compPathB : Path 4095 (compress.sh 86346) (compEnd.sh 86346) 81900 8190 :=
+  unrollSh (c := 20) (q := 2) 4094 6 compPathStep rfl (by decide)
+    (tileSameAt _ _ (by decide) (by decide))
+    compressPeriod (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+theorem compTailB : Path 4095 (compEnd.sh 86346) (drawPrep.sh 86346) 18 2 :=
+  plainSh 4 rfl (by decide)
+    (tileSameAt _ _ (by decide) (by decide))
+    (by decide +kernel)
+
+theorem drawEntryB : Path 4095 (drawPrep.sh 86346) (draws.sh 86346) 3 0 :=
+  enterSh 3 drawEntryInitial rfl (by decide)
+    (tileSameAt _ _ (by decide) (by decide))
+    (by decide +kernel) (by decide +kernel)
+
+theorem drawPathB : Path 4095 (draws.sh 86346) (drawEnd.sh 86346) 16380 0 :=
+  unrollSh (c := 4) (q := 0) 4094 2 drawPathStep rfl (by decide)
+    (tileSameAt _ _ (by decide) (by decide))
+    drawPeriod (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+theorem drawTailB : Path 4095 (drawEnd.sh 86346) (permPrep.sh 86346) 3 0 :=
+  plainSh 1 rfl (by decide)
+    (tileSameAt _ _ (by decide) (by decide))
+    (by decide +kernel)
+
+theorem permEntryB : Path 4095 (permPrep.sh 86346) (perms.sh 86346) 5 0 :=
+  enterSh 5 permEntryInitial rfl (by decide)
+    (tileSameAt _ _ (by decide) (by decide))
+    (by decide +kernel) (by decide +kernel)
+
+theorem permPathB : Path 4095 (perms.sh 86346) (permEnd.sh 86346) 159666 4094 :=
+  unrollSh (c := 78) (q := 2) 2046 20 permPathStep rfl (by decide)
+    (tileSameAt _ _ (by decide) (by decide))
+    permPeriod (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+theorem permTailB : Path 4095 (permEnd.sh 86346) (groupPrep.sh 86346) 77 2 :=
+  plainSh 19 rfl (by decide)
+    (tileSameAt _ _ (by decide) (by decide))
+    (by decide +kernel)
+
+theorem groupEntryB : Path 4095 (groupPrep.sh 86346) (groups64.sh 86346) 2 0 :=
+  enterSh 2 groupEntryInitial rfl (by decide)
+    (tileSameAt _ _ (by decide) (by decide))
+    (by decide +kernel) (by decide +kernel)
+
+theorem groupPathB : Path 4095 (groups64.sh 86346) (latch.sh 86346) 40833 4032 :=
+  unrollSSh (c := 40833) (q := 4032) 0 12609 groupPathStep rfl (by decide)
+    (tileSameAt _ _ (by decide) (by decide))
+    groupPeriod groupSeg (by decide +kernel) (by decide +kernel)
+
+theorem latchPathB : Path 4095 (latch.sh 86346) (tileTest.sh 86346) 1 0 :=
+  plainSh 1 rfl (by decide)
+    (tileSameAt _ _ (by decide) (by decide))
+    (by decide +kernel)
+
+theorem tilePathB : Path 4095 (tile.sh 86346) (tileTest.sh 86346) 298890 16320 :=
+  ((((compEntryB.join compPathB).join compTailB).join ((drawEntryB.join drawPathB).join drawTailB)).join
+    (((permEntryB.join permPathB).join permTailB).join ((groupEntryB.join groupPathB).join latchPathB)))
 
 end C19B.Prover

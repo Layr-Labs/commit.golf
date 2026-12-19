@@ -28,12 +28,12 @@ theorem pick200 {w : Word} {n : Nat} (h : w = bv n) (lt : n < 2) :
 def inverseArgs : List Instr := [
   .SUB .x10 .x0 .x1, .ANDI .x10 .x10 200, .ADD .x10 .x26 .x10,
   .ADDI .x11 .x0 200, .ADDI .x12 .x0 128, .ADDI .x13 .x0 2]
-theorem inverseArgs_code : covers 4411 inverseArgs = true := by decide +kernel
+theorem inverseArgs_code : covers 4344 inverseArgs = true := by decide +kernel
 
-theorem run_inverse {s : MachineState} {a b u y n : Nat} (pc : At 4411 s)
+theorem run_inverse {s : MachineState} {a b u y n : Nat} (pc : At 4344 s)
     (cur : Cursor a b u s) (g : Pair y s) (lt : n < 2)
     (sel : s.getReg .x1 = bv n) (ptr : s.getReg .x2 = bv (y+32*n)) :
-    Seg s 36 1 (fun v => At 4418 v ∧ Rest s v ∧ Cursor a b u v ∧ Pair y v ∧
+    Seg s 36 1 (fun v => At 4351 v ∧ Rest s v ∧ Cursor a b u v ∧ Pair y v ∧
       v.getReg .x2 = bv (y+32*n) ∧ v.getReg .x27 = s.getReg .x27) := by
   have ok : linearOK s inverseArgs := by
     simp only [inverseArgs,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
@@ -51,10 +51,10 @@ theorem run_inverse {s : MachineState} {a b u y n : Nat} (pc : At 4411 s)
   rintro v ⟨pv,sv⟩
   exact ⟨pv,rt.trans sv.stable.rest,sv.cursor ct,ht.move sv.stable,(sv.reg _).trans ptr,(sv.reg _).trans rfl⟩
 
-theorem recover {s : MachineState} {a b u y n : Nat} (pc : At 4410 s)
+theorem recover {s : MachineState} {a b u y n : Nat} (pc : At 4343 s)
     (cur : Cursor a b u s) (g : Pair y s) (lt : n < 2)
     (sel : s.getReg .x1 = bv n) (ptr : s.getReg .x2 = bv (y+32*n)) :
-    Seg s 38 1 (fun v => At 4419 v ∧ Rest s v ∧ Cursor a b u v ∧ Pair y v ∧
+    Seg s 38 1 (fun v => At 4352 v ∧ Rest s v ∧ Cursor a b u v ∧ Pair y v ∧
       v.getReg .x27 = s.getReg .x27) := by
   refine (store_pair (r := .x6) pc rfl g lt ptr).bind (a := 37) (b := 1) ?_
   rintro t ⟨pt,st⟩

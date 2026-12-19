@@ -253,4 +253,71 @@ theorem check_groupPath : Repeats 4095 0 groups64 latch 40833 (batchOps 64 botto
 theorem check_latchPath : Connects 4095 latch tileTest 1 [] := by
   intro b t ht P Q tr
   exact straight (ops := []) ht 1 rfl (by decide) (by decide +kernel) tr
+
+theorem check_compEntryB : Connects 4095 (tile.sh 86346) (compress.sh 86346) 2 [] := by
+  intro b t ht P Q tr
+  exact enterWaySh (ops := []) ht 2 compEntryInitial rfl (by decide) (tileSameAt _ _ (by decide) (by decide)) (by decide +kernel) (by decide +kernel) tr
+
+theorem check_compPathB : Repeats 4095 4094 (compress.sh 86346) (compEnd.sh 86346) 20 firstOps :=
+  unrolledSh (c := 20) 4094 6 compPathStep rfl (by decide)
+    (tileSameAt _ _ (by decide) (by decide))
+    compressPeriod (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+theorem check_compTailB : Connects 4095 (compEnd.sh 86346) (drawPrep.sh 86346) 18 (firstOps.map (subAct 0 4095)) := by
+  intro b t ht P Q tr
+  exact straightSh (ops := firstOps.map (subAct 0 4095)) ht 4 rfl (by decide)
+    (tileSameAt _ _ (by decide) (by decide))
+    (by decide +kernel) tr
+
+theorem check_drawEntryB : Connects 4095 (drawPrep.sh 86346) (draws.sh 86346) 3 [] := by
+  intro b t ht P Q tr
+  exact enterWaySh (ops := []) ht 3 drawEntryInitial rfl (by decide)
+    (tileSameAt _ _ (by decide) (by decide))
+    (by decide +kernel) (by decide +kernel) tr
+
+theorem check_drawPathB : Repeats 4095 4094 (draws.sh 86346) (drawEnd.sh 86346) 4 coinOps :=
+  unrolledSh (c := 4) 4094 2 drawPathStep rfl (by decide)
+    (tileSameAt _ _ (by decide) (by decide))
+    drawPeriod (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+theorem check_drawTailB : Connects 4095 (drawEnd.sh 86346) (permPrep.sh 86346) 3 (coinOps.map (subAct 0 4095)) := by
+  intro b t ht P Q tr
+  exact straightSh (ops := coinOps.map (subAct 0 4095)) ht 1 rfl (by decide)
+    (tileSameAt _ _ (by decide) (by decide))
+    (by decide +kernel) tr
+
+theorem check_permEntryB : Connects 4095 (permPrep.sh 86346) (perms.sh 86346) 5 [] := by
+  intro b t ht P Q tr
+  exact enterWaySh (ops := []) ht 5 permEntryInitial rfl (by decide)
+    (tileSameAt _ _ (by decide) (by decide))
+    (by decide +kernel) (by decide +kernel) tr
+
+theorem check_permPathB : Repeats 4095 2046 (perms.sh 86346) (permEnd.sh 86346) 78 pairOps :=
+  unrolledSh (c := 78) 2046 20 permPathStep rfl (by decide)
+    (tileSameAt _ _ (by decide) (by decide))
+    permPeriod (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+theorem check_permTailB : Connects 4095 (permEnd.sh 86346) (groupPrep.sh 86346) 77 (pairOps.map (subAct 0 2047)) := by
+  intro b t ht P Q tr
+  exact straightSh (ops := pairOps.map (subAct 0 2047)) ht 19 rfl (by decide)
+    (tileSameAt _ _ (by decide) (by decide))
+    (by decide +kernel) tr
+
+theorem check_groupEntryB : Connects 4095 (groupPrep.sh 86346) (groups64.sh 86346) 2 [] := by
+  intro b t ht P Q tr
+  exact enterWaySh (ops := []) ht 2 groupEntryInitial rfl (by decide)
+    (tileSameAt _ _ (by decide) (by decide))
+    (by decide +kernel) (by decide +kernel) tr
+
+theorem check_groupPathB : Repeats 4095 0 (groups64.sh 86346) (latch.sh 86346) 40833 (batchOps 64 bottomOps 64) :=
+  unrolledSSh (c := 40833) 0 12609 groupPathStep rfl (by decide)
+    (tileSameAt _ _ (by decide) (by decide))
+    groupPeriod check_groupSeg (by decide +kernel) (by decide +kernel)
+
+theorem check_latchPathB : Connects 4095 (latch.sh 86346) (tileTest.sh 86346) 1 [] := by
+  intro b t ht P Q tr
+  exact straightSh (ops := []) ht 1 rfl (by decide)
+    (tileSameAt _ _ (by decide) (by decide))
+    (by decide +kernel) tr
+
 end C20A

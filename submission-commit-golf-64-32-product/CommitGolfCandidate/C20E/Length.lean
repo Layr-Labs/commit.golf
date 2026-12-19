@@ -12,7 +12,13 @@ open C19B.Op (mulA mulB)
 open CommitGolf.C18 (tailBits)
 set_option maxHeartbeats 2700000
 
-def arithmetic : List Instr := C19B.Op.lengths.take 17
+def arithmetic : List Instr := [
+  .ADDI .x1 .x0 416, .MUL .x1 .x16 .x1, .ADDI .x2 .x0 24,
+  .MUL .x2 .x26 .x2, .ADD .x1 .x1 .x2, .ADD .x22 .x15 .x1,
+  .ADDI .x2 .x0 609, .MUL .x2 .x16 .x2, .ADDI .x3 .x0 46,
+  .MUL .x3 .x26 .x3, .ADD .x2 .x2 .x3, .ADDI .x3 .x0 7,
+  .MUL .x3 .x27 .x3, .SUB .x2 .x2 .x3, .ADDI .x2 .x2 7,
+  .SRLI .x2 .x2 3, .ADD .x25 .x1 .x2]
 def resetCode : List Instr := [.ADDI .x23 .x0 0,.ADDI .x24 .x0 0,.ADDI .x5 .x0 0]
 
 theorem lengths (o : Oracle) {s : MachineState} (pc : At 4376 s)
@@ -41,7 +47,7 @@ theorem lengths (o : Oracle) {s : MachineState} (pc : At 4376 s)
     unfold tailBits fs k n l
     omega
   have ok : linearOK s arithmetic := by
-    simp only [arithmetic,C19B.Op.lengths,List.take_succ_cons,List.take_zero,linearOK,
+    simp only [arithmetic,linearOK,
       ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,↓reduceIte,C19B.Op.pcPut];simp
   obtain ⟨r,a⟩ := straight (o := o) pc (show covers 4376 arithmetic = true by decide +kernel) ok
   let u := seq s arithmetic
