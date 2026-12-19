@@ -3,7 +3,7 @@ set_option Elab.async false
 namespace CommitGolfCandidate.S10
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 set_option maxHeartbeats 3000000
-set_option maxRecDepth 5000
+set_option maxRecDepth 40000
 theorem facts0 (t l i : Nat) (bt : t<2) (bl : l<64) (bi : i<16777216) :
     fieldFacts t l i 0 := by
   refine ⟨?_,?_,?_⟩

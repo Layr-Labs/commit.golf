@@ -34,7 +34,7 @@ theorem memoryReads {s : MachineState} {td : Trapdoor} {ps : Positions} (r : Nat
 def fixed (tile : Nat) : NRegs
   | .x1=>some tableBase | .x2=>some (tableBase+8192)
   | .x3=>some (rowBase-440) | .x4=>some 6
-  | .x10=>some 92 | .x11=>some 6144 | .x13=>some (indexBase+512*tile)
+  | .x10=>some 92 | .x13=>some (indexBase+512*tile)
   | .x16=>some (tableBase+56) | .x27=>some 3 | _=>none
 def high (i h : Nat) := (blockIndex i (group h)/128)*6144/2^(part h)
 def pointer (i h : Nat) := tableBase+8192*group h+64*(blockIndex i (group h)%128)
@@ -57,7 +57,7 @@ def addressOps (lane q : Nat) : List Op :=
     let h:=q-3;let j:=part h;let g:=group h
     (if j=0 then (if g=0 then [] else [Op.shr .x28 .x28 7])++
       [.mask .x6 .x28 7,.shl .x6 .x6 6,.add .x14 (if g=0 then .x1 else .x2) .x6,
-       .shr .x21 .x28 7,.mul .x21 .x21 .x11] else [])++
+       .shr .x21 .x28 7,.shl .x6 .x21 11,.shl .x21 .x21 12,.add .x21 .x21 .x6] else [])++
     [.ld .x12 .x14 (8*j) q,.add .x12 .x12 .x21]++(if j<6 then [.shr .x21 .x21 1] else [])
 
 def logicalSource (i q : Nat) :=
