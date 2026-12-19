@@ -29,7 +29,7 @@ theorem sourceEq (i : Index) (q : Nat) (bq : q<17) : logicalSource i.val q=targe
   by_cases z:q=0
   · subst q
     rw [logicalSource,if_pos rfl,show virtualSlot i.val 1=holeSlot i.val 0 from rfl,holeValue _ _ (by decide)]
-    simp only [targetAddr,if_pos,sharedSaltAddr,holeWord];split <;> omega
+    simp only [targetAddr,if_pos,sharedSaltAddr,holeWord,rowBase];split <;> omega
   by_cases bottom:q<3
   · have eqv : q=1 ∨ q=2:=by omega
     rw [logicalSource,if_neg z,if_pos bottom]
@@ -37,11 +37,19 @@ theorem sourceEq (i : Index) (q : Nat) (bq : q<17) : logicalSource i.val q=targe
     · rw [show virtualSlot i.val (if 1=1 then 2 else 17)=holeSlot i.val 1 from rfl,holeValue _ _ (by decide)]
       simp only [targetAddr,peerIndex,peerLane,leafAddr,holeWord,childPos,nodeIndex,span,radix,if_neg (show ¬1=0 by decide),if_pos (show 1<3 by decide),
         show ¬(1:Nat)=2 by decide,ite_true,ite_false,show (1:Nat)-2=0 by rfl,pow_zero]
-      have hi:=i.isLt;split_ifs <;> omega
+      have hi:=i.isLt
+      have e1 : (i.val%6+6*1)%6=i.val%6:=by omega
+      have sp : ∀ x,rowBase-440+92*i.val+(x+512-92*(i.val%6))=rowBase+72+552*(i.val/6)+x:=by intro x;unfold rowBase;omega
+      simp only [e1]
+      split_ifs <;> (try rw [sp]) <;> omega
     · rw [show virtualSlot i.val (if 2=1 then 2 else 17)=holeSlot i.val 2 from rfl,holeValue _ _ (by decide)]
       simp only [targetAddr,peerIndex,peerLane,leafAddr,holeWord,childPos,nodeIndex,span,radix,if_neg (show ¬2=0 by decide),if_pos (show 2<3 by decide),
         ite_true,ite_false,show (2:Nat)-2=0 by rfl,pow_zero]
-      have hi:=i.isLt;split_ifs <;> omega
+      have hi:=i.isLt
+      have e1 : (i.val%6+6*2)%6=i.val%6:=by omega
+      have sp : ∀ x,rowBase-440+92*i.val+(x+512-92*(i.val%6))=rowBase+72+552*(i.val/6)+x:=by intro x;unfold rowBase;omega
+      simp only [e1]
+      split_ifs <;> (try rw [sp]) <;> omega
   let h:=q-3
   have b:h<14:=by dsimp [h];omega
   have e:q=h+3:=by dsimp [h];omega

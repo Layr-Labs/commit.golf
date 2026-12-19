@@ -7,10 +7,10 @@ open CommitGolfCandidate.S4 (nodeIndex span childPos radix)
 open Machine (W byte proofBase indexBase)
 
 def tableBase : Nat := 68719460304
-/-- Unused `j=7` words: salt offsets (`m<6`) and the two sibling-leaf offsets (`6≤m<18`), relative to `rowBase+72+552*(i/6)`
+/-- Unused `j=7` words: salt offsets (`m<6`) and the two sibling-leaf offsets (`6≤m<18`), relative to `rowBase-440+92*i`
 for `m%6=i%6`. -/
 def holeWord (m : Nat) : Nat :=
-  if m<6 then 184*(m/2)+16*(m%2) else if m<18 then 48+216*((m%6)/3)+32*(((m%6)%3+m/6)%3) else 0
+  if m<6 then 184*(m/2)+16*(m%2)+512-92*(m%6) else if m<18 then 48+216*((m%6)/3)+32*(((m%6)%3+m/6)%3)+512-92*(m%6) else 0
 def slotWord (k : Nat) : Nat :=
   if k<2048 then
     let g:=k/1024
