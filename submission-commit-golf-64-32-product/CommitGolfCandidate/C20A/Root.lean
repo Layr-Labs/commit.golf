@@ -58,7 +58,6 @@ theorem rootMap (b : Ctx) (msg : MessageAt) (tree : Tree) :
   · intro i hi
     exact e.saved (p.saved i hi) (by unfold outAt rootAddr;omega)
   · intro j lo hi
-    obtain ⟨v,u⟩ := p.heap j lo hi
-    exact ⟨e.node v (by unfold nodeAt rootAddr;omega),u⟩
+    exact (p.heap j lo hi).frame e (by unfold nodeAt rootAddr;omega)
 
 end C20A

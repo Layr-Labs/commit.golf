@@ -19,18 +19,18 @@ theorem Loaded.protected {k : Nat} {s t : MachineState} (src : Loaded s k)
 def moveNext : List Instr := [.ADDI .x18 .x18 8, .ADDI .x16 .x16 4095]
 theorem moveNext_code : covers 3480 moveNext = true := by decide +kernel
 
-def chargeRecords (j n : Nat) := 912*n + 1 + 5*(626*(j+n)/64 - 626*j/64)
+def chargeRecords (j n : Nat) := 931*n + 1 + 5*(626*(j+n)/64 - 626*j/64)
 
 theorem record_step {s : MachineState} {k f l j : Nat} (body : RecordBody)
     (pc : At 4396 s) (live : Live k f l j s) (lt : j < k) (lim : k ≤ 16777216) (cap : Caps f l) :
-    Seg s (911+5*((626*j%64+626)/64)) 59 (fun v => At 3482 v ∧ Live k f l (j+1) v) := by
+    Seg s (930+5*((626*j%64+626)/64)) 59 (fun v => At 3482 v ∧ Live k f l (j+1) v) := by
   have readable : Readable (17179869184+8*j) := ⟨by omega,by omega⟩
   have src : (s.getMem (s.getReg .x18)).toNat < 16777216 := live.index.symm ▸ live.loaded j lt
   have hf := cap.count
   have h := body pc ⟨live.fast,live.slow,live.bit⟩ live.tag live.trap live.pairs live.index
     readable src (by omega) ⟨by omega,by omega,by omega⟩
     (by unfold Space origin; exact ⟨by omega,by omega,by omega⟩)
-  rw [show 911+5*((626*j%64+626)/64)=909+5*((626*j%64+626)/64)+2 by omega]
+  rw [show 930+5*((626*j%64+626)/64)=928+5*((626*j%64+626)/64)+2 by omega]
   refine h.bind (a := 2) (b := 0) ?_
   rintro t ⟨pt,r,c⟩
   have ok : linearOK t moveNext := by
@@ -88,7 +88,7 @@ theorem records (body : RecordBody) {k f l : Nat} (lim : k ≤ 16777216) (cap : 
     Seg s (chargeRecords j (n+1)) (59*(n+1)) (fun v => At 4863 v ∧ Live k f l k v) := by
   induction n generalizing j s with
   | zero =>
-    have len : chargeRecords j (0+1) = 911+5*((626*j%64+626)/64)+2 := by
+    have len : chargeRecords j (0+1) = 930+5*((626*j%64+626)/64)+2 := by
       unfold chargeRecords; omega
     rw [len]
     refine (record_step body pc h (by omega) lim cap).bind (a := 2) (b := 0) ?_
@@ -97,7 +97,7 @@ theorem records (body : RecordBody) {k f l : Nat} (lim : k ≤ 16777216) (cap : 
     rw [last] at ht
     exact rec_last pt ht
   | succ n ih =>
-    have len : chargeRecords j (n+1+1) = 911+5*((626*j%64+626)/64)+(1+chargeRecords (j+1) (n+1)) := by
+    have len : chargeRecords j (n+1+1) = 930+5*((626*j%64+626)/64)+(1+chargeRecords (j+1) (n+1)) := by
       unfold chargeRecords
       rw [show j+1+(n+1)=j+(n+1+1) by omega,show 626*(j+1)/64=626*j/64+(626*j%64+626)/64 by omega]
       have monotone : 626*(j+1)/64 ≤ 626*(j+(n+1+1))/64 := Nat.div_le_div_right (by omega)

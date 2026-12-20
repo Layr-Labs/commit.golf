@@ -48,14 +48,27 @@ theorem outputMatches (b : Ctx) (m : Message) {v : Mem} {q : Nat}
     Matches b.o m (tableOf b) (publish v) := by
   have saved (i : Index) : Saved b (messages m) v i.val := fin.1.saved _ i.isLt
   have msg (i : Index) : messages m i.val = m i := congrArg m (index i)
-  refine ⟨fin.2.trans (heapSlot v 1 (by decide)).symm,⟨?_,?_,?_⟩⟩
+  refine ⟨fin.2.trans (heapSlot v 1 (by decide)).symm,⟨?_,?_,?_,?_⟩⟩
   · intro i
     rw [savedSlot,(saved i).2,msg,refLow]
   · intro i
     rw [storedSlot,savedSlot,(saved i).1,(saved i).2,msg]
     exact refReply b m i
+  · intro n hn hi nt
+    have k := (fin.1.heap n hn hi).1
+    have nt' : ¬ TagC n := by unfold TagC; unfold TagClass at nt; exact nt
+    simp only [nt',if_false] at k
+    rw [heapSlot v n hi];exact k
   · intro n hn hi
-    rw [heapSlot v n hi];exact (fin.1.heap n hn hi).1
+    have k := (fin.1.heap n hn hi).1
+    rw [heapSlot v n hi]
+    by_cases t : TagC n
+    · simp only [t,if_true] at k
+      have e := part (m := v) (a := nodeAt n) (v := rd v (nodeAt n) 256) rfl 0 (l := 240) (by decide)
+      rw [Nat.add_zero] at e
+      rw [← e];exact k
+    · simp only [t,if_false] at k
+      rw [k];rfl
 
 theorem initial (b : Ctx) (m : Message) :
     start b (messages m) (refTree b m) 0 (bootMem m) 0 := by

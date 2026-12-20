@@ -196,63 +196,62 @@ private theorem loop8OK : templateOK 197315 6 loop8Template := by
 theorem loop8Period : Periodic 197315 6 2047 :=
   from_chunks (by decide) (by decide) loop8OK (by decide +kernel)
 
-private theorem l9s0 : ∀ i, i < 3591 → read (211160+i) = read (209621+i) :=
+private theorem l9s0 : ∀ i, i < 3293 → read (211032+i) = read (209621+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem l9s1 : ∀ i, i < 3591 → read (214751+i) = read (213212+i) :=
+private theorem l9s1 : ∀ i, i < 3292 → read (214325+i) = read (212914+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem l9s2 : ∀ i, i < 3591 → read (218342+i) = read (216803+i) :=
+private theorem l9s2 : ∀ i, i < 3292 → read (217617+i) = read (216206+i) :=
   from_slice (by decide) (by decide +kernel)
 
-theorem loop9Period : Periodic 209621 1539 7 := by
+theorem loop9Period : Periodic 209621 1411 7 := by
   apply periodic_of_shift
   intro k hk
-  by_cases h0 : k < 3591
+  by_cases h0 : k < 3293
   · exact l9s0 k h0
-  by_cases h1 : k < 7182
-  · simpa [show 209621+1539+k = 214751+(k-3591) by omega,
-           show 209621+k = 213212+(k-3591) by omega] using l9s1 (k-3591) (by omega)
-  · simpa [show 209621+1539+k = 218342+(k-7182) by omega,
-           show 209621+k = 216803+(k-7182) by omega] using l9s2 (k-7182) (by omega)
+  by_cases h1 : k < 6585
+  · simpa [show 209621+1411+k = 214325+(k-3293) by omega,
+           show 209621+k = 212914+(k-3293) by omega] using l9s1 (k-3293) (by omega)
+  · simpa [show 209621+1411+k = 217617+(k-6585) by omega,
+           show 209621+k = 216206+(k-6585) by omega] using l9s2 (k-6585) (by omega)
 
-private theorem l10s0 : ∀ i, i < 2885 → read (223871+i) = read (221948+i) :=
+private theorem l10s0 : ∀ i, i < 2693 → read (222719+i) = read (220924+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem l10s1 : ∀ i, i < 2884 → read (226756+i) = read (224833+i) :=
+private theorem l10s1 : ∀ i, i < 2692 → read (225412+i) = read (223617+i) :=
   from_slice (by decide) (by decide +kernel)
 
-theorem loop10Period : Periodic 221948 1923 3 := by
+theorem loop10Period : Periodic 220924 1795 3 := by
   apply periodic_of_shift
   intro k hk
-  by_cases h0 : k < 2885
+  by_cases h0 : k < 2693
   · exact l10s0 k h0
-  · simpa [show 221948+1923+k = 226756+(k-2885) by omega,
-           show 221948+k = 224833+(k-2885) by omega] using l10s1 (k-2885) (by omega)
+  · simpa [show 220924+1795+k = 225412+(k-2693) by omega,
+           show 220924+k = 223617+(k-2693) by omega] using l10s1 (k-2693) (by omega)
 
-private theorem l11s0 : ∀ i, i < 2691 → read (232346+i) = read (229655+i) :=
+private theorem l11s0 : ∀ i, i < 2563 → read (230682+i) = read (228119+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem l11s1 : ∀ i, i < 2691 → read (235037+i) = read (232346+i) :=
+private theorem l11s1 : ∀ i, i < 2563 → read (233245+i) = read (230682+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem l11s2 : ∀ i, i < 2691 → read (237728+i) = read (235037+i) :=
+private theorem l11s2 : ∀ i, i < 2563 → read (235808+i) = read (233245+i) :=
   from_slice (by decide) (by decide +kernel)
 
-theorem loop11Period : Periodic 229655 2691 3 := by
+theorem loop11Period : Periodic 228119 2563 3 := by
   apply periodic_of_shift
   intro k hk
-  by_cases h0 : k < 2691
+  by_cases h0 : k < 2563
   · exact l11s0 k h0
-  by_cases h1 : k < 5382
-  · simpa [show 229655+2691+k = 235037+(k-2691) by omega,
-           show 229655+k = 232346+(k-2691) by omega] using l11s1 (k-2691) (by omega)
-  · simpa [show 229655+2691+k = 237728+(k-5382) by omega,
-           show 229655+k = 235037+(k-5382) by omega] using l11s2 (k-5382) (by omega)
+  by_cases h1 : k < 5126
+  · simpa [show 228119+2563+k = 233245+(k-2563) by omega,
+           show 228119+k = 230682+(k-2563) by omega] using l11s1 (k-2563) (by omega)
+  · simpa [show 228119+2563+k = 235808+(k-5126) by omega,
+           show 228119+k = 233245+(k-5126) by omega] using l11s2 (k-5126) (by omega)
 
-theorem loop12Period : Periodic 240432 2691 1 :=
+theorem loop12Period : Periodic 238384 2563 1 :=
   periodic_of_shift (from_slice (by decide) (by decide +kernel))
 
-theorem loop13Period : Periodic 245827 2691 1 :=
+theorem loop13Period : Periodic 243523 2563 1 :=
   periodic_of_shift (from_slice (by decide) (by decide +kernel))
 
-theorem loop14Period : Periodic 251222 2691 0 := periodic_zero 251222 2691
-theorem loop15Period : Periodic 253926 2691 0 := periodic_zero 253926 2691
-theorem loop16Period : Periodic 256630 2691 0 := periodic_zero 256630 2691
-
+theorem loop14Period : Periodic 248662 2563 0 := periodic_zero 248662 2563
+theorem loop15Period : Periodic 251238 2563 0 := periodic_zero 251238 2563
+theorem loop16Period : Periodic 253814 2563 0 := periodic_zero 253814 2563
 end C19B.Prover

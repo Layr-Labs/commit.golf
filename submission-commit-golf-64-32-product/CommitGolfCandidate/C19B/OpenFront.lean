@@ -95,7 +95,7 @@ theorem locateK {s : MachineState} {i r a b u len : Nat} (pc : At 4866 s)
     rw [show s.getReg .x9 = bv 8589934592 from e.td,shift5]
     exact BitVec.ofNat_add_ofNat _ _
 
-theorem leafN : covers 4871 (fieldN 39) = true := by decide +kernel
+theorem leafK : covers 4871 (fieldK 39) = true := by decide +kernel
 theorem internalN : covers 4895 (fieldN 46) = true := by decide +kernel
 
 end C19B.Op

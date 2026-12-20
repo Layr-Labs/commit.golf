@@ -115,7 +115,7 @@ def cutOps (n width : Nat) : List Act :=
   [.ld7 (highF n 24),.mask (con (2^(width-192)-1)),.sd7 (highF n 24)]
 def softOps (n : Nat) : List Act := .hash (childF n 0) (highF n 0) :: cutOps n 238
 def hardOps (n h k width : Nat) : List Act :=
-  [.sh (childF n 62) (con (h+1)), .hash (childF n 0) (con 0),.sh (childF n 62) (con 0)] ++
+  [.sh (childF n 62) (con (h+1)), .hash (childF n 0) (con 0)] ++
   List.replicate (k-2) (.hash (con 0) (con 0)) ++
   [.hash (con 0) (highF n 0)] ++ cutOps n width
 def headerOps (h : Nat) : List Act := [.sh (con 62) (con (h+257))]

@@ -13,6 +13,9 @@ def reps (j : Fin 8) := if j.val=0 then 3 else if j.val=1 then 6 else 12
 def width (j : Fin 8) := if j.val=0 then 235 else if j.val=1 then 233 else 231
 def rowCount (j : Fin 8) := 2^(15-j.val)
 
+theorem rowBounds (j : Fin 8) : 256 ≤ rowCount j ∧ 2 * rowCount j ≤ 65536 := by
+  fin_cases j <;> decide
+
 structure Upper (b : Ctx) (tree : Tree) : Prop where
   soft : ∀ n, 0 < n → n < 262144 → (n < 256 ∨ 65536 ≤ n) →
     tree n = keepLow 238 (pairHash b tree n)
@@ -84,7 +87,7 @@ theorem softBand (law : Upper b tree) (msg : MessageAt) (u m tot : Nat)
   refine batchMap (P := Layer b msg tree tot 0) u (fun k hk => ?_)
   have hle : u * i ≤ u * m := Nat.mul_le_mul_left u hi
   have hlt : u * i + k < tot := by rw [← hm, Nat.mul_succ]; omega
-  exact softMap b msg tree hn hlt (law.soft _ (by omega) (by omega) (by omega))
+  exact softMap b msg tree hn hlt (by omega) (law.soft _ (by omega) (by omega) (by omega))
 
 theorem softBandJ (law : Upper b tree) (msg : MessageAt) (m m_in u_t tot : Nat)
     (hut : m_in + 1 = u_t)
@@ -106,7 +109,7 @@ theorem softBandJ (law : Upper b tree) (msg : MessageAt) (m m_in u_t tot : Nat)
       rw [Nat.mul_comm (m + 1) (m_in + 1), Nat.mul_add, Nat.mul_one]
     omega
   exact maps_zeroActT (softOps_zero tot)
-    (softMap b msg tree hn hlt (law.soft _ (by omega) (by omega) (by omega)))
+    (softMap b msg tree hn hlt (by omega) (law.soft _ (by omega) (by omega) (by omega)))
 
 theorem hardBandJ (law : Upper b tree) (msg : MessageAt) (j : Fin 8)
     (u h rep w m m_in u_t tot : Nat)
@@ -139,7 +142,8 @@ theorem hardBandJ (law : Upper b tree) (msg : MessageAt) (j : Fin 8)
   exact maps_zeroActT (hardOps_zero tot (9+j.val) (reps j) (width j))
     (hardMap b msg tree hn hlt (by omega) (by omega)
       (by unfold reps;split_ifs <;> decide) (by unfold width;split_ifs <;> decide)
-      (by unfold width;split_ifs <;> decide) (law.hard j _ (by omega) (by omega)))
+      (by unfold width;split_ifs <;> decide)
+      (by have r := rowBounds j; rw [size] at r; omega) (law.hard j _ (by omega) (by omega)))
 
 private theorem way_cast {t c' : Nat} {P Q : Inv}
     (h : Way b t a z c P Q) (hc : c = c') : Way b t a z c' P Q :=
@@ -147,7 +151,7 @@ private theorem way_cast {t c' : Nat} {P Q : Inv}
 
 set_option maxHeartbeats 5000000 in
 theorem highBands (law : Upper b tree) (msg : MessageAt) :
-    Way b 0 header7 exitBlock 6269888 (Band b msg tree 262144) (Band b msg tree 1) := by
+    Way b 0 header7 exitBlock 6204608 (Band b msg tree 262144) (Band b msg tree 1) := by
   have h7 := softBandJ law msg 31 4095 4096 131072 rfl rfl (by decide) (by decide) check_entry7 check_loop7
   have h8 := softBandJ law msg 31 2047 2048 65536 rfl rfl (by decide) (by decide) check_entry8 check_loop8
   have h9 := hardBandJ law msg 0 128 9 3 235 31 7 8 32768 rfl rfl rfl rfl rfl (by decide) rfl check_entry9 check_loop9

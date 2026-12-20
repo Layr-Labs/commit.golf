@@ -19,6 +19,22 @@ theorem fields_view {o : Oracle} {m : Message} {s : CompleteSaltTape120} {r : Pu
   rw [← sparse_view ok.2, reconstruct, ite_eq_right pos.ne',ok.1]
   rfl
 
+theorem widths_view (g : Nat → Nat) {fs gs : Fields} (h : fs.map fieldView = gs.map fieldView) :
+    widths g fs = widths g gs := by
+  have e : ∀ l : Fields, widths g l = ((l.map fieldView).map (fun x => g x.1)).sum := by
+    intro l; simp [widths, List.map_map, Function.comp_def, fieldView]
+  rw [e fs, e gs, h]
+
+theorem records_view {o : Oracle} {m : Message} {s : CompleteSaltTape120} {r : Published}
+    (ok : Matches o m s r) {p : Positions} (xs : List {x // x ∈ p}) :
+    (xs.flatMap (fun i => record (sparse r.2) o.compression (perm o) i.val)).map fieldView =
+      (xs.flatMap (fun i => positionFields120 (gradedHeap o.compression (tape o.compression (perm o) m s))
+        i.val (s i.val))).map fieldView := by
+  simp only [List.map_flatMap]
+  congr 1
+  funext i
+  exact read_record ok.2 i.val
+
 theorem fields_layout {o : Oracle} {m : Message} {s : CompleteSaltTape120} {r : Published}
     (ok : Matches o m s r) (p : Positions) :
     let fs := fields o r.2 p
@@ -36,7 +52,8 @@ theorem fields_layout {o : Oracle} {m : Message} {s : CompleteSaltTape120} {r : 
       widths (· % 64) (fields o r.2 p) =
         tailBits p.card (frontier p).length (leaves16 (frontier p)) := by
     unfold fields
-    simp only [read_record ok.2,widths_append]
+    simp only [widths_append]
+    rw [widths_view (· / 64) (records_view ok xs),widths_view (· % 64) (records_view ok xs)]
     dsimp only at a b
     rw [a.1,b.1,a.2,b.2,count]
     unfold tailBits

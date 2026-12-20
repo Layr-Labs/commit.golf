@@ -19,13 +19,13 @@ theorem asBand (low : Bottom b msg tree) {m : Mem} {q : Nat}
   intro j lo hi
   have node := h.2.level (j-262144) (by change j-262144 < 262144;omega)
   rw [show 262144+(j-262144)=j by omega] at node
-  refine ⟨node,?_⟩
+  refine Known.ofNode node ?_
   rw [low.six _ lo hi]
   exact cleanKeep _ (by decide)
 
 theorem runUpper {s : MachineState} {q : Nat} (low : Bottom b msg tree) (high : Upper b tree)
     (post : ∀ m j, Final b msg tree m j → b.post m)
-    (h : Ready header7 0 0 s) (p : start b msg tree 4096 (view s) q) : Runs b s 6269899 q := by
+    (h : Ready header7 0 0 s) (p : start b msg tree 4096 (view s) q) : Runs b s 6204619 q := by
   have way := (highBands high msg).join (check_rootPath b 0 le_rfl _ _ (rootMap b msg tree))
   apply way s h q (asBand low p) 1
   intro n r hn ok
@@ -88,11 +88,11 @@ theorem another2 {s : MachineState} {t c q : Nat} (h : Ready (tileTest.sh 86346)
 theorem doneTile2 {s : MachineState} {q : Nat} (low : Bottom b msg tree) (high : Upper b tree)
     (post : ∀ m j, Final b msg tree m j → b.post m) (h : Ready (tileTest.sh 86346) 4095 0 s)
     (p : start b msg tree 4096 (view s) q) :
-    Runs b s 6269900 q := by
+    Runs b s 6204620 q := by
   have x := h.2 .x16 ⟨1,1,0⟩ rfl
   have y := h.2.fixed (r := .x18) (v := 4096) rfl (by decide)
   have eq : s.getReg .x16 = s.getReg .x18 := BitVec.eq_of_toNat_eq (x.trans y.symm)
-  apply ordinary (c := 6269899) (q := q) (direct h.1 (by decide)
+  apply ordinary (c := 6204619) (q := q) (direct h.1 (by decide)
     (show read (tileTest.sh 86346).pc = .BEQ .x16 .x18 8 from rfl) (by simp))
     (by simp) (n := s.setPC (s.pc + signExtend13 8))
     (by simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,eq])
@@ -113,14 +113,14 @@ theorem twoTiles (low : Bottom b msg tree) (u : Nat) (hu : u ≤ 2047)
 theorem runTiles2 (low : Bottom b msg tree) (high : Upper b tree)
     (post : ∀ m j, Final b msg tree m j → b.post m)
     (k u : Nat) (e : k+u = 2047) (s : MachineState) (h : Ready tile (2*u) 0 s)
-    (q : Nat) (p : start b msg tree (2*u) (view s) q) : Runs b s (597782*k + 6867680) q := by
+    (q : Nat) (p : start b msg tree (2*u) (view s) q) : Runs b s (597782*k + 6802400) q := by
   induction k generalizing u s q with
   | zero =>
     have hu : u = 2047 := by omega
     subst u
     exact twoTiles low 2047 le_rfl h p (fun _ _ => doneTile2 low high post)
   | succ k ih =>
-    rw [show 597782*(k+1)+6867680 = 597780+(1+(1+(597782*k+6867680))) by omega]
+    rw [show 597782*(k+1)+6802400 = 597780+(1+(1+(597782*k+6802400))) by omega]
     apply twoTiles low u (by omega) h p
     intro n r hn pn
     apply another2 hn (by omega)
@@ -130,8 +130,8 @@ theorem runTiles2 (low : Bottom b msg tree) (high : Upper b tree)
 theorem machine (low : Bottom b msg tree) (high : Upper b tree)
     (post : ∀ m j, Final b msg tree m j → b.post m) (m : Message)
     (initial : start b msg tree 0 (view (Artifact.submission.initialState .commit m)) 0) :
-    Runs b (Artifact.submission.initialState .commit m) 1230527465 0 := by
-  apply check_initPath b 0 le_rfl _ _ (skip b 0 0 (start b msg tree 0)) _ (boot m) 0 initial 1230527434
+    Runs b (Artifact.submission.initialState .commit m) 1230462185 0 := by
+  apply check_initPath b 0 le_rfl _ _ (skip b 0 0 (start b msg tree 0)) _ (boot m) 0 initial 1230462154
   intro n r hn p
   have link0 : link tileZero.env tile.env id (fixT 0) = true := by decide +kernel
   exact runTiles2 low high post 2047 0 rfl n ⟨hn.1,link_ok link0 (idF 0 0) (fixT_ok 0 0 0) hn.2⟩ r p

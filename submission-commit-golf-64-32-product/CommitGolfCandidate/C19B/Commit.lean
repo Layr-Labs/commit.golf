@@ -8,7 +8,7 @@ set_option maxHeartbeats 400000
 
 namespace Prover
 
-theorem upper {s : MachineState} (h : Ready header7 0 0 s) : Good s 6269899 587007 := by
+theorem upper {s : MachineState} (h : Ready header7 0 0 s) : Good s 6204619 587007 := by
   apply upperPath 0 (by decide) s h 1 0
   intro n hn
   exact halt (direct hn.1 (by decide) (show read haltSite.pc = .ECALL from rfl) (by simp))
@@ -36,11 +36,11 @@ theorem latchNext2 {s : MachineState} {t c q : Nat} (h : Ready (tileTest.sh 8634
     (link_ok edge (idF t 0) (bumpT_ok t 0) h.2).same (fun r => by simp [execInstrBr,MachineState.setReg])⟩
 
 theorem latchDone2 {s : MachineState} (h : Ready (tileTest.sh 86346) 4095 0 s) :
-    Good s 6269900 587007 := by
+    Good s 6204620 587007 := by
   have x := h.2 .x16 ⟨1,1,0⟩ rfl
   have y := h.2.fixed (r := .x18) (v := 4096) rfl (by decide)
   have eq : s.getReg .x16 = s.getReg .x18 := BitVec.eq_of_toNat_eq (x.trans y.symm)
-  apply basic (c := 6269899) (q := 587007) (direct h.1 (by decide)
+  apply basic (c := 6204619) (q := 587007) (direct h.1 (by decide)
     (show read (tileTest.sh 86346).pc = .BEQ .x16 .x18 8 from rfl) (by simp))
     (by simp) rfl (n := s.setPC (s.pc + signExtend13 8))
     (by simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,eq])
@@ -58,7 +58,7 @@ theorem pairTile {u : Nat} (hu : u ≤ 2047) {s : MachineState} (h : Ready tile 
   exact tilePathB (2*u+1) (by omega) m ⟨hm.1, link_ok edge (idF (2*u) 0) (bumpT_ok (2*u) 0) hm.2⟩ c' q' tail
 
 theorem tiles2 (k u : Nat) (e : k+u = 2047) (s : MachineState) (h : Ready tile (2*u) 0 s) :
-    Good s (597782*k + 6867680) (32640*k + 619647) := by
+    Good s (597782*k + 6802400) (32640*k + 619647) := by
   induction k generalizing u s with
   | zero =>
     have hu : u = 2047 := by omega
@@ -66,7 +66,7 @@ theorem tiles2 (k u : Nat) (e : k+u = 2047) (s : MachineState) (h : Ready tile (
     exact pairTile le_rfl h (fun _ g => latchDone2 g)
   | succ k ih =>
     have g := pairTile (by omega) h (fun n r => latchNext2 r (by omega) (fun m hm => ih (u+1) (by omega) m (by simpa [Nat.mul_add] using hm)))
-    rw [show 597782*(k+1)+6867680 = 597780+(1+(1+(597782*k+6867680))) by omega,
+    rw [show 597782*(k+1)+6802400 = 597780+(1+(1+(597782*k+6802400))) by omega,
         show 32640*(k+1)+619647 = 32640+(32640*k+619647) by omega]
     exact g
 
@@ -76,8 +76,8 @@ theorem boot (m : Message) : Ready entry 0 0 (Artifact.submission.initialState .
   cases r <;> simp [get,entry,lookup] at h <;> subst v <;> rfl
 
 theorem commit_exact (m : Message) : Good (Artifact.submission.initialState .commit m)
-    1230527465 67433727 := by
-  apply initPath 0 le_rfl _ (boot m) 1230527434 67433727
+    1230462185 67433727 := by
+  apply initPath 0 le_rfl _ (boot m) 1230462154 67433727
   intro n hn
   have start : link tileZero.env tile.env id (fixT 0) = true := by decide +kernel
   exact tiles2 2047 0 rfl n ⟨hn.1,link_ok start (idF 0 0) (fixT_ok 0 0 0) hn.2⟩

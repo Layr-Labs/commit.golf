@@ -86,7 +86,7 @@ theorem front_loadK (o : Oracle) {td : TD} {b len a n : Nat} {fs : Fields} {ns :
 theorem front_fieldK {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {R : Published}
     (ok : Matches o m salts R) {b len a n p r : Nat} {fs : Fields} {ns : List Nat}
     {s : MachineState} (pc : At p s) (h : FrontK R.2 b len a fs ns s)
-    (lo : 8192 ≤ a) (lim : a+2*ns.length ≤ 8704) (pos : 0 < n) (hn : n < 1024)
+    (lo : 8192 ≤ a) (lim : a+2*ns.length ≤ 8704) (pos : 0 < n) (hn : n < 256)
     (src : s.getReg .x27 = bv (8589934592+32*n))
     (room : Room b (fs++[capField R.2 o n])) (size : capWidth n = 192+r)
     (cov : covers p (fieldN r) = true) (bd : p+18 ≤ 4937) :
@@ -103,6 +103,25 @@ theorem front_fieldK {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {R
     st.x9.trans hf.trap,st.x20.trans hf.start,st.x21.trans hf.last,st.x25.trans hf.reported,
     hf.data.move lo lim (fun z _ hi => keep z hi)⟩,st.x11.trans h.k64,st.x12.trans h.k256⟩
 
+/-- Masked frontier writer: the stored node may carry a commitment tag in its top bits. -/
+theorem front_fieldM (o : Oracle) {td : TD} {b len a n p r : Nat} {fs : Fields} {ns : List Nat}
+    {s : MachineState} (pc : At p s) (h : FrontK td b len a fs ns s)
+    (lo : 8192 ≤ a) (lim : a+2*ns.length ≤ 8704) (hn : n < 1024)
+    (src : s.getReg .x27 = bv (8589934592+32*n))
+    (room : Room b (fs++[capField td o n])) (size : capWidth n = 192+r)
+    (cov : covers p (fieldK r) = true) (bd : p+20 ≤ 4937) :
+    Reaches o s (fun t => At (p+20) t ∧ FrontK td b len a (fs++[capField td o n]) ns t) := by
+  have hr : 0 < r ∧ r < 64 := by unfold capWidth at size; split at size <;> omega
+  have hf := h.front
+  unfold capField at room ⊢
+  rw [size] at room ⊢
+  apply (emitK o pc cov bd hr.1 hr.2 h.k64 hf.stream room src (by omega) (by unfold proofBase;omega)
+    (hf.stored.heap o.compression n (by omega))).imp
+  rintro v ⟨pv,st,sv,keep⟩
+  exact ⟨pv,⟨hf.stored.frame (fun z _ hi => keep z (by unfold proofBase;omega)),sv,
+    st.x9.trans hf.trap,st.x20.trans hf.start,st.x21.trans hf.last,st.x25.trans hf.reported,
+    hf.data.move lo lim (fun z _ hi => keep z hi)⟩,st.x11.trans h.k64,st.x12.trans h.k256⟩
+
 theorem front_routeK {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {R : Published}
     (ok : Matches o m salts R) {b len a n : Nat} {fs : Fields} {ns : List Nat}
     {s : MachineState} (pc : At 4870 s) (h : FrontK R.2 b len a fs ns s)
@@ -110,7 +129,7 @@ theorem front_routeK {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {R
     (key : (s.getReg .x26).toNat = n)
     (src : s.getReg .x27 = bv (8589934592+32*n))
     (room : Room b (fs++[capField R.2 o n])) :
-    Reaches o s (fun t => (At 4889 t ∨ At 4913 t) ∧
+    Reaches o s (fun t => (At 4891 t ∨ At 4913 t) ∧
       FrontK R.2 b len a (fs++[capField R.2 o n]) ns t) := by
   have cond : (s.getReg .x26).ult (s.getReg .x12) = true ↔ n < 256 := by
     rw [BitVec.ult_iff_toNat_lt,key,h.k256];rfl
@@ -122,7 +141,7 @@ theorem front_routeK {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {R
     have pu : At 4895 u := pc_branch pc (signExtend13 100) rfl rfl
     refine branch.reaches.bind ?_
     rintro _ rfl
-    apply (front_fieldK ok pu (h.pc _) lo lim pos hn src room
+    apply (front_fieldK ok pu (h.pc _) lo lim pos lt src room
       (by rw [capWidth,ite_eq_right (by omega : ¬256 ≤ n)]) internalN (by decide)).imp
     rintro v ⟨pv,hv⟩
     exact ⟨Or.inr pv,hv⟩
@@ -133,14 +152,14 @@ theorem front_routeK {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {R
     have pu : At 4871 u := pc_next pc (by decide)
     refine branch.reaches.bind ?_
     rintro _ rfl
-    apply (front_fieldK ok pu (h.pc _) lo lim pos hn src room
-      (by rw [capWidth,ite_eq_left (by omega : 256 ≤ n)]) leafN (by decide)).imp
+    apply (front_fieldM o pu (h.pc _) lo lim hn src room
+      (by rw [capWidth,ite_eq_left (by omega : 256 ≤ n)]) leafK (by decide)).imp
     rintro v ⟨pv,hv⟩
     exact ⟨Or.inl pv,hv⟩
 
 /-- More elements: the BNE returns to the load. -/
 theorem front_again (o : Oracle) {td : TD} {b len a n : Nat} {fs : Fields} {ns : List Nat}
-    {s : MachineState} (pc : At 4889 s ∨ At 4913 s) (h : FrontK td b len a fs (n::ns) s)
+    {s : MachineState} (pc : At 4891 s ∨ At 4913 s) (h : FrontK td b len a fs (n::ns) s)
     (lim : a+2*(ns.length+1) ≤ 8704) :
     Reaches o s (fun t => At 4866 t ∧ FrontK td b len a fs (n::ns) t) := by
   have hf := h.front
@@ -149,11 +168,11 @@ theorem front_again (o : Oracle) {td : TD} {b len a n : Nat} {fs : Fields} {ns :
     exact address_ne (by omega) (by omega) (by omega)
   have nb : (s.getReg .x20 != s.getReg .x21) = true := by simpa using ne
   rcases pc with pc | pc
-  · let u := s.setPC (s.pc+signExtend13 8100)
-    apply (fixedOrd (o := o) (i := .BNE .x20 .x21 8100) pc rfl (by simp) (t := u)
+  · let u := s.setPC (s.pc+signExtend13 8092)
+    apply (fixedOrd (o := o) (i := .BNE .x20 .x21 8092) pc rfl (by simp) (t := u)
       (by simp only [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,nb,↓reduceIte,u])).reaches.imp
     rintro _ rfl
-    exact ⟨pc_branch pc (signExtend13 8100) rfl (by decide +kernel),h.pc _⟩
+    exact ⟨pc_branch pc (signExtend13 8092) rfl (by decide +kernel),h.pc _⟩
   · let u := s.setPC (s.pc+signExtend13 8004)
     apply (fixedOrd (o := o) (i := .BNE .x20 .x21 8004) pc rfl (by simp) (t := u)
       (by simp only [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,nb,↓reduceIte,u])).reaches.imp
@@ -162,22 +181,22 @@ theorem front_again (o : Oracle) {td : TD} {b len a n : Nat} {fs : Fields} {ns :
 
 /-- The last element: fall through (internal) or jump (leaf) to the flush. -/
 theorem front_done (o : Oracle) {td : TD} {b len a : Nat} {fs : Fields}
-    {s : MachineState} (pc : At 4889 s ∨ At 4913 s) (h : FrontK td b len a fs [] s) :
+    {s : MachineState} (pc : At 4891 s ∨ At 4913 s) (h : FrontK td b len a fs [] s) :
     Reaches o s (fun t => At 4914 t ∧ Streams t b fs ∧ t.getReg .x25 = bv len) := by
   have hf := h.front
   have eq : s.getReg .x20 = s.getReg .x21 := hf.start.trans (by rw [hf.last]; rfl)
   have nb : (s.getReg .x20 != s.getReg .x21) = false := by simp [eq]
   let u := s.setPC (s.pc+4)
   rcases pc with pc | pc
-  · have pu : At 4890 u := pc_next pc (by decide)
-    refine (fixedOrd (o := o) (i := .BNE .x20 .x21 8100) pc rfl (by simp) (t := u)
+  · have pu : At 4892 u := pc_next pc (by decide)
+    refine (fixedOrd (o := o) (i := .BNE .x20 .x21 8092) pc rfl (by simp) (t := u)
       (by simp only [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,nb,
         Bool.false_eq_true,↓reduceIte,u])).reaches.bind ?_
     rintro _ rfl
-    apply (fixedOrd (i := .JAL .x0 96) pu rfl (by simp)
-      (t := execInstrBr u (.JAL .x0 96)) rfl).reaches.imp
+    apply (fixedOrd (i := .JAL .x0 88) pu rfl (by simp)
+      (t := execInstrBr u (.JAL .x0 88)) rfl).reaches.imp
     rintro _ rfl
-    exact ⟨pc_branch pu (signExtend21 96) rfl rfl,((hf.pc _).pc _).stream,hf.reported⟩
+    exact ⟨pc_branch pu (signExtend21 88) rfl rfl,((hf.pc _).pc _).stream,hf.reported⟩
   · apply (fixedOrd (o := o) (i := .BNE .x20 .x21 8004) pc rfl (by simp) (t := u)
       (by simp only [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,nb,
         Bool.false_eq_true,↓reduceIte,u])).reaches.imp
