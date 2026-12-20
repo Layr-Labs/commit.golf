@@ -25,8 +25,8 @@ def flag (d : Nat) := decide (1<groups d)
 theorem geometry : ∀ d : Fin 16,
     0<count d.val ∧ 2*count d.val≤65536 ∧ 0<width d.val ∧ width d.val≤4096 ∧
     0<groups d.val ∧ groups d.val≤32 ∧ count d.val=groups d.val*width d.val ∧
-    (1<groups d.val → 1024≤width d.val) ∧ exitWord d.val≤261312 ∧
-    exitWord d.val=(if d.val=0 then 261312 else start (d.val-1)) := by decide +kernel
+    (1<groups d.val → 1024≤width d.val) ∧ exitWord d.val≤261252 ∧
+    exitWord d.val=(if d.val=0 then 261252 else start (d.val-1)) := by decide +kernel
 
 theorem word_site (i : Nat) (op : Instr) (h : i<261375) (dec : Manifest.decodeBase (raw i)=some op)
     (s : MachineState) (pc : s.pc=wordPC i) : fetch Group.img s=some (.base op) := by
@@ -57,20 +57,26 @@ theorem setup_readonly (d : Fin 16) (s : MachineState) : (seq s (cmds d.val)).me
   rintro ⟨ins,_,eq⟩
   cases ins <;> simp [command] at eq
 
-theorem setup_post (d : Fin 16) (s : MachineState) (r : BaseRegs s) :
-    RowRegs (seq s (cmds d.val)) (flag d.val) (count d.val) (2*count d.val) := by
+theorem setup_post (d : Fin 16) (s : MachineState) (r : BaseRegs s) (cur : d.val<15 → Cursor s (2*count d.val-1)) :
+    RowRegs (seq s (cmds d.val)) (flag d.val) (2*count d.val-1) (count d.val-1) := by
   let t := seq s (cmds d.val)
   have st : t=(setup d.val).foldl execInstrBr s := by
     rw [← setup_eq d];simp [t,seq,ops,List.foldl_map,Straight.step,Function.comp_def];rfl
-  have h:=setup_regs s d r.heap
+  have hc := (geometry d).1
+  have cb := (geometry d).2.1
+  have ar : 4294971424+64*(2*count d.val-1) = 8*treeWord (2*(2*count d.val-1)) := by unfold treeWord;omega
+  have br : 4294971424+32*(2*count d.val-1) = 8*treeWord (2*count d.val-1) := by unfold treeWord;omega
+  have cr : 4294971424+64*(count d.val-1) = 8*treeWord (2*(count d.val-1)) := by unfold treeWord;omega
+  have cur' : d.val<15 → s.getReg .x10 = BitVec.ofNat 64 (4294971424+64*(2*count d.val-1)) ∧
+      s.getReg .x12 = BitVec.ofNat 64 (4294971424+32*(2*count d.val-1)) := by
+    intro h;rw [ar,br];exact ⟨(cur h).source,(cur h).target⟩
+  have h:=setup_regs s d r.heap cur'
   rw [←st] at h
   obtain ⟨a,b,c,mem⟩:=h
-  let saved : List Reg := [.x5,.x11,.x13,.x9,.x8,.x6]
+  let saved : List Reg := [.x5,.x11,.x13,.x9,.x8,.x1]
   have check : ∀ d : Fin 16, ∀ r∈saved, ∀ op∈cmds d.val, dest op≠some r := by decide +kernel
   have held (q : Reg) (hq : q∈saved) : t.getReg q=s.getReg q := keep s _ q (check d q hq)
-  have ar : 4294971424+64*count d.val = 8*treeWord (2*count d.val) := by unfold treeWord;omega
-  have br : 4294971424+32*count d.val = 8*treeWord (count d.val) := by unfold treeWord;omega
-  rw [ar] at a c; rw [br] at b
+  rw [ar] at a; rw [br] at b; rw [cr] at c
   exact {
     source := a
     target := b
@@ -82,7 +88,7 @@ theorem setup_post (d : Fin 16) (s : MachineState) (r : BaseRegs s) :
     width := (held .x11 (by decide)).trans r.width
     kind := (held .x13 (by decide)).trans r.kind
     out := (held .x8 (by decide)).trans r.out
-    mask := (held .x6 (by decide)).trans r.mask
+    mask := (held .x1 (by decide)).trans r.mask
     counter := fun hf => c (by simpa [flag] using hf)
   }
 
@@ -94,7 +100,7 @@ theorem edge_listed (d : Fin 16) (big : 1<groups d.val) :
   intro j hj s pc
   have h := (edge_sites d).resolve_left (by omega)
   have index := h ⟨j,by change j<2 at hj;omega⟩
-  have top:exitWord d.val≤261312 := (geometry d).2.2.2.2.2.2.2.2.1
+  have top:exitWord d.val≤261252 := (geometry d).2.2.2.2.2.2.2.2.1
   simp only [Fin.val_mk,List.getElem?_eq_getElem hj] at index
   apply word_site _ _ (by unfold exitWord at top;change j<2 at hj;omega) index s
   rw [pc,wordPC,wordPC,←BitVec.ofNat_add];apply congrArg;omega

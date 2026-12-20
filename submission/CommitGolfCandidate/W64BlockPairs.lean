@@ -44,7 +44,7 @@ theorem completed_pair (o : Oracle) (msg : Message) (key : Key) (s : MachineStat
 
 theorem completed_inputs (o : Oracle) (msg : Message) (key : Key) (s : MachineState) (b lane n : Nat)
     (hb : b<1024) (hl : lane<64) (low : 32≤n) (high : n<64)
-    (good : Good o key msg s.getReg (memoryView s) (16384*(b+1))) :
+    (bound : Nat) (good : Good o key msg s.getReg (memoryView s) bound) (enough : 16384*(b+1)≤bound) :
     let g := 65536+64*b+lane
     readBuffer s (unitAddr g n) 64 =
       Replay.children (QuartetCommit.physicalHeap o msg (chainSalts o key)) (indexAt g n) := by

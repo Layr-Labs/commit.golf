@@ -34,7 +34,7 @@ structure CommitLaw (stash : Oracle → Message → BitVec 192 → TD) : Prop wh
     (do let k ← $ᵗ BitVec 192
         pure (root o m k, stash o m k))
   runs : ∀ m z, z ∈ support (actual.run .commit m) →
-    z.exit = .success ∧ z.cycles = 502959270 ∧ z.oracleCalls = 43470847
+    z.exit = .success ∧ z.cycles = 502916231 ∧ z.oracleCalls = 43470847
 
 structure OpeningLaw (proofOf : Oracle → TD → Positions → Proof) : Prop where
   fixed : ∀ o td p, fixedOracleRun o (actual.scheme.opening td p) = pure (proofOf o td p)

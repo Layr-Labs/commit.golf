@@ -111,6 +111,7 @@ structure ManyPost (g l k : Nat) (s t : MachineState) : Prop where
   pc : t.pc=s.pc+W64word (4*laneSteps l k)
   regs : ∀ r : Reg, Reg.x10≠r → Reg.x12≠r → Reg.x14≠r → t.getReg r=s.getReg r
   outside : ∀ a n, a+n≤2^64 → (a+n≤8*treeWord g ∨ 8*treeWord (g+k+17)≤a) → readBuffer t a n=readBuffer s a n
+  entry : Entry t (g+k) (l+k) none
 
 theorem lane_post (g l k : Nat) (s t : MachineState) (lo : 65536≤g) (hi : g+k≤131072)
     (bound : l+k≤64) (r : Entry s g l none) (stride : s.getReg .x16=131072)
@@ -118,7 +119,7 @@ theorem lane_post (g l k : Nat) (s t : MachineState) (lo : 65536≤g) (hi : g+k�
   induction k generalizing g l s with
   | zero =>
     simp only [laneTrace,support_pure,Set.mem_singleton_iff] at hit
-    subst t;exact ⟨by simp [W64word,laneSteps],fun _ _ _ _ => rfl,fun _ _ _ _ => rfl⟩
+    subst t;exact ⟨by simp [W64word,laneSteps],fun _ _ _ _ => rfl,fun _ _ _ _ => rfl,r⟩
   | succ k ih =>
     rw [laneTrace,mem_support_bind_iff] at hit
     obtain ⟨u,one,more⟩:=hit
@@ -133,6 +134,7 @@ theorem lane_post (g l k : Nat) (s t : MachineState) (lo : 65536≤g) (hi : g+k�
     · intro a n fit apart
       exact (q.outside _ _ fit (by unfold treeWord at *;omega)).trans
         (p.outside _ _ fit (by unfold treeWord at *;omega))
+    · simpa only [show g+1+k=g+(k+1) by omega,show l+1+k=l+(k+1) by omega] using q.entry
 
 theorem lane_run (g l k : Nat) (s : MachineState) (lo : 65536≤g) (hi : g+k≤131072)
     (bound : l+k≤64) (r : Entry s g l none) (stride : s.getReg .x16=131072) (pc : s.pc=wordPC (GroupCode.startWord l)) :

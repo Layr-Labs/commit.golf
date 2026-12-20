@@ -28,39 +28,41 @@ private theorem end_pc : ∀ d : Fin 16, 1<groups d.val →
     (wordPC (head d.val+6*width d.val)+4)+signExtend21 (backImm d.val)=wordPC (head d.val) := by decide +kernel
 
 theorem edge_run (d : Fin 16) (s : MachineState) (m left : Nat) (pos : 0<left) (bound : left≤groups d.val)
-    (inv : m+(left-1)*width d.val=2*count d.val)
+    (inv : m+1=count d.val+(left-1)*width d.val)
     (pc : s.pc=wordPC (head d.val+6*width d.val))
-    (r : RowRegs s (flag d.val) m (2*count d.val)) :
+    (r : RowRegs s (flag d.val) m (count d.val-1)) :
     Runs Group.img s (Pure.pure (passEndState d.val left s)) (edgeSteps d.val left) 0 := by
   by_cases big : 1<groups d.val
   · have code := edge_listed d big
-    have br : fetch Group.img s=some (.base (.BEQ .x12 .x20 8)) :=
+    have br : fetch Group.img s=some (.base (.BEQ .x10 .x20 8)) :=
       code 0 (by simp [edge]) s (by rw [pc];simp)
     have e := end_pc d big
-    have x12 := r.target
+    have x10 := r.source
     have x20 := r.counter (decide_eq_true big)
     have gm := geometry d
     by_cases last : left=1
-    · have hm : m=2*count d.val := by rw [last,Nat.sub_self,Nat.zero_mul,Nat.add_zero] at inv;exact inv
-      have eq12 : s.getReg .x12=s.getReg .x20 := by rw [x12,x20,hm]
-      have st : ordinaryStep s (.base (.BEQ .x12 .x20 8))=some (s.setPC (wordPC (exitWord d.val))) := by
+    · have hm : m=count d.val-1 := by rw [last,Nat.sub_self,Nat.zero_mul,Nat.add_zero] at inv;omega
+      have eq12 : s.getReg .x10=s.getReg .x20 := by rw [x10,x20,hm]
+      have st : ordinaryStep s (.base (.BEQ .x10 .x20 8))=some (s.setPC (wordPC (exitWord d.val))) := by
         simp only [ordinaryStep,memoryArgumentsValid,memAccess,ite_true,execInstrBr,
           eq12,beq_self_eq_true,ite_true,pc,e.1]
       simpa only [edgeSteps,passEndState,ite_eq_left big,ite_eq_left last] using unit br st rfl
     · have wpos : 0<width d.val := gm.2.2.1
       have cbound : 2*count d.val≤65536 := gm.2.1
-      have hlt : m<2*count d.val := by
+      have hlt : count d.val-1<m ∧ m<2*count d.val := by
         have ge1 : 1≤left-1 := by omega
         have pos_prod : 0<(left-1)*width d.val := Nat.mul_pos (by omega) wpos
+        have le : (left-1)*width d.val≤groups d.val*width d.val := Nat.mul_le_mul_right _ (by omega)
+        have ec := gm.2.2.2.2.2.2.1
         omega
-      have ne12 : s.getReg .x12≠s.getReg .x20 := by
-        rw [x12,x20];intro h
+      have ne12 : s.getReg .x10≠s.getReg .x20 := by
+        rw [x10,x20];intro h
         have v := congrArg BitVec.toNat h
         unfold wordAddress treeWord at v
         rw [BitVec.toNat_ofNat,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega),Nat.mod_eq_of_lt (by omega)] at v
         omega
       let u:=s.setPC (s.pc+4)
-      have stepB : ordinaryStep s (.base (.BEQ .x12 .x20 8))=some u := by
+      have stepB : ordinaryStep s (.base (.BEQ .x10 .x20 8))=some u := by
         simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,beq_iff_eq,ne12,u]
       have back : fetch Group.img u=some (.base (.JAL .x0 (backImm d.val))) :=
         code 1 (by simp [edge]) u (by change s.pc+4=_;rw [pc];rfl)
@@ -77,10 +79,10 @@ theorem edge_run (d : Fin 16) (s : MachineState) (m left : Nat) (pos : 0<left) (
     simp [id_]
 
 theorem edge_post (d : Fin 16) (m left : Nat) (s : MachineState) (pos : 0<left)
-    (bound : left≤groups d.val) (r : RowRegs s (flag d.val) m (2*count d.val)) (pc : s.pc=wordPC (head d.val+6*width d.val)) :
+    (bound : left≤groups d.val) (r : RowRegs s (flag d.val) m (count d.val-1)) (pc : s.pc=wordPC (head d.val+6*width d.val)) :
     let t:=passEndState d.val left s
-    t.pc=wordPC (edgePC d.val left) ∧ t.mem=s.mem ∧ BaseRegs t ∧
-    (1<left → RowRegs t (flag d.val) m (2*count d.val)) := by
+    t.pc=wordPC (edgePC d.val left) ∧ t.mem=s.mem ∧ BaseRegs t ∧ Cursor t m ∧
+    (1<left → RowRegs t (flag d.val) m (count d.val-1)) := by
   by_cases big : 1<groups d.val
   · let t:=s.setPC (wordPC (edgePC d.val left))
     have keep (q : Reg) : t.getReg q=s.getReg q := MachineState.getReg_setPC
@@ -88,7 +90,7 @@ theorem edge_post (d : Fin 16) (m left : Nat) (s : MachineState) (pos : 0<left)
       ⟨(keep _).trans r.h0,(keep _).trans r.width,(keep _).trans r.kind,
        (keep _).trans r.heap,(keep _).trans r.out,(keep _).trans r.mask⟩
     simp only [passEndState,ite_eq_left big]
-    refine ⟨rfl,rfl,base,fun _ => ?_⟩
+    refine ⟨rfl,rfl,base,⟨(keep _).trans r.source,(keep _).trans r.target⟩,fun _ => ?_⟩
     exact { toBaseRegs := base
             source := (keep _).trans r.source
             target := (keep _).trans r.target
@@ -98,6 +100,6 @@ theorem edge_post (d : Fin 16) (m left : Nat) (s : MachineState) (pos : 0<left)
             counter := fun hf => (keep _).trans (r.counter hf) }
   · have one : left=1 := by omega
     simp only [passEndState,ite_eq_right big,edgePC,ite_eq_left one,exitWord,Nat.add_zero]
-    exact ⟨pc,True.intro,r.toBaseRegs,fun h => False.elim (by omega)⟩
+    exact ⟨pc,True.intro,r.toBaseRegs,r.cursor,fun h => False.elim (by omega)⟩
 
 end CommitGolfCandidate.W64.Upper

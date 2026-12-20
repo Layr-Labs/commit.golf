@@ -42,12 +42,8 @@ private theorem writeBits_sameCore {bits : Nat} {a b : MachineState} (h : SameCo
 
 attribute [local irreducible] execute writeBits ArtifactEncoding.decode
 
-def biasInitOps : List Cmd := [
-  .lui .x14 130065, .addi .x14 .x14 2160, .add .x14 .x14 .x15, .save .x14 11,
-  .lui .x16 513, .add .x16 .x16 .x15, .slli .x16 .x16 11, .save .x16 12]
-
 def bootState (s : MachineState) (key : Key) : MachineState :=
-  (seq (TwoPermutationPrototype.Grouped.readyState s key) biasInitOps).setPC (wordPC 38)
+  (TwoPermutationPrototype.Grouped.readyState s key).setPC (wordPC 38)
 
 private theorem decodeBaseOf (w : BitVec 32) (op : Instr) (h : Manifest.decodeBase w=some op) :
     decodeInstruction w=some (.base op) := by
@@ -100,25 +96,13 @@ private theorem post_run (s : MachineState) (pc : s.pc=wordPC 261342) (fuel : Na
   · interval_cases i <;> rfl
   · interval_cases i <;> rfl
 
-private theorem bias_words : ∀ j : Fin 8,
-    Manifest.decodeBase (Artifact.commitCode.get 32 ⟨261366+j.val,by have:=j.isLt;omega⟩) =
-      some ((ops biasInitOps)[j.val]?.getD .EBREAK) := by decide +kernel
+private theorem boot_exit_fetch (s : MachineState) (pc : s.pc=wordPC 261366) :
+    fetch candidate s=some (.base (.JAL .x0 1051840)) := by
+  have w : Manifest.decodeBase (Artifact.commitCode.get 32 ⟨261366,by decide⟩)=some (.JAL .x0 1051840) := by decide +kernel
+  exact (W64.fetched candidate Artifact.commitCode rfl s 261366 (by decide) (by decide) pc).trans (decodeBaseOf _ _ w)
 
-private theorem bias_listed : Seg.Listed candidate (wordPC 261366) (ops biasInitOps) := by
-  intro j hj s p
-  have small : j < 8 := by simpa [ops,biasInitOps] using hj
-  have pc : s.pc=wordPC (261366+j) := by rw [p,wordPC,wordPC,←BitVec.ofNat_add];apply congrArg;omega
-  have d := bias_words ⟨j,small⟩
-  simp only [List.getElem?_eq_getElem hj,Option.getD_some] at d
-  exact (W64.fetched candidate Artifact.commitCode rfl s (261366+j) (by omega) (by omega) pc).trans (decodeBaseOf _ _ d)
-
-private theorem boot_exit_fetch (s : MachineState) (pc : s.pc=wordPC 261374) :
-    fetch candidate s=some (.base (.JAL .x0 1051808)) := by
-  have w : Manifest.decodeBase (Artifact.commitCode.get 32 ⟨261374,by decide⟩)=some (.JAL .x0 1051808) := by decide +kernel
-  exact (W64.fetched candidate Artifact.commitCode rfl s 261374 (by decide) (by decide) pc).trans (decodeBaseOf _ _ w)
-
-private theorem boot_exit_step (s : MachineState) (pc : s.pc=wordPC 261374) :
-    ordinaryStep s (.base (.JAL .x0 1051808))=some (s.setPC (wordPC 38)) := by
+private theorem boot_exit_step (s : MachineState) (pc : s.pc=wordPC 261366) :
+    ordinaryStep s (.base (.JAL .x0 1051840))=some (s.setPC (wordPC 38)) := by
   simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,MachineState.setReg,pc,wordPC,signExtend21]
 
 private def nonPC (op : Instr) : Bool := match op with
@@ -181,10 +165,10 @@ private theorem draw_run (pre : MachineState) (pc : pre.pc=wordPC 261341)
   rw [sz,src] at raw;exact raw
 
 theorem setup_run (s : MachineState) (e : CommitEntry s) (fuel : Nat) :
-    execute candidate (48+fuel) s true = (do
+    execute candidate (40+fuel) s true = (do
       let key ← liftM ($ᵗ Key : ProbComp Key)
       let z ← execute candidate fuel (bootState s key) true
-      return z.charge 51 0) := by
+      return z.charge 43 0) := by
   have r := seed_registers s e
   let s1 := s.setPC (wordPC 261328)
   have e0 := boot_entry_fetch s e.pc
@@ -199,7 +183,7 @@ theorem setup_run (s : MachineState) (e : CommitEntry s) (fuel : Nat) :
     unfold prePrefix; simp only [MachineState.getReg,pre_regs]; exact r.target
   have p_sz : (prePrefix s1 13).getReg .x11=24 := by
     unfold prePrefix; simp only [MachineState.getReg,pre_regs]; exact r.size
-  rw [show 48+fuel=(13+(1+(24+(8+(1+fuel)))))+1 by omega,
+  rw [show 40+fuel=(13+(1+(24+(1+fuel))))+1 by omega,
       CommitGolfCandidate.execute_ordinary_step candidate _ s s1 _ true e0 e1,
       pre_run s1 rfl,
       draw_run (prePrefix s1 13) pre_pc p_sel p_src p_sz]
@@ -213,19 +197,12 @@ theorem setup_run (s : MachineState) (e : CommitEntry s) (fuel : Nat) :
   have p_pc : p1.pc=wordPC 261366 := by
     dsimp [p1];simp [postPrefix,postOps,setupOps,List.drop,List.take,List.foldl,execInstrBr,MachineState.setPC,w_pc];rfl
   have p_eq := fold_nonpc (postOps.take 24) (by decide) w1 w0 w_eq
-  have b_run := Straight.run candidate p1 biasInitOps (p_pc ▸ bias_listed) (1+fuel)
-  simp only [Nat.mul_zero,Nat.add_zero,pure_bind] at b_run
-  change execute candidate (8+(1+fuel)) (postPrefix w1 24) true = _ at b_run
-  rw [b_run]
-  let b1 := seq p1 biasInitOps
-  have b_pc : b1.pc=wordPC 261374 := by dsimp [b1];rw [seq_pc,p_pc];rfl
-  have b_eq := seq_nonpc biasInitOps p1 (TwoPermutationPrototype.Grouped.readyState s k) p_eq
-  have state_eq : b1.setPC (wordPC 38)=bootState s k := sameCore_setPC b_eq (wordPC 38)
+  have state_eq : p1.setPC (wordPC 38)=bootState s k := sameCore_setPC p_eq (wordPC 38)
   rw [Nat.add_comm 1 fuel,
-      CommitGolfCandidate.execute_ordinary_step candidate _ b1 (b1.setPC (wordPC 38)) fuel true
-        (boot_exit_fetch b1 b_pc) (boot_exit_step b1 b_pc),
+      CommitGolfCandidate.execute_ordinary_step candidate _ p1 (p1.setPC (wordPC 38)) fuel true
+        (boot_exit_fetch p1 p_pc) (boot_exit_step p1 p_pc),
       state_eq]
-  simp only [bind_assoc,pure_bind,Execution.charge,instructionCycles,biasInitOps,List.length]
+  simp only [bind_assoc,pure_bind,Execution.charge,instructionCycles,List.length]
   apply bind_congr;intro z;cases z;simp <;> omega
 
 end CommitGolfCandidate.W64.Setup

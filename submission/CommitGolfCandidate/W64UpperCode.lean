@@ -11,41 +11,30 @@ set_option maxHeartbeats 900000
 attribute [local irreducible] ArtifactEncoding.decode
 
 def setup : Nat → List Instr
-  | 15 => [.LUI .x12 256, .ADD .x20 .x12 .x12, .ADD .x12 .x9 .x12, .ADD .x20 .x9 .x20, .ADDI .x10 .x20 0]
-  | 14 => [.LUI .x12 128, .ADD .x20 .x12 .x12, .ADD .x12 .x9 .x12, .ADD .x20 .x9 .x20, .ADDI .x10 .x20 0]
-  | 13 => [.LUI .x12 64, .ADD .x20 .x12 .x12, .ADD .x12 .x9 .x12, .ADD .x20 .x9 .x20, .ADDI .x10 .x20 0]
-  | 12 => [.LUI .x12 32, .ADD .x20 .x12 .x12, .ADD .x12 .x9 .x12, .ADD .x20 .x9 .x20, .ADDI .x10 .x20 0]
-  | 11 => [.LUI .x12 16, .ADD .x20 .x12 .x12, .ADD .x12 .x9 .x12, .ADD .x20 .x9 .x20, .ADDI .x10 .x20 0]
-  | 10 => [.LUI .x12 8, .ADD .x10 .x12 .x12, .ADD .x12 .x9 .x12, .ADD .x10 .x9 .x10]
-  | 9 => [.LUI .x12 4, .ADD .x10 .x12 .x12, .ADD .x12 .x9 .x12, .ADD .x10 .x9 .x10]
-  | 8 => [.LUI .x12 2, .ADD .x10 .x12 .x12, .ADD .x12 .x9 .x12, .ADD .x10 .x9 .x10]
-  | 7 => [.LUI .x12 1, .ADD .x10 .x12 .x12, .ADD .x12 .x9 .x12, .ADD .x10 .x9 .x10]
-  | 6 => [.LUI .x10 1, .SRLI .x12 .x10 1, .ADD .x12 .x9 .x12, .ADD .x10 .x9 .x10]
-  | 5 => [.ADDI .x12 .x9 1024, .ADDI .x10 .x12 1024]
-  | 4 => [.ADDI .x12 .x9 512, .ADDI .x10 .x9 1024]
-  | 3 => [.ADDI .x12 .x9 256, .ADDI .x10 .x9 512]
-  | 2 => [.ADDI .x12 .x9 128, .ADDI .x10 .x9 256]
-  | 1 => [.ADDI .x12 .x9 64, .ADDI .x10 .x9 128]
-  | 0 => [.ADDI .x12 .x9 32, .ADDI .x10 .x9 64]
+  | 15 => [.LUI .x20 512, .ADDI .x20 .x20 4064, .ADD .x12 .x9 .x20, .ADD .x10 .x12 .x20, .ADDI .x20 .x12 4064]
+  | 14 => [.ADDI .x20 .x12 4064]
+  | 13 => [.ADDI .x20 .x12 4064]
+  | 12 => [.ADDI .x20 .x12 4064]
+  | 11 => [.ADDI .x20 .x12 4064]
   | _ => []
 
 def start : Nat → Nat
-  | 15 => 193667
-  | 14 => 218250
-  | 13 => 230545
-  | 12 => 236696
-  | 11 => 242847
-  | 10 => 248998
-  | 9 => 255146
-  | 8 => 258222
-  | 7 => 259762
-  | 6 => 260534
-  | 5 => 260922
-  | 4 => 261116
-  | 3 => 261214
-  | 2 => 261264
-  | 1 => 261290
-  | 0 => 261304
+  | 15 => 193655
+  | 14 => 218238
+  | 13 => 230529
+  | 12 => 236676
+  | 11 => 242823
+  | 10 => 248970
+  | 9 => 255114
+  | 8 => 258186
+  | 7 => 259722
+  | 6 => 260490
+  | 5 => 260874
+  | 4 => 261066
+  | 3 => 261162
+  | 2 => 261210
+  | 1 => 261234
+  | 0 => 261246
   | _ => 0
 
 def count (d : Nat) := 2^d
@@ -54,9 +43,9 @@ def groups (d : Nat) := count d / width d
 def head (d : Nat) := start d+(setup d).length
 def backImm (d : Nat) : BitVec 21 := BitVec.ofNat 21 (2097152 - 4*(6*width d+1))
 
-def body : List Instr := [.ECALL,.LHU .x31 .x12 28,.AND .x31 .x31 .x6,.SW .x12 .x31 28,
-    .ADDI .x10 .x10 64,.ADDI .x12 .x12 32]
-def edge (d : Nat) : List Instr := [.BEQ .x12 .x20 8,.JAL .x0 (backImm d)]
+def body : List Instr := [.ECALL,.LHU .x31 .x12 28,.AND .x31 .x31 .x1,.SW .x12 .x31 28,
+    .ADDI .x10 .x10 4032,.ADDI .x12 .x12 4064]
+def edge (d : Nat) : List Instr := [.BEQ .x10 .x20 8,.JAL .x0 (backImm d)]
 
 def raw (i : Nat) := if h : i < 261375 then Artifact.commitCode.get 32 ⟨i,h⟩ else 0
 
@@ -72,7 +61,7 @@ theorem edge_sites (d : Fin 16) : testedEdge d.val := by
   exact check d
 
 private def pattern (i : Nat) : BitVec 32 := match i%6 with
-  | 0 => 0x73 | 1 => 0x01c65f83 | 2 => 0x006fffb3 | 3 => 0x01f62e23 | 4 => 0x04050513 | _ => 0x02060613
+  | 0 => 0x73 | 1 => 0x01c65f83 | 2 => 0x001fffb3 | 3 => 0x01f62e23 | 4 => 0xfc050513 | _ => 0xfe060613
 
 private def checkSlice (d first len : Nat) := (List.range len).all fun j =>
   raw (head d + (first+j)) == pattern (first+j)
@@ -915,13 +904,19 @@ theorem body_sites (d : Fin 16) (j : Nat) (hj : j<6*width d.val) : wordOk d.val 
   · exact stage14 j hj
   · exact stage15 j hj
 
-theorem setup_regs (s : MachineState) (d : Fin 16) (heap : s.getReg .x9 = 4294971424) :
+theorem setup_regs (s : MachineState) (d : Fin 16) (heap : s.getReg .x9 = 4294971424)
+    (cur : d.val<15 → s.getReg .x10 = BitVec.ofNat 64 (4294971424+64*(2*count d.val-1)) ∧
+      s.getReg .x12 = BitVec.ofNat 64 (4294971424+32*(2*count d.val-1))) :
     let t := (setup d.val).foldl execInstrBr s
-    t.getReg .x10 = BitVec.ofNat 64 (4294971424+64*count d.val) ∧
-    t.getReg .x12 = BitVec.ofNat 64 (4294971424+32*count d.val) ∧
-    (1 < groups d.val → t.getReg .x20 = BitVec.ofNat 64 (4294971424+64*count d.val)) ∧ t.mem=s.mem := by
+    t.getReg .x10 = BitVec.ofNat 64 (4294971424+64*(2*count d.val-1)) ∧
+    t.getReg .x12 = BitVec.ofNat 64 (4294971424+32*(2*count d.val-1)) ∧
+    (1 < groups d.val → t.getReg .x20 = BitVec.ofNat 64 (4294971424+64*(count d.val-1))) ∧ t.mem=s.mem := by
   have hd := d.isLt
   generalize d.val=n at *
-  interval_cases n <;> simp [setup,execInstrBr,TwoPermutationPrototype.Opening.getReg_setReg,MachineState.getReg_setPC,heap,count,groups,width,signExtend12,show s.getReg .x0=0 from rfl] <;> rfl
+  interval_cases n
+  all_goals first
+    | (simp [setup,execInstrBr,TwoPermutationPrototype.Opening.getReg_setReg,MachineState.getReg_setPC,heap,count,groups,width,signExtend12,show s.getReg .x0=0 from rfl] <;> rfl)
+    | (obtain ⟨c10,c12⟩ := cur (by decide)
+       simp [setup,execInstrBr,TwoPermutationPrototype.Opening.getReg_setReg,MachineState.getReg_setPC,heap,count,groups,width,signExtend12,c10,c12] at * <;> rfl)
 
 end CommitGolfCandidate.W64.Upper

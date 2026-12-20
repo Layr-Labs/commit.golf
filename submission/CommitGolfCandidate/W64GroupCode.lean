@@ -54,7 +54,7 @@ private def emit (lane : Nat) (prev : Option Op) : List Op → List (BitVec 32)
 
 def groupWords (lane : Nat) := emit lane none schedule
 def width (lane : Nat) := 196+bump lane
-def startWord (lane : Nat) := 181064+196*lane+(lane/2-(if 64≤lane then 1 else 0))
+def startWord (lane : Nat) := 181072+196*lane+(lane/2-(if 64≤lane then 1 else 0))
 
 def delivered (lane j : Nat) : BitVec 32 :=
   let n := startWord lane+j
