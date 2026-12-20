@@ -15,10 +15,10 @@ theorem admission : Artifact.submission.Admission := by
   cases p <;> simp only [Artifact.submission,Image.Valid,Image.byteSize,LayoutValid,
     dataBase,ArtifactEncoding.length_decode] <;> decide
 
-def commitSteps : Nat := 355845735
+def commitSteps : Nat := 355838192
 
-theorem commit_ledger : commitSteps = 355845735 ∧ commitSteps ≤ 2^31 ∧
-    commitSteps + 7*50656511 + 29*16777216 + 2*16777216 = 1230535008 := by decide
+theorem commit_ledger : commitSteps = 355838192 ∧ commitSteps ≤ 2^31 ∧
+    commitSteps + 7*50656511 + 29*16777216 + 2*16777216 = 1230527465 := by decide
 
 def tailBits (k f l : Nat) := 626*k + 46*f - 7*l
 def wire (k f l : Nat) := 384*k + 24*f + (tailBits k f l + 7)/8

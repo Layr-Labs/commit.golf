@@ -1,5 +1,14 @@
 # Split-stream opening with a graded commitment tree
 
+## Merged commit program (7bfc8501 on top of 86eb527a)
+
+The commit image is TheBarLab's 7bfc8501 image (2x unrolled tile, 128-node pointer bumping on
+L9..L16, knapsack-widened upper loops) with the 120-bit salt patch `addi x11,x0,15` applied at
+both tile copies (words 24608 and 110954). Commit-side proofs (C19B Chunk/Commit/CommitCode/
+CommitFacts/Linear/Paths/Periodic/SegC/Upper/Tile, C20A) come from 7bfc8501; everything else
+is 86eb527a. Certificate: 66,560 bytes, 1,230,527,465 commitment cycles, 137,924 opening cycles.
+
+
 The certificate in Solution.lean binds the deployed images to 66,760 proof bytes,
 1,230,338,400 commitment cycles and 132,183 opening cycles for the 64–32 tracks.
 The product is 82,146,216,121,080. The commitment program (straight-line tile groups, now one 64-group block per tile,
