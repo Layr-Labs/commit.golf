@@ -55,16 +55,16 @@ private theorem halt {s : MachineState} {n : Nat} (small : n<Machine.Code.openin
 
 theorem finish (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (batch : ps.card=128) (s : MachineState)
     (ip : s.pc=pcAt 50995) (frame : CapFrame td ps tree salt 171 s) (fuel : Nat) :
-    ∃ z,execute Machine.Code.opening.image (fuel+7) s true=pure ⟨.success,z,7,0⟩ ∧ z.getReg .x11=W 69380 ∧
+    ∃ z,execute Machine.Code.opening.image (fuel+6) s true=pure ⟨.success,z,6,0⟩ ∧ z.getReg .x11=W 69380 ∧
       (Good tree salt ps → ∀ j,j<69380 → byte z (proofBase+j)=BitVec.ofNat 8 (wire tree salt ps/2^(8*j))) := by
   obtain ⟨u,sw,after,bits⟩:=flush td ps tree salt s ip frame
   have ag : HAgree emptyRegs u:=by intro r v h;cases r <;> cases h;rfl
-  obtain ⟨z,footer,last,regs,frameEnd,_⟩:=runHeader 50996 5 u _ exitRegs after ag exitRegsFacts (by decide)
+  obtain ⟨z,footer,last,regs,frameEnd,_⟩:=runHeader 50996 4 u _ exitRegs after ag exitRegsFacts (by decide)
   obtain ⟨a,b,c⟩:=exitKnown
-  have stop:=halt (by decide : 51001<Machine.Code.opening.count) last (Machine.stood (by decide : Machine.stands .opening 51001 .ECALL)) (regs _ _ a) (regs _ _ b) fuel
+  have stop:=halt (by decide : 51000<Machine.Code.opening.count) last (Machine.stood (by decide : Machine.stands .opening 51000 .ECALL)) (regs _ _ a) (regs _ _ b) fuel
   refine ⟨z,?_,regs _ _ c,?_⟩
   · have run:=(sw.trans footer) (fuel+1) true
-    rw [show fuel+7=(fuel+1)+(1+5) by omega,run,stop,pure_bind];rfl
+    rw [show fuel+6=(fuel+1)+(1+4) by omega,run,stop,pure_bind];rfl
   · intro g j hj
     rw [frameEnd _ (by unfold proofBase;omega) (Or.inr (by unfold proofBase;omega))]
     apply BitVec.eq_of_getLsbD_eq;intro b hb

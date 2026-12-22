@@ -18,7 +18,7 @@ def baseRegs (k r : Nat) : NRegs := fun reg=>match reg with
   | .x16=>some k | .x18=>some (k*2^3+indexBase) | .x23=>some 96 | .x24=>some Late.rowBase | .x25=>some 216 | .x27=>some 16777216
   | _=>zeroRegs reg
 def finishRegs (k : Nat) : NRegs := fun reg=>match reg with
-  | .x8=>some tdAddress | .x9=>some (indexBase+8*k) | .x16=>some k | _=>zeroRegs reg
+  | .x0=>some 0 | .x8=>some tdAddress | .x9=>some (indexBase+8*k) | .x15=>some proofBase | .x16=>some k | _=>none
 def stageRegs (k r g h : Nat) : NRegs := fun reg=>match reg with
   | .x19=>some (96*g) | .x20=>some (if h=0 then Late.rowBase+184*(12*g)+1024 else rowAddress (h-1) (baseIndex g h))
   | .x21=>some (nodeAddress h (baseIndex g h)) | .x22=>if h=0 then none else some (baseIndex g h)

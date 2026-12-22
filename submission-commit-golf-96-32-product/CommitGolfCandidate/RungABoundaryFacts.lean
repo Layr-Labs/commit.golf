@@ -7,7 +7,7 @@ open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 open R4b (NRegs Agree number)
 open S4.Machine (W indexBase proofBase valueBase)
 open Late (levelCount nodeAddress rowAddress)
-/-- Registers the writers read at their mode entry (18197 batch, 5275 ordinary). -/
+/-- Registers the writers read at their mode entry (39192 batch, 5275 ordinary). -/
 def entryRegs (k : Nat) : NRegs:=fun reg=>match reg with
   | .x6=>some 128 | .x12=>some tdAddress | .x13=>some indexBase | .x15=>some proofBase | .x16=>some k | _=>none
 theorem setupOK (k : Nat) : okList (abi k) initOps := by

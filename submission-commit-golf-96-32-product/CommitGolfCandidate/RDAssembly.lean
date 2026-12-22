@@ -126,7 +126,7 @@ private theorem term (pre : Prelude) : Late.submission.Termination := by
 
 private theorem machineProperty (pre : Prelude) (o : Oracle) (m : Message) (ps : Positions) :
     ∃ f : Draw→MachineResult, (o.run (Late.submission.honestMachine m ps) =ᵈ (($ᵗ Draw) >>= fun r=>pure (f r,78430596+RungD.publicCalls 5 ps))) ∧
-        ∀ r,(f r).success=true ∧ (f r).commitCycles≤837074395 ∧ (ps.card=BATCH → (f r).openingCycles≤98074) := by
+        ∀ r,(f r).success=true ∧ (f r).commitCycles≤837074395 ∧ (ps.card=BATCH → (f r).openingCycles≤97933) := by
   obtain ⟨s,run,_⟩:=law o m
   let td (r : Draw):=(Late.submission.readCommit (issued (s r))).2
   let oe (r : Draw):=result pre o (td r) ps
@@ -145,7 +145,7 @@ private theorem honestSupport (pre : Prelude) (o : Oracle) (m : Message) (ps : P
   obtain ⟨r,_,h⟩:=hx;exact ⟨r,by simpa only [support_pure,Set.mem_singleton_iff] using h⟩
 
 include ch in
-theorem certified (pre : Prelude) (hidden : Late.submission.scheme.Hiding HIDING_ERROR) : Certificate Late.submission 69380 837074395 98074 where
+theorem certified (pre : Prelude) (hidden : Late.submission.scheme.Hiding HIDING_ERROR) : Certificate Late.submission 69380 837074395 97933 where
   admission:=Late.admission
   termination:=term ch pre
   machineSuccess:=by
@@ -154,7 +154,7 @@ theorem certified (pre : Prelude) (hidden : Late.submission.scheme.Hiding HIDING
     exact prEvent_uniform_bind_pure_eq_one (fun r=>(f r,78430596+RungD.publicCalls 5 p)) _ (fun r=>(ok r).1)
   proverCycles:=by
     intro o m p b;obtain ⟨f,run,ok⟩:=machineProperty pre o m p
-    rw [run.prEvent_eq (fun x=>x.1.commitCycles≤837074395 ∧ x.1.openingCycles≤98074)]
+    rw [run.prEvent_eq (fun x=>x.1.commitCycles≤837074395 ∧ x.1.openingCycles≤97933)]
     exact prEvent_uniform_bind_pure_eq_one (fun r=>(f r,78430596+RungD.publicCalls 5 p)) _ (fun r=>⟨(ok r).2.1,(ok r).2.2 b⟩)
   completeness:=by
     intro o m p;apply (prEvent_eq_one_iff _ _).mpr;intro x hx

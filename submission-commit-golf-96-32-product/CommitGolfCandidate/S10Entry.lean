@@ -31,17 +31,15 @@ theorem initialFlags (td : Trapdoor) (ps : Positions) : Marked ps 0 (initial td 
 
 theorem enter (td : Trapdoor) (ps : Positions) (batch : ps.card=128) (tree : Levels) (salt : SaltTape)
     (s0 : MachineState) (ready : S4.Open.ReadyAtOne td ps s0) :
-    ∃ s,Runs .opening s0 s 23 23 ∧ s.pc=pcAt 21019 ∧ Frame td ps tree salt 0 0 s := by
+    ∃ s,Runs .opening s0 s 16 16 ∧ s.pc=pcAt 21019 ∧ Frame td ps tree salt 0 0 s := by
   have count : s0.getReg .x16=W 128:=(ready.regs .x16 (by simp)).trans (congrArg W batch)
-  have at8 : s0.pc=pcAt 8:=by
+  have at0 : s0.pc=pcAt 21003:=by
     have h:=ready.pc;rw [if_pos batch] at h;exact h.trans rfl
   have start : HAgree abiRegs s0:=by
     intro r w h
     cases r <;> simp only [abiRegs,Option.some.injEq,reduceCtorEq] at h
     all_goals subst w;first | exact count | rfl | exact ready.regs _ (by simp)
-  have j1:=Machine.jump .opening 8 20997 s0 at8 (by decide)
-  let s7:=s0.setPC (pcAt 20997)
-  obtain ⟨z,r3,ip,v3,m3,_⟩:=runHeader 20997 22 s7 _ fastSetup rfl (samePC _ _ _ start) fastSetupFacts (by decide)
+  obtain ⟨z,r3,ip,v3,m3,_⟩:=runHeader 21003 16 s0 _ fastSetup at0 start fastSetupFacts (by decide)
   have get (r : Reg) (v : Word) (h : expected r=some v) :=v3 r v (bootKnown r v h)
   have oldByte : ScratchOnly s0 z:=
     fun q h out=>m3 _ h out
@@ -51,7 +49,7 @@ theorem enter (td : Trapdoor) (ps : Positions) (batch : ps.card=128) (tree : Lev
   have src : Sources td ps z:=fun q lo hi=>(oldByte q (by unfold Machine.valueBase at hi;omega) (Or.inr (by unfold tdBase at lo;omega))).trans (ready.bytes q (by unfold Machine.valueBase at hi;omega))
   have tm:=tableOfBytes (initialTable td ps) (s:=initial td ps) (t:=z) (fun q lo hi=>(oldByte q (by unfold capBase tableBase at hi;omega) (Or.inr (by unfold capBase tableBase at lo;omega))).trans (ready.bytes q (by unfold capBase tableBase at hi;omega)))
   have mk : Marked ps 0 z:=fun q h=>(oldByte _ (by omega) (Or.inl (by omega))).trans ((ready.bytes _ (by omega)).trans (initialFlags td ps q h))
-  refine ⟨z,(j1.trans r3),ip,
+  refine ⟨z,r3,ip,
     ⟨ag,get _ _ rfl,get _ _ rfl,get _ _ rfl,get _ _ rfl,get _ _ rfl,src,tm,mk,?_⟩⟩
   exact fun _=>⟨fun j h=>by change j<0 at h;omega,fun h=>False.elim (h rfl)⟩
 end CommitGolfCandidate.S10

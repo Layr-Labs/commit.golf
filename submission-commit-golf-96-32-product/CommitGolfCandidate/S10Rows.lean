@@ -23,7 +23,7 @@ theorem markChanged {ps : Positions} {r : Nat} {s t : MachineState} (br : r<ps.c
 structure Frame (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (t l : Nat) (s : MachineState) : Prop where
   consts : Agree (fixed t) s
   out : s.getReg .x19=W (proofBase+8*((4029*(64*t+lead l))/64))
-  count : s.getReg .x9=W (2-t)
+  count : s.getReg .x9=W (indexBase+1024)
   flagBase : s.getReg .x24=512
   one : s.getReg .x25=1
   buffer : s.getReg .x15=W proofBase

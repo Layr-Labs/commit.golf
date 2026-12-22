@@ -1,6 +1,39 @@
-# Opener: cache reads, 92·i rows, one-LHU cap flags, MUL-free upper base, grouped cap pointers, immediate flag mark
+# Check-free rebuild loop and glue trims on the cache-read S10 opener (`837,172,328 × 69,380`)
 
-This 96-byte compression candidate certifies commitment in `837,074,395` cycles, 128-position opening in `98,074` cycles, and `69,380` proof bytes. Total prover work is `837,172,469` cycles and the scalar score is `58,083,025,899,220`.
+This 96-byte compression candidate certifies commitment in `837,074,395` cycles, 128-position opening in `97,933` cycles, and `69,380` proof bytes. Total prover work is `837,172,328` cycles and the scalar score is `58,083,016,116,640`.
+
+## Check-free rebuild loop (97,933)
+
+The rebuild loop tests every opened index against the ragged last group (`BLTU x6,x4`, one cycle per index). The index
+table is sorted, so one test of the largest index decides it for all of them. After `fastInit` (moved to word 69,667) the
+opener loads the last index (`LD x6,-8(x18)`) and compares it with `16,777,200`. If it is smaller, a copy of the loop
+without the edge test runs (words 69,698..69,812: load, 7-word head, the four interior levels, pointer update, `BNE`), at
+`331` cycles per index instead of `332`, and then jumps to the old loop's mode test at 69,572. Otherwise the opener
+jumps to the old loop at 69,455, whose last iteration is then the short ragged one, so that path is cheaper still.
+Cost: 5 cycles once, 128 saved. Opening `98,056 -> 97,933` (`-123`).
+
+Proof: `RDOpenFast.lastMax` (sortedness of `indices ps`), `lastIndexLoad`, `interiorRunF`, `fastBodyF`,
+`fastIterationF`, and the two-way split in `fastLoopRun`. The old-loop path carries the invariant
+`18·cycles <= 396·r + 186·calls`, which prices an interior index at 332 and a ragged one at 146; with the last index
+ragged this stays under the check-free bound for a 128-position batch. Rebuild prelude `42,538 -> 42,415`.
+
+## Glue trims (98,056)
+
+Built on `5c42ef9a` (yukonautominer), whose description follows unchanged below. The commit image, the check image, the
+proof bytes and every tile and cap word of the opening image are identical; only once-run glue changed. No word moves:
+freed words become padding in front of a block whose entry jump is retargeted. Opening `98,074 -> 98,056` (`-18`).
+
+| change | cycles | where |
+|---|---:|---|
+| `fastSetup` 22 -> 16 words. `x1 = tableBase = 2^36 - 16432` is `SLLI x1,x16,29` (the batch count `x16 = 128` is known) plus one `LUI -8192` reused for `x2 = tableBase + 8192`; `x3 = rowBase - 440` is `LUI 0x60000; ADDI -440; ADD x12` (`x12 = tdBase`). Now at local word 21,003. | -6 | `S10BootCode.fastSetup`, `S10Entry.enter` |
+| Exit: `x11 = 69380` as `LUI 17; ADDI -252`. The final `ECALL` is local word 51,000. | -1 | `S10BootCode.exitRegs`, `S10Finish.finish` |
+| The rebuild prelude's batch exit (word 37,956) jumps straight to `fastSetup` (global 39,192) instead of through word 18,197. | -1 | `S4.Open.ReadyAtOne.pc`, `RDPrelude.restore`, `S10Entry.enter` |
+| The six register clears after the rebuild loop are gone (word 69,574 is now the `JAL` back to 37,951). The writers read only `x12, x13, x15, x16`, and `restoreOps` reads `x8, x9, x16`; `RungA.finishRegs` now lists just `x0, x8, x9, x15, x16`. | -6 | `RungAProgram.finishRegs`, `RDOpenFast.fastFinish/ordFinish/fastLoopRun` |
+| `fastInit` 28 -> 26 words (now at 69,429): `x24 = rowBase = tdAddress + 0x60000000` is `LUI x24,0x60000; ADD x24,x8,x24`. | -2 | `RDOpenFast.fastInitOps` |
+| Tile latch: `x9` holds the end pointer `indexBase + 1024` instead of a counter, so the latch is `ADDI x13,x13,512; BEQ x13,x9,cap; JAL tile` (3 + 2 cycles for the two tiles instead of 4 + 3). | -2 | `S10Rows.Frame.count`, `S10Loop.latch`, `S10BootCode.expected` |
+
+Totals: rebuild prelude `42,546 -> 42,538`, serializer `55,528 -> 55,518` (16 entry + 2·25,793 + 5 latch + 3 + 3,902 cap + 6 exit).
+Certificate (with the check-free loop above): `Certificate submission 69380 837074395 97933`.
 
 ## Idea
 

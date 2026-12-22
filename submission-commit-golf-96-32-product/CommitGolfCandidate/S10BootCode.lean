@@ -16,25 +16,19 @@ def fastSetup : List HOp := [
   .addi .x24 .x0 512,
   .addi .x25 .x0 1,
   .addi .x27 .x0 3,
-  .addi .x1 .x0 7,
-  .slli .x1 .x1 11,
-  .addi .x1 .x1 2047,
-  .slli .x1 .x1 11,
-  .addi .x1 .x1 2039,
-  .slli .x1 .x1 11,
-  .addi .x1 .x1 2000,
-  .lui .x2 2,
-  .add .x2 .x1 .x2,
+  .slli .x1 .x16 29,
+  .lui .x16 1048574,
+  .add .x2 .x1 .x16,
+  .addi .x2 .x2 4048,
+  .add .x1 .x2 .x16,
   .addi .x16 .x1 56,
-  .addi .x3 .x0 1408,
-  .slli .x3 .x3 11,
-  .addi .x3 .x3 2,
-  .slli .x3 .x3 11,
-  .addi .x3 .x3 3688,
+  .lui .x3 393216,
+  .addi .x3 .x3 3656,
+  .add .x3 .x12 .x3,
   .addi .x4 .x0 6,
   .addi .x10 .x0 92,
-  .addi .x9 .x0 2]
-theorem fastSetupFacts : hValid abiRegs fastSetup ∧ scan 20997 (fastSetup.map HOp.code) ∧ (fastSetup.map HOp.code).length=22 ∧ clocks (fastSetup.map HOp.code)=22 := by decide +kernel
+  .addi .x9 .x13 1024]
+theorem fastSetupFacts : hValid abiRegs fastSetup ∧ scan 21003 (fastSetup.map HOp.code) ∧ (fastSetup.map HOp.code).length=16 ∧ clocks (fastSetup.map HOp.code)=16 := by decide +kernel
 def capMap : HMap | .x0=>some 0 | .x1=>some (W tableBase) | _=>none
 def capInit : List HOp := [
   .lui .x28 1048574,
@@ -42,15 +36,14 @@ def capInit : List HOp := [
   .add .x28 .x1 .x28]
 theorem capInitFacts : hValid capMap capInit ∧ scan 47090 (capInit.map HOp.code) ∧ (capInit.map HOp.code).length=3 ∧ clocks (capInit.map HOp.code)=3 := by decide +kernel
 def exitRegs : List HOp := [
-  .addi .x11 .x0 33,
-  .slli .x11 .x11 11,
-  .addi .x11 .x11 1796,
+  .lui .x11 17,
+  .addi .x11 .x11 3844,
   .addi .x5 .x0 1,
   .addi .x10 .x0 0]
-theorem exitRegsFacts : hValid (emptyRegs) exitRegs ∧ scan 50996 (exitRegs.map HOp.code) ∧ (exitRegs.map HOp.code).length=5 ∧ clocks (exitRegs.map HOp.code)=5 := by decide +kernel
+theorem exitRegsFacts : hValid (emptyRegs) exitRegs ∧ scan 50996 (exitRegs.map HOp.code) ∧ (exitRegs.map HOp.code).length=4 ∧ clocks (exitRegs.map HOp.code)=4 := by decide +kernel
 def bootRegs:=hFinal abiRegs fastSetup
 def expected (r : Reg) : Option Word := match r with
-  | .x9=>some 2 | .x19 | .x15=>some (W proofBase) | .x24=>some 512 | .x25=>some 1 | .x20=>none
+  | .x9=>some (W (indexBase+1024)) | .x19 | .x15=>some (W proofBase) | .x24=>some 512 | .x25=>some 1 | .x20=>none
   | r=>(fixed 0 r).map W
 
 theorem bootKnown (r : Reg) (v : Word) (h : expected r=some v) : bootRegs r=some v := by
