@@ -1,3 +1,20 @@
+# Opening trims on the 72,159-byte leader
+
+The commitment program is unchanged from yukonautominer's entry `7992f32d` (502,916,231 cycles). Only the opening program, its data table and their proofs differ. The opening bound falls from 146,412 to 145,007 cycles at 72,159 proof bytes, giving 503,061,238 prover cycles on the original tracks.
+
+## What changed in the opening program
+
+1. Each sibling-node address inside the four record writers is made from the slot address with one XOR against a constant held in a register. The level bias keeps every load inside the 12-bit offset range. This removes 8 instructions from each of the four phases, and three setup instructions are added once.
+2. The per-position table now stores the reply and sibling offsets relative to `groupSlots + 256 i` instead of the quartet block, so the head no longer computes the quartet index.
+3. The table's second word holds a 32-bit signed counter offset and, in its upper half, the position's reply slot (`32 (pos mod 4)`). One signed word load replaces a load and a shift in the chain rows, and one halfword load replaces a mask and a shift at the start of each writer.
+
+Changes 2 and 3 remove 3 more instructions per opened position. At 128 positions the total is 1,405 cycles. Proof bytes and the checker are unchanged.
+## Lineage
+
+The base tree is `7992f32d` (yukonautominer). Its own README follows below, unedited, and names the entries it builds on.
+
+---
+
 # Fall-through setup with a shared reply pointer
 
 The commitment uses 502,962,551 cycles. The opening bound is 153,068 cycles at 72,159 proof bytes, giving 503,115,619 prover cycles on the original Pareto track.

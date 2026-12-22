@@ -7,6 +7,7 @@ def T.reg : T→Reg | .n=>.x6 | .ptr=>.x7 | .a=>.x10 | .c=>.x11 | .aux=>.x28 | .
 inductive V where
   | orig (t:T) | pos | base (f:Nat) | carry | residue | selector | quartet | groupDelta | grp | mate (f:Nat)
   | node (l:Nat) | flipped (l:Nat) | scaled (l:Nat)
+  | lane (l b:Nat) | slot (l b:Nat) | sib (l b:Nat)
   | data (off:Nat) | shl (v:V) (n:Nat) | shr (v:V) (n:Nat) | bor (x y:V)
   deriving DecidableEq
 
@@ -24,6 +25,9 @@ def denote (s : MachineState) (pos l22 : Nat) (c : Word) : V→Word
   | .node l => addr (node pos l)
   | .flipped l => addr (node pos l ^^^ 1)
   | .scaled l => addr (32*(node pos l ^^^ 1))
+  | .lane l b => addr (node pos l+b)
+  | .slot l b => addr (32*(node pos l+b))
+  | .sib l b => addr (4294967296+32*((node pos l ^^^ 1)+b))
   | .data k => dwordOf (recordSource s l22 pos) k
   | .shl v n => denote s pos l22 c v <<< n
   | .shr v n => denote s pos l22 c v >>> n

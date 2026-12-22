@@ -1,21 +1,22 @@
 import CommitGolfCandidate.GroupOpenHeaderCore
 import CommitGolfCandidate.Layout2FusedLoop
 
-/-! Fused opener, the header: today's rows 0..2 and 713..738, the jump at 739 to 4096 and the row 4096
-(`addi x25,x9,0`: `s9 = s1`, the cap stage's heap base, set once before the loop); `Ready` for ordinal 0 at word
-4097, 31 cycles. -/
+/-! Fused opener, the header: today's rows 0..2 and 713..738, the jump at 739 to 4095 and the four rows
+4095..4098 (the loop constants, set once before the loop); `Ready` for ordinal 0 at word 4099, 34 cycles. -/
 namespace TwoPermutationPrototype.GroupedOpening.Layout2F
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp CommitGolfCandidate TwoPermutationPrototype.RV64
 open TwoPermutationPrototype.GroupedOpening TwoPermutationPrototype.GroupedOpening.Layout2
 set_option maxRecDepth 22000
 set_option maxHeartbeats 2000000
 
-/-- Word 4096: `addi x25,x9,0`. -/
-def cursorRows : List Row := [(4096,.ADDI .x25 .x9 0)]
+/-- Words 4095..4098, the loop constants: `x19 = 2^21 + 132` (the biased level-1 node base), `x25 = x9` (the cap
+stage's heap base) and `x9 = 2^32 + 32` (the writers' sibling mask, `trapdoorBase - 4096`). -/
+def cursorRows : List Row :=
+  [(4095,.SRLI .x19 .x19 1),(4096,.ADDI .x19 .x19 132),(4097,.ADDI .x25 .x9 0),(4098,.SUB .x9 .x9 .x26)]
 
 theorem cursor_fetch : presentRows cursorRows := by apply rows_present; decide +kernel
 
-/-- The fused header: today's header rows, then row 4096. -/
+/-- The fused header: today's header rows, then rows 4095..4098. -/
 def header2 (s : MachineState) := walkRows (header s) cursorRows
 
 attribute [local irreducible] setupPrefix walkRows keyCopy header
@@ -29,15 +30,22 @@ private theorem key_cell (s : MachineState) (j : Fin 3) : memoryView (keyCopy s)
   fin_cases j <;> unfold memoryView keyCopy <;> rfl
 
 attribute [local semireducible] walkRows
-private theorem cursor_step (t : MachineState) (pc : t.pc=address 4096) :
-    legal cursorRows t ∧ (walkRows t cursorRows).pc=address 4097 ∧ (walkRows t cursorRows).mem=t.mem ∧
+private theorem cursor_step (t : MachineState) (pc : t.pc=address 4095) :
+    legal cursorRows t ∧ (walkRows t cursorRows).pc=address 4099 ∧ (walkRows t cursorRows).mem=t.mem ∧
       (walkRows t cursorRows).getReg .x25=t.getReg .x9 ∧
-      (∀ k, k≠.x25 → (walkRows t cursorRows).getReg k=t.getReg k) := by
-  refine ⟨⟨pc,rfl,trivial⟩,?_,?_,?_,?_⟩
+      (walkRows t cursorRows).getReg .x9=t.getReg .x9-t.getReg .x26 ∧
+      (walkRows t cursorRows).getReg .x19=t.getReg .x19 >>> (1:Nat)+132#64 ∧
+      (∀ k, k≠.x25 → k≠.x9 → k≠.x19 → (walkRows t cursorRows).getReg k=t.getReg k) := by
+  have p1 : t.pc+4=address 4096 := by rw [pc]; decide
+  have p2 : t.pc+4+4=address 4097 := by rw [pc]; decide
+  have p3 : t.pc+4+4+4=address 4098 := by rw [pc]; decide
+  refine ⟨⟨pc,rfl,p1,rfl,p2,rfl,p3,rfl,trivial⟩,?_,?_,?_,?_,?_,?_⟩
   · simp [cursorRows,walkRows,execInstrBr,pc,address,pc_of_set]
   · simp [cursorRows,walkRows,execInstrBr,mem_of_set,mem_of_reg]
   · simp [cursorRows,walkRows,execInstrBr,Opening.getReg_setReg,MachineState.getReg_setPC,show signExtend12 0#12=0#64 by decide]
-  · intro k h; simp [cursorRows,walkRows,execInstrBr,Opening.getReg_setReg,MachineState.getReg_setPC,Ne.symm h]
+  · simp [cursorRows,walkRows,execInstrBr,Opening.getReg_setReg,MachineState.getReg_setPC]
+  · simp [cursorRows,walkRows,execInstrBr,Opening.getReg_setReg,MachineState.getReg_setPC,show signExtend12 132#12=132#64 by decide]
+  · intro k h h9 h19; simp [cursorRows,walkRows,execInstrBr,Opening.getReg_setReg,MachineState.getReg_setPC,Ne.symm h,Ne.symm h9,Ne.symm h19]
 attribute [local irreducible] walkRows
 
 theorem header_valid (td : BitVec (8*actual.sizes.trapdoor)) (p : Positions) (nz : 0<p.card) :
@@ -54,8 +62,9 @@ theorem header_valid (td : BitVec (8*actual.sizes.trapdoor)) (p : Positions) (nz
     simp [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, Nat.mul_comm, Nat.mul_left_comm, Nat.mul_assoc]
   have sp0 : init.getReg .x2=BitVec.ofNat 64 tableBase := by rw [← actual_data_base]; rfl
   obtain ⟨valid,⟨regs⟩,mem⟩:=header_core init p rfl nr b salt marks shift0 nz mem0 rfl sp0
-  obtain ⟨cl,cpc,cmem,c25,ckeep⟩ := cursor_step t regs.pc
-  have hk (k : Reg) (h : k≠.x25 := by decide) : (header2 init).getReg k=t.getReg k := ckeep k h
+  obtain ⟨cl,cpc,cmem,c25,c9,c19,ckeep⟩ := cursor_step t regs.pc
+  have hk (k : Reg) (h : k≠.x25 := by decide) (h9 : k≠.x9 := by decide) (h19 : k≠.x19 := by decide) :
+      (header2 init).getReg k=t.getReg k := ckeep k h h9 h19
   have hmem : (header2 init).mem=(keyCopy init).mem := cmem.trans mem
   have rr := regs.r
   have bb := regs.b
@@ -69,13 +78,13 @@ theorem header_valid (td : BitVec (8*actual.sizes.trapdoor)) (p : Positions) (nz
     exact key_outside init _ (neq 129 (by decide) away.1) (neq 130 (by decide) away.2.1) (neq 131 (by decide) away.2.2)
   refine ⟨?_,⟨⟨(hk .x12).trans rr.output,(hk .x5).trans rr.selector,(hk .x11).trans rr.width,
       (hk .x13).trans rr.primitive,(hk .x8).trans bb.indices,by rw [hk .x17, rr.endReg]; simp,
-      (hk .x22).trans rr.salt,(hk .x26).trans rr.base,(hk .x9).trans bb.heap,
-      c25.trans bb.heap,(hk .x19).trans bb.leaves,(hk .x20).trans bb.start,(hk .x23).trans bb.mark,
+      (hk .x22).trans rr.salt,(hk .x26).trans rr.base,c9.trans (by rw [bb.heap, rr.base]; decide),
+      c25.trans bb.heap,c19.trans (by rw [bb.leaves]; decide),(hk .x20).trans bb.start,(hk .x23).trans bb.mark,
       (hk .x24).trans bb.slots,(hk .x27).trans bb.capLeaves,(hk .x2).trans regs.sp,(hk .x1).trans regs.mask⟩,
     ?_,?_,fun h => absurd rfl h,?_,?_,?_,?_,fun _ h => (Nat.not_lt_zero _ h).elim⟩⟩
   · have th : t=walkRows init headerRows := by show header init=_; unfold header; rfl
     exact legal_append _ _ _ valid (th ▸ cl)
-  · rw [show loopPC p 0=address 4097 by simp [loopPC,Nat.ne_of_lt nz,fphaseWord]]; exact cpc
+  · rw [show loopPC p 0=address 4099 by simp [loopPC,Nat.ne_of_lt nz,fphaseWord]]; exact cpc
   · rw [hk .x21, bb.dest]; rfl
   · intro a lo hi al
     have tb : trapdoorBase=4294971424 := rfl
@@ -118,11 +127,11 @@ theorem header_valid (td : BitVec (8*actual.sizes.trapdoor)) (p : Positions) (nz
 
 theorem header_run (td : BitVec (8*actual.sizes.trapdoor)) (p : Positions) (nz : 0<p.card) (fuel : Nat) :
     let s:=actual.initialState .opening (td,p)
-    execute openingImage (31+fuel) s true=(do let z ←execute openingImage fuel (header2 s) true;return z.charge 31 0) := by
+    execute openingImage (34+fuel) s true=(do let z ←execute openingImage fuel (header2 s) true;return z.charge 34 0) := by
   intro s
   have run := walk_rows_run _ (headerRows++cursorRows) (header_valid td p nz).1
     (fun q hq => (List.mem_append.mp hq).elim (header_fetch q) (cursor_fetch q)) fuel true
-  rw [show (headerRows++cursorRows).length=31 by decide, show price (headerRows++cursorRows)=31 by decide] at run
+  rw [show (headerRows++cursorRows).length=34 by decide, show price (headerRows++cursorRows)=34 by decide] at run
   rw [run]
   unfold header2 header
   rw [walk_join]

@@ -9,10 +9,10 @@ Entry `e` (the tile offset `e = i % 4096` of position `i`) sits at `tableBase + 
   word `4564 - (e % 374) / 11` (the fused opener's chain entry of the position, relative to the midpoint between the
   link blocks of phases 1 and 2; each phase's `jalr` adds its own offset), `tabS e = 1536 + tabOff (e % 11)`
   is the address of the salt in the generator reply (rank `e % 11`), and `tabR e`, `tabG e` are the signed
-  16-bit offsets from a quartet block to its reply and to the sibling quartet's node (`168, 136` for even
-  quartets `e / 4`, `-1056, -856` for odd ones);
-- dword 1: `tabD e = 4352 - 256 (e % 374)` modulo `2^64`, so that `256 i + tabD e` is the keyed
-  generator's counter.
+  16-bit offsets from `groupSlots + 256 i` to the quartet's reply and to the sibling quartet's node (`168, 136` for
+  even quartets `e / 4`, `-1056, -856` for odd ones, less `256 (e % 4)`);
+- dword 1: `tabD e | tabM e << 32`, where `tabD e = 4352 - 256 (e % 374)` modulo `2^32`, so that `256 i` plus the
+  signed word `tabD e` is the keyed generator's counter, and `tabM e = 32 (e % 4)` is the position's reply slot.
 
 `table_data` reads every byte of the delivered data, checked once by the kernel (`bytes_ok`). -/
 namespace TwoPermutationPrototype.GroupedOpening
@@ -29,15 +29,17 @@ def tabOff (r : Nat) : Nat := if r=0 then 0 else if r=1 then 184 else 16*(r-1)
 def tabT (e : Nat) : Nat := 4096 + 4*(4564 - (e%374)/11)
 /-- Salt source address in the reply at 1536. -/
 def tabS (e : Nat) : Nat := 1536 + tabOff (e%11)
-/-- Counter offset `4352 - 256 (e % 374)` as a 64-bit two's-complement value. -/
-def tabD (e : Nat) : Nat := (18446744073709551616 + 4352 - 256*(e%374)) % 18446744073709551616
-/-- Reply offset from the quartet block, as a 16-bit two's-complement value (`168` / `-1056`). -/
-def tabR (e : Nat) : Nat := if e/4%2=1 then 64480 else 168
-/-- Sibling-node offset from the quartet block, 16-bit two's complement (`136` / `-856`). -/
-def tabG (e : Nat) : Nat := if e/4%2=1 then 64680 else 136
+/-- Counter offset `4352 - 256 (e % 374)` as a 32-bit two's-complement value. -/
+def tabD (e : Nat) : Nat := (4294967296 + 4352 - 256*(e%374)) % 4294967296
+/-- Offset of the position's 32-byte slot in the quartet's reply. -/
+def tabM (e : Nat) : Nat := 32*(e%4)
+/-- Reply offset from `groupSlots + 256 i`, 16-bit two's complement (`168` / `-1056`, less `256 (e % 4)`). -/
+def tabR (e : Nat) : Nat := if e/4%2=1 then 64480-256*(e%4) else (65704-256*(e%4))%65536
+/-- Sibling-node offset from `groupSlots + 256 i`, 16-bit two's complement (`136` / `-856`, less `256 (e % 4)`). -/
+def tabG (e : Nat) : Nat := if e/4%2=1 then 64680-256*(e%4) else (65672-256*(e%4))%65536
 /-- Dword `h` (0 or 1) of entry `e`. -/
 def tabEntry (e h : Nat) : Nat :=
-  if h=0 then tabT e + 65536*tabS e + 4294967296*tabR e + 281474976710656*tabG e else tabD e
+  if h=0 then tabT e + 65536*tabS e + 4294967296*tabR e + 281474976710656*tabG e else tabD e + 4294967296*tabM e
 /-- Byte `k` of the table. -/
 def tableByte (k : Nat) : Nat := tabEntry (k/16) (k/8%2) / 2^(8*(k%8)) % 256
 
@@ -106,7 +108,7 @@ theorem table_data (k : Nat) (hk : k < 65536) :
   rw [pget_get, BitVec.toNat_ofNat, all_bytes k hk, Nat.mod_eq_of_lt (table_byte_lt k)]
 
 theorem tab_entry_lt (e h : Nat) : tabEntry e h < 2^64 := by
-  unfold tabEntry tabT tabS tabOff tabD tabR tabG
+  unfold tabEntry tabT tabS tabOff tabD tabM tabR tabG
   split_ifs <;> omega
 
 /-- The table is in place: both dwords of every entry. -/
@@ -168,6 +170,25 @@ theorem table_half (s : MachineState) (w j : Nat) (fit : 8*w+8 ≤ 2^64) (hj : j
   rw [table_align_eq _ (by omega), table_offset_nat _ (by omega),
     show 8*w+2*j - (8*w+2*j)%8 = 8*w by omega, show (8*w+2*j)%8/2 = j by omega]
 
+/-- A word load inside an aligned dword. -/
+theorem table_word (s : MachineState) (w j : Nat) (fit : 8*w+8 ≤ 2^64) (hj : j < 2) :
+    s.getWord32 (BitVec.ofNat 64 (8*w+4*j)) = (s.getMem (BitVec.ofNat 64 (8*w)) >>> (j*32)).truncate 32 := by
+  unfold MachineState.getWord32 extractWord32
+  rw [table_align_eq _ (by omega), table_offset_nat _ (by omega),
+    show 8*w+4*j - (8*w+4*j)%8 = 8*w by omega, show (8*w+4*j)%8/4 = j by omega]
+
+/-- The counter word and the slot halfword of dword 1. -/
+theorem word_low (d m : Nat) (hd : d < 4294967296) :
+    ((BitVec.ofNat 64 (d + 4294967296*m) >>> (0*32)).truncate 32) = BitVec.ofNat 32 d := by
+  apply BitVec.eq_of_toNat_eq
+  simp [Nat.shiftRight_eq_div_pow]
+
+theorem half_mate (d m : Nat) (hd : d < 4294967296) (hm : m < 65536) :
+    ((BitVec.ofNat 64 (d + 4294967296*m) >>> (2*16)).truncate 16).zeroExtend 64 = BitVec.ofNat 64 m := by
+  apply BitVec.eq_of_toNat_eq
+  simp [Nat.shiftRight_eq_div_pow]
+  omega
+
 /-- The four halfwords of dword 0. -/
 theorem half0 (v s r g : Nat) (hv : v < 65536) (_hs : s < 65536) (_hr : r < 65536) (_hg : g < 65536) :
     ((BitVec.ofNat 64 (v + 65536*s + 4294967296*r + 281474976710656*g) >>> (0*16)).truncate 16).zeroExtend 64 =
@@ -199,6 +220,8 @@ theorem half3 (v s r g : Nat) (hv : v < 65536) (hs : s < 65536) (hr : r < 65536)
 
 theorem tab_t_lt (e : Nat) : tabT e < 65536 := by unfold tabT; omega
 theorem tab_s_lt (e : Nat) : tabS e < 65536 := by unfold tabS tabOff; split_ifs <;> omega
+theorem tab_d_lt (e : Nat) : tabD e < 4294967296 := by unfold tabD; omega
+theorem tab_m_lt (e : Nat) : tabM e < 65536 := by unfold tabM; omega
 theorem tab_r_lt (e : Nat) : tabR e < 65536 := by unfold tabR; split_ifs <;> omega
 theorem tab_g_lt (e : Nat) : tabG e < 65536 := by unfold tabG; split_ifs <;> omega
 

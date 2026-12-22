@@ -42,7 +42,7 @@ theorem reg3_free (t : T) (r : Reg) (h : Free3 r) : reg3 t≠r := by
 theorem reg3_inj (t u : T) (h : t≠u) : reg3 t≠reg3 u := by cases t <;> cases u <;> simp_all [reg3]
 theorem reg3_nz (t : T) : reg3 t≠.x0 := by cases t <;> decide
 
-/-- The model rows' entry, after the three head instructions (`a0 = 32 q`, `t3 = B + 32 q`). -/
+/-- The model rows' entry, after the two head instructions (`t3 = B + 32 q`). -/
 structure Core3 (a : MachineState) (p pos B l22 : Nat) (c : Word) : Prop where
   index : pos<16777216
   aligned : B%8=0
@@ -53,8 +53,8 @@ structure Core3 (a : MachineState) (p pos B l22 : Nat) (c : Word) : Prop where
   slot : a.getReg .x28=addr (B+32*(pos%4))
   dest : a.getReg .x21=addr B
   carry : a.getReg .x4=c
-  heap : a.getReg .x9=addr heapBase
-  leaves : a.getReg .x19=addr 4194304
+  heap : a.getReg .x9=addr 4294967328
+  leaves : a.getReg .x19=addr 2097284
 
 /-- The symbolic registers (through `reg3`) and sparse output describe the state after a prefix of the rows. -/
 structure Track3 (s m : MachineState) (p pos B l22 : Nat) (c : Word) (v : Model) : Prop where
@@ -160,82 +160,125 @@ private theorem scale5 (a : Nat) : addr a <<< (5:Nat)=addr (32*a) := by
 private theorem add_addr (a b : Nat) : addr a+addr b=addr (a+b) := (BitVec.ofNat_add ..).symm
 private theorem imm8 (i : Nat) (small : i<68) : signExtend12 (BitVec.ofNat 12 (8*i))=addr (8*i) := by
   interval_cases i <;> rfl
+private theorem node_small {pos : Nat} (small : pos<16777216) (l : Nat) : node pos l<2^23 := by
+  unfold node;rw [Nat.shiftRight_eq_div_pow];exact (Nat.div_le_self _ _).trans_lt (by omega)
+private theorem node_succ (pos l : Nat) : node pos (l+1)=node pos l/2 := by
+  unfold node;rw [Nat.shiftRight_add,Nat.shiftRight_one]
+
+/-- An even bias passes through the flip of the low bit. -/
+private theorem flip_bias (n b : Nat) (even : b%2=0) : (n+b) ^^^ 1=(n ^^^ 1)+b := by
+  have half (g : Nat) : (g ^^^ 1)/2=g/2 := by
+    change (g ^^^ 1)/2^1=g/2^1
+    rw [Nat.xor_div_two_pow];simp
+  have low (g : Nat) : (g ^^^ 1)%2=1-g%2 := by
+    change (g ^^^ 1)%2^1=1-g%2
+    rw [Nat.xor_mod_two_pow,Nat.mod_eq_of_lt (by decide : (1:Nat)<2^1)]
+    have small : ∀ b<2, b ^^^ 1=1-b := by decide
+    exact small (g%2^1) (by omega)
+  have a:=half n;have b':=low n;have c:=half (n+b);have d:=low (n+b)
+  omega
+
+/-- One `xor` with `2^32 + 32` flips the low node bit of a scaled node and adds `2^32`. -/
+private theorem cross_mask (m : Nat) (small : m<2^27) : (32*m) ^^^ 4294967328=4294967296+32*(m ^^^ 1) := by
+  have h1 : (m ^^^ 134217729) <<< 5=m <<< 5 ^^^ 134217729 <<< 5 := Nat.shiftLeft_xor_distrib
+  have hd : (m ^^^ 134217729)/2^27=1 := by
+    rw [Nat.xor_div_two_pow,Nat.div_eq_of_lt small] <;> norm_num
+  have hm : (m ^^^ 134217729)%2^27=m ^^^ 1 := by
+    rw [Nat.xor_mod_two_pow,Nat.mod_eq_of_lt small] <;> norm_num
+  have whole:=Nat.div_add_mod (m ^^^ 134217729) (2^27)
+  rw [hd,hm] at whole
+  rw [Nat.shiftLeft_eq,Nat.shiftLeft_eq,Nat.shiftLeft_eq] at h1
+  norm_num at h1 whole
+  rw [Nat.mul_comm 32 m];omega
+
 private theorem node_bound {pos : Nat} (small : pos<16777216) (l : Nat) : node pos l<2^64 := by
   unfold node;rw [Nat.shiftRight_eq_div_pow];exact (Nat.div_le_self _ _).trans_lt (by omega)
 
+/-- The sibling fetch immediates under the two biases (`132` wraps below zero, `66` stays positive). -/
+private theorem near_imm : ∀ j<4, signExtend12 (BitVec.ofNat 12 (8224-32*132+8*j))=addr (18446744073709551520+8*j) := by
+  decide
+private theorem far_imm : ∀ j<4, signExtend12 (BitVec.ofNat 12 (8224-32*66+8*j))=addr (2016+8*j) := by
+  decide
+
 theorem progress3 {s m p pos B l22 c v} (e : Core3 s p pos B l22 c) (h : Track3 s m p pos B l22 c v)
-    (r : Row) (ok : need3 (pos%4) p v r) :
-    memoryArgumentsValid m (op3 r)=true ∧ Track3 s (execInstrBr m (op3 r)) p pos B l22 c (advance v r) := by
-  have heap : m.getReg .x9=addr heapBase := (h.fixed _ (by decide)).trans e.heap
-  have leaves : m.getReg .x19=addr 4194304 := (h.fixed _ (by decide)).trans e.leaves
+    (r : Row3) (ok : need3 (pos%4) p v r) :
+    memoryArgumentsValid m (op3 r)=true ∧ Track3 s (execInstrBr m (op3 r)) p pos B l22 c (advance3 v r) := by
+  have heap : m.getReg .x9=addr 4294967328 := (h.fixed _ (by decide)).trans e.heap
+  have leaves : m.getReg .x19=addr 2097284 := (h.fixed _ (by decide)).trans e.leaves
   have dest : m.getReg .x21=addr B := (h.fixed _ (by decide)).trans e.dest
   have ptr : m.getReg .x18=addr l22 := (h.fixed _ (by decide)).trans e.ptr
   have posSmall:=e.index
   have room:=e.room.2
   have limit : MEMORY_BYTES<2^64 := by decide
   cases r with
-  | residue | selector | groupDelta | groupBase | mateOffset _ | mateBase _ | pointer => exact False.elim ok
-  | quartet =>
+  | eighth =>
     have src : m.getReg .x6=addr pos := h.readAs .n ok
-    refine ⟨rfl,h.assign .n .quartet _ _ ?_⟩
-    change m.getReg .x6 >>> (2:Nat)=addr (pos/4)
-    rw [src,shr_num _ _ (by omega),Nat.shiftRight_eq_div_pow]
-  | root =>
-    have n : m.getReg .x6=addr (pos/4) := h.readAs .n ok
-    refine ⟨rfl,h.assign .n (.node 0) _ _ ?_⟩
-    change m.getReg .x6+m.getReg .x19=addr (node pos 0)
-    rw [n,leaves,add_addr];simp [node,Nat.add_comm]
-  | ascend l =>
-    have n : m.getReg .x6=addr (node pos l) := h.readAs .n ok
-    refine ⟨rfl,h.assign .n (.node (l+1)) _ _ ?_⟩
-    change m.getReg .x6 >>> (1:Nat)=addr (node pos (l+1))
-    rw [n,shr_num _ _ (node_bound posSmall l)]
-    exact congrArg addr (Nat.shiftRight_add _ _ _).symm
-  | flip l =>
-    have n : m.getReg .x6=addr (node pos l) := h.readAs .n ok
-    refine ⟨rfl,h.assign .ptr (.flipped l) _ _ ?_⟩
-    change m.getReg .x6 ^^^ signExtend12 1=_
-    rw [n,show signExtend12 1=addr 1 from rfl,←BitVec.ofNat_xor];rfl
-  | scale l =>
-    have n : m.getReg .x7=addr (node pos l ^^^ 1) := h.readAs .ptr ok
-    refine ⟨rfl,h.assign .ptr (.scaled l) _ _ ?_⟩
-    change m.getReg .x7 <<< (5:Nat)=_;rw [n];exact scale5 _
-  | sibling l =>
-    have n : m.getReg .x7=addr (32*(node pos l ^^^ 1)) := h.readAs .ptr ok.1
-    refine ⟨rfl,h.assign .ptr (.base (4+l)) _ _ ?_⟩
-    change m.getReg .x9+m.getReg .x7=addr (fieldBase l22 pos (4+l))
-    rw [heap,n,add_addr];simp [fieldBase,show ¬4+l<4 by omega, show 4+l≠4 by have:=ok.2;omega,Nat.ne_of_gt ok.2]
+    refine ⟨rfl,h.assign .n (.shr .pos 3) _ _ ?_⟩
+    change m.getReg .x6 >>> (3:Nat)=addr pos >>> (3:Nat);rw [src]
+  | plant =>
+    have n : m.getReg .x6=addr pos >>> (3:Nat) := h.readAs .n ok
+    refine ⟨rfl,h.assign .n (.lane 1 132) _ _ ?_⟩
+    change m.getReg .x6+m.getReg .x19=addr (node pos 1+132)
+    rw [n,leaves,shr_num _ _ (by omega),add_addr]
+    congr 1;unfold node;simp only [Nat.shiftRight_eq_div_pow];omega
+  | climb l b =>
+    have n : m.getReg .x6=addr (node pos l+b) := h.readAs .n ok.1
+    have small:=node_small posSmall l
+    refine ⟨rfl,h.assign .n (.lane (l+1) (b/2)) _ _ ?_⟩
+    change m.getReg .x6 >>> (1:Nat)=addr (node pos (l+1)+b/2)
+    have even:=ok.2.1
+    rw [n,shr_num _ _ (by have:=ok.2.2;omega),node_succ,Nat.shiftRight_one];congr 1;omega
+  | lift l b =>
+    have n : m.getReg .x6=addr (node pos l+b) := h.readAs .n ok
+    refine ⟨rfl,h.assign .n (.lane l (b+99)) _ _ ?_⟩
+    change m.getReg .x6+signExtend12 99=addr (node pos l+(b+99))
+    rw [n,show signExtend12 99=addr 99 from rfl,add_addr,Nat.add_assoc]
+  | slot l b =>
+    have n : m.getReg .x6=addr (node pos l+b) := h.readAs .n ok
+    refine ⟨rfl,h.assign .ptr (.slot l b) _ _ ?_⟩
+    change m.getReg .x6 <<< (5:Nat)=_;rw [n];exact scale5 _
+  | cross l b =>
+    have n : m.getReg .x7=addr (32*(node pos l+b)) := h.readAs .ptr ok.1
+    have small:=node_small posSmall l
+    refine ⟨rfl,h.assign .ptr (.sib l b) _ _ ?_⟩
+    change m.getReg .x7 ^^^ m.getReg .x9=addr (4294967296+32*((node pos l ^^^ 1)+b))
+    rw [heap,n,←BitVec.ofNat_xor,cross_mask _ (by have:=ok.2.2;omega),flip_bias _ _ ok.2.1]
+  | fetch d l b j =>
+    obtain ⟨here,pos',which,inside⟩:=ok
+    have src : m.getReg .x7=addr (4294967296+32*((node pos l ^^^ 1)+b)) := h.readAs .ptr here
+    have wid : width (4+l)≤32 := by unfold width;split <;> decide
+    have bounds:=geometry3 e (4+l) (by omega)
+    have field : fieldBase l22 pos (4+l)=4294971424+32*(node pos l ^^^ 1) := by
+      simp [fieldBase,heapBase,show ¬4+l<4 by omega,Nat.ne_of_gt pos']
+    have a : m.getReg .x7+signExtend12 (BitVec.ofNat 12 (8224-32*b+8*j))=addr (fieldBase l22 pos (4+l)+8*j) := by
+      have flipped:=Nat.xor_lt_two_pow (node_small posSmall l) (by decide : 1<2^23)
+      have few : j<4 := by omega
+      rw [src,field]
+      rcases which with rfl|rfl
+      · rw [near_imm j few,add_addr]
+        apply BitVec.eq_of_toNat_eq
+        simp only [BitVec.toNat_ofNat];omega
+      · rw [far_imm j few,add_addr]
+        congr 1;omega
+    refine ⟨?_,h.assign d (.data (start (4+l)+8*j)) _ _ ?_⟩
+    · change accessValid (m.getReg .x7+_) 8=true
+      rw [a];apply access8 <;> omega
+    · change m.getMem (m.getReg .x7+_)=_
+      rw [a];exact read_dword3 e h _ _ (by omega) inside
+  | old r => cases r with
+  | residue | selector | groupDelta | groupBase | mateOffset _ | mateBase _ | pointer | quartet | root | ascend _
+  | flip _ | scale _ | sibling _ => exact False.elim ok
   | load d b f j =>
-    obtain ⟨large,ok⟩:=ok
-    have wid : width f≤32 := by unfold width;split <;> decide
-    have bounds:=geometry3 e f large
-    by_cases f4 : f=4
-    · subst f4
-      have inside : 8*j+8≤width 4 := by simpa using ok
-      have src : m.getReg .x18=addr (fieldBase l22 pos 4) := by rw [ptr]; simp [fieldBase]
-      have a : m.getReg .x18+signExtend12 (BitVec.ofNat 12 (8*j))=addr (fieldBase l22 pos 4+8*j) := by
-        rw [src,imm8 _ (by omega),add_addr]
-      have opEq : op3 (.load d b 4 j)=.LD (reg3 d) .x18 (BitVec.ofNat 12 (8*j)) := by simp [op3]
-      rw [opEq]
-      refine ⟨?_,h.assign d (.data (start 4+8*j)) _ _ ?_⟩
-      · change accessValid _ 8=true
-        rw [a];apply access8 <;> omega
-      · change m.getMem (m.getReg .x18+signExtend12 (BitVec.ofNat 12 (8*j)))=_
-        rw [a];exact read_dword3 e h _ _ (by omega) inside
-    · have pre' : v.reg b=.base f ∧ 8*j+8≤width f := by
-        have ok' : pre p v (.load d b f j) := by simpa [f4] using ok
-        exact ok'
-      have src : m.getReg (reg3 b)=addr (fieldBase l22 pos f) := h.readAs b pre'.1
-      have inside:=pre'.2
-      have a : m.getReg (reg3 b)+signExtend12 (BitVec.ofNat 12 (8*j))=addr (fieldBase l22 pos f+8*j) := by
-        rw [src,imm8 _ (by omega),add_addr]
-      have opEq : op3 (.load d b f j)=.LD (reg3 d) (reg3 b) (BitVec.ofNat 12 (8*j)) := by simp [op3,f4]
-      rw [opEq]
-      refine ⟨?_,h.assign d (.data (start f+8*j)) _ _ ?_⟩
-      · change accessValid _ 8=true
-        rw [a];apply access8 <;> omega
-      · change m.getMem (m.getReg (reg3 b)+signExtend12 (BitVec.ofNat 12 (8*j)))=_
-        rw [a];exact read_dword3 e h _ _ large inside
+    obtain ⟨rfl,inside⟩:=ok
+    have bounds:=geometry3 e 4 (by decide)
+    have wid : width 4≤32 := by decide
+    have a : m.getReg .x18+signExtend12 (BitVec.ofNat 12 (8*j))=addr (fieldBase l22 pos 4+8*j) := by
+      rw [ptr,imm8 _ (by omega),add_addr];simp [fieldBase]
+    refine ⟨?_,h.assign d (.data (start 4+8*j)) _ _ ?_⟩
+    · change accessValid (m.getReg .x18+_) 8=true
+      rw [a];apply access8 <;> omega
+    · change m.getMem (m.getReg .x18+_)=_
+      rw [a];exact read_dword3 e h _ _ (by decide) inside
   | store t j =>
     have width : stride p≤536 := by unfold stride;split <;> decide
     obtain ⟨inside,special⟩:=ok
@@ -244,12 +287,12 @@ theorem progress3 {s m p pos B l22 c v} (e : Core3 s p pos B l22 c) (h : Track3 
       have slot : m.getReg .x28=addr (B+32*(pos%4)) := (h.readAs .aux aux).trans e.slot
       have a : m.getReg .x28+signExtend12 (BitVec.ofNat 12 (8*(9+(j-9)%4)))=addr (B+8*j) := by
         rw [slot,imm8 _ (by omega),add_addr];congr 1;omega
-      simp only [op3,routedHere,ite_true,execInstrBr,a]
+      simp only [op3,opOld,routedHere,ite_true,execInstrBr,a]
       refine ⟨?_,store_dword3 e h j (v.reg t) _ _ (h.reg t) inside⟩
       change accessValid _ 8=true;rw [a];apply access8 <;> have:=e.aligned <;> omega
     · have a : m.getReg .x21+signExtend12 (BitVec.ofNat 12 (8*j))=addr (B+8*j) := by
         rw [dest,imm8 _ (by omega),add_addr]
-      simp only [op3,if_neg routedHere,execInstrBr,a]
+      simp only [op3,opOld,if_neg routedHere,execInstrBr,a]
       refine ⟨?_,store_dword3 e h j (v.reg t) _ _ (h.reg t) inside⟩
       change accessValid _ 8=true;rw [a];apply access8 <;> have:=e.aligned <;> omega
   | shl d t n =>
@@ -265,35 +308,34 @@ theorem progress3 {s m p pos B l22 c v} (e : Core3 s p pos B l22 c) (h : Track3 
     change m.getReg (reg3 x) ||| m.getReg (reg3 y)=_;rw [h.reg,h.reg];rfl
 
 /-- A row's instruction is an ordinary step that moves the PC by one word. -/
-theorem op3_step (r : Row) (m : MachineState) (ok : memoryArgumentsValid m (op3 r)=true) :
+theorem op3_step (r : Row3) (m : MachineState) (ok : memoryArgumentsValid m (op3 r)=true) :
     ordinaryStep m (.base (op3 r))=some (execInstrBr m (op3 r)) ∧ (execInstrBr m (op3 r)).pc=m.pc+4 := by
   cases r with
-  | store t j =>
-    by_cases hit : routed j=true <;> simp only [op3,hit,Bool.false_eq_true,ite_true,ite_false] at ok ⊢ <;>
-      exact ⟨by simp only [ordinaryStep,ok,ite_true],rfl⟩
-  | load d b f j =>
-    by_cases f4 : f=4 <;> simp only [op3,f4,ite_true,ite_false] at ok ⊢ <;>
-      exact ⟨by simp only [ordinaryStep,ok,ite_true],rfl⟩
-  | shl d t n =>
-    change memoryArgumentsValid m (.SLLI (reg3 d) (reg3 t) (BitVec.ofNat 6 n))=true at ok
-    change ordinaryStep m (.base (.SLLI (reg3 d) (reg3 t) (BitVec.ofNat 6 n)))=_ ∧ _
-    exact ⟨by simp only [ordinaryStep,ok,ite_true] <;> rfl,rfl⟩
-  | shr d t n =>
-    change memoryArgumentsValid m (.SRLI (reg3 d) (reg3 t) (BitVec.ofNat 6 n))=true at ok
-    change ordinaryStep m (.base (.SRLI (reg3 d) (reg3 t) (BitVec.ofNat 6 n)))=_ ∧ _
-    exact ⟨by simp only [ordinaryStep,ok,ite_true] <;> rfl,rfl⟩
-  | bor d x y =>
-    change memoryArgumentsValid m (.OR (reg3 d) (reg3 x) (reg3 y))=true at ok
-    change ordinaryStep m (.base (.OR (reg3 d) (reg3 x) (reg3 y)))=_ ∧ _
-    exact ⟨by simp only [ordinaryStep,ok,ite_true] <;> rfl,rfl⟩
-  | _ => all_goals exact ⟨by simp only [op3,instruction] at ok ⊢;simp only [ordinaryStep,ok,ite_true],rfl⟩
+  | old r => cases r with
+    | store t j =>
+      by_cases hit : routed j=true <;> simp only [op3,opOld,hit,Bool.false_eq_true,ite_true,ite_false] at ok ⊢ <;>
+        exact ⟨by simp only [ordinaryStep,ok,ite_true],rfl⟩
+    | shl d t n =>
+      change memoryArgumentsValid m (.SLLI (reg3 d) (reg3 t) (BitVec.ofNat 6 n))=true at ok
+      change ordinaryStep m (.base (.SLLI (reg3 d) (reg3 t) (BitVec.ofNat 6 n)))=_ ∧ _
+      exact ⟨by simp only [ordinaryStep,ok,ite_true] <;> rfl,rfl⟩
+    | shr d t n =>
+      change memoryArgumentsValid m (.SRLI (reg3 d) (reg3 t) (BitVec.ofNat 6 n))=true at ok
+      change ordinaryStep m (.base (.SRLI (reg3 d) (reg3 t) (BitVec.ofNat 6 n)))=_ ∧ _
+      exact ⟨by simp only [ordinaryStep,ok,ite_true] <;> rfl,rfl⟩
+    | bor d x y =>
+      change memoryArgumentsValid m (.OR (reg3 d) (reg3 x) (reg3 y))=true at ok
+      change ordinaryStep m (.base (.OR (reg3 d) (reg3 x) (reg3 y)))=_ ∧ _
+      exact ⟨by simp only [ordinaryStep,ok,ite_true] <;> rfl,rfl⟩
+    | _ => all_goals exact ⟨by simp only [op3,opOld,instruction] at ok ⊢;simp only [ordinaryStep,ok,ite_true],rfl⟩
+  | _ => all_goals exact ⟨by simp only [op3] at ok ⊢;simp only [ordinaryStep,ok,ite_true],rfl⟩
 
 /-- The model rows as a row walk from word `w`. -/
-theorem execute_rows3 {a p pos B l22 c} (e : Core3 a p pos B l22 c) (xs : List Row) :
+theorem execute_rows3 {a p pos B l22 c} (e : Core3 a p pos B l22 c) (xs : List Row3) :
     ∀ (w : Nat) (m : MachineState) (v : Model), Track3 a m p pos B l22 c v → m.pc=address w →
       valid3 (pos%4) p v xs=true →
       legal (rowsFrom w (xs.map op3)) m ∧ (walkRows m (rowsFrom w (xs.map op3))).pc=address (w+xs.length) ∧
-        Track3 a (walkRows m (rowsFrom w (xs.map op3))) p pos B l22 c (xs.foldl advance v) := by
+        Track3 a (walkRows m (rowsFrom w (xs.map op3))) p pos B l22 c (xs.foldl advance3 v) := by
   induction xs with
   | nil => intro w m v tr pc _; exact ⟨trivial,by simpa [rowsFrom,walkRows] using pc,tr⟩
   | cons r rs ih =>
@@ -321,18 +363,15 @@ structure Entry3 (s : MachineState) (p pos B l22 : Nat) (c : Word) : Prop where
   aligned : B%8=0
   room : recordBase0 ≤ B ∧ B+stride p ≤ MEMORY_BYTES
   carry : s.getReg .x4=c
-  heap : s.getReg .x9=addr heapBase
-  leaves : s.getReg .x19=addr 4194304
+  heap : s.getReg .x9=addr 4294967328
+  leaves : s.getReg .x19=addr 2097284
   ptr : s.getReg .x18=addr l22
   quad : l22%8=0 ∧ heapBase ≤ l22 ∧ l22+32 ≤ saltBase
+  mate : (s.getHalfword (s.getReg .x30+signExtend12 12)).zeroExtend 64=addr (32*(pos%4))
+  mateOk : accessValid (s.getReg .x30+signExtend12 12) 2=true
 
 /-- The writer's rows at word `w`. -/
 def writerRows (w p : Nat) : List (Nat × Instr) := rowsFrom w (listing3 p 0)
-
-private theorem mask (n : Nat) (small : n<2^64) : addr n &&& 3#64=addr (n%4) := by
-  apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_and,BitVec.toNat_ofNat,Nat.mod_eq_of_lt small,show (3#64).toNat=2^2-1 from rfl,
-    Nat.and_two_pow_sub_one_eq_mod,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (show n%4<2^64 by omega)]
 
 private theorem rd (m : MachineState) (t r : Reg) (x : Word) (nz : t≠.x0) :
     (m.setReg t x).getReg r=if t=r then x else m.getReg r := by
@@ -342,39 +381,40 @@ private theorem rd (m : MachineState) (t r : Reg) (x : Word) (nz : t≠.x0) :
 
 theorem head3 {s p pos B l22 c} (w : Nat) (e : Entry3 s p pos B l22 c) (pc : s.pc=address w) :
     let a:=walkRows s (rowsFrom w headOps3)
-    legal (rowsFrom w headOps3) s ∧ a.pc=address (w+3) ∧ a.mem=s.mem ∧
-      (∀ r, r≠.x10 → r≠.x28 → a.getReg r=s.getReg r) ∧ Core3 a p pos B l22 c := by
+    legal (rowsFrom w headOps3) s ∧ a.pc=address (w+2) ∧ a.mem=s.mem ∧
+      (∀ r, r≠.x28 → a.getReg r=s.getReg r) ∧ Core3 a p pos B l22 c := by
   intro a
-  have sel := mask pos (by have:=e.index;omega)
-  have scale : addr (pos%4) <<< (5:Nat)=addr (32*(pos%4)) := by
-    rw [BitVec.shiftLeft_eq_mul_twoPow];change addr (pos%4)*addr 32=_
-    rw [←BitVec.ofNat_mul,Nat.mul_comm]
-  have loc : addr B+addr (32*(pos%4))=addr (B+32*(pos%4)) := (BitVec.ofNat_add ..).symm
-  let a1:=execInstrBr s (.ANDI .x10 .x6 3)
+  have loc : addr (32*(pos%4))+addr B=addr (B+32*(pos%4)) := by
+    rw [Nat.add_comm B];exact (BitVec.ofNat_add ..).symm
+  let a1:=execInstrBr s (.LHU .x28 .x30 12)
   have mem1 : a1.mem=s.mem := rfl
-  have reg1 (r : Reg) : a1.getReg r=if .x10=r then addr (pos%4) else s.getReg r := by
-    cases r <;> simp [a1,execInstrBr,rd,signExtend12,e.posReg,sel] <;> rfl
+  have reg1 (r : Reg) : a1.getReg r=if .x28=r then addr (32*(pos%4)) else s.getReg r := by
+    have load : a1=(s.setReg .x28 ((s.getHalfword (s.getReg .x30+signExtend12 12)).zeroExtend 64)).setPC (s.pc+4) := rfl
+    rw [load,e.mate,MachineState.getReg_setPC];exact rd _ _ _ _ (by decide)
   have pc1 : a1.pc=address (w+1) := by change s.pc+4=_; rw [pc,address_succ]
-  let a2:=execInstrBr a1 (.SLLI .x10 .x10 5)
+  let a2:=execInstrBr a1 (.ADD .x28 .x28 .x21)
   have mem2 : a2.mem=s.mem := rfl
-  have reg2 (r : Reg) : a2.getReg r=if .x10=r then addr (32*(pos%4)) else s.getReg r := by
-    cases r <;> simp [a2,execInstrBr,rd,reg1,scale] <;> rfl
+  have reg2 (r : Reg) : a2.getReg r=if .x28=r then addr (B+32*(pos%4)) else s.getReg r := by
+    have load : a2=(a1.setReg .x28 (a1.getReg .x28+a1.getReg .x21)).setPC (a1.pc+4) := rfl
+    have v28 : a1.getReg .x28=addr (32*(pos%4)) := by rw [reg1];exact if_pos rfl
+    have v21 : a1.getReg .x21=addr B := by rw [reg1,if_neg (by decide)];exact e.dest
+    rw [load,MachineState.getReg_setPC,rd _ _ _ _ (by decide),v28,v21,loc]
+    by_cases h : Reg.x28=r
+    · rw [if_pos h,if_pos h]
+    · rw [if_neg h,if_neg h,reg1,if_neg h]
   have pc2 : a2.pc=address (w+2) := by change a1.pc+4=_; rw [pc1,address_succ]
-  let a3:=execInstrBr a2 (.ADD .x28 .x21 .x10)
-  have mem3 : a3.mem=s.mem := rfl
-  have reg3' (r : Reg) : a3.getReg r=if .x28=r then addr (B+32*(pos%4)) else if .x10=r then addr (32*(pos%4))
-      else s.getReg r := by
-    cases r <;> simp [a3,execInstrBr,rd,reg2,e.dest,loc] <;> rfl
-  have pc3 : a3.pc=address (w+3) := by change a2.pc+4=_; rw [pc2,address_succ]
-  have aEq : a=a3 := rfl
-  have keep : ∀ r, r≠.x10 → r≠.x28 → a.getReg r=s.getReg r := by
-    intro r h10 h28; rw [aEq, reg3', if_neg (Ne.symm h28), if_neg (Ne.symm h10)]
-  refine ⟨?_,by rw [aEq]; exact pc3,by rw [aEq]; exact mem3,keep,⟨e.index,e.aligned,e.room,e.quad,
-    (keep _ (by decide) (by decide)).trans e.posReg,(keep _ (by decide) (by decide)).trans e.ptr,
-    by rw [aEq, reg3']; simp,(keep _ (by decide) (by decide)).trans e.dest,
-    (keep _ (by decide) (by decide)).trans e.carry,(keep _ (by decide) (by decide)).trans e.heap,
-    (keep _ (by decide) (by decide)).trans e.leaves⟩⟩
-  exact ⟨pc,rfl,pc1,rfl,pc2,rfl,trivial⟩
+  have aEq : a=a2 := rfl
+  have keep : ∀ r, r≠.x28 → a.getReg r=s.getReg r := by
+    intro r h28; rw [aEq, reg2, if_neg (Ne.symm h28)]
+  refine ⟨?_,by rw [aEq]; exact pc2,by rw [aEq]; exact mem2,keep,⟨e.index,e.aligned,e.room,e.quad,
+    (keep _ (by decide)).trans e.posReg,(keep _ (by decide)).trans e.ptr,
+    by rw [aEq, reg2]; simp,(keep _ (by decide)).trans e.dest,
+    (keep _ (by decide)).trans e.carry,(keep _ (by decide)).trans e.heap,
+    (keep _ (by decide)).trans e.leaves⟩⟩
+  have ok : ordinaryStep s (.base (.LHU .x28 .x30 12))=some (execInstrBr s (.LHU .x28 .x30 12)) := by
+    have v : memoryArgumentsValid s (.LHU .x28 .x30 12)=true := e.mateOk
+    simp only [ordinaryStep,v,ite_true]
+  exact ⟨pc,ok,pc1,rfl,trivial⟩
 
 private theorem byte_frame {s t : MachineState} (p B a : Nat) (alg : B%8=0) (fit : a<2^64)
     (outside : a<B ∨ B+stride p≤a)
@@ -391,7 +431,7 @@ private theorem byte_frame {s t : MachineState} (p B a : Nat) (alg : B%8=0) (fit
   rw [e] at lhs rhs
   exact lhs.trans ((congrArg (fun x=>extractByte x (a%8)) same).trans rhs.symm)
 
-attribute [local irreducible] rows expected symStream streamRun writerDwords writerCarry
+attribute [local irreducible] rows3 expected symStream streamRun writerDwords writerCarry
 
 private theorem carry_value (s : MachineState) (pos l22 : Nat) (c : Word) (p : Nat) :
     denote s pos l22 c (symStream p).1=writerCarry p (recordSource s l22 pos) c := by
@@ -408,7 +448,7 @@ theorem program3_facts (p q : Nat) (hp : p<4) (hq : q<4) : correct3 p q := by
   · exact correct3_phase_3 ⟨q,hq⟩
 
 /-- The fused writer of phase `p` at word `w`: `writerLen p` unit-cost rows to `w + writerLen p`; the written dwords
-hold V1's writer dwords as in V2a, the carry is in `tp`, `t1` holds the position's level-13 node; the other
+hold V1's writer dwords as in V2a, the carry is in `tp`, `t1` holds the position's level-13 node plus 132; the other
 registers but `t2, a0, t3, t6`, the retained block bytes, every byte outside the block and every raw word outside the
 block are unchanged. -/
 theorem writer3_run {s p pos B l22 c} (w : Nat) (e : Entry3 s p pos B l22 c) (pc : s.pc=address w) :
@@ -417,7 +457,7 @@ theorem writer3_run {s p pos B l22 c} (w : Nat) (e : Entry3 s p pos B l22 c) (pc
       (∀ j<stride p, Layout2Phase2.written (pos%4) (j/8) →
         t.getByte (addr (B+j))=Layout2Phase2.writtenByte p (recordSource s l22 pos) c j) ∧
       t.getReg .x4=writerCarry p (recordSource s l22 pos) c ∧
-      t.getReg .x6=addr (512+pos/32768) ∧
+      t.getReg .x6=addr (644+pos/32768) ∧
       (∀ r, r ≠ .x6 → r ≠ .x7 → r ≠ .x10 → r ≠ .x4 → r ≠ .x28 → r ≠ .x31 → t.getReg r=s.getReg r) ∧
       (∀ a<2^64, ¬(B ≤ a ∧ a<B+stride p ∧ Layout2Phase2.written (pos%4) ((a-B)/8)) →
         t.getByte (addr a)=s.getByte (addr a)) ∧
@@ -428,13 +468,13 @@ theorem writer3_run {s p pos B l22 c} (w : Nat) (e : Entry3 s p pos B l22 c) (pc
   obtain ⟨good,len,carry,nodeR,stored⟩:=program3_facts p q e.phase qfit
   obtain ⟨hl,hpc,hmem,hkeep,ctx⟩:=head3 w e pc
   set a:=walkRows s (rowsFrom w headOps3) with ha
-  obtain ⟨rl,rpc,h⟩:=execute_rows3 ctx (rows p q) (w+3) a start3 (begin_track3 ctx) hpc good
+  obtain ⟨rl,rpc,h⟩:=execute_rows3 ctx (rows3 p q) (w+2) a start3 (begin_track3 ctx) hpc good
   change Track3 a _ p pos B l22 c (finalModel3 p q) at h
-  have split : writerRows w p=rowsFrom w headOps3 ++ rowsFrom (w+3) ((rows p q).map op3) := by
+  have split : writerRows w p=rowsFrom w headOps3 ++ rowsFrom (w+2) ((rows3 p q).map op3) := by
     unfold writerRows
     rw [← same_listing3 ⟨p,e.phase⟩ ⟨q,qfit⟩]
     exact rowsFrom_append w headOps3 _
-  have tEq : t=walkRows a (rowsFrom (w+3) ((rows p q).map op3)) := by
+  have tEq : t=walkRows a (rowsFrom (w+2) ((rows3 p q).map op3)) := by
     show walkRows s (writerRows w p)=_; rw [split, walk_join]
   have agree : recordSource a l22 pos=recordSource s l22 pos := by
     funext k;simp only [recordSource,MachineState.getByte,MachineState.getMem,hmem]
@@ -448,7 +488,7 @@ theorem writer3_run {s p pos B l22 c} (w : Nat) (e : Entry3 s p pos B l22 c) (pc
     rw [tEq]
     let i:=j/8
     have cell : 8*i+8≤stride p := by dsimp [i];omega
-    have bytes:=aligned_byte' (walkRows a (rowsFrom (w+3) ((rows p q).map op3))) (B+8*i) (j%8) (by omega) (by omega)
+    have bytes:=aligned_byte' (walkRows a (rowsFrom (w+2) ((rows3 p q).map op3))) (B+8*i) (j%8) (by omega) (by omega)
     rw [show B+8*i+j%8=B+j by dsimp [i];omega] at bytes
     rw [bytes,h.block i cell,stored ⟨i,by omega⟩,if_pos hit]
     let d:=Layout2Phase2.v1Dword i
@@ -464,10 +504,11 @@ theorem writer3_run {s p pos B l22 c} (w : Nat) (e : Entry3 s p pos B l22 c) (pc
     exact v.trans ((carry_value a pos l22 c p).trans (congrArg (fun src=>writerCarry p src c) agree))
   · rw [tEq]
     have v:=h.reg .n;rw [nodeR] at v
+    change _=addr (node pos 13+132) at v
     refine v.trans (congrArg addr ?_);unfold node;rw [Nat.shiftRight_eq_div_pow];omega
   · intro r b d f g i j
     rw [tEq]
-    exact (h.fixed r ⟨b,d,f,g,i,j⟩).trans (hkeep r f i)
+    exact (h.fixed r ⟨b,d,f,g,i,j⟩).trans (hkeep r i)
   · intro x fit away
     rw [tEq]
     by_cases inside : B≤x ∧ x<B+stride p
@@ -478,9 +519,9 @@ theorem writer3_run {s p pos B l22 c} (w : Nat) (e : Entry3 s p pos B l22 c) (pc
       have cell : 8*i+8≤stride p := by dsimp [i,j];omega
       have line:=h.block i cell
       rw [stored ⟨i,by omega⟩,if_neg (by simp [hit])] at line
-      change (walkRows a (rowsFrom (w+3) ((rows p q).map op3))).getMem (addr (B+8*i))=a.getMem (addr (B+8*i)) at line
+      change (walkRows a (rowsFrom (w+2) ((rows3 p q).map op3))).getMem (addr (B+8*i))=a.getMem (addr (B+8*i)) at line
       have lane := fun (u : MachineState)=>aligned_byte' u (B+8*i) (j%8) (by omega) (by omega)
-      have out:=lane (walkRows a (rowsFrom (w+3) ((rows p q).map op3)));have src:=lane a
+      have out:=lane (walkRows a (rowsFrom (w+2) ((rows3 p q).map op3)));have src:=lane a
       rw [show B+8*i+j%8=x by dsimp [i,j];omega] at out src
       exact out.trans ((congrArg (fun z=>extractByte z (j%8)) line).trans (src.symm.trans (by simp only [MachineState.getByte,MachineState.getMem,hmem])))
     · exact (byte_frame p B x aligned fit (by omega) h.frame).trans (by simp only [MachineState.getByte,MachineState.getMem,hmem])

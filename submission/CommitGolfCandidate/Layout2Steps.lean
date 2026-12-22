@@ -32,18 +32,20 @@ private theorem z12 : signExtend12 0#12=0#64 := by decide
 private theorem e12 : signExtend12 8#12=8#64 := by decide
 
 private theorem half_node (pos : Nat) (small : pos<16777216) :
-    BitVec.ofNat 64 (512+pos/32768) >>> 1=BitVec.ofNat 64 (256+pos/65536) := by
+    BitVec.ofNat 64 (644+pos/32768) >>> 1=BitVec.ofNat 64 (322+pos/65536) := by
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow]
   norm_num
   omega
 
 private theorem mark_address (g : Nat) (small : g<512) :
-    4096#64+BitVec.ofNat 64 g=BitVec.ofNat 64 (Opening.markBase+g) := by
+    4096#64+BitVec.ofNat 64 (g+66)+signExtend12 4030#12=BitVec.ofNat 64 (Opening.markBase+g) := by
+  have bias : signExtend12 4030#12=BitVec.ofNat 64 18446744073709551550 := by decide
+  rw [bias, show (4096#64 : Word)=BitVec.ofNat 64 4096 from rfl, ← BitVec.ofNat_add, ← BitVec.ofNat_add]
   apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_add, BitVec.toNat_ofNat, Opening.markBase]
-  norm_num
-  try omega
+  rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+  unfold Opening.markBase
+  omega
 
 /-- A byte store sets exactly its own byte. -/
 theorem set_byte_read (s : MachineState) (a q : Word) (v : Byte) :
@@ -82,10 +84,10 @@ private theorem tail_branch (p : Nat) (hp : p<3) :
     address (ftailWord p+5)+4=address (fexitWord p) := by
   revert p; decide
 
-private theorem beq_branch : address 5176+signExtend13 (branchTo 5176 5178)=address (fexitWord 3) ∧
-    address 5176+4=address 5177 := by decide
+private theorem beq_branch : address 5167+signExtend13 (branchTo 5167 5169)=address (fexitWord 3) ∧
+    address 5167+4=address 5168 := by decide
 
-private theorem jal_back : address 5177+signExtend21 (jumpTo 5177 4097)=address (fphaseWord 0) := by decide
+private theorem jal_back : address 5168+signExtend21 (jumpTo 5168 4099)=address (fphaseWord 0) := by decide
 
 private theorem one_byte : (1#64 : Word).truncate 8=1#8 := by decide
 @[local simp] private theorem reg_byte8 (t : MachineState) (q : Word) (v : Byte) (r : Reg) :
@@ -110,7 +112,7 @@ theorem beq_mem (u : MachineState) (a b : Reg) (imm : BitVec 13) : (execInstrBr 
 /-- A fused phase tail: stride, byte mark of the record's cap leaf, index advance, latch. -/
 theorem tail_step (p : Nat) (hp : p<4) (st : MachineState) (B pos j k : Nat) (pc : st.pc=address (ftailWord p))
     (dest : st.getReg .x21=BitVec.ofNat 64 B)
-    (node : st.getReg .x6=BitVec.ofNat 64 (512+pos/32768)) (small : pos<16777216)
+    (node : st.getReg .x6=BitVec.ofNat 64 (644+pos/32768)) (small : pos<16777216)
     (idx : st.getReg .x8=BitVec.ofNat 64 (indicesBase+8*j)) (last : st.getReg .x17=BitVec.ofNat 64 (indicesBase+8*k))
     (hj : j<k) (hk : k ≤ 16777216)
     (marks : st.getReg .x26=BitVec.ofNat 64 Opening.markBase) (one : st.getReg .x23=1#64) :
@@ -124,6 +126,7 @@ theorem tail_step (p : Nat) (hp : p<4) (st : MachineState) (B pos j k : Nat) (pc
   intro u
   have g := half_node pos small
   have ma := mark_address (256+pos/65536) (by omega)
+  rw [show 256+pos/65536+66=322+pos/65536 by omega] at ma
   have imm : signExtend12 (BitVec.ofNat 12 (stride p))=BitVec.ofNat 64 (stride p) := by
     interval_cases p <;> decide
   have m26 : st.getReg .x26=4096#64 := marks
@@ -161,14 +164,14 @@ theorem tail_step (p : Nat) (hp : p<4) (st : MachineState) (B pos j k : Nat) (pc
   have eqIdx : (BitVec.ofNat 64 (indicesBase+8*(j+1))=BitVec.ofNat 64 (indicesBase+8*k)) ↔ j+1=k := index_ne j k hk hj
   by_cases p3 : p=3
   · subst p3
-    have latchT : latchRows 3 true=[(5176,.BEQ .x8 .x17 (branchTo 5176 5178))] := rfl
-    have latchF : latchRows 3 false=[(5176,.BEQ .x8 .x17 (branchTo 5176 5178)),(5177,.JAL .x0 (jumpTo 5177 4097))] := rfl
-    have tw : ftailWord 3+5=5176 := by decide
+    have latchT : latchRows 3 true=[(5167,.BEQ .x8 .x17 (branchTo 5167 5169))] := rfl
+    have latchF : latchRows 3 false=[(5167,.BEQ .x8 .x17 (branchTo 5167 5169)),(5168,.JAL .x0 (jumpTo 5168 4099))] := rfl
+    have tw : ftailWord 3+5=5167 := by decide
     rw [tw] at s5pc
     by_cases e : j+1=k
     · have eq : BitVec.ofNat 64 (indicesBase+8*(j+1))=BitVec.ofNat 64 (indicesBase+8*k) := eqIdx.mpr e
       have dt : decide (j+1=k)=true := decide_eq_true e
-      have hit : execInstrBr s5 (.BEQ .x8 .x17 (branchTo 5176 5178))=s5.setPC (address (fexitWord 3)) := by
+      have hit : execInstrBr s5 (.BEQ .x8 .x17 (branchTo 5167 5169))=s5.setPC (address (fexitWord 3)) := by
         simp only [execInstrBr, s5x8, s5x17, eq, beq_self_eq_true, ite_true, s5pc]; rw [beq_branch.1]
       have uEq : u=s5.setPC (address (fexitWord 3)) := by
         rw [whole, dt, latchT]; exact hit
@@ -182,13 +185,13 @@ theorem tail_step (p : Nat) (hp : p<4) (st : MachineState) (B pos j k : Nat) (pc
       · intro r h21 h6 h7 h8; rw [uEq]; exact s5keep r h21 h6 h7 h8
     · have ne : BitVec.ofNat 64 (indicesBase+8*(j+1)) ≠ BitVec.ofNat 64 (indicesBase+8*k) := fun h => e (eqIdx.mp h)
       have dt : decide (j+1=k)=false := decide_eq_false e
-      let s6 := execInstrBr s5 (.BEQ .x8 .x17 (branchTo 5176 5178))
-      have miss : s6=s5.setPC (address 5177) := by
+      let s6 := execInstrBr s5 (.BEQ .x8 .x17 (branchTo 5167 5169))
+      have miss : s6=s5.setPC (address 5168) := by
         show execInstrBr s5 _=_
         simp only [execInstrBr, s5x8, s5x17, beq_iff_eq, ne, ite_false, s5pc]; rw [beq_branch.2]
-      have uEq : u=execInstrBr s6 (.JAL .x0 (jumpTo 5177 4097)) := by
+      have uEq : u=execInstrBr s6 (.JAL .x0 (jumpTo 5168 4099)) := by
         rw [whole, dt, latchF]; rfl
-      have s6pc : s6.pc=address 5177 := by rw [miss]; rfl
+      have s6pc : s6.pc=address 5168 := by rw [miss]; rfl
       refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
       · rw [dt, show ftailRows 3 false=tailBodyRows 3 ++ latchRows 3 false from rfl]
         exact legal_append _ _ _ bodyLegal (by rw [latchF]; exact ⟨s5pc, rfl, s6pc, rfl, trivial⟩)
@@ -251,7 +254,7 @@ private theorem low_half_byte (a : Word) (c : Nat) (hc : c<2) : (a.truncate 16).
 @[local simp] private theorem se4h : signExtend12 4#12=4#64 := rfl
 @[local simp] private theorem se6h : signExtend12 6#12=6#64 := rfl
 
-private theorem jump_back (w : Nat) (hw : w ∈ [4362, 4636, 4908, 5178]) :
+private theorem jump_back (w : Nat) (hw : w ∈ [4353, 4627, 4899, 5169]) :
     address w+signExtend21 (jumpTo w 6960)=address 6960 := by
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
   rcases hw with rfl|rfl|rfl|rfl <;> decide
@@ -318,7 +321,7 @@ theorem exit_step (p : Nat) (hp : p<4) (st : MachineState) (D : Nat) (a : Word) 
         exact away.2 this
   interval_cases p
   · -- six bytes: sw, srli, sh, addi, jal
-    have hpc : st.pc=address 4358 := pc
+    have hpc : st.pc=address 4349 := pc
     let s1 := execInstrBr st (.SW .x21 .x4 0)
     have b1 (x : Word) : s1.getByte x=(st.setWord32 (BitVec.ofNat 64 D) (a.truncate 32)).getByte x := by
       show ((st.setWord32 (st.getReg .x21+signExtend12 0) ((st.getReg .x4).truncate 32)).setPC (st.pc+4)).getByte x=_
@@ -331,7 +334,7 @@ theorem exit_step (p : Nat) (hp : p<4) (st : MachineState) (D : Nat) (a : Word) 
     have b3 (x : Word) : s3.getByte x=(s2.setHalfword (BitVec.ofNat 64 (D+4)) ((a >>> 32).truncate 16)).getByte x := by
       show ((s2.setHalfword (s2.getReg .x21+signExtend12 4) ((s2.getReg .x4).truncate 16)).setPC (s2.pc+4)).getByte x=_
       rw [se4, d2, d4, r2]; rfl
-    have whole : walkRows st (fexitRows 0)=execInstrBr (execInstrBr s3 (.ADDI .x21 .x21 6)) (.JAL .x0 (jumpTo 4362 6960)) := rfl
+    have whole : walkRows st (fexitRows 0)=execInstrBr (execInstrBr s3 (.ADDI .x21 .x21 6)) (.JAL .x0 (jumpTo 4353 6960)) := rfl
     have bAll (x : Word) : (walkRows st (fexitRows 0)).getByte x=s3.getByte x := by
       rw [whole]; simp only [execInstrBr]; exact byteSet _ _ _ _ x
     refine ⟨rows_block _ _ ?_ (exit_present 0 (by decide)) 5 rfl rfl, ?_, ?_, ?_, ?_, ?_, ?_⟩
@@ -343,9 +346,9 @@ theorem exit_step (p : Nat) (hp : p<4) (st : MachineState) (D : Nat) (a : Word) 
       · simp [ordinaryStep, memoryArgumentsValid, memAccess, execInstrBr, dest, d4, vh4]
       · show st.pc+4+4+4=_; rw [hpc, address_succ, address_succ, address_succ]
       · show st.pc+4+4+4+4=_; rw [hpc, address_succ, address_succ, address_succ, address_succ]
-    · show st.pc+4+4+4+4+signExtend21 (jumpTo 4362 6960)=_
+    · show st.pc+4+4+4+4+signExtend21 (jumpTo 4353 6960)=_
       rw [hpc, address_succ, address_succ, address_succ, address_succ]
-      exact jump_back 4362 (by simp)
+      exact jump_back 4353 (by simp)
     · have d3 : s3.getReg .x21=BitVec.ofNat 64 D := by
         show ((s2.setHalfword _ _).setPC _).getReg .x21=_; simp [d2]
       rw [whole]; simp [execInstrBr, d3, flushLen]
@@ -377,14 +380,14 @@ theorem exit_step (p : Nat) (hp : p<4) (st : MachineState) (D : Nat) (a : Word) 
     · intro r h21 h11
       simp [walkRows, fexitRows, execInstrBr, Ne.symm h21, Ne.symm h11]
   · -- four bytes: sw, addi, jal
-    have hpc : st.pc=address 4634 := pc
+    have hpc : st.pc=address 4625 := pc
     let s1 := execInstrBr st (.SW .x21 .x4 0)
     have b1 (x : Word) : s1.getByte x=(st.setWord32 (BitVec.ofNat 64 D) (a.truncate 32)).getByte x := by
       show ((st.setWord32 (st.getReg .x21+signExtend12 0) ((st.getReg .x4).truncate 32)).setPC (st.pc+4)).getByte x=_
       rw [se0, z, carry]; rfl
     have d1 : s1.getReg .x21=BitVec.ofNat 64 D := by
       show ((st.setWord32 _ _).setPC _).getReg .x21=_; simp [dest]
-    have whole : walkRows st (fexitRows 1)=execInstrBr (execInstrBr s1 (.ADDI .x21 .x21 4)) (.JAL .x0 (jumpTo 4636 6960)) := rfl
+    have whole : walkRows st (fexitRows 1)=execInstrBr (execInstrBr s1 (.ADDI .x21 .x21 4)) (.JAL .x0 (jumpTo 4627 6960)) := rfl
     have bAll (x : Word) : (walkRows st (fexitRows 1)).getByte x=s1.getByte x := by
       rw [whole]; simp only [execInstrBr]; exact byteSet _ _ _ _ x
     refine ⟨rows_block _ _ ?_ (exit_present 1 (by decide)) 3 rfl rfl, ?_, ?_, ?_, ?_, ?_, ?_⟩
@@ -393,9 +396,9 @@ theorem exit_step (p : Nat) (hp : p<4) (st : MachineState) (D : Nat) (a : Word) 
       · simp [ordinaryStep, memoryArgumentsValid, memAccess, dest, vw]
       · show st.pc+4=_; rw [hpc, address_succ]
       · show st.pc+4+4=_; rw [hpc, address_succ, address_succ]
-    · show st.pc+4+4+signExtend21 (jumpTo 4636 6960)=_
+    · show st.pc+4+4+signExtend21 (jumpTo 4627 6960)=_
       rw [hpc, address_succ, address_succ]
-      exact jump_back 4636 (by simp)
+      exact jump_back 4627 (by simp)
     · rw [whole]; simp [execInstrBr, d1, flushLen]
       rw [show (4#64 : Word)=BitVec.ofNat 64 4 from rfl, ← BitVec.ofNat_add]
     · intro b hb
@@ -415,14 +418,14 @@ theorem exit_step (p : Nat) (hp : p<4) (st : MachineState) (D : Nat) (a : Word) 
     · intro r h21 h11
       simp [walkRows, fexitRows, execInstrBr, Ne.symm h21, Ne.symm h11]
   · -- two bytes: sh, addi, jal
-    have hpc : st.pc=address 4906 := pc
+    have hpc : st.pc=address 4897 := pc
     let s1 := execInstrBr st (.SH .x21 .x4 0)
     have b1 (x : Word) : s1.getByte x=(st.setHalfword (BitVec.ofNat 64 D) (a.truncate 16)).getByte x := by
       show ((st.setHalfword (st.getReg .x21+signExtend12 0) ((st.getReg .x4).truncate 16)).setPC (st.pc+4)).getByte x=_
       rw [se0, z, carry]; rfl
     have d1 : s1.getReg .x21=BitVec.ofNat 64 D := by
       show ((st.setHalfword _ _).setPC _).getReg .x21=_; simp [dest]
-    have whole : walkRows st (fexitRows 2)=execInstrBr (execInstrBr s1 (.ADDI .x21 .x21 2)) (.JAL .x0 (jumpTo 4908 6960)) := rfl
+    have whole : walkRows st (fexitRows 2)=execInstrBr (execInstrBr s1 (.ADDI .x21 .x21 2)) (.JAL .x0 (jumpTo 4899 6960)) := rfl
     have bAll (x : Word) : (walkRows st (fexitRows 2)).getByte x=s1.getByte x := by
       rw [whole]; simp only [execInstrBr]; exact byteSet _ _ _ _ x
     refine ⟨rows_block _ _ ?_ (exit_present 2 (by decide)) 3 rfl rfl, ?_, ?_, ?_, ?_, ?_, ?_⟩
@@ -431,9 +434,9 @@ theorem exit_step (p : Nat) (hp : p<4) (st : MachineState) (D : Nat) (a : Word) 
       · simp [ordinaryStep, memoryArgumentsValid, memAccess, dest, vh]
       · show st.pc+4=_; rw [hpc, address_succ]
       · show st.pc+4+4=_; rw [hpc, address_succ, address_succ]
-    · show st.pc+4+4+signExtend21 (jumpTo 4908 6960)=_
+    · show st.pc+4+4+signExtend21 (jumpTo 4899 6960)=_
       rw [hpc, address_succ, address_succ]
-      exact jump_back 4908 (by simp)
+      exact jump_back 4899 (by simp)
     · rw [whole]; simp [execInstrBr, d1, flushLen]
       rw [show (2#64 : Word)=BitVec.ofNat 64 2 from rfl, ← BitVec.ofNat_add]
     · intro b hb
@@ -453,11 +456,11 @@ theorem exit_step (p : Nat) (hp : p<4) (st : MachineState) (D : Nat) (a : Word) 
     · intro r h21 h11
       simp [walkRows, fexitRows, execInstrBr, Ne.symm h21, Ne.symm h11]
   · -- nothing to flush: jal
-    have hpc : st.pc=address 5178 := pc
-    have whole : walkRows st (fexitRows 3)=execInstrBr st (.JAL .x0 (jumpTo 5178 6960)) := rfl
+    have hpc : st.pc=address 5169 := pc
+    have whole : walkRows st (fexitRows 3)=execInstrBr st (.JAL .x0 (jumpTo 5169 6960)) := rfl
     refine ⟨rows_block _ _ ?_ (exit_present 3 (by decide)) 1 rfl rfl, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · simp only [fexitRows, legal]; exact ⟨hpc, rfl, trivial⟩
-    · rw [whole]; show st.pc+signExtend21 (jumpTo 5178 6960)=_; rw [hpc]; exact jump_back 5178 (by simp)
+    · rw [whole]; show st.pc+signExtend21 (jumpTo 5169 6960)=_; rw [hpc]; exact jump_back 5169 (by simp)
     · rw [whole]; simp [execInstrBr, dest, flushLen]
     · intro b hb; simp [flushLen] at hb
     · intro x _ _; rw [whole]; simp only [execInstrBr]; exact byteSet _ _ _ _ _

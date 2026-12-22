@@ -70,7 +70,7 @@ theorem Rel.atMem {s t} (h : Rel s t) (dst v : Word) : Rel (s.setMem dst v) (t.s
 /-- The donor header only reads memory through its three aligned key loads. -/
 def Safe (s : MachineState) : Instr → Prop
   | .LD _ base off => visible (s.getReg base+signExtend12 off)
-  | .ADDI .. | .ADD .. | .LUI .. | .SLLI .. | .SRLI .. | .JAL .. | .BNE .. | .SD .. => True
+  | .ADDI .. | .ADD .. | .SUB .. | .LUI .. | .SLLI .. | .SRLI .. | .JAL .. | .BNE .. | .SD .. => True
   | _ => False
 
 theorem compatible {s t} (h : Rel s t) (op : Instr) (safe : Safe t op) :
@@ -124,12 +124,12 @@ structure RelOn (D : List Reg) (s t : MachineState) : Prop where
 /-- Registers an instruction of the donor header reads. -/
 def srcs : Instr → List Reg
   | .ADDI _ a _ | .SLLI _ a _ | .SRLI _ a _ | .LD _ a _ => [a]
-  | .ADD _ a b | .BNE a b _ | .SD a b _ => [a,b]
+  | .ADD _ a b | .SUB _ a b | .BNE a b _ | .SD a b _ => [a,b]
   | _ => []
 
 /-- Registers an instruction of the donor header writes. -/
 def dsts : Instr → List Reg
-  | .ADDI d _ _ | .SLLI d _ _ | .SRLI d _ _ | .LD d _ _ | .ADD d _ _ | .LUI d _ | .JAL d _ => [d]
+  | .ADDI d _ _ | .SLLI d _ _ | .SRLI d _ _ | .LD d _ _ | .ADD d _ _ | .SUB d _ _ | .LUI d _ | .JAL d _ => [d]
   | _ => []
 
 theorem RelOn.mono {D E : List Reg} {s t} (h : RelOn D s t) (sub : ∀ q, q∉E → q∉D) : RelOn E s t :=
@@ -169,6 +169,7 @@ theorem RelOn.compatible {D s t} (h : RelOn D s t) (op : Instr) (safe : Safe t o
   all_goals simp only [srcs,List.mem_cons,List.not_mem_nil,or_false,forall_eq_or_imp,forall_eq] at r
   all_goals simp only [dsts]
   all_goals simp only [execInstrBr]
+  · rw [r.1,r.2,h.pc];exact (h.atReg _ _).atPC _
   · rw [r.1,r.2,h.pc];exact (h.atReg _ _).atPC _
   · rw [r,h.pc];exact (h.atReg _ _).atPC _
   · rw [r,h.pc];exact (h.atReg _ _).atPC _

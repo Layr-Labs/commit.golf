@@ -184,11 +184,10 @@ theorem entry_address' (e : Nat) :
     BitVec.ofNat 64 (16*e)+BitVec.ofNat 64 tableBase=wordAddress (tableWord e) := by
   rw [← BitVec.ofNat_add]; unfold wordAddress; congr 1; simp only [tableBase, tableWord]; omega
 
+/-- `256 i + groupSlots`, the base the table's quartet offsets are relative to. -/
 theorem block_value (i : Index) :
-    ((BitVec.ofNat 64 (i.val/4)) <<< (10:Nat))+BitVec.ofNat 64 groupSlots=
-      wordAddress (blockWord (i.val/4)) := by
+    ((BitVec.ofNat 64 i.val) <<< (8:Nat))+BitVec.ofNat 64 groupSlots=BitVec.ofNat 64 (groupSlots+256*i.val) := by
   rw [shift_left_nat, ← BitVec.ofNat_add]
-  unfold wordAddress blockWord groupSlots trapdoorBase LENGTH LOG_LENGTH
   congr 1; omega
 
 theorem word_add (w c : Nat) (h : c%8=0) : wordAddress w+BitVec.ofNat 64 c=wordAddress (w+c/8) := by
@@ -206,36 +205,46 @@ theorem odd_addresses (g : Nat) (odd : g%2=1) :
   unfold replyWord rebuiltWord nodeWordOf; rw [d,m]
   refine ⟨?_,?_,?_⟩ <;> unfold blockWord <;> omega
 
-/-- The entry's reply offset added to the quartet block (row 3088). -/
+/-- The entry's reply offset added to `groupSlots + 256 i`. -/
 theorem reply_offset (i : Index) :
-    (BitVec.ofNat 16 (tabR (i.val%4096))).signExtend 64+wordAddress (blockWord (i.val/4))=
+    (BitVec.ofNat 16 (tabR (i.val%4096))).signExtend 64+BitVec.ofNat 64 (groupSlots+256*i.val)=
       wordAddress (replyWord (i.val/4)) := by
   have hi : i.val<16777216 := i.isLt
   have par : (i.val%4096)/4%2=(i.val/4)%2 := by omega
-  unfold tabR; rw [par]
+  have low : i.val%4096%4=i.val%4 := by omega
+  have hr : i.val%4<4 := Nat.mod_lt _ (by decide)
+  have even : ∀ r<4, (BitVec.ofNat 16 ((65704-256*r)%65536)).signExtend 64=
+      BitVec.ofNat 64 ((18446744073709551784-256*r)%18446744073709551616) := by decide
+  have odd : ∀ r<4, (BitVec.ofNat 16 (64480-256*r)).signExtend 64=
+      BitVec.ofNat 64 (18446744073709550560-256*r) := by decide
+  unfold tabR; rw [par,low]
   rcases Nat.mod_two_eq_zero_or_one (i.val/4) with h|h
-  · rw [if_neg (by omega), (even_addresses _ h).1,
-      show (BitVec.ofNat 16 168).signExtend 64=BitVec.ofNat 64 168 by decide]
-    unfold wordAddress blockWord; rw [← BitVec.ofNat_add]; congr 1; omega
-  · rw [if_pos h, (odd_addresses _ h).1,
-      show (BitVec.ofNat 16 64480).signExtend 64=BitVec.ofNat 64 18446744073709550560 by decide]
-    unfold wordAddress blockWord; rw [← BitVec.ofNat_add]
+  · rw [if_neg (by omega), (even_addresses _ h).1, even _ hr]
+    unfold wordAddress blockWord groupSlots trapdoorBase LENGTH LOG_LENGTH; rw [← BitVec.ofNat_add]
+    apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_ofNat]; omega
+  · rw [if_pos h, (odd_addresses _ h).1, odd _ hr]
+    unfold wordAddress blockWord groupSlots trapdoorBase LENGTH LOG_LENGTH; rw [← BitVec.ofNat_add]
     apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_ofNat]; omega
 
-/-- The entry's sibling-node offset added to the quartet block (row 3090). -/
+/-- The entry's sibling-node offset added to `groupSlots + 256 i`. -/
 theorem node_offset (i : Index) :
-    (BitVec.ofNat 16 (tabG (i.val%4096))).signExtend 64+wordAddress (blockWord (i.val/4))=
+    (BitVec.ofNat 16 (tabG (i.val%4096))).signExtend 64+BitVec.ofNat 64 (groupSlots+256*i.val)=
       wordAddress (nodeWordOf (i.val/4^^^1)) := by
   have hi : i.val<16777216 := i.isLt
   have par : (i.val%4096)/4%2=(i.val/4)%2 := by omega
-  unfold tabG; rw [par]
+  have low : i.val%4096%4=i.val%4 := by omega
+  have hr : i.val%4<4 := Nat.mod_lt _ (by decide)
+  have even : ∀ r<4, (BitVec.ofNat 16 ((65672-256*r)%65536)).signExtend 64=
+      BitVec.ofNat 64 ((18446744073709551752-256*r)%18446744073709551616) := by decide
+  have odd : ∀ r<4, (BitVec.ofNat 16 (64680-256*r)).signExtend 64=
+      BitVec.ofNat 64 (18446744073709550760-256*r) := by decide
+  unfold tabG; rw [par,low]
   rcases Nat.mod_two_eq_zero_or_one (i.val/4) with h|h
-  · rw [if_neg (by omega), (even_addresses _ h).2.2,
-      show (BitVec.ofNat 16 136).signExtend 64=BitVec.ofNat 64 136 by decide]
-    unfold wordAddress blockWord; rw [← BitVec.ofNat_add]; congr 1; omega
-  · rw [if_pos h, (odd_addresses _ h).2.2,
-      show (BitVec.ofNat 16 64680).signExtend 64=BitVec.ofNat 64 18446744073709550760 by decide]
-    unfold wordAddress blockWord; rw [← BitVec.ofNat_add]
+  · rw [if_neg (by omega), (even_addresses _ h).2.2, even _ hr]
+    unfold wordAddress blockWord groupSlots trapdoorBase LENGTH LOG_LENGTH; rw [← BitVec.ofNat_add]
+    apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_ofNat]; omega
+  · rw [if_pos h, (odd_addresses _ h).2.2, odd _ hr]
+    unfold wordAddress blockWord groupSlots trapdoorBase LENGTH LOG_LENGTH; rw [← BitVec.ofNat_add]
     apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_ofNat]; omega
 
 /-- Signed halfword `j` (2 or 3) of an entry's dword 0. -/

@@ -52,7 +52,7 @@ theorem ready {s t : MachineState} (td : BitVec (8*GroupedOpening.actual.sizes.t
   · intro i hi;omega
 
 private def simple : Instr → Bool
-  | .ADDI .. | .ADD .. | .LUI .. | .SLLI .. | .SRLI .. | .JAL .. | .BNE .. | .SD .. => true
+  | .ADDI .. | .ADD .. | .SUB .. | .LUI .. | .SLLI .. | .SRLI .. | .JAL .. | .BNE .. | .SD .. => true
   | _ => false
 private theorem simple_safe (s : MachineState) (op : Instr) (yes : simple op=true) : Safe s op := by
   cases op <;> simp_all [simple,Safe]
@@ -117,8 +117,8 @@ theorem begin (td : BitVec (8*GroupedOpening.actual.sizes.trapdoor)) (p : Positi
   exact ⟨leg,ready td p rel' old.2⟩
 
 theorem run (s : MachineState) (l : legal tailRows s) (fuel : Nat) :
-    execute WriterImage.im (9+fuel) s true =
-      (do let z ← execute WriterImage.im fuel (writerStart s) true;return z.charge 9 0) := by
+    execute WriterImage.im (12+fuel) s true =
+      (do let z ← execute WriterImage.im fuel (writerStart s) true;return z.charge 12 0) := by
   have old : presentRows (headerRows++cursorRows) :=
     fun q hq => (List.mem_append.mp hq).elim (header_fetch q) (Layout2F.cursor_fetch q)
   have p : WriterImage.present tailRows := WriterImage.transfer_rows _ (fun q hq => old q (List.mem_of_mem_drop hq))

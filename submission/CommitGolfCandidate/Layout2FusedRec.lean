@@ -125,7 +125,9 @@ theorem stride_words (p : Nat) : stride p/8 ≤ 67 ∧ 25 ≤ stride p/8 ∧ 8*(
 theorem finish_facts (t : MachineState) (i : Index) (ord left : Nat) (l : 0<left) (bound : ord+left≤16777216)
     (pc : t.pc=address (4156+272*(ord%4))) (regs : Regs t ord left) (src : t.getReg .x28=readAt i)
     (cur : t.getReg .x21=BitVec.ofNat 64 (destOf ord)) (x6 : t.getReg .x6=BitVec.ofNat 64 i.val)
-    (x18 : t.getReg .x18=wordAddress (nodeWordOf (i.val/4^^^1))) :
+    (x18 : t.getReg .x18=wordAddress (nodeWordOf (i.val/4^^^1)))
+    (x30 : t.getReg .x30=wordAddress (tableWord (i.val%4096)))
+    (slot : memoryView t (tableWord (i.val%4096)+1)=BitVec.ofNat 64 (tabEntry (i.val%4096) 1)) :
     let u:=finish t ord left
     let sv:=saltInstalled t ord i
     legal (recRows (ord%4) (decide (left=1))) t ∧ u.pc=finalPC ord left ∧
@@ -151,13 +153,29 @@ theorem finish_facts (t : MachineState) (i : Index) (ord left : Nat) (l : 0<left
     have : proofBase+534*16777216 ≤ 68719476736 := by decide
     unfold MEMORY_BYTES; omega
   have vk (k : Reg) (h : k≠.x31 := by decide) : v.getReg k=t.getReg k := skeep k h
+  have pb : proofBase=13824430176 := rfl
+  have room := block_room ord hj
+  have at12 : v.getReg .x30+signExtend12 12=BitVec.ofNat 64 (8*(tableWord (i.val%4096)+1)+2*2) := by
+    rw [vk .x30, x30, show signExtend12 12=BitVec.ofNat 64 12 by decide]
+    unfold wordAddress; rw [← BitVec.ofNat_add]; congr 1
+  have slotV : v.getMem (BitVec.ofNat 64 (8*(tableWord (i.val%4096)+1)))=BitVec.ofNat 64 (tabEntry (i.val%4096) 1) := by
+    rw [← slot, ← salt_view t ord i hj (tableWord (i.val%4096)+1) (by simp only [tableWord]; omega)
+      (by simp only [tableWord]; omega)]
+    exact congrFun smem _
+  have mate : (v.getHalfword (v.getReg .x30+signExtend12 12)).zeroExtend 64=BitVec.ofNat 64 (32*(i.val%4)) := by
+    rw [at12, table_half v _ 2 (by simp only [tableWord]; omega) (by decide), slotV]
+    simp only [tabEntry, show (1:Nat)≠0 by decide, if_false]
+    rw [half_mate _ _ (tab_d_lt _) (tab_m_lt _)]
+    unfold tabM; rw [show i.val%4096%4=i.val%4 by omega]
+  have mateOk : accessValid (v.getReg .x30+signExtend12 12) 2=true := by
+    rw [at12]; exact table_access _ 2 (by omega) (by simp only [tableWord]; omega)
   have e3 : Layout2Writer3.Entry3 v (ord%4) i.val (destOf ord) (quadAddress i.val) (t.getReg .x4) :=
     { phase := hp, index := ix, posReg := (vk .x6).trans x6, dest := (vk .x21).trans cur,
       aligned := dest_aligned ord, room := ⟨by rw [record_base0]; exact db.1, by omega⟩,
-      carry := vk .x4, heap := by rw [vk .x9, regs.heap, ← heap_base],
+      carry := vk .x4, heap := (vk .x9).trans regs.heap,
       leaves := (vk .x19).trans regs.leaves,
       ptr := by rw [vk .x18, x18, quad_address_node]; rfl,
-      quad := ⟨quad.1, by rw [heap_base]; exact quad.2.1, by rw [salt_base]; exact quad.2.2⟩ }
+      quad := ⟨quad.1, by rw [heap_base]; exact quad.2.1, by rw [salt_base]; exact quad.2.2⟩, mate := mate, mateOk := mateOk }
   obtain ⟨wl,wpc,wbytes,wcarry,w6,wkeep,wframeB,wframe⟩ := Layout2Writer3.writer3_run (fwriterWord (ord%4)) e3 spc
   set W:=walkRows v (writerRowsF (ord%4)) with hW
   have wk (k : Reg) (h6 : k≠.x6) (h7 : k≠.x7) (h10 : k≠.x10) (h4 : k≠.x4) (h28 : k≠.x28) (h31 : k≠.x31) :

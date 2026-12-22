@@ -23,10 +23,10 @@ theorem word_address (i : Nat) : Layout2Phase.wordAddress i=address i := rfl
 /-- Fused loop geometry (Layout 2 V2 Increment 4b): phase `p` of the loop starts at `fphaseWord p`; its writer
 (`Layout2Writer3`, `writerLen p` words) at `fwriterWord p`; its tail (stride, byte mark, index advance, latch) at
 `ftailWord p`; its exit stub at `fexitWord p`. -/
-def fphaseWord (p : Nat) : Nat := 4097+272*p
+def fphaseWord (p : Nat) : Nat := 4099+272*p
 def fwriterWord (p : Nat) : Nat := 4160+272*p
-def ftailWord (p : Nat) : Nat := fwriterWord p+(bodyLen p-1)
-def fexitWord (p : Nat) : Nat := if p=3 then 5178 else ftailWord p+6
+def ftailWord (p : Nat) : Nat := fwriterWord p+(bodyLen p-10)
+def fexitWord (p : Nat) : Nat := if p=3 then 5169 else ftailWord p+6
 /-- Bytes the exit stub of phase `p` flushes (the pending stream bits of `tp`). -/
 def flushLen (p : Nat) : Nat := if p=0 then 6 else if p=1 then 4 else if p=2 then 2 else 0
 /-- Cycles of the exit stub of phase `p`. -/
@@ -36,28 +36,29 @@ def exitCost (p : Nat) : Nat := if p=0 then 5 else if p=3 then 1 else 3
 def jumpTo (w t : Nat) : BitVec 21 := BitVec.ofNat 21 ((2097152+4*t-4*w)%2097152)
 def branchTo (w t : Nat) : BitVec 13 := BitVec.ofNat 13 ((8192+4*t-4*w)%8192)
 
-/-- The straight part of a fused tail: `addi s5,s5,stride; srli t1,t1,1; add t2,s10,t1; sb s7,0(t2); addi s0,s0,8`.
+/-- The straight part of a fused tail: `addi s5,s5,stride; srli t1,t1,1; add t2,s10,t1; sb s7,-66(t2); addi s0,s0,8`.
+The writer leaves the level-13 node plus 132 in `t1`, so `t1` holds the cap leaf plus 66 at the store.
 The mark of the record's cap leaf `256 + pos/65536` is the byte `1` at `4096 + 256 + pos/65536`. -/
 def tailBodyRows (p : Nat) : List Row :=
   [(ftailWord p,.ADDI .x21 .x21 (BitVec.ofNat 12 (stride p))),(ftailWord p+1,.SRLI .x6 .x6 1),
-   (ftailWord p+2,.ADD .x7 .x26 .x6),(ftailWord p+3,.SB .x7 .x23 0),(ftailWord p+4,.ADDI .x8 .x8 8)]
+   (ftailWord p+2,.ADD .x7 .x26 .x6),(ftailWord p+3,.SB .x7 .x23 4030),(ftailWord p+4,.ADDI .x8 .x8 8)]
 /-- The latch: `bne s0,a7,<next phase>` (phases 0..2, falling through to the exit stub), or for phase 3
-`beq s0,a7,<5178>` and, unless it was the last record, `jal <4097>`. -/
+`beq s0,a7,<5169>` and, unless it was the last record, `jal <4099>`. -/
 def latchRows (p : Nat) (last : Bool) : List Row :=
-  if p=3 then (5176,.BEQ .x8 .x17 (branchTo 5176 5178)) :: (if last then [] else [(5177,.JAL .x0 (jumpTo 5177 4097))])
+  if p=3 then (5167,.BEQ .x8 .x17 (branchTo 5167 5169)) :: (if last then [] else [(5168,.JAL .x0 (jumpTo 5168 4099))])
   else [(ftailWord p+5,.BNE .x8 .x17 (branchTo (ftailWord p+5) (fphaseWord (p+1))))]
 def ftailRows (p : Nat) (last : Bool) : List Row := tailBodyRows p ++ latchRows p last
 /-- Cycles of a fused tail. -/
 def tailCost (p : Nat) (last : Bool) : Nat := if p=3 ∧ last=false then 7 else 6
 
 def fexitRows (p : Nat) : List Row :=
-  if p=0 then [(4358,.SW .x21 .x4 0),(4359,.SRLI .x4 .x4 32),(4360,.SH .x21 .x4 4),(4361,.ADDI .x21 .x21 6),
-    (4362,.JAL .x0 (jumpTo 4362 6960))]
-  else if p=1 then [(4634,.SW .x21 .x4 0),(4635,.ADDI .x21 .x21 4),(4636,.JAL .x0 (jumpTo 4636 6960))]
-  else if p=2 then [(4906,.SH .x21 .x4 0),(4907,.ADDI .x21 .x21 2),(4908,.JAL .x0 (jumpTo 4908 6960))]
-  else [(5178,.JAL .x0 (jumpTo 5178 6960))]
+  if p=0 then [(4349,.SW .x21 .x4 0),(4350,.SRLI .x4 .x4 32),(4351,.SH .x21 .x4 4),(4352,.ADDI .x21 .x21 6),
+    (4353,.JAL .x0 (jumpTo 4353 6960))]
+  else if p=1 then [(4625,.SW .x21 .x4 0),(4626,.ADDI .x21 .x21 4),(4627,.JAL .x0 (jumpTo 4627 6960))]
+  else if p=2 then [(4897,.SH .x21 .x4 0),(4898,.ADDI .x21 .x21 2),(4899,.JAL .x0 (jumpTo 4899 6960))]
+  else [(5169,.JAL .x0 (jumpTo 5169 6960))]
 
-theorem tail_words : ftailWord 0=4352 ∧ ftailWord 1=4628 ∧ ftailWord 2=4900 ∧ ftailWord 3=5171 := by decide
+theorem tail_words : ftailWord 0=4343 ∧ ftailWord 1=4619 ∧ ftailWord 2=4891 ∧ ftailWord 3=5162 := by decide
 
 theorem tail_present (p : Nat) (hp : p<4) (last : Bool) : presentRows (ftailRows p last) := by
   apply rows_present; revert p; cases last <;> decide +kernel

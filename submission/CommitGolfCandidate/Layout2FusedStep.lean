@@ -26,8 +26,8 @@ def perTrace (s : MachineState) (i : Index) (ord left : Nat) : OracleComp World 
   let t ← chainTrace (headed s ord y) i (ord%4)
   return finish t ord left
 
-def perSteps (i : Index) (ord left : Nat) := 17+(chainSteps i+recLen (ord%4) (decide (left=1)))
-def perCycles (i : Index) (ord left : Nat) := 24+(chainCycles i+recLen (ord%4) (decide (left=1)))
+def perSteps (i : Index) (ord left : Nat) := 16+(chainSteps i+recLen (ord%4) (decide (left=1)))
+def perCycles (i : Index) (ord left : Nat) := 23+(chainCycles i+recLen (ord%4) (decide (left=1)))
 def perCalls (i : Index) := 1+chainCalls i
 
 theorem present_append {a b : List Row} (ha : presentRows a) (hb : presentRows b) : presentRows (a++b) :=
@@ -58,7 +58,7 @@ theorem per_run (s : MachineState) (i : Index) (ord left fuel : Nat) (l : 0<left
           return z.charge (perCycles i ord left) (perCalls i)) := by
   have hj : ord ≤ 16777216 := by omega
   have hp : ord%4<4 := Nat.mod_lt _ (by decide)
-  obtain ⟨l1,apc,amem,a10,a12,a13,_,_,_,_,_,_,akeep⟩ := head_run s i ord left r
+  obtain ⟨l1,apc,amem,a10,a12,a13,_,_,_,_,_,akeep⟩ := head_run s i ord left r
   have k (x : Reg) (h6 : x≠.x6 := by decide) (h7 : x≠.x7 := by decide) (h10 : x≠.x10 := by decide)
       (h12 : x≠.x12 := by decide) (h13 : x≠.x13 := by decide) (h28 : x≠.x28 := by decide)
       (h30 : x≠.x30 := by decide) (h18 : x≠.x18 := by decide) (h3 : x≠.x3 := by decide) :=
@@ -89,9 +89,9 @@ theorem per_run (s : MachineState) (i : Index) (ord left fuel : Nat) (l : 0<left
     chain_run _ i (ord%4) (headed_entry s i ord left r hj y).1]
   simp only [bind_assoc,pure_bind]
   apply bind_congr_of_forall_mem_support; intro t hit
-  obtain ⟨tpc,t28,t6,_,_,t18,_,_⟩ := chain_regs s i ord left r hj y t hit
+  obtain ⟨tpc,t28,t6,_,_,t18,_,_,t30,tm⟩ := chain_regs s i ord left r hj y t hit
   obtain ⟨tregs,t21,_⟩ := chain_entry_regs s i ord left r hj y t hit
-  have fin := finish_facts t i ord left l bound tpc tregs t28 t21 t6 t18
+  have fin := finish_facts t i ord left l bound tpc tregs t28 t21 t6 t18 t30 tm
   rw [walk_rows_run t _ fin.1 (rec_fetch _ hp _) fuel true]
   simp only [bind_assoc,pure_bind]
   apply bind_congr; intro e; apply congrArg Pure.pure
@@ -154,9 +154,9 @@ theorem trace_post (s : MachineState) (i : Index) (ord left : Nat) (l : 0<left) 
   have sw := stride_words (ord%4)
   simp only [perTrace,mem_support_bind_iff,support_pure,Set.mem_singleton_iff] at hit
   obtain ⟨y,_,t,ht,rfl⟩ := hit
-  obtain ⟨tpc,t28,t6,t12,t13,t18,tkeep,tview⟩ := chain_regs s i ord left r hj y t ht
+  obtain ⟨tpc,t28,t6,t12,t13,t18,tkeep,tview,t30,tm⟩ := chain_regs s i ord left r hj y t ht
   obtain ⟨tregs,t21,t4⟩ := chain_entry_regs s i ord left r hj y t ht
-  obtain ⟨_,fpc,f21,f8,f4,fkeep,⟨W,wmem,wframe,wbytes,_⟩⟩ := finish_facts t i ord left l bound tpc tregs t28 t21 t6 t18
+  obtain ⟨_,fpc,f21,f8,f4,fkeep,⟨W,wmem,wframe,wbytes,_⟩⟩ := finish_facts t i ord left l bound tpc tregs t28 t21 t6 t18 t30 tm
   -- the salt state, word by word, against the entry state
   have svView (w : Nat) (fit : w<2^33) (away : ¬Writes ord w) :
       memoryView (saltInstalled t ord i) w=memoryView s w := by
@@ -272,7 +272,7 @@ theorem fixed_salt_state (o : Oracle) (k : BitVec 192) (s : MachineState) (i : I
   have hk : KeyWords (fixedHead o s i ord) k := head_keys s i ord left r hj (fixedInverse o s i) k key
   have mem : chainState o (fixedHead o s i ord) i (ord%4) ∈ support (chainTrace (fixedHead o s i ord) i (ord%4)) :=
     chain_state_support o k (fixedHead o s i ord) i _ ent.1 hk
-  obtain ⟨_,_,_,_,_,_,_,uview⟩ := chain_regs s i ord left r hj (fixedInverse o s i) _ mem
+  obtain ⟨_,_,_,_,_,_,_,uview,_⟩ := chain_regs s i ord left r hj (fixedInverse o s i) _ mem
   constructor
   · intro j
     have jj := j.isLt

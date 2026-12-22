@@ -193,19 +193,19 @@ theorem loop_run (td : BitVec (8*actual.sizes.trapdoor)) (p : Positions) (key : 
 
 /-! ### Counts -/
 
-theorem chain_cycles_le (i : Index) : chainCycles i≤280 := by
+theorem chain_cycles_le (i : Index) : chainCycles i≤279 := by
   have := links_lt i; unfold chainCycles chainSteps chainCalls; omega
 theorem chain_calls_le (i : Index) : chainCalls i≤34 := by
   have := links_lt i; unfold chainCalls; omega
 
-/-- The cycle bound of ordinal `j` of `k` positions (the chain at its 280-cycle maximum). -/
-def fcost (k j : Nat) : Nat := 308+(Layout2Writer3.writerLen (j%4)+tailCost (j%4) (decide (k-j=1)))
+/-- The cycle bound of ordinal `j` of `k` positions (the chain at its 279-cycle maximum). -/
+def fcost (k j : Nat) : Nat := 306+(Layout2Writer3.writerLen (j%4)+tailCost (j%4) (decide (k-j=1)))
 
 def costSum (k : Nat) : Nat → Nat → Nat
   | 0,_ => 0
   | n+1,j => fcost k j+costSum k n (j+1)
 
-theorem cost_128 : costSum 128 128 0=65151 := by decide
+theorem cost_128 : costSum 128 128 0=63743 := by decide
 
 theorem loop_cycles_bound (p : Positions) (n j : Nat) : loopCycles p n j≤costSum p.card n j := by
   induction n generalizing j with
@@ -323,10 +323,10 @@ theorem next_seen (o : Oracle) (k : BitVec 192) (td : BitVec (8*actual.sizes.tra
   have cm : chainState o (fixedHead o s (posAt p j) j) (posAt p j) (j%4) ∈
       support (chainTrace (fixedHead o s (posAt p j) j) (posAt p j) (j%4)) :=
     chain_state_support o k (fixedHead o s (posAt p j) j) (posAt p j) _ ent.1 hk
-  obtain ⟨tpc,t28,t6,_,_,t18,_,_⟩ := chain_regs s (posAt p j) j (p.card-j) inp hjb (fixedInverse o s (posAt p j)) _ cm
+  obtain ⟨tpc,t28,t6,_,_,t18,_,_,t30,tm⟩ := chain_regs s (posAt p j) j (p.card-j) inp hjb (fixedInverse o s (posAt p j)) _ cm
   obtain ⟨tregs,t21,_⟩ := chain_entry_regs s (posAt p j) j (p.card-j) inp hjb (fixedInverse o s (posAt p j)) _ cm
   obtain ⟨_,_,_,_,_,_,⟨W,wmem,_,_,wret⟩⟩ :=
-    finish_facts _ (posAt p j) j (p.card-j) (by omega) (by omega) tpc tregs t28 t21 t6 t18
+    finish_facts _ (posAt p j) j (p.card-j) (by omega) (by omega) tpc tregs t28 t21 t6 t18 t30 tm
   obtain ⟨fsalt,freply⟩ := fixed_salt_state o k s (posAt p j) j (p.card-j) inp hjb r.keyFrame
   have room := block_room j hjb
   have g : 256+(posAt p j).val/65536<512 := by omega
@@ -395,7 +395,7 @@ theorem exit_done (td : BitVec (8*actual.sizes.trapdoor)) (p : Positions) (key :
   · rw [kr .x8 (by decide) (by decide), rg.index, index_at]
   · rw [kr .x22 (by decide) (by decide), rg.salt]; rfl
   · rw [x21, dest_flush p.card positive]
-  · rw [kr .x19 (by decide) (by decide), rg.leaves]; rfl
+  · exact (kr .x19 (by decide) (by decide)).trans rg.leaves
   · exact (kr .x24 (by decide) (by decide)).trans rg.slots
   · rw [kr .x17 (by decide) (by decide), rg.endReg, index_at]; congr 2; omega
   · rw [kr .x26 (by decide) (by decide), rg.base]; rfl

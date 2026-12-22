@@ -2282,14 +2282,14 @@ theorem w64_writer_fetch (ph : Nat) (hp : ph<4) : w64_presentRows (writerRowsF p
   rw [len]; unfold fwriterWord Layout2Writer3.writerLen Layout2Phase2.bodyLen; split_ifs <;> omega
 
 private theorem w64_inverse_words : ∀ ph : Fin 4,
-    (CommitGolfCandidate.W64.WriterImage.im.code[4110+272*ph.val]?).bind Opening.decodeBase=some .ECALL := by
+    (CommitGolfCandidate.W64.WriterImage.im.code[4111+272*ph.val]?).bind Opening.decodeBase=some .ECALL := by
   intro ph
   rewrite [CommitGolfCandidate.W64.WriterImage.word _ (by omega) (by have hp:=ph.isLt;omega)]
   revert ph;decide +kernel
 
-theorem w64_inverse_fetch (s : MachineState) (ph : Nat) (hp : ph<4) (pc : s.pc=address (4110+272*ph)) :
+theorem w64_inverse_fetch (s : MachineState) (ph : Nat) (hp : ph<4) (pc : s.pc=address (4111+272*ph)) :
     fetch CommitGolfCandidate.W64.WriterImage.im s=some (.base .ECALL) :=
-  w64_packed_fetch_far _ (4110+272*ph) _ (by omega) pc (w64_inverse_words ⟨ph,hp⟩)
+  w64_packed_fetch_far _ (4111+272*ph) _ (by omega) pc (w64_inverse_words ⟨ph,hp⟩)
 
 theorem w64_rec_fetch (ph : Nat) (hp : ph<4) (last : Bool) : w64_presentRows (recRows ph last) := by
   intro q hq
@@ -2338,7 +2338,7 @@ theorem w64_per_run (s : MachineState) (i : Index) (ord left fuel : Nat) (l : 0<
           return z.charge (perCycles i ord left) (perCalls i)) := by
   have hj : ord ≤ 16777216 := by omega
   have hp : ord%4<4 := Nat.mod_lt _ (by decide)
-  obtain ⟨l1,apc,amem,a10,a12,a13,_,_,_,_,_,_,akeep⟩ := head_run s i ord left r
+  obtain ⟨l1,apc,amem,a10,a12,a13,_,_,_,_,_,akeep⟩ := head_run s i ord left r
   have k (x : Reg) (h6 : x≠.x6 := by decide) (h7 : x≠.x7 := by decide) (h10 : x≠.x10 := by decide)
       (h12 : x≠.x12 := by decide) (h13 : x≠.x13 := by decide) (h28 : x≠.x28 := by decide)
       (h30 : x≠.x30 := by decide) (h18 : x≠.x18 := by decide) (h3 : x≠.x3 := by decide) :=
@@ -2369,9 +2369,9 @@ theorem w64_per_run (s : MachineState) (i : Index) (ord left fuel : Nat) (l : 0<
     w64_chain_run _ i (ord%4) (headed_entry s i ord left r hj y).1]
   simp only [bind_assoc,pure_bind]
   apply bind_congr_of_forall_mem_support; intro t hit
-  obtain ⟨tpc,t28,t6,_,_,t18,_,_⟩ := chain_regs s i ord left r hj y t hit
+  obtain ⟨tpc,t28,t6,_,_,t18,_,_,t30,tm⟩ := chain_regs s i ord left r hj y t hit
   obtain ⟨tregs,t21,_⟩ := chain_entry_regs s i ord left r hj y t hit
-  have fin := finish_facts t i ord left l bound tpc tregs t28 t21 t6 t18
+  have fin := finish_facts t i ord left l bound tpc tregs t28 t21 t6 t18 t30 tm
   rw [w64_walk_rows_run t _ fin.1 (w64_rec_fetch _ hp _) fuel true]
   simp only [bind_assoc,pure_bind]
   apply bind_congr; intro e; apply congrArg Pure.pure
@@ -2448,7 +2448,7 @@ private theorem w64_low_half_byte (a : Word) (c : Nat) (hc : c<2) : (a.truncate 
 
 @[local simp] private theorem w64_se6h : signExtend12 6#12=6#64 := rfl
 
-private theorem w64_jump_back (w : Nat) (hw : w ∈ [4362, 4636, 4908, 5178]) :
+private theorem w64_jump_back (w : Nat) (hw : w ∈ [4353, 4627, 4899, 5169]) :
     address w+signExtend21 (jumpTo w 6960)=address 6960 := by
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
   rcases hw with rfl|rfl|rfl|rfl <;> decide
@@ -2515,7 +2515,7 @@ theorem w64_exit_step (p : Nat) (hp : p<4) (st : MachineState) (D : Nat) (a : Wo
         exact away.2 this
   interval_cases p
   · -- six bytes: sw, srli, sh, addi, jal
-    have hpc : st.pc=address 4358 := pc
+    have hpc : st.pc=address 4349 := pc
     let s1 := execInstrBr st (.SW .x21 .x4 0)
     have b1 (x : Word) : s1.getByte x=(st.setWord32 (BitVec.ofNat 64 D) (a.truncate 32)).getByte x := by
       show ((st.setWord32 (st.getReg .x21+signExtend12 0) ((st.getReg .x4).truncate 32)).setPC (st.pc+4)).getByte x=_
@@ -2528,7 +2528,7 @@ theorem w64_exit_step (p : Nat) (hp : p<4) (st : MachineState) (D : Nat) (a : Wo
     have b3 (x : Word) : s3.getByte x=(s2.setHalfword (BitVec.ofNat 64 (D+4)) ((a >>> 32).truncate 16)).getByte x := by
       show ((s2.setHalfword (s2.getReg .x21+signExtend12 4) ((s2.getReg .x4).truncate 16)).setPC (s2.pc+4)).getByte x=_
       rw [w64_se4, d2, d4, r2]; rfl
-    have whole : walkRows st (fexitRows 0)=execInstrBr (execInstrBr s3 (.ADDI .x21 .x21 6)) (.JAL .x0 (jumpTo 4362 6960)) := rfl
+    have whole : walkRows st (fexitRows 0)=execInstrBr (execInstrBr s3 (.ADDI .x21 .x21 6)) (.JAL .x0 (jumpTo 4353 6960)) := rfl
     have bAll (x : Word) : (walkRows st (fexitRows 0)).getByte x=s3.getByte x := by
       rw [whole]; simp only [execInstrBr]; exact byteSet _ _ _ _ x
     refine ⟨w64_rows_block _ _ ?_ (w64_exit_present 0 (by decide)) 5 rfl rfl, ?_, ?_, ?_, ?_, ?_, ?_⟩
@@ -2540,9 +2540,9 @@ theorem w64_exit_step (p : Nat) (hp : p<4) (st : MachineState) (D : Nat) (a : Wo
       · simp [ordinaryStep, memoryArgumentsValid, memAccess, execInstrBr, dest, d4, vh4]
       · show st.pc+4+4+4=_; rw [hpc, address_succ, address_succ, address_succ]
       · show st.pc+4+4+4+4=_; rw [hpc, address_succ, address_succ, address_succ, address_succ]
-    · show st.pc+4+4+4+4+signExtend21 (jumpTo 4362 6960)=_
+    · show st.pc+4+4+4+4+signExtend21 (jumpTo 4353 6960)=_
       rw [hpc, address_succ, address_succ, address_succ, address_succ]
-      exact w64_jump_back 4362 (by simp)
+      exact w64_jump_back 4353 (by simp)
     · have d3 : s3.getReg .x21=BitVec.ofNat 64 D := by
         show ((s2.setHalfword _ _).setPC _).getReg .x21=_; simp [d2]
       rw [whole]; simp [execInstrBr, d3, flushLen]
@@ -2574,14 +2574,14 @@ theorem w64_exit_step (p : Nat) (hp : p<4) (st : MachineState) (D : Nat) (a : Wo
     · intro r h21 h11
       simp [walkRows, fexitRows, execInstrBr, Ne.symm h21, Ne.symm h11]
   · -- four bytes: sw, addi, jal
-    have hpc : st.pc=address 4634 := pc
+    have hpc : st.pc=address 4625 := pc
     let s1 := execInstrBr st (.SW .x21 .x4 0)
     have b1 (x : Word) : s1.getByte x=(st.setWord32 (BitVec.ofNat 64 D) (a.truncate 32)).getByte x := by
       show ((st.setWord32 (st.getReg .x21+signExtend12 0) ((st.getReg .x4).truncate 32)).setPC (st.pc+4)).getByte x=_
       rw [w64_se0, z, carry]; rfl
     have d1 : s1.getReg .x21=BitVec.ofNat 64 D := by
       show ((st.setWord32 _ _).setPC _).getReg .x21=_; simp [dest]
-    have whole : walkRows st (fexitRows 1)=execInstrBr (execInstrBr s1 (.ADDI .x21 .x21 4)) (.JAL .x0 (jumpTo 4636 6960)) := rfl
+    have whole : walkRows st (fexitRows 1)=execInstrBr (execInstrBr s1 (.ADDI .x21 .x21 4)) (.JAL .x0 (jumpTo 4627 6960)) := rfl
     have bAll (x : Word) : (walkRows st (fexitRows 1)).getByte x=s1.getByte x := by
       rw [whole]; simp only [execInstrBr]; exact byteSet _ _ _ _ x
     refine ⟨w64_rows_block _ _ ?_ (w64_exit_present 1 (by decide)) 3 rfl rfl, ?_, ?_, ?_, ?_, ?_, ?_⟩
@@ -2590,9 +2590,9 @@ theorem w64_exit_step (p : Nat) (hp : p<4) (st : MachineState) (D : Nat) (a : Wo
       · simp [ordinaryStep, memoryArgumentsValid, memAccess, dest, vw]
       · show st.pc+4=_; rw [hpc, address_succ]
       · show st.pc+4+4=_; rw [hpc, address_succ, address_succ]
-    · show st.pc+4+4+signExtend21 (jumpTo 4636 6960)=_
+    · show st.pc+4+4+signExtend21 (jumpTo 4627 6960)=_
       rw [hpc, address_succ, address_succ]
-      exact w64_jump_back 4636 (by simp)
+      exact w64_jump_back 4627 (by simp)
     · rw [whole]; simp [execInstrBr, d1, flushLen]
       rw [show (4#64 : Word)=BitVec.ofNat 64 4 from rfl, ← BitVec.ofNat_add]
     · intro b hb
@@ -2612,14 +2612,14 @@ theorem w64_exit_step (p : Nat) (hp : p<4) (st : MachineState) (D : Nat) (a : Wo
     · intro r h21 h11
       simp [walkRows, fexitRows, execInstrBr, Ne.symm h21, Ne.symm h11]
   · -- two bytes: sh, addi, jal
-    have hpc : st.pc=address 4906 := pc
+    have hpc : st.pc=address 4897 := pc
     let s1 := execInstrBr st (.SH .x21 .x4 0)
     have b1 (x : Word) : s1.getByte x=(st.setHalfword (BitVec.ofNat 64 D) (a.truncate 16)).getByte x := by
       show ((st.setHalfword (st.getReg .x21+signExtend12 0) ((st.getReg .x4).truncate 16)).setPC (st.pc+4)).getByte x=_
       rw [w64_se0, z, carry]; rfl
     have d1 : s1.getReg .x21=BitVec.ofNat 64 D := by
       show ((st.setHalfword _ _).setPC _).getReg .x21=_; simp [dest]
-    have whole : walkRows st (fexitRows 2)=execInstrBr (execInstrBr s1 (.ADDI .x21 .x21 2)) (.JAL .x0 (jumpTo 4908 6960)) := rfl
+    have whole : walkRows st (fexitRows 2)=execInstrBr (execInstrBr s1 (.ADDI .x21 .x21 2)) (.JAL .x0 (jumpTo 4899 6960)) := rfl
     have bAll (x : Word) : (walkRows st (fexitRows 2)).getByte x=s1.getByte x := by
       rw [whole]; simp only [execInstrBr]; exact byteSet _ _ _ _ x
     refine ⟨w64_rows_block _ _ ?_ (w64_exit_present 2 (by decide)) 3 rfl rfl, ?_, ?_, ?_, ?_, ?_, ?_⟩
@@ -2628,9 +2628,9 @@ theorem w64_exit_step (p : Nat) (hp : p<4) (st : MachineState) (D : Nat) (a : Wo
       · simp [ordinaryStep, memoryArgumentsValid, memAccess, dest, vh]
       · show st.pc+4=_; rw [hpc, address_succ]
       · show st.pc+4+4=_; rw [hpc, address_succ, address_succ]
-    · show st.pc+4+4+signExtend21 (jumpTo 4908 6960)=_
+    · show st.pc+4+4+signExtend21 (jumpTo 4899 6960)=_
       rw [hpc, address_succ, address_succ]
-      exact w64_jump_back 4908 (by simp)
+      exact w64_jump_back 4899 (by simp)
     · rw [whole]; simp [execInstrBr, d1, flushLen]
       rw [show (2#64 : Word)=BitVec.ofNat 64 2 from rfl, ← BitVec.ofNat_add]
     · intro b hb
@@ -2650,11 +2650,11 @@ theorem w64_exit_step (p : Nat) (hp : p<4) (st : MachineState) (D : Nat) (a : Wo
     · intro r h21 h11
       simp [walkRows, fexitRows, execInstrBr, Ne.symm h21, Ne.symm h11]
   · -- nothing to flush: jal
-    have hpc : st.pc=address 5178 := pc
-    have whole : walkRows st (fexitRows 3)=execInstrBr st (.JAL .x0 (jumpTo 5178 6960)) := rfl
+    have hpc : st.pc=address 5169 := pc
+    have whole : walkRows st (fexitRows 3)=execInstrBr st (.JAL .x0 (jumpTo 5169 6960)) := rfl
     refine ⟨w64_rows_block _ _ ?_ (w64_exit_present 3 (by decide)) 1 rfl rfl, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · simp only [fexitRows, legal]; exact ⟨hpc, rfl, trivial⟩
-    · rw [whole]; show st.pc+signExtend21 (jumpTo 5178 6960)=_; rw [hpc]; exact w64_jump_back 5178 (by simp)
+    · rw [whole]; show st.pc+signExtend21 (jumpTo 5169 6960)=_; rw [hpc]; exact w64_jump_back 5169 (by simp)
     · rw [whole]; simp [execInstrBr, dest, flushLen]
     · intro b hb; simp [flushLen] at hb
     · intro x _ _; rw [whole]; simp only [execInstrBr]; exact byteSet _ _ _ _ _
@@ -2724,7 +2724,7 @@ theorem w64_exit_done (td : BitVec (8*actual.sizes.trapdoor)) (p : Positions) (k
   · rw [kr .x8 (by decide) (by decide), rg.index, index_at]
   · rw [kr .x22 (by decide) (by decide), rg.salt]; rfl
   · rw [x21, dest_flush p.card positive]
-  · rw [kr .x19 (by decide) (by decide), rg.leaves]; rfl
+  · exact (kr .x19 (by decide) (by decide)).trans rg.leaves
   · exact (kr .x24 (by decide) (by decide)).trans rg.slots
   · rw [kr .x17 (by decide) (by decide), rg.endReg, index_at]; congr 2; omega
   · rw [kr .x26 (by decide) (by decide), rg.base]; rfl

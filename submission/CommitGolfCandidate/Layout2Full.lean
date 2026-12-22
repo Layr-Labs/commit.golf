@@ -20,13 +20,13 @@ set_option maxHeartbeats 1700000
 
 theorem l2abi : L2ABI actual := ⟨actual_layout,image_actual,by decide,by decide⟩
 /-- The fuel after the header and the loop. -/
-private def restFuel (p : Positions) := actual.steps .opening-(31+loopSteps p p.card 0)
+private def restFuel (p : Positions) := actual.steps .opening-(34+loopSteps p p.card 0)
 
-private theorem allowance (p : Positions) : actual.steps .opening=31+(loopSteps p p.card 0+restFuel p) := by
+private theorem allowance (p : Positions) : actual.steps .opening=34+(loopSteps p p.card 0+restFuel p) := by
   have card : p.card≤16777216:=card_le p
   have b:=Layout2F.loop_steps_bound p p.card 0
   unfold restFuel;change 17179934720=_
-  change 17179934720=31+(loopSteps p p.card 0+(17179934720-(31+loopSteps p p.card 0)))
+  change 17179934720=34+(loopSteps p p.card 0+(17179934720-(34+loopSteps p p.card 0)))
   omega
 
 private theorem rest_room (p : Positions) (steps : Nat) (hs : steps ≤ 2^30) :
@@ -50,7 +50,7 @@ theorem machine_run (td : BitVec (8*actual.sizes.trapdoor)) (p : Positions) (nz 
     actual.run .opening (td,p)=(do
       let s ← loopTrace p p.card 0 (header2 initial)
       let z ← execute openingImage (restFuel p) s true
-      return z.charge (31+loopCycles p p.card 0) (loopCalls p p.card 0)) := by
+      return z.charge (34+loopCycles p p.card 0) (loopCalls p p.card 0)) := by
   let init:=actual.initialState .opening (td,p)
   rw [run_from actual td p openingImage _ l2abi.image (allowance p),Layout2F.header_run td p nz,
     Layout2F.loop_run td p (keyOf td) (header2 init) p.card 0 _ (Layout2F.header_valid td p nz).2 (by omega)]
@@ -143,7 +143,7 @@ theorem all_resources (capRaw : List (BitVec 256) → List Byte)
     rw [k, Layout2F.cost_128] at cyc
     have ec : exitCost ((p.card+3)%4)=1 := by rw [k]; rfl
     have cc:=cb k
-    refine ⟨by change 31+loopCycles p p.card 0+(exitCost ((p.card+3)%4)+cycles)≤68563;rw [ec, k];omega,?_⟩
+    refine ⟨by change 34+loopCycles p p.card 0+(exitCost ((p.card+3)%4)+cycles)≤68563;rw [ec, k];omega,?_⟩
     have length : (actual.readProof ref).length=(st.getReg .x11).toNat := by
       simp only [Submission.readProof,ok,ite_true,List.length_map,List.length_range];rfl
     show (actual.readProof ref).length ≤ 72159

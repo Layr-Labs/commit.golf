@@ -26,11 +26,11 @@ theorem loop_mono (j n : Nat) : loopCost j ≤ loopCost (j+n) := by
 structure L2Done (s : Submission) (trapdoor : BitVec (8*s.sizes.trapdoor)) (positions : Positions)
     (pass state : MachineState) : Prop where
   pc : state.pc=address 6960
-  heap : state.getReg .x9=BitVec.ofNat 64 trapdoorBase
+  heap : state.getReg .x9=4294967328
   index : state.getReg .x8=BitVec.ofNat 64 (indicesBase+8*positions.card)
   nonce : state.getReg .x22=BitVec.ofNat 64 nonceBase
   dest : state.getReg .x21=BitVec.ofNat 64 (proofBase+534*positions.card)
-  leaves : state.getReg .x19=BitVec.ofNat 64 4194304
+  leaves : state.getReg .x19=2097284
   slots : state.getReg .x24=BitVec.ofNat 64 groupSlots
   endIndex : state.getReg .x17=BitVec.ofNat 64 (indicesBase+8*positions.card)
   marks : state.getReg .x26=BitVec.ofNat 64 Opening.markBase
