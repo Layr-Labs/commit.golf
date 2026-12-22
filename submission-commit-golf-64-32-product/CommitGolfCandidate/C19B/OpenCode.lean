@@ -34,13 +34,53 @@ def dfs (n : Nat) : Nat → List Instr
   | 0 => scanStep n
   | d+1 => scanStep n ++ (dfs (2*n) d ++ dfs (2*n+1) d)
 
-theorem boot_code : covers 5 boot = true := by decide +kernel
-theorem load_code : covers 11 load = true := by decide +kernel
-theorem walk_code : covers 14 (walk 9) = true := by decide +kernel
+/-- The opening's own mark loop: the group register holds `idx >>> 15` without the `+512`
+bias, which is folded into the store offsets `1024 + (512 >>> j)`. The root flag is the same
+for every index and is stored once before the loop. -/
+def loadF : List Instr := [.LD .x4 .x1 0, .SRLI .x4 .x4 15]
+
+def walkF : Nat → Nat → List Instr
+  | 0, b => [.SB .x4 .x3 (BitVec.ofNat 12 (1024+b))]
+  | k+1, b => .SB .x4 .x3 (BitVec.ofNat 12 (1024+b)) :: .SRLI .x4 .x4 1 :: walkF k (b/2)
+
+def rootE : List Instr := [.SB .x0 .x3 1025]
+
+theorem boot_code : covers 8 boot = true := by decide +kernel
+theorem rootE_code : covers 14 rootE = true := by decide +kernel
+theorem loadF_code : covers 15 loadF = true := by decide +kernel
+theorem walkF_code : covers 17 (walkF 1 512) = true := by decide +kernel
 /-- The opening's mark loop advances the index pointer and compares it with the end pointer. -/
 def bumpE : List Instr := [.ADDI .x1 .x1 8]
-def padE : List Instr := [.ADDI .x0 .x0 0]
-theorem bumpE_code : covers 33 bumpE = true := by decide +kernel
-theorem padE_code : covers 35 padE = true := by decide +kernel
+theorem bumpE_code : covers 20 bumpE = true := by decide +kernel
+
+/-- The flag of a node from 15 down to 2 is derived from the two child flags: a node is marked
+precisely when one of its children is. -/
+def derive (m : Nat) : List Instr :=
+  [.LHU .x1 .x0 (BitVec.ofNat 12 (1024+2*m)), .SLTU .x1 .x0 .x1,
+   .SB .x0 .x1 (BitVec.ofNat 12 (1024+m))]
+
+def down : Nat → List Instr
+  | 0 => []
+  | c+1 => derive (c+2) ++ down c
+
+/-- A load of the 2, 4 or 8 consecutive height-1 flag bytes below one node. -/
+def ldI (j : Nat) (rd : Reg) (off : BitVec 12) : Instr :=
+  if j = 1 then .LHU rd .x0 off else if j = 2 then .LWU rd .x0 off else .LD rd .x0 off
+
+def span (j : Nat) : Nat := if j = 1 then 2 else if j = 2 then 4 else 8
+
+/-- The flag of a node from 31 down to 16 is derived from its sixteen height-1 flag bytes. -/
+def wide (n : Nat) : List Instr :=
+  [ldI 3 .x1 (BitVec.ofNat 12 (1024+span 3*(2*n))), ldI 3 .x2 (BitVec.ofNat 12 (1024+span 3*(2*n+1))),
+   .ADD .x1 .x1 .x2, .SLTU .x1 .x0 .x1, .SB .x0 .x1 (BitVec.ofNat 12 (1024+n))]
+
+def wides : Nat → List Instr
+  | 0 => []
+  | c+1 => wide (c+16) ++ wides c
+
+/-- The block after the mark loop: nodes 31..16, then nodes 15..2. -/
+def fill : List Instr := wides 16 ++ down 14
+
+theorem fill_code : covers 22 fill = true := by decide +kernel
 
 end C19B.Op

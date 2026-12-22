@@ -82,7 +82,7 @@ theorem as_open (su : Submission) (d : su.scheme.Trapdoor) (p : Positions) :
 
 theorem open_empty_core (s : MachineState) (pc : At 0 s) (c : s.getReg .x16 = 0) (fuel : Nat) :
     Ends oi s (fuel+5) 5 true := by
-  apply zero_start (u := 20) pc (open_fetch pc (by decide) rfl) c
+  apply zero_start (u := 32) pc (open_fetch pc (by decide) rfl) c
   intro n hn _
   exact empty_suffix hn (by decide)
     (fun _ h => open_fetch h (by decide) rfl) (fun _ h => open_fetch h (by decide) rfl)

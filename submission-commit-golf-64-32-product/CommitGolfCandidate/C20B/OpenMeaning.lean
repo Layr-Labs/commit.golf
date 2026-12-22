@@ -30,8 +30,14 @@ theorem scan_cut : ScanCut := by
   rintro t ⟨pt,ht,mt,ft⟩
   have idx := (indices_init td p).move (by omega) (fun x lo _ => ft x (by omega))
   refine (mark_all o pt ht mt lim idx (by omega) (by omega)).bind ?_
-  rintro v ⟨pv,bv',mv,fv⟩
+  rintro v0 ⟨pv0,hv0,mv0,fv0⟩
+  refine (derive_marks o pv0 hv0.toBase mv0 lim).bind ?_
+  rintro v ⟨pv,bv',mv,fv1⟩
+  have fv := high_trans fv0 fv1
   rw [List.nil_append,← groups_order] at mv
+  have mv := mv.marks (fun h => by
+    have r := root_marked p pos
+    rw [h] at r; simp [capIsMarked] at r)
   refine (begin_scanT o pv bv' mv lim).bind ?_
   rintro u ⟨pu,hu,fu⟩
   apply (scan_bothT o pu lim hu (root_marked p pos)).imp

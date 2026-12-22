@@ -24,17 +24,17 @@ theorem inverseAt {s : MachineState} {p a : Nat} (pc : At p s) (op : atWord p = 
     PERMUTATION_WIDTH,oracleCycles,PERMUTATION_CYCLES]; omega
 
 def armE : List Instr := [.ADDI .x10 .x27 0]
-theorem armE_code : covers 2947 armE = true := by decide +kernel
+theorem armE_code : covers 2948 armE = true := by decide +kernel
 def armO : List Instr := [.ADDI .x10 .x27 8, .ADDI .x27 .x27 3856]
-theorem armO_code : covers 2949 armO = true := by decide +kernel
+theorem armO_code : covers 2950 armO = true := by decide +kernel
 def permArgs : List Instr := [.ADDI .x11 .x0 200, .ADDI .x12 .x0 128, .ADDI .x13 .x0 2]
-theorem permArgs_code : covers 2951 permArgs = true := by decide +kernel
+theorem permArgs_code : covers 2952 permArgs = true := by decide +kernel
 
 /-- The permutation arguments and the inverse, shared by both arms. -/
-theorem inverse_run {s : MachineState} {a b u y z w : Nat} (pc : At 2951 s) (cur : Cursor a b u s)
+theorem inverse_run {s : MachineState} {a b u y z w : Nat} (pc : At 2952 s) (cur : Cursor a b u s)
     (g : Pair y s) (src : s.getReg .x10 = bv w) (wb : w+200 ≤ 68719476736) (wa : w%8=0)
     (ptr : s.getReg .x27 = bv z) :
-    Seg s 33 1 (fun v => At 2955 v ∧ Rest s v ∧ Cursor a b u v ∧ Pair y v ∧
+    Seg s 33 1 (fun v => At 2956 v ∧ Rest s v ∧ Cursor a b u v ∧ Pair y v ∧
       v.getReg .x27 = bv z) := by
   have ok : linearOK s permArgs := by
     simp only [permArgs,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
@@ -43,7 +43,7 @@ theorem inverse_run {s : MachineState} {a b u y z w : Nat} (pc : At 2951 s) (cur
   rintro _ ⟨pt,rfl⟩
   have rt : Rest s (seq s permArgs) := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   have gt : Pair y (seq s permArgs) := g.move rt rfl
-  apply (inverseAt (p := 2954) pt (by decide +kernel) gt.idx.tag (show (seq s permArgs).getReg .x10 = bv w from src)
+  apply (inverseAt (p := 2955) pt (by decide +kernel) gt.idx.tag (show (seq s permArgs).getReg .x10 = bv w from src)
     rfl rfl rfl wb wa).imp
   rintro v ⟨pv,sv⟩
   exact ⟨pv,rt.trans sv.stable.rest,sv.cursor ⟨cur.fast,cur.slow,cur.used⟩,gt.move sv.stable.rest (sv.reg _),
@@ -51,10 +51,10 @@ theorem inverse_run {s : MachineState} {a b u y z w : Nat} (pc : At 2951 s) (cur
 
 /-- The parity branch, both arms and the inverse, which leaves the salt words in scratch.
 The pair is only read; `x27` is the buddy's base minus 32. -/
-theorem recover {s : MachineState} {a b u y n : Nat} (pc : At 2946 s)
+theorem recover {s : MachineState} {a b u y n : Nat} (pc : At 2947 s)
     (cur : Cursor a b u s) (g : Pair y s) (lt : n < 2)
     (sel : s.getReg .x1 = bv n) (ptr : s.getReg .x27 = bv (y+208*n)) (big : 32 ≤ y) :
-    Seg s 36 1 (fun v => At 2955 v ∧ Rest s v ∧ Cursor a b u v ∧ Pair y v ∧
+    Seg s 36 1 (fun v => At 2956 v ∧ Rest s v ∧ Cursor a b u v ∧ Pair y v ∧
       v.getReg .x27 = bv (y-32*n)) := by
   have lim := g.lim; have al := g.al
   have step := ord (i := .BNE .x1 .x0 12) (t := execInstrBr s (.BNE .x1 .x0 12)) pc rfl (by simp) rfl rfl
@@ -63,7 +63,7 @@ theorem recover {s : MachineState} {a b u y n : Nat} (pc : At 2946 s)
   rintro _ rfl
   interval_cases n
   · have eq : (s.getReg .x1 != s.getReg .x0) = false := by rw [sel]; rfl
-    have pt : At 2947 (execInstrBr s (.BNE .x1 .x0 12)) := by
+    have pt : At 2948 (execInstrBr s (.BNE .x1 .x0 12)) := by
       simp only [execInstrBr,eq,Bool.false_eq_true,↓reduceIte]; exact pc_next pc (by decide)
     have regs (r : Reg) : (execInstrBr s (.BNE .x1 .x0 12)).getReg r = s.getReg r := by
       simp only [execInstrBr,eq,Bool.false_eq_true,↓reduceIte,MachineState.getReg_setPC]
@@ -82,7 +82,7 @@ theorem recover {s : MachineState} {a b u y n : Nat} (pc : At 2946 s)
       change n.getReg .x27 + signExtend12 0 = _
       rw [ptrn,show signExtend12 0 = 0#64 by rfl,BitVec.add_zero]
     have rv : Rest n v := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
-    refine (jump0 (q := 2951) (off := 12) pv (by decide +kernel) (by decide +kernel)).bind (a := 33) (b := 1) ?_
+    refine (jump0 (q := 2952) (off := 12) pv (by decide +kernel) (by decide +kernel)).bind (a := 33) (b := 1) ?_
     rintro _ ⟨pz,rfl⟩
     have rz : Rest v (v.setPC (v.pc + signExtend21 12)) :=
       ⟨Protect.refl _,MachineState.getReg_setPC,MachineState.getReg_setPC,MachineState.getReg_setPC,
@@ -99,7 +99,7 @@ theorem recover {s : MachineState} {a b u y n : Nat} (pc : At 2946 s)
     rintro q ⟨pq,rq,cq,gq,kq⟩
     exact ⟨pq,r0.trans rq,cq,gq,by simpa using kq⟩
   · have eq : (s.getReg .x1 != s.getReg .x0) = true := by rw [sel]; rfl
-    have pt : At 2949 (execInstrBr s (.BNE .x1 .x0 12)) := by
+    have pt : At 2950 (execInstrBr s (.BNE .x1 .x0 12)) := by
       simp only [execInstrBr,eq,↓reduceIte]
       exact pc_branch pc (signExtend13 12) rfl (by decide +kernel)
     have regs (r : Reg) : (execInstrBr s (.BNE .x1 .x0 12)).getReg r = s.getReg r := by

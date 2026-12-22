@@ -116,7 +116,7 @@ theorem SaltEmitted.streams {s t : MachineState} {base y : Nat} {fs : Fields} {v
 theorem salt_stage {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) (i : Index) (addr : Nat) :
     Stage 0 8 o r.2 (fun s => Incoming i addr s ∧ Consts s) (fun s => OnPair i s ∧ Consts s)
-      2942 2970 [saltField r.2 o i] := by
+      2943 2969 [saltField r.2 o i] := by
   intro s b fs pc ⟨pre,k⟩ stored stream room
   refine (recover_record o ok pc stored pre.tag pre.trap pre.pairs pre.loc pre.valid pre.value
     stream.cursor k).bind ?_
@@ -126,7 +126,7 @@ theorem salt_stage {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r :
   have aw := room.left.fast
   have bw := room.left.slow
   apply (saltWords_cut o (y := 0) pv cur (Nat.mod_lt _ (by decide)) rfl (by decide) (by decide) aw bw
-    (le_trans (by decide : 0+328 ≤ proofBase) aw.1) kv.x4).reaches.imp
+    (le_trans (by decide : 0+328 ≤ proofBase) aw.1) kv.x4 kv.x8).reaches.imp
   rintro t ⟨pt,ct,kt⟩
   have fr : Frame s v := ⟨rest,fun z lo _ => mem z (by omega)⟩
   have hiA : fastEnd fs < 2^64 := by have := aw.2.1; omega
@@ -151,7 +151,7 @@ theorem buddy_eq (i : Index) : buddyLow i + 208 = 8589934592+digestAt (mate i) :
     rw [Nat.xor_one_of_odd (Nat.odd_iff.mpr odd),odd];omega
 
 theorem buddy_stage (o : Oracle) (td : TD) (i : Index) :
-    Stage 8 40 o td (OnPair i) (Chosen i) 2970 2978 [sibling td o i 0] := by
+    Stage 8 40 o td (OnPair i) (Chosen i) 2969 2977 [sibling td o i 0] := by
   intro s b fs pc pre stored stream room
   have eq := buddy_eq i
   have limit : (mate i).val < 16777216 := (mate i).isLt

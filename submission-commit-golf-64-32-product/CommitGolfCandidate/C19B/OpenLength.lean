@@ -84,14 +84,26 @@ theorem length_block {s : MachineState} {k f l : Nat} {g : List Nat}
   rintro _ ⟨a,rfl⟩
   exact ⟨a,h.loaded,rfl,h.trap,h.size,h.start,h.begin,h.endPtr,len,pairs,h.out,start,rfl⟩
 
-theorem to_record (d : TD) (p : Positions) (pos : 0 < p.card) :
-    Seg (init d p) (5935 + 24*p.card) 0
-      (fun v => At 4396 v ∧ ∃ f l, Caps f l ∧ LiveAt p.card p.card f l 0 v) := by
+/-- The fixed part of the prefix: the mark loop (two flags per index) and the derived flags. -/
+theorem to_scan (d : TD) (p : Positions) (pos : 0 < p.card) :
+    Seg (init d p) (130 + 7*p.card) 0
+      (fun v => At 144 v ∧ Base p.card v ∧ ∃ g, g.length ≤ p.card ∧ WMarks v g) := by
   have lim : p.card ≤ 16777216 := by
     change p.card ≤ LENGTH; simpa [Index] using Finset.card_le_univ p
-  rw [show 5935+24*p.card=5898+24*p.card+37 by omega]
-  refine (prefix_runT d p pos).bind (a := 37) (b := 0) ?_
-  rintro n ⟨pc,g,f,l,h,cap⟩
-  exact (length_block pc h cap lim).imp (fun _ t => ⟨t.1,f,l,cap,t.2⟩)
+  exact marked d p pos lim
+
+/-- The scan and the length block. The frontier counts are fixed by the marking. The scan costs
+three cycles per frontier node, one more per counted node, and three per marked height-1 node,
+of which there are at most as many as groups. -/
+theorem to_record {s : MachineState} {k : Nat} {gs : List Nat} (pc : At 144 s) (base : Base k s)
+    (marks : WMarks s gs) (lim : k ≤ 16777216) :
+    ∃ f l m, Caps f l ∧ m ≤ gs.length ∧
+      Seg s (1289 + 3*m + (3*f + l)) 0 (fun v => At 4396 v ∧ LiveAt k k f l 0 v) := by
+  refine ⟨_,_,mk gs 1 7,scan_caps gs,mk_top gs,?_⟩
+  have e : ∀ y x, 1289 + y + x = 1252 + y + x + 37 := by intro y x; omega
+  rw [e]
+  refine (scannedT pc base marks lim).bind (a := 37) (b := 0) ?_
+  rintro n ⟨pn,h⟩
+  exact length_block pn h (scan_caps gs) lim
 
 end C19B.Op

@@ -60,4 +60,14 @@ def pass3D (b : Ctx) (msg : MessageAt) (tree : Tree) (L g t j : Nat) : Inv :=
 def pass4D (b : Ctx) (msg : MessageAt) (tree : Tree) (L t j : Nat) : Inv :=
   fun m q => q = L ∧ Record b msg tree m L L (64*t+j)
 
+/-! Global pass invariants (lane 26): the compression and draw passes run over all
+2^24 leaves before any permutation, so nothing is saved yet. -/
+def gPass1 (b : Ctx) (msg : MessageAt) (tree : Tree) (t j : Nat) : Inv :=
+  fun m q => q = 0 ∧ Record b msg tree m (4096*t+j) 0 0 ∧
+    ∀ n, n < 4096*t+j → Mixed b msg m n
+def gPass2 (b : Ctx) (msg : MessageAt) (tree : Tree) (t j : Nat) : Inv :=
+  fun m q => q = 4096*t+j ∧ Record b msg tree m 16777216 0 0 ∧
+    (∀ n, 4096*t+j ≤ n → n < 16777216 → Mixed b msg m n) ∧
+    ∀ n, n < 4096*t+j → Salted b msg m n
+
 end C20A

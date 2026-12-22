@@ -151,8 +151,8 @@ private theorem way_cast {t c' : Nat} {P Q : Inv}
 
 set_option maxHeartbeats 5000000 in
 theorem highBands (law : Upper b tree) (msg : MessageAt) :
-    Way b 0 header7 exitBlock 6204608 (Band b msg tree 262144) (Band b msg tree 1) := by
-  have h7 := softBandJ law msg 31 4095 4096 131072 rfl rfl (by decide) (by decide) check_entry7 check_loop7
+    Way b 0 header7 exitBlock 6204672 (Band b msg tree 262144) (Band b msg tree 1) := by
+  have h7 := softBandJ law msg 63 2047 2048 131072 rfl rfl (by decide) (by decide) check_entry7 check_loop7
   have h8 := softBandJ law msg 31 2047 2048 65536 rfl rfl (by decide) (by decide) check_entry8 check_loop8
   have h9 := hardBandJ law msg 0 128 9 3 235 31 7 8 32768 rfl rfl rfl rfl rfl (by decide) rfl check_entry9 check_loop9
   have h10 := hardBandJ law msg 1 128 10 6 233 31 3 4 16384 rfl rfl rfl rfl rfl (by decide) rfl check_entry10 check_loop10

@@ -57,7 +57,7 @@ theorem coin_free : CoinFree := by
     have pc : At 0 s := rfl
     have c : s.getReg .x16 = 0 := by change BitVec.ofNat 64 p.card = 0; rw [z];rfl
     have g : Ends oi s (1099511627771+5) 5 false := by
-      apply zero_start (u := 20) pc (open_fetch pc (by decide) rfl) c
+      apply zero_start (u := 32) pc (open_fetch pc (by decide) rfl) c
       intro n hn _
       exact empty_suffix hn (by decide)
         (fun _ v => open_fetch v (by decide) rfl) (fun _ v => open_fetch v (by decide) rfl)

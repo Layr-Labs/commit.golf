@@ -11,7 +11,7 @@ store and the conditional increment of the height-16 count. -/
 open GradedTwoPermutation.Sampling
 
 structure Scan (k : Nat) (gs : List Nat) (f l : Nat) (s : MachineState) : Prop extends Base k s where
-  flags : Marks s gs
+  flags : WMarks s gs
   begin : s.getReg .x20 = 8192
   endPtr : s.getReg .x21 = w (8192+2*f)
   count : s.getReg .x26 = w f
@@ -67,13 +67,25 @@ theorem low_store {s : MachineState} {k f : Nat} (ld : Loaded s k) (lim : k ≤ 
     simp [MachineState.getMem,MachineState.setHalfword,MachineState.setMem,e]
   exact (congrArg BitVec.toNat m).trans_lt (ld j hj)
 
-theorem store_flags {s : MachineState} {gs : List Nat} {f : Nat} (h : Marks s gs)
+/-- A queue store keeps the full marking, which the checker's scan reads. -/
+theorem store_marks {s : MachineState} {gs : List Nat} {f : Nat} (h : Marks s gs)
     (size : f ≤ 1000) (a : Word) (eq : a = w (8192+2*f)) (v : BitVec 16) :
     Marks (s.setHalfword a v) gs := by
   intro d n hd b
   have lt := lvl_lt b
   have lo : 8192 ≤ a.toNat := by rw [eq,w,BitVec.toNat_ofNat,two_pow_64]; omega
   rw [← h d n hd b]
+  simp only [flag,mb,MachineState.getByte,MachineState.getMem]
+  rw [setHalfword_low (by decide : 8192%8 = 0) lo _
+    (by rw [align_toNat,BitVec.toNat_ofNat,two_pow_64]; omega)]
+
+theorem store_flags {s : MachineState} {gs : List Nat} {f : Nat} (h : WMarks s gs)
+    (size : f ≤ 1000) (a : Word) (eq : a = w (8192+2*f)) (v : BitVec 16) :
+    WMarks (s.setHalfword a v) gs := by
+  intro d n hd ok b
+  have lt := lvl_lt b
+  have lo : 8192 ≤ a.toNat := by rw [eq,w,BitVec.toNat_ofNat,two_pow_64]; omega
+  rw [← h d n hd ok b]
   simp only [flag,mb,MachineState.getByte,MachineState.getMem]
   rw [setHalfword_low (by decide : 8192%8 = 0) lo _
     (by rw [align_toNat,BitVec.toNat_ofNat,two_pow_64]; omega)]

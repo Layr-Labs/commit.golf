@@ -1,3 +1,90 @@
+# Four global commit passes on the no-save fold (commitment 1,213,662,517)
+
+The commit loop makes four passes over all 2^24 leaves (first compressions, salt draws, pair permutations, heap
+groups) instead of running every phase tile by tile, so no per-tile setup is left. Commitment 1,213,668,585 ->
+1,213,662,517. Oracle calls, commitment and trapdoor values are unchanged. Proofs:
+`C19B/{Global,PeriodicG,Tile,Periodic,GroupEnvs,Upper,Commit}.lean` and
+`C20A/{Leaf,Prefix,Passes,Bottom,TileCode,HighCode,Bands,Whole}.lean`.
+
+With the opening changes below, the certificate is 1,213,662,517 commitment cycles, 124,067 opening cycles
+and 66,560 proof bytes. Totals and commit addresses quoted in older sections describe earlier versions.
+
+# Wide flag reads above the height-1 nodes (opening 124,355 -> 124,067)
+
+On top of the gated scan below. The mark loop stores two flags per index (leaf and height-1 node,
+7 cycles per index instead of 9). The flags of the nodes 32..255 are never stored: a scan pair of
+such nodes reads each flag as one halfword, word or dword over the height-1 flag bytes below the
+node, followed by `sltu` (two more cycles for each of these 112 pairs). The block after the loop
+(words 22..143) derives the nodes 31..16 from two dwords each (`ld; ld; add; sltu; sb`) and the
+nodes 15..2 as before. The prefix costs 130 + 7k, the scan 1252 + 3m + 3f + l.
+Lean: `C19B/OpenDerive.lean` (`lowSum`, `lowSum_spec`, `ld_step`, `wides_effect`, `derived`),
+`C19B/OpenMark.lean` (`WideMarks`, `WMarks`: the stored levels), `C19B/OpenScanT.lean`
+(`wideHead`, `headP`, `wide_state`, `headP_state`, `ext`), `C20B/MarkLoop.lean`, `C20B/DFST.lean`.
+Ledger: `openSteps = 1428 + 385*k + 22*f + l + 5*(tailBits/64)`, attained by the spread batch.
+Cut idea: lane 28 (`results/crumbs-opening`, V). Image: `wide.py` after `gate.py`. Proofs: lane 08.
+
+# Gated leaf pairs in the frontier scan (opening 124,483 -> 124,355)
+
+On top of the pair scan below. For a pair k of two height-1 nodes (k = 128..255) the two flags stay
+in x4 and x5, and the leaf pair below a node is only run when that node is marked:
+`lbu x4; lbu x5; beq x4,x0,+; [leaf pair 2k]; beq x4,x5,+; append; beq x5,x0,+; [leaf pair 2k+1]`.
+An unmarked node has two unmarked leaves, so its leaf pair appends nothing. The scan costs
+1028 + 3m + 3f + l cycles, where m is the number of marked height-1 nodes, and m is at most the
+number of positions. Lean: `C19B/OpenScanT.lean` (`gateB`, `guard_run`, `branch_run`, `gate_run`,
+`mk`, `mk_top`), `C20B/DFST.lean` (`scan_guard`, `scan_branch`, `scan_gate`); the mark loop carries
+the bound on the number of groups (`C19B/OpenMark.Short`).
+Ledger: `openSteps = 1460 + 387*k + 22*f + l + 5*(tailBits/64)`, attained by the spread batch.
+Cut idea: lane 28 (`results/crumbs-opening`, gate). Image: `gate.py` after `pair.py`. Proofs: lane 08.
+
+# Upper flags derived after the mark loop, frontier scan per sibling pair (opening 128,967 -> 124,483)
+
+Two changes to the opening prefix, on top of the record loop of step D.
+
+1. The mark loop stores only the three lowest flag levels per index (nodes 512.., 256.., 128..):
+   9 cycles per index instead of 21. A straight-line block after the loop derives the flag of each
+   node 127 down to 2 from its two child flags (`lhu; sltu; sb`, 378 cycles). -1,158.
+   Lean: `C19B/OpenDerive.lean` (`derive_once`, `down_effect`, `derived`); the loop invariant
+   `LowMarks` covers three levels, `FullMarks` all levels below the root;
+   `C20B/MarkLoop.derive_marks` is the fixed-oracle version.
+2. The frontier scan visits sibling pairs instead of nodes. For the pair k (nodes 2k, 2k+1):
+   `lbu x1; lbu x2; beq x1,x2,next; addi x3,x1,2k; sh x3,0(x21); addi x21,x21,2`, plus
+   `addi x27,x27,1` for ids from 256. Exactly one node of a pair is in the frontier when the flags
+   differ, and its id is 2k + flag(2k). Pairs are laid out in order (subtree of 2k, pair k, subtree
+   of 2k+1), which is the canonical frontier order. The lookup table is gone. The scan costs
+   1540 + 3f + l cycles (f frontier nodes, l of them at heights 15 and 16) instead of 5,890. -3,326
+   in the worst case. Lean: `C19B/OpenScanT.lean` (`pick`, `emitP`, `emit_eq`, `pair_run`,
+   `scanP_run`, `scannedT`) and `C20B/DFST.lean` (`scan_pair`, `scan_values`). Because the cost
+   now depends on the frontier, `C19B/OpenBound.enabled_run` composes two segments: `to_scan`
+   (fixed cost, up to word 402) and `to_loop` from that state.
+
+Ledger: `openSteps = 1972 + 384*k + 22*f + l + 5*(tailBits/64)`; the bound is attained by the
+spread batch (f = l = 256). Cut ideas: lane 28 (`results/crumbs-opening`, pro=U and scan=B3).
+Images: `upper.py`, then `pair.py`. Proofs: lane 08.
+
+# Mark loop without the per-index root flag and bias (opening 129,606 -> 129,222)
+
+The mark loop stored ten flags per index, the last one always the flag of heap node 1, and biased the group
+number by 512 before the stores. The root flag is now stored once before the loop (`sb x3,1025(x0)`, word 14) and
+the bias is folded into the store offsets `1024 + (512 >> j)`: 21 instead of 24 cycles per index, and the loop
+ends at word 35 so no padding word runs (entry branch at word 0 now targets word 8). 3 * 128 = 384 cycles.
+`C19B/OpenWalkF.lean` gives the folded walk the effect of the reference `walk`; `LowMarks` (OpenMark) is the
+loop invariant below the root and `LowMarks.marks` returns the shared `Marks` once a group was inserted. The
+shared definitions used by the checker proofs (`Marks`, `walk`, `walk_effect`, `insert_group`) are unchanged.
+
+# Salt and path constants in spare registers (opening 129,606)
+
+Two more loop constants are set once at the entry (4396..4406, now 11 words): `x8 = 64` and
+`x30 = 2^24`; neither register is read anywhere else in the opening image. The salt writer
+compares its offset against `x8` and its spill computes `64 - x23` from it, so the per-record
+`addi x3,x0,64` is gone and the record starts one word later, at 2943. The path's leaf index
+`LENGTH + i` is one `add x26,x30,x19`, replacing a `lui`/`add` pair, and the record tail moves
+one word earlier (back branch at 3422, exit jump at 3423). 846 cycles per record body. `Consts` and
+`Hi` carry the two new registers; proofs touched: `C19B/OpenStream`, `OpenBody`, `OpenRecords`,
+`OpenBound`, `OpenCopy`, `OpenPath`, `OpenRecordProof`; `C20B/Copies`, `Start`, `RetainedK`,
+`FieldCutAB`, `InverseCut`, plus pc literals in the record modules.
+
+64*(5958 + 873*128) + 3130*128 + 1411*256 = 64 * 129,606, which the spread batch attains.
+
 # No-save fold with the record rewrite (commitment 1,213,668,585, opening 129,860)
 
 This tree joins two independent lines of work on the two-tile commit program.

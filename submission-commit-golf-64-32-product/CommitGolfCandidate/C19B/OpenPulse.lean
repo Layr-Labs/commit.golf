@@ -60,16 +60,4 @@ theorem pulse_eq {s : MachineState} {gs : List Nat} {n d : Nat}
   · cases capIsMarked gs (n/2) (d+1) <;> rfl
   · rw [cl h]; rfl
 
-theorem slot {s : MachineState} {gs : List Nat} {p k f l n d : Nat}
-    (pc : At p s) (cov : covers p (scanStep n) = true)
-    (state : Scan k gs f l s) (lim : k ≤ 16777216) (size : f ≤ 1000)
-    (hd : d < 9) (b : lvl d n) :
-    Seg s (scanStep n).length 0 (fun v => At (p+(scanStep n).length) v ∧
-      Scan k gs (f+addSlot gs n d) (l+extra n (addSlot gs n d)) v) := by
-  have run := straight pc cov (slot_ok (lvl_lt b) size state.endPtr)
-  rw [slot_price] at run
-  apply run.imp
-  rintro _ ⟨a,rfl⟩
-  exact ⟨a,slot_effect state lim size (pulse_eq state.flags hd b) (by unfold addSlot; split <;> decide)⟩
-
 end C19B.Op

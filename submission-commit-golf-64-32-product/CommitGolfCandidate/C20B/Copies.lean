@@ -74,11 +74,11 @@ private theorem salt_first_values {s : MachineState} {a b u y : Nat}
   first | exact ⟨by funext x; rfl, rfl, rfl⟩ | (funext x; rfl) | rfl
 
 private theorem fixed_salt_first (o : Oracle) {s : MachineState} {a b u y : Nat}
-    (pc : At 2955 s) (hu : u < 64) (c : Cursor a b u s)
+    (pc : At 2956 s) (hu : u < 64) (c : Cursor a b u s)
     (src : s.getReg .x0 = bv y) (lim : y+328 ≤ 68719476736) (al : y%8=0)
     (aw : Window a) (sep : y+328 ≤ a) (x4 : s.getReg .x4 = 72057594037927935#64) :
-    FixedCut o s 8 8 0 (fun t => At 2963 t ∧ Stable s t ∧ Cursor a b u t ∧
-      t.getReg .x2 = bv (u+56) ∧ t.getReg .x3 = bv 64 ∧
+    FixedCut o s 6 6 0 (fun t => At 2962 t ∧ Stable s t ∧ Cursor a b u t ∧
+      t.getReg .x8 = s.getReg .x8 ∧
       t.getReg .x27 = s.getReg .x27 ∧
       t.mem = (storeSalt s a y).mem ∧
       t.getReg .x1 = maskRemainder (s.getMem (bv (y+320))) 56 ∧
@@ -99,42 +99,52 @@ private theorem fixed_salt_first (o : Oracle) {s : MachineState} {a b u y : Nat}
     simp (disch := decide) only [seq,writeSaltFirst,List.foldl_cons,List.foldl_nil,execInstrBr,memPC,memReg,
       MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,getReg_setMem]
     simp only [memPC,memReg,memFar _ _ ne0]
-  have unused : s.getReg .x23 + signExtend12 56 = bv (u+56) := by
-    rw [c.used, show signExtend12 56 = bv 56 by decide]; exact BitVec.ofNat_add_ofNat _ _
   have vals := salt_first_values c src (by omega) sep hu x4
   apply (fixedStraight pc writeSaltFirst_code ok).imp
   rintro _ ⟨ht, rfl⟩
   exact ⟨ht, ⟨frame,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
-    ⟨c.fast, c.slow, c.used⟩, unused, rfl, rfl, vals⟩
+    ⟨c.fast, c.slow, c.used⟩, rfl, rfl, vals⟩
 
 private theorem salt_field_end {s : MachineState} {p : Nat} (o : Oracle)
-    (pc : At p s) (op : atWord p = some (.ADDI .x23 .x2 0)) :
+    (pc : At p s) (op : atWord p = some (.ADDI .x23 .x23 56)) :
     FixedCut o s 1 1 0 (fun v => At (p+1) v ∧ Stable s v ∧ v.mem = s.mem ∧
       v.getReg .x24 = s.getReg .x24 ∧ v.getReg .x15 = s.getReg .x15 ∧
-      v.getReg .x22 = s.getReg .x22 ∧ v.getReg .x23 = s.getReg .x2 ∧
+      v.getReg .x22 = s.getReg .x22 ∧ v.getReg .x23 = s.getReg .x23 + signExtend12 56 ∧
       v.getReg .x27 = s.getReg .x27) := by
   have lt : p < 10819 := by by_contra h; simp [atWord,h] at op
   apply (fixedOrd (o := o) pc op (by simp)
-    (t := execInstrBr s (.ADDI .x23 .x2 0)) rfl).imp
+    (t := execInstrBr s (.ADDI .x23 .x23 56)) rfl).imp
   rintro _ rfl
-  refine ⟨pc_next pc (by omega),⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
-    rfl,rfl,rfl,rfl,?_,rfl⟩
-  change s.getReg .x2 + 0#64 = _
-  rw [BitVec.add_zero]
+  exact ⟨pc_next pc (by omega),⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+    rfl,rfl,rfl,rfl,rfl,rfl⟩
 
-private theorem salt_spill_cut {s : MachineState} {p a b u r : Nat} (o : Oracle)
-    (pc : At p s) (code : covers p spill = true) (c : Cursor a b u s)
-    (num : s.getReg .x2 = bv (u+r)) (size : s.getReg .x3 = bv 64)
-    (hu : u < 64) (hr : r < 64) (ge : 64 ≤ u+r) (bw : Window b) :
+theorem spill_values8 {s : MachineState} {b u : Nat} (slow : s.getReg .x22 = bv b)
+    (used : s.getReg .x23 = bv u) (hu : u < 64) (h : 8 ≤ u) :
+    let t := seq s spill8
+    t.mem = (s.setMem (bv b) (s.getReg .x24)).mem ∧
+    t.getReg .x24 = (s.getReg .x1 >>> (64-u)) := by
+  have sh : (s.getReg .x0 - s.getReg .x23).toNat % 64 = 64-u := by
+    rw [used, show s.getReg .x0 = 0#64 from rfl, BitVec.toNat_sub, bv, BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt (show u < 2^64 by omega), show (0#64).toNat = 0 from rfl, Nat.add_zero,
+      Nat.mod_eq_of_lt (show 2^64-u < 2^64 by omega)]
+    omega
+  simp (disch := decide) only [seq, spill8, List.foldl_cons, List.foldl_nil, execInstrBr,
+    MachineState.getReg_setPC, MachineState.getReg_setReg_ne, MachineState.getReg_setReg_eq,
+    getReg_setMem, memPC, memReg, slow, show signExtend12 0 = 0#64 by rfl, BitVec.add_zero, sh, and_true]
+  rfl
+
+private theorem salt_spill_cut {s : MachineState} {p a b u : Nat} (o : Oracle)
+    (pc : At p s) (code : covers p spill8 = true) (c : Cursor a b u s)
+    (hu : u < 64) (ge : 8 ≤ u) (bw : Window b) :
     FixedCut o s 5 5 0 (fun v => At (p+5) v ∧ Stable s v ∧ v.getReg .x15 = bv a ∧
-      v.getReg .x22 = bv (b+8) ∧ v.getReg .x2 = bv (u+r-64) ∧
+      v.getReg .x22 = bv (b+8) ∧ v.getReg .x23 = bv u + signExtend12 4032 ∧
       v.mem = (s.setMem (bv b) (s.getReg .x24)).mem ∧
       v.getReg .x24 = s.getReg .x1 >>> (64-u) ∧
       v.getReg .x27 = s.getReg .x27) := by
   obtain ⟨lo,hi,al⟩ := bw
   have ok := offset8 (i := 0) (x := 0) c.slow rfl (by omega) al (by decide)
-  have valid : linearOK s spill := by
-    simp (disch := decide) only [spill,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
+  have valid : linearOK s spill8 := by
+    simp (disch := decide) only [spill8,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
       execInstrBr,pcSet,instructionCycles,MachineState.getReg_setPC,MachineState.getReg_setReg_ne,
       MachineState.getReg_setReg_eq,getReg_setMem,ok,↓reduceIte]
     simp
@@ -142,36 +152,33 @@ private theorem salt_spill_cut {s : MachineState} {p a b u r : Nat} (o : Oracle)
   rintro _ ⟨hp,rfl⟩
   have st : Protect s (s.setMem (s.getReg .x22 + signExtend12 0) (s.getReg .x24)) :=
     store8 (x := 0) c.slow rfl (by omega) (by omega) _
-  have sub : s.getReg .x2 + signExtend12 4032 = bv (u+r-64) := by
-    rw [num]
-    conv_lhs => rw [show u+r=u+r-64+64 by omega]
-    unfold bv
-    rw [← BitVec.ofNat_add_ofNat,BitVec.add_assoc,
-      show BitVec.ofNat 64 64 + signExtend12 4032 = 0#64 by rfl,BitVec.add_zero]
+  have sub : s.getReg .x23 + signExtend12 4032 = bv u + signExtend12 4032 := by rw [c.used]
   have add : s.getReg .x22 + signExtend12 8 = bv (b+8) := by
     rw [c.slow]; exact BitVec.ofNat_add_ofNat b 8
-  have sv := spill_values c.slow c.used size hu hr ge
+  have sv := spill_values8 c.slow c.used hu ge
   exact ⟨hp,⟨st,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,c.fast,add,sub,sv.1,sv.2,rfl⟩
 
-theorem saltWords_cut (o : Oracle) {s : MachineState} {a b u y : Nat} (pc : At 2955 s) (c : Cursor a b u s)
+theorem saltWords_cut (o : Oracle) {s : MachineState} {a b u y : Nat} (pc : At 2956 s) (c : Cursor a b u s)
     (hu : u < 64) (src : s.getReg .x0 = bv y) (lim : y+328 ≤ 68719476736) (al : y%8=0)
-    (aw : Window a) (bw : Window b) (sep : y+328 ≤ a) (x4 : s.getReg .x4 = 72057594037927935#64) :
-    FixedCut o s (10+5*((u+56)/64)) (10+5*((u+56)/64)) 0
-      (fun v => At 2970 v ∧ SaltEmitted s v a b u y ∧ v.getReg .x27 = s.getReg .x27) := by
-  rw [show 10+5*((u+56)/64) = 8+(2+5*((u+56)/64)) by omega]
+    (aw : Window a) (bw : Window b) (sep : y+328 ≤ a) (x4 : s.getReg .x4 = 72057594037927935#64)
+    (x8 : s.getReg .x8 = 8#64) :
+    FixedCut o s (8+5*((u+56)/64)) (8+5*((u+56)/64)) 0
+      (fun v => At 2969 v ∧ SaltEmitted s v a b u y ∧ v.getReg .x27 = s.getReg .x27) := by
+  rw [show 8+5*((u+56)/64) = 6+(2+5*((u+56)/64)) by omega]
   refine (fixed_salt_first o pc hu c src lim al aw sep x4).bind
     (m := 2+5*((u+56)/64)) (d := 2+5*((u+56)/64)) (r := 0) ?_
-  rintro t ⟨pt, stable, cur, num, size, x27_1, vals⟩
-  have lt : (t.getReg .x2).ult (t.getReg .x3) = true ↔ u+56 < 64 := by
-    rw [BitVec.ult_iff_toNat_lt, num, size]
-    change (u+56)%18446744073709551616 < 64 ↔ _
+  rintro t ⟨pt, stable, cur, size, x27_1, vals⟩
+  have lt : (t.getReg .x23).ult (t.getReg .x8) = true ↔ u+56 < 64 := by
+    rw [BitVec.ult_iff_toNat_lt, cur.used, size.trans x8]
+    change u%18446744073709551616 < 8 ↔ _
+    rw [Nat.mod_eq_of_lt (show u < 18446744073709551616 by omega)]
     omega
   by_cases h : u+56 < 64
   · rw [Nat.div_eq_of_lt h]
     let n := t.setPC (t.pc + signExtend13 24)
-    have step : FixedCut o t 1 1 0 (· = n) := fixedOrd pt (i := .BLTU .x2 .x3 24) (by decide +kernel) (by simp) (t := n) (by
+    have step : FixedCut o t 1 1 0 (· = n) := fixedOrd pt (i := .BLTU .x23 .x8 24) (by decide +kernel) (by simp) (t := n) (by
       simp only [ordinaryStep, memoryArgumentsValid, memAccess, execInstrBr, lt, h, ↓reduceIte, n])
-    have hp : At 2969 n := by
+    have hp : At 2968 n := by
       change (t.pc + signExtend13 24).toNat = _
       rw [BitVec.toNat_add, pt, show (signExtend13 24).toNat = 24 by decide, two_pow_64]
     rw [show 2+5*0 = 1+1 by omega]
@@ -183,17 +190,19 @@ theorem saltWords_cut (o : Oracle) {s : MachineState} {a b u y : Nat} (pc : At 2
       fun _ => ⟨mem.trans vals.1, carry.trans vals.2.2⟩, fun ge => False.elim (by omega)⟩,
       x27_v.trans x27_1⟩
     rw [Nat.div_eq_of_lt h, Nat.mod_eq_of_lt h]
-    exact ⟨fa.trans cur.fast, sl.trans cur.slow, used.trans num⟩
+    refine ⟨fa.trans cur.fast, sl.trans cur.slow, ?_⟩
+    rw [used]; change t.getReg .x23 + signExtend12 56 = _
+    rw [cur.used, show signExtend12 56 = bv 56 by decide]; exact BitVec.ofNat_add_ofNat _ _
   · rw [show (u+56)/64 = 1 by omega]
     let n := t.setPC (t.pc + 4)
-    have step : FixedCut o t 1 1 0 (· = n) := fixedOrd pt (i := .BLTU .x2 .x3 24) (by decide +kernel) (by simp) (t := n) (by
+    have step : FixedCut o t 1 1 0 (· = n) := fixedOrd pt (i := .BLTU .x23 .x8 24) (by decide +kernel) (by simp) (t := n) (by
       simp only [ordinaryStep, memoryArgumentsValid, memAccess, execInstrBr, lt, h, ↓reduceIte, n])
-    have hp : At 2964 n := pc_next pt (by decide)
+    have hp : At 2963 n := pc_next pt (by decide)
     rw [show 2+5*1 = 1+(5+1) by omega]
     refine step.bind (m := 5+1) (d := 5+1) (r := 0) ?_
     rintro _ rfl
-    refine (salt_spill_cut o hp saltSpill_code (a := a) (b := b) (u := u) (r := 56)
-      ⟨cur.fast, cur.slow, cur.used⟩ num size hu (by decide) (by omega) bw).bind
+    refine (salt_spill_cut o hp saltSpill_code (a := a) (b := b) (u := u)
+      ⟨cur.fast, cur.slow, cur.used⟩ hu (by omega) bw).bind
       (m := 1) (d := 1) (r := 0) ?_
     rintro v ⟨pv, hv, fv, sv, xv, mv, cv, x27_v⟩
     apply (salt_field_end o pv (by decide +kernel)).imp
@@ -202,7 +211,12 @@ theorem saltWords_cut (o : Oracle) {s : MachineState} {a b u y : Nat} (pc : At 2
       fun lt' => False.elim (by omega), ?_⟩,
       (x27_z.trans x27_v).trans x27_1⟩
     · rw [show (u+56)/64 = 1 by omega, show (u+56)%64 = u+56-64 by omega]
-      exact ⟨fz.trans fv, sz.trans sv, uz.trans xv⟩
+      refine ⟨fz.trans fv, sz.trans sv, ?_⟩
+      rw [uz, xv, BitVec.add_assoc, show signExtend12 4032 + signExtend12 56 = signExtend12 4088 by decide]
+      conv_lhs => rw [show u=(u+56-64)+8 by omega]
+      unfold bv
+      rw [← BitVec.ofNat_add_ofNat,BitVec.add_assoc,
+        show BitVec.ofNat 64 8 + signExtend12 4088 = 0#64 by rfl,BitVec.add_zero]
     · intro _
       constructor
       · rw [mz, mv]
@@ -221,10 +235,10 @@ theorem SaltEmitted.below {s t : MachineState} {a b u y : Nat}
   · rw [(e.full (by omega)).1]
     exact memFar _ _ (address_ne (small.trans bound) bound small.ne)
 
-theorem pairWords_cut (o : Oracle) {s : MachineState} {e a b u y : Nat} (pc : At 2970 s) (c : Cursor e b u s)
+theorem pairWords_cut (o : Oracle) {s : MachineState} {e a b u y : Nat} (pc : At 2969 s) (c : Cursor e b u s)
     (src : s.getReg .x27 = bv y) (lim : y+240 ≤ 68719476736) (al : y%8=0) (aw : Window a)
     (ha : e+8 = a) (sep : y+240 ≤ a) :
-    FixedCut o s 8 8 0 (fun v => At 2978 v ∧ Copied e s v a b u (y+208) 32) := by
+    FixedCut o s 8 8 0 (fun v => At 2977 v ∧ Copied e s v a b u (y+208) 32) := by
   have big := aw.2.1
   have ea : e%8=0 := by have := aw.2.2; omega
   have rd0 := offset8 (i := 208) (x := 208) src rfl (by omega) al (by decide)

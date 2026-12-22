@@ -1,4 +1,4 @@
-import CommitGolfCandidate.C19B.Commit
+import CommitGolfCandidate.C19B.Upper
 import CommitGolfCandidate.C19B.Bytes
 import CommitGolfCandidate.GradedReference.WriteMemory
 

@@ -52,43 +52,4 @@ theorem child_bounds {d n : Nat} (lt : d+1 < 9) (b : lvl (d+1) n) :
     rw [show 9-d=9-(d+1)+1 by omega,pow_succ,Nat.mul_comm]
   unfold lvl at *; omega
 
-theorem scan_count {s : MachineState} {g : List Nat} {k f l p n : Nat} (d : Nat)
-    (pc : At p s) (cov : covers p (dfs n d) = true) (state : Scan k g f l s)
-    (lim : k ≤ 16777216) (space : 8*f+(dfs n d).length ≤ 8000) (hd : d < 9) (b : lvl d n) :
-    Seg s (dfs n d).length 0 (fun v => At (p+(dfs n d).length) v ∧
-      Scan k g (f+(picked g n d).length) (l+leaves16 (picked g n d)) v ∧
-      8*(picked g n d).length ≤ (dfs n d).length) := by
-  induction d generalizing s f l p n with
-  | zero =>
-    rw [dfs] at cov space ⊢
-    apply (slot pc cov state lim (by omega) hd b).imp
-    rintro v ⟨a,m⟩
-    rw [(picked_zero g n b).1,(picked_zero g n b).2]
-    refine ⟨a,m,?_⟩
-    have len : 8 ≤ (scanStep n).length := by unfold scanStep; split <;> simp [scanHead]
-    unfold addSlot; split <;> omega
-  | succ d ih =>
-    let z := (scanStep n).length
-    let a := (dfs (2*n) d).length
-    let y := (dfs (2*n+1) d).length
-    have len : 8 ≤ z := by unfold z scanStep; split <;> simp [scanHead]
-    have sel : addSlot g n (d+1) ≤ 1 := by unfold addSlot; split <;> decide
-    rw [dfs,covers_append] at cov
-    simp only [covers_append] at cov
-    rw [dfs,List.length_append,List.length_append] at space ⊢
-    obtain ⟨lb,rb⟩ := child_bounds hd b
-    refine (slot pc cov.1 state lim (by omega) hd b).bind (a := a+y) (b := 0) ?_
-    rintro v ⟨pcv,m⟩
-    have left := ih pcv cov.2.1 m (by omega) (by omega) lb
-    refine left.bind (a := y) (b := 0) ?_
-    rintro t ⟨pct,mt,c⟩
-    have right := ih pct cov.2.2 mt (by omega) (by omega) rb
-    apply right.imp
-    rintro u ⟨pcu,mu,c'⟩
-    obtain ⟨fe,le⟩ := picked_succ g d n hd b
-    rw [fe,le]
-    refine ⟨by unfold At at *; omega,?_,by omega⟩
-    simp only [Nat.add_assoc] at mu ⊢
-    exact mu
-
 end C19B.Op

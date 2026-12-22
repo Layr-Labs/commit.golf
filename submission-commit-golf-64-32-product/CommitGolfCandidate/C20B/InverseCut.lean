@@ -11,8 +11,8 @@ set_option exponentiation.threshold 2048
 /-- The shared argument block and the inverse: the salt words land in scratch and memory at or
 above 328 is unchanged. -/
 theorem perm_cut (o : Oracle) {s : MachineState} {d : TD} {i : Index}
-    (pc : At 2951 s) (sel : Armed s d i) :
-    FixedCut o s 4 33 1 (fun v => At 2955 v ∧
+    (pc : At 2952 s) (sel : Armed s d i) :
+    FixedCut o s 4 33 1 (fun v => At 2956 v ∧
       SaltAt v (recoverSalt (sparse d) (perm o) i) ∧
       (∀ x : Word, 328 ≤ x.toNat → v.mem x = s.mem x) ∧
       ∀ r : Reg, r ∉ [Reg.x11, .x12, .x13] → v.getReg r = s.getReg r) := by
@@ -21,7 +21,7 @@ theorem perm_cut (o : Oracle) {s : MachineState} {d : TD} {i : Index}
       instructionCycles,↓reduceIte,pcSet];simp
   refine (fixedStraight (o := o) pc permArgs_code valid).bind (m := 1) (d := 30) (r := 1) ?_
   rintro _ ⟨pt,rfl⟩
-  apply (fixedOracleCall (o := o) (show At 2954 (seq s permArgs) from pt) (by decide +kernel)
+  apply (fixedOracleCall (o := o) (show At 2955 (seq s permArgs) from pt) (by decide +kernel)
     (show (seq s permArgs).getReg .x5 = 0 from sel.tag) (inverse_args sel)).imp
   intro u hu
   rw [show (seq s permArgs).getReg .x12 = bv 128 from rfl] at hu
@@ -48,13 +48,13 @@ theorem fixedJal (o : Oracle) {s : MachineState} {p q : Nat} {off : BitVec 21}
   change (s.pc + signExtend21 off).toNat = 4096 + 4*q
   rw [hpc, dest]
 
-/-- From the parity branch through either arm to the salt copy at 2955. -/
-theorem arms_cut (o : Oracle) {h : MachineState} {d : TD} {i : Index} (ph : At 2946 h)
+/-- From the parity branch through either arm to the salt copy at 2956. -/
+theorem arms_cut (o : Oracle) {h : MachineState} {d : TD} {i : Index} (ph : At 2947 h)
     (stored : Stored d h) (tag : h.getReg .x5 = 0) (side : h.getReg .x1 = bv (i.val%2))
     (ptr : h.getReg .x27 = bv (8589934592+pairAt i+208*(i.val%2))) :
-    Reaches o h (fun v => At 2955 v ∧ SaltAt v (recoverSalt (sparse d) (perm o) i) ∧
+    Reaches o h (fun v => At 2956 v ∧ SaltAt v (recoverSalt (sparse d) (perm o) i) ∧
       (∀ x : Word, 328 ≤ x.toNat → v.mem x = h.mem x) ∧
-      (∀ q : Reg, q ∉ [Reg.x6, .x7, .x10, .x11, .x12, .x13, .x27] → v.getReg q = h.getReg q) ∧
+      (∀ q : Reg, q ∉ [Reg.x6, .x10, .x11, .x12, .x13, .x27] → v.getReg q = h.getReg q) ∧
       v.getReg .x27 = bv (8589934592+pairAt i-32*(i.val%2))) := by
   let n := execInstrBr h (.BNE .x1 .x0 12)
   have step : FixedCut o h 1 1 0 (· = n) :=
@@ -63,7 +63,7 @@ theorem arms_cut (o : Oracle) {h : MachineState} {d : TD} {i : Index} (ph : At 2
   rintro _ rfl
   rcases Nat.mod_two_eq_zero_or_one i.val with e | e
   · have eq : (h.getReg .x1 != h.getReg .x0) = false := by rw [side, e]; rfl
-    have pn : At 2947 n := by
+    have pn : At 2948 n := by
       simp only [n, execInstrBr, eq, Bool.false_eq_true, ↓reduceIte]; exact pc_next ph (by decide)
     have nregs (q : Reg) : n.getReg q = h.getReg q := by
       simp only [n, execInstrBr, eq, Bool.false_eq_true, ↓reduceIte, MachineState.getReg_setPC]
@@ -73,7 +73,7 @@ theorem arms_cut (o : Oracle) {h : MachineState} {d : TD} {i : Index} (ph : At 2
       rw [nregs, ptr, e, Nat.mul_zero, Nat.add_zero]
     refine (prefE_cut o pn e ptrn).reaches.bind ?_
     rintro w ⟨pw, mw, sw, rw⟩
-    refine (fixedJal o (p := 2948) (q := 2951) (off := 12) pw (by decide +kernel)
+    refine (fixedJal o (p := 2949) (q := 2952) (off := 12) pw (by decide +kernel)
       (by decide +kernel)).reaches.bind ?_
     rintro _ ⟨pz, rfl⟩
     have fz (x : Word) : (w.setPC (w.pc + signExtend21 12)).mem x = h.mem x :=
@@ -90,7 +90,7 @@ theorem arms_cut (o : Oracle) {h : MachineState} {d : TD} {i : Index} (ph : At 2
         (rw [rv _ (by decide), MachineState.getReg_setPC, rw _ (by decide), nregs])
     · rw [rv _ (by decide), MachineState.getReg_setPC, rw _ (by decide), ptrn, e, Nat.mul_zero, Nat.sub_zero]
   · have eq : (h.getReg .x1 != h.getReg .x0) = true := by rw [side, e]; rfl
-    have pn : At 2949 n := by
+    have pn : At 2950 n := by
       simp only [n, execInstrBr, eq, ↓reduceIte]
       exact pc_branch ph (signExtend13 12) rfl (by decide +kernel)
     have nregs (q : Reg) : n.getReg q = h.getReg q := by
@@ -118,12 +118,12 @@ other groups, even when the next position reuses this very pair. -/
 theorem recover_record (o : Oracle) {s : MachineState} {r : Published} {i : Index}
     {m : Message} {salts : CompleteSaltTape120} {idx a b u : Nat}
     (matchesD : Matches o m salts r)
-    (pc : At 2942 s) (stored : Stored r.2 s)
+    (pc : At 2943 s) (stored : Stored r.2 s)
     (tag : s.getReg .x5 = 0) (trap : s.getReg .x9 = 8589934592)
     (pairs : s.getReg .x28 = 9126805504)
     (source : s.getReg .x18 = bv idx) (valid : Readable idx)
     (load : wordAt s idx = bv i.val) (cur : Cursor a b u s) (k : Consts s) :
-    Reaches o s (fun v => At 2955 v ∧ SaltAt v (salts i) ∧ Stored r.2 v ∧
+    Reaches o s (fun v => At 2956 v ∧ SaltAt v (salts i) ∧ Stored r.2 v ∧
       (∀ x : Word, 328 ≤ x.toNat → v.mem x = s.mem x) ∧
       Rest s v ∧ Cursor a b u v ∧ v.getReg .x24 = s.getReg .x24 ∧
       v.getReg .x19 = bv i.val ∧ WithIndex v ∧
@@ -135,7 +135,7 @@ theorem recover_record (o : Oracle) {s : MachineState} {r : Published} {i : Inde
   apply (arms_cut o ph sth tagh sh ph27).imp
   rintro v ⟨pv,salt,fv,rv,xv⟩
   have frame (x : Word) (hx : 328 ≤ x.toNat) : v.mem x = s.mem x := (fv x hx).trans (congrFun mh x)
-  have R : ∀ q : Reg, q ∉ [Reg.x1, .x6, .x7, .x10, .x11, .x12, .x13, .x19, .x27] →
+  have R : ∀ q : Reg, q ∉ [Reg.x1, .x6, .x10, .x11, .x12, .x13, .x19, .x27] →
       v.getReg q = s.getReg q := by
     intro q hq
     cases q <;> first | (simp at hq; done) | (rw [rv _ (by decide), rh _ (by decide)])
@@ -151,6 +151,7 @@ theorem recover_record (o : Oracle) {s : MachineState} {r : Published} {i : Inde
     R _ (by decide),idxreg,⟨(R _ (by decide)).trans tag,(R _ (by decide)).trans trap,
       (R _ (by decide)).trans pairs,num⟩,xv⟩
   unfold Hi
-  rw [R .x4 (by decide), R .x29 (by decide), R .x31 (by decide)]
+  rw [R .x4 (by decide), R .x29 (by decide), R .x31 (by decide), R .x8 (by decide), R .x30 (by decide),
+    R .x7 (by decide)]
 
 end C20B

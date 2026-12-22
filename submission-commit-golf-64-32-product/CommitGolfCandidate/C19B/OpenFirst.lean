@@ -26,7 +26,7 @@ the scratch base 2048 as `64 << 5`. -/
 def configureJ : List Instr := [
   .ANDI .x10 .x19 4032, .MUL .x10 .x10 .x29, .ADD .x10 .x10 .x31,
   .ADDI .x11 .x0 64, .SLLI .x12 .x11 5, .ADDI .x13 .x0 0, .ADDI .x26 .x12 0]
-theorem configure_code : covers 2978 configureJ = true := by decide +kernel
+theorem configure_code : covers 2977 configureJ = true := by decide +kernel
 
 theorem shifted_small {x : Word} (i : Nat) (bnd : x.toNat < 16777216) :
     x >>> i = bv (x.toNat / 2^i) := by
@@ -61,9 +61,9 @@ theorem rowSource {z : Word} (bnd : z.toNat < 16777216) :
     two_pow_64,Nat.mod_eq_of_lt (by omega),Nat.mod_eq_of_lt (by omega)]
   omega
 
-theorem setup_first {s : MachineState} {a b u : Nat} (pc : At 2978 s)
+theorem setup_first {s : MachineState} {a b u : Nat} (pc : At 2977 s)
     (g : WithIndex s) (k : Consts s) (c : Cursor a b u s) :
-    Seg s 10 0 (fun v => At 2985 v ∧ Rest s v ∧ Ready 2048 2048 v ∧ Cursor a b u v ∧
+    Seg s 10 0 (fun v => At 2984 v ∧ Rest s v ∧ Ready 2048 2048 v ∧ Cursor a b u v ∧
       ∃ x, Row x 2048 (v.getReg .x6).toNat v ∧ x%8=0 ∧ x+416*32 ≤ 68719476736) := by
   have ok : linearOK s configureJ := by
     simp only [configureJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
@@ -84,7 +84,7 @@ theorem setup_first {s : MachineState} {a b u : Nat} (pc : At 2978 s)
       show s.getReg .x0 = 0#64 from rfl]
     decide
 
-theorem first_block : covers 2985 (rowsU 416 0 31) = true := by decide +kernel
+theorem first_block : covers 2984 (rowsU 416 0 31) = true := by decide +kernel
 
 /-- The height-one sibling locator stays in `x27`: every sibling subtree start below
 height six is derived from it. -/
@@ -112,12 +112,12 @@ theorem scratchK {s : MachineState} {p x a b u : Nat} (pc : At p s)
   change s.getReg .x26 + (z <<< (5 : Nat)) = _
   rw [base,shift5,val];exact BitVec.ofNat_add_ofNat _ _
 
-theorem first_level : Piece (fun s => WithIndex s ∧ Consts s) (fun s => ReadyK 3072 s ∧ Consts s) 2978 3092 0 341 32 := by
+theorem first_level : Piece (fun s => WithIndex s ∧ Consts s) (fun s => ReadyK 3072 s ∧ Consts s) 2977 3091 0 341 32 := by
   intro s a b u pc ⟨g,k⟩ cur hu aw _
   rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu]
-  have loc : covers 3080 (locH 4 992) = true := by decide +kernel
-  have words : covers 3084 nodeWords = true := by decide +kernel
-  have h : Seg s 341 (0+(32+(0+0))) (fun v => At 3092 v ∧ ReadyK 3072 v ∧ Rest s v ∧
+  have loc : covers 3079 (locH 4 992) = true := by decide +kernel
+  have words : covers 3083 nodeWords = true := by decide +kernel
+  have h : Seg s 341 (0+(32+(0+0))) (fun v => At 3091 v ∧ ReadyK 3072 v ∧ Rest s v ∧
       Cursor a b u v) := by
     refine (setup_first pc g k cur).bind (a := 319+12) (b := 32+(0+0)) ?_
     rintro v ⟨pv,rv,gv,cv,x,row,al,sz⟩
@@ -126,11 +126,11 @@ theorem first_level : Piece (fun s => WithIndex s ∧ Consts s) (fun s => ReadyK
       (row.move j1) al (by decide) (by omega) (by decide)
     refine built.bind (a := 12) (b := 0+0) ?_
     rintro t ⟨pt0,st0,dst0,ct,-,-⟩
-    have pt : At 3080 t := pt0
+    have pt : At 3079 t := pt0
     have st : Save v t := j1.stable.save.trans st0
     have dst : t.getReg .x12 = bv (2048+32*(31+1)) := dst0
     have gt := gv.saved st dst
-    refine (scratchK (p := 3080) pt loc gt.base ct).bind (a := 8) (b := 0) ?_
+    refine (scratchK (p := 3079) pt loc gt.base ct).bind (a := 8) (b := 0) ?_
     rintro z ⟨pz,sz,cz,c,hc,key⟩
     have cl : c ^^^ 1 < 32 := Nat.xor_lt_two_pow (n := 5) hc (by decide)
     apply (nodeWords_run pz words cz key (by omega) (by omega) aw).imp
@@ -138,7 +138,7 @@ theorem first_level : Piece (fun s => WithIndex s ∧ Consts s) (fun s => ReadyK
     have keep := sz.trans sn
     exact ⟨pn,⟨gt.saved keep.save (keep.x12.trans dst),c,hc,kn.trans key⟩,
       rv.trans (st.rest.trans keep.rest),cn⟩
-  have h' : Seg s 341 (0+(32+(0+0))) (fun v => At 3092 v ∧ (ReadyK 3072 v ∧ Consts v) ∧ Rest s v ∧
+  have h' : Seg s 341 (0+(32+(0+0))) (fun v => At 3091 v ∧ (ReadyK 3072 v ∧ Consts v) ∧ Rest s v ∧
       Cursor a b u v) := h.imp (fun v ⟨pv,rk,rv,cv⟩ => ⟨pv,⟨rk,k.move rv⟩,rv,cv⟩)
   simpa using h'
 

@@ -49,7 +49,7 @@ theorem secondMapD (b : Ctx) (msg : MessageAt) (tree : Tree) (t j : Nat)
     (ht : t ≤ 4094) (hj : j ≤ 8191) :
     Maps b t j coinOps (pass2D b msg tree t j) (pass2D b msg tree t (j+1)) := by
   rintro d ⟨eq,p,todo',prev⟩
-  obtain ⟨q,own,e⟩ := coinStep b msg t j (by omega) hj d (todo' _ le_rfl (by omega)) eq
+  obtain ⟨q,own,e⟩ := coinStep b msg t j (by omega) (by omega) d (todo' _ le_rfl (by omega)) eq
   refine ⟨by omega,p.entry e (by unfold msgAt;omega)
     (by unfold msgAt;omega) (by unfold msgAt;omega),?_,?_⟩
   · intro n lo hi
@@ -80,36 +80,30 @@ theorem tailMap {b : Ctx} {t r : Nat} {ops : List Act} {P Q : Inv}
   rw [play_subAct, show 0 * 0 + r = r by omega]
   exact h d hd
 
-theorem passesD (b : Ctx) (msg : MessageAt) (tree : Tree) (t : Nat) (ht : t ≤ 4094) :
-    Way b t tile permBump 352264 (start b msg tree t)
-      (pass3D b msg tree (4096*t+8192) (64*t) t 2048) := by
-  have c := check_compEntry b t ht (start b msg tree t) (pass1 b msg tree t 0)
-    (fun _ p => ⟨p.1,p.2,fun _ _ _ => by omega⟩)
-  have f := check_compPath b t ht (pass1 b msg tree t) (fun j hj => firstMapD b msg tree t j ht (by omega))
-  have ft := check_compTail b t ht (pass1 b msg tree t 8191) (pass1 b msg tree t 8192)
-    (tailMap (firstMapD b msg tree t 8191 ht le_rfl))
-  have d := check_drawEntry b t ht (pass1 b msg tree t 8192) (pass2D b msg tree t 0)
-    (fun _ p => ⟨p.1,p.2.1,p.2.2,fun _ _ _ => by omega⟩)
-  have g := check_drawPath b t ht (pass2D b msg tree t) (fun j hj => secondMapD b msg tree t j ht (by omega))
-  have gt := check_drawTail b t ht (pass2D b msg tree t 8191) (pass2D b msg tree t 8192)
-    (tailMap (secondMapD b msg tree t 8191 ht le_rfl))
-  have e := check_permEntry b t ht (pass2D b msg tree t 8192)
-    (pass3D b msg tree (4096*t+8192) (64*t) t 0)
-    (fun _ p => ⟨p.1,p.2.1,p.2.2.2⟩)
-  have r := check_permPath b t ht (pass3D b msg tree (4096*t+8192) (64*t) t)
-    (fun j hj => thirdMapD b msg tree _ _ t j (by omega) (by omega) (by omega) (by omega) (by omega))
-  have l := check_bump b t ht (pass3D b msg tree (4096*t+8192) (64*t) t 2048)
-    (pass3D b msg tree (4096*t+8192) (64*t) t 2048) (skip b t 0 _)
-  exact ((((((((c.join f).join ft).join d).join g).join gt).join e).join r).join l)
+theorem firstMapG (b : Ctx) (msg : MessageAt) (tree : Tree) (t j : Nat)
+    (ht : t ≤ 4094) (hj : j ≤ 8191) :
+    Maps b t j firstOps (gPass1 b msg tree t j) (gPass1 b msg tree t (j+1)) := by
+  rintro d ⟨eq,p,prev⟩
+  obtain ⟨q,own,e⟩ := firstStep b msg t j (by omega) hj d (p.raw _ le_rfl (by omega))
+  refine ⟨q.trans eq,(p.drop _ (by omega)).entry e (by unfold msgAt;omega)
+    (by unfold msgAt;omega) (by unfold msgAt;omega),?_⟩
+  intro n hi
+  by_cases hn : n=4096*t+j
+  · subst n;exact own
+  exact e.mixed (prev n (by omega)) (by unfold msgAt;omega)
 
-theorem passesB (b : Ctx) (msg : MessageAt) (tree : Tree) (t : Nat) (ht : t ≤ 4094) :
-    Way b (t+1) permsB groupPrepB 155647 (pass3D b msg tree (4096*t+8192) (64*t) (t+1) 0)
-      (pass3D b msg tree (4096*t+8192) (64*t) (t+1) 2048) := by
-  have r := check_permPathB b (t+1) (by omega) (pass3D b msg tree (4096*t+8192) (64*t) (t+1))
-    (fun j hj => thirdMapD b msg tree _ _ (t+1) j (by omega) (by omega) (by omega) (by omega) (by omega))
-  have rt := check_permTailB b (t+1) (by omega) (pass3D b msg tree (4096*t+8192) (64*t) (t+1) 2047)
-    (pass3D b msg tree (4096*t+8192) (64*t) (t+1) 2048)
-    (tailMap (thirdMapD b msg tree _ _ (t+1) 2047 (by omega) le_rfl (by omega) (by omega) (by omega)))
-  exact r.join rt
+theorem secondMapG (b : Ctx) (msg : MessageAt) (tree : Tree) (t j : Nat)
+    (ht : t ≤ 4092) (hj : j ≤ 16383) :
+    Maps b t j coinOps (gPass2 b msg tree t j) (gPass2 b msg tree t (j+1)) := by
+  rintro d ⟨eq,p,todo',prev⟩
+  obtain ⟨q,own,e⟩ := coinStep b msg t j (by omega) (by omega) d (todo' _ le_rfl (by omega)) eq
+  refine ⟨by omega,p.entry e (by unfold msgAt;omega)
+    (by unfold msgAt;omega) (by unfold msgAt;omega),?_,?_⟩
+  · intro n lo hi
+    exact e.mixed (todo' n (by omega) hi) (by unfold msgAt;omega)
+  · intro n hi
+    by_cases hn : n=4096*t+j
+    · subst n;exact own
+    exact e.salted (prev n (by omega)) (by unfold msgAt;omega)
 
 end C20A

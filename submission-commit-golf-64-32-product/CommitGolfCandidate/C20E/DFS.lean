@@ -73,8 +73,8 @@ private theorem ScanState_setPC {k len : Nat} {g ns : List Nat} {t : MachineStat
     fun j hj => by
       have := vt.core.regs.loaded j hj
       simpa only [C19B.Op.Loaded, MachineState.getMem, hsh] using this⟩,
-    fun d n hd b' => by
-      have := vt.core.regs.flags d n hd b'
+    fun d n hd ok b' => by
+      have := vt.core.regs.flags d n hd ok b'
       simpa only [C19B.Op.flag, C19B.mb, MachineState.getByte, MachineState.getMem, hsh] using this,
     by rw [hshr];exact vt.core.regs.begin,
     by rw [hshr];exact vt.core.regs.endPtr,
@@ -85,7 +85,10 @@ private theorem ScanState_setPC {k len : Nat} {g ns : List Nat} {t : MachineStat
     by rw [hreg];exact vt.values, by rw [hreg];exact vt.size,
     fun n hn => by
       have := vt.empty n hn
-      simpa only [MachineState.getByte, MachineState.getMem, hmem] using this⟩
+      simpa only [MachineState.getByte, MachineState.getMem, hmem] using this,
+    fun d n hd b' => by
+      have := vt.marks d n hd b'
+      simpa only [C19B.Op.flag, C19B.mb, MachineState.getByte, MachineState.getMem, hsh] using this⟩
 
 theorem scan_frontier (o : Oracle) {s : MachineState} {k len : Nat} {g : List Nat}
     (pc : At 5339 s) (lim : k ≤ 16777216) (h : ScanState k len g [] s)

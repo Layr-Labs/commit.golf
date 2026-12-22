@@ -65,7 +65,7 @@ theorem build_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p d e n y z 
 
 theorem configure_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) :
     Stage lag lag o td (fun s => Chosen i s ∧ Consts s) (fun s => Config td o i 2048 32 416 0 s ∧ Consts s)
-      2978 2985 [] := by
+      2977 2984 [] := by
   intro s b fs pc ⟨pre,k⟩ stored stream room
   have ok : linearOK s configureJ := by
     simp only [configureJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,

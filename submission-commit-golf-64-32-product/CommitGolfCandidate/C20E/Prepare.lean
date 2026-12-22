@@ -38,7 +38,7 @@ theorem prepare (o : Oracle) (m : Message) (p : Positions) (z : CompleteSaltTape
     intro d n hd b
     have eq : C19B.Op.flag t n = C19B.Op.flag (shadow u) n := by
       unfold C19B.Op.flag C19B.mb MachineState.getByte MachineState.getMem;rw [tm];rfl
-    exact eq.trans (sc.core.regs.flags d n hd b)
+    exact eq.trans (sc.marks d n hd b)
   have root : nw t 4294971392 4 = (f 1).toNat := by
     exact (nw_congr (s := checkStart x) (fun k hk =>
       upper_words high _ (by omega) (by omega))).trans

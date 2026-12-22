@@ -50,14 +50,14 @@ theorem slot_store {s : MachineState} {k n : Nat} {g ns : List Nat}
   split <;> rfl
 
 theorem slot_values {s : MachineState} {k n d : Nat} {g ns : List Nat} (h : Scanning k g ns s)
-    (lim : k ≤ 16777216) (size : ns.length ≤ 1000) (hd : d < 9) (b : lvl d n) :
+    (marks : Marks s g) (lim : k ≤ 16777216) (size : ns.length ≤ 1000) (hd : d < 9) (b : lvl d n) :
     Scanning k g (ns ++ selectedNodes g n d) (seq s (C19B.Op.scanStep n)) ∧
       high s (seq s (C19B.Op.scanStep n)) := by
   have lt := lvl_lt b
   have eq := slot_store h lt
   refine ⟨⟨?_,?_⟩,?_⟩
   · rw [List.length_append,leaves_append,(selected_length g n d).1,(selected_length g n d).2]
-    exact slot_effect h.regs lim size (pulse_eq h.regs.flags hd b) (by unfold addSlot;split <;> decide)
+    exact slot_effect h.regs lim size (pulse_eq marks hd b) (by unfold addSlot;split <;> decide)
   · exact (queue_store h.values (by omega) lt _).congr eq
   · intro x hx
     rw [eq,MachineState.setHalfword]
@@ -66,14 +66,14 @@ theorem slot_values {s : MachineState} {k n d : Nat} {g ns : List Nat} (h : Scan
     rw [e,align_toNat,bv,BitVec.toNat_ofNat] at hx
     omega
 
-theorem scan_slot (o : Oracle) {s : MachineState} {k n d p : Nat} {g ns : List Nat}
-    (pc : At p s) (cov : covers p (C19B.Op.scanStep n) = true)
-    (h : Scanning k g ns s) (lim : k ≤ 16777216) (size : ns.length ≤ 1000)
-    (hd : d < 9) (b : lvl d n) :
-    Reaches o s (fun v => At (p+(C19B.Op.scanStep n).length) v ∧
-      Scanning k g (ns ++ selectedNodes g n d) v ∧ high s v) := by
-  apply (fixedStraight pc cov (slot_ok (lvl_lt b) size h.regs.endPtr)).reaches.imp
-  rintro _ ⟨pv,rfl⟩
-  exact ⟨pv,slot_values h lim size hd b⟩
+/-- A scan slot keeps the full marking. -/
+theorem slot_marks {s : MachineState} {k n : Nat} {g ns : List Nat} (h : Scanning k g ns s)
+    (marks : Marks s g) (size : ns.length ≤ 1000) (hn : n < 1024) :
+    Marks (seq s (C19B.Op.scanStep n)) g := by
+  intro d m hd b
+  have e := store_marks marks size (bv (8192+2*ns.length)) rfl (BitVec.ofNat 16 n) d m hd b
+  rw [← e]
+  simp only [flag,mb,MachineState.getByte,MachineState.getMem]
+  rw [slot_store h hn]
 
 end C20B

@@ -9,7 +9,7 @@ set_option maxRecDepth 16384
 set_option exponentiation.threshold 2048
 
 /-! One literal entry, one private write, and the final pair pass. -/
-theorem inAddr {t j : Nat} (ht : t ≤ 4095) (hj : j ≤ 8191) (a : Nat) (ha : a ≤ 240) :
+theorem inAddr {t j : Nat} (ht : t ≤ 4095) (hj : j ≤ 16383) (a : Nat) (ha : a ≤ 240) :
     (inputF a).val t j = msgAt (4096*t+j)+a := by
   unfold inputF F.val F.raw modulus msgAt;dsimp;omega
 
@@ -28,8 +28,8 @@ theorem firstStep (b : Ctx) (msg : MessageAt) (t j : Nat) (ht : t ≤ 4095) (hj 
   have eq : rd m (a+192) 512 = (msg n).extractLsb' 1536 512 := by
     unfold m;rw [far _ _ (by omega)];exact r
   have out : (play b t j d firstOps).m = put m (a+192) (rWord b (msg n)) := by
-    simp only [play,firstOps,List.foldl_cons,List.foldl_nil,tick,inAddr ht hj 0 (by decide),
-      inAddr ht hj 32 (by decide),inAddr ht hj 192 (by decide),q]
+    simp only [play,firstOps,List.foldl_cons,List.foldl_nil,tick,inAddr ht (le_trans hj (by decide)) 0 (by decide),
+      inAddr ht (le_trans hj (by decide)) 32 (by decide),inAddr ht (le_trans hj (by decide)) 192 (by decide),q]
     exact congrArg (fun x => put m (a+192) (b.o.compression x)) eq
   refine ⟨rfl,?_,?_⟩
   · rw [out];change Mixed b msg _ n
@@ -47,7 +47,7 @@ theorem firstStep (b : Ctx) (msg : MessageAt) (t j : Nat) (ht : t ≤ 4095) (hj 
     exact Frame.more (Frame.write (by unfold a n;omega) (by unfold a n;omega))
       (by unfold a n;omega) (by unfold a n;omega)
 
-theorem coinStep (b : Ctx) (msg : MessageAt) (t j : Nat) (ht : t ≤ 4095) (hj : j ≤ 8191)
+theorem coinStep (b : Ctx) (msg : MessageAt) (t j : Nat) (ht : t ≤ 4095) (hj : j ≤ 16383)
     (d : Data) (pre : Mixed b msg d.m (4096*t+j)) (idx : d.q = 4096*t+j) :
     let n := 4096*t+j
     let e := play b t j d coinOps

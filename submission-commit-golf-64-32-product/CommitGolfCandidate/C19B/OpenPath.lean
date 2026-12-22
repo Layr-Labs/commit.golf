@@ -11,24 +11,26 @@ set_option maxRecDepth 16384
 set_option maxHeartbeats 2400000
 
 /-! The remaining four rebuild levels and all fourteen split fields, laid out
-straight-line in opening words 3092..3420 and followed by the record loop tail
-(3421..3424: both cursor advances, `bne` back to the record head, exit jump). The
+straight-line in opening words 3091..3420 and followed by the record loop tail
+(3418..3424: both cursor advances, `bne` back to the record head, exit jump). The
 rebuilt nodes are already trimmed to 240 bits, so the lower fields are unmasked. The upper fields are unmasked too:
 the retained nodes of an honest trapdoor already fit their widths. -/
 
 /-- The record's upper-path setup: the leaf heap index. The two path constants
 (`Consts`) are set once, before the record loop. -/
-def tagPathC : List Instr := [.LUI .x26 4096, .ADD .x26 .x26 .x19]
+def tagPathC : List Instr := [.ADD .x26 .x30 .x19]
 
 def highX (i : BitVec 6) : List Instr :=
   [.SRLI .x1 .x26 i,.SLLI .x1 .x1 5,.XOR .x27 .x1 .x17]
 
 /-- The upper fields also need the length constant and the two path constants. -/
 def TallK (s : MachineState) : Prop :=
-  Tall s ∧ s.getReg .x11 = 64 ∧ s.getReg .x17 = 8589934624 ∧ s.getReg .x14 = 281474976710655
+  Tall s ∧ s.getReg .x11 = 64 ∧ s.getReg .x17 = 8589934624 ∧ s.getReg .x14 = 281474976710655 ∧
+    s.getReg .x7 = 25#64
 
 theorem Stable.tallK {s t : MachineState} (h : Stable s t) (g : TallK s) : TallK t :=
-  ⟨h.tall g.1,h.x11.trans g.2.1,h.x17.trans g.2.2.1,h.x14.trans g.2.2.2⟩
+  ⟨h.tall g.1,h.x11.trans g.2.1,h.x17.trans g.2.2.1,h.x14.trans g.2.2.2.1,
+    (congrArg (fun h : Word × Word × Word × Word × Word × Word => h.2.2.2.2.2) h.hi).trans g.2.2.2.2⟩
 
 theorem highX_ok (s : MachineState) (i : BitVec 6) : linearOK s (highX i) := by
   simp only [highX,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
@@ -79,19 +81,19 @@ theorem high_locate {s : MachineState} {p : Nat} {i : BitVec 6} (pc : At p s) (g
     _,val,by omega,by omega⟩
 
 theorem start_pathK :
-    Piece (fun s => Low s ∧ Consts s) TallK 3240 3242 0 2 0 := by
+    Piece (fun s => Low s ∧ Consts s) TallK 3239 3240 0 1 0 := by
   intro s a b u pc g cur hu _ _
   rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu]
   have ok : linearOK s tagPathC := by
     simp only [tagPathC,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
-  have code : covers 3240 tagPathC = true := by decide +kernel
+  have code : covers 3239 tagPathC = true := by decide +kernel
   apply (straight pc code ok).imp
   rintro _ ⟨p,rfl⟩
   obtain ⟨g,k⟩ := g
-  refine ⟨p,⟨⟨g.trap,?_⟩,g.bytes,k.1,k.2.1⟩,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,cur.fast,cur.slow,cur.used⟩
-  change (bv 16777216 + s.getReg .x19).toNat < _
-  rw [BitVec.toNat_add,bv,BitVec.toNat_ofNat,two_pow_64]
+  refine ⟨p,⟨⟨g.trap,?_⟩,g.bytes,k.1,k.2.1,k.x7⟩,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,cur.fast,cur.slow,cur.used⟩
+  change (s.getReg .x30 + s.getReg .x19).toNat < _
+  rw [BitVec.toNat_add,k.x30,BitVec.toNat_ofNat,two_pow_64]
   have := g.idx;omega
 
 /-- Single masked retained height. -/
@@ -187,22 +189,39 @@ theorem pair_pieceM {p d r1 r2 : Nat} {i j : BitVec 6} (loc1 : covers p (highX i
     show b+8*((u+(r1+r2))/64) = b+8*((u+r1)/64)+8*(((u+r1)%64+r2)/64) by omega]
   exact cz
 
-theorem pathP6 : Piece TallK TallK 3242 3280 (46+46) 28 0 :=
+theorem pathP6 : Piece TallK TallK 3240 3278 (46+46) 28 0 :=
   pair_pieceN (d := 168) (i := 6) (j := 7) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
-theorem pathM8 : Piece TallK TallK 3280 3320 (46+43) 30 0 :=
+theorem pathM8 : Piece TallK TallK 3278 3318 (46+43) 30 0 :=
   pair_pieceM (d := 216) (i := 8) (j := 9) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
-theorem pathM10 : Piece TallK TallK 3320 3360 (41+39) 30 0 :=
+theorem pathM10 : Piece TallK TallK 3318 3358 (41+39) 30 0 :=
   pair_pieceM (d := 264) (i := 10) (j := 11) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
-theorem pathM12 : Piece TallK TallK 3360 3400 (39+39) 30 0 :=
+theorem pathM12 : Piece TallK TallK 3358 3398 (39+39) 30 0 :=
   pair_pieceM (d := 312) (i := 12) (j := 13) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
-theorem pathM14 : Piece TallK TallK 3400 3421 39 16 0 :=
-  high_pieceM (d := 360) (i := 14) (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide)
+/-- The last retained height: `fieldMZ` needs no closing `mv`; `x7 = 64 - 39` from `TallK`. -/
+theorem high_pieceMZ {p d : Nat} {i : BitVec 6} (loc : covers p (highX i) = true)
+    (code : covers (p+3) (fieldMZ d 39) = true) (bd : p+20 ≤ 4937)
+    (dd : d+24 ≤ 384) (dal : d%8=0) :
+    Piece TallK TallK p (p+20) 39 15 0 := by
+  intro s a b u pc g cur hu aw bw
+  rw [show 15+5*((u+39)/64) = 3+(12+5*((u+39)/64)) by omega]
+  refine (high_locate pc g loc).bind (a := 12+5*((u+39)/64)) (b := 0) ?_
+  rintro t ⟨pt,st,_,f1,l1,u1,y,hy,yr⟩
+  have ct : Cursor a b u t := ⟨f1.trans cur.fast,l1.trans cur.slow,u1.trans cur.used⟩
+  have gt := st.tallK g
+  apply (field_stepMZ (p := p+3) pt code (by omega) hu (by decide) gt.2.2.2.2 ct hy (aw.field dd dal) dal (by omega) bw.front yr).imp
+  rintro v ⟨pv,sv,cv⟩
+  rw [show p+3+17 = p+20 by omega] at pv
+  have stv := st.trans sv
+  exact ⟨pv,stv.tallK g,stv.rest,cv⟩
 
-theorem path_tailN : Piece TallK TallK 3242 3421 378 134 0 :=
+theorem pathM14 : Piece TallK TallK 3398 3418 39 15 0 :=
+  high_pieceMZ (d := 360) (i := 14) (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide)
+
+theorem path_tailN : Piece TallK TallK 3240 3418 378 133 0 :=
   pathP6.join (pathM8.join (pathM10.join (pathM12.join pathM14)))
 
 section sub
@@ -211,46 +230,46 @@ private theorem n256 : signExtend12 (BitVec.ofNat 12 3840) = BitVec.ofNat 64 (2^
 
 /-! The sibling subtrees at heights three to five build their rows below the root into
 scratch (3072..3776); the four roots are then compressed into their proof slots. -/
-theorem s3a : Piece (ReadyK 3072) (SrcK 3072) 3092 3094 0 2 0 :=
-  chainP (p := 3092) chain3 rfl rfl (by decide +kernel) (by decide) (by decide)
-theorem s3b : Piece (SrcK 3072) (ReadyK 3136) 3094 3101 0 21 2 :=
-  levelPK (p := 3094) (n := 1) (w := 3072) (by decide +kernel) (by decide) (by decide)
-theorem sub3 : Piece (ReadyK 3072) (ReadyK 3136) 3092 3101 0 23 2 :=
+theorem s3a : Piece (ReadyK 3072) (SrcK 3072) 3091 3093 0 2 0 :=
+  chainP (p := 3091) chain3 rfl rfl (by decide +kernel) (by decide) (by decide)
+theorem s3b : Piece (SrcK 3072) (ReadyK 3136) 3093 3100 0 21 2 :=
+  levelPK (p := 3093) (n := 1) (w := 3072) (by decide +kernel) (by decide) (by decide)
+theorem sub3 : Piece (ReadyK 3072) (ReadyK 3136) 3091 3100 0 23 2 :=
   s3a.join s3b
-theorem s4a : Piece (ReadyK 3136) (SrcK 3136) 3101 3103 0 2 0 :=
-  chainP (p := 3101) chain4 rfl rfl (by decide +kernel) (by decide) (by decide)
-theorem s4b : Piece (SrcK 3136) (ReadyK 3264) 3103 3118 0 43 4 :=
-  levelPK (p := 3103) (n := 3) (w := 3136) (by decide +kernel) (by decide) (by decide)
-theorem s4c : Piece (ReadyK 3264) (SrcK 3264) 3118 3119 0 1 0 :=
-  contPK (p := 3118) (w := 3264) (k := 128) (by decide +kernel) n128 (by decide) (by decide) (by decide) (by decide)
-theorem s4d : Piece (SrcK 3264) (ReadyK 3328) 3119 3126 0 21 2 :=
-  levelPK (p := 3119) (n := 1) (w := 3264) (by decide +kernel) (by decide) (by decide)
-theorem sub4 : Piece (ReadyK 3136) (ReadyK 3328) 3101 3126 0 67 6 :=
+theorem s4a : Piece (ReadyK 3136) (SrcK 3136) 3100 3102 0 2 0 :=
+  chainP (p := 3100) chain4 rfl rfl (by decide +kernel) (by decide) (by decide)
+theorem s4b : Piece (SrcK 3136) (ReadyK 3264) 3102 3117 0 43 4 :=
+  levelPK (p := 3102) (n := 3) (w := 3136) (by decide +kernel) (by decide) (by decide)
+theorem s4c : Piece (ReadyK 3264) (SrcK 3264) 3117 3118 0 1 0 :=
+  contPK (p := 3117) (w := 3264) (k := 128) (by decide +kernel) n128 (by decide) (by decide) (by decide) (by decide)
+theorem s4d : Piece (SrcK 3264) (ReadyK 3328) 3118 3125 0 21 2 :=
+  levelPK (p := 3118) (n := 1) (w := 3264) (by decide +kernel) (by decide) (by decide)
+theorem sub4 : Piece (ReadyK 3136) (ReadyK 3328) 3100 3125 0 67 6 :=
   s4a.join (s4b.join (s4c.join s4d))
-theorem s5a : Piece (ReadyK 3328) (SrcK 3328) 3126 3128 0 2 0 :=
-  chainP (p := 3126) chain5 rfl rfl (by decide +kernel) (by decide) (by decide)
-theorem s5b : Piece (SrcK 3328) (ReadyK 3584) 3128 3159 0 87 8 :=
-  levelPK (p := 3128) (n := 7) (w := 3328) (by decide +kernel) (by decide) (by decide)
-theorem s5c : Piece (ReadyK 3584) (SrcK 3584) 3159 3160 0 1 0 :=
-  contPK (p := 3159) (w := 3584) (k := 256) (by decide +kernel) n256 (by decide) (by decide) (by decide) (by decide)
-theorem s5d : Piece (SrcK 3584) (ReadyK 3712) 3160 3175 0 43 4 :=
-  levelPK (p := 3160) (n := 3) (w := 3584) (by decide +kernel) (by decide) (by decide)
-theorem s5e : Piece (ReadyK 3712) (SrcK 3712) 3175 3176 0 1 0 :=
-  contPK (p := 3175) (w := 3712) (k := 128) (by decide +kernel) n128 (by decide) (by decide) (by decide) (by decide)
-theorem s5f : Piece (SrcK 3712) (ReadyK 3776) 3176 3183 0 21 2 :=
-  levelPK (p := 3176) (n := 1) (w := 3712) (by decide +kernel) (by decide) (by decide)
-theorem sub5 : Piece (ReadyK 3328) (ReadyK 3776) 3126 3183 0 155 14 :=
+theorem s5a : Piece (ReadyK 3328) (SrcK 3328) 3125 3127 0 2 0 :=
+  chainP (p := 3125) chain5 rfl rfl (by decide +kernel) (by decide) (by decide)
+theorem s5b : Piece (SrcK 3328) (ReadyK 3584) 3127 3158 0 87 8 :=
+  levelPK (p := 3127) (n := 7) (w := 3328) (by decide +kernel) (by decide) (by decide)
+theorem s5c : Piece (ReadyK 3584) (SrcK 3584) 3158 3159 0 1 0 :=
+  contPK (p := 3158) (w := 3584) (k := 256) (by decide +kernel) n256 (by decide) (by decide) (by decide) (by decide)
+theorem s5d : Piece (SrcK 3584) (ReadyK 3712) 3159 3174 0 43 4 :=
+  levelPK (p := 3159) (n := 3) (w := 3584) (by decide +kernel) (by decide) (by decide)
+theorem s5e : Piece (ReadyK 3712) (SrcK 3712) 3174 3175 0 1 0 :=
+  contPK (p := 3174) (w := 3712) (k := 128) (by decide +kernel) n128 (by decide) (by decide) (by decide) (by decide)
+theorem s5f : Piece (SrcK 3712) (ReadyK 3776) 3175 3182 0 21 2 :=
+  levelPK (p := 3175) (n := 1) (w := 3712) (by decide +kernel) (by decide) (by decide)
+theorem sub5 : Piece (ReadyK 3328) (ReadyK 3776) 3125 3182 0 155 14 :=
   s5a.join (s5b.join (s5c.join (s5d.join (s5e.join s5f))))
-theorem root2 : Piece (ReadyK 3776) (fun s => Low s ∧ ∃ x, RootIn x s) 3183 3185 0 2 0 :=
+theorem root2 : Piece (ReadyK 3776) (fun s => Low s ∧ ∃ x, RootIn x s) 3182 3184 0 2 0 :=
   chainRootP (by decide +kernel)
-theorem pair23 : Piece (fun s => Low s ∧ ∃ x, RootIn x s) Low 3185 3212 (48+48) 31 2 :=
+theorem pair23 : Piece (fun s => Low s ∧ ∃ x, RootIn x s) Low 3184 3211 (48+48) 31 2 :=
   rootPairP (d := 72) (c := 1024) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide)
-theorem root4 : Piece Low (fun s => Low s ∧ ∃ x, RootIn x s) 3212 3213 0 1 0 :=
+theorem root4 : Piece Low (fun s => Low s ∧ ∃ x, RootIn x s) 3211 3212 0 1 0 :=
   setRootP (c := 1216) (by decide +kernel) (by decide) (by decide) (by decide)
-theorem pair45 : Piece (fun s => Low s ∧ ∃ x, RootIn x s) Low 3213 3240 (48+48) 31 2 :=
+theorem pair45 : Piece (fun s => Low s ∧ ∃ x, RootIn x s) Low 3212 3239 (48+48) 31 2 :=
   rootPairP (d := 120) (c := 1664) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
@@ -258,11 +277,11 @@ theorem pair45 : Piece (fun s => Low s ∧ ∃ x, RootIn x s) Low 3213 3240 (48+
 end sub
 
 /-- The rebuilt levels and their fields, up to the entry of the retained path. -/
-theorem lowerPath : Piece (ReadyK 3072) Low 3092 3240 192 310 26 :=
+theorem lowerPath : Piece (ReadyK 3072) Low 3091 3239 192 310 26 :=
   sub3.join (sub4.join (sub5.join (root2.join (pair23.join (root4.join pair45)))))
 
 /-- The retained path. -/
-theorem upperPath : Piece (fun s => Low s ∧ Consts s) TallK 3240 3421 378 136 0 :=
+theorem upperPath : Piece (fun s => Low s ∧ Consts s) TallK 3239 3418 378 134 0 :=
   Piece.join start_pathK path_tailN
 
 end C19B.Op

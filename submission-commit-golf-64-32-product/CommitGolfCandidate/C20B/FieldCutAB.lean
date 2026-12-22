@@ -24,7 +24,8 @@ theorem shadow_reg (s : MachineState) {r : Reg} (h : Reg.x23 ≠ r) :
 theorem shadow_hi (s : MachineState) : Hi (shadow s) = Hi s := by
   unfold Hi
   rw [shadow_reg s (r := .x4) (by decide),shadow_reg s (r := .x29) (by decide),
-    shadow_reg s (r := .x31) (by decide)]
+    shadow_reg s (r := .x31) (by decide),shadow_reg s (r := .x8) (by decide),
+    shadow_reg s (r := .x30) (by decide),shadow_reg s (r := .x7) (by decide)]
 
 theorem shadow_x23 (s : MachineState) : (shadow s).getReg .x23 = s.getReg .x2 :=
   MachineState.getReg_setReg_eq (by decide)

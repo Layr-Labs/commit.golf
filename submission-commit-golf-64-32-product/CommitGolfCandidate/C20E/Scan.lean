@@ -34,6 +34,7 @@ structure ScanState (k len : Nat) (g ns : List Nat) (s : MachineState) : Prop wh
   values : s.getReg .x14 = bv 17314086912
   size : s.getReg .x17 = bv len
   empty : EmptyFlags s
+  marks : C19B.Op.Marks (shadow s) g
 
 theorem scan_slot (o : Oracle) {s : MachineState} {k len p d n : Nat} {g ns : List Nat}
     (pc : At p s) (code : covers p (scanStep n) = true)
@@ -45,7 +46,7 @@ theorem scan_slot (o : Oracle) {s : MachineState} {k len p d n : Nat} {g ns : Li
   have lt := lvl_lt b
   have ok := linear (C19B.Op.slot_ok (s := s) lt size h.core.regs.endPtr)
   obtain ⟨run,pc'⟩ := straight (o := o) pc code ok
-  obtain ⟨v,m⟩ := C20B.slot_values h.core lim size hd b
+  obtain ⟨v,m⟩ := C20B.slot_values h.core h.marks lim size hd b
   have eq : (seq s (scanStep n)).mem = (C19B.Op.seq (shadow s) (scanStep n)).mem := by
     unfold C19B.Op.scanStep;split <;> rfl
   have zero : EmptyFlags (seq s (scanStep n)) := by
@@ -58,7 +59,12 @@ theorem scan_slot (o : Oracle) {s : MachineState} {k len p d n : Nat} {g ns : Li
     rw [e,byte_setHalfword _ _ (by omega) (by omega) (by omega)]
     simp only [show ¬ 512+j=8192+2*ns.length by omega, show ¬ 512+j=8192+2*ns.length+1 by omega,↓reduceIte]
     exact h.empty j hj
-  refine ⟨run,pc',⟨?_,?_,?_,?_,?_,zero⟩,fun a ha => (congrFun eq a).trans (m a ha)⟩
+  have full : C19B.Op.Marks (shadow (seq s (scanStep n))) g := by
+    intro d' m' hd' b'
+    have t := C20B.slot_marks h.core h.marks size lt d' m' hd' b'
+    have sm : (shadow (seq s (scanStep n))).mem = (C19B.Op.seq (shadow s) (scanStep n)).mem := eq
+    simpa only [C19B.Op.flag,C19B.mb,MachineState.getByte,MachineState.getMem,sm] using t
+  refine ⟨run,pc',⟨?_,?_,?_,?_,?_,zero,full⟩,fun a ha => (congrFun eq a).trans (m a ha)⟩
   · have u := v.regs
     have q := v.values.congr (t := shadow (seq s (scanStep n))) eq
     by_cases hb : 256 ≤ n <;> simp only [C19B.Op.scanStep,hb,↓reduceIte] at u q ⊢ <;>

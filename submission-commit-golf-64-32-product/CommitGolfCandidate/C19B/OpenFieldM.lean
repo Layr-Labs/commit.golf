@@ -153,4 +153,157 @@ theorem field_stepBM {p a d b u y r : Nat} {s : MachineState}
   rintro v ⟨pv,sv,cv⟩
   exact ⟨pv,keep.trans sv,cv⟩
 
+/-! `fieldMZ` is the last single writer without the closing `mv x23,x2`: it compares the old
+count against `x7 = 64 - r`, spills with a shift of `-u` (mod 64) and lowering the count by 64,
+and both paths end in `addi x23,x23,r`. -/
+def writeFirstMZ (d : Nat) : List Instr :=
+  [.LD .x1 .x27 0, .SD .x15 .x1 (BitVec.ofNat 12 d), .LD .x1 .x27 8, .SD .x15 .x1 (BitVec.ofNat 12 (d+8)),
+   .LD .x1 .x27 16, .SD .x15 .x1 (BitVec.ofNat 12 (d+16)),
+   .LD .x1 .x27 24, .AND .x1 .x1 .x14,
+   .SLL .x2 .x1 .x23, .OR .x24 .x24 .x2]
+def spillZ : List Instr :=
+  [.SUB .x3 .x0 .x23, .SD .x22 .x24 0, .SRL .x24 .x1 .x3, .ADDI .x23 .x23 4032, .ADDI .x22 .x22 8]
+def fieldMZ (d r : Nat) : List Instr :=
+  writeFirstMZ d ++ (.BLTU .x23 .x7 24 :: (spillZ ++ [.ADDI .x23 .x23 (BitVec.ofNat 12 r)]))
+
+theorem fieldMZ_length (d r : Nat) : (fieldMZ d r).length = 17 := rfl
+
+theorem firstMZ_ok {s : MachineState} {a d y : Nat} (h : s.getReg .x15 = bv a)
+    (hy : s.getReg .x27 = bv y) (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (yw : Readable y) :
+    linearOK s (writeFirstMZ d) := by
+  obtain ⟨hl,yl⟩ := yw
+  have r0 := offset8 (i := 0) (x := 0) hy rfl (by omega) yl (by decide)
+  have r8 := offset8 (i := 8) (x := 8) hy rfl (by omega) yl (by decide)
+  have r16 := offset8 (i := 16) (x := 16) hy rfl (by omega) yl (by decide)
+  have r24 := offset8 (i := 24) (x := 24) hy rfl (by omega) yl (by decide)
+  have w0 : accessValid (s.getReg .x15 + signExtend12 (BitVec.ofNat 12 d)) 8 = true :=
+    fastOk (k := 0) h aw dal ds (by decide) (by decide)
+  have w8 := fastOk (k := 8) h aw dal ds (by decide) (by decide)
+  have w16 := fastOk (k := 16) h aw dal ds (by decide) (by decide)
+  simp (disch := decide) only [writeFirstMZ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
+    execInstrBr,pcSet,instructionCycles,MachineState.getReg_setPC,MachineState.getReg_setReg_ne,
+    MachineState.getReg_setReg_eq,getReg_setMem,r0,r8,r16,r24,w0,w8,w16,↓reduceIte]
+  simp
+
+theorem frameMZ {s : MachineState} {a d : Nat} (h : s.getReg .x15 = bv a)
+    (aw : Window (a+d)) (ds : d+24 < 2048) : Protect s (seq s (writeFirstMZ d)) := by
+  intro p _ u
+  have ne0 : p ≠ s.getReg .x15 + signExtend12 (BitVec.ofNat 12 d) :=
+    fastNe (k := 0) h aw ds (by decide) u
+  have ne8 := fastNe (k := 8) h aw ds (by decide) u
+  have ne16 := fastNe (k := 16) h aw ds (by decide) u
+  simp (disch := decide) only [seq,writeFirstMZ,List.foldl_cons,List.foldl_nil,execInstrBr,memPC,memReg,
+    MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,getReg_setMem]
+  simp only [memPC,memReg,memFar _ _ ne16,memFar _ _ ne8,memFar _ _ ne0]
+
+theorem firstMZ {s : MachineState} {a d b u y p : Nat}
+    (pc : At p s) (cov : covers p (writeFirstMZ d) = true)
+    (c : Cursor a b u s) (hy : s.getReg .x27 = bv y) (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (yw : Readable y) :
+    Seg s 10 0 (fun v => At (p+10) v ∧ Stable s v ∧ Cursor a b u v ∧ v.getReg .x7 = s.getReg .x7) := by
+  apply (straight pc cov (firstMZ_ok c.fast hy aw dal ds yw)).imp
+  rintro _ ⟨pt,rfl⟩
+  exact ⟨pt,⟨frameMZ c.fast aw ds,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨c.fast,c.slow,c.used⟩,rfl⟩
+
+theorem endZ {s : MachineState} {p x r : Nat} (pc : At p s)
+    (op : atWord p = some (.ADDI .x23 .x23 (BitVec.ofNat 12 r))) (hx : s.getReg .x23 = bv x) (small : r < 64) :
+    Seg s 1 0 (fun v => At (p+1) v ∧ Stable s v ∧ v.getReg .x15 = s.getReg .x15 ∧
+      v.getReg .x22 = s.getReg .x22 ∧ v.getReg .x23 = bv x + bv r) := by
+  have lt : p < 10819 := by by_contra h; simp [atWord,h] at op
+  apply (ord (c := 1) pc op (by simp) (t := execInstrBr s (.ADDI .x23 .x23 (BitVec.ofNat 12 r))) rfl rfl le_rfl rfl).imp
+  rintro _ rfl
+  refine ⟨pc_next pc (by omega),⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+    rfl,rfl,?_⟩
+  change s.getReg .x23 + signExtend12 (BitVec.ofNat 12 r) = _
+  rw [hx,smallOff (by omega)]
+
+theorem spillZ_run {s : MachineState} {p a b u : Nat} (pc : At p s) (code : covers p spillZ = true)
+    (c : Cursor a b u s) (bw : Window b) :
+    Seg s 5 0 (fun w => At (p+5) w ∧ Stable s w ∧ w.getReg .x15 = bv a ∧
+      w.getReg .x22 = bv (b+8) ∧ w.getReg .x23 = bv u + signExtend12 4032) := by
+  obtain ⟨lo,hi,al'⟩ := bw
+  have ok2 := offset8 (i := 0) (x := 0) c.slow rfl (by omega) al' (by decide)
+  have valid : linearOK s spillZ := by
+    simp (disch := decide) only [spillZ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
+      execInstrBr,pcSet,instructionCycles,MachineState.getReg_setPC,MachineState.getReg_setReg_ne,
+      MachineState.getReg_setReg_eq,getReg_setMem,ok2,↓reduceIte]
+    simp
+  apply (straight pc code valid).imp
+  rintro _ ⟨pw,rfl⟩
+  have st : Protect s (s.setMem (s.getReg .x22 + signExtend12 0) (s.getReg .x24)) :=
+    store8 (x := 0) c.slow rfl (by omega) (by omega) _
+  have sub : s.getReg .x23 + signExtend12 4032 = bv u + signExtend12 4032 := by rw [c.used]
+  have add : s.getReg .x22 + signExtend12 8 = bv (b+8) := by
+    rw [c.slow]; exact BitVec.ofNat_add_ofNat b 8
+  exact ⟨pw,⟨st,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,c.fast,add,sub⟩
+
+theorem tail_stepZ {p a b u r : Nat} {s : MachineState}
+    (pc : At p s) (cov : covers p (.BLTU .x23 .x7 24 :: (spillZ ++ [.ADDI .x23 .x23 (BitVec.ofNat 12 r)])) = true)
+    (bd : p+7 ≤ 4937) (hu : u < 64) (small : r < 64) (c : Cursor a b u s)
+    (k7 : s.getReg .x7 = bv (64-r)) (bw : Window b) :
+    Seg s (2+5*((u+r)/64)) 0 (fun v => At (p+7) v ∧ Stable s v ∧
+      Cursor a (b+8*((u+r)/64)) ((u+r)%64) v) := by
+  obtain ⟨br,code⟩ := covers_at cov
+  rw [covers_append] at code
+  have last : atWord (p+1+5) = some (.ADDI .x23 .x23 (BitVec.ofNat 12 r)) := (covers_at code.2).1
+  have iff' : (s.getReg .x23).ult (s.getReg .x7) = true ↔ u+r < 64 := by
+    rw [BitVec.ult_iff_toNat_lt,c.used,k7]
+    change u%18446744073709551616 < (64-r)%18446744073709551616 ↔ _
+    rw [Nat.mod_eq_of_lt (show u < 18446744073709551616 by omega),
+      Nat.mod_eq_of_lt (show 64-r < 18446744073709551616 by omega)]
+    omega
+  by_cases lt : u+r < 64
+  · rw [Nat.div_eq_of_lt lt,Nat.mod_eq_of_lt lt]
+    let n := s.setPC (s.pc+signExtend13 24)
+    have step : Seg s 1 0 (fun v => v=n) :=
+      ord pc br (by simp) (t := n) (by simp only [ordinaryStep,memoryArgumentsValid,memAccess,
+        execInstrBr,iff',lt,↓reduceIte,n]) rfl (by decide) rfl
+    have hp : At (p+1+5) n := by
+      change (s.pc+signExtend13 24).toNat = _
+      rw [BitVec.toNat_add,pc,show (signExtend13 24).toNat=24 by decide,two_pow_64]; omega
+    refine step.bind (a := 1) (b := 0) ?_
+    rintro _ rfl
+    apply (endZ hp last (x := u) c.used small).imp
+    rintro v ⟨pv,hv,fv,sv,uv⟩
+    have mid : Stable s n := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+    refine ⟨by simpa [Nat.add_assoc] using pv,mid.trans hv,⟨fv.trans c.fast,by simpa using sv.trans c.slow,?_⟩⟩
+    rw [uv]; exact BitVec.ofNat_add_ofNat _ _
+  · rw [show (u+r)/64=1 by omega,show (u+r)%64=u+r-64 by omega]
+    let n := s.setPC (s.pc+4)
+    have step : Seg s 1 0 (fun v => v=n) :=
+      ord pc br (by simp) (t := n) (by simp only [ordinaryStep,memoryArgumentsValid,memAccess,
+        execInstrBr,iff',lt,↓reduceIte,n]) rfl (by decide) rfl
+    have hp : At (p+1) n := pc_next pc (by omega)
+    refine step.bind (a := 6) (b := 0) ?_
+    rintro _ rfl
+    have cn : Cursor a b u n := ⟨c.fast,c.slow,c.used⟩
+    refine (spillZ_run hp code.1 cn bw).bind (a := 1) (b := 0) ?_
+    rintro w ⟨pw,hw,fw,sw,xw⟩
+    have xw' : w.getReg .x23 = bv (u+(2^64-64)) := by
+      rw [xw,show signExtend12 4032 = bv (2^64-64) by decide]; exact BitVec.ofNat_add_ofNat _ _
+    apply (endZ (by simpa using pw) last xw' small).imp
+    rintro m ⟨pm,hm,fm,sm,um⟩
+    have mid : Stable s n := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+    refine ⟨by simpa [Nat.add_assoc] using pm,(mid.trans hw).trans hm,⟨fm.trans fw,by simpa using sm.trans sw,?_⟩⟩
+    rw [um]
+    unfold bv
+    rw [BitVec.ofNat_add_ofNat,show u+(2^64-64)+r = (u+r-64)+2^64 by omega]
+    apply BitVec.eq_of_toNat_eq
+    simp only [BitVec.toNat_ofNat]
+    exact Nat.add_mod_right _ _
+
+theorem field_stepMZ {p a d b u y r : Nat} {s : MachineState}
+    (pc : At p s) (cov : covers p (fieldMZ d r) = true) (bd : p+17 ≤ 4937)
+    (hu : u < 64) (small : r < 64) (k7 : s.getReg .x7 = bv (64-r))
+    (c : Cursor a b u s) (hy : s.getReg .x27 = bv y) (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (bw : Window b)
+    (yw : Readable y) :
+    Seg s (12+5*((u+r)/64)) 0 (fun v => At (p+17) v ∧ Stable s v ∧
+      Cursor a (b+8*((u+r)/64)) ((u+r)%64) v) := by
+  rw [fieldMZ,covers_append] at cov
+  rw [show 12+5*((u+r)/64) = 10+(2+5*((u+r)/64)) by omega]
+  refine (firstMZ pc cov.1 c hy aw dal ds yw).bind (a := 2+5*((u+r)/64)) (b := 0) ?_
+  rintro t ⟨ht,keep,cur,x7⟩
+  apply (tail_stepZ ht cov.2 (by omega) hu small cur (x7.trans k7) bw).imp
+  rintro v ⟨pv,sv,cv⟩
+  exact ⟨by simpa [Nat.add_assoc] using pv,keep.trans sv,cv⟩
+
 end C19B.Op

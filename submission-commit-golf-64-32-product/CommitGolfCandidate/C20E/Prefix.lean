@@ -84,7 +84,7 @@ theorem mark_scan (o : Oracle) (x : CheckInput) (pos : 0 < x.positions.card) :
       fun j hj => by
         have := load j hj
         simpa only [C19B.Op.Loaded, MachineState.getMem, hsh] using this⟩,
-      fun d n hd b' => by
+      fun d n hd _ b' => by
         have := marks d n hd b'
         simpa only [C19B.Op.flag, C19B.mb, MachineState.getByte, MachineState.getMem, hsh] using this,
       by rw [hshr]; rfl,
@@ -95,7 +95,10 @@ theorem mark_scan (o : Oracle) (x : CheckInput) (pos : 0 < x.positions.card) :
       by rw [hreg]; exact h.x14, by rw [hreg]; exact h.x17,
       fun n hn => by
         have := h.empty n hn
-        simpa only [MachineState.getByte, MachineState.getMem, hmem] using this⟩
+        simpa only [MachineState.getByte, MachineState.getMem, hmem] using this,
+      fun d n hd b' => by
+        have := marks d n hd b'
+        simpa only [C19B.Op.flag, C19B.mb, MachineState.getByte, MachineState.getMem, hsh] using this⟩
   obtain ⟨t,rt,at',sc,mem⟩ := scan_frontier o au lim st (root_set x.positions pos)
   exact ⟨t,((r.trans r').trans ru).trans rt,at',sc,
     C20B.high_trans h.mem (C20B.high_trans (fun a _ => by rw [u_eq]; exact congrFun (start_setPC_mem _ _) a) mem)⟩
