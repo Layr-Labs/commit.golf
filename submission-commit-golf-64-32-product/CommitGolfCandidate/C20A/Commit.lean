@@ -32,14 +32,15 @@ theorem heapSlot (m : Mem) (n : Nat) (hn : n < 524288) :
 
 theorem storedSlot (m : Mem) (i : Index) :
     (sparse (publish m).2).stored i = rd m (outAt i.val) 1600 := by
-  obtain ⟨_,l,h,_⟩ := C19B.Op.layout i
-  change extraAt i+8 ≤ 4026531840 at h
+  obtain ⟨_,l,_,h⟩ := C19B.Op.layout i
+  change pairAt i+416 ≤ 4026531840 at h
   rw [show outAt i.val = 8589934592+replyAt i by unfold outAt replyAt pairAt;omega]
   exact slice m 8589934592 (replyAt i) (w:=8*4026531840) (l:=1600) (by omega)
 
 theorem savedSlot (m : Mem) (i : Index) :
     (sparse (publish m).2).lowWord i = rd m (savedAt i.val) 64 := by
-  have h : extraAt i+8 ≤ 4026531840 := (C19B.Op.layout i).2.2.1
+  have h : extraAt i+8 ≤ 4026531840 := by
+    have := (C19B.Op.layout i).2.2;change _ ∧ pairAt i+416 ≤ 4026531840 at this;omega
   rw [show savedAt i.val = 8589934592+extraAt i by unfold savedAt extraAt pairAt;omega]
   exact slice m 8589934592 (extraAt i) (w:=8*4026531840) (l:=64) (by omega)
 
@@ -50,10 +51,11 @@ theorem outputMatches (b : Ctx) (m : Message) {v : Mem} {q : Nat}
   have msg (i : Index) : messages m i.val = m i := congrArg m (index i)
   refine ⟨fin.2.trans (heapSlot v 1 (by decide)).symm,⟨?_,?_,?_,?_⟩⟩
   · intro i
-    rw [savedSlot,(saved i).2,msg,refLow]
-  · intro i
-    rw [storedSlot,savedSlot,(saved i).1,(saved i).2,msg]
+    rw [storedSlot,(saved i).1,msg]
     exact refReply b m i
+  · intro i
+    rw [savedSlot,storedSlot,(saved i).2,(saved i).1,msg]
+    exact refFold b m i
   · intro n hn hi nt
     have k := (fin.1.heap n hn hi).1
     have nt' : ¬ TagC n := by unfold TagC; unfold TagClass at nt; exact nt

@@ -18,7 +18,7 @@ theorem prologue_run {o : Oracle} {s : MachineState} {X v A Q I : Nat} (pc : At 
     (alA : A % 8 = 0) (hA : A + 8 ≤ 68719476736) (hvA : v + 256 ≤ A)
     (hvQ : v + 256 ≤ 8 * (Q / 64)) (hiQ : 8 * (Q / 64) + 16 ≤ 68719476736) :
     ∃ (t : MachineState) (L : List PublicRow) (Pin : BitVec 1600),
-      Reach o s t L ∧ At 4437 t ∧
+      Reach o s t L ∧ At 4438 t ∧
       PublicRow.compression (cin s v) (o.compression (cin s v)) ∈ L ∧
       PublicRow.compression (cin s (v + 192)) (o.compression (cin s (v + 192))) ∈ L ∧
       PublicRow.permutation Pin (o.permutation Pin) ∈ L ∧
@@ -27,16 +27,15 @@ theorem prologue_run {o : Oracle} {s : MachineState} {X v A Q I : Nat} (pc : At 
         (((s.getMem (bv A)).toNat +
           2 ^ 64 * window2 (s.getMem (bv (8 * (Q / 64)))) (s.getMem (bv (8 * (Q / 64) + 8))) (Q % 64) 56) +
           2 ^ 120 * ((s.getMem (bv (v + 232))).toNat / 2 ^ 56))
-        (I / 4096) ((I / 2 * 416 + I % 2 * 200) % 2 ^ 16) ∧
-      nw t ((1 - I % 2) * 168 + 128) 4 =
-        ((o.permutation Pin).toNat / 2 ^ (64 * ((1 - I % 2) * 21)) % 2 ^ 256) ^^^
-          ((o.compression (cin s v)).toNat % 2 ^ 64) ∧
-      t.getReg .x19 = bv I ∧ t.getReg .x26 = bv ((1 - I % 2) * 168 + 128) ∧
+        (I / 4096) ((I / 2 * 416 + I % 2 * 216) % 2 ^ 16) ∧
+      nw t ((1 - I % 2) * 184 + 120) 4 =
+        digN (I % 2) (o.permutation Pin).toNat ((o.compression (cin s v)).toNat % 2 ^ 64) ∧
+      t.getReg .x19 = bv I ∧ t.getReg .x26 = bv ((1 - I % 2) * 184 + 120) ∧
       t.getReg .x15 = bv (A + 8) ∧ t.getReg .x22 = bv (8 * ((Q + 56) / 64)) ∧
       t.getReg .x23 = bv ((Q + 56) % 64) ∧ t.getReg .x11 = bv 64 ∧ t.getReg .x13 = bv 0 ∧
       (∀ q, q ≠ .x1 → q ≠ .x2 → q ≠ .x3 → q ≠ .x4 → q ≠ .x10 → q ≠ .x11 → q ≠ .x12 → q ≠ .x13 →
         q ≠ .x15 → q ≠ .x19 → q ≠ .x22 → q ≠ .x23 → q ≠ .x26 → t.getReg q = s.getReg q) ∧
-      (∀ a, a % 8 = 0 → a + 8 ≤ W64 → 328 ≤ a → (a + 8 ≤ v ∨ v + 256 ≤ a) →
+      (∀ a, a % 8 = 0 → a + 8 ≤ W64 → 336 ≤ a → (a + 8 ≤ v ∨ v + 256 ≤ a) →
         t.getMem (bv a) = s.getMem (bv a)) := by
   have codeA := prologA_code
   unfold prologA at codeA
@@ -103,7 +102,7 @@ theorem prologue_run {o : Oracle} {s : MachineState} {X v A Q I : Nat} (pc : At 
       (((s.getMem (bv A)).toNat +
         2 ^ 64 * window2 (s.getMem (bv (8 * (Q / 64)))) (s.getMem (bv (8 * (Q / 64) + 8))) (Q % 64) 56) +
         2 ^ 120 * ((s.getMem (bv (v + 232))).toNat / 2 ^ 56))
-      (I / 4096) ((I / 2 * 416 + I % 2 * 200) % 2 ^ 16) := by
+      (I / 4096) ((I / 2 * 416 + I % 2 * 216) % 2 ^ 16) := by
     rw [pin_nw s5 _ (by omega) (by omega)]
     rw [show (25 : Nat) = 3 + (16 + (4 + 2)) from rfl, nw_add, nw_add, nw_add]
     simp only [show v + 40 + 8 * 3 = v + 64 by ring, show v + 64 + 8 * 16 = v + 192 by ring,
@@ -136,7 +135,7 @@ theorem prologue_run {o : Oracle} {s : MachineState} {X v A Q I : Nat} (pc : At 
     obtain ⟨r0, r1, r2, r3⟩ := words_of_nw4 s4 (v + 192)
     rw [N4] at r0 r1 r2 r3
     have hr : nw s5 (v + 192) 4 = (o.compression (cin s (v + 192))).toNat % 2 ^ 240 +
-        2 ^ 240 * ((I / 2 * 416 + I % 2 * 200) % 2 ^ 16) := by
+        2 ^ 240 * ((I / 2 * 416 + I % 2 * 216) % 2 ^ 16) := by
       rw [nw_four, M5 _ (by omega) (by omega) (by omega) (by omega) (by omega) (by omega),
         M5 _ (by omega) (by omega) (by omega) (by omega) (by omega) (by omega),
         M5 _ (by omega) (by omega) (by omega) (by omega) (by omega) (by omega),
@@ -176,40 +175,59 @@ theorem prologue_run {o : Oracle} {s : MachineState} {X v A Q I : Nat} (pc : At 
   have hq0 : (s6.getMem (bv (v + 32))).toNat = (o.compression (cin s v)).toNat % 2 ^ 64 := by
     rw [M6 _ (by omega) (by omega) (by omega), M5 _ (by omega) (by omega) (by omega) (by omega) (by omega) (by omega),
       M4 _ (by omega) (by omega) (by omega), gm3, (words_of_nw4 s2 (v + 32)).1, N2]
-  have DIG : nw t ((1 - I % 2) * 168 + 128) 4 =
-      ((o.permutation (pin s5 (v + 40))).toNat / 2 ^ (64 * ((1 - I % 2) * 21)) % 2 ^ 256) ^^^
-        ((o.compression (cin s v)).toNat % 2 ^ 64) := by
+  have DIG : nw t ((1 - I % 2) * 184 + 120) 4 =
+      digN (I % 2) (o.permutation (pin s5 (v + 40))).toNat ((o.compression (cin s v)).toNat % 2 ^ 64) := by
     set P := (o.permutation (pin s5 (v + 40))).toNat with hP
-    set w := (1 - I % 2) * 21 with hw
-    have pw : ∀ j, j < 4 → (s6.getMem (bv ((1 - I % 2) * 168 + 128 + 8 * j))).toNat =
-        P / 2 ^ (64 * w) / 2 ^ (64 * j) % 2 ^ 64 := by
-      intro j hj
-      rw [show (1 - I % 2) * 168 + 128 + 8 * j = 128 + 8 * (w + j) by omega, W6 _ (by omega),
-        Nat.div_div_eq_div_mul, ← Nat.pow_add, show 64 * w + 64 * j = 64 * (w + j) by ring]
-    have p0 := pw 0 (by norm_num)
-    have p1 := pw 1 (by norm_num)
-    have p2 := pw 2 (by norm_num)
-    have p3 := pw 3 (by norm_num)
-    simp only [Nat.mul_zero, Nat.add_zero, Nat.mul_one, pow_zero, Nat.div_one, Nat.reduceMul] at p0 p1 p2 p3
-    rw [nw_four, wD, BitVec.toNat_xor, hq0, p0,
-      M7 _ (by omega) (by omega) (by omega), M7 _ (by omega) (by omega) (by omega),
-      M7 _ (by omega) (by omega) (by omega), p1, p2, p3]
-    exact xor_word0 _ _ (Nat.mod_lt _ (by norm_num))
+    have PL : P < 2 ^ 1600 := (o.permutation (pin s5 (v + 40))).isLt
+    have pw : ∀ j, j < 25 → (s6.getMem (bv (128 + 8 * j))).toNat = P / 2 ^ (64 * j) % 2 ^ 64 :=
+      fun j hj => W6 j hj
+    have hM : (o.compression (cin s v)).toNat % 2 ^ 64 < 2 ^ 64 := Nat.mod_lt _ (by norm_num)
+    rw [nw_four]
+    obtain h | h : I % 2 = 0 ∨ I % 2 = 1 := by omega
+    · rw [h] at wD M7 ⊢
+      simp only [Nat.sub_zero, Nat.one_mul, Nat.reduceAdd] at wD M7 ⊢
+      have p21 := pw 21 (by norm_num)
+      have p22 := pw 22 (by norm_num)
+      have p23 := pw 23 (by norm_num)
+      have p24 := pw 24 (by norm_num)
+      simp only [Nat.reduceMul, Nat.reduceAdd] at p21 p22 p23 p24
+      rw [M7 _ (by omega) (by omega) (by omega), M7 _ (by omega) (by omega) (by omega),
+        M7 _ (by omega) (by omega) (by omega), wD, BitVec.toNat_xor, hq0, p21, p22, p23, p24]
+      unfold digN
+      simp only [↓reduceIte, Nat.reduceMul]
+      have e1 : P / 2 ^ 1472 = P / 2 ^ 1408 / 2 ^ 64 := by
+        rw [Nat.div_div_eq_div_mul, ← Nat.pow_add]
+      have e2 : P / 2 ^ 1536 = P / 2 ^ 1408 / 2 ^ 128 := by
+        rw [Nat.div_div_eq_div_mul, ← Nat.pow_add]
+      rw [e1, e2]
+      omega
+    · rw [h] at wD M7 ⊢
+      simp only [Nat.sub_self, Nat.zero_mul, Nat.zero_add] at wD M7 ⊢
+      have p0 := pw 0 (by norm_num)
+      have p1 := pw 1 (by norm_num)
+      have p2 := pw 2 (by norm_num)
+      have p3 := pw 3 (by norm_num)
+      simp only [Nat.reduceMul, Nat.reduceAdd, Nat.add_zero, pow_zero, Nat.div_one] at p0 p1 p2 p3
+      rw [wD, M7 _ (by omega) (by omega) (by omega), M7 _ (by omega) (by omega) (by omega),
+        M7 _ (by omega) (by omega) (by omega), BitVec.toNat_xor, hq0, p0, p1, p2, p3]
+      unfold digN
+      simp only [one_ne_zero, ↓reduceIte, Nat.reduceMul]
+      omega
   refine ⟨t, _, pin s5 (v + 40), R1.trans (R2.trans (R3.trans (R4.trans (R5.trans (R6.trans R7))))),
     A7, ?_, ?_, ?_, PIN, DIG, ?_, v26, ?_, ?_, ?_, v11, v13, ?_, ?_⟩
   · simp
   · simp
   · simp
-  · rw [G7 _ (by decide) (by decide) (by decide) (by decide) (by decide), G6,
+  · rw [G7 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide), G6,
       G5 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
       G4, G3 _ (by decide) (by decide), G2]; exact y19
-  · rw [G7 _ (by decide) (by decide) (by decide) (by decide) (by decide), G6]; exact u15
-  · rw [G7 _ (by decide) (by decide) (by decide) (by decide) (by decide), G6, u22]
+  · rw [G7 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide), G6]; exact u15
+  · rw [G7 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide), G6, u22]
     exact congrArg bv (by omega)
-  · rw [G7 _ (by decide) (by decide) (by decide) (by decide) (by decide), G6, u23]
+  · rw [G7 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide), G6, u23]
     exact congrArg bv (by omega)
   · intro q h1 h2 h3 h4 h10 h11 h12 h13 h15 h19 h22 h23 h26
-    rw [G7 q h1 h2 h11 h13 h26, G6, gr5 q h1 h2 h3 h4 h10 h11 h12 h13 h15 h19 h22 h23]
+    rw [G7 q h1 h2 h3 h11 h13 h26, G6, gr5 q h1 h2 h3 h4 h10 h11 h12 h13 h15 h19 h22 h23]
   · intro a al ha lo out
     rw [M7 a al ha (by omega), M6 a al ha (by omega),
       M5 a al ha (by omega) (by omega) (by omega) (by omega)]

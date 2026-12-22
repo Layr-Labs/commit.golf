@@ -1,3 +1,33 @@
+# No-save fold with the record rewrite (commitment 1,213,668,585, opening 129,860)
+
+This tree joins two independent lines of work on the two-tile commit program.
+
+**Pair layout (commit and checker).** A pair record is now
+`[reply_even 200][fw_even 8][fw_odd 8][reply_odd 200]`. The reply is stored as the permutation returned it, and the
+feed-forward word is folded into the digest instead of into the reply. The commit program no longer saves a word before
+each permutation: 1,230,445,801 -> 1,213,668,585. A reply starts at `pair + 216*n` and a digest at `pair + 176 + 32*n`
+for `n = i mod 2`. The sections below that describe a modified reply, saved words or offsets 168 and 200 predate this.
+
+**Record head (opening).** With the stored reply already equal to the inverse's input, the opener has nothing to
+unmask and nothing to restore. The head of the parity-branch record (words 2942..2954) becomes
+
+    2942  ld x19,0(x18); mul x27,x19,x29; add x27,x27,x28; andi x1,x19,1
+    2946  bne x1,x0,2949
+    2947  addi x10,x27,0; jal x0,2951            even: reply and buddy base at the pair
+    2949  addi x10,x27,8; addi x27,x27,-240      odd: reply at pair+216, buddy base at pair-32
+    2951  addi x11,x0,200; addi x12,x0,128; addi x13,x0,2; ecall
+    2955  salt copy
+
+This drops two loads, one xor and two stores per record: 130,500 -> 129,860 (5 cycles for each of 128 records). The
+buddy digest is read at `x27 + 208..232` and the height-one row source constant is `x31 = x28 + 176`. Words 2928..2941
+are unreachable; every address from 2955 on is unchanged.
+
+    64*(5956 + 875*128) + 3130*128 + 1411*256 = 64 * 129,860, which the spread batch attains.
+
+Head proofs: `C19B/{OpenPair,OpenUndo}.lean` (cost) and `C20B/{Recovery,Select,InverseCut}.lean` (values).
+Certificate: 1,213,668,585 commitment cycles, 129,860 opening cycles, 66,560 proof bytes. Totals quoted in older
+sections describe earlier versions.
+
 # Two-tile commit block (commitment 1,230,445,801)
 
 The commit loop body now handles two tiles (8,192 leaves) per iteration: all first compressions, all salt
@@ -7,8 +37,91 @@ commitment 1,230,462,185 -> 1,230,445,801. Oracle calls, commitment and trapdoor
 NOPs at words 172717..172724 keep every later address fixed. Proofs: `C19B/{Tile,Periodic,GroupEnvs,Commit}.lean`
 and `C20A/{Leaf,Prefix,Passes,Bottom,TileCode,Whole}.lean`.
 
-With the opening changes below, the certificate is 1,230,445,801 commitment cycles, 137,913 opening cycles
+With the opening changes below, the certificate is 1,230,445,801 commitment cycles, 130,500 opening cycles
 and 66,560 proof bytes. Totals quoted in older sections describe earlier versions.
+
+# Record rewrite steps A and B with the cuts outside the record loop (opening 130,500)
+
+The two groups of opening changes below were made separately on the 135,486 opening and touch disjoint words, so their
+savings add: -4,349 (record loop) and -637 (mark loop and frontier writers). Totals quoted in the sections below
+describe each group alone.
+
+64*(5956 + 880*128) + 3130*128 + 1411*256 = 64 * 130,500, which the spread batch attains.
+
+## In-place frontier field writers (opening 135,103 -> 134,849)
+
+Both frontier field writers used to compute the advanced bit count in `x2` and copy it back to `x23`
+(`addi x23,x2,0`) after the optional spill. They now advance `x23` in place and the spill recovers its
+shift amount `64-u` as `(64+r) - (u+r)` from a constant register (`x13 = 103` for the 39-bit leaf field,
+`x16 = 110` for the 46-bit internal field; both are dead after the record loop). One cycle less per
+frontier element (256 in the worst case), two more once at the loop entry (words 4866..4867).
+New modules: `C19B/OpenFieldI.lean` (cost) and `C20B/FieldCutI.lean` (values, same `Emitted` relation).
+Frontier ledger: 64*19+5*39 = 1411 per element, entry allowance 704.
+
+## Frontier leaf mask and mark-loop end pointer (opening 135,486 -> 135,103)
+
+- Frontier leaf field: the fixed-offset masked writer `fieldM 0 39` (`and x1,x1,x14`, the 48-bit mask
+  the record loop leaves in `x14`) followed by `addi x15,x15,24` replaces the 20-word shift-masked
+  writer: one cycle less per leaf element (256 in the worst case).
+- Mark loop: the index pointer is compared with an end pointer (`x2 = x13 + 8*x16`) instead of a
+  counter; one cycle less per position, one padding word run once (-127).
+
+# Parity-branch record head (opening 131,137)
+
+The loop entry (4396..4404) now also sets three constants that `Consts` records and `Rest` and
+`Stable` preserve: `x4 = 2^56-1`, `x29 = 208` and `x31 = x28+168`. The record starts at 2928 with
+`ld x19; mul x27,x19,x29; add x27,x27,x28; andi x1,x19,1` and branches on the index parity to one
+of two arms of equal cost. Each arm unmasks, inverts and restores its own element with small
+offsets from `x27`, so the selected pair's address is computed once; the odd arm lowers `x27` to
+the buddy's base minus 32, as the even arm already has it. The salt's high word is cut to 56 bits
+by one `and` with `x4`, and the height-one row source is `(i & ~63)*208 + x31`. 853 cycles per
+record; the entry costs 3 more once. Proofs: `C19B/OpenPair`, `OpenUndo`, `OpenFirst`,
+`OpenRecords`; `C20B/Select`, `InverseCut` and `Recovery` (an `Armed` state at either arm's
+unmasking store), `Copies`, `BuildRows`, `Start`.
+
+64*(5953 + 881*128) + 3130*128 + 1539*256 = 64 * 131,137, which the spread batch attains.
+
+# Sibling roots written into their proof slots (opening 132,414)
+
+The three sibling subtrees at heights 3..5 still build their lower levels in scratch, but each
+subtree's root is now compressed straight into its slot in the proof stream, and the root's top
+word goes to the slow stream from `x1`. The per-subtree copy-out disappears: 863 cycles per
+record, 24 less than before. New proofs: `C19B/OpenRoot` (cycle layer) and `C20B/Root`
+(root values, `StageX` stages that carry a bound on the stream lag), with `C20B/SubPath` rewritten.
+
+64*(5950 + 891*128) + 3130*128 + 1539*256 = 64 * 132,414, which the spread batch attains.
+
+# Path constants set once (opening 135,486)
+
+`x17` (heap base offset by one node) and `x14` (the 48-bit tag mask) were recomputed in every record. They are now
+set once at the loop entry (words 4398..4400, between the index-end computation and the entry jump at 4401), and the
+record tail moved up three words: 3 cycles per record less, 3 more once, 135,867 - 381 = 135,486.
+`C19B/OpenBody.Rest` also preserves the two registers, `Consts` states their values, and `Piece.keep` / `Stage.keep`
+carry them through the record.
+
+64*(5950 + 915*128) + 3130*128 + 1539*256 = 64 * 135,486, which the spread batch attains.
+
+# One proof-cursor bump per record (opening 135,867)
+
+Every field writer in a record used to end with `addi x15,x15,24` (the copies with 8 or 32). A record writes the same
+384 bytes of full words in the same order every time, so each writer now stores at a fixed offset from the record's
+start and the tail advances `x15` once by 384 (word 3448).
+
+1. Sixteen bumps become one: 15 cycles per record. The record now occupies words 2926..3451; the words it vacated
+   are NOPs. Field offsets: salt 0, leaf pair 8, height 1 at 40, heights 2..14 at 72, 96, ..., 360.
+2. The loop counted records in `x16` and advanced the index pointer `x18` separately. `x16` now holds the end of the
+   index buffer, so the branch at 3450 compares `x18` with it: one more cycle per record. Entry (4396) computes the
+   end with `slli`/`add`, two cycles once.
+
+16*128 - 2 = 2,046 cycles per opening: 137,913 -> 135,867. The proof bytes are unchanged.
+
+64*(5947 + 918*128) + 3130*128 + 1539*256 = 64 * 135,867, which the spread batch attains.
+
+Proofs. Cycles: the writers in `C19B/OpenField{AB,M,X}` take the store offset `d` as a parameter; `C19B/OpenPiece`
+requires room for a whole record once instead of threading the cursor; `OpenRecords.LiveAt` separates the value of
+`x16` before and after `enter_records`. Values: `C20B/Streams.StreamsL lag` states that `x15` is `lag` bytes behind
+the full-word stream (`Streams` is lag 0), `C20B/Stage` carries the lag in and out of each part of a record, and
+`C20B/Batch` returns it to 0.
 
 # Record loop without jumps, tighter frontier charge (opening 137,913)
 

@@ -190,7 +190,7 @@ theorem post_wp (cap : CapSpec) (o : Oracle) (x : CheckInput) {f : Nat} {s : Mac
   -- facts about the record-loop exit `t`
   have tpc : At 5221 t := by have := h.pc; rwa [if_pos rfl] at this
   have treg : ∀ q, RK q → t.getReg q = s.getReg q := h.regs
-  have tb : ∀ y, y < W64 → 328 ≤ y → 1024 ≤ y → y < 32768 → t.getByte (bv y) = s.getByte (bv y) :=
+  have tb : ∀ y, y < W64 → 336 ≤ y → 1024 ≤ y → y < 32768 → t.getByte (bv y) = s.getByte (bv y) :=
     fun y a b c d => h.bytes y a b (Or.inr c) (Or.inl d) (Or.inl (by unfold valAddr; omega))
   have twd : ∀ c, c % 8 = 0 → 1024 ≤ c → c + 8 ≤ 32768 → t.getMem (bv c) = s.getMem (bv c) :=
     fun c al lo hi => word_of_bytes al (by omega) (fun y a b => tb y (by omega) (by omega) (by omega) (by omega))

@@ -22,17 +22,17 @@ theorem latchNextB {s : MachineState} {t c q : Nat} (h : Ready blockTest t 0 s)
   simp only [F.val,F.raw,modulus,one_mul,zero_mul,add_zero] at x
   have diff : s.getReg .x16 ≠ s.getReg .x18 := by
     intro e; have eq : regs s .x16 = regs s .x18 := congrArg BitVec.toNat e; omega
-  have jumpPC : At 172716 (s.setPC (s.pc + 4)) := pc_next h.1 (by decide)
+  have jumpPC : At 164524 (s.setPC (s.pc + 4)) := pc_next h.1 (by decide)
   apply basic (direct h.1 (by decide)
     (show read blockTest.pc = .BEQ .x16 .x18 40 from rfl) (by simp))
     (by simp) rfl (n := s.setPC (s.pc+4))
     (by simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,diff])
   apply basic (direct jumpPC (by decide)
-    (show read 172716 = .JAL .x0 1406412 from rfl) (by simp))
-    (by simp) rfl (n := execInstrBr (s.setPC (s.pc+4)) (.JAL .x0 1406412)) rfl
+    (show read 164524 = .JAL .x0 1439180 from rfl) (by simp))
+    (by simp) rfl (n := execInstrBr (s.setPC (s.pc+4)) (.JAL .x0 1439180)) rfl
   apply next
   have edge : link blockTest.env tile.env id bumpT = true := by decide +kernel
-  exact ⟨pc_branch jumpPC (signExtend21 1406412) rfl (show tgt 172716 _ = some 31 from rfl),
+  exact ⟨pc_branch jumpPC (signExtend21 1439180) rfl (show tgt 164524 _ = some 31 from rfl),
     (link_ok edge (idF t 0) (bumpT_ok t 0) h.2).same (fun r => by simp [execInstrBr,MachineState.setReg])⟩
 
 theorem latchDoneB {s : MachineState} (h : Ready blockTest 4095 0 s) :
@@ -49,14 +49,14 @@ theorem latchDoneB {s : MachineState} (h : Ready blockTest 4095 0 s) :
     (link_ok done (idF 4095 0) (fixT_ok 4095 0 0) h.2).same (fun r => by simp)⟩
 
 theorem tilesB (k u : Nat) (e : k+u = 2047) (s : MachineState) (h : Ready tile (2*u) 0 s) :
-    Good s (597774*k + 6802392) (32640*k + 619647) := by
+    Good s (589582*k + 6794200) (32640*k + 619647) := by
   induction k generalizing u s with
   | zero =>
     have hu : u = 2047 := by omega
     subst u
     exact blockPath (2*2047) (by omega) s h 6204620 587007 (fun _ g => latchDoneB g)
   | succ k ih =>
-    rw [show 597774*(k+1)+6802392 = 597772+(1+(1+(597774*k+6802392))) by omega,
+    rw [show 589582*(k+1)+6794200 = 589580+(1+(1+(589582*k+6794200))) by omega,
         show 32640*(k+1)+619647 = 32640+(32640*k+619647) by omega]
     exact blockPath (2*u) (by omega) s h _ _ (fun n r => latchNextB r (by omega)
       (fun m hm => ih (u+1) (by omega) m (by simpa [Nat.mul_add] using hm)))
@@ -67,8 +67,8 @@ theorem boot (m : Message) : Ready entry 0 0 (Artifact.submission.initialState .
   cases r <;> simp [get,entry,lookup] at h <;> subst v <;> rfl
 
 theorem commit_exact (m : Message) : Good (Artifact.submission.initialState .commit m)
-    1230445801 67433727 := by
-  apply initPath 0 le_rfl _ (boot m) 1230445770 67433727
+    1213668585 67433727 := by
+  apply initPath 0 le_rfl _ (boot m) 1213668554 67433727
   intro n hn
   have start : link tileZero.env tile.env id (fixT 0) = true := by decide +kernel
   exact tilesB 2047 0 rfl n ⟨hn.1,link_ok start (idF 0 0) (fixT_ok 0 0 0) hn.2⟩

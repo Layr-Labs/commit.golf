@@ -44,7 +44,7 @@ theorem emitK (o : Oracle) {s : MachineState} {b p y r : Nat} {fs : Fields} {val
   rintro t ⟨pt,e⟩
   refine ⟨pt,e.stable,?_,e.frame aw bw⟩
   rw [← read]
-  exact extend_field h hr small space (by have := bw.2.1; unfold slowEnd at *; omega) al e
+  exact extend_field h rfl hr small space (by have := bw.2.1; unfold slowEnd at *; omega) al e
 
 theorem emitN (o : Oracle) {s : MachineState} {b p y r : Nat} {fs : Fields} {val : Digest}
     (pc : At p s) (cov : covers p (fieldN r) = true) (bd : p+18 ≤ 4937)
@@ -66,6 +66,6 @@ theorem emitN (o : Oracle) {s : MachineState} {b p y r : Nat} {fs : Fields} {val
   rintro t ⟨pt,e⟩
   refine ⟨pt,e.stable,?_,e.frame aw bw⟩
   rw [← read]
-  exact extend_field h hr small space (by have := bw.2.1; unfold slowEnd at *; omega) al e
+  exact extend_field h rfl hr small space (by have := bw.2.1; unfold slowEnd at *; omega) al e
 
 end C20B

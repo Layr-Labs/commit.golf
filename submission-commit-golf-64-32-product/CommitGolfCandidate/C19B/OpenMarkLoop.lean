@@ -51,30 +51,28 @@ theorem sub1 (k j : Nat) (lt : j < k) (_lim : k ≤ 16777216) :
 
 theorem bump_group {s : MachineState} {k j : Nat} (pc : At 33 s) (h : MarkInv k j s)
     (lt : j < k) (lim : k ≤ 16777216) :
-    Seg s 2 0 (fun v => At 35 v ∧ MarkInv k (j+1) v) := by
-  have ok : linearOK s bump := by
-    simp only [bump,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
+    Seg s 1 0 (fun v => At 34 v ∧ MarkInv k (j+1) v) := by
+  have ok : linearOK s bumpE := by
+    simp only [bumpE,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcPut]; simp
-  apply (straight pc bump_code ok).imp
+  apply (straight pc bumpE_code ok).imp
   rintro _ ⟨pc',rfl⟩
-  refine ⟨pc',⟨⟨h.trap,h.out,h.size,h.start,h.loaded⟩,h.tag,?_,?_,?_⟩⟩
+  refine ⟨pc',⟨⟨h.trap,h.out,h.size,h.start,h.loaded⟩,h.tag,?_,h.left,?_⟩⟩
   · exact (congrArg (· + signExtend12 8) h.ptr).trans (addr8 j)
-  · exact (congrArg (· + signExtend12 4095) h.left).trans (sub1 k j lt lim)
   · obtain ⟨gs,g⟩ := h.flags; exact ⟨gs,g⟩
 
-theorem latch_mark {s : MachineState} {k j : Nat} (pc : At 35 s) (h : MarkInv k j s)
+theorem latch_mark {s : MachineState} {k j : Nat} (pc : At 34 s) (h : MarkInv k j s)
     (lt : j ≤ k) (lim : k ≤ 16777216) :
-    Seg s 1 0 (fun t => At (if j=k then 36 else 11) t ∧ MarkInv k j t) := by
-  apply ord (i := .BNE .x2 .x0 8096) (t := execInstrBr s (.BNE .x2 .x0 8096))
+    Seg s 1 0 (fun t => At (if j=k then 35 else 11) t ∧ MarkInv k j t) := by
+  apply ord (i := .BNE .x1 .x2 8100) (t := execInstrBr s (.BNE .x1 .x2 8100))
     pc rfl (by simp) rfl rfl (by decide)
-  have eq : s.getReg .x2 = s.getReg .x0 ↔ j=k := by
-    rw [h.left]
-    change w (k-j) = 0#64 ↔ _
+  have eq : s.getReg .x1 = s.getReg .x2 ↔ j=k := by
+    rw [h.ptr,h.left]
     constructor
     · intro e
       have he := congrArg BitVec.toNat e
-      change (k-j)%18446744073709551616 = 0 at he; omega
-    · intro e; rw [e,Nat.sub_self]
+      simp only [w,BitVec.toNat_ofNat,two_pow_64] at he; omega
+    · intro e; rw [e]
   have keep (x : Word) : MarkInv k j (s.setPC x) := by
     obtain ⟨g,m⟩ := h.flags
     exact ⟨⟨h.trap,h.out,h.size,h.start,h.loaded⟩,h.tag,h.ptr,h.left,⟨g,m⟩⟩
@@ -83,38 +81,51 @@ theorem latch_mark {s : MachineState} {k j : Nat} (pc : At 35 s) (h : MarkInv k 
   · subst j; simp only [not_true_eq_false,↓reduceIte]
     exact ⟨pc_next pc (by decide),keep _⟩
   · simp only [same,not_false_eq_true,↓reduceIte]
-    exact ⟨pc_branch pc (signExtend13 8096) rfl rfl,keep _⟩
+    exact ⟨pc_branch pc (signExtend13 8100) rfl rfl,keep _⟩
+
+/-- The padding word after the loop, executed once. -/
+theorem pad_mark {s : MachineState} {k : Nat} (pc : At 35 s) (h : MarkInv k k s) :
+    Seg s 1 0 (fun v => At 36 v ∧ MarkInv k k v) := by
+  have ok : linearOK s padE := by
+    simp only [padE,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
+      instructionCycles,↓reduceIte,pcPut]; simp
+  apply (straight pc padE_code ok).imp
+  rintro _ ⟨pc',rfl⟩
+  obtain ⟨gs,g⟩ := h.flags
+  exact ⟨pc',⟨⟨h.trap,h.out,h.size,h.start,h.loaded⟩,h.tag,h.ptr,h.left,⟨gs,g⟩⟩⟩
 
 theorem mark_loop (r j k : Nat) (e : j+(r+1)=k) (lim : k ≤ 16777216)
     (s : MachineState) (pc : At 11 s) (h : MarkInv k j s) :
-    Seg s (25*(r+1)) 0 (fun v => At 36 v ∧ MarkInv k k v) := by
+    Seg s (24*(r+1)+1) 0 (fun v => At 36 v ∧ MarkInv k k v) := by
   induction r generalizing j s with
   | zero =>
     refine (load_group pc h (by omega) lim).bind (a := 22) (b := 0) ?_
     rintro v ⟨a,b,c,d⟩
     refine (walk_group a b c d lim).bind (a := 3) (b := 0) ?_
     rintro n ⟨an,bn⟩
-    refine (bump_group an bn (by omega) lim).bind (a := 1) (b := 0) ?_
+    refine (bump_group an bn (by omega) lim).bind (a := 2) (b := 0) ?_
     rintro t ⟨at',bt⟩
     have u := latch_mark at' bt (by omega) lim
     rw [ite_eq_left e,e] at u
-    exact u
+    refine u.bind (a := 1) (b := 0) ?_
+    rintro z ⟨az,bz⟩
+    exact pad_mark az bz
   | succ r ih =>
-    rw [show 25*(r.succ+1) = 3+(19+(2+(1+25*(r+1)))) by omega]
-    refine (load_group pc h (by omega) lim).bind (a := 19+(2+(1+25*(r+1)))) (b := 0) ?_
+    rw [show 24*(r.succ+1)+1 = 3+(19+(1+(1+(24*(r+1)+1)))) by omega]
+    refine (load_group pc h (by omega) lim).bind (a := 19+(1+(1+(24*(r+1)+1)))) (b := 0) ?_
     rintro v ⟨a,b,c,d⟩
-    refine (walk_group a b c d lim).bind (a := 2+(1+25*(r+1))) (b := 0) ?_
+    refine (walk_group a b c d lim).bind (a := 1+(1+(24*(r+1)+1))) (b := 0) ?_
     rintro n ⟨an,bn⟩
-    refine (bump_group an bn (by omega) lim).bind (a := 1+25*(r+1)) (b := 0) ?_
+    refine (bump_group an bn (by omega) lim).bind (a := 1+(24*(r+1)+1)) (b := 0) ?_
     rintro t ⟨at',bt⟩
-    refine (latch_mark at' bt (by omega) lim).bind (a := 25*(r+1)) (b := 0) ?_
+    refine (latch_mark at' bt (by omega) lim).bind (a := 24*(r+1)+1) (b := 0) ?_
     rintro z ⟨az,bz⟩
     rw [ite_eq_right (show j+1 ≠ k by omega)] at az
     exact ih (j+1) (by omega) z az bz
 
 theorem marked (d : TD) (p : Positions) (pos : 0 < p.card) (lim : p.card ≤ 16777216) :
-    Seg (init d p) (7 + 25*p.card) 0 (fun v => At 36 v ∧ Base p.card v ∧ ∃ g, Marks v g) := by
-  refine (begin_mark d p pos lim).bind (a := 25*p.card) (b := 0) ?_
+    Seg (init d p) (7 + (24*p.card+1)) 0 (fun v => At 36 v ∧ Base p.card v ∧ ∃ g, Marks v g) := by
+  refine (begin_mark d p pos lim).bind (a := 24*p.card+1) (b := 0) ?_
   rintro n ⟨a,b⟩
   have h := mark_loop (p.card-1) 0 p.card (by omega) lim n a b
   rw [Nat.sub_add_cancel pos] at h

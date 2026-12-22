@@ -26,8 +26,8 @@ tail cuts. The postconditions retain the actual decoded sibling. -/
 variable (o : Oracle) (d : DigestTape) (i : Index)
 local notation "F" => gradedHeap o.compression d
 
-theorem full1 {p : Nat} (code : covers p (pre3 0 ++ restF ++ tail1) = true) :
-    Advance o F i p 0 (p+29) 1 [sibling F i 0] := by
+theorem full1 {p : Nat} (code : covers p (pre1 ++ restF ++ tail1) = true) :
+    Advance o F i p 0 (p+28) 1 [sibling F i 0] := by
   intro s A Q fs g
   have dec : Decoder s A Q ((256,F (nodeAt i.val 0 ^^^ 1))::fs) := g.decode
   obtain ⟨loA,hiA,_,_⟩ := dec.field_room (by decide)
@@ -36,9 +36,9 @@ theorem full1 {p : Nat} (code : covers p (pre3 0 ++ restF ++ tail1) = true) :
   have hiD : slot i 0+32 ≤ 32768 := by simp [slot];omega
   have val := g.value
   obtain ⟨c12, c3⟩ := (covers_append _ _ _).mp code
-  have l : (pre3 0 ++ restF).length = 21 := rfl
+  have l : (pre1 ++ restF).length = 20 := rfl
   rw [l] at c3
-  obtain ⟨s1, R1, A1, L1, H1, x15, G1, M1⟩ := setupF_run (o := o) g.pc c12 g.x19 i.isLt (by norm_num) g.x26 g.x15
+  obtain ⟨s1, R1, A1, L1, H1, x15, G1, M1⟩ := setupF1_run (o := o) g.pc c12 g.x19 i.isLt g.x26 g.x15
     alD loD hiD dec.align loA hiA
   obtain ⟨t, R2, A2, N2, x26, _, _, z0, z1, z2, z3, G2, M2⟩ := tail1_run (o := o) A1 c3
     (by rw [G1 _ (by decide) (by decide) (by decide)]; exact g.x5)

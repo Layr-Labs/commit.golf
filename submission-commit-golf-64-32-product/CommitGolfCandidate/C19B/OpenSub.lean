@@ -65,7 +65,7 @@ theorem startH_code {mm c : Nat} {h : BitVec 6} {m : Nat} (hm : mm < 2048) (hc :
     (bits : ∀ x : Word, ((x <<< (4:Nat)) &&& BitVec.ofNat 64 mm) ^^^ BitVec.ofNat 64 c =
       (((x >>> h.toNat) &&& BitVec.ofNat 64 m) ^^^ BitVec.ofNat 64 1) <<< (h.toNat+4)) :
     StartCode (startH mm c) h m := by
-  refine ⟨fun s => ?_,fun s => ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+  refine ⟨fun s => ?_,fun s => ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
     fun _ => rfl,fun _ => rfl,fun _ => rfl,fun _ => rfl,fun _ => rfl,fun s => ?_⟩
   · simp only [startH,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
@@ -95,9 +95,9 @@ def Src (w : Nat) (s : MachineState) : Prop :=
 theorem startP {code : List Instr} {h : BitVec 6} {m p w L : Nat} (sc : StartCode code h m)
     (ln : code.length = L) (pr : price code = L) (cov : covers p code = true)
     (lo : 2 ≤ h.toNat) (hi : h.toNat ≤ 5) (hm : m+1 = 2^(6-h.toNat)) :
-    Piece (Ready 2048 w) (Src w) p (p+L) 0 0 L 0 := by
+    Piece (Ready 2048 w) (Src w) p (p+L) 0 L 0 := by
   intro s a b u pc g cur hu aw bw
-  rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu,Nat.mul_zero,Nat.add_zero,Nat.add_zero]
+  rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu,Nat.mul_zero,Nat.add_zero]
   have run := straight pc cov (sc.ok s)
   rw [pr] at run
   apply run.imp
@@ -125,9 +125,9 @@ theorem startP {code : List Instr} {h : BitVec 6} {m p w L : Nat} (sc : StartCod
 
 theorem levelP {p n w : Nat} (block : covers p (rowsU 64 1 n) = true)
     (wa : w%8=0) (lim : w+32*(n+1) ≤ 8192) :
-    Piece (Src w) (Ready 2048 (w+32*(n+1))) p (p+4*n+3) 0 0 (11*n+10) (n+1) := by
+    Piece (Src w) (Ready 2048 (w+32*(n+1))) p (p+4*n+3) 0 (11*n+10) (n+1) := by
   intro s a b u pc g cur hu aw bw
-  rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu,Nat.mul_zero,Nat.add_zero,Nat.add_zero]
+  rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu,Nat.mul_zero,Nat.add_zero]
   obtain ⟨r,x,hx,xa,xb⟩ := g
   have built := rebuildU (by decide) (by decide) (by decide) n block pc cur
     (row_any x w r.tag hx r.bytes r.dst r.kind) xa wa (by omega) lim
@@ -139,16 +139,16 @@ theorem levelP {p n w : Nat} (block : covers p (rowsU 64 1 n) = true)
 theorem contP {p w k c : Nat} (cov : covers p (contJ c) = true)
     (hc : signExtend12 (BitVec.ofNat 12 c) = BitVec.ofNat 64 (2^64-k))
     (le : k ≤ w) (ka : k%8=0) (wa : w%8=0) (lim : w ≤ 8192) :
-    Piece (Ready 2048 w) (Src w) p (p+1) 0 0 1 0 := by
+    Piece (Ready 2048 w) (Src w) p (p+1) 0 1 0 := by
   intro s a b u pc g cur hu aw bw
-  rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu,Nat.mul_zero,Nat.add_zero,Nat.add_zero]
+  rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu,Nat.mul_zero,Nat.add_zero]
   have ok : linearOK s (contJ c) := by
     simp only [contJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
   have run := straight pc cov ok
   apply run.imp
   rintro _ ⟨pt,rfl⟩
-  have st : Stable s (seq s (contJ c)) := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have st : Stable s (seq s (contJ c)) := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   have v : (seq s (contJ c)).getReg .x10 = bv (w-k) := by
     change s.getReg .x12 + signExtend12 (BitVec.ofNat 12 c) = _
     rw [g.dst,hc,show w = (w-k)+k by omega,back_off _ _ (by omega),Nat.add_sub_cancel]
@@ -169,49 +169,7 @@ theorem setS {s : MachineState} {p w k c : Nat} (pc : At p s) (cov : covers p (s
   have v : (seq s (setJ c)).getReg .x27 = bv (w-k) := by
     change s.getReg .x12 + signExtend12 (BitVec.ofNat 12 c) = _
     rw [dst,hc,show w = (w-k)+k by omega,back_off _ _ (by omega),Nat.add_sub_cancel]
-  exact ⟨pt,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl,v,
+  exact ⟨pt,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl,v,
     by omega,by omega⟩
-
-/-- Two finished siblings at fixed offsets below the write pointer. -/
-theorem subPairP {p w k1 k2 c1 c2 : Nat}
-    (set1 : covers p (setJ c1) = true) (code1 : covers (p+1) (fieldA 48) = true)
-    (set2 : covers (p+18) (setJ c2) = true) (code2 : covers (p+19) (fieldB 48) = true)
-    (bd : p+36 ≤ 4937)
-    (h1 : signExtend12 (BitVec.ofNat 12 c1) = BitVec.ofNat 64 (2^64-k1))
-    (h2 : signExtend12 (BitVec.ofNat 12 c2) = BitVec.ofNat 64 (2^64-k2))
-    (le1 : k1 ≤ w) (le2 : k2 ≤ w) (a1 : k1%8=0) (a2 : k2%8=0) (wa : w%8=0) (lim : w ≤ 8192) :
-    Piece (Ready 2048 w) (Ready 2048 w) p (p+36) 48 (48+48) 26 0 := by
-  intro s a b u pc g cur hu aw bw
-  have sum : (u+48)/64 + ((u+48)%64+48)/64 = (u+(48+48))/64 := by omega
-  have rem : ((u+48)%64+48)%64 = (u+(48+48))%64 := by omega
-  rw [show 26+5*((u+(48+48))/64) =
-    1+((12+5*((u+48)/64))+(1+(12+5*(((u+48)%64+48)/64)))) by omega]
-  refine (setS pc set1 h1 le1 a1 wa lim g.dst).bind
-    (a := (12+5*((u+48)/64))+(1+(12+5*(((u+48)%64+48)/64)))) (b := 0) ?_
-  rintro t ⟨pt,st,_,f1,l1,u1,hw,wr⟩
-  have ct : Cursor a b u t := ⟨f1.trans cur.fast,l1.trans cur.slow,u1.trans cur.used⟩
-  have gt : Ready 2048 w t := g.saved st.save (st.x12.trans g.dst)
-  have bw1 : Window (b+8*((u+48)/64)) :=
-    (bw.next (8*((u+48)/64)) (8*(((u+48)%64+48)/64)) (by omega) (by omega)).front
-  refine (field_stepA pt code1 (by omega) hu (by decide) gt.bytes ct hw aw.front bw.front wr).bind
-    (a := 1+(12+5*(((u+48)%64+48)/64))) (b := 0) ?_
-  rintro v ⟨pv,sv,cv⟩
-  rw [show p+1+17 = p+18 by omega] at pv
-  have gv : Ready 2048 w v := gt.saved sv.save (sv.x12.trans gt.dst)
-  refine (setS pv set2 h2 le2 a2 wa lim gv.dst).bind (a := 12+5*(((u+48)%64+48)/64)) (b := 0) ?_
-  rintro q ⟨pq,sq,x2q,f2,l2,_,hw2,wr2⟩
-  have cq : CursorX (a+24) (b+8*((u+48)/64)) ((u+48)%64) q :=
-    ⟨f2.trans cv.fast,l2.trans cv.slow,x2q.trans cv.used⟩
-  have gq : Ready 2048 w q := gv.saved sq.save (sq.x12.trans gv.dst)
-  rw [show p+18+1 = p+19 by omega] at pq
-  apply (field_stepB pq code2 (by omega) (by omega) (by decide) gq.bytes cq hw2
-    (aw.next 24 24 (by omega) (by decide)).front bw1 wr2).imp
-  rintro r ⟨pr,sr,cr⟩
-  rw [show p+19+17 = p+36 by omega] at pr
-  have str := st.trans (sv.trans (sq.trans sr))
-  refine ⟨pr,g.saved str.save (str.x12.trans g.dst),str.rest,?_⟩
-  rw [show a+48 = a+24+24 by omega, ← rem,
-    show b+8*((u+(48+48))/64) = b+8*((u+48)/64)+8*(((u+48)%64+48)/64) by omega]
-  exact cr
 
 end C19B.Op

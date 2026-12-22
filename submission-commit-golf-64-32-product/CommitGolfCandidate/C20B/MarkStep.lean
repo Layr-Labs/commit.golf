@@ -39,8 +39,8 @@ theorem positive_entry (o : Oracle) (td : TD) (p : Positions) (pos : 0 < p.card)
     rw [clear_init _ _ _ (lvl_lt b)]
     rfl
   refine ⟨pt,⟨⟨rfl,rfl,rfl,rfl,load_init td p⟩,rfl,rfl,?_,⟨[],empty⟩⟩,empty,fun _ _ => rfl⟩
-  change w p.card + 0#64 = w (p.card-0)
-  rw [BitVec.add_zero,Nat.sub_zero]
+  change (w p.card <<< (3 : Nat)) + w 17179869184 = _
+  exact end_ptr p.card lim
 
 theorem group_bounds (i : Index) : 512 ≤ c4Group i ∧ c4Group i < 1024 := by
   have len : LENGTH = 16777216 := rfl

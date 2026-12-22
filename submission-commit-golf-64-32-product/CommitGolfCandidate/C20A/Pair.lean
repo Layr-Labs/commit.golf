@@ -28,8 +28,8 @@ theorem pairStep (b : Ctx) (t j : Nat) (ht : t ≤ 4095) (hj : j ≤ 2047) (d : 
   dsimp only
   refine ⟨?_,rfl⟩
   rw [pairOps,play_add]
-  have a := lastStep b t j d 0 0 400 168 (4096*t+2*j)
-  have e : (play b t j d (lastOps 0 0 400 168)).m = finishLeaf b d.m (4096*t+2*j) := by
+  have a := lastStep b t j d 0 0 200 168 (4096*t+2*j)
+  have e : (play b t j d (lastOps 0 0 200 168)).m = finishLeaf b d.m (4096*t+2*j) := by
     apply a <;> simp only [outF,pairF,F.val,F.raw,modulus,outAt,savedAt,msgAt,win] <;>
       (try split) <;> omega
   rw [←e]

@@ -23,6 +23,10 @@ theorem Protect.trans {s t u : MachineState} (a : Protect s t) (b : Protect t u)
     Protect s u := fun x l r => (b x l r).trans (a x l r)
 theorem Protect.refl (s : MachineState) : Protect s s := fun _ _ _ => rfl
 
+/-- Record-loop constants kept in otherwise unused registers: the salt mask (`x4`), the
+pair stride `208` (`x29`) and the first height-one row source offset (`x31 = x28+168`). -/
+def Hi (s : MachineState) : Word × Word × Word := (s.getReg .x4, s.getReg .x29, s.getReg .x31)
+
 structure Stable (s t : MachineState) : Prop where
   frame : Protect s t
   x5 : t.getReg .x5 = s.getReg .x5
@@ -40,13 +44,14 @@ structure Stable (s t : MachineState) : Prop where
   x25 : t.getReg .x25 = s.getReg .x25
   x26 : t.getReg .x26 = s.getReg .x26
   x28 : t.getReg .x28 = s.getReg .x28
+  hi : Hi t = Hi s
 
 theorem Stable.trans {s v t : MachineState} (a : Stable s v) (b : Stable v t) :
     Stable s t :=
   ⟨a.frame.trans b.frame,b.x5.trans a.x5,b.x9.trans a.x9,b.x11.trans a.x11,
     b.x12.trans a.x12,b.x13.trans a.x13,b.x14.trans a.x14,b.x16.trans a.x16,b.x17.trans a.x17,b.x18.trans a.x18,
     b.x19.trans a.x19,b.x20.trans a.x20,b.x21.trans a.x21,b.x25.trans a.x25,
-    b.x26.trans a.x26,b.x28.trans a.x28⟩
+    b.x26.trans a.x26,b.x28.trans a.x28,b.hi.trans a.hi⟩
 
 structure Cursor (a b u : Nat) (s : MachineState) : Prop where
   fast : s.getReg .x15 = bv a

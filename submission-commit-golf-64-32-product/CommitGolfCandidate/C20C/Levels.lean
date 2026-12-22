@@ -38,14 +38,14 @@ theorem restP_len (r : Nat) : (restP r).length = 31 := by
   rw [restP_eq, List.length_append, prefP_len]; simp [fp2_len, fp3_len]
 
 theorem lvl1_run {o : Oracle} {s : MachineState} {p A D I Q : Nat} (pc : At p s)
-    (code : covers p (pre3 0 ++ restF ++ tail1) = true)
+    (code : covers p (pre1 ++ restF ++ tail1) = true)
     (r19 : s.getReg .x19 = bv I) (hI : I < 2 ^ 24)
     (r26 : s.getReg .x26 = bv D) (r15 : s.getReg .x15 = bv A)
     (r22 : s.getReg .x22 = bv (8 * (Q / 64))) (r23 : s.getReg .x23 = bv (Q % 64))
     (r5 : s.getReg .x5 = 0) (r11 : s.getReg .x11 = 64) (r13 : s.getReg .x13 = 0)
     (alD : D % 8 = 0) (loD : 64 ≤ D) (hiD : D + 32 ≤ 32768)
     (alA : A % 8 = 0) (loA : 32768 ≤ A) (hiA : A + 32 ≤ 68719476736) :
-    ∃ t L, Reach o s t L ∧ At (p + 29) t ∧
+    ∃ t L, Reach o s t L ∧ At (p + 28) t ∧
       T.Rows.StepAt L .full (nodeAt I 0) (BitVec.ofNat 256 (nw s D 4)) (BitVec.ofNat 256 (nw t 128 4)) ∧
       nw t 128 4 < 2 ^ 256 ∧
       t.getReg .x26 = bv 128 ∧ t.getReg .x15 = bv (A + 32) ∧
@@ -53,9 +53,9 @@ theorem lvl1_run {o : Oracle} {s : MachineState} {p A D I Q : Nat} (pc : At p s)
       (∀ q, Kept q → t.getReg q = s.getReg q) ∧
       (∀ a, a % 8 = 0 → a + 8 ≤ W64 → 192 ≤ a → t.getMem (bv a) = s.getMem (bv a)) := by
   obtain ⟨c12, c3⟩ := (covers_append _ _ _).mp code
-  have l : (pre3 0 ++ restF).length = 21 := rfl
+  have l : (pre1 ++ restF).length = 20 := rfl
   rw [l] at c3
-  obtain ⟨s1, R1, A1, L1, H1, x15, G1, M1⟩ := setupF_run (o := o) pc c12 r19 hI (by norm_num) r26 r15
+  obtain ⟨s1, R1, A1, L1, H1, x15, G1, M1⟩ := setupF1_run (o := o) pc c12 r19 hI r26 r15
     alD loD hiD alA loA hiA
   obtain ⟨t, R2, A2, N2, x26, _, _, z0, z1, z2, z3, G2, M2⟩ := tail1_run (o := o) A1 c3
     (by rw [G1 _ (by decide) (by decide) (by decide)]; exact r5)
@@ -66,7 +66,7 @@ theorem lvl1_run {o : Oracle} {s : MachineState} {p A D I Q : Nat} (pc : At p s)
     (nw4_lt s D) (nw4_lt s A) K (List.mem_singleton_self _)
   have eY : BitVec.ofNat 256 (nw t 128 4) = o.compression (cin s1 0) := by
     apply BitVec.eq_of_toNat_eq; rw [ofNat_toNat_lt (nw4_lt t 128), N2]; exact rfl
-  refine ⟨t, _, R1.trans R2, by rw [show p + 29 = p + 21 + 8 by omega]; exact A2, ?_, nw4_lt t 128,
+  refine ⟨t, _, R1.trans R2, by rw [show p + 28 = p + 20 + 8 by omega]; exact A2, ?_, nw4_lt t 128,
     x26, ?_, ?_, ?_, ⟨z0, z1, z2, by rw [z3]; decide⟩, ?_, ?_⟩
   · rw [eY]; simpa using step
   · rw [G2 _ (by decide) (by decide) (by decide)]; exact x15

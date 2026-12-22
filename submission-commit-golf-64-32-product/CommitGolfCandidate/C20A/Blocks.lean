@@ -17,9 +17,9 @@ def firstOps : List Act := [.hash (inputF 0) (inputF 32),.hash (inputF 192) (inp
 def coinOps : List Act := [.coin (inputF 224)]
 def lastOps (u v w z : Nat) : List Act := [
   .sh (pairF (u+62)) ⟨0,1,0⟩,.sh (pairF (u+222)) (outF v),
-  .ld29 (pairF (u+32)),.perm (pairF (u+40)) (outF v),.sd29 (outF w),
-  .ld30 (outF z),.xor,.sd30 (outF z)]
-def pairOps := lastOps 0 0 400 168 ++ lastOps 256 200 408 200
+  .ld29 (pairF (u+32)),.perm (pairF (u+40)) (outF v),
+  .ld30 (outF z),.xor,.sd30 (outF w)]
+def pairOps := lastOps 0 0 200 168 ++ lastOps 256 216 208 240
 
 structure Row where
   h : Nat
@@ -47,7 +47,7 @@ def rows : List Row := [
   ⟨4,1,9,9⟩, ⟨5,0,8,0⟩, ⟨6,0,0,0⟩]
 
 def cellF (d : Nat) : F := ⟨8598323200+d,2048,32⟩
-def evenF (j : Nat) : F := ⟨9126805672+416*j,851968,13312⟩
+def evenF (j : Nat) : F := ⟨9126805680+416*j,851968,13312⟩
 def rowOps (r : Row) : List Act :=
   let src := if r.h = 1 then evenF r.j else cellF (32*r.k)
   .hash src (cellF (32*r.d)) ::

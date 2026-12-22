@@ -10,7 +10,7 @@ set_option autoImplicit false
 set_option maxHeartbeats 16000000
 set_option maxRecDepth 32768
 
-theorem levels_run {o : Oracle} {s : MachineState} {I A Q D : Nat} (pc : At 4437 s) (hI : I < 2 ^ 24)
+theorem levels_run {o : Oracle} {s : MachineState} {I A Q D : Nat} (pc : At 4438 s) (hI : I < 2 ^ 24)
     (r19 : s.getReg .x19 = bv I) (r26 : s.getReg .x26 = bv D) (r15 : s.getReg .x15 = bv A)
     (r22 : s.getReg .x22 = bv (8 * (Q / 64))) (r23 : s.getReg .x23 = bv (Q % 64))
     (r5 : s.getReg .x5 = 0) (r11 : s.getReg .x11 = 64) (r13 : s.getReg .x13 = 0)

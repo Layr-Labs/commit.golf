@@ -90,48 +90,68 @@ theorem refWire (b : Ctx) (m : Message) (i : Index) :
   erw [b239]
   rfl
 
-theorem twistEven (y : Reply) (u : Word) :
-    twistWord y u 168 = ((y.extractLsb' 1344 256 ^^^ ((0 : BitVec 192) ++ u)) ++ y.extractLsb' 0 1344) := by
-  apply BitVec.eq_of_getLsbD_eq
-  intro j hj
-  simp only [twistWord,BitVec.getLsbD_xor,BitVec.getLsbD_shiftLeft,BitVec.zeroExtend,BitVec.getLsbD_setWidth,
-    BitVec.getLsbD_append,BitVec.getLsbD_extractLsb',zero_add]
-  by_cases h : j<1344
-  · simp [hj,h]
-  have he : 1344+(j-1344)=j := by omega
-  by_cases l : j-1344<64
-  · simp [hj,h,he,l,show j-1344<256 by omega,show j-1344<1600 by omega,show 8*168=1344 by decide]
-  · simp [hj,h,he,l,show j-1344<256 by omega,show 8*168=1344 by decide,
-      BitVec.getLsbD_of_ge u (j-1344) (by omega)]
-
-theorem twistOdd (y : Reply) (u : Word) :
-    twistWord y u 0 = y.extractLsb' 256 1344 ++ (y.extractLsb' 0 256 ^^^ ((0 : BitVec 192) ++ u)) := by
-  apply BitVec.eq_of_getLsbD_eq
-  intro j hj
-  simp only [twistWord,mul_zero,BitVec.shiftLeft_zero,BitVec.getLsbD_xor,BitVec.zeroExtend,
-    BitVec.getLsbD_setWidth,BitVec.getLsbD_append,BitVec.getLsbD_extractLsb',zero_add]
-  by_cases l : j<64
-  · simp [l,hj,show j<256 by omega]
-  by_cases h : j<256
-  · simp [l,hj,h,BitVec.getLsbD_of_ge u j (by omega)]
-  · simp [hj,h,BitVec.getLsbD_of_ge u j (by omega),show j-256<1344 by omega,
-      show 256+(j-256)=j by omega]
+theorem leafForm_even (y : BitVec 1600) (u : BitVec 64) :
+    (y.extractLsb' (8*168) 64 ^^^ u) ++ y.extractLsb' (8*176) 192 =
+      rotr (y.extractLsb' 1344 256 ^^^ ((0 : BitVec 192) ++ u)) := by
+  apply BitVec.eq_of_getLsbD_eq; intro j hj
+  simp only [rotr, BitVec.getLsbD_append, BitVec.getLsbD_extractLsb', BitVec.getLsbD_xor]
+  by_cases h : j < 192
+  · simp only [h, ↓reduceIte]
+    simp [show j < 192 from h, show ¬ (64 + j < 64) by omega, show 64 + j < 256 by omega,
+      show 64 + j - 64 = j by omega, show 1344 + (64 + j) = 8*176 + j by omega]
+  · simp only [h, ↓reduceIte]
+    simp [show j - 192 < 64 by omega, show 0 + (j - 192) < 64 by omega,
+      show 1344 + (0 + (j-192)) = 8*168 + (j-192) by omega]
+    intro; omega
+theorem leafForm_odd (y : BitVec 1600) (u : BitVec 64) :
+    y.extractLsb' 0 192 ++ (y.extractLsb' (8*24) 64 ^^^ u) =
+      rotl (y.extractLsb' 0 256) ^^^ ((0 : BitVec 192) ++ u) := by
+  apply BitVec.eq_of_getLsbD_eq; intro j hj
+  simp only [rotl, BitVec.getLsbD_append, BitVec.getLsbD_extractLsb', BitVec.getLsbD_xor]
+  by_cases h : j < 64
+  · simp only [h, ↓reduceIte]
+    simp only [h, decide_true, Bool.true_and, Nat.zero_add, show 192 + j < 256 by omega,
+      show 8*24 + j = 192+j by omega]
+  · simp only [h, ↓reduceIte]
+    simp [show j - 64 < 192 by omega]
+    intro; omega
 
 theorem refReply (b : Ctx) (m : Message) (i : Index) :
-    reply b (m i) i.val = toggle i (lowWord b (m i))
-      ((permOf b).forward (input b.o.compression i (messageWords m i) (tableOf b i))) := by
+    reply b (m i) i.val =
+      (permOf b).forward (input b.o.compression i (messageWords m i) (tableOf b i)) := by
   unfold reply
   rw [refWire b m i]
-  unfold win toggle c3pSplit c3pEven
-  split
-  · exact twistEven _ _
-  · exact twistOdd _ _
+  rfl
 
 theorem refDigest (b : Ctx) (m : Message) (i : Index) :
-    (reply b (m i) i.val).extractLsb' (8*win i.val) 256 =
-    tape b.o.compression (permOf b) m (tableOf b) i := by
-  have w (y : Reply) : y.extractLsb' (8*win i.val) 256 = c3pDigestWindow i y := by
-    unfold win c3pDigestWindow c3pEven;split <;> rfl
-  rw [w,refReply,window_toggle,refLow];rfl
+    leafVal b (m i) i.val = tape b.o.compression (permOf b) m (tableOf b) i := by
+  unfold leafVal foldWord tape C18.digest mask
+  rw [refLow, refReply]
+  unfold C18.rot C18.window win c3pDigestWindow c3pEven
+  by_cases e : i.val % 2 = 0
+  · rw [if_pos e, if_pos e, if_pos e, if_pos e, if_pos e]
+    exact leafForm_even _ _
+  · rw [if_neg e, if_neg e, if_neg e, if_neg e, if_neg e]
+    exact leafForm_odd _ _
+
+theorem foldWindow (i : Index) (r : GradedTwoPermutation.Sampling.Block) :
+    r.extractLsb' (8*win i.val) 64 = lo 192 64 (C18.window i r) := by
+  unfold C18.window win c3pDigestWindow c3pEven lo
+  apply BitVec.eq_of_getLsbD_eq
+  intro j hj
+  by_cases e : i.val % 2 = 0
+  · simp only [e, ↓reduceIte, c3pEvenDigest, BitVec.getLsbD_extractLsb', decide_eq_true hj,
+      Bool.true_and]
+    simp [show j < 256 by omega]
+  · simp only [e, ↓reduceIte, rotl, outputDigest, BitVec.getLsbD_extractLsb', BitVec.getLsbD_append,
+      decide_eq_true hj, Bool.true_and]
+    simp [hj, show 192 + j < 256 by omega]
+
+theorem refFold (b : Ctx) (m : Message) (i : Index) :
+    foldWord b (m i) i.val = lo 192 64 (C18.window i (reply b (m i) i.val)) ^^^
+      feed (c3pQ b.o.compression (messageWords m i)) := by
+  unfold foldWord
+  rw [refLow]
+  exact congrArg (· ^^^ feed (c3pQ b.o.compression (messageWords m i))) (foldWindow i _)
 
 end C20A

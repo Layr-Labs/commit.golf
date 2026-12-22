@@ -11,37 +11,26 @@ set_option exponentiation.threshold 2048
 
 
 theorem node_emit (o : Oracle) (td : TD) (i : Index) :
-    Stage o td (fun s => Located td o i 2048 32 1 s ∧ s.getReg .x27 = bv (2048+32*localIndex i 1 32))
+    Stage 40 72 o td (fun s => Located td o i 2048 32 1 s ∧ s.getReg .x27 = bv (2048+32*localIndex i 1 32))
       (fun s => Layer td o i 2048 32 s ∧ s.getReg .x27 = bv (2048+32*localIndex i 1 32))
-      3083 3092 [sibling td o i 1] := by
+      3084 3092 [sibling td o i 1] := by
   intro s b fs pc pre _ stream room
   obtain ⟨⟨layer,y,src,al,lim,read⟩,key⟩ := pre
   have aw := room.left.fast
-  apply (nodeWords_cut o pc (by decide +kernel) stream.cursor src (by omega) al aw
+  have low := aw.1
+  have back : fastEnd fs - 40 + 40 = fastEnd fs :=
+    Nat.sub_add_cancel (by omega)
+  apply (nodeWords_cut o pc (by decide +kernel) stream.cursor src (by omega) al aw back
     (le_trans (by omega : y+32 ≤ 34359738368) aw.1)).reaches.imp
   rintro t ⟨pt,ct,kt⟩
   have keep : ∀ z : Word, z.toNat < proofBase → t.mem z = s.mem z :=
     fun z hi => ct.keep z (Or.inl (hi.trans_le aw.1))
   refine ⟨pt,⟨layer.move ct.stable (by decide) (by decide) keep,kt.trans key⟩,ct.frame aw.1,?_⟩
   apply ct.streams (v := nodes (sparse td) o.compression (((LENGTH+i.val)/2^1) ^^^ 1))
-    stream (by decide) room
+    stream (by change fastEnd fs - 40 + 72 = _; omega) (by decide) room
   intro k hk
   rw [← read]
   exact (read_digest_word _ _ _ al (by omega)).symm
-
-theorem local_emit (o : Oracle) (td : TD) (i : Index) {p x n h : Nat}
-    (code : covers p (field 48) = true) (bd : p+21 ≤ 4937)
-    (lo : 2 ≤ h) (hi : h ≤ 5) (al : x%8=0) (lim : x+32*n ≤ 8192) :
-    Stage o td (Located td o i x n h) (Layer td o i x n) p (p+21) [sibling td o i h] := by
-  intro s b fs pc pre _ stream room
-  obtain ⟨layer,y,src,ay,sz,read⟩ := pre
-  have w : levelWidth h = 192+48 := by
-    simp [levelWidth,hi,show ¬ h ≤ 1 by omega]
-  simp only [sibling,w,ite_eq_right (by omega : h ≠ 0)] at room ⊢
-  apply (emit o pc code bd (by decide) (by decide) stream room src ay
-    (by unfold proofBase;omega) read).imp
-  rintro t ⟨pt,st,wt,keep⟩
-  exact ⟨pt,layer.move st al lim keep,⟨st.rest,fun z _ hi => keep z hi⟩,wt⟩
 
 /-- Rebuilt nodes at heights two to five are trimmed to 240 bits. -/
 theorem local_top (o : Oracle) (td : TD) (i : Index) {h : Nat} (lo : 2 ≤ h) (hi : h ≤ 5) :
@@ -72,29 +61,14 @@ theorem local_top (o : Oracle) (td : TD) (i : Index) {h : Nat} (lo : 2 ≤ h) (h
   simp
   exact BitVec.isLt _
 
-theorem local_emitN (o : Oracle) (td : TD) (i : Index) {p x n h : Nat}
-    (code : covers p (fieldN 48) = true) (bd : p+18 ≤ 4937)
-    (lo : 2 ≤ h) (hi : h ≤ 5) (al : x%8=0) (lim : x+32*n ≤ 8192) :
-    Stage o td (Located td o i x n h) (Layer td o i x n) p (p+18) [sibling td o i h] := by
-  intro s b fs pc pre _ stream room
-  obtain ⟨layer,y,src,ay,sz,read⟩ := pre
-  have w : levelWidth h = 192+48 := by
-    simp [levelWidth,hi,show ¬ h ≤ 1 by omega]
-  have top := local_top o td i lo hi
-  simp only [sibling,w,ite_eq_right (by omega : h ≠ 0)] at room ⊢
-  apply (emitN o pc code bd (by decide) (by decide) layer.ready.bytes stream room src ay
-    (by unfold proofBase;omega) read top).imp
-  rintro t ⟨pt,st,wt,keep⟩
-  exact ⟨pt,layer.move st al lim keep,⟨st.rest,fun z _ hi => keep z hi⟩,wt⟩
-
 theorem height1 (o : Oracle) (td : TD) (i : Index) :
-    Stage o td (Chosen i) (fun s => Layer td o i 2048 32 s ∧
-      s.getReg .x27 = bv (2048+32*localIndex i 1 32)) 2972 3092 [sibling td o i 1] :=
-  Stage.join (configure_stage o td i)
-    (Stage.join (build_stage o td i (p := 2984) (n := 31) (y := 2048) (d := 416) (e := 0) (z := 3079)
+    Stage 40 72 o td (fun s => Chosen i s ∧ Consts s) (fun s => (Layer td o i 2048 32 s ∧
+      s.getReg .x27 = bv (2048+32*localIndex i 1 32)) ∧ Consts s) 2978 3092 [sibling td o i 1] :=
+  Stage.join (configure_stage o td i) (Stage.keep
+    (Stage.join (build_stage o td i (p := 2985) (n := 31) (y := 2048) (d := 416) (e := 0) (z := 3080)
       (by decide) (by decide) (by decide) (by decide) first_block (by decide) (by decide) (by decide))
-    (Stage.join (locate_stageL o td i (p := 3079) (n := 32) (x := 2048) (h := 1) loc1c rfl
+    (Stage.join (locate_stageL o td i (p := 3080) (n := 32) (x := 2048) (h := 1) loc1c rfl
       (by decide +kernel) (by decide) (by decide) rfl (by decide) (by decide))
-      (node_emit o td i)))
+      (node_emit o td i))))
 
 end C20B

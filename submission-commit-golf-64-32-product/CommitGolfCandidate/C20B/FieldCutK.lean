@@ -130,20 +130,20 @@ theorem spill_cutK {s : MachineState} {p a b u r : Nat} (o : Oracle)
       show BitVec.ofNat 64 64 + signExtend12 4032 = 0#64 by rfl,BitVec.add_zero]
   have add : s.getReg .x22 + signExtend12 8 = bv (b+8) := by
     rw [c.slow]; exact BitVec.ofNat_add_ofNat b 8
-  exact ⟨hp,⟨st,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,c.fast,add,sub,
+  exact ⟨hp,⟨st,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,c.fast,add,sub,
     spill_valuesK c.slow c.used size hu hr ge⟩
 
 /-- Shared tail: both successors of the BLTU against `x11`. -/
-theorem tail_cutK (o : Oracle) {p a b u y r : Nat} {s t : MachineState}
+theorem tail_cutK (o : Oracle) {p e a b u y r : Nat} {s t : MachineState}
     (pt : At p t) (code : covers p tailK = true) (bd : p+7 ≤ 4937)
     (hu : u < 64) (small : r < 64) (bw : Window b)
-    (stable : Stable s t) (cur : Cursor (a+24) b u t) (num : t.getReg .x2 = bv (u+r))
+    (stable : Stable s t) (cur : Cursor e b u t) (num : t.getReg .x2 = bv (u+r))
     (size : t.getReg .x11 = 64)
     (mem : t.mem = (storeFast s a y).mem)
     (x1 : t.getReg .x1 = maskRemainder (s.getMem (bv (y+24))) r)
     (x24 : t.getReg .x24 = s.getReg .x24 ||| (maskRemainder (s.getMem (bv (y+24))) r <<< u)) :
     FixedCut o t (2+5*((u+r)/64)) (2+5*((u+r)/64)) 0
-      (fun v => At (p+7) v ∧ Emitted s v a b u y r) := by
+      (fun v => At (p+7) v ∧ Emitted e s v a b u y r) := by
   obtain ⟨br,code⟩ := covers_at code
   rw [covers_append] at code
   have last : atWord (p+6) = some (.ADDI .x23 .x2 0) := (covers_at code.2).1
@@ -152,7 +152,7 @@ theorem tail_cutK (o : Oracle) {p a b u y r : Nat} {s t : MachineState}
     change (u+r)%18446744073709551616 < 64 ↔ _
     omega
   have keep (z : Word) : Stable s (t.setPC z) :=
-    stable.trans ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+    stable.trans ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   by_cases h : u+r < 64
   · rw [Nat.div_eq_of_lt h]
     let n := t.setPC (t.pc+signExtend13 24)
@@ -176,7 +176,7 @@ theorem tail_cutK (o : Oracle) {p a b u y r : Nat} {s t : MachineState}
     have hp : At (p+1) n := pc_next pt (by omega)
     refine step.bind (m := 6) (d := 6) (r := 0) ?_
     rintro _ rfl
-    refine (spill_cutK o hp code.1 (a := a+24) (b := b) (u := u)
+    refine (spill_cutK o hp code.1 (a := e) (b := b) (u := u)
       ⟨cur.fast,cur.slow,cur.used⟩ num size hu small (by omega) bw).bind (m := 1) (d := 1) (r := 0) ?_
     rintro v ⟨pv,hv,fv,sv,xv,mv,cv⟩
     apply (field_end o pv last).imp
@@ -199,11 +199,11 @@ theorem field_cutK (o : Oracle) {p a b u y r : Nat} {s : MachineState}
     (c : Cursor a b u s) (hy : s.getReg .x27 = bv y) (aw : Window a) (bw : Window b)
     (yw : Readable y) (sep : y+32 ≤ a) :
     FixedCut o s (15+5*((u+r)/64)) (15+5*((u+r)/64)) 0
-      (fun v => At (p+20) v ∧ Emitted s v a b u y r) := by
+      (fun v => At (p+20) v ∧ Emitted (a+24) s v a b u y r) := by
   rw [fieldK,covers_append] at cov
   rw [show 15+5*((u+r)/64) = 13+(2+5*((u+r)/64)) by omega]
   let t := seq s (writeFirstK r)
-  have stable : Stable s t := ⟨frameK r c.fast aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have stable : Stable s t := ⟨frameK r c.fast aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   have vals := write_first_valuesK (r := r) c hy (by have := aw.2.1; omega) sep hu
   have num : t.getReg .x2 = bv (u+r) := by
     change s.getReg .x23 + signExtend12 (BitVec.ofNat 12 r) = _
@@ -227,11 +227,11 @@ theorem field_cutN (o : Oracle) {p a b u y r : Nat} {s : MachineState}
     (c : Cursor a b u s) (hy : s.getReg .x27 = bv y) (aw : Window a) (bw : Window b)
     (yw : Readable y) (sep : y+32 ≤ a) :
     FixedCut o s (13+5*((u+r)/64)) (13+5*((u+r)/64)) 0
-      (fun v => At (p+18) v ∧ Emitted s v a b u y r) := by
+      (fun v => At (p+18) v ∧ Emitted (a+24) s v a b u y r) := by
   rw [fieldN,covers_append] at cov
   rw [show 13+5*((u+r)/64) = 11+(2+5*((u+r)/64)) by omega]
   let t := seq s (writeFirstN r)
-  have stable : Stable s t := ⟨frameN r c.fast aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have stable : Stable s t := ⟨frameN r c.fast aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   have vals := write_first_valuesN (r := r) c hy (by have := aw.2.1; omega) sep hu
   have num : t.getReg .x2 = bv (u+r) := by
     change s.getReg .x23 + signExtend12 (BitVec.ofNat 12 r) = _

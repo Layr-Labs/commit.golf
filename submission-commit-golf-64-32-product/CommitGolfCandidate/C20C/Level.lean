@@ -52,6 +52,28 @@ theorem pre3_run {o : Oracle} {s : MachineState} {p i sh : Nat} (pc : At p s)
   · intro a
     sym [pre3]
 
+/-- The first level's orientation prefix: the shift by zero is dropped. -/
+def pre1 : List Instr := [.ANDI .x27 .x19 1, .SLLI .x27 .x27 5]
+
+theorem pre1_run {o : Oracle} {s : MachineState} {p i : Nat} (pc : At p s)
+    (code : covers p pre1 = true) (r19 : s.getReg .x19 = bv i) (hi : i < W64) :
+    ∃ s1, Reach o s s1 [] ∧ At (p + 2) s1 ∧ s1.getReg .x27 = bv (32 * (i / 2 ^ 0 % 2)) ∧
+      (∀ r, r ≠ .x27 → s1.getReg r = s.getReg r) ∧ (∀ a, s1.getMem a = s.getMem a) := by
+  have ok : linearOK s pre1 := by sym [pre1]
+  obtain ⟨R, A⟩ := straight (o := o) pc code ok
+  refine ⟨_, R, A, ?_, ?_, ?_⟩
+  · have e := orient_bv i 0 hi
+    simp only [seq, pre1, List.foldl, execInstrBr, signExtend12, r19,
+      MachineState.getReg_setPC, getReg_setReg_same _ _ _ (show Reg.x27 ≠ .x0 by decide)]
+    rw [← e]
+    simp only [BitVec.ushiftRight_zero]
+    rfl
+  · intro r h
+    have h' := Ne.symm h
+    sym [pre1, h, h']
+  · intro a
+    sym [pre1]
+
 /-- The words placed in `[0,64)` by the setup of a full-sibling level. -/
 def restF : List Instr :=
   copy32 .x26 .x27 ++ [.XORI .x27 .x27 32] ++ fieldA4 .x27

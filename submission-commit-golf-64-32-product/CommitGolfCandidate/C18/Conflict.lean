@@ -66,7 +66,7 @@ theorem same_input {c : Compression} {p : Block → Block} {i : Index}
   have hp := (sep pair.2).2
   unfold digest at e
   rw [h] at e
-  have hh : mask (c3pQ c v) = mask (c3pQ c w) := (BitVec.xor_right_inj _).mp e
+  have hh : mask (c3pQ c v) = mask (c3pQ c w) := (BitVec.xor_right_inj _).mp (rot_injective i e)
   have hu := (sep hh).2
   refine ⟨hm.2,?_,(sep hm.1).2⟩
   rw [← join_projection, ← join_projection (c3pQ c w), hp, hu]

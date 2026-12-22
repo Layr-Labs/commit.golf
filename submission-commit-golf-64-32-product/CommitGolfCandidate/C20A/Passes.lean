@@ -18,32 +18,20 @@ theorem Record.finish (p : Record b msg tree m s l g) (h : Salted b msg m l)
   have tags := tagFrame m l
   have p' := p.entry tags (by unfold msgAt;omega) (by unfold msgAt;omega) (by unfold msgAt;omega)
   obtain ⟨own,frame⟩ := finishSpec h
-  refine ⟨(frame.read (by unfold outAt;omega)).trans p'.pad,?_,?_,?_⟩
+  refine ⟨(frame.read (by unfold spanAt;omega)).trans p'.pad,?_,?_,?_⟩
   · intro i hi bound
-    exact frame.literal (p'.raw i hi bound) (by unfold msgAt outAt;omega)
+    exact frame.literal (p'.raw i hi bound) (by unfold msgAt spanAt;omega)
   · intro i hi
     by_cases eq : i=l
     · subst i;exact own
-    have sep : outAt i+200 ≤ outAt l ∧ savedAt i+8 ≤ savedAt l := by
-      unfold outAt savedAt;omega
-    obtain ⟨r,u⟩ := p'.past i (by omega)
-    unfold finishLeaf
-    dsimp only
-    have w : win l ≤ 168 := by unfold win;split <;> omega
-    have other : outAt l + 200 ≤ savedAt l := by unfold outAt savedAt;omega
-    have gap : savedAt i + 8 ≤ outAt l ∨ outAt l + 200 ≤ savedAt i := by
-      unfold savedAt outAt;by_cases e : i/2 < l/2 <;> omega
-    have pw : PERMUTATION_WIDTH = 1600 := rfl
-    constructor
-    · rw [far _ _ (by omega),far _ _ (by omega),far _ _ (by omega),r]
-    · rw [far _ _ (by omega),far _ _ (by omega),far _ _ (by omega),u]
+    exact frame.saved (p'.past i (by omega)) (by unfold spanAt;omega)
   · intro i hi
-    exact frame.node (p'.level i hi) (by unfold outAt nodeAt;omega)
+    exact frame.node (p'.level i hi) (by unfold spanAt nodeAt;omega)
 
 theorem futureSalt {n : Nat} (h : Salted b msg m l) (pre : Salted b msg m n)
     (lt : l < n) (lim : n < 16777216) : Salted b msg (finishLeaf b m l) n := by
   exact (finishSpec h).2.salted ((tagFrame m l).salted pre (by unfold msgAt;omega))
-    (by unfold msgAt outAt;omega)
+    (by unfold msgAt spanAt;omega)
 
 theorem firstMapD (b : Ctx) (msg : MessageAt) (tree : Tree) (t j : Nat)
     (ht : t ≤ 4094) (hj : j ≤ 8191) :
@@ -93,7 +81,7 @@ theorem tailMap {b : Ctx} {t r : Nat} {ops : List Act} {P Q : Inv}
   exact h d hd
 
 theorem passesD (b : Ctx) (msg : MessageAt) (tree : Tree) (t : Nat) (ht : t ≤ 4094) :
-    Way b t tile permBump 356360 (start b msg tree t)
+    Way b t tile permBump 352264 (start b msg tree t)
       (pass3D b msg tree (4096*t+8192) (64*t) t 2048) := by
   have c := check_compEntry b t ht (start b msg tree t) (pass1 b msg tree t 0)
     (fun _ p => ⟨p.1,p.2,fun _ _ _ => by omega⟩)
@@ -115,7 +103,7 @@ theorem passesD (b : Ctx) (msg : MessageAt) (tree : Tree) (t : Nat) (ht : t ≤ 
   exact ((((((((c.join f).join ft).join d).join g).join gt).join e).join r).join l)
 
 theorem passesB (b : Ctx) (msg : MessageAt) (tree : Tree) (t : Nat) (ht : t ≤ 4094) :
-    Way b (t+1) permsB groupPrepB 159743 (pass3D b msg tree (4096*t+8192) (64*t) (t+1) 0)
+    Way b (t+1) permsB groupPrepB 155647 (pass3D b msg tree (4096*t+8192) (64*t) (t+1) 0)
       (pass3D b msg tree (4096*t+8192) (64*t) (t+1) 2048) := by
   have r := check_permPathB b (t+1) (by omega) (pass3D b msg tree (4096*t+8192) (64*t) (t+1))
     (fun j hj => thirdMapD b msg tree _ _ (t+1) j (by omega) (by omega) (by omega) (by omega) (by omega))

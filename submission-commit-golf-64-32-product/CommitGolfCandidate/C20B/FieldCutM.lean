@@ -54,10 +54,10 @@ theorem mask48_fit {s : MachineState} {y r : Nat} {val honest : Digest} (hr : 0 
       simp [k1,this]
     · simp [k1,k2]
 
-theorem write_first_valuesM {s : MachineState} {a b u y r : Nat}
-    (c : Cursor a b u s) (src : s.getReg .x27 = bv y) (hi : a+24 < 2^64)
+theorem write_first_valuesM {s : MachineState} {e a b u y d r : Nat}
+    (c : Cursor e b u s) (ha : e+d = a) (ds : d+24 < 2048) (src : s.getReg .x27 = bv y) (hi : a+24 < 2^64)
     (sep : y+32 ≤ a) (used : u < 64) :
-    let t := seq s (writeFirstM r)
+    let t := seq s (writeFirstM d r)
     t.mem = (storeFast s a y).mem ∧
     t.getReg .x1 = s.getMem (bv (y+24)) &&& s.getReg .x14 ∧
     t.getReg .x24 = (s.getReg .x24 ||| ((s.getMem (bv (y+24)) &&& s.getReg .x14) <<< u)) := by
@@ -77,20 +77,26 @@ theorem write_first_valuesM {s : MachineState} {a b u y r : Nat}
   have add8 (base : Nat) : bv base + signExtend12 8 = bv (base+8) := addOff base 8 (by decide)
   have add16 (base : Nat) : bv base + signExtend12 16 = bv (base+16) := addOff base 16 (by decide)
   have add24 (base : Nat) : bv base + signExtend12 24 = bv (base+24) := addOff base 24 (by decide)
+  have s0 : bv e + signExtend12 (BitVec.ofNat 12 d) = bv a := by
+    rw [addOff e d (by omega),ha]
+  have s8 : bv e + signExtend12 (BitVec.ofNat 12 (d+8)) = bv (a+8) := by
+    rw [addOff e (d+8) (by omega),← ha,Nat.add_assoc]
+  have s16 : bv e + signExtend12 (BitVec.ofNat 12 (d+16)) = bv (a+16) := by
+    rw [addOff e (d+16) (by omega),← ha,Nat.add_assoc]
   simp (disch := decide) only [seq, writeFirstM, List.foldl_cons, List.foldl_nil, execInstrBr,
     MachineState.getReg_setPC, MachineState.getReg_setReg_ne, MachineState.getReg_setReg_eq,
     getReg_setMem, MachineState.getMem_setPC, MachineState.getMem_setReg, memPC, memReg,
-    c.fast, c.used, src, add0, add8, add16, add24, shift, BitVec.toNat_ofNat,
+    c.fast, c.used, src, add0, add8, add16, add24, s0, s8, s16, shift, BitVec.toNat_ofNat,
     MachineState.getMem_setMem_ne d8, MachineState.getMem_setMem_ne d16,
     MachineState.getMem_setMem_ne d16', MachineState.getMem_setMem_ne d24,
     MachineState.getMem_setMem_ne d24', MachineState.getMem_setMem_ne d24'',
     storeFast, Nat.reducePow, and_true]
   rfl
 
-theorem write_first_valuesBM {s : MachineState} {a b u y r : Nat}
-    (c : CursorX a b u s) (src : s.getReg .x27 = bv y) (hi : a+24 < 2^64)
+theorem write_first_valuesBM {s : MachineState} {e a b u y d r : Nat}
+    (c : CursorX e b u s) (ha : e+d = a) (ds : d+24 < 2048) (src : s.getReg .x27 = bv y) (hi : a+24 < 2^64)
     (sep : y+32 ≤ a) (used : u < 64) :
-    let t := seq s (writeFirstBM r)
+    let t := seq s (writeFirstBM d r)
     t.mem = (storeFast s a y).mem ∧
     t.getReg .x1 = s.getMem (bv (y+24)) &&& s.getReg .x14 ∧
     t.getReg .x24 = (s.getReg .x24 ||| ((s.getMem (bv (y+24)) &&& s.getReg .x14) <<< u)) := by
@@ -110,37 +116,42 @@ theorem write_first_valuesBM {s : MachineState} {a b u y r : Nat}
   have add8 (base : Nat) : bv base + signExtend12 8 = bv (base+8) := addOff base 8 (by decide)
   have add16 (base : Nat) : bv base + signExtend12 16 = bv (base+16) := addOff base 16 (by decide)
   have add24 (base : Nat) : bv base + signExtend12 24 = bv (base+24) := addOff base 24 (by decide)
+  have s0 : bv e + signExtend12 (BitVec.ofNat 12 d) = bv a := by
+    rw [addOff e d (by omega),ha]
+  have s8 : bv e + signExtend12 (BitVec.ofNat 12 (d+8)) = bv (a+8) := by
+    rw [addOff e (d+8) (by omega),← ha,Nat.add_assoc]
+  have s16 : bv e + signExtend12 (BitVec.ofNat 12 (d+16)) = bv (a+16) := by
+    rw [addOff e (d+16) (by omega),← ha,Nat.add_assoc]
   simp (disch := decide) only [seq, writeFirstBM, List.foldl_cons, List.foldl_nil, execInstrBr,
     MachineState.getReg_setPC, MachineState.getReg_setReg_ne, MachineState.getReg_setReg_eq,
     getReg_setMem, MachineState.getMem_setPC, MachineState.getMem_setReg, memPC, memReg,
-    c.fast, c.used, src, add0, add8, add16, add24, shift, BitVec.toNat_ofNat,
+    c.fast, c.used, src, add0, add8, add16, add24, s0, s8, s16, shift, BitVec.toNat_ofNat,
     MachineState.getMem_setMem_ne d8, MachineState.getMem_setMem_ne d16,
     MachineState.getMem_setMem_ne d16', MachineState.getMem_setMem_ne d24,
     MachineState.getMem_setMem_ne d24', MachineState.getMem_setMem_ne d24'',
     storeFast, Nat.reducePow, and_true]
   rfl
 
-theorem field_cutM (o : Oracle) {p a b u y r : Nat} {s : MachineState}
-    (pc : At p s) (cov : covers p (fieldM r) = true) (bd : p+19 ≤ 4937)
+theorem field_cutM (o : Oracle) {p e d a b u y r : Nat} {s : MachineState}
+    (pc : At p s) (cov : covers p (fieldM d r) = true) (bd : p+18 ≤ 4937)
     (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
     (fit : s.getMem (bv (y+24)) &&& s.getReg .x14 = maskRemainder (s.getMem (bv (y+24))) r)
-    (c : Cursor a b u s) (hy : s.getReg .x27 = bv y) (aw : Window a) (bw : Window b)
+    (c : Cursor e b u s) (ha : e+d = a) (dal : d%8=0) (ds : d+24 < 2048)
+    (hy : s.getReg .x27 = bv y) (aw : Window a) (bw : Window b)
     (yw : Readable y) (sep : y+32 ≤ a) :
-    FixedCut o s (14+5*((u+r)/64)) (14+5*((u+r)/64)) 0
-      (fun v => At (p+19) v ∧ Emitted s v a b u y r) := by
+    FixedCut o s (13+5*((u+r)/64)) (13+5*((u+r)/64)) 0
+      (fun v => At (p+18) v ∧ Emitted e s v a b u y r) := by
   rw [fieldM,covers_append] at cov
-  rw [show 14+5*((u+r)/64) = 12+(2+5*((u+r)/64)) by omega]
-  let t := seq s (writeFirstM r)
-  have stable : Stable s t := ⟨frameM r c.fast aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
-  have vals := write_first_valuesM (r := r) c hy (by have := aw.2.1; omega) sep hu
+  rw [show 13+5*((u+r)/64) = 11+(2+5*((u+r)/64)) by omega]
+  have aw' : Window (e+d) := by rw [ha]; exact aw
+  let t := seq s (writeFirstM d r)
+  have stable : Stable s t := ⟨frameM r c.fast aw' ds,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have vals := write_first_valuesM (r := r) c ha ds hy (by have := aw.2.1; omega) sep hu
   have num : t.getReg .x2 = bv (u+r) := by
     change s.getReg .x23 + signExtend12 (BitVec.ofNat 12 r) = _
     rw [c.used,smallOff (by omega)]; exact BitVec.ofNat_add_ofNat _ _
-  have cur : Cursor (a+24) b u t := by
-    refine ⟨?_,c.slow,c.used⟩
-    change s.getReg .x15 + signExtend12 24 = _
-    rw [c.fast]; exact BitVec.ofNat_add_ofNat a 24
-  refine (fixedStraight pc cov.1 (firstM_ok r c.fast hy aw yw)).bind
+  have cur : Cursor e b u t := ⟨c.fast,c.slow,c.used⟩
+  refine (fixedStraight pc cov.1 (firstM_ok r c.fast hy aw' dal ds yw)).bind
     (m := 2+5*((u+r)/64)) (d := 2+5*((u+r)/64)) (r := 0) ?_
   rintro _ ⟨pt,rfl⟩
   apply (tail_cutK o pt cov.2 (by simp only [writeFirstM,List.length_cons,List.length_nil]; omega)
@@ -149,27 +160,26 @@ theorem field_cutM (o : Oracle) {p a b u y r : Nat} {s : MachineState}
   rintro v ⟨pv,ev⟩
   exact ⟨by simpa [writeFirstM] using pv,ev⟩
 
-theorem field_cutAM (o : Oracle) {p a b u y r : Nat} {s : MachineState}
-    (pc : At p s) (cov : covers p (fieldAM r) = true) (bd : p+18 ≤ 4937)
+theorem field_cutAM (o : Oracle) {p e d a b u y r : Nat} {s : MachineState}
+    (pc : At p s) (cov : covers p (fieldAM d r) = true) (bd : p+17 ≤ 4937)
     (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
     (fit : s.getMem (bv (y+24)) &&& s.getReg .x14 = maskRemainder (s.getMem (bv (y+24))) r)
-    (c : Cursor a b u s) (hy : s.getReg .x27 = bv y) (aw : Window a) (bw : Window b)
+    (c : Cursor e b u s) (ha : e+d = a) (dal : d%8=0) (ds : d+24 < 2048)
+    (hy : s.getReg .x27 = bv y) (aw : Window a) (bw : Window b)
     (yw : Readable y) (sep : y+32 ≤ a) :
-    FixedCut o s (13+5*((u+r)/64)) (13+5*((u+r)/64)) 0
-      (fun v => At (p+18) v ∧ Emitted s (shadow v) a b u y r) := by
+    FixedCut o s (12+5*((u+r)/64)) (12+5*((u+r)/64)) 0
+      (fun v => At (p+17) v ∧ Emitted e s (shadow v) a b u y r) := by
   rw [fieldAM,covers_append] at cov
-  rw [show 13+5*((u+r)/64) = 12+(1+5*((u+r)/64)) by omega]
-  let t := seq s (writeFirstM r)
-  have stable : Stable s t := ⟨frameM r c.fast aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
-  have vals := write_first_valuesM (r := r) c hy (by have := aw.2.1; omega) sep hu
+  rw [show 12+5*((u+r)/64) = 11+(1+5*((u+r)/64)) by omega]
+  have aw' : Window (e+d) := by rw [ha]; exact aw
+  let t := seq s (writeFirstM d r)
+  have stable : Stable s t := ⟨frameM r c.fast aw' ds,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have vals := write_first_valuesM (r := r) c ha ds hy (by have := aw.2.1; omega) sep hu
   have num : t.getReg .x2 = bv (u+r) := by
     change s.getReg .x23 + signExtend12 (BitVec.ofNat 12 r) = _
     rw [c.used,smallOff (by omega)]; exact BitVec.ofNat_add_ofNat _ _
-  have cur : Cursor (a+24) b u t := by
-    refine ⟨?_,c.slow,c.used⟩
-    change s.getReg .x15 + signExtend12 24 = _
-    rw [c.fast]; exact BitVec.ofNat_add_ofNat a 24
-  refine (fixedStraight pc cov.1 (firstM_ok r c.fast hy aw yw)).bind
+  have cur : Cursor e b u t := ⟨c.fast,c.slow,c.used⟩
+  refine (fixedStraight pc cov.1 (firstM_ok r c.fast hy aw' dal ds yw)).bind
     (m := 1+5*((u+r)/64)) (d := 1+5*((u+r)/64)) (r := 0) ?_
   rintro _ ⟨pt,rfl⟩
   apply (tail_cutA o pt cov.2 (by simp only [writeFirstM,List.length_cons,List.length_nil]; omega)
@@ -178,27 +188,26 @@ theorem field_cutAM (o : Oracle) {p a b u y r : Nat} {s : MachineState}
   rintro v ⟨pv,ev⟩
   exact ⟨by simpa [writeFirstM] using pv,ev⟩
 
-theorem field_cutBM (o : Oracle) {p a b u y r : Nat} {s : MachineState}
-    (pc : At p s) (cov : covers p (fieldBM r) = true) (bd : p+18 ≤ 4937)
+theorem field_cutBM (o : Oracle) {p e d a b u y r : Nat} {s : MachineState}
+    (pc : At p s) (cov : covers p (fieldBM d r) = true) (bd : p+17 ≤ 4937)
     (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
     (fit : s.getMem (bv (y+24)) &&& s.getReg .x14 = maskRemainder (s.getMem (bv (y+24))) r)
-    (c : CursorX a b u s) (hy : s.getReg .x27 = bv y) (aw : Window a) (bw : Window b)
+    (c : CursorX e b u s) (ha : e+d = a) (dal : d%8=0) (ds : d+24 < 2048)
+    (hy : s.getReg .x27 = bv y) (aw : Window a) (bw : Window b)
     (yw : Readable y) (sep : y+32 ≤ a) :
-    FixedCut o s (13+5*((u+r)/64)) (13+5*((u+r)/64)) 0
-      (fun v => At (p+18) v ∧ Emitted s v a b u y r) := by
+    FixedCut o s (12+5*((u+r)/64)) (12+5*((u+r)/64)) 0
+      (fun v => At (p+17) v ∧ Emitted e s v a b u y r) := by
   rw [fieldBM,covers_append] at cov
-  rw [show 13+5*((u+r)/64) = 12+(1+5*((u+r)/64)) by omega]
-  let t := seq s (writeFirstBM r)
-  have stable : Stable s t := ⟨frameBM r c.fast aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
-  have vals := write_first_valuesBM (r := r) c hy (by have := aw.2.1; omega) sep hu
+  rw [show 12+5*((u+r)/64) = 11+(1+5*((u+r)/64)) by omega]
+  have aw' : Window (e+d) := by rw [ha]; exact aw
+  let t := seq s (writeFirstBM d r)
+  have stable : Stable s t := ⟨frameBM r c.fast aw' ds,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have vals := write_first_valuesBM (r := r) c ha ds hy (by have := aw.2.1; omega) sep hu
   have num : t.getReg .x23 = bv (u+r) := by
     change s.getReg .x2 + signExtend12 (BitVec.ofNat 12 r) = _
     rw [c.used,smallOff (by omega)]; exact BitVec.ofNat_add_ofNat _ _
-  have cur : CursorX (a+24) b u t := by
-    refine ⟨?_,c.slow,c.used⟩
-    change s.getReg .x15 + signExtend12 24 = _
-    rw [c.fast]; exact BitVec.ofNat_add_ofNat a 24
-  refine (fixedStraight pc cov.1 (firstBM_ok r c.fast hy aw yw)).bind
+  have cur : CursorX e b u t := ⟨c.fast,c.slow,c.used⟩
+  refine (fixedStraight pc cov.1 (firstBM_ok r c.fast hy aw' dal ds yw)).bind
     (m := 1+5*((u+r)/64)) (d := 1+5*((u+r)/64)) (r := 0) ?_
   rintro _ ⟨pt,rfl⟩
   apply (tail_cutB o pt cov.2 (by simp only [writeFirstBM,List.length_cons,List.length_nil]; omega)
@@ -207,76 +216,85 @@ theorem field_cutBM (o : Oracle) {p a b u y r : Nat} {s : MachineState}
   rintro v ⟨pv,ev⟩
   exact ⟨by simpa [writeFirstBM] using pv,ev⟩
 
-theorem emitM (o : Oracle) {s : MachineState} {b p y r : Nat} {fs : Fields} {val : Digest}
-    (pc : At p s) (cov : covers p (fieldM r) = true) (bd : p+19 ≤ 4937)
-    (hr : 0 < r) (small : r < 64) (k64 : s.getReg .x11 = 64) (h : Streams s b fs)
+theorem emitM (o : Oracle) {s : MachineState} {lag b p y r : Nat} {fs : Fields} {val : Digest}
+    (pc : At p s) (cov : covers p (fieldM lag r) = true) (bd : p+18 ≤ 4937)
+    (dal : lag%8=0) (ds : lag+24 < 2048)
+    (hr : 0 < r) (small : r < 64) (k64 : s.getReg .x11 = 64) (h : StreamsL lag s b fs)
     (room : Room b (fs++[(192+r,val)])) (hy : s.getReg .x27 = bv y)
     (al : y%8=0) (sep : y+32 ≤ proofBase) (read : readBuffer s y 32 = val)
     (fit : s.getMem (bv (y+24)) &&& s.getReg .x14 = maskRemainder (s.getMem (bv (y+24))) r) :
-    Reaches o s (fun t => At (p+19) t ∧ Stable s t ∧ Streams t b (fs++[(192+r,val)]) ∧
+    Reaches o s (fun t => At (p+18) t ∧ Stable s t ∧ StreamsL (lag+24) t b (fs++[(192+r,val)]) ∧
       ∀ z : Word, z.toNat < proofBase → t.mem z = s.mem z) := by
   have aw := room.left.fast
   have bw := room.left.slow
+  have low := aw.1
+  have back : fastEnd fs - lag + lag = fastEnd fs := Nat.sub_add_cancel (by omega)
   have space : fastEnd fs + 24 ≤ b := by
     have step := room.fits
     rw [fastEnd_append] at step
     simp only [widths,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil] at step
     omega
-  apply (field_cutM o pc cov bd (by omega) small k64 fit h.cursor hy aw bw
+  apply (field_cutM o pc cov bd (by omega) small k64 fit h.cursor back dal ds hy aw bw
     ⟨by unfold proofBase at sep;omega,al⟩ (sep.trans aw.1)).reaches.imp
   rintro t ⟨pt,e⟩
   refine ⟨pt,e.stable,?_,e.frame aw bw⟩
   rw [← read]
-  exact extend_field h hr small space (by have := bw.2.1; unfold slowEnd at *; omega) al e
+  exact extend_field h (by change fastEnd fs - lag + (lag+24) = fastEnd fs + 24; omega) hr small space (by have := bw.2.1; unfold slowEnd at *; omega) al e
 
-theorem emitAM (o : Oracle) {s : MachineState} {b p y r : Nat} {fs : Fields} {val : Digest}
-    (pc : At p s) (cov : covers p (fieldAM r) = true) (bd : p+18 ≤ 4937)
-    (hr : 0 < r) (small : r < 64) (k64 : s.getReg .x11 = 64) (h : Streams s b fs)
+theorem emitAM (o : Oracle) {s : MachineState} {lag b p y r : Nat} {fs : Fields} {val : Digest}
+    (pc : At p s) (cov : covers p (fieldAM lag r) = true) (bd : p+17 ≤ 4937)
+    (dal : lag%8=0) (ds : lag+24 < 2048)
+    (hr : 0 < r) (small : r < 64) (k64 : s.getReg .x11 = 64) (h : StreamsL lag s b fs)
     (room : Room b (fs++[(192+r,val)])) (hy : s.getReg .x27 = bv y)
     (al : y%8=0) (sep : y+32 ≤ proofBase) (read : readBuffer s y 32 = val)
     (fit : s.getMem (bv (y+24)) &&& s.getReg .x14 = maskRemainder (s.getMem (bv (y+24))) r) :
-    Reaches o s (fun t => At (p+18) t ∧ Stable s t ∧ Streams (shadow t) b (fs++[(192+r,val)]) ∧
+    Reaches o s (fun t => At (p+17) t ∧ Stable s t ∧ StreamsL (lag+24) (shadow t) b (fs++[(192+r,val)]) ∧
       ∀ z : Word, z.toNat < proofBase → t.mem z = s.mem z) := by
   have aw := room.left.fast
   have bw := room.left.slow
+  have low := aw.1
+  have back : fastEnd fs - lag + lag = fastEnd fs := Nat.sub_add_cancel (by omega)
   have space : fastEnd fs + 24 ≤ b := by
     have step := room.fits
     rw [fastEnd_append] at step
     simp only [widths,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil] at step
     omega
-  apply (field_cutAM o pc cov bd (by omega) small k64 fit h.cursor hy aw bw
+  apply (field_cutAM o pc cov bd (by omega) small k64 fit h.cursor back dal ds hy aw bw
     ⟨by unfold proofBase at sep;omega,al⟩ (sep.trans aw.1)).reaches.imp
   rintro t ⟨pt,e⟩
   refine ⟨pt,e.stable.of_shadow,?_,e.frame aw bw⟩
   rw [← read]
-  exact extend_field h hr small space (by have := bw.2.1; unfold slowEnd at *; omega) al e
+  exact extend_field h (by change fastEnd fs - lag + (lag+24) = fastEnd fs + 24; omega) hr small space (by have := bw.2.1; unfold slowEnd at *; omega) al e
 
-theorem emitBM (o : Oracle) {s : MachineState} {b p y r : Nat} {fs : Fields} {val : Digest}
-    (pc : At p s) (cov : covers p (fieldBM r) = true) (bd : p+18 ≤ 4937)
-    (hr : 0 < r) (small : r < 64) (k64 : s.getReg .x11 = 64) (h : Streams (shadow s) b fs)
+theorem emitBM (o : Oracle) {s : MachineState} {lag b p y r : Nat} {fs : Fields} {val : Digest}
+    (pc : At p s) (cov : covers p (fieldBM lag r) = true) (bd : p+17 ≤ 4937)
+    (dal : lag%8=0) (ds : lag+24 < 2048)
+    (hr : 0 < r) (small : r < 64) (k64 : s.getReg .x11 = 64) (h : StreamsL lag (shadow s) b fs)
     (room : Room b (fs++[(192+r,val)])) (hy : s.getReg .x27 = bv y)
     (al : y%8=0) (sep : y+32 ≤ proofBase) (read : readBuffer s y 32 = val)
     (fit : s.getMem (bv (y+24)) &&& s.getReg .x14 = maskRemainder (s.getMem (bv (y+24))) r) :
-    Reaches o s (fun t => At (p+18) t ∧ Stable s t ∧ Streams t b (fs++[(192+r,val)]) ∧
+    Reaches o s (fun t => At (p+17) t ∧ Stable s t ∧ StreamsL (lag+24) t b (fs++[(192+r,val)]) ∧
       ∀ z : Word, z.toNat < proofBase → t.mem z = s.mem z) := by
   have aw := room.left.fast
   have bw := room.left.slow
+  have low := aw.1
+  have back : fastEnd fs - lag + lag = fastEnd fs := Nat.sub_add_cancel (by omega)
   have space : fastEnd fs + 24 ≤ b := by
     have step := room.fits
     rw [fastEnd_append] at step
     simp only [widths,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil] at step
     omega
   have c := h.cursor
-  have cx : CursorX (cursorAt proofBase (fastBits fs)) (cursorAt b (slowBits fs))
+  have cx : CursorX (cursorAt proofBase (fastBits fs) - lag) (cursorAt b (slowBits fs))
       ((slowBits fs).length % 64) s :=
     ⟨(shadow_reg s (by decide)).symm.trans c.fast,(shadow_reg s (by decide)).symm.trans c.slow,
       (shadow_x23 s).symm.trans c.used⟩
-  apply (field_cutBM o pc cov bd (by omega) small k64 fit cx hy aw bw
+  apply (field_cutBM o pc cov bd (by omega) small k64 fit cx back dal ds hy aw bw
     ⟨by unfold proofBase at sep;omega,al⟩ (sep.trans aw.1)).reaches.imp
   rintro t ⟨pt,e⟩
   refine ⟨pt,e.stable,?_,e.frame aw bw⟩
   have rb : readBuffer (shadow s) y 32 = readBuffer s y 32 := rfl
   rw [← read,← rb]
-  exact extend_field h hr small space (by have := bw.2.1; unfold slowEnd at *; omega) al e.unshadow
+  exact extend_field h (by change fastEnd fs - lag + (lag+24) = fastEnd fs + 24; omega) hr small space (by have := bw.2.1; unfold slowEnd at *; omega) al e.unshadow
 
 end C20B

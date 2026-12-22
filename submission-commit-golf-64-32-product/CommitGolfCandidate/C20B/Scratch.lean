@@ -38,10 +38,10 @@ def Located (td : TD) (o : Oracle) (i : Index) (x n h : Nat) (s : MachineState) 
   Layer td o i x n s ∧ ∃ y, s.getReg .x27 = bv y ∧ y%8=0 ∧ y+32 ≤ 8192 ∧
     readBuffer s y 32 = nodes (sparse td) o.compression (((LENGTH+i.val)/2^h) ^^^ 1)
 
-theorem locate_stage (o : Oracle) (td : TD) (i : Index) {x n p : Nat} {h : BitVec 6}
+theorem locate_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {x n p : Nat} {h : BitVec 6}
     (cov : covers p (scratchAt h (n-1)) = true) (lo : 1 ≤ h.toNat) (hi : h.toNat ≤ 5)
     (width : n = 2^(6-h.toNat)) (al : x%8=0) (lim : x+32*n ≤ 8192) :
-    Stage o td (Layer td o i x n) (Located td o i x n h.toNat) p (p+5) [] := by
+    Stage lag lag o td (Layer td o i x n) (Located td o i x n h.toNat) p (p+5) [] := by
   intro s b fs pc pre _ stream _
   have ok : linearOK s (scratchAt h (n-1)) := by
     simp only [scratchAt,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
@@ -62,7 +62,7 @@ theorem locate_stage (o : Oracle) (td : TD) (i : Index) {x n p : Nat} {h : BitVe
   have pointer : t.getReg .x27 = bv (x+32*j) := by
     change s.getReg .x26 + (z <<< (5 : Nat)) = _
     rw [pre.ready.base,shift5,val];exact BitVec.ofNat_add_ofNat _ _
-  have st : Stable s t := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have st : Stable s t := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   have post := pre.move st al lim (fun _ _ => rfl)
   obtain ⟨below,eq⟩ := local_address i lo hi width
   have lt : j < n := below
@@ -76,11 +76,11 @@ theorem locate_stage (o : Oracle) (td : TD) (i : Index) {x n p : Nat} {h : BitVe
   exact post.row j lt
 
 /-- The same stage for any shift-and-mask locator. -/
-theorem locate_stageL (o : Oracle) (td : TD) (i : Index) {x n p L : Nat} {h : BitVec 6}
+theorem locate_stageL {lag : Nat} (o : Oracle) (td : TD) (i : Index) {x n p L : Nat} {h : BitVec 6}
     {code : List Instr} (lc : LocCode code h (n-1)) (ln : code.length = L)
     (cov : covers p code = true) (lo : 1 ≤ h.toNat) (hi : h.toNat ≤ 5)
     (width : n = 2^(6-h.toNat)) (al : x%8=0) (lim : x+32*n ≤ 8192) :
-    Stage o td (Layer td o i x n) (fun s => Located td o i x n h.toNat s ∧
+    Stage lag lag o td (Layer td o i x n) (fun s => Located td o i x n h.toNat s ∧
       s.getReg .x27 = bv (x+32*localIndex i h.toNat n)) p (p+L) [] := by
   intro s b fs pc pre _ stream room
   let t := seq s code
@@ -108,7 +108,7 @@ theorem locate_stageL (o : Oracle) (td : TD) (i : Index) {x n p L : Nat} {h : Bi
   apply (fixedStraight pc cov (lc.ok s)).reaches.imp
   rintro _ ⟨pt,rfl⟩
   rw [List.append_nil,← ln]
-  have ts : Streams (seq s code) b fs :=
+  have ts : StreamsL lag (seq s code) b fs :=
     stream.move (by simpa using room) (fun z _ => congrFun (lc.mem s) z)
       ⟨(lc.x15 s).trans c.fast,(lc.x22 s).trans c.slow,(lc.x23 s).trans c.used⟩ (lc.x24 s)
   refine ⟨pt,⟨⟨post,x+32*j,pointer,by omega,by omega,?_⟩,pointer⟩,

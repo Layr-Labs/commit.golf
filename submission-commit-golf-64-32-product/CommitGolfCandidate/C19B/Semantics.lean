@@ -86,9 +86,9 @@ open GradedParent GradedParent.C8 GradedTwoPermutation GradedTwoPermutation.Samp
 local instance bridgeDiscrete {α : Type} : MeasurableSpace α := ⊤
 
 def pairAt (i : Index) := 536870912 + 416*(i.val/2)
-def replyAt (i : Index) := pairAt i + 200*(i.val%2)
-def extraAt (i : Index) := pairAt i + 400 + 8*(i.val%2)
-def digestAt (i : Index) := pairAt i + 168 + 32*(i.val%2)
+def replyAt (i : Index) := pairAt i + 216*(i.val%2)
+def extraAt (i : Index) := pairAt i + 200 + 8*(i.val%2)
+def digestAt (i : Index) := pairAt i + 176 + 32*(i.val%2)
 
 def sparse (d : BitVec (8*candidate.sizes.trapdoor)) : Sparse where
   stored i := d.extractLsb' (8*replyAt i) 1600
@@ -96,34 +96,61 @@ def sparse (d : BitVec (8*candidate.sizes.trapdoor)) : Sparse where
   high n := d.extractLsb' (8*(32*n)) 256
 
 theorem layout (i : Index) :
-    536870912 ≤ replyAt i ∧ replyAt i+200 ≤ extraAt i ∧ extraAt i+8 ≤ candidate.sizes.trapdoor ∧
-    replyAt i ≤ digestAt i ∧ digestAt i+32 ≤ replyAt i+200 := by
+    536870912 ≤ replyAt i ∧ replyAt i+200 ≤ pairAt i+416 ∧ extraAt i+8 ≤ pairAt i+416 ∧
+    pairAt i+416 ≤ candidate.sizes.trapdoor := by
   have lim : i.val < 16777216 := i.isLt
   rw [show candidate.sizes.trapdoor=4026531840 from rfl]
-  unfold replyAt extraAt digestAt pairAt;omega
+  unfold replyAt extraAt pairAt;omega
 
-theorem window (d : BitVec (8*candidate.sizes.trapdoor)) (i : Index) :
+theorem even_window {N : Nat} (d : BitVec N) (P : Nat) :
+    rotr (hi 192 64 ((d.extractLsb' (8*P) 1600).extractLsb' 1344 256) ++ d.extractLsb' (8*(P+200)) 64)
+      = d.extractLsb' (8*(P+176)) 256 := by
+  apply BitVec.eq_of_getLsbD_eq; intro j hj
+  simp only [rotr, hi, BitVec.getLsbD_append, BitVec.getLsbD_extractLsb']
+  by_cases h : j < 192
+  · simp only [h, ↓reduceIte]
+    rw [ite_eq_right_iff.mpr (by omega)]
+    simp [show 64 + j - 64 = j by omega, show j < 192 from h, hj, show 64+j < 256 by omega,
+      show 1344 + (64 + j) < 1600 by omega, show 8*P + (1344+(64+j)) = 8*(P+176)+j by omega]
+  · simp only [h, ↓reduceIte]
+    simp [show j - 192 < 64 by omega, hj, show 8*(P+200)+(j-192) = 8*(P+176)+j by omega]
+
+theorem odd_window {N : Nat} (d : BitVec N) (P : Nat) :
+    (hi 192 64 (rotl ((d.extractLsb' (8*(P+216)) 1600).extractLsb' 0 256)) ++ d.extractLsb' (8*(P+208)) 64)
+      = d.extractLsb' (8*(P+208)) 256 := by
+  apply BitVec.eq_of_getLsbD_eq; intro j hj
+  simp only [rotl, hi, BitVec.getLsbD_append, BitVec.getLsbD_extractLsb']
+  by_cases h : j < 64
+  · simp [h, hj]
+  · simp only [h, ↓reduceIte]
+    simp [show j - 64 < 192 by omega, hj, show ¬ 64 + (j-64) < 64 by omega, show j-64 < 256 by omega,
+      show j - 64 < 1600 by omega, show 8*(P+216) + (j-64) = 8*(P+208)+j by omega]
+
+theorem leaves_window (d : BitVec (8*candidate.sizes.trapdoor)) (i : Index) :
     leaves (sparse d) i = d.extractLsb' (8*digestAt i) 256 := by
-  unfold leaves c3pDigestWindow
-  split
-  · rename_i hi;unfold c3pEven at hi
-    apply BitVec.eq_of_getLsbD_eq_iff.mpr
-    intro j hj
-    have bound : 1344+j < 1600 := by omega
-    change ((d.extractLsb' (8*replyAt i) 1600).extractLsb' 1344 256).getLsbD j =
-      (d.extractLsb' (8*digestAt i) 256).getLsbD j
-    simp only [BitVec.getLsbD_extractLsb',decide_eq_true hj,
-      decide_eq_true bound,Bool.true_and]
-    rw [show 8*replyAt i+(1344+j)=8*digestAt i+j by unfold replyAt digestAt; omega]
-  · rename_i hi;unfold c3pEven at hi
-    apply BitVec.eq_of_getLsbD_eq_iff.mpr
-    intro j hj
-    have bound : 0+j < 1600 := by omega
-    change ((d.extractLsb' (8*replyAt i) 1600).extractLsb' 0 256).getLsbD j =
-      (d.extractLsb' (8*digestAt i) 256).getLsbD j
-    simp only [BitVec.getLsbD_extractLsb',decide_eq_true hj,
-      decide_eq_true bound,Bool.true_and]
-    rw [show 8*replyAt i+(0+j)=8*digestAt i+j by unfold replyAt digestAt; omega]
+  unfold leaves rot C18.window c3pDigestWindow
+  by_cases ev : c3pEven i
+  · simp only [ev, ↓reduceIte]
+    have := even_window d (pairAt i)
+    unfold c3pEven at ev
+    unfold c3pEvenDigest
+    change rotr (hi 192 64 ((d.extractLsb' (8*replyAt i) 1600).extractLsb' 1344 256) ++
+      d.extractLsb' (8*extraAt i) 64) = _
+    rw [show replyAt i = pairAt i by unfold replyAt; simp [ev],
+      show extraAt i = pairAt i + 200 by unfold extraAt; simp [ev],
+      show digestAt i = pairAt i + 176 by unfold digestAt; simp [ev]]
+    exact this
+  · simp only [ev, ↓reduceIte]
+    have := odd_window d (pairAt i)
+    unfold c3pEven at ev
+    unfold outputDigest
+    change hi 192 64 (rotl ((d.extractLsb' (8*replyAt i) 1600).extractLsb' 0 256)) ++
+      d.extractLsb' (8*extraAt i) 64 = _
+    have o : i.val%2 = 1 := by omega
+    rw [show replyAt i = pairAt i + 216 by unfold replyAt; simp [o],
+      show extraAt i = pairAt i + 208 by unfold extraAt; simp [o],
+      show digestAt i = pairAt i + 208 by unfold digestAt; simp [o]]
+    exact this
 
 abbrev Published := Commitment × candidate.scheme.Trapdoor
 def Matches (o : Oracle) (m : Message) (s : CompleteSaltTape120) (r : Published) : Prop :=

@@ -402,10 +402,10 @@ theorem scannedT {s : MachineState} {k : Nat} {gs : List Nat}
   exact ⟨pv,gs,_,_,hv,c⟩
 
 theorem prefix_runT (d : TD) (p : Positions) (pos : 0 < p.card) :
-    Seg (init d p) (5897 + 25*p.card) 0 (fun v => At 4374 v ∧ Total p.card v) := by
+    Seg (init d p) (5898 + 24*p.card) 0 (fun v => At 4374 v ∧ Total p.card v) := by
   have lim : p.card ≤ 16777216 := by
     change p.card ≤ LENGTH; simpa [Index] using Finset.card_le_univ p
-  rw [show 5897+25*p.card = (7+25*p.card) + (7+5883) by omega]
+  rw [show 5898+24*p.card = (7+(24*p.card+1)) + (7+5883) by omega]
   refine (marked d p pos lim).bind (a:=7+5883) (b:=0) ?_
   rintro n ⟨pn,h,gs,g⟩
   refine (scan_initT pn h g lim).bind (a:=5883) (b:=0) ?_

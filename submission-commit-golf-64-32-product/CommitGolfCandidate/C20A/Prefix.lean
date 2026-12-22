@@ -29,7 +29,7 @@ theorem Record.entry (p : Record b msg tree m s l g) {a z : Nat}
   · intro i hi' bound
     exact e.literal (p.raw i hi' bound) (by unfold msgAt at *;omega)
   · intro i hi'
-    exact e.saved (p.past i hi') (by unfold outAt;omega)
+    exact e.saved (p.past i hi') (by unfold spanAt;omega)
   · intro i hi'
     exact e.node (p.level i hi') (by unfold nodeAt;omega)
 

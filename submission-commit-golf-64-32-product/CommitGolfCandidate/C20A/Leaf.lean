@@ -116,24 +116,27 @@ theorem xorWindow (m : Mem) (a p : Nat) (u : Word) (y : Reply) (h : rd m a 1600 
 def finishLeaf (b : Ctx) (m : Mem) (n : Nat) :=
   let y := tagMem m n
   let u := rd y (msgAt n+32) 64
-  let s := put (put y (outAt n) (b.o.permutation (rd y (msgAt n+40) 1600))) (savedAt n) u
-  put s (outAt n+win n) (rd s (outAt n+win n) 64 ^^^ u)
+  let s := put y (outAt n) (b.o.permutation (rd y (msgAt n+40) 1600))
+  put s (savedAt n) (rd s (outAt n+win n) 64 ^^^ u)
 
 theorem finishSpec {m : Mem} {b : Ctx} {msg : MessageAt} {n : Nat} (pre : Salted b msg m n) :
     Saved b msg (finishLeaf b m n) n ∧
-    Frame (tagMem m n) (finishLeaf b m n) (outAt n) (savedAt n+8) := by
+    Frame (tagMem m n) (finishLeaf b m n) (spanAt n) (spanAt n+208) := by
   obtain ⟨u,x⟩ := assembled pre
   have w : win n ≤ 168 := by unfold win;split <;> omega
-  have dis : outAt n + 200 ≤ savedAt n := by unfold outAt savedAt;omega
+  have dis : savedAt n + 8 ≤ outAt n ∨ outAt n + 200 ≤ savedAt n := by
+    unfold outAt savedAt;omega
   unfold finishLeaf
   dsimp only
   rw [u,x]
+  have r : rd (put (tagMem m n) (outAt n) (b.o.permutation (wire b (msg n) n))) (outAt n) 1600 =
+      reply b (msg n) n := selfRead _ _ _
   constructor
   · constructor
-    · apply xorWindow _ _ _ _ _ _ w
-      rw [far _ _ (by omega)];exact selfRead _ _ _
-    · rw [far _ _ (by omega),selfRead]
-  · exact Frame.more (Frame.more (Frame.write (w := PERMUTATION_WIDTH) le_rfl (by unfold PERMUTATION_WIDTH;omega)) (by omega) (by omega))
-      (by omega) (by omega)
+    · rw [far _ _ (by omega)];exact r
+    · rw [selfRead, part r (win n) (by unfold win;split <;> omega)];rfl
+  · exact Frame.more (Frame.write (w := PERMUTATION_WIDTH) (by unfold spanAt outAt;omega)
+      (by unfold spanAt outAt PERMUTATION_WIDTH;omega)) (by unfold spanAt savedAt;omega)
+      (by unfold spanAt savedAt;omega)
 
 end C20A

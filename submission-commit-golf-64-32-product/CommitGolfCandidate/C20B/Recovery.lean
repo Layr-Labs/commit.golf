@@ -42,51 +42,25 @@ theorem inverse_frame (s : MachineState) (answer : BitVec 1600)
     BitVec.toNat_ofNat] at large
   omega
 
-/-- Word-level precondition just before the first SD at offset 2936. -/
-structure Selected (s : MachineState) (d : TD) (i : Index) : Prop where
+/-- Word-level precondition at the shared argument block: `x10` addresses the stored reply, which is
+the inverse's input as it stands. -/
+structure Armed (s : MachineState) (d : TD) (i : Index) : Prop where
   stored : Stored d s
   tag : s.getReg .x5 = 0
-  side : s.getReg .x1 = bv (i.val % 2)
-  pair : s.getReg .x26 = bv (8589934592 + pairAt i)
-  ptr : s.getReg .x2 + signExtend12 168 = bv (8589934592 + digestAt i)
-  old : s.getReg .x7 = wordAt s (8589934592 + digestAt i)
-  unmasked : s.getReg .x6 = s.getReg .x7 ^^^ (sparse d).lowWord i
+  src : s.getReg .x10 = bv (8589934592 + replyAt i)
 
-theorem selected_valid {s : MachineState} {i : Index}
-    (ptr : s.getReg .x2 + signExtend12 168 = bv (8589934592 + digestAt i)) :
-    accessValid (s.getReg .x2 + signExtend12 168) 8 = true := by
-  have bound : i.val < 16777216 := i.isLt
-  rw [ptr]
-  have addr : 8589934592 + digestAt i < 2^64 := by unfold digestAt pairAt; omega
-  simp only [accessValid, rangeValid, bv, BitVec.toNat_ofNat, Nat.mod_eq_of_lt addr, MEMORY_BYTES,
-    Bool.and_eq_true, decide_eq_true_eq]
-  unfold digestAt pairAt
-  omega
-
-def unmask (s : MachineState) :=
-  execInstrBr s (.SD .x2 .x6 168)
-
-def restore (s : MachineState) :=
-  execInstrBr s (.SD .x2 .x7 168)
-
-theorem inverse_args {s : MachineState} {d : TD} {i : Index} (sel : Selected s d i) :
-    let t := seq (unmask s) inverseArgs
+theorem inverse_args {s : MachineState} {d : TD} {i : Index} (sel : Armed s d i) :
+    let t := seq s permArgs
     oracleInput t = some (.inr (.inr (raw (sparse d) i))) := by
-  let t := seq (unmask s) inverseArgs
-  have src : t.getReg .x10 = bv (8589934592 + replyAt i) := by
-    change s.getReg .x26 + ((0#64 - s.getReg .x1) &&& signExtend12 200) = _
-    have lt : i.val % 2 < 2 := Nat.mod_lt _ (by decide)
-    rw [C19B.Op.pick200 sel.side lt, sel.pair, BitVec.ofNat_add_ofNat]
-    unfold replyAt
-    rw [Nat.mul_comm _ 200, Nat.add_assoc]
+  let t := seq s permArgs
+  have src : t.getReg .x10 = bv (8589934592 + replyAt i) := sel.src
   have lim : i.val < 16777216 := i.isLt
   have bound : 8589934592 + replyAt i + 200 ≤ 68719476736 := by unfold replyAt pairAt; omega
   have al : (8589934592 + replyAt i)%8=0 := by unfold replyAt pairAt; omega
   have addr : (t.getReg .x10).toNat = 8589934592 + replyAt i := by
     rw [src, bv, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   have buf : readBuffer t (8589934592 + replyAt i) 200 = raw (sparse d) i := by
-    change readBuffer (s.setMem (s.getReg .x2 + signExtend12 168) (s.getReg .x6)) _ 200 = _
-    rw [sel.ptr, sel.unmasked, sel.old]
+    change readBuffer s _ 200 = _
     exact sel.stored.inverse_input i
   change oracleInput t = _
   have a : (t.getReg .x11).toNat = 200 := rfl
@@ -96,21 +70,11 @@ theorem inverse_args {s : MachineState} {d : TD} {i : Index} (sel : Selected s d
     PERMUTATION_WIDTH, bound, buf]
   exact congrArg Sum.inr (BitVec.eq_of_toNat_eq (Nat.mod_eq_of_lt (BitVec.isLt _)))
 
-/-- The restored memory is identical to the entry memory at *every*
-address at or above 328, across the inverse and both stores. -/
-theorem restore_frame {s : MachineState} {d : TD} {i : Index}
-    (sel : Selected s d i) (ans : BitVec 1600) (x : Word) (large : 328 ≤ x.toNat) :
-    (restore (writeBits (seq (unmask s) inverseArgs) (bv 128) ans)).mem x = s.mem x := by
-  let t := seq (unmask s) inverseArgs
-  change ((writeBits t (bv 128) ans).setMem
-    ((writeBits t (bv 128) ans).getReg .x2 + signExtend12 168)
-    ((writeBits t (bv 128) ans).getReg .x7)).getMem x = _
-  rw [writeBits_register, writeBits_register, show t.getReg .x2 = s.getReg .x2 from rfl,
-    show t.getReg .x7 = s.getReg .x7 from rfl, sel.ptr, sel.old]
-  by_cases same : x = bv (8589934592 + digestAt i)
-  · rw [same, MachineState.getMem_setMem_eq]; rfl
-  · rw [MachineState.getMem_setMem_ne same, inverse_frame _ _ x large]
-    change (s.setMem (s.getReg .x2 + signExtend12 168) (s.getReg .x6)).getMem x = _
-    rw [sel.ptr, MachineState.getMem_setMem_ne same]; rfl
+/-- The inverse leaves every address at or above 328 unchanged. -/
+theorem perm_frame {s : MachineState} (ans : BitVec 1600) (x : Word) (large : 328 ≤ x.toNat) :
+    (writeBits (seq s permArgs) (bv 128) ans).mem x = s.mem x := by
+  change (writeBits (seq s permArgs) (bv 128) ans).getMem x = _
+  rw [inverse_frame _ _ x large]
+  rfl
 
 end C20B

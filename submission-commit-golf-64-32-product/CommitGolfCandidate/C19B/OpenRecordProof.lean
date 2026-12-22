@@ -10,34 +10,31 @@ set_option maxHeartbeats 2400000
 /-! One complete record. The exact per-record cost includes five extra
 instructions per carry and the full latency of every public call. The buddy's
 pointer (`x27`) is computed while the selected pair is read. -/
-theorem first_bytes : Piece Start WithIndex 2923 2972 40 56 76 1 := by
-  intro s a b u pc g cur hu aw bw
-  rw [show 76+5*((u+56)/64) = 11+(65+5*((u+56)/64)) by omega]
-  refine (findPair_run pc g cur).bind (a := 65+5*((u+56)/64)) (b := 1) ?_
-  rintro t ⟨pt,rt,ct,y,n,gt,lt,sel,extra,big⟩
-  rw [show 65+5*((u+56)/64) = 6+(59+5*((u+56)/64)) by omega]
-  refine (read_words pt ct gt lt sel extra big).bind (a := 59+5*((u+56)/64)) (b := 1) ?_
-  rintro v ⟨pv,rv,cv,gv,bit,ptr,bud⟩
-  rw [show 59+5*((u+56)/64) = 38+(21+5*((u+56)/64)) by omega]
-  refine (recover pv cv gv lt bit ptr).bind (a := 21+5*((u+56)/64)) (b := 0) ?_
+theorem first_bytes : Piece (fun s => Start s ∧ Consts s) (fun s => WithIndex s ∧ Consts s)
+    2942 2978 56 61 1 := by
+  intro s a b u pc ⟨g,k⟩ cur hu aw bw
+  rw [show 61+5*((u+56)/64) = 7+(54+5*((u+56)/64)) by omega]
+  refine (headPre_run pc g k cur).bind (a := 54+5*((u+56)/64)) (b := 1) ?_
+  rintro t ⟨pt,rt,ct,y,n,gt,lt,sel,ptr,big⟩
+  rw [show 54+5*((u+56)/64) = 36+(18+5*((u+56)/64)) by omega,show (1:Nat) = 1+0 from rfl]
+  refine (recover pt ct gt lt sel ptr big).bind (a := 18+5*((u+56)/64)) (b := 0) ?_
   rintro z ⟨pz,rz,cz,gz,kz⟩
-  rw [show 21+5*((u+56)/64) = (12+5*((u+56)/64))+9 by omega]
-  refine (saltWords_run (y := 0) pz cz hu rfl (by decide) (by decide) aw.front bw.front).bind (a := 9) (b := 0) ?_
+  rw [show 18+5*((u+56)/64) = (10+5*((u+56)/64))+8 by omega]
+  refine (saltWords_run (y := 0) pz cz hu rfl (by decide) (by decide) aw bw.front).bind (a := 8) (b := 0) ?_
   rintro j ⟨pj,sj,cj,kj⟩
   have lim := gz.lim; have al := gz.al
-  apply (pairWords_run pj cj (kj.trans (kz.trans bud)) (by omega) (by omega)
-    (aw.next 8 32 le_rfl (by decide)).front).imp
+  apply (pairWords_run pj cj (kj.trans kz) (by omega) (by omega) aw).imp
   rintro w ⟨pw,sw,cw⟩
   have keep := sj.trans sw
-  rw [show a+8+32=a+40 by omega] at cw
-  exact ⟨pw,gz.idx.stable keep,rt.trans (rv.trans (rz.trans keep.rest)),cw⟩
+  have r := rt.trans (rz.trans keep.rest)
+  exact ⟨pw,⟨gz.idx.stable keep,k.move r⟩,r,cw⟩
 
-theorem whole_record : Piece Start TallK 2923 3461 384 626 906 59 :=
-  first_bytes.join (first_level.join path (by decide)) (by decide)
+theorem whole_record : Piece (fun s => Start s ∧ Consts s) TallK 2942 3421 626 848 59 :=
+  Piece.join (first_bytes.join (first_level.join (Piece.keep lowerPath))) upperPath
 
 theorem record_body : RecordBody := by
-  intro s a b u i pc cur tag trap pairs src idx small hu aw bw
-  have pre : Start s := ⟨tag,trap,pairs,⟨i,src,idx⟩,small⟩
+  intro s a b u i pc cur tag trap pairs src idx small consts hu aw bw
+  have pre : Start s ∧ Consts s := ⟨⟨tag,trap,pairs,⟨i,src,idx⟩,small⟩,consts⟩
   have space : Space b (8*((u+626)/64)) :=
     ⟨bw.1,by have := bw.2.1;omega,bw.2.2⟩
   apply (whole_record pc pre cur hu aw space).imp

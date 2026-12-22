@@ -77,7 +77,7 @@ theorem hardStart (b : Ctx) (msg : MessageAt) (tree : Tree) (n h : Nat) (hh : h 
   have f : Frame d.m (put d.m 62 (BitVec.ofNat 16 (h+257))) 62 64 := Frame.write le_rfl (by decide)
   refine ⟨⟨p.endTape,(f.read (by decide)).trans p.pad,?_,?_⟩,fun _ _ _ => by omega,fun _ => selfRead _ _ _⟩
   · intro j hi
-    exact f.saved (p.saved j hi) (by unfold outAt;omega)
+    exact f.saved (p.saved j hi) (by unfold spanAt;omega)
   · intro j lo hi
     exact (p.heap j lo hi).frame f (by unfold nodeAt;omega)
 
@@ -114,8 +114,8 @@ theorem Layer.update (p : Layer b msg tree n h i m q) (bound : n ≤ 131072) (hi
     have s0 : Saved b msg z0 j := by
       rcases t with e|⟨_,t⟩
       · subst e;exact p.below.saved j hj
-      · exact t.saved (p.below.saved j hj) (by unfold outAt nodeAt;omega)
-    exact f.saved (a.saved s0 (by unfold outAt;omega)) (by unfold outAt nodeAt;omega)
+      · exact t.saved (p.below.saved j hj) (by unfold spanAt nodeAt;omega)
+    exact f.saved (a.saved s0 (by unfold spanAt;omega)) (by unfold spanAt nodeAt;omega)
   · intro j lo lim
     exact old j (by omega) (p.below.heap _ lo lim)
   · intro j lo lim

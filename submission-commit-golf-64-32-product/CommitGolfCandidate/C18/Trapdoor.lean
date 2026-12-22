@@ -2,7 +2,8 @@ import CommitGolfCandidate.C18.Leaf
 import CommitGolfCandidate.GradedReference.C8Spec
 
 /-! Reference reconstruction under the sparse 240N-byte trapdoor contract.
-The stored permutation block is Z, with a changed window, not the raw reply.
+The stored permutation block is the raw reply; beside it the trapdoor keeps the
+folded low word of the leaf window.
 Only heights 6 through 24 are ever assumed present in the heap. -/
 namespace GradedTwoPermutation.Sampling.C18
 open CommitGolf GradedParent GradedParent.C8
@@ -10,33 +11,25 @@ set_option autoImplicit false
 set_option maxHeartbeats 750000
 set_option maxRecDepth 8192
 
-def toggle (i : Index) (u : BitVec 64) (y : Block) : Block :=
-  (c3pSplit i).symm (twist ((0 : BitVec 192) ++ u) (c3pSplit i y))
-
-theorem toggle_twice (i : Index) (u : BitVec 64) (y : Block) :
-    toggle i u (toggle i u y) = y := by
-  unfold toggle
-  rw [Equiv.apply_symm_apply]
-  exact (congrArg (c3pSplit i).symm
-    ((twist ((0 : BitVec 192) ++ u)).left_inv (c3pSplit i y))).trans (Equiv.symm_apply_apply _ _)
-
-theorem window_toggle (i : Index) (u : BitVec 64) (y : Block) :
-    c3pDigestWindow i (toggle i u y) = c3pDigestWindow i y ^^^ ((0 : BitVec 192) ++ u) := by
-  rw [← c3p_split_digest, ← c3p_split_digest i y]
-  unfold toggle
-  rw [Equiv.apply_symm_apply]
-  rfl
+theorem xor_mask (x : BitVec 256) (f : BitVec 64) :
+    x ^^^ ((0 : BitVec 192) ++ f) = hi 192 64 x ++ (lo 192 64 x ^^^ f) := by
+  apply BitVec.eq_of_getLsbD_eq; intro j hj
+  simp only [hi, lo, BitVec.getLsbD_xor, BitVec.getLsbD_append, BitVec.getLsbD_extractLsb']
+  by_cases h : j < 64
+  · simp [h]
+  · simp only [h, ↓reduceIte]
+    simp [show j - 64 < 192 by omega, show 64 + (j-64) = j by omega]
 
 structure Sparse where
   stored : Index → Block
   lowWord : Index → BitVec 64
   high : Nat → Digest
 
-def leaves (t : Sparse) : DigestTape := fun i => c3pDigestWindow i (t.stored i)
+def leaves (t : Sparse) : DigestTape := fun i => rot i (hi 192 64 (window i (t.stored i)) ++ t.lowWord i)
 def nodes (t : Sparse) (c : Compression) (n : Nat) : Digest :=
   if n < 524288 then t.high n else gradedHeap c (leaves t) n
 
-def raw (t : Sparse) (i : Index) := toggle i (t.lowWord i) (t.stored i)
+def raw (t : Sparse) (i : Index) := t.stored i
 def recoverSalt (t : Sparse) (p : BiPermutation Block) (i : Index) : Salt120 :=
   saltField (p.inverse (raw t i))
 
@@ -51,8 +44,8 @@ instance (n : Nat) : Decidable (TagClass n) := by unfold TagClass; infer_instanc
 
 structure Fits (t : Sparse) (c : Compression) (p : BiPermutation Block) (m : Message)
     (s : CompleteSaltTape120) : Prop where
-  u : ∀ i, t.lowWord i = feed (c3pQ c (messageWords m i))
-  z : ∀ i, t.stored i = toggle i (t.lowWord i) (p.forward (input c i (messageWords m i) (s i)))
+  z : ∀ i, t.stored i = p.forward (input c i (messageWords m i) (s i))
+  u : ∀ i, t.lowWord i = lo 192 64 (window i (t.stored i)) ^^^ feed (c3pQ c (messageWords m i))
   high : ∀ n, 0 < n → n < 524288 → ¬ TagClass n → t.high n = gradedHeap c (tape c p m s) n
   low : ∀ n, 0 < n → n < 524288 →
     (t.high n).extractLsb' 0 240 = (gradedHeap c (tape c p m s) n).extractLsb' 0 240
@@ -61,14 +54,13 @@ variable {t : Sparse} {c : Compression} {p : BiPermutation Block} {m : Message} 
 
 theorem read_salt (h : Fits t c p m s) (i : Index) : recoverSalt t p i = s i := by
   unfold recoverSalt raw
-  rw [h.z i,toggle_twice,p.leftInverse]
+  rw [h.z i,p.leftInverse]
   exact salt_input _ _ _ _
 
 theorem read_leaves (h : Fits t c p m s) : leaves t = tape c p m s := by
   funext i
-  unfold leaves
-  rw [h.z i,window_toggle,h.u i]
-  rfl
+  unfold leaves tape digest mask
+  rw [h.u i, ← h.z i, xor_mask]
 
 theorem read_node (h : Fits t c p m s) (n : Nat) (g : 0 < n) (nt : ¬ TagClass n) :
     nodes t c n = gradedHeap c (tape c p m s) n := by

@@ -68,7 +68,7 @@ structure RL (j : Nat) (t : MachineState) (L : List PublicRow) : Prop where
   x23 : t.getReg .x23 = bv ((Q0 x f + 626 * j) % 64)
   x5 : t.getReg .x5 = 0
   regs : ∀ q, RK q → t.getReg q = s.getReg q
-  bytes : ∀ y, y < W64 → 328 ≤ y → (y < 512 ∨ 1024 ≤ y) → (y < 32768 ∨ 49152 ≤ y) →
+  bytes : ∀ y, y < W64 → 336 ≤ y → (y < 512 ∨ 1024 ≤ y) → (y < 32768 ∨ 49152 ≤ y) →
     (y < valAddr 0 ∨ valAddr j ≤ y) → t.getByte (bv y) = s.getByte (bv y)
   slots : ∀ n, n < 1024 → nw t (16384 + 32 * n) 4 < 2 ^ 238
   pad : 0 < j → PadOK t
@@ -125,7 +125,7 @@ theorem rl_step (P : PreRecord x f s) {j : Nat} {t : MachineState} {L : List Pub
   have inc' : ∀ r ∈ M, r ∈ L ++ M := fun r hr => List.mem_append_right _ hr
   have hg : i.val / 32768 < 512 := by have := idx_lt i; omega
   -- bytes outside this record's slot, seen byte and value block are kept
-  have keep : ∀ y, y < W64 → 328 ≤ y → (y < valAddr j ∨ valAddr j + 256 ≤ y) → y ≠ seenOf i.val →
+  have keep : ∀ y, y < W64 → 336 ≤ y → (y < valAddr j ∨ valAddr j + 256 ≤ y) → y ≠ seenOf i.val →
       (y < slotOf i.val ∨ slotOf i.val + 32 ≤ y) → u.getByte (bv y) = t.getByte (bv y) := B
   refine ⟨u, L ++ M, ⟨h.reach.trans R, ?_, ?_, ?_, ?_, ?_, ?_, ?_, y5, ?_, ?_, ?_, fun _ => pad, ?_⟩⟩
   · by_cases e1 : j + 1 = x.positions.card

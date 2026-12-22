@@ -15,9 +15,9 @@ def pathFields (f : Nat → Digest) (i : Index) := (List.range 15).map (sibling 
 /-- All fifteen levels of a single record. C20C.Chain supplies the
 instruction checks for every block in the frozen checker. -/
 theorem all_levels (o : Oracle) (d : DigestTape) (i : Index) :
-    Advance o (gradedHeap o.compression d) i 4437 0 5181 15
+    Advance o (gradedHeap o.compression d) i 4438 0 5181 15
       (pathFields (gradedHeap o.compression d) i) := by
-  have b1 : Advance o (gradedHeap o.compression d) i 4437 0 4466 1
+  have b1 : Advance o (gradedHeap o.compression d) i 4438 0 4466 1
       [sibling (gradedHeap o.compression d) i 0] := full1 o d i code1
   have b2 : Advance o (gradedHeap o.compression d) i 4466 1 4494 2
       [sibling (gradedHeap o.compression d) i 1] := full2 o d i code2

@@ -45,7 +45,7 @@ theorem row_stepU (o : Oracle) (td : TD) {s : MachineState} {p d e x y c a b u j
   rw [e2] at pv
   have mm : (seq t (incU d)).mem = t.mem := rfl
   have stay : Away t (seq t (incU d)) y 0 := fun z _ => congrFun mm z
-  exact ⟨pv,g.stable.save.trans ⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩,
+  exact ⟨pv,g.stable.save.trans ⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩,
     ⟨r.tag,sx,r.bytes,sy,r.kind,r.count⟩,⟨(g.cursor cur).fast,(g.cursor cur).slow,(g.cursor cur).used⟩,
     (show (seq t (incU d)).getReg .x24 = s.getReg .x24 from rg .x24),
     fun z hz => (congrFun mm z).trans (fr z hz),
@@ -84,7 +84,7 @@ theorem row_lastU (o : Oracle) (td : TD) {s : MachineState} {p e x y c a b u j :
   rw [e2] at pv
   have mm : (seq t [.ADDI .x12 .x12 32]).mem = t.mem := rfl
   have stay : Away t (seq t [.ADDI .x12 .x12 32]) y 0 := fun z _ => congrFun mm z
-  exact ⟨pv,g.stable.save.trans ⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩,
+  exact ⟨pv,g.stable.save.trans ⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩,
     sy,⟨(g.cursor cur).fast,(g.cursor cur).slow,(g.cursor cur).used⟩,
     (show (seq t [.ADDI .x12 .x12 32]).getReg .x24 = s.getReg .x24 from rg .x24),
     fun z hz => (congrFun mm z).trans (fr z hz),
@@ -139,16 +139,16 @@ theorem rebuild_rowsU (o : Oracle) (td : TD) {p d e a b u c : Nat}
 
 /-- A jump stage: every predicate that depends only on registers and memory
 passes through a `JAL x0`. -/
-theorem jump_stage (o : Oracle) (td : TD) {P : MachineState → Prop} {p q : Nat} {off : BitVec 21}
+theorem jump_stage {lag : Nat} (o : Oracle) (td : TD) {P : MachineState → Prop} {p q : Nat} {off : BitVec 21}
     (op : atWord p = some (.JAL .x0 off)) (dest : tgt p (signExtend21 off).toNat = some q)
     (keep : ∀ s : MachineState, P s → P (execInstrBr s (.JAL .x0 off))) :
-    Stage o td P P p q [] := by
+    Stage lag lag o td P P p q [] := by
   intro s b fs pc pre stored stream room
   apply (fixedOrd (o := o) pc op (by simp) (t := execInstrBr s (.JAL .x0 off)) rfl).reaches.imp
   rintro _ rfl
   rw [List.append_nil]
   have c := stream.cursor
-  exact ⟨pc_branch pc _ rfl dest,keep s pre,⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+  exact ⟨pc_branch pc _ rfl dest,keep s pre,⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
     fun _ _ _ => rfl⟩,stream.fast,stream.slow,stream.carry,c.fast,c.slow,c.used⟩
 
 theorem jal_same (s : MachineState) (off : BitVec 21) :

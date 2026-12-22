@@ -72,7 +72,7 @@ theorem actual_caps (p : Positions) : Caps (frontier p).length (leaves16 (fronti
   constructor <;> omega
 
 theorem initial_streams {s : MachineState} {k f l : Nat}
-    (h : Live k f l 0 s) (zero : s.getReg .x24 = 0) :
+    (h : LiveAt k k f l 0 s) (zero : s.getReg .x24 = 0) :
     Streams s (origin k f) [] := by
   constructor
   · intro i hi; exact False.elim (Nat.not_lt_zero i hi)
@@ -89,7 +89,7 @@ theorem layout_cut (o : Oracle) {s : MachineState} {m : Message} {salts : Comple
     (pc : At 4374 s)
     (h : Scan p.card g (frontier p).length (leaves16 (frontier p)) s) :
     FixedCut o s 22 37 0 (fun v => At 4396 v ∧ v.mem = s.mem ∧
-      Live p.card (frontier p).length (leaves16 (frontier p)) 0 v ∧
+      LiveAt p.card p.card (frontier p).length (leaves16 (frontier p)) 0 v ∧
       Streams v (slowBase (fields o r.2 p)) [] ∧
       v.getReg .x25 = bv (encodeFields (fields o r.2 p)).length) := by
   have lim : p.card ≤ 16777216 := by
@@ -110,7 +110,7 @@ theorem layout_cut (o : Oracle) {s : MachineState} {m : Message} {salts : Comple
   have start : s.getReg .x15 + x = w (origin k f) := by
     rw [h.out,hx]; exact BitVec.ofNat_add_ofNat 34359738368 _
   have pairs : s.getReg .x9 + w 536870912 = 9126805504 := by rw [h.trap]; rfl
-  have live : Live k f l 0 (seq s lengths) :=
+  have live : LiveAt k k f l 0 (seq s lengths) :=
     ⟨h.loaded,rfl,h.trap,h.size,h.start,h.begin,h.endPtr,len,pairs,h.out,start,rfl⟩
   apply (fixedStraight pc lengths_code valid).imp
   rintro _ ⟨pt,rfl⟩

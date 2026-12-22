@@ -47,8 +47,15 @@ structure Base (k : Nat) (s : MachineState) : Prop where
 structure MarkInv (k j : Nat) (s : MachineState)  : Prop extends Base k s where
   tag : s.getReg .x3 = 1
   ptr : s.getReg .x1 = w (17179869184+8*j)
-  left : s.getReg .x2 = w (k-j)
+  left : s.getReg .x2 = w (17179869184+8*k)
   flags : ∃ gs, Marks s gs
+
+theorem end_ptr (k : Nat) (lim : k ≤ 16777216) :
+    (w k <<< (3 : Nat)) + w 17179869184 = w (17179869184+8*k) := by
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_add,BitVec.toNat_shiftLeft,Nat.shiftLeft_eq]
+  simp only [w,BitVec.toNat_ofNat,two_pow_64,show (2:Nat)^3 = 8 by rfl]
+  omega
 
 theorem pcPut (s : MachineState) (x : Word) : (s.setPC x).pc = x := rfl
 theorem begin_mark (d : TD) (p : Positions) (pos : 0 < p.card) (lim : p.card ≤ 16777216) :
@@ -74,8 +81,8 @@ theorem begin_mark (d : TD) (p : Positions) (pos : 0 < p.card) (lim : p.card ≤
   apply (straight hp boot_code v).imp
   rintro _ ⟨pc',rfl⟩
   refine ⟨pc',⟨⟨rfl,rfl,rfl,rfl,load_init d p⟩,rfl,rfl,?_,⟨[],?_⟩⟩⟩
-  · change w p.card + 0#64 = w (p.card-0)
-    rw [BitVec.add_zero,Nat.sub_zero]
+  · change (w p.card <<< (3 : Nat)) + w 17179869184 = _
+    exact end_ptr p.card lim
   intro e n he b
   change flag (init d p) n = _
   rw [clear_init _ _ _ (lvl_lt b)]

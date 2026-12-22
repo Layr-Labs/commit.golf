@@ -89,7 +89,7 @@ theorem inc {s : MachineState} {p d x y n a b u : Nat} (pc : At p s)
     rw [h.dst];exact BitVec.ofNat_add_ofNat y 32
   apply (straight pc cov ok).imp
   rintro _ ⟨pt,rfl⟩
-  exact ⟨pt,⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩,
+  exact ⟨pt,⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩,
     ⟨h.tag,sx,h.bytes,sy,h.kind,e⟩,cur.fast,cur.slow,cur.used⟩
 
 end C19B.Op

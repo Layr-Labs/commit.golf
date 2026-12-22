@@ -47,10 +47,12 @@ abbrev Reply := BitVec 1600
 abbrev Tree := Nat → Dg
 
 def msgAt (n : Nat) := 4096+256*n
-def outAt (n : Nat) := 9126805504+416*(n/2)+200*(n%2)
-def savedAt (n : Nat) := 9126805904+416*(n/2)+8*(n%2)
+def outAt (n : Nat) := 9126805504+416*(n/2)+216*(n%2)
+def savedAt (n : Nat) := 9126805704+416*(n/2)+8*(n%2)
+/-- The bytes a leaf writes: the even leaf owns pair bytes 0..208, the odd one 208..416. -/
+def spanAt (n : Nat) := 9126805504+416*(n/2)+208*(n%2)
 def nodeAt (n : Nat) := 8589934592+32*n
-def win (n : Nat) := if n%2=0 then 168 else 0
+def win (n : Nat) := if n%2=0 then 168 else 24
 
 def qWord (b : Ctx) (v : BitVec 2048) : Dg := b.o.compression (v.extractLsb' 0 512)
 def rWord (b : Ctx) (v : BitVec 2048) : Dg := b.o.compression (v.extractLsb' 1536 512)
@@ -62,7 +64,14 @@ def wire (b : Ctx) (v : BitVec 2048) (n : Nat) : Reply :=
 def twistWord (y : Reply) (u : Word) (off : Nat) : Reply :=
   y ^^^ (u.zeroExtend 1600 <<< (8*off))
 def reply (b : Ctx) (v : BitVec 2048) (n : Nat) : Reply :=
-  twistWord (b.o.permutation (wire b v n)) (lowWord b v) (win n)
+  b.o.permutation (wire b v n)
+/-- The folded word stored beside the reply. -/
+def foldWord (b : Ctx) (v : BitVec 2048) (n : Nat) : Word :=
+  (reply b v n).extractLsb' (8*win n) 64 ^^^ lowWord b v
+/-- The leaf digest as it sits in memory (pair bytes 176..208 or 208..240). -/
+def leafVal (b : Ctx) (v : BitVec 2048) (n : Nat) : Dg :=
+  if n%2=0 then foldWord b v n ++ (reply b v n).extractLsb' (8*176) 192
+  else (reply b v n).extractLsb' 0 192 ++ foldWord b v n
 
 def keepLow (w : Nat) (v : Dg) : Dg := BitVec.ofNat 256 (v.toNat % 2^w)
 theorem bit_keepLow (w j : Nat) (v : Dg) (hj : j < 256) :
@@ -82,7 +91,7 @@ def hardValue (b : Ctx) (tree : Tree) (h k w n : Nat) :=
     (b.o.compression ((BitVec.ofNat 16 (h+1) ++ (tree (2*n+1)).extractLsb' 0 240) ++ tree (2*n))))
 
 def Saved (b : Ctx) (msg : MessageAt) (m : Mem) (n : Nat) : Prop :=
-  rd m (outAt n) 1600 = reply b (msg n) n ∧ rd m (savedAt n) 64 = lowWord b (msg n)
+  rd m (outAt n) 1600 = reply b (msg n) n ∧ rd m (savedAt n) 64 = foldWord b (msg n) n
 def Node (tree : Tree) (m : Mem) (n : Nat) := rd m (nodeAt n) 256 = tree n
 def Literal (msg : MessageAt) (m : Mem) (n : Nat) := rd m (msgAt n) 2048 = msg n
 def Mixed (b : Ctx) (msg : MessageAt) (m : Mem) (n : Nat) :=
@@ -95,9 +104,10 @@ def Salted (b : Ctx) (msg : MessageAt) (m : Mem) (n : Nat) :=
 
 theorem Frame.saved {m m' : Mem} {a z n : Nat} {b : Ctx} {msg : MessageAt}
     (e : Frame m m' a z) (h : Saved b msg m n)
-    (dis : savedAt n + 8 ≤ a ∨ z ≤ outAt n) : Saved b msg m' n := by
+    (dis : spanAt n + 208 ≤ a ∨ z ≤ spanAt n) : Saved b msg m' n := by
   unfold Saved
-  unfold savedAt outAt at dis ⊢
+  unfold spanAt at dis
+  unfold savedAt outAt
   rw [e.read (by omega),e.read (by omega)]
   exact h
 

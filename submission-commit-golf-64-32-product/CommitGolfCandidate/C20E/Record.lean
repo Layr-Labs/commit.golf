@@ -24,7 +24,7 @@ structure RecordPost (s t : MachineState) (i : Index) (v A Q : Nat) (fs : Fields
   group : nw t 128 4 = (heap (c4Group i)).toNat
   pad : PadOK t
   regs : ∀ q, Unchanged q → t.getReg q = s.getReg q
-  mem : ∀ a, a%8=0 → a+8 ≤ W64 → 328 ≤ a → (a+8 ≤ v ∨ v+256 ≤ a) →
+  mem : ∀ a, a%8=0 → a+8 ≤ W64 → 336 ≤ a → (a+8 ≤ v ∨ v+256 ≤ a) →
     t.getMem (bv a) = s.getMem (bv a)
 
 theorem widths_path (f : Nat → Digest) (i : Index) :
@@ -62,7 +62,7 @@ theorem record (o : Oracle) (m : Message) (z : CompleteSaltTape120) (i : Index)
     rw [show nodeAt i.val 0 = LENGTH+i.val by unfold nodeAt;rw [Nat.pow_zero,Nat.div_one];rfl]
     change _ = (gradedHeap o.compression d (LENGTH+i.val)).toNat
     rw [gradedHeap_leaf];exact eq
-  have start : Path f i 0 4437 (A+8) (Q+56) (pathFields f i ++ fs) u := by
+  have start : Path f i 0 4438 (A+8) (Q+56) (pathFields f i ++ fs) u := by
     refine ⟨pc',r19,r26,x15,x22,x23,?_,x11,x13,by simp,?_,value⟩
     · rw [G] <;> first | decide | exact r5
     · exact dec.tail.move fun j h l r => M j h l (by unfold proofBase at r;omega) (.inr (by omega))

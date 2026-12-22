@@ -47,11 +47,11 @@ theorem Layer.jump {td : TD} {o : Oracle} {i : Index} {x n : Nat} {s : MachineSt
     Layer td o i x n (execInstrBr s (.JAL .x0 off)) :=
   h.move (jal_same s off).stable al lim (fun _ _ => rfl)
 
-theorem build_stage (o : Oracle) (td : TD) (i : Index) {p d e n y z : Nat}
+theorem build_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p d e n y z : Nat}
     (he : e ≤ 1) (hd : d < 2048) (good : d%8=0) (lod : 64 ≤ d)
     (cov : covers p (rowsU d e n) = true) (hz : p+(3+e)*n+(2+e) = z)
     (al : y%8=0) (lim : y+32*(n+1) ≤ 8192) :
-    Stage o td (Config td o i y (n+1) d e) (Layer td o i y (n+1)) p z [] := by
+    Stage lag lag o td (Config td o i y (n+1) d e) (Layer td o i y (n+1)) p z [] := by
   intro s b fs pc pre stored stream room
   rw [List.append_nil] at room ⊢
   obtain ⟨x,c,row,ins⟩ := pre.src
@@ -63,9 +63,10 @@ theorem build_stage (o : Oracle) (td : TD) (i : Index) {p d e n y z : Nat}
     ⟨sv.rest,fun z lo _ => keep z (Or.inr (by omega))⟩,?_⟩
   exact stream.move room (fun z lo => keep z (Or.inr (by unfold proofBase at lo;omega))) cur c
 
-theorem configure_stage (o : Oracle) (td : TD) (i : Index) :
-    Stage o td (Chosen i) (Config td o i 2048 32 416 0) 2972 2984 [] := by
-  intro s b fs pc pre stored stream room
+theorem configure_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) :
+    Stage lag lag o td (fun s => Chosen i s ∧ Consts s) (fun s => Config td o i 2048 32 416 0 s ∧ Consts s)
+      2978 2985 [] := by
+  intro s b fs pc ⟨pre,k⟩ stored stream room
   have ok : linearOK s configureJ := by
     simp only [configureJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
@@ -73,14 +74,8 @@ theorem configure_stage (o : Oracle) (td : TD) (i : Index) :
   have idx : (s.getReg .x19).toNat = i.val := by
     rw [pre.idx,bv,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by have := g.idx;have : i.val < 16777216 := i.isLt;omega)]
   have eq : (seq s configureJ).getReg .x10 = bv (firstSource i) := by
-    simp (disch := decide) only [seq,configureJ,List.foldl_cons,List.foldl_nil,execInstrBr,
-      MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq]
-    change s.getReg .x28 + ((s.getReg .x19 >>> (6:Nat)) <<< (10:Nat) + (s.getReg .x19 >>> (6:Nat)) <<< (12:Nat) +
-      ((s.getReg .x19 >>> (6:Nat)) <<< (12:Nat)) <<< (1:Nat)) + signExtend12 168 = _
-    rw [show s.getReg .x28 = bv 9126805504 from g.pairs,
-      times13312 (shifted_small 6 g.idx) (by have := g.idx; omega),idx]
-    unfold bv
-    rw [BitVec.ofNat_add_ofNat,show signExtend12 168 = BitVec.ofNat 64 168 from rfl,BitVec.ofNat_add_ofNat]
+    change (s.getReg .x19 &&& signExtend12 4032) * s.getReg .x29 + s.getReg .x31 = _
+    rw [k.x29,k.x31,rowSource g.idx,idx]
     rfl
   have pa : groupBase i 32 = firstParent i := by unfold groupBase firstParent;omega
   have c := stream.cursor
@@ -89,9 +84,9 @@ theorem configure_stage (o : Oracle) (td : TD) (i : Index) :
   apply (fixedStraight pc configure_code ok).reaches.imp
   rintro _ ⟨pt,rfl⟩
   rw [List.append_nil]
-  refine ⟨pt,⟨⟨⟨g.tag,g.trap,g.pairs,g.idx⟩,pre.idx⟩,⟨g.tag,g.trap,g.idx,rfl,rfl,?_,?_⟩,
-    firstSource i,_,row_any _ _ g.tag eq rfl ?_ rfl,src⟩,
-    ⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,fun _ _ _ => rfl⟩,
+  refine ⟨pt,⟨⟨⟨⟨g.tag,g.trap,g.pairs,g.idx⟩,pre.idx⟩,⟨g.tag,g.trap,g.idx,rfl,rfl,?_,?_⟩,
+    firstSource i,_,row_any _ _ g.tag eq rfl ?_ rfl,src⟩,⟨k.1,k.2.1,k.2.2⟩⟩,
+    ⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,fun _ _ _ => rfl⟩,
     stream.fast,stream.slow,stream.carry,c.fast,c.slow,c.used⟩
   all_goals
     simp (disch := decide) only [seq,configureJ,List.foldl_cons,List.foldl_nil,execInstrBr,
@@ -99,10 +94,10 @@ theorem configure_stage (o : Oracle) (td : TD) (i : Index) :
       show s.getReg .x0 = 0#64 from rfl]
     decide
 
-theorem prepare_stage (o : Oracle) (td : TD) (i : Index) {x y p n : Nat}
+theorem prepare_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {x y p n : Nat}
     (cov : covers p prepJ = true) (size : n ≤ 16) (nlo : 2 ≤ n) (al : x%8=0)
     (adj : x+64*n=y) (lim : y ≤ 8192) :
-    Stage o td (Layer td o i x (2*n)) (Config td o i y n 64 1) p (p+2) [] := by
+    Stage lag lag o td (Layer td o i x (2*n)) (Config td o i y n 64 1) p (p+2) [] := by
   intro s b fs pc pre stored stream room
   have ok : linearOK s prepJ := by
     simp only [prepJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
@@ -125,6 +120,6 @@ theorem prepare_stage (o : Oracle) (td : TD) (i : Index) {x y p n : Nat}
   rintro _ ⟨pt,rfl⟩
   rw [List.append_nil]
   exact ⟨pt,⟨⟨⟨h.tag,h.trap,ch.env.pairs,h.idx⟩,ch.idx⟩,⟨h.tag,h.trap,h.idx,h.bytes,h.kind,Y,h.dst⟩,
-    x,_,row_any _ _ h.tag X h.bytes h.dst h.kind,ins⟩,⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+    x,_,row_any _ _ h.tag X h.bytes h.dst h.kind,ins⟩,⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
     fun _ _ _ => rfl⟩,stream.fast,stream.slow,stream.carry,c.fast,c.slow,c.used⟩
 end C20B

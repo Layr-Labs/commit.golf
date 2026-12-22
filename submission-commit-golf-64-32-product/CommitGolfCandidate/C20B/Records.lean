@@ -11,12 +11,12 @@ set_option exponentiation.threshold 2048
 
 theorem batch_loop {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) {b len j : Nat} {ns : List Nat} {xs : List Index}
-    {fs : Fields} {s : MachineState} (pc : At 2923 s)
+    {fs : Fields} {s : MachineState} (pc : At 2942 s)
     (h : Batch r.2 b len ns j xs fs s) (lim : j+xs.length ≤ 16777216) (pos : 0 < xs.length)
     (cap : ns.length ≤ 256)
     (room : Room b (fs++xs.flatMap (record (sparse r.2) o.compression (perm o)))) :
     Reaches o s (fun t => At 4863 t ∧ Front r.2 b len 8192
-      (fs++xs.flatMap (record (sparse r.2) o.compression (perm o))) ns t) := by
+      (fs++xs.flatMap (record (sparse r.2) o.compression (perm o))) ns t ∧ Consts t) := by
   induction xs generalizing j s fs with
   | nil => simp at pos
   | cons i xs ih =>
@@ -31,7 +31,7 @@ theorem batch_loop {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r :
       have eq := List.eq_nil_of_length_eq_zero e
       subst xs
       rw [List.flatMap_nil,List.append_nil]
-      exact ⟨0,0,0,t,⟨pt,ht.front⟩,fun _ => by simp [Execution.charge]⟩
+      exact ⟨0,0,0,t,⟨pt,ht.front,ht.consts⟩,fun _ => by simp [Execution.charge]⟩
     rw [ite_eq_right e] at pt
     exact ih pt ht (by omega) (by omega) room
 
@@ -49,20 +49,29 @@ theorem finish_scan {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r 
   have card : (order p).length = p.card := by simp [order]
   refine (layout_cut o ok pc scan).reaches.bind ?_
   rintro v ⟨pv,mem,live,stream,len⟩
-  have start : Batch r.2 (slowBase (fields o r.2 p)) (encodeFields (fields o r.2 p)).length
-      (frontier p) 0 (order p) [] v :=
-    ⟨⟨stored.frame (fun x _ _ => congrFun mem x),stream,live.trap,live.begin,live.endPtr,len,
-      data.move le_rfl (by omega) (fun x _ _ => congrFun mem x)⟩,live.tag,live.pairs,
-      by rw [card];exact live.left,live.index,
-      idx.move (by omega) (fun x _ _ => congrFun mem x)⟩
   have rm : Room (slowBase (fields o r.2 p)) (recordsFor r.2 o p ++
       (frontier p).map (capField r.2 o)) := (reference_room ok p).1
   rw [records_order r.2 o p] at rm
-  refine (fixedOrd (i := .JAL .x0 2091260) pv (by decide +kernel) (by simp)
-    (t := execInstrBr v (.JAL .x0 2091260)) rfl).reaches.bind ?_
+  have valid : linearOK v loopSetup := by
+    simp only [loopSetup,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
+      instructionCycles,↓reduceIte,pcPut]; simp
+  refine (fixedStraight pv loopSetup_code valid).reaches.bind ?_
+  rintro _ ⟨pu,rfl⟩
+  have c := stream.cursor
+  have last : (seq v loopSetup).getReg .x16 = bv (17179869184+8*(0+(order p).length)) := by
+    change (v.getReg .x16 <<< (3 : Nat)) + v.getReg .x18 = _
+    rw [live.left,live.index,Nat.zero_add,card]; exact endIndex_value p.card
+  have start : Batch r.2 (slowBase (fields o r.2 p)) (encodeFields (fields o r.2 p)).length
+      (frontier p) 0 (order p) [] (seq v loopSetup) :=
+    ⟨⟨stored.frame (fun x _ _ => congrFun mem x),
+      ⟨stream.fast,stream.slow,stream.carry,c.fast,c.slow,c.used⟩,live.trap,live.begin,live.endPtr,len,
+      data.move le_rfl (by omega) (fun x _ _ => congrFun mem x)⟩,live.tag,live.pairs,last,live.index,
+      idx.move (by omega) (fun x _ _ => congrFun mem x),loopSetup_consts live.trap live.pairs⟩
+  refine (fixedOrd (i := .JAL .x0 2091304) pu (by decide +kernel) (by simp)
+    (t := execInstrBr (seq v loopSetup) (.JAL .x0 2091304)) rfl).reaches.bind ?_
   rintro _ rfl
-  have pj : At 2923 (execInstrBr v (.JAL .x0 2091260)) :=
-    pc_branch pv (signExtend21 2091260) rfl (by decide +kernel)
+  have pj : At 2942 (execInstrBr (seq v loopSetup) (.JAL .x0 2091304)) :=
+    pc_branch pu (signExtend21 2091304) rfl (by decide +kernel)
   have h := batch_loop ok pj (start.pc _) (by omega) (by omega) cap (by rw [List.nil_append];exact rm.left)
   rw [List.nil_append,← records_order r.2 o p] at h
   exact h

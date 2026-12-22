@@ -9,19 +9,20 @@ set_option maxRecDepth 8192
 set_option exponentiation.threshold 2048
 
 
-structure Copied (s t : MachineState) (a b u y bytes : Nat) : Prop where
+/-- A whole-word copy of `bytes` bytes to `a`; `e` is the value left in `x15`. -/
+structure Copied (e : Nat) (s t : MachineState) (a b u y bytes : Nat) : Prop where
   stable : Stable s t
   carry : t.getReg .x24 = s.getReg .x24
-  cur : Cursor (a+bytes) b u t
+  cur : Cursor e b u t
   keep : Away s t a bytes
   words : ∀ k, 8*k < bytes → wordAt t (a+8*k) = wordAt s (y+8*k)
 
-theorem Copied.streams {s t : MachineState} {fs : Fields} {b y bytes : Nat} {v : Digest}
-    (h : Copied s t (fastEnd fs) (slowEnd b fs) (fill fs) y bytes)
-    (prev : Streams s b fs) (al : bytes%8=0)
+theorem Copied.streams {lag lag' e : Nat} {s t : MachineState} {fs : Fields} {b y bytes : Nat} {v : Digest}
+    (h : Copied e s t (fastEnd fs) (slowEnd b fs) (fill fs) y bytes)
+    (prev : StreamsL lag s b fs) (he : e+lag' = fastEnd fs+bytes) (al : bytes%8=0)
     (room : Room b (fs++[(8*bytes,v)]))
     (src : ∀ k, 8*k < bytes → wordAt s (y+8*k) = v.extractLsb' (64*k) 64) :
-    Streams t b (fs++[(8*bytes,v)]) := by
+    StreamsL lag' t b (fs++[(8*bytes,v)]) := by
   have fa : fastEnd (fs++[(8*bytes,v)]) = fastEnd fs + bytes := by
     rw [fastEnd_append]
     simp only [widths,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil]
@@ -53,8 +54,8 @@ theorem Copied.streams {s t : MachineState} {fs : Fields} {b y bytes : Nat} {v :
     exact Or.inr (by omega)
   · rw [sl,h.carry]; exact prev.carry
   · rw [sl]
-    change Cursor (fastEnd (fs++[(8*bytes,v)])) _ _ _
-    rw [fa]
+    change Cursor (fastEnd (fs++[(8*bytes,v)]) - lag') _ _ _
+    rw [fa,← he,Nat.add_sub_cancel]
     exact h.cur
 
 theorem add_small (base off : Nat) (h : off < 2048) :

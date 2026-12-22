@@ -71,7 +71,7 @@ theorem cycleU {p d e x y c a b u : Nat} {s : MachineState} (he : e ≤ 1) (hd :
   rintro _ ⟨pv,rfl⟩
   have e2 : p+1+e+(incU d).length = p+(3+e) := by simp only [incU,List.length_cons,List.length_nil]; omega
   rw [e2] at pv
-  exact ⟨pv,h.stable.save.trans ⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩,
+  exact ⟨pv,h.stable.save.trans ⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩,
     ⟨r.tag,sx,r.bytes,sy,r.kind,r.count⟩,⟨(h.cursor cur).fast,(h.cursor cur).slow,(h.cursor cur).used⟩,
     show (seq z (incU d)).getReg .x27 = s.getReg .x27 from h.reg .x27⟩
 
@@ -98,7 +98,7 @@ theorem lastRowU {p e x y c a b u : Nat} {s : MachineState} (he : e ≤ 1)
   rintro _ ⟨pv,rfl⟩
   have e2 : p+1+e+[Instr.ADDI .x12 .x12 32].length = p+(2+e) := by simp; omega
   rw [e2] at pv
-  exact ⟨pv,h.stable.save.trans ⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩,
+  exact ⟨pv,h.stable.save.trans ⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩,
     sy,⟨(h.cursor cur).fast,(h.cursor cur).slow,(h.cursor cur).used⟩,
     show (seq z [Instr.ADDI .x12 .x12 32]).getReg .x10 = bv x from r.source,
     show (seq z [Instr.ADDI .x12 .x12 32]).getReg .x27 = s.getReg .x27 from h.reg .x27⟩

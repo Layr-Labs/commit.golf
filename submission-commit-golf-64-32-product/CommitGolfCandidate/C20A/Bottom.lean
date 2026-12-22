@@ -117,7 +117,7 @@ theorem groupMap (law : Bottom b msg tree) (ht : t ≤ 4095) (hi : i ≤ 63) :
   · intro j lo hi'
     exact fr.literal (rec.raw j lo hi') (by unfold nodeAt msgAt;omega)
   · intro j hj
-    exact fr.saved (rec.past j hj) (by unfold nodeAt outAt;omega)
+    exact fr.saved (rec.past j hj) (by unfold nodeAt spanAt;omega)
   · intro j hj
     by_cases eq : j=64*t+i
     · subst j;exact h
@@ -137,7 +137,7 @@ theorem groupMapD (law : Bottom b msg tree) (L : Nat) (ht : t ≤ 4095) (hi : i 
   · intro j lo hi'
     exact fr.literal (rec.raw j lo hi') (by unfold nodeAt msgAt;omega)
   · intro j hj
-    exact fr.saved (rec.past j hj) (by unfold nodeAt outAt;omega)
+    exact fr.saved (rec.past j hj) (by unfold nodeAt spanAt;omega)
   · intro j hj
     by_cases eq : j=64*t+i
     · subst j;exact h

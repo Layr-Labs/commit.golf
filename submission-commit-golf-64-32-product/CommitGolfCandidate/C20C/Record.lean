@@ -61,7 +61,7 @@ theorem record_run {o : Oracle} {s : MachineState} {X v A Q c : Nat} (i : Index)
       t.getReg .x15 = bv (A + 384) ∧ t.getReg .x22 = bv (8 * ((Q + 626) / 64)) ∧
       t.getReg .x23 = bv ((Q + 626) % 64) ∧ t.getReg .x5 = 0 ∧ PadOK t ∧
       (∀ q, RK q → t.getReg q = s.getReg q) ∧
-      (∀ x < W64, 328 ≤ x → (x < v ∨ v + 256 ≤ x) → x ≠ seenOf i.val →
+      (∀ x < W64, 336 ≤ x → (x < v ∨ v + 256 ≤ x) → x ≠ seenOf i.val →
         (x < slotOf i.val ∨ slotOf i.val + 32 ≤ x) → t.getByte (bv x) = s.getByte (bv x)) ∧
       (s.getByte (bv (seenOf i.val)) ≠ 0 → nw t (slotOf i.val) 4 = nw s (slotOf i.val) 4)) := by
   have hI : i.val < 2 ^ 24 := i.isLt
@@ -85,7 +85,7 @@ theorem record_run {o : Oracle} {s : MachineState} {X v A Q c : Nat} (i : Index)
     apply G1 <;> rcases hq with h | h | h | h | h <;> subst h <;> decide
   -- levels
   obtain ⟨t2, Ll, R2, A2, P2, b2, I2, F2⟩ :=
-    levels_run (o := o) (I := I) (A := A + 8) (Q := Q + 56) (D := (1 - I % 2) * 168 + 128) A1 hI y19 y26 y15
+    levels_run (o := o) (I := I) (A := A + 8) (Q := Q + 56) (D := (1 - I % 2) * 184 + 120) A1 hI y19 y26 y15
       y22 y23 (by rw [k1 _ (by simp)]; exact r5) y11 y13 (by omega) (by omega) (by omega) (by omega) (by omega)
       (by omega) (by omega) (by rw [show Q + 56 + 570 = Q + 626 by omega]; exact hiT)
   rw [DG, ofNat_toNat256] at P2

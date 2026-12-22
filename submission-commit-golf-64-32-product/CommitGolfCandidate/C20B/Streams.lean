@@ -25,12 +25,17 @@ def Written (s : MachineState) (base : Nat) (bs : List Bool) : Prop :=
 def Complete (s : MachineState) (base : Nat) (bs : List Bool) : Prop :=
   ∀ k, 64*k < bs.length → WordBits (wordAt s (base+8*k)) (bs.drop (64*k))
 
-structure Streams (s : MachineState) (base : Nat) (fs : Fields) : Prop where
+/-- Both streams after `fs`. The fast cursor `x15` lags the logical end of the full-word
+stream by `lag` bytes: a record stores every field at a fixed offset from its start and
+advances `x15` only once, in the record tail. -/
+structure StreamsL (lag : Nat) (s : MachineState) (base : Nat) (fs : Fields) : Prop where
   fast : Written s proofBase (fastBits fs)
   slow : Written s base (slowBits fs)
   carry : WordBits (s.getReg .x24) (remainder (slowBits fs))
-  cursor : Cursor (cursorAt proofBase (fastBits fs)) (cursorAt base (slowBits fs))
+  cursor : Cursor (cursorAt proofBase (fastBits fs) - lag) (cursorAt base (slowBits fs))
     ((slowBits fs).length % 64) s
+
+abbrev Streams := StreamsL 0
 
 theorem fast_length (fs : Fields) : (fastBits fs).length = 64 * widths (· / 64) fs :=
   (sections fs).1

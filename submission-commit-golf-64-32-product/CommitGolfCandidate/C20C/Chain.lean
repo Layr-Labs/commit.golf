@@ -141,7 +141,7 @@ theorem stepH {o : Oracle} {s : MachineState} {p I A Q hv r n mk : Nat} (h : T.H
 
 /-! ### The level code in the deployed image -/
 
-theorem code1 : covers 4437 (pre3 0 ++ restF ++ tail1) = true := by decide +kernel
+theorem code1 : covers 4438 (pre1 ++ restF ++ tail1) = true := by decide +kernel
 theorem code2 : covers 4466 (pre3 1 ++ restF ++ tailN 16) = true := by decide +kernel
 theorem code3 : covers 4494 (pre3 2 ++ restP 48 ++ tailN 16) = true := by decide +kernel
 theorem code4 : covers 4535 (pre3 3 ++ restP 48 ++ tailN 16) = true := by decide +kernel

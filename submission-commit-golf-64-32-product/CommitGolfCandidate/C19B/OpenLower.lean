@@ -28,7 +28,7 @@ theorem scratch {s : MachineState} {p x m a b u : Nat} {i : BitVec 6}
   obtain ⟨t,e,r⟩ := ix32 base bound (by omega) al
   apply (straight pc cov ok).imp
   rintro _ ⟨pt,rfl⟩
-  exact ⟨pt,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨cur.fast,cur.slow,cur.used⟩,t,e,r⟩
+  exact ⟨pt,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨cur.fast,cur.slow,cur.used⟩,t,e,r⟩
 
 /-! Shift-and-mask locators. For a rebuilt level at height `h` with `2^k` nodes
 (`h + k = 6`) the sibling's offset `32·(((idx >> h) & (2^k−1)) ^ 1)` is
@@ -86,7 +86,7 @@ theorem locH_code {sh : BitVec 6} {mm : Nat} {i : BitVec 6} {m : Nat}
     (bits : ∀ x : Word, ((x <<< sh.toNat) &&& BitVec.ofNat 64 mm) ^^^ BitVec.ofNat 64 32 =
       (((x >>> i.toNat) &&& BitVec.ofNat 64 m) ^^^ BitVec.ofNat 64 1) <<< (5 : Nat)) :
     LocCode (locH sh mm) i m := by
-  refine ⟨fun s => ?_,fun s => ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+  refine ⟨fun s => ?_,fun s => ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
     fun _ => rfl,fun _ => rfl,fun _ => rfl,fun _ => rfl,fun _ => rfl,fun s => ?_⟩
   · simp only [locH,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
@@ -100,7 +100,7 @@ theorem loc2c : LocCode (locH 3 480) 2 15 := locH_code (by decide) (by decide) b
 theorem loc3c : LocCode (locH 2 224) 3 7 := locH_code (by decide) (by decide) bits3
 theorem loc4c : LocCode (locH 1 96) 4 3 := locH_code (by decide) (by decide) bits4
 theorem loc5c : LocCode loc5 5 1 := by
-  refine ⟨fun s => ?_,fun s => ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+  refine ⟨fun s => ?_,fun s => ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
     fun _ => rfl,fun _ => rfl,fun _ => rfl,fun _ => rfl,fun _ => rfl,fun s => ?_⟩
   · simp only [loc5,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
@@ -188,7 +188,7 @@ theorem locX_code {sh : BitVec 6} {mm c : Nat} {i : BitVec 6} {m d : Nat}
     (bits : ∀ x : Word, ((x <<< sh.toNat) &&& BitVec.ofNat 64 mm) ^^^ BitVec.ofNat 64 (2^64-(d-32)) =
       BitVec.ofNat 64 (2^64-d) + ((((x >>> i.toNat) &&& BitVec.ofNat 64 m) ^^^ BitVec.ofNat 64 1) <<< (5 : Nat))) :
     LocOff (locX sh mm c) i m d := by
-  refine ⟨fun s => ?_,fun s => ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+  refine ⟨fun s => ?_,fun s => ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
     fun _ => rfl,fun _ => rfl,fun _ => rfl,fun _ => rfl,fun _ => rfl,fun _ => rfl,fun s x hx => ?_⟩
   · simp only [locX,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
@@ -239,7 +239,7 @@ theorem prepare_row {s : MachineState} {x y p n a b u : Nat}
     rw [smallOff (by omega),show s.getReg .x0 = 0#64 by rfl,BitVec.zero_add]
   apply (straight pc cov ok).imp
   rintro _ ⟨pt,rfl⟩
-  exact ⟨pt,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨h.tag,h.trap,h.idx,h.bytes,h.kind,Y,h.dst⟩,
+  exact ⟨pt,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨h.tag,h.trap,h.idx,h.bytes,h.kind,Y,h.dst⟩,
     ⟨h.tag,X,h.bytes,h.dst,h.kind,N⟩,cur.fast,cur.slow,cur.used⟩
 
 theorem Ready.saved {x y z : Nat} {s t : MachineState} (a : Ready x y s)
@@ -261,45 +261,7 @@ theorem prepare_rowJ {s : MachineState} {x y p a b u : Nat}
   have Y : s.getReg .x12 + signExtend12 0 = bv y := by rw [show signExtend12 0=0#64 by rfl,BitVec.add_zero,h.dst]
   apply (straight pc cov ok).imp
   rintro _ ⟨pt,rfl⟩
-  exact ⟨pt,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨h.tag,h.trap,h.idx,h.bytes,h.kind,Y,h.dst⟩,
+  exact ⟨pt,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨h.tag,h.trap,h.idx,h.bytes,h.kind,Y,h.dst⟩,
     row_any x y h.tag X h.bytes h.dst h.kind,cur.fast,cur.slow,cur.used⟩
-
-theorem lower {p q n m x y : Nat} {i : BitVec 6} {offA offB : BitVec 21}
-    (initOp : covers p prepJ = true)
-    (toBlock : atWord (p+2) = some (.JAL .x0 offA))
-    (destA : tgt (p+2) (signExtend21 offA).toNat = some q)
-    (block : covers q (rowsU 64 1 n) = true)
-    (back : atWord (q+4*n+3) = some (.JAL .x0 offB))
-    (destB : tgt (q+4*n+3) (signExtend21 offB).toNat = some (p+9))
-    (source : covers (p+9) (scratchAt i m) = true)
-    (code : covers (p+14) (field 48) = true)
-    (bd : p+35 ≤ 4937) (mask : m < 32) (size : n < 32)
-    (sx : x ≤ 8192) (al : x%8=0) (lim : y+32*(n+1) ≤ 8192) (ya : y%8=0) :
-    Piece (Ready x y) (Ready y (y+32*(n+1))) p (p+35) 24 48 (35+11*n) (n+1) := by
-  intro s a b u pc g cur hu aw bw
-  rw [show 35+11*n+5*((u+48)/64)=2+(1+((11*n+10)+(1+(5+(16+5*((u+48)/64)))))) by omega]
-  have hr := prepare_rowJ pc initOp g cur
-  conv => arg 3; rw [← Nat.zero_add (n+1),← Nat.zero_add (0+(n+1))]
-  refine hr.bind (a := 1+((11*n+10)+(1+(5+(16+5*((u+48)/64)))))) (b := 0+(n+1+(0+(0+0)))) ?_
-  rintro v ⟨pv,rv,gv,row,cv⟩
-  refine (jumpR pv toBlock destA).bind (a := (11*n+10)+(1+(5+(16+5*((u+48)/64))))) (b := n+1+(0+(0+0))) ?_
-  rintro v1 ⟨p1,j1⟩
-  have built := rebuildU (by decide) (by decide) (by decide) n block p1 (j1.cursor cv)
-    (row.move j1) al ya (by omega) lim
-  rw [show (10+1)*n+(9+1) = 11*n+10 by ring,show q+(3+1)*n+(2+1) = q+4*n+3 by ring] at built
-  refine built.bind (a := 1+(5+(16+5*((u+48)/64)))) (b := 0+(0+0)) ?_
-  rintro t0 ⟨pt0,st0,dst0,ct0,-,-⟩
-  refine (jumpR pt0 back destB).bind (a := 5+(16+5*((u+48)/64))) (b := 0+0) ?_
-  rintro t ⟨pt,j2⟩
-  have st : Save v t := (j1.stable.save.trans st0).trans j2.stable.save
-  have dst : t.getReg .x12 = bv (y+32*(n+1)) := (j2.reg _).trans dst0
-  have ct := j2.cursor ct0
-  have ht := gv.saved st dst
-  refine (scratch (p := p+9) pt source mask ht.base (by omega) ya ct).bind (a := 16+5*((u+48)/64)) (b := 0) ?_
-  rintro z ⟨pz,sz,cz,w,src,r⟩
-  apply (field_step (p := p+14) pz code bd hu (by decide) cz src aw.front bw.front r).imp
-  rintro v' ⟨pv',sv',cv'⟩
-  have keep := sz.trans sv'
-  exact ⟨pv',ht.saved keep.save (keep.x12.trans dst),rv.trans (st.rest.trans keep.rest),cv'⟩
 
 end C19B.Op

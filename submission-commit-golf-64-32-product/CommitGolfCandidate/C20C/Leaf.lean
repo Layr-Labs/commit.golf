@@ -87,7 +87,7 @@ theorem input_toNat (c : Compression) (i : Index) (e : Entry) (salt : BitVec 120
     (C18.input c i (entryWords e) salt).toNat =
       pinN (c3pQ c (entryWords e)).toNat (e.toNat / 2 ^ 512 % 2 ^ 1024) (c3pR c (entryWords e)).toNat
         (salt.toNat + 2 ^ 120 * (e.toNat / 2 ^ 1912 % 2 ^ 8))
-        (i.val / 4096) ((i.val / 2 * 416 + i.val % 2 * 200) % 2 ^ 16) := by
+        (i.val / 4096) ((i.val / 2 * 416 + i.val % 2 * 216) % 2 ^ 16) := by
   have hi : i.val < 2 ^ 24 := i.isLt
   have hb239 : (C18.msgByte239 (entryWords e)).toNat = e.toNat / 2 ^ 1912 % 2 ^ 8 := by
     unfold C18.msgByte239
@@ -103,7 +103,7 @@ theorem input_toNat (c : Compression) (i : Index) (e : Entry) (salt : BitVec 120
   unfold pinN
   have q := (c3pQ c (entryWords e)).isLt
   simp only [pow_zero, Nat.div_one]
-  rw [show 416 * (i.val / 2) + 200 * (i.val % 2) = i.val / 2 * 416 + i.val % 2 * 200 by ring,
+  rw [show 416 * (i.val / 2) + 216 * (i.val % 2) = i.val / 2 * 416 + i.val % 2 * 216 by ring,
     show (c3pQ c (entryWords e)).toNat % 2 ^ 240 / 2 ^ 64 % 2 ^ 176 =
       (c3pQ c (entryWords e)).toNat / 2 ^ 64 % 2 ^ 176 by omega]
   ring
@@ -121,6 +121,40 @@ theorem window_toNat (i : Index) (P : Block) :
   · rw [if_pos h, h]; unfold c3pEvenDigest; rw [extract_toNat]
   · rw [if_neg h, show i.val % 2 = 1 by omega]; unfold outputDigest; rw [extract_toNat]
 
+theorem digest_toNat (i : Index) (P : Block) (u : BitVec 256) :
+    (C18.rot i (C18.window i P ^^^ C18.mask u)).toNat = digN (i.val % 2) P.toNat (u.toNat % 2 ^ 64) := by
+  have hM : u.toNat % 2 ^ 64 < 2 ^ 64 := Nat.mod_lt _ (by norm_num)
+  have PL := P.isLt
+  unfold C18.rot C18.window c3pDigestWindow
+  by_cases h : c3pEven i
+  · have h' : i.val % 2 = 0 := h
+    simp only [h, ↓reduceIte, h']
+    unfold C18.rotr c3pEvenDigest digN
+    rw [app_toNat, extract_toNat, extract_toNat, BitVec.toNat_xor, extract_toNat, mask_toNat',
+      xor_low _ _ hM]
+    simp only [↓reduceIte, Nat.reduceMul, pow_zero, Nat.div_one]
+    have X := Nat.xor_lt_two_pow (Nat.mod_lt (P.toNat / 2 ^ 1344 % 2 ^ 256) (show 2 ^ 64 > 0 by norm_num)) hM
+    have e1 : P.toNat / 2 ^ 1344 % 2 ^ 256 / 2 ^ 64 % 2 ^ 192 = P.toNat / 2 ^ 1408 % 2 ^ 192 := by
+      rw [show (2:Nat) ^ 256 = 2 ^ 64 * 2 ^ 192 by norm_num, Nat.mod_mul_right_div_self,
+        Nat.div_div_eq_div_mul, ← Nat.pow_add, Nat.mod_mod]
+    have e2 : P.toNat / 2 ^ 1344 % 2 ^ 256 % 2 ^ 64 = P.toNat / 2 ^ 1344 % 2 ^ 64 :=
+      Nat.mod_mod_of_dvd _ (by norm_num)
+    rw [e2] at X ⊢
+    omega
+  · have h' : i.val % 2 = 1 := by unfold c3pEven at h; omega
+    simp only [h, ↓reduceIte, h']
+    unfold C18.rotl outputDigest digN
+    rw [BitVec.toNat_xor, app_toNat, mask_toNat']
+    simp only [extract_toNat]
+    simp only [one_ne_zero, ↓reduceIte, Nat.reduceMul, pow_zero, Nat.div_one]
+    set R := P.toNat % 2 ^ 256 / 2 ^ 192 % 2 ^ 64 + 2 ^ 64 * (P.toNat % 2 ^ 256 % 2 ^ 192) with hR
+    rw [xor_low R _ hM]
+    have e1 : P.toNat % 2 ^ 256 / 2 ^ 192 % 2 ^ 64 = P.toNat / 2 ^ 192 % 2 ^ 64 := by
+      rw [show (2:Nat) ^ 256 = 2 ^ 192 * 2 ^ 64 by norm_num, Nat.mod_mul_right_div_self, Nat.mod_mod]
+    have e2 : P.toNat % 2 ^ 256 % 2 ^ 192 = P.toNat % 2 ^ 192 := Nat.mod_mod_of_dvd _ (by norm_num)
+    have r1 : R % 2 ^ 64 = P.toNat / 2 ^ 192 % 2 ^ 64 := by rw [hR, e1]; omega
+    have r2 : R / 2 ^ 64 = P.toNat % 2 ^ 192 := by rw [hR, e1, e2]; omega
+    rw [r1, r2]
 /-- The prologue rows and memory are the trusted leaf trace and digest. -/
 theorem leaf_of_prologue {o : Oracle} {s t : MachineState} {v D : Nat} {L : List PublicRow}
     {Pin : Block} (i : Index) (e : Entry) (S : Nat) (hS : S < 2 ^ 120)
@@ -131,9 +165,8 @@ theorem leaf_of_prologue {o : Oracle} {s t : MachineState} {v D : Nat} {L : List
     (mp : PublicRow.permutation Pin (o.permutation Pin) ∈ L)
     (PIN : Pin.toNat = pinN (o.compression (cin s v)).toNat (nw s (v + 64) 16)
         (o.compression (cin s (v + 192))).toNat (S + 2 ^ 120 * ((s.getMem (bv (v + 232))).toNat / 2 ^ 56))
-        (i.val / 4096) ((i.val / 2 * 416 + i.val % 2 * 200) % 2 ^ 16))
-    (DIG : nw t D 4 = ((o.permutation Pin).toNat / 2 ^ (64 * ((1 - i.val % 2) * 21)) % 2 ^ 256) ^^^
-          ((o.compression (cin s v)).toNat % 2 ^ 64)) :
+        (i.val / 4096) ((i.val / 2 * 416 + i.val % 2 * 216) % 2 ^ 16))
+    (DIG : nw t D 4 = digN (i.val % 2) (o.permutation Pin).toNat ((o.compression (cin s v)).toNat % 2 ^ 64)) :
     C18.Trace L o.compression o.permutation i (BitVec.ofNat 120 S) (entryWords e) ∧
       nw t D 4 = (C18.digest o.compression o.permutation i (entryWords e) (BitVec.ofNat 120 S)).toNat := by
   have NE := nw_entry s v e.toNat Ev
@@ -164,9 +197,9 @@ theorem leaf_of_prologue {o : Oracle} {s t : MachineState} {v D : Nat} {L : List
   subst pin
   refine ⟨⟨tq, tr, mp⟩, ?_⟩
   unfold C18.digest
-  rw [BitVec.toNat_xor, window_toNat, mask_toNat', DIG]
+  rw [digest_toNat, DIG]
   unfold c3pQ
   rw [cq]
-  all_goals rfl
+  rfl
 
 end C20C

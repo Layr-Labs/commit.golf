@@ -79,8 +79,8 @@ theorem groupWayB (low : Bottom b msg tree) (t : Nat) (ht : t ≤ 4095) :
 theorem oneBlock (low : Bottom b msg tree) (t : Nat) (ht : t ≤ 4094)
     {s : MachineState} (h : Ready tile t 0 s) {q c' : Nat} (p : start b msg tree t (view s) q)
     (tail : ∀ n r, Ready blockTest (t+1) 0 n → start b msg tree (t+1+1) (view n) r → Runs b n c' r) :
-    Runs b s (597772+c') q := by
-  rw [show 597772+c' = 356360+(159743+(40835+(40834+c'))) by omega]
+    Runs b s (589580+c') q := by
+  rw [show 589580+c' = 352264+(155647+(40835+(40834+c'))) by omega]
   apply passesD b msg tree t ht s h q p
   intro n1 r1 h1 p1
   apply passesB b msg tree t ht n1 ⟨h1.1, link_ok permLink (idF t 0) (lift_ok t) h1.2⟩ r1 (pass3D_shift p1)
@@ -104,19 +104,19 @@ theorem anotherB {s : MachineState} {t c q : Nat} (h : Ready blockTest t 0 s)
   simp only [F.val,F.raw,modulus,one_mul,zero_mul,add_zero] at x
   have diff : s.getReg .x16 ≠ s.getReg .x18 := by
     intro e; have eq : regs s .x16 = regs s .x18 := congrArg BitVec.toNat e; omega
-  have jumpPC : At 172716 (s.setPC (s.pc + 4)) := pc_next h.1 (by decide)
+  have jumpPC : At 164524 (s.setPC (s.pc + 4)) := pc_next h.1 (by decide)
   apply ordinary (direct h.1 (by decide)
     (show read blockTest.pc = .BEQ .x16 .x18 40 from rfl) (by simp))
     (by simp) (n := s.setPC (s.pc+4))
     (by simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,diff])
   apply ordinary (direct jumpPC (by decide)
-    (show read 172716 = .JAL .x0 1406412 from rfl) (by simp))
-    (by simp) (n := execInstrBr (s.setPC (s.pc+4)) (.JAL .x0 1406412)) rfl
+    (show read 164524 = .JAL .x0 1439180 from rfl) (by simp))
+    (by simp) (n := execInstrBr (s.setPC (s.pc+4)) (.JAL .x0 1439180)) rfl
   apply next
   rotate_left
-  · exact jump_view s (s.pc+4) 1406412
+  · exact jump_view s (s.pc+4) 1439180
   have edge : link blockTest.env tile.env id bumpT = true := by decide +kernel
-  exact ⟨pc_branch jumpPC (signExtend21 1406412) rfl (show tgt 172716 _ = some 31 from rfl),
+  exact ⟨pc_branch jumpPC (signExtend21 1439180) rfl (show tgt 164524 _ = some 31 from rfl),
     (link_ok edge (idF t 0) (bumpT_ok t 0) h.2).same (fun r => by simp [execInstrBr,MachineState.setReg])⟩
 
 theorem doneBlock {s : MachineState} {q : Nat} (low : Bottom b msg tree) (high : Upper b tree)
@@ -137,14 +137,14 @@ theorem doneBlock {s : MachineState} {q : Nat} (low : Bottom b msg tree) (high :
 theorem runBlocks (low : Bottom b msg tree) (high : Upper b tree)
     (post : ∀ m j, Final b msg tree m j → b.post m)
     (k u : Nat) (e : k+u = 2047) (s : MachineState) (h : Ready tile (2*u) 0 s)
-    (q : Nat) (p : start b msg tree (2*u) (view s) q) : Runs b s (597774*k + 6802392) q := by
+    (q : Nat) (p : start b msg tree (2*u) (view s) q) : Runs b s (589582*k + 6794200) q := by
   induction k generalizing u s q with
   | zero =>
     have hu : u = 2047 := by omega
     subst u
     exact oneBlock low (2*2047) (by omega) h p (fun _ _ g pg => doneBlock low high post g pg)
   | succ k ih =>
-    rw [show 597774*(k+1)+6802392 = 597772+(1+(1+(597774*k+6802392))) by omega]
+    rw [show 589582*(k+1)+6794200 = 589580+(1+(1+(589582*k+6794200))) by omega]
     apply oneBlock low (2*u) (by omega) h p
     intro n r hn pn
     apply anotherB hn (by omega)
@@ -154,8 +154,8 @@ theorem runBlocks (low : Bottom b msg tree) (high : Upper b tree)
 theorem machine (low : Bottom b msg tree) (high : Upper b tree)
     (post : ∀ m j, Final b msg tree m j → b.post m) (m : Message)
     (initial : start b msg tree 0 (view (Artifact.submission.initialState .commit m)) 0) :
-    Runs b (Artifact.submission.initialState .commit m) 1230445801 0 := by
-  apply check_initPath b 0 le_rfl _ _ (skip b 0 0 (start b msg tree 0)) _ (boot m) 0 initial 1230445770
+    Runs b (Artifact.submission.initialState .commit m) 1213668585 0 := by
+  apply check_initPath b 0 le_rfl _ _ (skip b 0 0 (start b msg tree 0)) _ (boot m) 0 initial 1213668554
   intro n r hn p
   have link0 : link tileZero.env tile.env id (fixT 0) = true := by decide +kernel
   exact runBlocks low high post 2047 0 rfl n ⟨hn.1,link_ok link0 (idF 0 0) (fixT_ok 0 0 0) hn.2⟩ r p

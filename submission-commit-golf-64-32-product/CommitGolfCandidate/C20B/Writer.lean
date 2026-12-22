@@ -30,8 +30,8 @@ theorem fast_copy (s : MachineState) (a y k : Nat) (hi : a+24 < 2^64) (hk : k < 
       MachineState.getMem_setMem_ne (address_ne lt h16 (by omega)),
       MachineState.getMem_setMem_ne (address_ne h8 h16 (by omega))]
 
-theorem Emitted.below {s t : MachineState} {a b u y r : Nat}
-    (e : Emitted s t a b u y r) {x : Nat} (small : x < b) (bound : b < 2^64) :
+theorem Emitted.below {s t : MachineState} {e₀ a b u y r : Nat}
+    (e : Emitted e₀ s t a b u y r) {x : Nat} (small : x < b) (bound : b < 2^64) :
     wordAt t x = wordAt (storeFast s a y) x := by
   unfold wordAt MachineState.getMem
   by_cases h : u+r < 64
@@ -39,8 +39,8 @@ theorem Emitted.below {s t : MachineState} {a b u y r : Nat}
   · rw [(e.full (by omega)).1]
     exact memFar _ _ (address_ne (small.trans bound) bound small.ne)
 
-theorem Emitted.slow {s t : MachineState} {base a y r : Nat} {bs : List Bool}
-    (e : Emitted s t a (cursorAt base bs) (bs.length%64) y r)
+theorem Emitted.slow {s t : MachineState} {base e₀ a y r : Nat} {bs : List Bool}
+    (e : Emitted e₀ s t a (cursorAt base bs) (bs.length%64) y r)
     (prev : Written s base bs) (prior : WordBits (s.getReg .x24) (remainder bs))
     (hr : 0 < r) (bound : r < 64) (apart : a+24 ≤ base)
     (high : cursorAt base bs < 2^64)
@@ -67,14 +67,15 @@ theorem Emitted.slow {s t : MachineState} {base a y r : Nat} {bs : List Bool}
     exact MachineState.getMem_setMem_eq
 
 /-- One physical split-field operation extends both reference streams.
-The separation requirement is exactly that the full words fit before B. -/
-theorem extend_field {s t : MachineState} {base y r : Nat} {fs : Fields}
-    (h : Streams s base fs) (hr : 0 < r) (bound : r < 64)
+The separation requirement is exactly that the full words fit before B; `he` says how
+far the fast cursor lags the new end of the full-word stream. -/
+theorem extend_field {lag lag' e₀ : Nat} {s t : MachineState} {base y r : Nat} {fs : Fields}
+    (h : StreamsL lag s base fs) (he : e₀+lag' = cursorAt proofBase (fastBits fs) + 24) (hr : 0 < r) (bound : r < 64)
     (apart : cursorAt proofBase (fastBits fs) + 24 ≤ base)
     (high : cursorAt base (slowBits fs) < 2^64) (al : y%8=0)
-    (e : Emitted s t (cursorAt proofBase (fastBits fs)) (cursorAt base (slowBits fs))
+    (e : Emitted e₀ s t (cursorAt proofBase (fastBits fs)) (cursorAt base (slowBits fs))
       ((slowBits fs).length%64) y r) :
-    Streams t base (fs ++ [(192+r,readBuffer s y 32)]) := by
+    StreamsL lag' t base (fs ++ [(192+r,readBuffer s y 32)]) := by
   let a := cursorAt proofBase (fastBits fs)
   let b := cursorAt base (slowBits fs)
   have room : a+24 ≤ b := apart.trans (Nat.le_add_right _ _)
@@ -107,7 +108,7 @@ theorem extend_field {s t : MachineState} {base y r : Nat} {fs : Fields}
     rw [wa, wb]
     simp only [cursorAt,List.length_append,size,tail]
     have cur := e.cursor
-    unfold cursorAt at cur
+    unfold cursorAt at cur he
     convert cur using 1 <;> omega
 
 end C20B

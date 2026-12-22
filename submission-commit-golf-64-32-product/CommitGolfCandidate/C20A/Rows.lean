@@ -28,7 +28,7 @@ def schedule : List Row → Cells → Bool
 theorem verifiedSchedule : schedule rows (fun _ => none) = true := by decide +kernel
 
 def cell (g i : Nat) := nodeAt (262144+g) + 32*i
-def dig (g j : Nat) := 9126805672 + 13312*g + 416*j
+def dig (g j : Nat) := 9126805680 + 13312*g + 416*j
 def Labels (g : Nat) (tree : Tree) (m : Mem) (c : Cells) :=
   ∀ i r j, c i = some (r,j) → rd m (cell g i) 256 = tree (labelAt g r j)
 def Pairs (g : Nat) (tree : Tree) (m : Mem) :=
@@ -37,7 +37,7 @@ def Pairs (g : Nat) (tree : Tree) (m : Mem) :=
 
 structure Bottom (b : Ctx) (msg : MessageAt) (tree : Tree) : Prop where
   leaf : ∀ i, i < 16777216 →
-    tree (16777216+i) = (reply b (msg i) i).extractLsb' (8*win i) 256
+    tree (16777216+i) = leafVal b (msg i) i
   full : ∀ n, 8388608 ≤ n → n < 16777216 → tree n = pairHash b tree n
   low : ∀ n, 524288 ≤ n → n < 8388608 → tree n = keepLow 240 (pairHash b tree n)
   six : ∀ n, 262144 ≤ n → n < 524288 → tree n = keepLow 238 (pairHash b tree n)
@@ -46,19 +46,23 @@ theorem fromPairs {b : Ctx} {msg : MessageAt} {tree : Tree} (law : Bottom b msg 
     {m : Mem} {g : Nat} (bound : g < 262144)
     (h : ∀ i, i < 64*g+64 → Saved b msg m i) : Pairs g tree m := by
   intro j hj
-  have even := (h (64*g+2*j) (by omega)).1
-  have odd := (h (64*g+2*j+1) (by omega)).1
+  obtain ⟨er,es⟩ := h (64*g+2*j) (by omega)
+  obtain ⟨or,os⟩ := h (64*g+2*j+1) (by omega)
   unfold labelAt
   rw [show 2*(32*(262144+g)+j)=16777216+(64*g+2*j) by omega,
       show 16777216+(64*g+2*j)+1=16777216+(64*g+2*j+1) by omega,
-      law.leaf _ (by omega),law.leaf _ (by omega),
-      show win (64*g+2*j)=168 by unfold win;split <;> omega,
-      show win (64*g+2*j+1)=0 by unfold win;split <;> omega]
+      law.leaf _ (by omega),law.leaf _ (by omega)]
+  unfold leafVal
+  rw [if_pos (by omega), if_neg (by omega)]
   constructor
-  · rw [show dig g j = outAt (64*g+2*j)+168 by unfold dig outAt;omega]
-    exact part even 168 (by decide)
-  · rw [show dig g j+32 = outAt (64*g+2*j+1)+0 by unfold dig outAt;omega]
-    exact part odd 0 (by decide)
+  · refine splitAt (w := 64) (l := 192) _ (dig g j) (dig g j + 24) _ _ (by omega) ?_ ?_
+    · rw [show dig g j + 24 = savedAt (64*g+2*j) by unfold dig savedAt;omega];exact es
+    · rw [show dig g j = outAt (64*g+2*j)+176 by unfold dig outAt;omega]
+      exact part er 176 (by decide)
+  · refine splitAt (w := 192) (l := 64) _ (dig g j + 32) (dig g j + 32 + 8) _ _ (by omega) ?_ ?_
+    · rw [show dig g j + 32 + 8 = outAt (64*g+2*j+1)+0 by unfold dig outAt;omega]
+      exact part or 0 (by decide)
+    · rw [show dig g j + 32 = savedAt (64*g+2*j+1) by unfold dig savedAt;omega];exact os
 
 theorem cellAddr {t i : Nat} (ht : t ≤ 4095) (hi : i ≤ 63)
     (k j : Nat) (hk : k < 18) (hj : j ≤ 32) :

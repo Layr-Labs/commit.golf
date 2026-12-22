@@ -10,7 +10,7 @@ set_option exponentiation.threshold 2048
 
 
 /-- Physical source of the first compression pair for this 64-leaf group. -/
-def firstSource (i : Index) := 9126805504 + (i.val / 64)*13312+168
+def firstSource (i : Index) := 9126805504 + (i.val / 64)*13312+176
 def firstParent (i : Index) := 8388608 + (i.val / 64)*32
 
 theorem Stored.leaf_node {s : MachineState} {td : TD} (h : Stored td s) (o : Oracle)

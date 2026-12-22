@@ -72,7 +72,7 @@ theorem tick (o : Oracle) {s : MachineState} {p d x y n a b u : Nat}
     rw [h.dst];exact BitVec.ofNat_add_ofNat y 32
   apply (fixedStraight pc cov ok).imp
   rintro _ ⟨pt,rfl⟩
-  exact ⟨pt,⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩,
+  exact ⟨pt,⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩,
     ⟨h.tag,sx,h.bytes,sy,h.kind,e⟩,⟨cur.fast,cur.slow,cur.used⟩,rfl,rfl⟩
 
 theorem row_step (o : Oracle) (td : TD) {s : MachineState} {p d e x y n a b u j : Nat}

@@ -11,7 +11,7 @@ set_option exponentiation.threshold 2048
 open GradedParent.C2
 
 def slot (i : Index) (k : Nat) : Nat :=
-  if k = 0 then (1-i.val%2)*168+128 else 128
+  if k = 0 then (1-i.val%2)*184+120 else 128
 
 def sibling (f : Nat → Digest) (i : Index) (k : Nat) : Nat × Digest :=
   (levelWidth k, f (nodeAt i.val k ^^^ 1))

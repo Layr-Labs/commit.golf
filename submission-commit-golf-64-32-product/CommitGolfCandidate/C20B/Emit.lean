@@ -42,11 +42,11 @@ theorem Room.left {b : Nat} {xs ys : Fields} (h : Room b (xs++ys)) : Room b xs :
   simp only [slowEnd,cursorAt,slowBits,List.flatMap_append,List.length_append] at l ⊢
   omega
 
-theorem Streams.move {s t : MachineState} {b : Nat} {fs : Fields}
-    (h : Streams s b fs) (room : Room b fs)
+theorem StreamsL.move {lag : Nat} {s t : MachineState} {b : Nat} {fs : Fields}
+    (h : StreamsL lag s b fs) (room : Room b fs)
     (mem : ∀ x : Word, proofBase ≤ x.toNat → t.mem x = s.mem x)
-    (cur : Cursor (fastEnd fs) (slowEnd b fs) (fill fs) t)
-    (carry : t.getReg .x24 = s.getReg .x24) : Streams t b fs := by
+    (cur : Cursor (fastEnd fs - lag) (slowEnd b fs) (fill fs) t)
+    (carry : t.getReg .x24 = s.getReg .x24) : StreamsL lag t b fs := by
   have eq (x : Nat) (lo : proofBase ≤ x) (hi : x < 68719476736) : wordAt t x = wordAt s x := by
     apply mem (bv x)
     rw [bv,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega : x < 2^64)]; exact lo
@@ -59,8 +59,8 @@ theorem Streams.move {s t : MachineState} {b : Nat} {fs : Fields}
     exact eq _ (by unfold fastEnd cursorAt at f;omega) (by unfold slowEnd at l;omega)
 
 /-- The field block writes strictly in the output buffer. -/
-theorem Emitted.frame {s t : MachineState} {a b u y r : Nat}
-    (h : Emitted s t a b u y r) (aw : Window a) (bw : Window b) :
+theorem Emitted.frame {s t : MachineState} {e₀ a b u y r : Nat}
+    (h : Emitted e₀ s t a b u y r) (aw : Window a) (bw : Window b) :
     ∀ z : Word, z.toNat < proofBase → t.mem z = s.mem z := by
   intro z hz
   have small : z.toNat < a := hz.trans_le aw.1
@@ -91,6 +91,6 @@ theorem emit (o : Oracle) {s : MachineState} {b p y r : Nat} {fs : Fields} {val 
   rintro t ⟨pt,e⟩
   refine ⟨pt,e.stable,?_,e.frame aw bw⟩
   rw [← read]
-  exact extend_field h hr small space (by have := bw.2.1; unfold slowEnd at *; omega) al e
+  exact extend_field h rfl hr small space (by have := bw.2.1; unfold slowEnd at *; omega) al e
 
 end C20B

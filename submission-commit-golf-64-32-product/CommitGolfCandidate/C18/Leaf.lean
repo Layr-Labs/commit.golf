@@ -46,7 +46,7 @@ theorem sep {a b : Nat} {x x' : BitVec a} {y y' : BitVec b}
   · simpa only [lo_app] using congrArg (lo a b) e
 
 def tile (i : Index) := BitVec.ofNat 16 (i.val / 4096)
-def offset (i : Index) := BitVec.ofNat 16 (416 * (i.val / 2) + 200 * (i.val % 2))
+def offset (i : Index) := BitVec.ofNat 16 (416 * (i.val / 2) + 216 * (i.val % 2))
 def tag (i : Index) : BitVec 64 := (0 : BitVec 32) ++ (tile i ++ offset i)
 theorem cancel13 (a b t u : Nat) (h : 13 * a + 2048*t = 13*b + 2048*u) :
     a % 2048 = b % 2048 := by
@@ -56,7 +56,7 @@ theorem cancel13 (a b t u : Nat) (h : 13 * a + 2048*t = 13*b + 2048*u) :
   simpa only [Nat.add_mul_mod_self_left] using dm
 
 theorem recover (a b t u x y : Nat)
-    (h : 416*a + 200*(t%2) + 65536*y = 416*b + 200*(u%2) + 65536*x) :
+    (h : 416*a + 216*(t%2) + 65536*y = 416*b + 216*(u%2) + 65536*x) :
     a % 2048 = b % 2048 ∧ t%2 = u%2 := by
   have par : t%2 = u%2 := by omega
   exact ⟨cancel13 a b y x (by omega),par⟩
@@ -69,8 +69,8 @@ theorem index_eq (i j : Index) (e : tag i = tag j) : i = j := by
   have li : i.val < 16777216 := i.isLt
   have lj : j.val < 16777216 := j.isLt
   have h : i.val / 4096 = j.val / 4096 := by omega
-  let m := 416 * (i.val / 2) + 200 * (i.val % 2)
-  let n := 416 * (j.val / 2) + 200 * (j.val % 2)
+  let m := 416 * (i.val / 2) + 216 * (i.val % 2)
+  let n := 416 * (j.val / 2) + 216 * (j.val % 2)
   have e' : m + 65536 * (n / 65536) = n + 65536 * (m / 65536) := by
     unfold m n
     omega
@@ -118,8 +118,52 @@ theorem input_disjoint {c : Compression} {i j : Index} {v w : Words 32} {s t : S
   rw [tag_input, tag_input] at ht
   exact ne (index_eq i j ht)
 
+/-- Rotations of a 256-bit digest by one 64-bit word. -/
+def rotl (x : BitVec 256) : BitVec 256 := x.extractLsb' 0 192 ++ x.extractLsb' 192 64
+def rotr (x : BitVec 256) : BitVec 256 := x.extractLsb' 0 64 ++ x.extractLsb' 64 192
+
+theorem rotr_rotl (x : BitVec 256) : rotr (rotl x) = x := by
+  apply BitVec.eq_of_getLsbD_eq; intro j hj
+  simp only [rotr, rotl, BitVec.getLsbD_append, BitVec.getLsbD_extractLsb']
+  by_cases h : j < 192
+  · simp only [h, ↓reduceIte, Nat.zero_add]
+    rw [if_neg (by omega)]
+    simp only [show 64 + j - 64 = j by omega, show j < 192 from h, decide_true, Bool.true_and]
+  · simp only [h, ↓reduceIte, Nat.zero_add]
+    simp only [show j - 192 < 64 by omega, decide_true, Bool.true_and, show 192 + (j-192) = j by omega, ite_true]
+theorem rotl_rotr (x : BitVec 256) : rotl (rotr x) = x := by
+  apply BitVec.eq_of_getLsbD_eq; intro j hj
+  simp only [rotr, rotl, BitVec.getLsbD_append, BitVec.getLsbD_extractLsb']
+  by_cases h : j < 64
+  · simp only [h, ↓reduceIte, Nat.zero_add]
+    rw [if_neg (by omega)]
+    simp only [show 192 + j - 192 = j by omega, show j < 64 from h, decide_true, Bool.true_and]
+  · simp only [h, ↓reduceIte, Nat.zero_add]
+    simp only [show j - 64 < 192 by omega, decide_true, Bool.true_and, show 64 + (j-64) = j by omega, ite_true]
+
+def rotE : BitVec 256 ≃ BitVec 256 := ⟨rotl, rotr, rotr_rotl, rotl_rotr⟩
+
+/-- The leaf window, read so that the folded word is its low word: the reply's
+digest window for even leaves, that window rotated by one word for odd leaves. -/
+def window (i : Index) (y : Block) : BitVec 256 :=
+  if c3pEven i then c3pDigestWindow i y else rotl (c3pDigestWindow i y)
+
+/-- Memory order of a leaf digest: even leaves keep the folded word on top. -/
+def rot (i : Index) (x : BitVec 256) : BitVec 256 := if c3pEven i then rotr x else x
+
+def rotP (i : Index) : BitVec 256 ≃ BitVec 256 := if c3pEven i then rotE.symm else Equiv.refl _
+def winE (i : Index) : BitVec 256 ≃ BitVec 256 := if c3pEven i then Equiv.refl _ else rotE
+
+theorem rotP_apply (i : Index) (x : BitVec 256) : rotP i x = rot i x := by
+  unfold rotP rot; split <;> rfl
+theorem winE_apply (i : Index) (y : Block) : winE i (c3pDigestWindow i y) = window i y := by
+  unfold winE window; split <;> rfl
+
+theorem rot_injective (i : Index) : Function.Injective (rot i) := by
+  intro a b h; rw [← rotP_apply, ← rotP_apply] at h; exact (rotP i).injective h
+
 def digest (c : Compression) (p : Block → Block) (i : Index) (v : Words 32) (s : Salt120) :=
-  c3pDigestWindow i (p (input c i v s)) ^^^ mask (c3pQ c v)
+  rot i (window i (p (input c i v s)) ^^^ mask (c3pQ c v))
 
 def twist (d : BitVec 256) : (BitVec 256 × BitVec 1344) ≃ (BitVec 256 × BitVec 1344) where
   toFun z := (z.1 ^^^ d, z.2)
@@ -127,9 +171,13 @@ def twist (d : BitVec 256) : (BitVec 256 × BitVec 1344) ≃ (BitVec 256 × BitV
   left_inv z := by simp [BitVec.xor_assoc]
   right_inv z := by simp [BitVec.xor_assoc]
 
+def onFirst (e : BitVec 256 ≃ BitVec 256) : (BitVec 256 × BitVec 1344) ≃ (BitVec 256 × BitVec 1344) :=
+  Equiv.prodCongr e (Equiv.refl _)
+
 def split (c : Compression) (msg : Message) (i : Index) :
     Block ≃ BitVec 256 × BitVec 1344 :=
-  (c3pSplit i).trans (twist (mask (c3pQ c (messageWords msg i))))
+  (((c3pSplit i).trans (onFirst (winE i))).trans (twist (mask (c3pQ c (messageWords msg i))))).trans
+    (onFirst (rotP i))
 
 def c18Digest (c : Compression) (msg : Message) (i : Index) (y : Block) : BitVec 256 :=
   (split c msg i y).1
@@ -139,10 +187,11 @@ def leafReply (c : Compression) (msg : Message) (i : Index) (d : BitVec 256) (ta
   (split c msg i).symm (d, tail)
 
 theorem c18Digest_eq (c : Compression) (msg : Message) (i : Index) (y : Block) :
-    c18Digest c msg i y = c3pDigestWindow i y ^^^ mask (c3pQ c (messageWords msg i)) := by
+    c18Digest c msg i y = rot i (window i y ^^^ mask (c3pQ c (messageWords msg i))) := by
   unfold c18Digest split
-  rw [Equiv.trans_apply, ← c3p_split_digest]
-  rfl
+  simp only [Equiv.trans_apply, onFirst, Equiv.prodCongr_apply, Prod.map, Equiv.refl_apply, twist,
+    Equiv.coe_fn_mk, rotP_apply]
+  rw [c3p_split_digest, winE_apply]
 
 theorem c18Digest_reply (c : Compression) (msg : Message) (i : Index)
     (d : BitVec 256) (tail : BitVec 1344) :

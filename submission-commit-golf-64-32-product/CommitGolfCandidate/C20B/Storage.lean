@@ -1,5 +1,5 @@
 import CommitGolfCandidate.C19B.Semantics
-import CommitGolfCandidate.C20B.Toggle
+import CommitGolfCandidate.C20B.Memory
 
 namespace C20B
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 C19B C19B.Op GradedParent GradedParent.C8
@@ -54,7 +54,7 @@ theorem Stored.frame {s t : MachineState} {d : TD} (h : Stored d s)
 
 theorem Stored.digest {d : TD} {s : MachineState} (h : Stored d s) (i : Index) :
     readBuffer s (8589934592+digestAt i) 32 = leaves (sparse d) i := by
-  rw [window]
+  rw [leaves_window]
   have hi : i.val < 16777216 := i.isLt
   exact h.read _ _ (by unfold digestAt pairAt; omega) (by unfold digestAt pairAt; omega)
 
@@ -69,21 +69,11 @@ theorem Stored.feed {d : TD} {s : MachineState} (h : Stored d s) (i : Index) :
   have hi : i.val < 16777216 := i.isLt
   exact h _ (by unfold extraAt pairAt; omega) (by unfold extraAt pairAt; omega)
 
-theorem slot_address (i : Index) :
-    8589934592+replyAt i+8*feedSlot i = 8589934592+digestAt i := by
-  unfold feedSlot c3pEven replyAt digestAt
-  split <;> omega
-
 theorem Stored.inverse_input {d : TD} {s : MachineState} (h : Stored d s) (i : Index) :
-    let addr := 8589934592+digestAt i
-    readBuffer (s.setMem (bv addr) (wordAt s addr ^^^ (sparse d).lowWord i))
-      (8589934592+replyAt i) 200 = raw (sparse d) i := by
-  dsimp only
+    readBuffer s (8589934592+replyAt i) 200 = raw (sparse d) i := by
   have hi : i.val < 16777216 := i.isLt
   have al : replyAt i % 8 = 0 := by unfold replyAt pairAt; omega
   have hi' : replyAt i+200 ≤ 4026531840 := by unfold replyAt pairAt; omega
-  rw [← slot_address]
-  exact load_toggled_reply s (8589934592+replyAt i) i _ _ (by omega) (by omega)
-    (h.read _ 200 al hi')
+  exact h.read _ 200 al hi'
 
 end C20B

@@ -56,7 +56,7 @@ theorem rootMap (b : Ctx) (msg : MessageAt) (tree : Tree) :
   obtain ⟨r,e⟩ := copyWhole b d
   refine ⟨⟨p.endTape,(e.read (by decide)).trans p.pad,?_,?_⟩,r.trans (e.read (by decide)).symm⟩
   · intro i hi
-    exact e.saved (p.saved i hi) (by unfold outAt rootAddr;omega)
+    exact e.saved (p.saved i hi) (by unfold spanAt rootAddr;omega)
   · intro j lo hi
     exact (p.heap j lo hi).frame e (by unfold nodeAt rootAddr;omega)
 

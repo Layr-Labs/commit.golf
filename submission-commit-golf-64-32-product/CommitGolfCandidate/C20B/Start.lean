@@ -41,7 +41,7 @@ theorem SaltEmitted.streams {s t : MachineState} {base y : Nat} {fs : Fields} {v
     (h : Streams s base fs) (room : Room base (fs ++ [(120, v)]))
     (src0 : wordAt s (y+312) = v.extractLsb' 0 64)
     (src1 : (wordAt s (y+320)).extractLsb' 0 56 = v.extractLsb' 64 56) :
-    Streams t base (fs ++ [(120, v)]) := by
+    StreamsL 8 t base (fs ++ [(120, v)]) := by
   let a := fastEnd fs
   let b := slowEnd base fs
   have apart : a + 8 ≤ base := by
@@ -105,7 +105,7 @@ theorem SaltEmitted.streams {s t : MachineState} {base y : Nat} {fs : Fields} {v
     have tail : (restPart 120 v).length = 56 := by
       simp only [restPart, fieldBits, List.length_drop, List.length_map, List.length_range]
     rw [wa, wb]
-    change Cursor (cursorAt proofBase (fastBits fs ++ wordPart 120 v))
+    change Cursor (cursorAt proofBase (fastBits fs ++ wordPart 120 v) - 8)
       (cursorAt base (slowBits fs ++ restPart 120 v))
       ((slowBits fs ++ restPart 120 v).length % 64) t
     simp only [cursorAt, List.length_append, size, tail]
@@ -115,22 +115,23 @@ theorem SaltEmitted.streams {s t : MachineState} {base y : Nat} {fs : Fields} {v
 
 theorem salt_stage {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) (i : Index) (addr : Nat) :
-    Stage o r.2 (Incoming i addr) (OnPair i) 2923 2963 [saltField r.2 o i] := by
-  intro s b fs pc pre stored stream room
+    Stage 0 8 o r.2 (fun s => Incoming i addr s ∧ Consts s) (fun s => OnPair i s ∧ Consts s)
+      2942 2970 [saltField r.2 o i] := by
+  intro s b fs pc ⟨pre,k⟩ stored stream room
   refine (recover_record o ok pc stored pre.tag pre.trap pre.pairs pre.loc pre.valid pre.value
-    stream.cursor).reaches.bind ?_
-  rintro v ⟨pv,salt,_,mem,rest,cur,carry,idx,pair,bud⟩
+    stream.cursor k).bind ?_
+  rintro v ⟨pv,salt,_,mem,rest,cur,carry,idx,wi,bud⟩
+  have kv := k.move rest
   have sv := stream.move room.left (fun z hz => mem z (by unfold proofBase at hz;omega)) cur carry
   have aw := room.left.fast
   have bw := room.left.slow
   apply (saltWords_cut o (y := 0) pv cur (Nat.mod_lt _ (by decide)) rfl (by decide) (by decide) aw bw
-    (le_trans (by decide : 0+328 ≤ proofBase) aw.1)).reaches.imp
+    (le_trans (by decide : 0+328 ≤ proofBase) aw.1) kv.x4).reaches.imp
   rintro t ⟨pt,ct,kt⟩
   have fr : Frame s v := ⟨rest,fun z lo _ => mem z (by omega)⟩
   have hiA : fastEnd fs < 2^64 := by have := aw.2.1; omega
   have hiB : slowEnd b fs < 2^64 := by have := bw.2.1; omega
-  refine ⟨pt,⟨⟨pair.idx.stable ct.stable,ct.stable.x19.trans idx⟩,ct.stable.x26.trans pair.base,
-    kt.trans bud⟩,
+  refine ⟨pt,⟨⟨⟨wi.stable ct.stable,ct.stable.x19.trans idx⟩,kt.trans bud⟩,kv.move ct.stable.rest⟩,
     fr.trans (ct.frame aw.1 bw.1 hiB hiA),?_⟩
   apply ct.streams sv room
   · rw [salt_extract0, show recoverSalt (sparse r.2) (perm o) i = salts i from read_salt ok.2 i]
@@ -141,7 +142,7 @@ theorem salt_stage {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r :
 /-- The buddy's base minus 32, as computed by `sub x27,x26,x2` with `x2 = 32·(i mod 2)`. -/
 def buddyLow (i : Index) := 8589934592+pairAt i-32*(i.val%2)
 
-theorem buddy_eq (i : Index) : buddyLow i + 200 = 8589934592+digestAt (mate i) := by
+theorem buddy_eq (i : Index) : buddyLow i + 208 = 8589934592+digestAt (mate i) := by
   unfold buddyLow digestAt pairAt mate
   dsimp only
   by_cases e : i.val%2=0
@@ -150,20 +151,24 @@ theorem buddy_eq (i : Index) : buddyLow i + 200 = 8589934592+digestAt (mate i) :
     rw [Nat.xor_one_of_odd (Nat.odd_iff.mpr odd),odd];omega
 
 theorem buddy_stage (o : Oracle) (td : TD) (i : Index) :
-    Stage o td (OnPair i) (Chosen i) 2963 2972 [sibling td o i 0] := by
+    Stage 8 40 o td (OnPair i) (Chosen i) 2970 2978 [sibling td o i 0] := by
   intro s b fs pc pre stored stream room
   have eq := buddy_eq i
   have limit : (mate i).val < 16777216 := (mate i).isLt
   have al : buddyLow i%8=0 := by unfold buddyLow pairAt;omega
-  have hi : buddyLow i+232 ≤ proofBase := by
+  have hi : buddyLow i+240 ≤ proofBase := by
     have lim2 : i.val < 16777216 := i.isLt
     unfold buddyLow pairAt; unfold proofBase; omega
   have aw := room.left.fast
-  apply (pairWords_cut o (y := buddyLow i) pc stream.cursor pre.2.2 (by unfold proofBase at hi;omega) al aw
+  have low := aw.1
+  have back : fastEnd fs - 8 + 8 = fastEnd fs :=
+    Nat.sub_add_cancel (by omega)
+  apply (pairWords_cut o (y := buddyLow i) pc stream.cursor pre.2 (by unfold proofBase at hi;omega) al aw back
     (hi.trans aw.1)).reaches.imp
   rintro v ⟨pv,cv⟩
   refine ⟨pv,pre.1.stable cv.stable,cv.frame aw.1,?_⟩
-  apply cv.streams (v := leaves (sparse td) (mate i)) stream (by decide) room
+  apply cv.streams (v := leaves (sparse td) (mate i)) stream
+    (by change fastEnd fs - 8 + 40 = _; omega) (by decide) room
   intro k hk
   rw [eq,← stored.digest (mate i)]
   exact (read_digest_word _ _ _ (by omega) (by omega)).symm

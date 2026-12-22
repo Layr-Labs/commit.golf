@@ -77,6 +77,35 @@ theorem setupF_run {o : Oracle} {s : MachineState} {p A D I sh : Nat} (pc : At p
   · intro q h1 h15 h27; rw [G2 q h1 h15 h27, G1 q h27]
   · intro a al ha lo; rw [M2 a al ha lo, M1]
 
+theorem setupF1_run {o : Oracle} {s : MachineState} {p A D I : Nat} (pc : At p s)
+    (code : covers p (pre1 ++ restF) = true)
+    (r19 : s.getReg .x19 = bv I) (hI : I < 2 ^ 24)
+    (r26 : s.getReg .x26 = bv D) (r15 : s.getReg .x15 = bv A)
+    (alD : D % 8 = 0) (loD : 64 ≤ D) (hiD : D + 32 ≤ 32768)
+    (alA : A % 8 = 0) (loA : 32768 ≤ A) (hiA : A + 32 ≤ 68719476736) :
+    ∃ t, Reach o s t [] ∧ At (p + 20) t ∧
+      nw t 0 4 = lowHalf (nodeAt I 0) (nw s D 4) (nw s A 4) ∧
+      nw t 32 4 = highHalf (nodeAt I 0) (nw s D 4) (nw s A 4) ∧
+      t.getReg .x15 = bv (A + 32) ∧
+      (∀ q, q ≠ .x1 → q ≠ .x15 → q ≠ .x27 → t.getReg q = s.getReg q) ∧
+      (∀ a, a % 8 = 0 → a + 8 ≤ W64 → 64 ≤ a → t.getMem (bv a) = s.getMem (bv a)) := by
+  obtain ⟨c1, c2⟩ := (covers_append _ _ _).mp code
+  have l3 : pre1.length = 2 := rfl
+  rw [l3] at c2
+  obtain ⟨s1, R1, A1, x27, G1, M1⟩ := pre1_run (o := o) pc c1 r19 (by omega)
+  obtain ⟨R2, A2, ⟨x15, w0, w1, w2, w3, v0, v1, v2, v3⟩, G2, M2⟩ :=
+    restF_run (o := o) A1 c2 (c := I / 2 ^ 0 % 2) (by omega) x27
+      (by rw [G1 _ (by decide)]; exact r26) (by rw [G1 _ (by decide)]; exact r15)
+      alD loD hiD alA loA hiA
+  obtain ⟨t, ht⟩ : ∃ t, t = seq s1 restF := ⟨_, rfl⟩
+  rw [← ht] at R2 A2 x15 w0 w1 w2 w3 v0 v1 v2 v3 G2 M2
+  simp only [M1] at w0 w1 w2 w3 v0 v1 v2 v3
+  have hS : nw t (32 * (1 - I / 2 ^ 0 % 2)) 4 = nw s A 4 := by rw [nw_four, nw_four, v0, v1, v2, v3]
+  obtain ⟨L, H⟩ := halves (node := nodeAt I 0) (by omega) (nodeAt_mod I 0 (by norm_num)) w0 w1 w2 w3 hS
+  refine ⟨t, R1.trans R2, by rw [show p + 20 = p + 2 + 18 by omega]; exact A2, L, H, x15, ?_, ?_⟩
+  · intro q h1 h15 h27; rw [G2 q h1 h15 h27, G1 q h27]
+  · intro a al ha lo; rw [M2 a al ha lo, M1]
+
 /-- The sibling value assembled from three stream-A words and one stream-B window. -/
 def sibP (s : MachineState) (A T r : Nat) : Nat :=
   (s.getMem (bv A)).toNat + 2 ^ 64 * (s.getMem (bv (A + 8))).toNat +

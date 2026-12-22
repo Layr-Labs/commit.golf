@@ -94,14 +94,17 @@ theorem low_fibre (a : BitVec 240) :
   intro x y hx hy e
   exact split_inj _ _ e (hx.trans hy.symm)
 
-def win (i : Index) (x : Block) := c3pDigestWindow i x
+def win (i : Index) (x : Block) := window i x
 def unchanged (i : Index) (x : Block) := hi 192 64 (win i x)
 def residual (i : Index) (x : Block) := (c3pSplit i x).2
 
 theorem reply_inj (i : Index) (x y : Block) (d : win i x = win i y)
     (t : residual i x = residual i y) : x = y := by
   apply (c3pSplit i).injective
-  exact Prod.ext ((c3p_split_digest i x).trans (d.trans (c3p_split_digest i y).symm)) t
+  have d' : c3pDigestWindow i x = c3pDigestWindow i y := by
+    apply (winE i).injective
+    rw [winE_apply, winE_apply]; exact d
+  exact Prod.ext ((c3p_split_digest i x).trans (d'.trans (c3p_split_digest i y).symm)) t
 
 theorem forward_fibre (i : Index) (d : BitVec 256) :
     (Finset.univ.filter fun x : Block => win i x = d).card ≤ 2^1344 := by
@@ -140,10 +143,11 @@ def PairEvent (rs : List PublicRow) : Prop :=
 
 theorem extract_pair (rs : List PublicRow) (h : MaskEvent rs) : PairEvent rs := by
   obtain ⟨c,p,i,s,t,v,w,l,r,ne,e⟩ := h
+  unfold digest at e
+  replace e := rot_injective i e
   refine ⟨i,_,_,_,_,c3pQ c v,c3pQ c w,l.final,r.final,ne,
     ⟨⟨_,l.q⟩,(projections c i v s).1.symm,_,_,l.r,(projections c i v s).2.symm⟩,
     ⟨⟨_,r.q⟩,(projections c i w t).1.symm,_,_,r.r,(projections c i w t).2.symm⟩,?_,e⟩
-  unfold digest at e
   have eq := congrArg (hi 192 64) e
   rw [mask_unchanged,mask_unchanged] at eq
   exact eq

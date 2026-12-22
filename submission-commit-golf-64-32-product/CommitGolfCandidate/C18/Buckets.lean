@@ -71,10 +71,10 @@ theorem two_windows (i : Index) : ∃ b, win (side b) = win i := by
   by_cases e : c3pEven i
   · refine ⟨true,?_⟩
     funext y
-    simp only [win,c3pDigestWindow,ite_eq_left e,ite_eq_left (show c3pEven (side true) by decide)]
+    simp only [win,window,c3pDigestWindow,e,(show c3pEven (side true) by decide),↓reduceIte]
   · refine ⟨false,?_⟩
     funext y
-    simp only [win,c3pDigestWindow,ite_eq_right e,ite_eq_right (show ¬ c3pEven (side false) by decide)]
+    simp only [win,window,c3pDigestWindow,e,(show ¬ c3pEven (side false) by decide),↓reduceIte]
 
 variable {l : Log} {i : Index} {x y z w : Block} {u v : BitVec 256} {a b m n : Nat}
 

@@ -47,11 +47,13 @@ theorem mulB (k f l : Nat) (lim : k ≤ 16777216) (cap : Caps f l) :
 
 def origin (k f : Nat) := 34359738368 + (384*k+24*f)
 
-structure Live (k f l j : Nat) (s : MachineState) : Prop where
+/-- The record loop's state. `e` is the value of `x16`: the batch size when the
+lengths are computed, then the end of the index buffer inside the loop. -/
+structure LiveAt (e k f l j : Nat) (s : MachineState) : Prop where
   loaded : Loaded s k
   tag : s.getReg .x5 = 0
   trap : s.getReg .x9 = 8589934592
-  left : s.getReg .x16 = w (k-j)
+  left : s.getReg .x16 = w e
   index : s.getReg .x18 = w (17179869184+8*j)
   begin : s.getReg .x20 = 8192
   endPtr : s.getReg .x21 = w (8192+2*f)
@@ -61,9 +63,11 @@ structure Live (k f l j : Nat) (s : MachineState) : Prop where
   slow : s.getReg .x22 = w (origin k f+8*(626*j/64))
   bit : s.getReg .x23 = w ((626*j)%64)
 
+abbrev Live (k f l j : Nat) (s : MachineState) : Prop := LiveAt (17179869184+8*k) k f l j s
+
 theorem length_block {s : MachineState} {k f l : Nat} {g : List Nat}
     (pc : At 4374 s) (h : Scan k g f l s) (cap : Caps f l) (lim : k ≤ 16777216) :
-    Seg s 37 0 (fun v => At 4396 v ∧ Live k f l 0 v) := by
+    Seg s 37 0 (fun v => At 4396 v ∧ LiveAt k k f l 0 v) := by
   have ok : linearOK s lengths := by
     simp only [lengths,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcPut]; simp
@@ -81,11 +85,11 @@ theorem length_block {s : MachineState} {k f l : Nat} {g : List Nat}
   exact ⟨a,h.loaded,rfl,h.trap,h.size,h.start,h.begin,h.endPtr,len,pairs,h.out,start,rfl⟩
 
 theorem to_record (d : TD) (p : Positions) (pos : 0 < p.card) :
-    Seg (init d p) (5934 + 25*p.card) 0
-      (fun v => At 4396 v ∧ ∃ f l, Caps f l ∧ Live p.card f l 0 v) := by
+    Seg (init d p) (5935 + 24*p.card) 0
+      (fun v => At 4396 v ∧ ∃ f l, Caps f l ∧ LiveAt p.card p.card f l 0 v) := by
   have lim : p.card ≤ 16777216 := by
     change p.card ≤ LENGTH; simpa [Index] using Finset.card_le_univ p
-  rw [show 5934+25*p.card=5897+25*p.card+37 by omega]
+  rw [show 5935+24*p.card=5898+24*p.card+37 by omega]
   refine (prefix_runT d p pos).bind (a := 37) (b := 0) ?_
   rintro n ⟨pc,g,f,l,h,cap⟩
   exact (length_block pc h cap lim).imp (fun _ t => ⟨t.1,f,l,cap,t.2⟩)
