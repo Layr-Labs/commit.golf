@@ -30,7 +30,9 @@ structure Stable (s t : MachineState) : Prop where
   x11 : t.getReg .x11 = s.getReg .x11
   x12 : t.getReg .x12 = s.getReg .x12
   x13 : t.getReg .x13 = s.getReg .x13
+  x14 : t.getReg .x14 = s.getReg .x14
   x16 : t.getReg .x16 = s.getReg .x16
+  x17 : t.getReg .x17 = s.getReg .x17
   x18 : t.getReg .x18 = s.getReg .x18
   x19 : t.getReg .x19 = s.getReg .x19
   x20 : t.getReg .x20 = s.getReg .x20
@@ -42,7 +44,7 @@ structure Stable (s t : MachineState) : Prop where
 theorem Stable.trans {s v t : MachineState} (a : Stable s v) (b : Stable v t) :
     Stable s t :=
   ⟨a.frame.trans b.frame,b.x5.trans a.x5,b.x9.trans a.x9,b.x11.trans a.x11,
-    b.x12.trans a.x12,b.x13.trans a.x13,b.x16.trans a.x16,b.x18.trans a.x18,
+    b.x12.trans a.x12,b.x13.trans a.x13,b.x14.trans a.x14,b.x16.trans a.x16,b.x17.trans a.x17,b.x18.trans a.x18,
     b.x19.trans a.x19,b.x20.trans a.x20,b.x21.trans a.x21,b.x25.trans a.x25,
     b.x26.trans a.x26,b.x28.trans a.x28⟩
 

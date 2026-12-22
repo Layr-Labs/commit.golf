@@ -27,7 +27,8 @@ theorem shadow_x23 (s : MachineState) : (shadow s).getReg .x23 = s.getReg .x2 :=
 theorem _root_.C19B.Op.Stable.shadow_right {s v : MachineState} (h : Stable s v) : Stable s (shadow v) :=
   ⟨h.frame,(shadow_reg v (by decide)).trans h.x5,(shadow_reg v (by decide)).trans h.x9,
    (shadow_reg v (by decide)).trans h.x11,(shadow_reg v (by decide)).trans h.x12,
-   (shadow_reg v (by decide)).trans h.x13,(shadow_reg v (by decide)).trans h.x16,
+   (shadow_reg v (by decide)).trans h.x13,(shadow_reg v (by decide)).trans h.x14,(shadow_reg v (by decide)).trans h.x16,
+   (shadow_reg v (by decide)).trans h.x17,
    (shadow_reg v (by decide)).trans h.x18,(shadow_reg v (by decide)).trans h.x19,
    (shadow_reg v (by decide)).trans h.x20,(shadow_reg v (by decide)).trans h.x21,
    (shadow_reg v (by decide)).trans h.x25,(shadow_reg v (by decide)).trans h.x26,
@@ -36,7 +37,8 @@ theorem _root_.C19B.Op.Stable.shadow_right {s v : MachineState} (h : Stable s v)
 theorem _root_.C19B.Op.Stable.of_shadow {s v : MachineState} (h : Stable s (shadow v)) : Stable s v :=
   ⟨h.frame,(shadow_reg v (by decide)).symm.trans h.x5,(shadow_reg v (by decide)).symm.trans h.x9,
    (shadow_reg v (by decide)).symm.trans h.x11,(shadow_reg v (by decide)).symm.trans h.x12,
-   (shadow_reg v (by decide)).symm.trans h.x13,(shadow_reg v (by decide)).symm.trans h.x16,
+   (shadow_reg v (by decide)).symm.trans h.x13,(shadow_reg v (by decide)).symm.trans h.x14,(shadow_reg v (by decide)).symm.trans h.x16,
+   (shadow_reg v (by decide)).symm.trans h.x17,
    (shadow_reg v (by decide)).symm.trans h.x18,(shadow_reg v (by decide)).symm.trans h.x19,
    (shadow_reg v (by decide)).symm.trans h.x20,(shadow_reg v (by decide)).symm.trans h.x21,
    (shadow_reg v (by decide)).symm.trans h.x25,(shadow_reg v (by decide)).symm.trans h.x26,
@@ -45,7 +47,8 @@ theorem _root_.C19B.Op.Stable.of_shadow {s v : MachineState} (h : Stable s (shad
 theorem _root_.C19B.Op.Stable.shadow_left {s v : MachineState} (h : Stable s v) : Stable (shadow s) v :=
   ⟨h.frame,h.x5.trans (shadow_reg s (by decide)).symm,h.x9.trans (shadow_reg s (by decide)).symm,
    h.x11.trans (shadow_reg s (by decide)).symm,h.x12.trans (shadow_reg s (by decide)).symm,
-   h.x13.trans (shadow_reg s (by decide)).symm,h.x16.trans (shadow_reg s (by decide)).symm,
+   h.x13.trans (shadow_reg s (by decide)).symm,h.x14.trans (shadow_reg s (by decide)).symm,
+   h.x16.trans (shadow_reg s (by decide)).symm,h.x17.trans (shadow_reg s (by decide)).symm,
    h.x18.trans (shadow_reg s (by decide)).symm,h.x19.trans (shadow_reg s (by decide)).symm,
    h.x20.trans (shadow_reg s (by decide)).symm,h.x21.trans (shadow_reg s (by decide)).symm,
    h.x25.trans (shadow_reg s (by decide)).symm,h.x26.trans (shadow_reg s (by decide)).symm,
@@ -85,7 +88,7 @@ theorem tail_cutA (o : Oracle) {p a b u y r : Nat} {s t : MachineState}
     change (u+r)%18446744073709551616 < 64 ↔ _
     omega
   have keep (z : Word) : Stable s (t.setPC z) :=
-    stable.trans ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+    stable.trans ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   by_cases h : u+r < 64
   · rw [Nat.div_eq_of_lt h,Nat.mul_zero,Nat.add_zero]
     let n := t.setPC (t.pc+signExtend13 24)
@@ -136,7 +139,7 @@ theorem field_cutA (o : Oracle) {p a b u y r : Nat} {s : MachineState}
   rw [fieldA,covers_append] at cov
   rw [show 12+5*((u+r)/64) = 11+(1+5*((u+r)/64)) by omega]
   let t := seq s (writeFirstN r)
-  have stable : Stable s t := ⟨frameN r c.fast aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have stable : Stable s t := ⟨frameN r c.fast aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   have vals := write_first_valuesN (r := r) c hy (by have := aw.2.1; omega) sep hu
   have num : t.getReg .x2 = bv (u+r) := by
     change s.getReg .x23 + signExtend12 (BitVec.ofNat 12 r) = _
@@ -230,7 +233,7 @@ theorem spill_cutB {s : MachineState} {p a b u r : Nat} (o : Oracle)
       show BitVec.ofNat 64 64 + signExtend12 4032 = 0#64 by rfl,BitVec.add_zero]
   have add : s.getReg .x22 + signExtend12 8 = bv (b+8) := by
     rw [c.slow]; exact BitVec.ofNat_add_ofNat b 8
-  exact ⟨hp,⟨st,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,c.fast,add,sub,
+  exact ⟨hp,⟨st,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,c.fast,add,sub,
     spill_valuesB c.slow c.used size hu hr ge⟩
 
 theorem tail_cutB (o : Oracle) {p a b u y r : Nat} {s t : MachineState}
@@ -249,7 +252,7 @@ theorem tail_cutB (o : Oracle) {p a b u y r : Nat} {s t : MachineState}
     change (u+r)%18446744073709551616 < 64 ↔ _
     omega
   have keep (z : Word) : Stable s (t.setPC z) :=
-    stable.trans ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+    stable.trans ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   by_cases h : u+r < 64
   · rw [Nat.div_eq_of_lt h,Nat.mul_zero,Nat.add_zero]
     let n := t.setPC (t.pc+signExtend13 24)
@@ -296,7 +299,7 @@ theorem field_cutB (o : Oracle) {p a b u y r : Nat} {s : MachineState}
   rw [fieldB,covers_append] at cov
   rw [show 12+5*((u+r)/64) = 11+(1+5*((u+r)/64)) by omega]
   let t := seq s (writeFirstB r)
-  have stable : Stable s t := ⟨frameB r c.fast aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have stable : Stable s t := ⟨frameB r c.fast aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   have vals := write_first_valuesB (r := r) c hy (by have := aw.2.1; omega) sep hu
   have num : t.getReg .x23 = bv (u+r) := by
     change s.getReg .x2 + signExtend12 (BitVec.ofNat 12 r) = _

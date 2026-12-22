@@ -26,7 +26,7 @@ private theorem setPC_stable_c (s : MachineState) (z : Word) : Stable s (s.setPC
   ⟨Protect.refl _, MachineState.getReg_setPC, MachineState.getReg_setPC, MachineState.getReg_setPC,
    MachineState.getReg_setPC, MachineState.getReg_setPC, MachineState.getReg_setPC, MachineState.getReg_setPC,
    MachineState.getReg_setPC, MachineState.getReg_setPC, MachineState.getReg_setPC, MachineState.getReg_setPC,
-   MachineState.getReg_setPC, MachineState.getReg_setPC⟩
+   MachineState.getReg_setPC, MachineState.getReg_setPC, MachineState.getReg_setPC, MachineState.getReg_setPC⟩
 
 private theorem fixedJump0 (o : Oracle) {s : MachineState} {p q : Nat} {off : BitVec 21}
     (pc : At p s) (op : atWord p = some (.JAL .x0 off))
@@ -64,10 +64,10 @@ private theorem salt_first_values {s : MachineState} {a b u y : Nat}
   exact ⟨by funext x; rfl, rfl, rfl⟩
 
 private theorem fixed_salt_first (o : Oracle) {s : MachineState} {a b u y : Nat}
-    (pc : At 4919 s) (hu : u < 64) (c : Cursor a b u s)
+    (pc : At 2946 s) (hu : u < 64) (c : Cursor a b u s)
     (src : s.getReg .x0 = bv y) (lim : y+328 ≤ 68719476736) (al : y%8=0)
     (aw : Window a) (sep : y+328 ≤ a) :
-    FixedCut o s 10 10 0 (fun t => At 4929 t ∧ Stable s t ∧ Cursor (a+8) b u t ∧
+    FixedCut o s 10 10 0 (fun t => At 2956 t ∧ Stable s t ∧ Cursor (a+8) b u t ∧
       t.getReg .x2 = bv (u+56) ∧ t.getReg .x3 = bv 64 ∧
       t.getReg .x27 = s.getReg .x27 ∧
       t.mem = (storeSalt s a y).mem ∧
@@ -95,7 +95,7 @@ private theorem fixed_salt_first (o : Oracle) {s : MachineState} {a b u y : Nat}
   have vals := salt_first_values c src (by omega) sep hu
   apply (fixedStraight pc writeSaltFirst_code ok).imp
   rintro _ ⟨ht, rfl⟩
-  exact ⟨ht, ⟨frame,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+  exact ⟨ht, ⟨frame,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
     ⟨f, c.slow, c.used⟩, unused, rfl, rfl, vals⟩
 
 private theorem salt_field_end {s : MachineState} {p : Nat} (o : Oracle)
@@ -108,7 +108,7 @@ private theorem salt_field_end {s : MachineState} {p : Nat} (o : Oracle)
   apply (fixedOrd (o := o) pc op (by simp)
     (t := execInstrBr s (.ADDI .x23 .x2 0)) rfl).imp
   rintro _ rfl
-  refine ⟨pc_next pc (by omega),⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+  refine ⟨pc_next pc (by omega),⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
     rfl,rfl,rfl,rfl,?_,rfl⟩
   change s.getReg .x2 + 0#64 = _
   rw [BitVec.add_zero]
@@ -142,71 +142,56 @@ private theorem salt_spill_cut {s : MachineState} {p a b u r : Nat} (o : Oracle)
   have add : s.getReg .x22 + signExtend12 8 = bv (b+8) := by
     rw [c.slow]; exact BitVec.ofNat_add_ofNat b 8
   have sv := spill_values c.slow c.used size hu hr ge
-  exact ⟨hp,⟨st,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,c.fast,add,sub,sv.1,sv.2,rfl⟩
+  exact ⟨hp,⟨st,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,c.fast,add,sub,sv.1,sv.2,rfl⟩
 
-theorem saltWords_cut (o : Oracle) {s : MachineState} {a b u y : Nat} (pc : At 4419 s) (c : Cursor a b u s)
+theorem saltWords_cut (o : Oracle) {s : MachineState} {a b u y : Nat} (pc : At 2946 s) (c : Cursor a b u s)
     (hu : u < 64) (src : s.getReg .x0 = bv y) (lim : y+328 ≤ 68719476736) (al : y%8=0)
     (aw : Window a) (bw : Window b) (sep : y+328 ≤ a) :
-    FixedCut o s (14+5*((u+56)/64)) (14+5*((u+56)/64)) 0
-      (fun v => At 4424 v ∧ SaltEmitted s v a b u y ∧ v.getReg .x27 = s.getReg .x27) := by
-  rw [show 14+5*((u+56)/64) = 1+(10+(2+5*((u+56)/64)+1)) by omega]
-  refine (fixedJump0 o (q := 4919) (off := 2000) pc (by decide +kernel) (by decide)).bind
-    (m := 10+(2+5*((u+56)/64)+1)) (d := 10+(2+5*((u+56)/64)+1)) (r := 0) ?_
-  rintro s1 ⟨p1, rfl⟩
-  have keep0 : Stable s (s.setPC (s.pc + signExtend21 2000)) := setPC_stable_c s _
-  have c1 : Cursor a b u (s.setPC (s.pc + signExtend21 2000)) := ⟨c.fast, c.slow, c.used⟩
-  refine (fixed_salt_first o p1 hu c1 src lim al aw sep).bind
-    (m := 2+5*((u+56)/64)+1) (d := 2+5*((u+56)/64)+1) (r := 0) ?_
-  rintro t ⟨pt, stable1, cur, num, size, x27_1, vals⟩
-  have stable : Stable s t := keep0.trans stable1
+    FixedCut o s (12+5*((u+56)/64)) (12+5*((u+56)/64)) 0
+      (fun v => At 2963 v ∧ SaltEmitted s v a b u y ∧ v.getReg .x27 = s.getReg .x27) := by
+  rw [show 12+5*((u+56)/64) = 10+(2+5*((u+56)/64)) by omega]
+  refine (fixed_salt_first o pc hu c src lim al aw sep).bind
+    (m := 2+5*((u+56)/64)) (d := 2+5*((u+56)/64)) (r := 0) ?_
+  rintro t ⟨pt, stable, cur, num, size, x27_1, vals⟩
   have lt : (t.getReg .x2).ult (t.getReg .x3) = true ↔ u+56 < 64 := by
     rw [BitVec.ult_iff_toNat_lt, num, size]
     change (u+56)%18446744073709551616 < 64 ↔ _
     omega
-  have tail_jmp : ∀ v, At 4936 v → SaltEmitted s v a b u y → v.getReg .x27 = s.getReg .x27 →
-      FixedCut o v 1 1 0 (fun w => At 4424 w ∧ SaltEmitted s w a b u y ∧ w.getReg .x27 = s.getReg .x27) := by
-    intro v pv ev kv
-    apply (fixedJump0 o (q := 4424) (off := BitVec.ofNat 21 2095104) pv (by decide +kernel) (by decide +kernel)).imp
-    rintro _ ⟨pw, rfl⟩
-    have hpc : ∀ p, SaltEmitted s (v.setPC p) a b u y ∧ (v.setPC p).getReg .x27 = s.getReg .x27 :=
-      fun p => ⟨⟨⟨ev.cursor.fast, ev.cursor.slow, ev.cursor.used⟩,
-        ev.stable.trans (setPC_stable_c v p), ev.small, ev.full⟩, kv⟩
-    exact ⟨pw, (hpc _).1, (hpc _).2⟩
   by_cases h : u+56 < 64
   · rw [Nat.div_eq_of_lt h]
     let n := t.setPC (t.pc + signExtend13 24)
     have step : FixedCut o t 1 1 0 (· = n) := fixedOrd pt (i := .BLTU .x2 .x3 24) (by decide +kernel) (by simp) (t := n) (by
       simp only [ordinaryStep, memoryArgumentsValid, memAccess, execInstrBr, lt, h, ↓reduceIte, n])
-    have hp : At 4935 n := by
+    have hp : At 2962 n := by
       change (t.pc + signExtend13 24).toNat = _
       rw [BitVec.toNat_add, pt, show (signExtend13 24).toNat = 24 by decide, two_pow_64]
-    rw [show 2+5*0+1 = 1+(1+1) by omega]
-    refine step.bind (m := 1+1) (d := 1+1) (r := 0) ?_
+    rw [show 2+5*0 = 1+1 by omega]
+    refine step.bind (m := 1) (d := 1) (r := 0) ?_
     rintro _ rfl
-    refine (salt_field_end o hp (by decide +kernel)).bind (m := 1) (d := 1) (r := 0) ?_
+    apply (salt_field_end o hp (by decide +kernel)).imp
     rintro v ⟨pv, hv, mem, carry, fa, sl, used, x27_v⟩
-    refine tail_jmp v pv ⟨?_, (stable.trans (setPC_stable_c t _)).trans hv,
-      fun _ => ⟨mem.trans vals.1, carry.trans vals.2.2⟩, fun ge => False.elim (by omega)⟩
-      (x27_v.trans x27_1)
+    refine ⟨pv, ⟨?_, (stable.trans (setPC_stable_c t _)).trans hv,
+      fun _ => ⟨mem.trans vals.1, carry.trans vals.2.2⟩, fun ge => False.elim (by omega)⟩,
+      x27_v.trans x27_1⟩
     rw [Nat.div_eq_of_lt h, Nat.mod_eq_of_lt h]
     exact ⟨fa.trans cur.fast, sl.trans cur.slow, used.trans num⟩
   · rw [show (u+56)/64 = 1 by omega]
     let n := t.setPC (t.pc + 4)
     have step : FixedCut o t 1 1 0 (· = n) := fixedOrd pt (i := .BLTU .x2 .x3 24) (by decide +kernel) (by simp) (t := n) (by
       simp only [ordinaryStep, memoryArgumentsValid, memAccess, execInstrBr, lt, h, ↓reduceIte, n])
-    have hp : At 4930 n := pc_next pt (by decide)
-    rw [show 2+5*1+1 = 1+(5+(1+1)) by omega]
-    refine step.bind (m := 5+(1+1)) (d := 5+(1+1)) (r := 0) ?_
+    have hp : At 2957 n := pc_next pt (by decide)
+    rw [show 2+5*1 = 1+(5+1) by omega]
+    refine step.bind (m := 5+1) (d := 5+1) (r := 0) ?_
     rintro _ rfl
     refine (salt_spill_cut o hp saltSpill_code (a := a+8) (b := b) (u := u) (r := 56)
       ⟨cur.fast, cur.slow, cur.used⟩ num size hu (by decide) (by omega) bw).bind
-      (m := 1+1) (d := 1+1) (r := 0) ?_
+      (m := 1) (d := 1) (r := 0) ?_
     rintro v ⟨pv, hv, fv, sv, xv, mv, cv, x27_v⟩
-    refine (salt_field_end o pv (by decide +kernel)).bind (m := 1) (d := 1) (r := 0) ?_
+    apply (salt_field_end o pv (by decide +kernel)).imp
     rintro z ⟨pz, hz, mz, cz, fz, sz, uz, x27_z⟩
-    refine tail_jmp z pz ⟨?_, ((stable.trans (setPC_stable_c t _)).trans hv).trans hz,
-      fun lt' => False.elim (by omega), ?_⟩
-      ((x27_z.trans x27_v).trans x27_1)
+    refine ⟨pz, ⟨?_, ((stable.trans (setPC_stable_c t _)).trans hv).trans hz,
+      fun lt' => False.elim (by omega), ?_⟩,
+      (x27_z.trans x27_v).trans x27_1⟩
     · rw [show (u+56)/64 = 1 by omega, show (u+56)%64 = u+56-64 by omega]
       exact ⟨fz.trans fv, sz.trans sv, uz.trans xv⟩
     · intro _
@@ -227,10 +212,10 @@ theorem SaltEmitted.below {s t : MachineState} {a b u y : Nat}
   · rw [(e.full (by omega)).1]
     exact memFar _ _ (address_ne (small.trans bound) bound small.ne)
 
-theorem pairWords_cut (o : Oracle) {s : MachineState} {a b u y : Nat} (pc : At 4424 s) (c : Cursor a b u s)
+theorem pairWords_cut (o : Oracle) {s : MachineState} {a b u y : Nat} (pc : At 2963 s) (c : Cursor a b u s)
     (src : s.getReg .x27 = bv y) (lim : y+232 ≤ 68719476736) (al : y%8=0) (aw : Window a)
     (sep : y+232 ≤ a) :
-    FixedCut o s 9 9 0 (fun v => At 4433 v ∧ Copied s v a b u (y+200) 32) := by
+    FixedCut o s 9 9 0 (fun v => At 2972 v ∧ Copied s v a b u (y+200) 32) := by
   have big := aw.2.1
   have rd0 := offset8 (i := 200) (x := 200) src rfl (by omega) al (by decide)
   have wr0 := offset8 (i := 0) (x := 0) c.fast rfl (by omega) aw.2.2 (by decide)
@@ -280,7 +265,7 @@ theorem pairWords_cut (o : Oracle) {s : MachineState} {a b u y : Nat} (pc : At 4
     rw [c.fast];exact BitVec.ofNat_add_ofNat a 32
   apply (fixedStraight pc pairWords_code ok).imp
   rintro _ ⟨pt,rfl⟩
-  refine ⟨pt,⟨(fun q _ hi => frame q (Or.inl (hi.trans_le aw.1))),rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+  refine ⟨pt,⟨(fun q _ hi => frame q (Or.inl (hi.trans_le aw.1))),rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
     rfl,⟨f,c.slow,c.used⟩,frame,?_⟩
   intro k hk
   have lt : k < 4 := by omega
@@ -354,7 +339,7 @@ theorem nodeWords_cut (o : Oracle) {s : MachineState} {a b u y p : Nat} (pc : At
     rw [c.fast];exact BitVec.ofNat_add_ofNat a 32
   apply (fixedStraight pc cov ok).imp
   rintro _ ⟨pt,rfl⟩
-  refine ⟨pt,⟨⟨(fun q _ hi => frame q (Or.inl (hi.trans_le aw.1))),rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+  refine ⟨pt,⟨⟨(fun q _ hi => frame q (Or.inl (hi.trans_le aw.1))),rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
     rfl,⟨f,c.slow,c.used⟩,frame,?_⟩,rfl⟩
   intro k hk
   have lt : k < 4 := by omega

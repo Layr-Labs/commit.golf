@@ -33,7 +33,7 @@ def configureJ : List Instr := [
   .SRLI .x2 .x19 6, .SLLI .x1 .x2 10, .SLLI .x2 .x2 12, .ADD .x1 .x1 .x2,
   .SLLI .x2 .x2 1, .ADD .x2 .x1 .x2, .ADD .x10 .x28 .x2, .ADDI .x10 .x10 168,
   .ADDI .x11 .x0 64, .SLLI .x12 .x11 5, .ADDI .x13 .x0 0, .ADDI .x26 .x12 0]
-theorem configure_code : covers 4433 configureJ = true := by decide +kernel
+theorem configure_code : covers 2972 configureJ = true := by decide +kernel
 
 theorem shifted_small {x : Word} (i : Nat) (bnd : x.toNat < 16777216) :
     x >>> i = bv (x.toNat / 2^i) := by
@@ -51,9 +51,9 @@ theorem times13312 {q : Word} {n : Nat} (h : q = bv n) (lt : n < 262144) :
   rw [Nat.mod_eq_of_lt (by omega : n < 18446744073709551616)]
   omega
 
-theorem setup_first {s : MachineState} {a b u : Nat} (pc : At 4433 s)
+theorem setup_first {s : MachineState} {a b u : Nat} (pc : At 2972 s)
     (g : WithIndex s) (c : Cursor a b u s) :
-    Seg s 12 0 (fun v => At 4445 v ∧ Rest s v ∧ Ready 2048 2048 v ∧ Cursor a b u v ∧
+    Seg s 12 0 (fun v => At 2984 v ∧ Rest s v ∧ Ready 2048 2048 v ∧ Cursor a b u v ∧
       ∃ x, Row x 2048 (v.getReg .x6).toNat v ∧ x%8=0 ∧ x+416*32 ≤ 68719476736) := by
   have ok : linearOK s configureJ := by
     simp only [configureJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
@@ -108,18 +108,17 @@ theorem scratchK {s : MachineState} {p x a b u : Nat} (pc : At p s)
   change s.getReg .x26 + (z <<< (5 : Nat)) = _
   rw [base,shift5,val];exact BitVec.ofNat_add_ofNat _ _
 
-theorem first_level : Piece WithIndex (ReadyK 3072) 4433 3092 32 0 345 32 := by
+theorem first_level : Piece WithIndex (ReadyK 3072) 2972 3092 32 0 344 32 := by
   intro s a b u pc g cur hu aw _
   rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu]
   have loc : covers 3079 (locH 4 992) = true := by decide +kernel
   have words : covers 3083 nodeWords = true := by decide +kernel
-  have h : Seg s 345 (0+(0+(32+(0+0)))) (fun v => At 3092 v ∧ ReadyK 3072 v ∧ Rest s v ∧
+  have h : Seg s 344 (0+(32+(0+0))) (fun v => At 3092 v ∧ ReadyK 3072 v ∧ Rest s v ∧
       Cursor (a+32) b u v) := by
-    refine (setup_first pc g cur).bind (a := 1+(319+13)) (b := 0+(32+(0+0))) ?_
+    refine (setup_first pc g cur).bind (a := 319+13) (b := 32+(0+0)) ?_
     rintro v ⟨pv,rv,gv,cv,x,row,al,sz⟩
-    refine (jumpR (q := 2984) (off := 2091308) pv rfl rfl).bind (a := 319+13) (b := 32+(0+0)) ?_
-    rintro v1 ⟨p1,j1⟩
-    have built := rebuildU (by decide) (by decide) (by decide) 31 first_block p1 (j1.cursor cv)
+    have j1 : SameRegs v v := ⟨Protect.refl _,fun _ => rfl⟩
+    have built := rebuildU (by decide) (by decide) (by decide) 31 first_block pv (j1.cursor cv)
       (row.move j1) al (by decide) (by omega) (by decide)
     refine built.bind (a := 13) (b := 0+0) ?_
     rintro t ⟨pt0,st0,dst0,ct,-,-⟩

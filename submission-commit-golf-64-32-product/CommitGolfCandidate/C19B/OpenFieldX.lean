@@ -127,7 +127,7 @@ theorem firstNX {s : MachineState} {a b u z c r p : Nat}
     rw [cu.used,smallOff (by omega)]; exact BitVec.ofNat_add_ofNat _ _
   have fx : s.getReg .x15 + signExtend12 24 = bv (a+24) := by
     rw [cu.fast]; exact BitVec.ofNat_add_ofNat a 24
-  exact ⟨pt,⟨frameNX c r cu.fast aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨fx,cu.slow,cu.used⟩,unused⟩
+  exact ⟨pt,⟨frameNX c r cu.fast aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨fx,cu.slow,cu.used⟩,unused⟩
 
 theorem firstBX {s : MachineState} {a b u z c r p : Nat}
     (pc : At p s) (cov : covers p (writeFirstBX c r) = true) (small : r < 64)
@@ -141,7 +141,7 @@ theorem firstBX {s : MachineState} {a b u z c r p : Nat}
     rw [cu.used,smallOff (by omega)]; exact BitVec.ofNat_add_ofNat _ _
   have fx : s.getReg .x15 + signExtend12 24 = bv (a+24) := by
     rw [cu.fast]; exact BitVec.ofNat_add_ofNat a 24
-  exact ⟨pt,⟨frameBX c r cu.fast aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨fx,cu.slow,cu.used⟩,unused⟩
+  exact ⟨pt,⟨frameBX c r cu.fast aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨fx,cu.slow,cu.used⟩,unused⟩
 
 theorem field_stepAX {p a b u z c r : Nat} {s : MachineState}
     (pc : At p s) (cov : covers p (fieldAX c r) = true) (bd : p+17 ≤ 4937)

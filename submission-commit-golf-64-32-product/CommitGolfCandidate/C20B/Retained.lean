@@ -56,7 +56,7 @@ theorem high_stage (o : Oracle) (td : TD) (i : Index) {p r : Nat} {h : BitVec 6}
     change s.getReg .x9 + (x <<< (5 : Nat)) = _
     rw [show s.getReg .x9 = bv 8589934592 from pre.trap,shift5,val]
     exact BitVec.ofNat_add_ofNat _ _
-  have st : Stable s t := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have st : Stable s t := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   have fr : Frame s t := ⟨st.rest,fun _ _ _ => rfl⟩
   have c := stream.cursor
   have ts : Streams t b fs := ⟨stream.fast,stream.slow,stream.carry,c.fast,c.slow,c.used⟩

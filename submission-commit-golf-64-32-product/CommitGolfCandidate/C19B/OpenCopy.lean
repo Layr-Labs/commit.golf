@@ -20,18 +20,18 @@ def writeSaltFirst : List Instr := [
   .LD .x1 .x0 312, .SD .x15 .x1 0, .ADDI .x15 .x15 8,
   .LD .x1 .x0 320, .SLLI .x1 .x1 8, .SRLI .x1 .x1 8,
   .SLL .x2 .x1 .x23, .OR .x24 .x24 .x2, .ADDI .x2 .x23 56, .ADDI .x3 .x0 64]
-theorem writeSaltFirst_code : covers 4919 writeSaltFirst = true := by decide +kernel
-theorem saltSpill_code : covers 4930 spill = true := by decide +kernel
+theorem writeSaltFirst_code : covers 2946 writeSaltFirst = true := by decide +kernel
+theorem saltSpill_code : covers 2957 spill = true := by decide +kernel
 
 private theorem setPC_stable (s : MachineState) (z : Word) : Stable s (s.setPC z) :=
   ⟨Protect.refl _, MachineState.getReg_setPC, MachineState.getReg_setPC, MachineState.getReg_setPC,
    MachineState.getReg_setPC, MachineState.getReg_setPC, MachineState.getReg_setPC, MachineState.getReg_setPC,
    MachineState.getReg_setPC, MachineState.getReg_setPC, MachineState.getReg_setPC, MachineState.getReg_setPC,
-   MachineState.getReg_setPC, MachineState.getReg_setPC⟩
+   MachineState.getReg_setPC, MachineState.getReg_setPC, MachineState.getReg_setPC, MachineState.getReg_setPC⟩
 
-private theorem writeSaltFirst_run {s : MachineState} {a b u y : Nat} (pc : At 4919 s) (c : Cursor a b u s)
+private theorem writeSaltFirst_run {s : MachineState} {a b u y : Nat} (pc : At 2946 s) (c : Cursor a b u s)
     (src : s.getReg .x0 = bv y) (lim : y+328 ≤ 68719476736) (al : y%8=0) (aw : Window a) :
-    Seg s 10 0 (fun t => At 4929 t ∧ Stable s t ∧ Cursor (a+8) b u t ∧
+    Seg s 10 0 (fun t => At 2956 t ∧ Stable s t ∧ Cursor (a+8) b u t ∧
       t.getReg .x2 = bv (u+56) ∧ t.getReg .x3 = bv 64 ∧ t.getReg .x27 = s.getReg .x27) := by
   have big := aw.2.1
   have rd0 := offset8 (i := 312) (x := 312) src rfl (by omega) al (by decide)
@@ -54,11 +54,11 @@ private theorem writeSaltFirst_run {s : MachineState} {a b u y : Nat} (pc : At 4
     rw [c.used,show signExtend12 56 = bv 56 by decide]; exact BitVec.ofNat_add_ofNat _ _
   apply (straight pc writeSaltFirst_code ok).imp
   rintro _ ⟨ht,rfl⟩
-  exact ⟨ht,⟨frame,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨f,c.slow,c.used⟩,unused,rfl,rfl⟩
+  exact ⟨ht,⟨frame,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨f,c.slow,c.used⟩,unused,rfl,rfl⟩
 
-private theorem saltSpill_run {s : MachineState} {a b u : Nat} (pc : At 4930 s) (c : Cursor a b u s)
+private theorem saltSpill_run {s : MachineState} {a b u : Nat} (pc : At 2957 s) (c : Cursor a b u s)
     (num : s.getReg .x2 = bv (u+56)) (ge : 64 ≤ u+56) (bw : Window b) :
-    Seg s 5 0 (fun w => At 4935 w ∧ Stable s w ∧ w.getReg .x15 = bv a ∧
+    Seg s 5 0 (fun w => At 2962 w ∧ Stable s w ∧ w.getReg .x15 = bv a ∧
       w.getReg .x22 = bv (b+8) ∧ w.getReg .x2 = bv (u+56-64) ∧ w.getReg .x27 = s.getReg .x27) := by
   obtain ⟨lo,hi,al'⟩ := bw
   have ok2 := offset8 (i := 0) (x := 0) c.slow rfl (by omega) al' (by decide)
@@ -79,91 +79,73 @@ private theorem saltSpill_run {s : MachineState} {a b u : Nat} (pc : At 4930 s) 
       show BitVec.ofNat 64 64 + signExtend12 4032 = 0#64 by rfl,BitVec.add_zero]
   have add : s.getReg .x22 + signExtend12 8 = bv (b+8) := by
     rw [c.slow]; exact BitVec.ofNat_add_ofNat b 8
-  exact ⟨pw,⟨st,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,c.fast,add,sub,rfl⟩
+  exact ⟨pw,⟨st,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,c.fast,add,sub,rfl⟩
 
-private theorem saltEnd_run {s : MachineState} (pc : At 4935 s) :
-    Seg s 1 0 (fun v => At 4936 v ∧ Stable s v ∧ v.getReg .x15 = s.getReg .x15 ∧
+private theorem saltEnd_run {s : MachineState} (pc : At 2962 s) :
+    Seg s 1 0 (fun v => At 2963 v ∧ Stable s v ∧ v.getReg .x15 = s.getReg .x15 ∧
       v.getReg .x22 = s.getReg .x22 ∧ v.getReg .x23 = s.getReg .x2 ∧ v.getReg .x27 = s.getReg .x27) := by
   let v := execInstrBr s (.ADDI .x23 .x2 0)
   apply (ord pc (i := .ADDI .x23 .x2 0) rfl (by simp) (t := v) rfl rfl (by decide) rfl).imp
   rintro _ rfl
-  refine ⟨pc_next pc (by decide),⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+  refine ⟨pc_next pc (by decide),⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
     rfl,rfl,?_,rfl⟩
   change s.getReg .x2 + 0#64 = _
   rw [BitVec.add_zero]
 
-theorem saltWords_run {s : MachineState} {a b u y : Nat} (pc : At 4419 s) (c : Cursor a b u s)
+theorem saltWords_run {s : MachineState} {a b u y : Nat} (pc : At 2946 s) (c : Cursor a b u s)
     (hu : u < 64) (src : s.getReg .x0 = bv y) (lim : y+328 ≤ 68719476736) (al : y%8=0)
     (aw : Window a) (bw : Window b) :
-    Seg s (14+5*((u+56)/64)) 0 (fun v => At 4424 v ∧ Stable s v ∧
+    Seg s (12+5*((u+56)/64)) 0 (fun v => At 2963 v ∧ Stable s v ∧
       Cursor (a+8) (b+8*((u+56)/64)) ((u+56)%64) v ∧ v.getReg .x27 = s.getReg .x27) := by
-  rw [show 14+5*((u+56)/64) = 1+(10+(2+5*((u+56)/64)+1)) by omega]
-  refine (jump0 (q := 4919) (off := 2000) pc rfl rfl).bind (a := 10+(2+5*((u+56)/64)+1)) (b := 0) ?_
-  rintro s1 ⟨p1,rfl⟩
-  have keep0 : Stable s (s.setPC (s.pc + signExtend21 2000)) := setPC_stable s _
-  have c1 : Cursor a b u (s.setPC (s.pc + signExtend21 2000)) := ⟨c.fast, c.slow, c.used⟩
-  refine (writeSaltFirst_run p1 c1 src lim al aw).bind (a := 2+5*((u+56)/64)+1) (b := 0) ?_
-  rintro t ⟨ht,keep1,ct,x2_t,x3_t,x27_1⟩
-  have keep01 : Stable s t := keep0.trans keep1
+  rw [show 12+5*((u+56)/64) = 10+(2+5*((u+56)/64)) by omega]
+  refine (writeSaltFirst_run pc c src lim al aw).bind (a := 2+5*((u+56)/64)) (b := 0) ?_
+  rintro t ⟨ht,keep01,ct,x2_t,x3_t,x27_1⟩
   have iff' : (t.getReg .x2).ult (t.getReg .x3) = true ↔ u+56 < 64 := by
     rw [BitVec.ult_iff_toNat_lt,x2_t,x3_t]
     change (u+56)%18446744073709551616 < 64 ↔ _
     omega
-  have tail_jmp : ∀ v b' u', At 4936 v → Stable s v → Cursor (a+8) b' u' v →
-      v.getReg .x27 = s.getReg .x27 →
-      Seg v 1 0 (fun w => At 4424 w ∧ Stable s w ∧ Cursor (a+8) b' u' w ∧
-        w.getReg .x27 = s.getReg .x27) := by
-    intro v b' u' pv sv cv kv
-    apply (jump0 (q := 4424) (off := BitVec.ofNat 21 2095104) pv (by decide +kernel) (by decide +kernel)).imp
-    rintro _ ⟨pw,rfl⟩
-    have hpc : ∀ p, Stable s (v.setPC p) ∧ Cursor (a+8) b' u' (v.setPC p) ∧
-        (v.setPC p).getReg .x27 = s.getReg .x27 :=
-      fun p => ⟨sv.trans (setPC_stable v p), ⟨cv.fast, cv.slow, cv.used⟩, kv⟩
-    exact ⟨pw, (hpc _).1, (hpc _).2.1, (hpc _).2.2⟩
   by_cases lt : u+56 < 64
   · rw [Nat.div_eq_of_lt lt,Nat.mod_eq_of_lt lt]
     let n := t.setPC (t.pc+signExtend13 24)
     have step : Seg t 1 0 (fun v => v=n) :=
       ord ht (i := .BLTU .x2 .x3 24) rfl (by simp) (t := n) (by simp only [ordinaryStep,memoryArgumentsValid,memAccess,
         execInstrBr,iff',lt,↓reduceIte,n]) rfl (by decide) rfl
-    have hp : At 4935 n := by
+    have hp : At 2962 n := by
       change (t.pc+signExtend13 24).toNat = _
       rw [BitVec.toNat_add,ht,show (signExtend13 24).toNat=24 by decide,two_pow_64]
-    rw [show 2+5*0+1 = 1+(1+1) by omega]
-    refine step.bind (a := 1+1) (b := 0) ?_
+    rw [show 2+5*0 = 1+1 by omega]
+    refine step.bind (a := 1) (b := 0) ?_
     rintro _ rfl
-    refine (saltEnd_run hp).bind (a := 1) (b := 0) ?_
+    apply (saltEnd_run hp).imp
     rintro v ⟨pv,hv,fv,sv,uv,kv⟩
-    exact tail_jmp v (b+8*0) (u+56) pv ((keep01.trans (setPC_stable t _)).trans hv)
-      ⟨fv.trans ct.fast, by simpa using sv.trans ct.slow, uv.trans x2_t⟩
-      (kv.trans x27_1)
+    exact ⟨pv,(keep01.trans (setPC_stable t _)).trans hv,
+      ⟨fv.trans ct.fast, by simpa using sv.trans ct.slow, uv.trans x2_t⟩,kv.trans x27_1⟩
   · rw [show (u+56)/64=1 by omega,show (u+56)%64=u+56-64 by omega]
     let n := t.setPC (t.pc+4)
     have step : Seg t 1 0 (fun v => v=n) :=
       ord ht (i := .BLTU .x2 .x3 24) rfl (by simp) (t := n) (by simp only [ordinaryStep,memoryArgumentsValid,memAccess,
         execInstrBr,iff',lt,↓reduceIte,n]) rfl (by decide) rfl
-    have hp : At 4930 n := pc_next ht (by decide)
-    rw [show 2+5*1+1 = 1+(5+(1+1)) by omega]
-    refine step.bind (a := 5+(1+1)) (b := 0) ?_
+    have hp : At 2957 n := pc_next ht (by decide)
+    rw [show 2+5*1 = 1+(5+1) by omega]
+    refine step.bind (a := 5+1) (b := 0) ?_
     rintro _ rfl
     have cn : Cursor (a+8) b u n := ⟨ct.fast,ct.slow,ct.used⟩
-    refine (saltSpill_run hp cn x2_t (by omega) bw).bind (a := 1+1) (b := 0) ?_
+    refine (saltSpill_run hp cn x2_t (by omega) bw).bind (a := 1) (b := 0) ?_
     rintro w ⟨pw,hw,fw,sw,xw,kw⟩
-    refine (saltEnd_run pw).bind (a := 1) (b := 0) ?_
+    apply (saltEnd_run pw).imp
     rintro v ⟨pv,hv,fv,sv,uv,kv⟩
-    exact tail_jmp v (b+8*1) (u+56-64) pv (((keep01.trans (setPC_stable t _)).trans hw).trans hv)
-      ⟨fv.trans fw, by simpa using sv.trans sw, uv.trans xw⟩
-      ((kv.trans kw).trans x27_1)
+    exact ⟨pv,((keep01.trans (setPC_stable t _)).trans hw).trans hv,
+      ⟨fv.trans fw, by simpa using sv.trans sw, uv.trans xw⟩,(kv.trans kw).trans x27_1⟩
 
 def pairWords : List Instr := [
   .LD .x1 .x27 200, .SD .x15 .x1 0, .LD .x1 .x27 208,
   .SD .x15 .x1 8, .LD .x1 .x27 216, .SD .x15 .x1 16,
   .LD .x1 .x27 224, .SD .x15 .x1 24, .ADDI .x15 .x15 32]
-theorem pairWords_code : covers 4424 pairWords = true := by decide +kernel
+theorem pairWords_code : covers 2963 pairWords = true := by decide +kernel
 
-theorem pairWords_run {s : MachineState} {a b u y : Nat} (pc : At 4424 s) (c : Cursor a b u s)
+theorem pairWords_run {s : MachineState} {a b u y : Nat} (pc : At 2963 s) (c : Cursor a b u s)
     (src : s.getReg .x27 = bv y) (lim : y+232 ≤ 68719476736) (al : y%8=0) (aw : Window a) :
-    Seg s 9 0 (fun v => At 4433 v ∧ Stable s v ∧ Cursor (a+32) b u v) := by
+    Seg s 9 0 (fun v => At 2972 v ∧ Stable s v ∧ Cursor (a+32) b u v) := by
   have big := aw.2.1
   have rd0 := offset8 (i := 200) (x := 200) src rfl (by omega) al (by decide)
   have wr0 := offset8 (i := 0) (x := 0) c.fast rfl (by omega) aw.2.2 (by decide)
@@ -191,7 +173,7 @@ theorem pairWords_run {s : MachineState} {a b u y : Nat} (pc : At 4424 s) (c : C
     rw [c.fast];exact BitVec.ofNat_add_ofNat a 32
   apply (straight pc pairWords_code ok).imp
   rintro _ ⟨pt,rfl⟩
-  exact ⟨pt,⟨frame,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,f,c.slow,c.used⟩
+  exact ⟨pt,⟨frame,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,f,c.slow,c.used⟩
 
 def nodeWords : List Instr := [
   .LD .x1 .x27 0, .SD .x15 .x1 0, .LD .x1 .x27 8,
@@ -231,6 +213,6 @@ theorem nodeWords_run {s : MachineState} {a b u y p : Nat} (pc : At p s) (cov : 
     rw [c.fast];exact BitVec.ofNat_add_ofNat a 32
   apply (straight pc cov ok).imp
   rintro _ ⟨pt,rfl⟩
-  exact ⟨pt,⟨frame,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨f,c.slow,c.used⟩,rfl⟩
+  exact ⟨pt,⟨frame,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨f,c.slow,c.used⟩,rfl⟩
 
 end C19B.Op

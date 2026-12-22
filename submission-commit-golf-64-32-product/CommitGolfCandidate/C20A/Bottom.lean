@@ -123,4 +123,24 @@ theorem groupMap (law : Bottom b msg tree) (ht : t ≤ 4095) (hi : i ≤ 63) :
     · subst j;exact h
     exact fr.node (rec.level j (by omega)) (by unfold nodeAt;omega)
 
+theorem groupMapD (law : Bottom b msg tree) (L : Nat) (ht : t ≤ 4095) (hi : i ≤ 63)
+    (hL : 4096*t+4096 ≤ L) (hL2 : L ≤ 16777216) :
+    Maps b t i bottomOps (pass4D b msg tree L t i) (pass4D b msg tree L t (i+1)) := by
+  rintro d ⟨q,rec⟩
+  have p := fromPairs law (m := d.m) (g := 64*t+i) (by omega)
+    (fun j hj => rec.past j (by omega))
+  obtain ⟨e,h,fr⟩ := runRows law ht hi rows d verifiedSchedule p (by intro _ _ _ a;contradiction)
+  unfold pass4D bottomOps
+  refine ⟨e.trans q,?_⟩
+  change Record b msg tree (play b t i d (rows.flatMap rowOps)).m _ _ _
+  refine ⟨(fr.read (by unfold nodeAt;omega)).trans rec.pad,?_,?_,?_⟩
+  · intro j lo hi'
+    exact fr.literal (rec.raw j lo hi') (by unfold nodeAt msgAt;omega)
+  · intro j hj
+    exact fr.saved (rec.past j hj) (by unfold nodeAt outAt;omega)
+  · intro j hj
+    by_cases eq : j=64*t+i
+    · subst j;exact h
+    exact fr.node (rec.level j (by omega)) (by unfold nodeAt;omega)
+
 end C20A

@@ -9,11 +9,11 @@ set_option maxRecDepth 16384
 set_option exponentiation.threshold 2048
 
 /-! One literal entry, one private write, and the final pair pass. -/
-theorem inAddr {t j : Nat} (ht : t ≤ 4095) (hj : j ≤ 4095) (a : Nat) (ha : a ≤ 240) :
+theorem inAddr {t j : Nat} (ht : t ≤ 4095) (hj : j ≤ 8191) (a : Nat) (ha : a ≤ 240) :
     (inputF a).val t j = msgAt (4096*t+j)+a := by
   unfold inputF F.val F.raw modulus msgAt;dsimp;omega
 
-theorem firstStep (b : Ctx) (msg : MessageAt) (t j : Nat) (ht : t ≤ 4095) (hj : j ≤ 4095)
+theorem firstStep (b : Ctx) (msg : MessageAt) (t j : Nat) (ht : t ≤ 4095) (hj : j ≤ 8191)
     (d : Data) (lit : Literal msg d.m (4096*t+j)) :
     let n := 4096*t+j
     let e := play b t j d firstOps
@@ -47,7 +47,7 @@ theorem firstStep (b : Ctx) (msg : MessageAt) (t j : Nat) (ht : t ≤ 4095) (hj 
     exact Frame.more (Frame.write (by unfold a n;omega) (by unfold a n;omega))
       (by unfold a n;omega) (by unfold a n;omega)
 
-theorem coinStep (b : Ctx) (msg : MessageAt) (t j : Nat) (ht : t ≤ 4095) (hj : j ≤ 4095)
+theorem coinStep (b : Ctx) (msg : MessageAt) (t j : Nat) (ht : t ≤ 4095) (hj : j ≤ 8191)
     (d : Data) (pre : Mixed b msg d.m (4096*t+j)) (idx : d.q = 4096*t+j) :
     let n := 4096*t+j
     let e := play b t j d coinOps

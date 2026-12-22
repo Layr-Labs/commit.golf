@@ -11,7 +11,7 @@ set_option exponentiation.threshold 2048
 
 theorem batch_loop {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) {b len j : Nat} {ns : List Nat} {xs : List Index}
-    {fs : Fields} {s : MachineState} (pc : At 4396 s)
+    {fs : Fields} {s : MachineState} (pc : At 2923 s)
     (h : Batch r.2 b len ns j xs fs s) (lim : j+xs.length ≤ 16777216) (pos : 0 < xs.length)
     (cap : ns.length ≤ 256)
     (room : Room b (fs++xs.flatMap (record (sparse r.2) o.compression (perm o)))) :
@@ -58,7 +58,12 @@ theorem finish_scan {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r 
   have rm : Room (slowBase (fields o r.2 p)) (recordsFor r.2 o p ++
       (frontier p).map (capField r.2 o)) := (reference_room ok p).1
   rw [records_order r.2 o p] at rm
-  have h := batch_loop ok pv start (by omega) (by omega) cap (by rw [List.nil_append];exact rm.left)
+  refine (fixedOrd (i := .JAL .x0 2091260) pv (by decide +kernel) (by simp)
+    (t := execInstrBr v (.JAL .x0 2091260)) rfl).reaches.bind ?_
+  rintro _ rfl
+  have pj : At 2923 (execInstrBr v (.JAL .x0 2091260)) :=
+    pc_branch pv (signExtend21 2091260) rfl (by decide +kernel)
+  have h := batch_loop ok pj (start.pc _) (by omega) (by omega) cap (by rw [List.nil_append];exact rm.left)
   rw [List.nil_append,← records_order r.2 o p] at h
   exact h
 

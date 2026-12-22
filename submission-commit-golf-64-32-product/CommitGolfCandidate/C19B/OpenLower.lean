@@ -28,7 +28,7 @@ theorem scratch {s : MachineState} {p x m a b u : Nat} {i : BitVec 6}
   obtain ⟨t,e,r⟩ := ix32 base bound (by omega) al
   apply (straight pc cov ok).imp
   rintro _ ⟨pt,rfl⟩
-  exact ⟨pt,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨cur.fast,cur.slow,cur.used⟩,t,e,r⟩
+  exact ⟨pt,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨cur.fast,cur.slow,cur.used⟩,t,e,r⟩
 
 /-! Shift-and-mask locators. For a rebuilt level at height `h` with `2^k` nodes
 (`h + k = 6`) the sibling's offset `32·(((idx >> h) & (2^k−1)) ^ 1)` is
@@ -86,7 +86,7 @@ theorem locH_code {sh : BitVec 6} {mm : Nat} {i : BitVec 6} {m : Nat}
     (bits : ∀ x : Word, ((x <<< sh.toNat) &&& BitVec.ofNat 64 mm) ^^^ BitVec.ofNat 64 32 =
       (((x >>> i.toNat) &&& BitVec.ofNat 64 m) ^^^ BitVec.ofNat 64 1) <<< (5 : Nat)) :
     LocCode (locH sh mm) i m := by
-  refine ⟨fun s => ?_,fun s => ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+  refine ⟨fun s => ?_,fun s => ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
     fun _ => rfl,fun _ => rfl,fun _ => rfl,fun _ => rfl,fun _ => rfl,fun s => ?_⟩
   · simp only [locH,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
@@ -100,7 +100,7 @@ theorem loc2c : LocCode (locH 3 480) 2 15 := locH_code (by decide) (by decide) b
 theorem loc3c : LocCode (locH 2 224) 3 7 := locH_code (by decide) (by decide) bits3
 theorem loc4c : LocCode (locH 1 96) 4 3 := locH_code (by decide) (by decide) bits4
 theorem loc5c : LocCode loc5 5 1 := by
-  refine ⟨fun s => ?_,fun s => ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+  refine ⟨fun s => ?_,fun s => ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
     fun _ => rfl,fun _ => rfl,fun _ => rfl,fun _ => rfl,fun _ => rfl,fun s => ?_⟩
   · simp only [loc5,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
@@ -188,7 +188,7 @@ theorem locX_code {sh : BitVec 6} {mm c : Nat} {i : BitVec 6} {m d : Nat}
     (bits : ∀ x : Word, ((x <<< sh.toNat) &&& BitVec.ofNat 64 mm) ^^^ BitVec.ofNat 64 (2^64-(d-32)) =
       BitVec.ofNat 64 (2^64-d) + ((((x >>> i.toNat) &&& BitVec.ofNat 64 m) ^^^ BitVec.ofNat 64 1) <<< (5 : Nat))) :
     LocOff (locX sh mm c) i m d := by
-  refine ⟨fun s => ?_,fun s => ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+  refine ⟨fun s => ?_,fun s => ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
     fun _ => rfl,fun _ => rfl,fun _ => rfl,fun _ => rfl,fun _ => rfl,fun _ => rfl,fun s x hx => ?_⟩
   · simp only [locX,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp

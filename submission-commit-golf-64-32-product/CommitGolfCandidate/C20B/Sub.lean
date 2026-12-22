@@ -246,7 +246,7 @@ theorem cont_stage (o : Oracle) (td : TD) (i : Index) {p w k c y jj cnt : Nat}
   have ok : linearOK s (contJ c) := by
     simp only [contJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
-  have st : Stable s (seq s (contJ c)) := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have st : Stable s (seq s (contJ c)) := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   have keep : ∀ z : Word, z.toNat < proofBase → (seq s (contJ c)).mem z = s.mem z := fun _ _ => rfl
   have v : (seq s (contJ c)).getReg .x10 = bv y := by
     change s.getReg .x12 + signExtend12 (BitVec.ofNat 12 c) = _
@@ -299,7 +299,7 @@ theorem sub_pair (o : Oracle) (td : TD) (i : Index) {p w k1 k2 c1 c2 y1 y2 : Nat
     simp only [setJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
   let t := seq s (setJ c1)
-  have st : Stable s t := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have st : Stable s t := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   have ptr1 : t.getReg .x27 = bv y1 := by
     change s.getReg .x12 + signExtend12 (BitVec.ofNat 12 c1) = _
     rw [pre.ready.dst,h1,← e1,back_off _ _ (by have := pre.lim; omega)]
@@ -325,7 +325,7 @@ theorem sub_pair (o : Oracle) (td : TD) (i : Index) {p w k1 k2 c1 c2 y1 y2 : Nat
     simp only [setJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
   let t2 := seq v (setJ c2)
-  have st2 : Stable v t2 := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have st2 : Stable v t2 := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   have ptr2 : t2.getReg .x27 = bv y2 := by
     change v.getReg .x12 + signExtend12 (BitVec.ofNat 12 c2) = _
     rw [bv'.ready.dst,h2,← e2,back_off _ _ (by have := pre.lim; omega)]

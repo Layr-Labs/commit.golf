@@ -66,7 +66,7 @@ theorem Edge.pc {s : MachineState} {i r a b u len : Nat} (e : Edge i r a b u len
     (x : Word) : Edge i r a b u len (s.setPC x) :=
   ⟨⟨e.cursor.fast,e.cursor.slow,e.cursor.used⟩,e.td,e.start,e.last,e.report⟩
 
-def allowance (r u : Nat) := 576+1574*r+5*u
+def allowance (r u : Nat) := 576+1539*r+5*u
 
 theorem front_empty {s : MachineState} {i a b u len : Nat}
     (pc : At 4863 s) (h : Edge i 0 a b u len s) (win : Window b) :

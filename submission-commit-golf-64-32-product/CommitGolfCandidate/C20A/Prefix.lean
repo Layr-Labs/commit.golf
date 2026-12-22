@@ -48,4 +48,16 @@ def pass3 (b : Ctx) (msg : MessageAt) (tree : Tree) (t j : Nat) : Inv :=
 def pass4 (b : Ctx) (msg : MessageAt) (tree : Tree) (t j : Nat) : Inv :=
   fun m q => q = 4096*t+4096 ∧ Record b msg tree m (4096*t+4096) (4096*t+4096) (64*t+j)
 
+/-! Two-tile block invariants: tiles `t` and `t+1` share the streaming
+passes, so the literal suffix starts at `4096*t+8192` (= `L`). -/
+def pass2D (b : Ctx) (msg : MessageAt) (tree : Tree) (t j : Nat) : Inv :=
+  fun m q => q = 4096*t+j ∧ Record b msg tree m (4096*t+8192) (4096*t) (64*t) ∧
+    (∀ n, 4096*t+j ≤ n → n < 4096*t+8192 → Mixed b msg m n) ∧
+    ∀ n, 4096*t ≤ n → n < 4096*t+j → Salted b msg m n
+def pass3D (b : Ctx) (msg : MessageAt) (tree : Tree) (L g t j : Nat) : Inv :=
+  fun m q => q = L ∧ Record b msg tree m L (4096*t+2*j) g ∧
+    ∀ n, 4096*t+2*j ≤ n → n < L → Salted b msg m n
+def pass4D (b : Ctx) (msg : MessageAt) (tree : Tree) (L t j : Nat) : Inv :=
+  fun m q => q = L ∧ Record b msg tree m L L (64*t+j)
+
 end C20A

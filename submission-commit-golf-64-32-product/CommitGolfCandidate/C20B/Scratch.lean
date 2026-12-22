@@ -62,7 +62,7 @@ theorem locate_stage (o : Oracle) (td : TD) (i : Index) {x n p : Nat} {h : BitVe
   have pointer : t.getReg .x27 = bv (x+32*j) := by
     change s.getReg .x26 + (z <<< (5 : Nat)) = _
     rw [pre.ready.base,shift5,val];exact BitVec.ofNat_add_ofNat _ _
-  have st : Stable s t := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have st : Stable s t := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   have post := pre.move st al lim (fun _ _ => rfl)
   obtain ⟨below,eq⟩ := local_address i lo hi width
   have lt : j < n := below

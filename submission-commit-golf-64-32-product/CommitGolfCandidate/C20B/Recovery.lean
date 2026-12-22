@@ -42,7 +42,7 @@ theorem inverse_frame (s : MachineState) (answer : BitVec 1600)
     BitVec.toNat_ofNat] at large
   omega
 
-/-- Word-level precondition just before the first SD at offset 4409. -/
+/-- Word-level precondition just before the first SD at offset 2936. -/
 structure Selected (s : MachineState) (d : TD) (i : Index) : Prop where
   stored : Stored d s
   tag : s.getReg .x5 = 0

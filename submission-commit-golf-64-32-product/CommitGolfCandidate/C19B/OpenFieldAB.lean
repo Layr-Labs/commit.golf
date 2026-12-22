@@ -84,7 +84,7 @@ theorem firstB {s : MachineState} {a b u y r p : Nat}
     rw [c.used,smallOff (by omega)]; exact BitVec.ofNat_add_ofNat _ _
   have fx : s.getReg .x15 + signExtend12 24 = bv (a+24) := by
     rw [c.fast]; exact BitVec.ofNat_add_ofNat a 24
-  exact ⟨pt,⟨frameB r c.fast aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨fx,c.slow,c.used⟩,unused⟩
+  exact ⟨pt,⟨frameB r c.fast aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨fx,c.slow,c.used⟩,unused⟩
 
 theorem store_nextB {s : MachineState} {p a b x : Nat} (pc : At p s)
     (code : covers p spillB = true)
@@ -111,7 +111,7 @@ theorem store_nextB {s : MachineState} {p a b x : Nat} (pc : At p s)
       show BitVec.ofNat 64 64 + signExtend12 4032 = 0#64 by rfl,BitVec.add_zero]
   have add : s.getReg .x22 + signExtend12 8 = bv (b+8) := by
     rw [sl]; exact BitVec.ofNat_add_ofNat b 8
-  exact ⟨hp,⟨st,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,fa,add,sub⟩
+  exact ⟨hp,⟨st,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,fa,add,sub⟩
 
 /-- Field A's comparison and optional spill; the new count stays in `x2`. -/
 theorem tail_stepA {p a b u r : Nat} {s : MachineState}
@@ -133,7 +133,7 @@ theorem tail_stepA {p a b u r : Nat} {s : MachineState}
     have hp : At (p+6) n := by
       change (s.pc+signExtend13 24).toNat = _
       rw [BitVec.toNat_add,pc,show (signExtend13 24).toNat=24 by decide,two_pow_64]; omega
-    exact ⟨hp,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+    exact ⟨hp,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
       ⟨c.fast,by rw [Nat.mul_zero,Nat.add_zero]; exact c.slow,x2⟩⟩
   · rw [show (u+r)/64=1 by omega,show (u+r)%64=u+r-64 by omega]
     let n := s.setPC (s.pc+4)
@@ -146,7 +146,7 @@ theorem tail_stepA {p a b u r : Nat} {s : MachineState}
     apply (store_nextK hp code (a := a) (b := b) (x := u+r) c.fast c.slow x2
       (by omega) bw).imp
     rintro v ⟨pv,hv,fv,sv,xv⟩
-    have st : Stable s n := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+    have st : Stable s n := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
     exact ⟨pv,st.trans hv,⟨fv,by simpa using sv,xv⟩⟩
 
 /-- Field B's comparison and optional spill; the new count ends in `x23`. -/
@@ -169,7 +169,7 @@ theorem tail_stepB {p a b u r : Nat} {s : MachineState}
     have hp : At (p+6) n := by
       change (s.pc+signExtend13 24).toNat = _
       rw [BitVec.toNat_add,pc,show (signExtend13 24).toNat=24 by decide,two_pow_64]; omega
-    exact ⟨hp,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+    exact ⟨hp,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
       ⟨c.fast,by rw [Nat.mul_zero,Nat.add_zero]; exact c.slow,x23⟩⟩
   · rw [show (u+r)/64=1 by omega,show (u+r)%64=u+r-64 by omega]
     let n := s.setPC (s.pc+4)
@@ -182,7 +182,7 @@ theorem tail_stepB {p a b u r : Nat} {s : MachineState}
     apply (store_nextB hp code (a := a) (b := b) (x := u+r) c.fast c.slow x23
       (by omega) bw).imp
     rintro v ⟨pv,hv,fv,sv,xv⟩
-    have st : Stable s n := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+    have st : Stable s n := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
     exact ⟨pv,st.trans hv,⟨fv,by simpa using sv,xv⟩⟩
 
 theorem field_stepA {p a b u y r : Nat} {s : MachineState}

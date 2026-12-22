@@ -32,7 +32,7 @@ structure SameRegs (s t : MachineState) : Prop where
 
 theorem SameRegs.stable {s t : MachineState} (h : SameRegs s t) : Stable s t :=
   ⟨h.frame,h.reg _,h.reg _,h.reg _,h.reg _,h.reg _,h.reg _,h.reg _,h.reg _,
-    h.reg _,h.reg _,h.reg _,h.reg _,h.reg _⟩
+    h.reg _,h.reg _,h.reg _,h.reg _,h.reg _,h.reg _,h.reg _⟩
 theorem SameRegs.cursor {s t : MachineState} (h : SameRegs s t) {a b u : Nat}
     (c : Cursor a b u s) : Cursor a b u t :=
   ⟨(h.reg _).trans c.fast,(h.reg _).trans c.slow,(h.reg _).trans c.used⟩
@@ -56,11 +56,11 @@ theorem ask {s : MachineState} {p cost : Nat} (pc : At p s) (op : atWord p = som
     · unfold At; rw [pp]; exact pc_next pc (by omega)
     · rcases q with _|_|_ <;> exact write_protect _ _ _ dest (by decide)
 
-theorem inverse {s : MachineState} {a : Nat} (pc : At 4417 s)
+theorem inverse {s : MachineState} {a : Nat} (pc : At 2944 s)
     (tag : s.getReg .x5 = 0) (source : s.getReg .x10 = bv a)
     (bytes : s.getReg .x11 = 200) (dst : s.getReg .x12 = 128) (kind : s.getReg .x13 = 2)
     (sz : a+200 ≤ 68719476736) (al : a%8=0) :
-    Seg s 30 1 (fun v => At 4418 v ∧ SameRegs s v) := by
+    Seg s 30 1 (fun v => At 2945 v ∧ SameRegs s v) := by
   refine ask pc rfl tag (by rw [dst]; decide) ?_
   have src : (s.getReg .x10).toNat = a := by
     rw [source,bv,BitVec.toNat_ofNat,two_pow_64,Nat.mod_eq_of_lt (by omega)]

@@ -29,7 +29,7 @@ theorem field_end {s : MachineState} {p : Nat} (o : Oracle)
   apply (fixedOrd (o := o) pc op (by simp)
     (t := execInstrBr s (.ADDI .x23 .x2 0)) rfl).imp
   rintro _ rfl
-  refine ⟨pc_next pc (by omega),⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+  refine ⟨pc_next pc (by omega),⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
     rfl,rfl,rfl,rfl,?_⟩
   change s.getReg .x2 + 0#64 = _
   rw [BitVec.add_zero]
@@ -61,7 +61,7 @@ theorem spill_cut {s : MachineState} {p a b u r : Nat} (o : Oracle)
       show BitVec.ofNat 64 64 + signExtend12 4032 = 0#64 by rfl,BitVec.add_zero]
   have add : s.getReg .x22 + signExtend12 8 = bv (b+8) := by
     rw [c.slow]; exact BitVec.ofNat_add_ofNat b 8
-  exact ⟨hp,⟨st,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,c.fast,add,sub,
+  exact ⟨hp,⟨st,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,c.fast,add,sub,
     spill_values c.slow c.used size hu hr ge⟩
 
 private theorem fixed_first (o : Oracle) {p a b u y r : Nat} {s : MachineState}
@@ -74,7 +74,7 @@ private theorem fixed_first (o : Oracle) {p a b u y r : Nat} {s : MachineState}
       t.getReg .x1 = maskRemainder (s.getMem (bv (y+24))) r ∧
       t.getReg .x24 = s.getReg .x24 ||| (maskRemainder (s.getMem (bv (y+24))) r <<< u)) := by
   let t := seq s (writeFirst r)
-  have stable : Stable s t := ⟨first_frame r c.fast aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have stable : Stable s t := ⟨first_frame r c.fast aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   have vals := write_first_values (r := r) c hy (by have := aw.2.1; omega) sep hu
   have num : t.getReg .x2 = bv (u+r) := by
     change s.getReg .x23 + signExtend12 (BitVec.ofNat 12 r) = _
@@ -109,7 +109,7 @@ theorem field_cut (o : Oracle) {p a b u y r : Nat} {s : MachineState}
     change (u+r)%18446744073709551616 < 64 ↔ _
     omega
   have keep (z : Word) : Stable s (t.setPC z) :=
-    stable.trans ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+    stable.trans ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   by_cases h : u+r < 64
   · rw [Nat.div_eq_of_lt h]
     let n := t.setPC (t.pc+signExtend13 24)

@@ -120,7 +120,7 @@ theorem firstK {s : MachineState} {a b u y r p : Nat}
     rw [c.used,smallOff (by omega)]; exact BitVec.ofNat_add_ofNat _ _
   have fx : s.getReg .x15 + signExtend12 24 = bv (a+24) := by
     rw [c.fast]; exact BitVec.ofNat_add_ofNat a 24
-  exact ⟨pt,⟨frameK r c.fast aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨fx,c.slow,c.used⟩,unused⟩
+  exact ⟨pt,⟨frameK r c.fast aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨fx,c.slow,c.used⟩,unused⟩
 
 theorem firstN {s : MachineState} {a b u y r p : Nat}
     (pc : At p s) (cov : covers p (writeFirstN r) = true) (small : r < 64)
@@ -133,7 +133,7 @@ theorem firstN {s : MachineState} {a b u y r p : Nat}
     rw [c.used,smallOff (by omega)]; exact BitVec.ofNat_add_ofNat _ _
   have fx : s.getReg .x15 + signExtend12 24 = bv (a+24) := by
     rw [c.fast]; exact BitVec.ofNat_add_ofNat a 24
-  exact ⟨pt,⟨frameN r c.fast aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨fx,c.slow,c.used⟩,unused⟩
+  exact ⟨pt,⟨frameN r c.fast aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨fx,c.slow,c.used⟩,unused⟩
 
 theorem store_nextK {s : MachineState} {p a b x : Nat} (pc : At p s)
     (code : covers p spillK = true)
@@ -160,7 +160,7 @@ theorem store_nextK {s : MachineState} {p a b x : Nat} (pc : At p s)
       show BitVec.ofNat 64 64 + signExtend12 4032 = 0#64 by rfl,BitVec.add_zero]
   have add : s.getReg .x22 + signExtend12 8 = bv (b+8) := by
     rw [sl]; exact BitVec.ofNat_add_ofNat b 8
-  exact ⟨hp,⟨st,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,fa,add,sub⟩
+  exact ⟨hp,⟨st,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,fa,add,sub⟩
 
 /-- The comparison, optional spill and cursor update. -/
 theorem tail_stepK {p a b u r : Nat} {s : MachineState}
@@ -189,7 +189,7 @@ theorem tail_stepK {p a b u r : Nat} {s : MachineState}
     rintro _ rfl
     apply (finish hp last (a := a) (b := b) (x := u+r) c.fast c.slow x2).imp
     rintro v ⟨pv,hv,cv⟩
-    have mid : Stable s n := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+    have mid : Stable s n := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
     exact ⟨pv,mid.trans hv,by simpa using cv⟩
   · rw [show (u+r)/64=1 by omega,show (u+r)%64=u+r-64 by omega]
     let n := s.setPC (s.pc+4)
@@ -204,7 +204,7 @@ theorem tail_stepK {p a b u r : Nat} {s : MachineState}
     rintro v ⟨pv,hv,fv,sv,xv⟩
     apply (finish pv last fv sv xv).imp
     rintro m ⟨pm,hm,cm⟩
-    have mid : Stable s n := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+    have mid : Stable s n := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
     exact ⟨pm,(mid.trans hv).trans hm,cm⟩
 
 theorem field_stepK {p a b u y r : Nat} {s : MachineState}

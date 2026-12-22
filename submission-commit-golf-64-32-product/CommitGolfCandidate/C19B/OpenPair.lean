@@ -38,11 +38,11 @@ def findPair : List Instr := [
   .LD .x19 .x18 0, .SRLI .x1 .x19 1, .ADDI .x2 .x0 416,
   .MUL .x1 .x1 .x2, .ADD .x26 .x28 .x1, .ANDI .x1 .x19 1,
   .SLLI .x2 .x1 3, .ADD .x2 .x26 .x2]
-theorem findPair_code : covers 4396 findPair = true := by decide +kernel
+theorem findPair_code : covers 2923 findPair = true := by decide +kernel
 
-theorem findPair_run {s : MachineState} {a b u : Nat} (pc : At 4396 s)
+theorem findPair_run {s : MachineState} {a b u : Nat} (pc : At 2923 s)
     (g : Start s) (cur : Cursor a b u s) :
-    Seg s 11 0 (fun v => At 4404 v ∧ Rest s v ∧ Cursor a b u v ∧
+    Seg s 11 0 (fun v => At 2931 v ∧ Rest s v ∧ Cursor a b u v ∧
       ∃ y n, Pair y v ∧ n < 2 ∧ v.getReg .x1 = bv n ∧ v.getReg .x2 = bv (y+8*n) ∧ 32 ≤ y) := by
   obtain ⟨tag,trap,pairs,⟨i,hi,hb,al⟩,idx⟩ := g
   have load := offset8 (i := 0) (x := 0) hi rfl (by omega) al (by decide)
@@ -69,12 +69,12 @@ theorem findPair_run {s : MachineState} {a b u : Nat} (pc : At 4396 s)
 def readWords : List Instr := [
   .LD .x6 .x2 400, .SLLI .x2 .x1 5, .SUB .x27 .x26 .x2, .ADD .x2 .x26 .x2,
   .LD .x7 .x2 168, .XOR .x6 .x7 .x6]
-theorem readWords_code : covers 4404 readWords = true := by decide +kernel
+theorem readWords_code : covers 2931 readWords = true := by decide +kernel
 
-theorem read_words {s : MachineState} {a b u y n : Nat} (pc : At 4404 s)
+theorem read_words {s : MachineState} {a b u y n : Nat} (pc : At 2931 s)
     (cur : Cursor a b u s) (g : Pair y s) (lt : n < 2)
     (sel : s.getReg .x1 = bv n) (extra : s.getReg .x2 = bv (y+8*n)) (big : 32 ≤ y) :
-    Seg s 6 0 (fun v => At 4410 v ∧ Rest s v ∧ Cursor a b u v ∧ Pair y v ∧
+    Seg s 6 0 (fun v => At 2937 v ∧ Rest s v ∧ Cursor a b u v ∧ Pair y v ∧
       v.getReg .x1 = bv n ∧ v.getReg .x2 = bv (y+32*n) ∧ v.getReg .x27 = bv (y-32*n)) := by
   have off : s.getReg .x26 + (s.getReg .x1 <<< (5 : Nat)) = bv (y+32*n) := by
     rw [g.base,sel,shift5,bvSmall lt];exact BitVec.ofNat_add_ofNat _ _
@@ -88,7 +88,7 @@ theorem read_words {s : MachineState} {a b u y n : Nat} (pc : At 4404 s)
     simp;exact rw'
   apply (straight pc readWords_code ok).imp
   rintro _ ⟨pt,rfl⟩
-  have st : Stable s (seq s readWords) := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have st : Stable s (seq s readWords) := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   have bud : s.getReg .x26 - (s.getReg .x1 <<< (5 : Nat)) = bv (y-32*n) := by
     rw [g.base,sel,shift5,bvSmall lt]
     exact BitVec.ofNat_sub_ofNat_of_le _ _ (by omega) (by omega)

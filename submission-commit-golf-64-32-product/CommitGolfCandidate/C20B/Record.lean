@@ -14,7 +14,7 @@ set_option exponentiation.threshold 2048
 
 theorem tag_after_last {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) (i : Index) :
-    Stage o r.2 (fun s => Chosen i s ∧ s.getReg .x11 = 64) (TaggedK i) 3268 3480
+    Stage o r.2 (fun s => Chosen i s ∧ s.getReg .x11 = 64) (TaggedK i) 3268 3461
       ([6,7,8,9,10,11,12,13,14].map (sibling r.2 o i)) :=
   retained_pathK ok i
 
@@ -22,7 +22,7 @@ theorem tag_after_last {o : Oracle} {m : Message} {salts : CompleteSaltTape120} 
 arbitrary previous stream prefix and no freshness condition on the group. -/
 theorem record_stage {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) (i : Index) (addr : Nat) :
-    Stage o r.2 (Incoming i addr) (TaggedK i) 4396 3480
+    Stage o r.2 (Incoming i addr) (TaggedK i) 2923 3461
       (record (sparse r.2) o.compression (perm o) i) :=
   Stage.join (salt_stage ok i addr) (Stage.join (buddy_stage o r.2 i)
     (Stage.join (height1 o r.2 i) (Stage.join (lower_stage o r.2 i) (tag_after_last ok i))))

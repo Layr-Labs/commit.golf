@@ -43,7 +43,7 @@ theorem chainH_code {m c K D : Nat}
     (bits : ∀ a : Fin 32, (bv (2048+32*(a.val ^^^ 1)) &&& signExtend12 (BitVec.ofNat 12 m)) ^^^
       signExtend12 (BitVec.ofNat 12 c) = bv (2048+K*((a.val/D) ^^^ 1))) :
     ChainCode (chainH m c) K D := by
-  refine ⟨fun s => ?_,fun s => ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+  refine ⟨fun s => ?_,fun s => ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
     fun _ => rfl,fun _ => rfl,fun _ => rfl,fun _ => rfl,fun _ => rfl,fun _ => rfl,fun s a ha h => ?_⟩
   · simp only [chainH,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
@@ -108,7 +108,7 @@ theorem contPK {p w k c : Nat} (cov : covers p (contJ c) = true)
   have run := straight pc cov ok
   apply run.imp
   rintro _ ⟨pt,rfl⟩
-  have st : Stable s (seq s (contJ c)) := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have st : Stable s (seq s (contJ c)) := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   have v : (seq s (contJ c)).getReg .x10 = bv (w-k) := by
     change s.getReg .x12 + signExtend12 (BitVec.ofNat 12 c) = _
     rw [g.dst,hc,show w = (w-k)+k by omega,back_off _ _ (by omega),Nat.add_sub_cancel]

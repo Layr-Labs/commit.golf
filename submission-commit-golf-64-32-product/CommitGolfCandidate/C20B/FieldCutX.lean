@@ -104,7 +104,7 @@ theorem field_cutAX (o : Oracle) {p a b u y z c r : Nat} {s : MachineState}
   rw [fieldAX,covers_append] at cov
   rw [show 12+5*((u+r)/64) = 11+(1+5*((u+r)/64)) by omega]
   let t := seq s (writeFirstNX c r)
-  have stable : Stable s t := ⟨frameNX c r cu.fast aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have stable : Stable s t := ⟨frameNX c r cu.fast aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   have vals := write_first_valuesNX (r := r) cu hz hy hc (by have := aw.2.1; omega) sep hu
   have num : t.getReg .x2 = bv (u+r) := by
     change s.getReg .x23 + signExtend12 (BitVec.ofNat 12 r) = _
@@ -134,7 +134,7 @@ theorem field_cutBX (o : Oracle) {p a b u y z c r : Nat} {s : MachineState}
   rw [fieldBX,covers_append] at cov
   rw [show 12+5*((u+r)/64) = 11+(1+5*((u+r)/64)) by omega]
   let t := seq s (writeFirstBX c r)
-  have stable : Stable s t := ⟨frameBX c r cu.fast aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have stable : Stable s t := ⟨frameBX c r cu.fast aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   have vals := write_first_valuesBX (r := r) cu hz hy hc (by have := aw.2.1; omega) sep hu
   have num : t.getReg .x23 = bv (u+r) := by
     change s.getReg .x2 + signExtend12 (BitVec.ofNat 12 r) = _

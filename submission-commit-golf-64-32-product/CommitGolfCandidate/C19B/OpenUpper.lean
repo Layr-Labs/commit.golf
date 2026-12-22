@@ -42,7 +42,7 @@ theorem high_piece {p r : Nat} {i : BitVec 6} (loc : covers p (highAt i) = true)
   obtain ⟨y,hy,yr⟩ := ix32 (x := x) (show s.getReg .x9=bv 8589934592 from g.trap)
     bound (by decide) (by decide)
   have hz : t.getReg .x27 = bv y := hy
-  have hs : Stable s t := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have hs : Stable s t := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   have ct : Cursor a b u t := ⟨cur.fast,cur.slow,cur.used⟩
   rw [show 20+5*((u+r)/64) = 4+(16+5*((u+r)/64)) by omega]
   refine (straight pc loc ok).bind (a := 16+5*((u+r)/64)) (b := 0) ?_

@@ -65,7 +65,7 @@ theorem startH_code {mm c : Nat} {h : BitVec 6} {m : Nat} (hm : mm < 2048) (hc :
     (bits : ∀ x : Word, ((x <<< (4:Nat)) &&& BitVec.ofNat 64 mm) ^^^ BitVec.ofNat 64 c =
       (((x >>> h.toNat) &&& BitVec.ofNat 64 m) ^^^ BitVec.ofNat 64 1) <<< (h.toNat+4)) :
     StartCode (startH mm c) h m := by
-  refine ⟨fun s => ?_,fun s => ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+  refine ⟨fun s => ?_,fun s => ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
     fun _ => rfl,fun _ => rfl,fun _ => rfl,fun _ => rfl,fun _ => rfl,fun s => ?_⟩
   · simp only [startH,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
@@ -148,7 +148,7 @@ theorem contP {p w k c : Nat} (cov : covers p (contJ c) = true)
   have run := straight pc cov ok
   apply run.imp
   rintro _ ⟨pt,rfl⟩
-  have st : Stable s (seq s (contJ c)) := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have st : Stable s (seq s (contJ c)) := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   have v : (seq s (contJ c)).getReg .x10 = bv (w-k) := by
     change s.getReg .x12 + signExtend12 (BitVec.ofNat 12 c) = _
     rw [g.dst,hc,show w = (w-k)+k by omega,back_off _ _ (by omega),Nat.add_sub_cancel]
@@ -169,7 +169,7 @@ theorem setS {s : MachineState} {p w k c : Nat} (pc : At p s) (cov : covers p (s
   have v : (seq s (setJ c)).getReg .x27 = bv (w-k) := by
     change s.getReg .x12 + signExtend12 (BitVec.ofNat 12 c) = _
     rw [dst,hc,show w = (w-k)+k by omega,back_off _ _ (by omega),Nat.add_sub_cancel]
-  exact ⟨pt,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl,v,
+  exact ⟨pt,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl,v,
     by omega,by omega⟩
 
 /-- Two finished siblings at fixed offsets below the write pointer. -/

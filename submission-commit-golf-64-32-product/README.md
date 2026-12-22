@@ -1,3 +1,32 @@
+# Two-tile commit block (commitment 1,230,445,801)
+
+The commit loop body now handles two tiles (8,192 leaves) per iteration: all first compressions, all salt
+draws, the pair permutations of tile t and then of tile t+1, and finally the heap groups of both tiles. This
+removes one set of phase setups and the latch between the two copies, 8 cycles per block over 2,048 blocks:
+commitment 1,230,462,185 -> 1,230,445,801. Oracle calls, commitment and trapdoor values are unchanged. Eight
+NOPs at words 172717..172724 keep every later address fixed. Proofs: `C19B/{Tile,Periodic,GroupEnvs,Commit}.lean`
+and `C20A/{Leaf,Prefix,Passes,Bottom,TileCode,Whole}.lean`.
+
+With the opening changes below, the certificate is 1,230,445,801 commitment cycles, 137,913 opening cycles
+and 66,560 proof bytes. Totals quoted in older sections describe earlier versions.
+
+# Record loop without jumps, tighter frontier charge (opening 137,913)
+
+Two changes on top of the trimmed opening below (138,436):
+
+1. The record head (old words 4396..4418), the salt writer (4919..4935) and the pair copy (4424..4444) now sit
+   at 2923..2983, directly before the subtree rebuild at 2984, so a record no longer runs the three `JAL`s that
+   linked them (4419, 4936, 4445). The loop branch at 3463 targets 2923 and word 4396 is one entry jump.
+   Three cycles per record less, one more at entry: -383. The old words are NOPs.
+   Proofs: addresses in `C19B/Open{Pair,Undo,Call,Copy,First,RecordProof,Body,Records,Bound}` and
+   `C20B/{Select,InverseCut,Start,Copies,BuildRows,Low,Record,Batch,Records}`; `saltWords_run`/`saltWords_cut`
+   and `first_level`/`height1` lose their jump steps; `enter_records`/`to_loop` and `finish_scan` gain the entry jump.
+2. The cap-frontier writer charged every element 21 instructions and a 46-bit carry share (1574/64). A leaf
+   field is 15 instructions but 39 bits, an internal field 46 bits but 13 instructions, so the charge is
+   1539/64 (`C19B/OpenFinish.lean`): -140, proof only.
+
+64*(5945 + 934*128) + 3130*128 + 1539*256 = 64 * 137,913, which the spread batch attains.
+
 # Split-stream opening with a graded commitment tree
 
 ## Merged commit program (7bfc8501 on top of 86eb527a)
@@ -117,6 +146,22 @@ bits (`local_top`). Per record: 8 jumps, 14 constant loads and 8 mask shifts, i.
 `C20B/FieldCutK.lean` (`field_cutK`, `field_cutN` with the same `Emitted` summary),
 `C20B/EmitK.lean` (`top_fit`, `emitK`, `emitN`), `C20B/Low.lean` (`local_top`, `heightN`) and
 `C20B/RetainedK.lean`.
+
+## Register-held path constants and paired masked writers
+
+On top of 768df6dc; the commit and check images are unchanged, proofs keep the same 66,560-byte
+bound. The record path (opening words 3268..3464) now sets two constants once per record,
+`x17 = x9 + 32` and `x14 = 2^48 - 1` (three words after the leaf-index pair):
+
+* a sibling address is `srli; slli; xor x27, x1, x17` (the trapdoor base is 2^33, so the XOR
+  flips the sibling bit and adds the base), 3 instructions instead of 4 at nine heights;
+* the commitment tag is cleared by one `and x1, x1, x14` instead of a shift pair;
+* heights 8..13 are written by three masked paired writers (`fieldAM`/`fieldBM`), height 14 by
+  one masked writer.
+
+19 cycles per record, 2,432 per batch: opening 140,868 -> 138,436. Proofs: `C19B/OpenFieldM.lean`,
+`C19B/OpenPath.lean` (`xor_slot`, `tagPathC`, `highX`), `C20B/FieldCutM.lean` and
+`C20B/RetainedK.lean` (`sibling_fits`, `sibling_mask`). `Stable` now also preserves `x14`, `x17`.
 
 ## Unmasked retained heights
 
