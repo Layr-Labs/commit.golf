@@ -1,0 +1,55 @@
+import CommitGolfCandidate.S10Header
+import CommitGolfCandidate.S10ROM
+set_option Elab.async false
+namespace CommitGolfCandidate.S10
+open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
+open Machine (W indexBase proofBase)
+set_option maxRecDepth 6000
+set_option maxHeartbeats 2000000
+
+def abiRegs : HMap
+  | .x0=>some 0 | .x12=>some (W tdBase) | .x13=>some (W indexBase) | .x15=>some (W proofBase) | .x16=>some 128 | _=>none
+
+def emptyRegs : HMap | .x0=>some 0 | _=>none
+def fastSetup : List HOp := [
+  .addi .x19 .x15 0,
+  .addi .x24 .x0 512,
+  .addi .x25 .x0 1,
+  .addi .x27 .x0 3,
+  .slli .x1 .x16 29,
+  .lui .x16 1048574,
+  .add .x2 .x1 .x16,
+  .addi .x2 .x2 4048,
+  .add .x1 .x2 .x16,
+  .addi .x16 .x1 56,
+  .lui .x3 393216,
+  .addi .x3 .x3 3656,
+  .add .x3 .x12 .x3,
+  .addi .x4 .x0 6,
+  .addi .x10 .x0 92,
+  .addi .x9 .x13 1024]
+theorem fastSetupFacts : hValid abiRegs fastSetup ∧ scan 21003 (fastSetup.map HOp.code) ∧ (fastSetup.map HOp.code).length=16 ∧ clocks (fastSetup.map HOp.code)=16 := by decide +kernel
+def capMap : HMap | .x0=>some 0 | .x1=>some (W tableBase) | _=>none
+def capInit : List HOp := [
+  .lui .x28 1048574,
+  .addi .x28 .x28 2064,
+  .add .x28 .x1 .x28]
+theorem capInitFacts : hValid capMap capInit ∧ scan 47090 (capInit.map HOp.code) ∧ (capInit.map HOp.code).length=3 ∧ clocks (capInit.map HOp.code)=3 := by decide +kernel
+def exitRegs : List HOp := [
+  .lui .x11 17,
+  .addi .x11 .x11 3844,
+  .addi .x5 .x0 1,
+  .addi .x10 .x0 0]
+theorem exitRegsFacts : hValid (emptyRegs) exitRegs ∧ scan 50996 (exitRegs.map HOp.code) ∧ (exitRegs.map HOp.code).length=4 ∧ clocks (exitRegs.map HOp.code)=4 := by decide +kernel
+def bootRegs:=hFinal abiRegs fastSetup
+def expected (r : Reg) : Option Word := match r with
+  | .x9=>some (W (indexBase+1024)) | .x19 | .x15=>some (W proofBase) | .x24=>some 512 | .x25=>some 1 | .x20=>none
+  | r=>(fixed 0 r).map W
+
+theorem bootKnown (r : Reg) (v : Word) (h : expected r=some v) : bootRegs r=some v := by
+  cases r <;> cases h <;> decide +kernel
+theorem capConst : hFinal capMap capInit .x28=some (W capBase) := by decide +kernel
+theorem capUnwritten (r : Reg) (diff : r≠.x28) : some r∉capInit.map HOp.dst := by cases r <;> first | decide | contradiction
+theorem exitKnown : hFinal emptyRegs exitRegs .x5=some 1 ∧ hFinal emptyRegs exitRegs .x10=some 0 ∧ hFinal emptyRegs exitRegs .x11=some (W 69380) := by decide +kernel
+theorem exitNoStores : exitRegs.all (fun op=>op.dst.isSome) := by decide
+end CommitGolfCandidate.S10

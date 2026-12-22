@@ -1,0 +1,96 @@
+import CommitGolfCandidate.S10AddressVM
+import CommitGolfCandidate.S10Writer
+set_option Elab.async false
+namespace CommitGolfCandidate.S10
+open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
+open CommitGolfCandidate.S4 (nodeIndex span childPos radix)
+open Machine (W Safe indexBase proofBase byte)
+
+
+def group (h : Nat) := h/7
+def part (h : Nat) := h%7
+def blockIndex (i g : Nat) := i/3/(128^g)
+def tableRow (i h : Nat) := 1024*group h+8*(blockIndex i (group h)%128)+part h
+/-- Keys 1, 2 and 17 address the salt / first leaf / second leaf offsets, stored in unused (`j=7`) table words. -/
+def holeSlot (i c : Nat) := 8*(i%6+6*c)+7
+def virtualSlot (i key : Nat) := if key=1 then holeSlot i 0 else if key=2 then holeSlot i 1 else
+  if key=17 then holeSlot i 2 else tableRow i ((key-3)%14)
+def reads (r i : Nat) : Reads where
+  address k := if k=0 then indexBase+8*r else tableBase+8*virtualSlot i k
+  value k := if k=0 then i else slotWord (virtualSlot i k)
+theorem slotsFit (i k : Nat) : virtualSlot i k<2054 := by
+  simp only [virtualSlot,holeSlot,tableRow,group,part];split_ifs <;> omega
+theorem memoryReads {s : MachineState} {td : Trapdoor} {ps : Positions} (r : Nat) (br : r<ps.card)
+    (batch : ps.card=128) (sources : Sources td ps s) (table : TableMem s) :
+    let x:=reads r (recordIndex ps r).val
+    ∀ k,Safe (x.address k) 8 ∧ s.getMem (W (x.address k))=W (x.value k) := by
+  intro x k;by_cases z:k=0
+  · subst k;refine ⟨?_,sources.index r br⟩
+    change indexBase+8*r+8≤68719476736 ∧ (indexBase+8*r)%8=0;unfold indexBase;omega
+  · simp only [x,reads,if_neg z];let key:=virtualSlot (recordIndex ps r).val k
+    have h : key<2054:=slotsFit _ _
+    exact ⟨⟨by change tableBase+8*key+8≤68719476736;unfold tableBase;omega,by unfold tableBase;omega⟩,table.binary key h⟩
+
+def fixed (tile : Nat) : NRegs
+  | .x1=>some tableBase | .x2=>some (tableBase+8192)
+  | .x3=>some (rowBase-440) | .x4=>some 6
+  | .x10=>some 92 | .x13=>some (indexBase+512*tile)
+  | .x16=>some (tableBase+56) | .x27=>some 3 | _=>none
+def high (i h : Nat) := (blockIndex i (group h)/128)*6144/2^(part h)
+def pointer (i h : Nat) := tableBase+8192*group h+64*(blockIndex i (group h)%128)
+def locals (i q : Nat) : NRegs
+  | .x8=>if q=1 then some i else none
+  | .x28=>if 2≤q then some (if q≤10 then i/3 else i/3/128) else none
+  | .x21=>if q=1 ∨ q=2 then some (rowBase-440+92*i) else
+      if 3≤q ∧ q<17 ∧ part (q-3)≠0 then some (high i (q-3)) else none
+  | .x22=>if q=1 ∨ q=2 then some (tableBase+56+64*(i%6)) else none
+  | .x14=>if 3≤q ∧ q<17 ∧ part (q-3)≠0 then some (pointer i (q-3)) else none
+  | _=>none
+def env (tile i q : Nat) : NRegs := fun r => (locals i q r).or (fixed tile r)
+
+def addressOps (lane q : Nat) : List Op :=
+  if q=0 then [.ld .x8 .x13 (8*lane) 0,.mod6 .x7 .x8,.mul .x21 .x8 .x10,.add .x21 .x21 .x3,
+               .shl .x7 .x7 6,.add .x22 .x16 .x7,.ld .x14 .x22 0 1,.add .x12 .x21 .x14]
+  else if q=1 then [.div3 .x28 .x8,.ld .x14 .x22 384 2,.add .x12 .x21 .x14]
+  else if q=2 then [.ld .x14 .x22 768 17,.add .x12 .x21 .x14]
+  else
+    let h:=q-3;let j:=part h;let g:=group h
+    (if j=0 then (if g=0 then [] else [Op.shr .x28 .x28 7])++
+      [.mask .x6 .x28 7,.shl .x6 .x6 6,.add .x14 (if g=0 then .x1 else .x2) .x6,
+       .shr .x21 .x28 7,.shl .x6 .x21 11,.shl .x21 .x21 12,.add .x21 .x21 .x6] else [])++
+    [.ld .x12 .x14 (8*j) q,.add .x12 .x12 .x21]++(if j<6 then [.shr .x21 .x21 1] else [])
+
+def logicalSource (i q : Nat) :=
+  if q=0 then rowBase-440+92*i+slotWord (virtualSlot i 1)
+  else if q<3 then rowBase-440+92*i+slotWord (virtualSlot i (if q=1 then 2 else 17))
+  else slotWord (virtualSlot i q)+high i (q-3)
+
+def fieldFacts (tile l i q : Nat) : Prop :=
+  let x:=reads (64*tile+l) i
+  let pre:=env tile i q
+  let ops:=addressOps l q
+  let out:=finalRegs x pre ops
+  okList x pre ops ∧ out .x12=some (logicalSource i q) ∧
+    ∀ r n,locals i (q+1) r=some n → out r=some n
+
+def peerLevel (q : Nat) := q-2
+def peerLane (i : Index) (q : Nat) :=
+  (childPos i.val (q-2)+(if q=2 then 1 else 0)+1)%radix (q-2)
+def peerIndex (i : Index) (q : Nat) := radix (q-2)*nodeIndex i.val ((q-2)+1)+peerLane i q
+def targetAddr (i : Index) (q : Nat) := if q=0 then sharedSaltAddr i else if q<3 then leafAddr (peerIndex i q) else
+  rowAddress (q-2) (nodeIndex i.val ((q-2)+1))+32*peerLane i q
+def widthAt (q : Nat) := if q=0 then 192 else S5.bits (q-2)
+def offsetAt : Nat→Nat | 0=>0 | n+1=>offsetAt n+widthAt n
+def chunkCount (q : Nat) := (widthAt q+63)/64
+def emitChunk (bits pos j : Nat) := let k:=pos+64*j
+  chunkOps (k%64) (min 64 (bits-64*j)) (8*j) (8*(k/64))
+def emitCode (bits pos : Nat) := (List.range ((bits+63)/64)).flatMap (emitChunk bits pos)
+def lead (l : Nat) := 4*(l/4)
+def rowOff (l : Nat) := 4029*l-64*((4029*lead l)/64)
+def fieldCode (l q : Nat) := (addressOps l q).map Op.code ++ emitCode (widthAt q) (rowOff l+offsetAt q)
+def rowBytes (l : Nat) := 8*((4029*(lead l+4))/64-(4029*lead l)/64)
+def markCode (l : Nat) : List Instr :=
+  [.SRLI .x8 .x28 7,.SB .x8 .x25 (imm12 512)]++(if l%4=3 then [.ADDI .x19 .x19 (imm12 (rowBytes l))] else [])
+def rowCode (l : Nat) := (List.range 17).flatMap (fieldCode l)++markCode l
+def tileCode := (List.range 64).flatMap rowCode
+end CommitGolfCandidate.S10
