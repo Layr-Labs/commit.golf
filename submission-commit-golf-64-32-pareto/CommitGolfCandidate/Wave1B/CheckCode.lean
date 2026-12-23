@@ -1,0 +1,333 @@
+import CommitGolfCandidate.Wave1B.OpenCode
+
+/-! # Wave 1B checker machine code specification and verification
+
+Verifies all 1,401 words of `Artifact.submission.image .check` against `checkExpected`
+in 14 chunks via `decide +kernel`, and provides `fetch_check` plus path-loop periodicity
+lemmas for `CheckExec`. -/
+
+namespace Wave1B
+open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp
+open GradedParent GradedParent.C18Machine
+open GradedTwoPermutation.Sampling GradedTwoPermutation.Sampling.C18
+open GradedTwoPermutation.Sampling.Wave1B
+open C19B C20A
+
+set_option autoImplicit false
+set_option maxRecDepth 16384
+set_option maxHeartbeats 4800000
+
+abbrev checkImg : Image := Artifact.submission.image .check
+
+/-! ### Checker machine code table (1,401 instructions) -/
+
+def checkHeadExpected (pc : Nat) : Instr :=
+  match pc with
+  | 0 => .SLLI .x1 .x16 9
+  | 1 => .SLLI .x2 .x16 5
+  | 2 => .ADD .x1 .x1 .x2
+  | 3 => .SLLI .x2 .x16 4
+  | 4 => .ADD .x1 .x1 .x2
+  | 5 => .ADDI .x2 .x17 (BitVec.ofNat 12 2048)
+  | 6 => .JAL .x0 5532
+  | 7 => .ADDI .x20 .x13 0
+  | 8 => .ADDI .x21 .x14 0
+  | 9 => .ADDI .x22 .x15 0
+  | 10 => .ADDI .x23 .x11 0
+  | 11 => .LUI .x29 4096
+  | 12 => .ADD .x24 .x15 .x1
+  | 13 => .BEQ .x16 .x0 3028
+  | 14 => .LD .x19 .x20 0
+  | 15 => .BLTU .x19 .x29 8
+  | 16 => .JAL .x0 5528
+  | 17 => .ADDI .x10 .x21 0
+  | 18 => .ADDI .x11 .x0 64
+  | 19 => .ADDI .x12 .x0 248
+  | 20 => .ADDI .x13 .x0 0
+  | 21 => .ECALL
+  | _ => .ECALL
+
+def checkMidExpected (k : Nat) : Instr :=
+  match k with
+  | 0 => .ADDI .x10 .x21 192
+  | 1 => .ADDI .x12 .x0 408
+  | 2 => .ECALL
+  | 3 => .SRLI .x1 .x19 12
+  | 4 => .SH .x0 .x1 278
+  | 5 => .SLLI .x1 .x19 52
+  | 6 => .SRLI .x2 .x1 53
+  | 7 => .SLLI .x3 .x2 8
+  | 8 => .SLLI .x4 .x2 7
+  | 9 => .ADD .x3 .x3 .x4
+  | 10 => .SLLI .x4 .x2 5
+  | 11 => .ADD .x2 .x3 .x4
+  | 12 => .ANDI .x1 .x19 1
+  | 13 => .SLLI .x3 .x1 8
+  | 14 => .SLLI .x4 .x1 5
+  | 15 => .SUB .x3 .x3 .x4
+  | 16 => .SLLI .x4 .x1 3
+  | 17 => .SUB .x3 .x3 .x4
+  | 18 => .ADD .x2 .x2 .x3
+  | 19 => .SH .x0 .x2 438
+  | 20 => .LD .x1 .x22 0
+  | 21 => .SD .x0 .x1 440
+  | 22 => .LD .x1 .x22 8
+  | 23 => .SD .x0 .x1 448
+  | 24 => .ADDI .x22 .x22 16
+  | 25 => .LD .x28 .x0 248
+  | 26 => .ADDI .x10 .x0 256
+  | 27 => .ADDI .x11 .x0 200
+  | 28 => .ADDI .x12 .x0 512
+  | 29 => .ADDI .x13 .x0 1
+  | 30 => .ECALL
+  | 31 => .ANDI .x1 .x19 1
+  | 32 => .SLLI .x3 .x1 3
+  | 33 => .ADDI .x1 .x1 4095
+  | 34 => .ANDI .x2 .x1 176
+  | 35 => .LD .x4 .x2 512
+  | 36 => .SD .x3 .x4 64
+  | 37 => .LD .x4 .x2 520
+  | 38 => .SD .x3 .x4 72
+  | 39 => .LD .x4 .x2 528
+  | 40 => .SD .x3 .x4 80
+  | 41 => .ANDI .x2 .x1 144
+  | 42 => .LD .x4 .x2 536
+  | 43 => .XOR .x4 .x4 .x28
+  | 44 => .ANDI .x2 .x1 24
+  | 45 => .SD .x2 .x4 64
+  | 46 => .ADDI .x0 .x0 0
+  | 47 => .ADDI .x0 .x0 0
+  | 48 => .ADDI .x10 .x0 0
+  | 49 => .ADDI .x11 .x0 64
+  | 50 => .ADDI .x12 .x0 64
+  | _ => .ADDI .x13 .x0 0
+
+def checkPathTailExpected (j : Nat) : Instr :=
+  if j = 0 then .BNE .x1 .x0 72
+  else if j < 9 then copy4Expected .x0 .x0 64 0 (j - 1)
+  else if j < 17 then copy4Expected .x0 .x22 0 32 (j - 9)
+  else if j = 17 then .JAL .x0 68
+  else if j < 26 then copy4Expected .x0 .x22 0 0 (j - 18)
+  else if j < 34 then copy4Expected .x0 .x0 64 32 (j - 26)
+  else if j = 34 then .ECALL
+  else .ADDI .x22 .x22 32
+
+def checkPathExpected (h j : Nat) : Instr :=
+  if h = 0 then
+    if j = 0 then .ANDI .x1 .x19 1
+    else checkPathTailExpected (j - 1)
+  else
+    match j with
+    | 0 => .SRLI .x1 .x19 (BitVec.ofNat 6 h)
+    | 1 => .ANDI .x1 .x1 1
+    | k => checkPathTailExpected (k - 2)
+
+def checkTailExpected (k : Nat) : Instr :=
+  if k < 3 then
+    match k with
+    | 0 => .SRLI .x3 .x19 17
+    | 1 => .SLLI .x3 .x3 5
+    | _ => .ADD .x3 .x3 .x24
+  else if k < 15 then
+    let q := (k - 3) / 3
+    match (k - 3) % 3 with
+    | 0 => .LD .x1 .x0 (BitVec.ofNat 12 (64 + 8 * q))
+    | 1 => .LD .x2 .x3 (BitVec.ofNat 12 (8 * q))
+    | _ => .BNE .x1 .x2 (BitVec.ofNat 13 (2568 - 12 * q))
+  else
+    match k - 15 with
+    | 0 => .ADDI .x20 .x20 8
+    | 1 => .ADDI .x21 .x21 256
+    | 2 => .ADDI .x16 .x16 (BitVec.ofNat 12 4095)
+    | 3 => .JAL .x0 (BitVec.ofNat 21 (2^21 - 3024))
+    | 4 => .BEQ .x24 .x15 2500
+    | 5 => .ADDI .x11 .x0 64
+    | 6 => .ADDI .x13 .x0 0
+    | 7 => .SUB .x1 .x24 .x15
+    | 8 => .ADDI .x2 .x0 560
+    | 9 => .BEQ .x1 .x2 1592
+    | _ => .ADDI .x7 .x0 1024
+
+/-- Slot index of reduction instruction `j` (`0 ≤ j < 93`) within its stage (32-leaf tree). -/
+def redSlot (j : Nat) : Nat :=
+  if j < 48 then j / 3 else if j < 72 then (j - 48) / 3 else if j < 84 then (j - 72) / 3
+  else if j < 90 then (j - 84) / 3 else (j - 90) / 3
+
+/-- Slot index of reduction instruction `j` (`0 ≤ j < 189`) within its stage (64-leaf tree). -/
+def redSlot7 (j : Nat) : Nat :=
+  if j < 96 then j / 3 else if j < 144 then (j - 96) / 3 else if j < 168 then (j - 144) / 3
+  else if j < 180 then (j - 168) / 3 else if j < 186 then (j - 180) / 3 else (j - 186) / 3
+
+/-- Height-17 layer tail (`pc = 777..1159`): 64 pair compressions and a 63-compression reduction. -/
+def bigExpected (j : Nat) : Instr :=
+  if j < 96 then
+    match j % 3 with
+    | 0 => .ADDI .x10 .x24 (BitVec.ofNat 12 (64 * (j / 3)))
+    | 1 => .ADDI .x12 .x7 (BitVec.ofNat 12 (32 * (j / 3)))
+    | _ => .ECALL
+  else if j = 96 then .ADDI .x4 .x24 2047
+  else if j = 97 then .ADDI .x4 .x4 1
+  else if j < 194 then
+    match (j - 98) % 3 with
+    | 0 => .ADDI .x10 .x4 (BitVec.ofNat 12 (64 * ((j - 98) / 3)))
+    | 1 => .ADDI .x12 .x7 (BitVec.ofNat 12 (1024 + 32 * ((j - 98) / 3)))
+    | _ => .ECALL
+  else
+    match (j - 194) % 3 with
+    | 0 => .ADDI .x10 .x7 (BitVec.ofNat 12 (64 * redSlot7 (j - 194)))
+    | 1 => .ADDI .x12 .x7 (BitVec.ofNat 12 (32 * redSlot7 (j - 194)))
+    | _ => .ECALL
+
+/-- Shared root comparison (`pc = 1160..1172`). -/
+def cmpExpected (k : Nat) : Instr :=
+  if k < 12 then
+    let q := k / 3
+    match k % 3 with
+    | 0 => .LD .x1 .x0 (BitVec.ofNat 12 (1024 + 8 * q))
+    | 1 => .LD .x2 .x23 (BitVec.ofNat 12 (8 * q))
+    | _ => .BNE .x1 .x2 (BitVec.ofNat 13 (944 - 12 * q))
+  else .JAL .x0 892
+
+/-- Single-position tail (`pc = 1173..1388`): one height-17 step, then the height-18 layer. -/
+def oneExpected (j : Nat) : Instr :=
+  if j < 11 then
+    match j with
+    | 0 => .SRLI .x3 .x19 18
+    | 1 => .SLLI .x3 .x3 6
+    | 2 => .ADD .x10 .x3 .x24
+    | 3 => .ADDI .x12 .x0 64
+    | 4 => .ECALL
+    | 5 => .SRLI .x3 .x19 18
+    | 6 => .SLLI .x3 .x3 5
+    | 7 => .ADD .x3 .x3 .x24
+    | 8 => .ADDI .x3 .x3 2047
+    | 9 => .ADDI .x3 .x3 2047
+    | _ => .ADDI .x3 .x3 2
+  else if j < 23 then
+    let q := (j - 11) / 3
+    match (j - 11) % 3 with
+    | 0 => .LD .x1 .x0 (BitVec.ofNat 12 (64 + 8 * q))
+    | 1 => .LD .x2 .x3 (BitVec.ofNat 12 (8 * q))
+    | _ => .BNE .x1 .x2 (BitVec.ofNat 13 (848 - 12 * q))
+  else if j = 23 then .ADDI .x4 .x24 2047
+  else if j = 24 then .ADDI .x4 .x4 2047
+  else if j = 25 then .ADDI .x4 .x4 2
+  else if j < 122 then
+    match (j - 26) % 3 with
+    | 0 => .ADDI .x10 .x4 (BitVec.ofNat 12 (64 * ((j - 26) / 3)))
+    | 1 => .ADDI .x12 .x0 (BitVec.ofNat 12 (1024 + 32 * ((j - 26) / 3)))
+    | _ => .ECALL
+  else if j < 215 then
+    match (j - 122) % 3 with
+    | 0 => .ADDI .x10 .x0 (BitVec.ofNat 12 (1024 + 64 * redSlot (j - 122)))
+    | 1 => .ADDI .x12 .x0 (BitVec.ofNat 12 (1024 + 32 * redSlot (j - 122)))
+    | _ => .ECALL
+  else .JAL .x0 (BitVec.ofNat 21 (2^21 - 912))
+
+/-- Length check continuation (`pc = 1389..1394`) and the exits (`1395..1400`). -/
+def checkFinalExpected (k : Nat) : Instr :=
+  match k with
+  | 0 => .ADDI .x2 .x2 (BitVec.ofNat 12 2048)
+  | 1 => .ADDI .x3 .x0 1
+  | 2 => .BNE .x16 .x3 8
+  | 3 => .ADDI .x2 .x2 (BitVec.ofNat 12 2048)
+  | 4 => .BNE .x2 .x1 20
+  | 5 => .JAL .x0 (BitVec.ofNat 21 (2^21 - 5548))
+  | 6 => .ADDI .x5 .x0 1
+  | 7 => .ADDI .x10 .x0 0
+  | 8 => .ECALL
+  | 9 => .ADDI .x5 .x0 1
+  | 10 => .ADDI .x10 .x0 1
+  | _ => .ECALL
+
+def checkExpected (pc : Nat) : Instr :=
+  if pc < 22 then checkHeadExpected pc
+  else if pc < 54 then
+    let q := (pc - 22) / 2
+    if (pc - 22) % 2 = 0 then .LD .x1 .x21 (BitVec.ofNat 12 (64 + 8 * q))
+    else .SD .x0 .x1 (BitVec.ofNat 12 (280 + 8 * q))
+  else if pc < 106 then checkMidExpected (pc - 54)
+  else if pc < 143 then checkPathExpected 0 (pc - 106)
+  else if pc < 751 then
+    checkPathExpected (1 + (pc - 143) / 38) ((pc - 143) % 38)
+  else if pc < 777 then checkTailExpected (pc - 751)
+  else if pc < 1160 then bigExpected (pc - 777)
+  else if pc < 1173 then cmpExpected (pc - 1160)
+  else if pc < 1389 then oneExpected (pc - 1173)
+  else checkFinalExpected (pc - 1389)
+
+private def checkRange (lo hi : Nat) : Bool :=
+  (List.range' lo (hi - lo)).all fun pc =>
+    decide (instrOfPacked Artifact.checkCode pc = some (checkExpected pc))
+
+private theorem check_ok_0 : checkRange 0 100 = true := by decide +kernel
+private theorem check_ok_1 : checkRange 100 200 = true := by decide +kernel
+private theorem check_ok_2 : checkRange 200 300 = true := by decide +kernel
+private theorem check_ok_3 : checkRange 300 400 = true := by decide +kernel
+private theorem check_ok_4 : checkRange 400 500 = true := by decide +kernel
+private theorem check_ok_5 : checkRange 500 600 = true := by decide +kernel
+private theorem check_ok_6 : checkRange 600 700 = true := by decide +kernel
+private theorem check_ok_7 : checkRange 700 800 = true := by decide +kernel
+private theorem check_ok_8 : checkRange 800 900 = true := by decide +kernel
+private theorem check_ok_9 : checkRange 900 1000 = true := by decide +kernel
+private theorem check_ok_10 : checkRange 1000 1100 = true := by decide +kernel
+private theorem check_ok_11 : checkRange 1100 1200 = true := by decide +kernel
+private theorem check_ok_12 : checkRange 1200 1300 = true := by decide +kernel
+private theorem check_ok_13 : checkRange 1300 1401 = true := by decide +kernel
+
+theorem check_code_eq (pc : Nat) (hlt : pc < 1401) :
+    instrOfPacked Artifact.checkCode pc = some (checkExpected pc) := by
+  have hmem : ∀ lo hi, checkRange lo hi = true → lo ≤ pc → pc < hi →
+      instrOfPacked Artifact.checkCode pc = some (checkExpected pc) := by
+    intro lo hi h hlo hhi
+    exact of_decide_eq_true (List.all_eq_true.mp h pc (List.mem_range'.mpr ⟨pc - lo, by omega, by omega⟩))
+  by_cases h0 : pc < 100
+  · exact hmem 0 100 check_ok_0 (by omega) h0
+  by_cases h1 : pc < 200
+  · exact hmem 100 200 check_ok_1 (by omega) h1
+  by_cases h2 : pc < 300
+  · exact hmem 200 300 check_ok_2 (by omega) h2
+  by_cases h3 : pc < 400
+  · exact hmem 300 400 check_ok_3 (by omega) h3
+  by_cases h4 : pc < 500
+  · exact hmem 400 500 check_ok_4 (by omega) h4
+  by_cases h5 : pc < 600
+  · exact hmem 500 600 check_ok_5 (by omega) h5
+  by_cases h6 : pc < 700
+  · exact hmem 600 700 check_ok_6 (by omega) h6
+  by_cases h7 : pc < 800
+  · exact hmem 700 800 check_ok_7 (by omega) h7
+  by_cases h8 : pc < 900
+  · exact hmem 800 900 check_ok_8 (by omega) h8
+  by_cases h9 : pc < 1000
+  · exact hmem 900 1000 check_ok_9 (by omega) h9
+  by_cases h10 : pc < 1100
+  · exact hmem 1000 1100 check_ok_10 (by omega) h10
+  by_cases h11 : pc < 1200
+  · exact hmem 1100 1200 check_ok_11 (by omega) h11
+  by_cases h12 : pc < 1300
+  · exact hmem 1200 1300 check_ok_12 (by omega) h12
+  exact hmem 1300 1401 check_ok_13 (by omega) hlt
+
+theorem fetch_check {s : MachineState} {pc : Nat}
+    (hpc : s.pc = BitVec.ofNat 64 (4096 + 4 * pc)) (hlt : pc < 1401) :
+    fetch checkImg s = some (.base (checkExpected pc)) := by
+  have heq := check_code_eq pc hlt
+  unfold instrOfPacked at heq
+  cases hd : decodeInstruction (packedWord Artifact.checkCode pc) with
+  | none => simp [hd] at heq
+  | some ins =>
+    cases ins with
+    | base b =>
+      simp only [hd, Option.some.injEq] at heq
+      subst b
+      exact fetch_packed Artifact.checkCode rfl hpc hlt (by decide) hd
+    | word _ _ _ _ => simp [hd] at heq
+    | sraiw _ _ _ => simp [hd] at heq
+
+theorem checkExpected_path_ge1 {p : Nat} (hlo : 143 ≤ p) (hhi : p < 751) :
+    checkExpected p = checkPathExpected (1 + (p - 143) / 38) ((p - 143) % 38) := by
+  unfold checkExpected
+  split_ifs <;> first | rfl | omega
+
+end Wave1B

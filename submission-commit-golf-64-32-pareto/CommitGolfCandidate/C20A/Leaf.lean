@@ -1,0 +1,112 @@
+import CommitGolfCandidate.C20A.Wires
+
+namespace C20A
+open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp C19B C19B.Prover
+set_option autoImplicit false
+attribute [local irreducible] rd put
+set_option maxHeartbeats 400000
+set_option maxRecDepth 16384
+set_option exponentiation.threshold 2048
+
+/-! One literal entry, one private write, and the final pair pass. -/
+theorem inAddr {t j : Nat} (ht : t ≤ 4095) (hj : j ≤ 4095) (a : Nat) (ha : a ≤ 240) :
+    (inputF a).val t j = msgAt (4096*t+j)+a := by
+  unfold inputF F.val F.raw modulus msgAt;dsimp;omega
+
+theorem firstStep (b : Ctx) (msg : MessageAt) (t j : Nat) (ht : t ≤ 4095) (hj : j ≤ 4095)
+    (d : Data) (lit : Literal msg d.m (4096*t+j)) :
+    let n := 4096*t+j
+    let e := play b t j d firstOps
+    e.q = d.q ∧ Mixed b msg e.m n ∧ Frame d.m e.m (msgAt n) (msgAt n+256) := by
+  let n := 4096*t+j
+  let a := msgAt n
+  have q := part (l := 512) lit 0 (by decide)
+  have r := part (l := 512) lit 192 (by decide)
+  have mid := part (l := 1024) lit 64 (by decide)
+  let m := put d.m (a+32) (qWord b (msg n))
+  have eq : rd m (a+192) 512 = (msg n).extractLsb' 1536 512 := by
+    unfold m;rw [far _ _ (by omega)];exact r
+  have out : (play b t j d firstOps).m = put m (a+192) (rWord b (msg n)) := by
+    simp only [play,firstOps,List.foldl_cons,List.foldl_nil,tick,inAddr ht hj 0 (by decide),
+      inAddr ht hj 32 (by decide),inAddr ht hj 192 (by decide),q]
+    exact congrArg (fun x => put m (a+192) (b.o.compression x)) eq
+  refine ⟨rfl,?_,?_⟩
+  · rw [out];change Mixed b msg _ n
+    unfold Mixed
+    change rd _ (a+32) 256 = _ ∧ rd _ (a+64) 1024 = _ ∧ rd _ (a+192) 256 = _
+    rw [far m _ (by omega),far m _ (by omega),selfRead]
+    unfold m
+    rw [selfRead,far _ _ (by omega)]
+    exact ⟨rfl,mid,rfl⟩
+  · rw [out]
+    exact Frame.more (Frame.write (by unfold a n;omega) (by unfold a n;omega))
+      (by unfold a n;omega) (by unfold a n;omega)
+
+theorem coinStep (b : Ctx) (msg : MessageAt) (t j : Nat) (ht : t ≤ 4095) (hj : j ≤ 4095)
+    (d : Data) (pre : Mixed b msg d.m (4096*t+j)) (idx : d.q = 4096*t+j) :
+    let n := 4096*t+j
+    let e := play b t j d coinOps
+    e.q = d.q+1 ∧ Salted b msg e.m n ∧ Frame d.m e.m (msgAt n+224) (msgAt n+240) := by
+  simp only [play,coinOps,List.foldl_cons,List.foldl_nil,tick,inAddr ht hj 224 (by decide),idx]
+  have frame : Frame d.m (put d.m (msgAt (4096*t+j)+224) (b.w (4096*t+j)))
+      (msgAt (4096*t+j)+224) (msgAt (4096*t+j)+240) := Frame.write le_rfl (by omega)
+  exact ⟨trivial,⟨frame.mixed pre (by omega),selfRead _ _ _⟩,frame⟩
+
+def tagMem (m : Mem) (n : Nat) :=
+  put (put m (msgAt n+62) (BitVec.ofNat 16 (n/4096))) (msgAt n+222) (BitVec.ofNat 16 (outAt n))
+
+theorem tagFrame (m : Mem) (n : Nat) : Frame m (tagMem m n) (msgAt n+62) (msgAt n+224) :=
+  Frame.more (Frame.write le_rfl (by omega)) (by omega) (by omega)
+
+theorem assembled {m : Mem} {b : Ctx} {msg : MessageAt} {n : Nat}
+    (pre : Salted b msg m n) :
+    rd (tagMem m n) (msgAt n+32) 64 = lowWord b (msg n) ∧
+    rd (tagMem m n) (msgAt n+40) 1600 = wire b (msg n) n := by
+  obtain ⟨⟨q,mid,r⟩,salt⟩ := pre
+  let a := msgAt n
+  let y := tagMem m n
+  have fr := tagFrame m n
+  have q' : rd y (a+40) 176 = (qWord b (msg n)).extractLsb' 64 176 := by
+    rw [show a+40=msgAt n+32+8 by unfold a;omega,fr.read (by omega)]
+    exact part q 8 (by decide)
+  have ti : rd y (a+62) 16 = BitVec.ofNat 16 (n/4096) := by
+    unfold y a tagMem;rw [far _ _ (by omega),selfRead]
+  have mi : rd y (a+64) 1024 = (msg n).extractLsb' 512 1024 := by
+    unfold y a tagMem;rw [far _ _ (by omega),far _ _ (by omega),mid]
+  have ri : rd y (a+192) 240 = (rWord b (msg n)).extractLsb' 0 240 := by
+    unfold y a tagMem;rw [far _ _ (by omega),far _ _ (by omega)];exact part r 0 (by decide)
+  have ofst : rd y (a+222) 16 = BitVec.ofNat 16 (outAt n) := selfRead _ _ _
+  have si : rd y (a+224) 128 = b.w n := (fr.read (by unfold a;omega)).trans salt
+  constructor
+  · rw [fr.read (by omega)];exact part q 0 (by decide)
+  exact splitAt _ _ _ _ _ (by omega) si
+    (splitAt _ _ _ _ _ (by omega) (splitAt _ _ _ _ _ (by omega)
+      (splitAt _ _ _ _ _ (by omega) ofst ri) mi)
+      (splitAt _ _ _ _ _ (by omega) ti q'))
+
+def finishLeaf (b : Ctx) (m : Mem) (n : Nat) :=
+  let y := tagMem m n
+  let u := rd y (msgAt n+32) 64
+  let s := put y (outAt n) (b.o.permutation (rd y (msgAt n+40) 1600))
+  put s (foldAt n) (rd s (outAt n+win n) 64 ^^^ u)
+
+theorem finishSpec {m : Mem} {b : Ctx} {msg : MessageAt} {n : Nat} (pre : Salted b msg m n) :
+    Saved b msg (finishLeaf b m n) n ∧
+    Frame (tagMem m n) (finishLeaf b m n) (leafLo n) (leafLo n+208) := by
+  obtain ⟨u,x⟩ := assembled pre
+  have w : win n ≤ 168 := by unfold win;split <;> omega
+  unfold finishLeaf
+  dsimp only
+  rw [u,x]
+  constructor
+  · constructor
+    · rw [far _ _ (by unfold outAt foldAt;omega)]
+      exact selfRead _ _ _
+    · rw [selfRead]
+      unfold folded reply
+      congr 1
+      exact part (selfRead _ _ _) (win n) (by unfold PERMUTATION_WIDTH; omega)
+  · exact Frame.more (Frame.write (w := PERMUTATION_WIDTH) (by unfold leafLo outAt;omega)
+      (by unfold leafLo outAt PERMUTATION_WIDTH;omega)) (by unfold leafLo foldAt;omega) (by unfold leafLo foldAt;omega)
+
+end C20A
