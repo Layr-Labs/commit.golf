@@ -31,7 +31,7 @@ private theorem read (z : Execution) (cycles calls : Nat) :
 theorem nonempty_resources (td : TD) (p : Positions) (nz : 0< p.card) (z : Execution)
     (hit : z∈support (W64.actual.run .opening (td,p))) :
     z.exit=.success ∧ W64.actual.openingSucceeded z=true ∧
-    (p.card=BATCH → z.cycles≤145007 ∧ (W64.actual.readProof z).length≤72159) ∧ z.oracleCalls≤97*p.card := by
+    (p.card=BATCH → z.cycles≤145006 ∧ (W64.actual.readProof z).length≤72159) ∧ z.oracleCalls≤97*p.card := by
   rw [exposed td p nz] at hit
   simp only [mem_support_bind_iff,support_pure,Set.mem_singleton_iff] at hit
   obtain ⟨t,h,u,pass,x,ran,rfl⟩:=hit
@@ -39,7 +39,7 @@ theorem nonempty_resources (td : TD) (p : Positions) (nz : 0< p.card) (z : Execu
   unfold writer at pass
   have ready:=(exit td p nz t h).2
   have rd:=Layout2F.loop_post v p (keyOf v) _ u p.card 0 ready (by omega)
-    (show u∈support (loopTrace p p.card 0 (WriterFrame.writerStart (t.setPC (wordPC 732)))) from pass)
+    (show u∈support (loopTrace p p.card 0 (WriterFrame.writerStart ((t.setPC (wordPC 732)).setReg .x19 4194304))) from pass)
   obtain ⟨s,cycles,body,cb,phys⟩:=Layout2V2.w64_body_result CapB.capRaw w64_cap_stage v p (rest p) (room p)
     nz u u (by simpa using rd) (fun _ _ _ _ _ => rfl)
   rw [body,support_pure,Set.mem_singleton_iff] at ran
@@ -54,8 +54,8 @@ theorem nonempty_resources (td : TD) (p : Positions) (nz : 0< p.card) (z : Execu
     have cost : exitCost ((p.card+3)%4)=1 := by rw [batch] <;> rfl
     have limit:=cb batch
     constructor
-    · change 56+OpeningCode.dispSteps (p.card%128)+posSteps p.card+399*p.card+loopCycles p p.card 0+
-        (exitCost ((p.card+3)%4)+cycles)≤145007
+    · change 55+OpeningCode.dispSteps (p.card%128)+posSteps p.card+399*p.card+loopCycles p p.card 0+
+        (exitCost ((p.card+3)%4)+cycles)≤145006
       rw [cost,batch,pos_steps_batch,show OpeningCode.dispSteps (128%128)=1 from rfl];omega
     · rw [read ref]
       have len : (K1Artifact.submission.readProof ref).length=(s.getReg .x11).toNat := by
@@ -73,7 +73,7 @@ theorem nonempty_fixed (o : Oracle) (td : TD) (p : Positions) (nz : 0< p.card) :
     apply writer_support (o.world.withAddCost Oracle.callCost) _ (t,(57*p.card:Nat))
     change (_,_)∈support (o.run (rebuilding td p));rw [observed];simp [t]
   have r:=(exit td p nz t hit).2
-  let a:=WriterFrame.writerStart (t.setPC (wordPC 732))
+  let a:=WriterFrame.writerStart ((t.setPC (wordPC 732)).setReg .x19 4194304)
   let u:=Layout2F.fixedLoop o p (keyOf v) p.card 0 a
   have fixed:=Layout2F.loop_fixed o v p (keyOf v) a 0 p.card (by omega) r
   have rd:=Layout2F.fixed_post o v p (keyOf v) a 0 p.card (by omega) r

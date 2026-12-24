@@ -111,9 +111,9 @@ def jumpTable : List Instr := (List.range K).map fun m => .JAL .x0 (jumpOff m)
 def emptyTail : List Instr := [.ADDI .x20 .x15 0,.JAL .x0 2047160]
 
 def epilogue : List Instr := [.ADDI .x20 .x15 0,.ADDI .x21 .x15 0,.LUI .x26 1,.ADDI .x27 .x0 256,.ADDI .x10 .x0 1024,
-  .ADDI .x12 .x0 1536,.ADDI .x11 .x0 200,.ADDI .x13 .x0 1,.ADDI .x4 .x0 4095,.ADDI .x23 .x0 1,.LUI .x19 1024,
+  .ADDI .x12 .x0 1536,.ADDI .x11 .x0 200,.ADDI .x13 .x0 1,.ADDI .x4 .x0 4095,.ADDI .x23 .x0 1,.LUI .x19 512,
   .SRLI .x1 .x4 48,.LD .x31 .x22 8,.SD .x10 .x31 8,.LD .x31 .x22 16,.SD .x10 .x31 16,.LD .x31 .x22 24,.SD .x10 .x31 24,
-  .JAL .x0 2060888]
+  .JAL .x0 2060892]
 
 def pad : List Instr := List.replicate (V-(E+19)) nop
 

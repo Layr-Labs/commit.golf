@@ -159,7 +159,7 @@ structure ABI (origin s : MachineState) : Prop where
   stable : ∀ q, q∉wild → q≠.x8 → q≠.x9 → q≠.x20 → q≠.x21 → s.getReg q=origin.getReg q
 
 def returnOps : List Cmd := [.addi .x20 .x15 0,.addi .x21 .x15 0,.lui .x26 1,.addi .x27 .x0 256,.addi .x10 .x0 1024,
-  .addi .x12 .x0 1536,.addi .x11 .x0 200,.addi .x13 .x0 1,.addi .x4 .x0 4095,.addi .x23 .x0 1,.lui .x19 1024]
+  .addi .x12 .x0 1536,.addi .x11 .x0 200,.addi .x13 .x0 1,.addi .x4 .x0 4095,.addi .x23 .x0 1,.lui .x19 512]
 
 abbrev midState (s : MachineState) := seq s returnOps
 
@@ -186,7 +186,7 @@ private def resultExpr (q : Reg) : Sym.Expr :=
   if q=.x21 then .plus (.reg .x15) (.val 0) else if q=.x26 then .val 4096 else if q=.x27 then .val 256 else
   if q=.x10 then .val 1024 else if q=.x12 then .val 1536 else if q=.x11 then .val 200 else
   if q=.x13 then .val 1 else if q=.x4 then .val 18446744073709551615 else
-  if q=.x23 then .val 1 else if q=.x19 then .val 4194304 else .reg q
+  if q=.x23 then .val 1 else if q=.x19 then .val 2097152 else .reg q
 
 private theorem result_value (s : MachineState) (q : Reg) :
     (returned s).getReg q=Sym.value (snap s) (resultExpr q) := by
@@ -200,7 +200,7 @@ def atRow732 (origin : MachineState) (q : Reg) : Word :=
   if q=.x9 then origin.getReg .x12 else if q=.x26 then 4096 else if q=.x27 then 256 else
   if q=.x10 then 1024 else if q=.x12 then 1536 else if q=.x11 then 200 else
   if q=.x13 then 1 else if q=.x4 then 18446744073709551615 else
-  if q=.x23 then 1 else if q=.x19 then 4194304 else origin.getReg q
+  if q=.x23 then 1 else if q=.x19 then 2097152 else origin.getReg q
 
 theorem return_other (s : MachineState) (q : Reg) (z : q≠.x0) (b : q≠.x20) (c : q≠.x21) (n : q∉newRegs) :
     (returned s).getReg q=s.getReg q := by

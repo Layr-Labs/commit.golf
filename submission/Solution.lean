@@ -28,7 +28,7 @@ def submission : Submission := Artifact.submission
 
 theorem submission_matches_artifact : submission = Artifact.submission := rfl
 
-theorem certificate : Certificate submission 72159 502916229 145007 :=
+theorem certificate : Certificate submission 72159 502916229 145006 :=
   CommitGolfCandidate.W64.assemble CommitGolfCandidate.W64.Commit.law CommitGolfCandidate.W64.OpenRun.law
 
 end CommitGolf.Challenge
