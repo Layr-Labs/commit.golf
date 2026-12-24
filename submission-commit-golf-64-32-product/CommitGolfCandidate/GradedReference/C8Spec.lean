@@ -73,8 +73,14 @@ def gradedHeap (compress : Compression) (leaves : DigestTape) (node : Nat) : Dig
       hardParent compress (hardIndex node) (gradedHeap compress leaves (2 * node))
         (gradedHeap compress leaves (2 * node + 1))
     else
-      GradedTwoPermutation.Hybrid.normalize node
-        (combine compress (gradedHeap compress leaves (2 * node)) (gradedHeap compress leaves (2 * node + 1)))
+      if node < LENGTH / 2 then
+        if node < 524288 then
+          ((0 : BitVec 17) ++ (combine compress (gradedHeap compress leaves (2 * node)) (gradedHeap compress leaves (2 * node + 1))).extractLsb' 0 239 : BitVec 256)
+        else
+          ShortTree.padLow
+            (combine compress (gradedHeap compress leaves (2 * node)) (gradedHeap compress leaves (2 * node + 1)))
+      else
+        combine compress (gradedHeap compress leaves (2 * node)) (gradedHeap compress leaves (2 * node + 1))
   else if leaf : LENGTH ≤ node ∧ node < 2 * LENGTH then leaves ⟨node - LENGTH, by omega⟩
   else 0
 termination_by 2 * LENGTH - node
@@ -91,11 +97,12 @@ theorem gradedHeap_leaf (compress : Compression) (leaves : DigestTape) (i : Inde
 
 /-- Field width of the sibling at `level` (the sibling node has height `level`). -/
 def levelWidth (level : Nat) : Nat :=
-  if level ≤ 1 then 256 else if level ≤ 5 then 240 else if level ≤ 8 then 238
-  else if level = 9 then 235 else if level = 10 then 233 else 231
+  if level ≤ 1 then 256 else if level ≤ 5 then 240 else if level ≤ 8 then 239
+  else if level = 9 then 236 else if level = 10 then 234 else if level = 11 then 233
+  else if level = 12 then 232 else 231
 
 /-- Field width of a cap-frontier node: height 16 nodes are `[256, 512)`. -/
-def capWidth (node : Nat) : Nat := if 256 ≤ node then 231 else 238
+def capWidth (node : Nat) : Nat := if 256 ≤ node then 231 else 239
 
 /-- The low `w` bits of a value, least significant first. -/
 def fieldBits (w : Nat) (value : Digest) : List Bool := (List.range w).map value.getLsbD
@@ -338,26 +345,26 @@ theorem honest_view_proof (compress : Compression) (p : BiPermutation Block) (me
 theorem hardIndex_frozen :
     [256, 511, 512, 1023, 1024, 2047, 2048, 4095, 4096, 8191, 8192, 16383, 16384, 32767, 32768, 65535].map
       (fun n => (k (hardIndex n), b (hardIndex n))) =
-    [(12,231), (12,231), (12,231), (12,231), (12,231), (12,231), (12,231), (12,231),
-     (12,231), (12,231), (12,231), (12,231), (6,233), (6,233), (3,235), (3,235)] := by decide
+    [(14,231), (14,231), (14,231), (14,231), (14,231), (14,231), (14,231), (14,231),
+     (10,232), (10,232), (7,233), (7,233), (5,234), (5,234), (3,236), (3,236)] := by decide
 
 theorem levelWidth_frozen :
-    (List.range 16).map levelWidth = [256, 256, 240, 240, 240, 240, 238, 238, 238, 235, 233, 231, 231, 231, 231, 231] := by
+    (List.range 16).map levelWidth = [256, 256, 240, 240, 240, 240, 239, 239, 239, 236, 234, 233, 232, 231, 231, 231] := by
   decide
 
-/-- The record of one position carries `52` aligned words and `609` remainder bits. -/
+/-- The record of one position carries `52` aligned words and `617` remainder bits. -/
 theorem position_field_split :
     ((128 :: (List.range 16).map levelWidth).map (fun w => w / 64)).sum = 52 ∧
-      ((128 :: (List.range 16).map levelWidth).map (fun w => w % 64)).sum = 609 := by decide
+      ((128 :: (List.range 16).map levelWidth).map (fun w => w % 64)).sum = 617 := by decide
 
-/-- The sixteen fields of one opened position with a 120-bit salt. -/
-def positionFields120 (heap : Nat → Digest) (index : Index) (salt : BitVec 120) : List (Nat × Digest) :=
-  (120, salt.setWidth 256) ::
+/-- The sixteen fields of one opened position with a 128-bit salt (historical name retained). -/
+def positionFields120 (heap : Nat → Digest) (index : Index) (salt : BitVec 128) : List (Nat × Digest) :=
+  (128, salt.setWidth 256) ::
     (List.range 15).map fun level => (levelWidth level, heap (((LENGTH + index.val) / 2 ^ level) ^^^ 1))
 
-/-- The split-codec proof of the 120-bit salt candidate. -/
+/-- The split-codec proof of the 128-bit salt candidate. -/
 def c4Proof120 (heap : Nat → Digest) (positions : Positions)
-    (salts : {i : Index // i ∈ positions} → BitVec 120) : Proof :=
+    (salts : {i : Index // i ∈ positions} → BitVec 128) : Proof :=
   if positions.card = 0 then []
   else
     let ordered := positions.attach.sort (fun i j => i.val ≤ j.val)
@@ -368,7 +375,7 @@ def c4Proof120 (heap : Nat → Digest) (positions : Positions)
       bitsToBytes (fields.flatMap fun f => restPart f.1 f.2)
 
 theorem c4Proof120_eq (heap : Nat → Digest) (positions : Positions)
-    (salts : {i : Index // i ∈ positions} → BitVec 120) :
+    (salts : {i : Index // i ∈ positions} → BitVec 128) :
     c4Proof120 heap positions salts =
       if positions.card = 0 then []
       else encodeFields ((positions.attach.sort (fun i j => i.val ≤ j.val)).flatMap
@@ -376,17 +383,17 @@ theorem c4Proof120_eq (heap : Nat → Digest) (positions : Positions)
         (capFrontierNodes (sortedGroups positions) 1 9).map (fun node => (capWidth node, heap node))) :=
   rfl
 
-/-- The 120-bit salt C4 transcript builder. -/
+/-- The 128-bit salt C4 transcript builder. -/
 def c4Builder120 : Compression → (positions : Positions) →
-    ({i : Index // i ∈ positions} → BitVec 120) → DigestTape → Commitment × Proof :=
+    ({i : Index // i ∈ positions} → BitVec 128) → DigestTape → Commitment × Proof :=
   fun compress positions salts leaves =>
     let heap := gradedHeap compress leaves
     (heap 1, c4Proof120 heap positions salts)
 
-/-- The 120-bit salt record of one position carries `48` aligned words and `626` remainder bits. -/
+/-- The 128-bit salt record of one position carries `49` aligned words and `578` remainder bits. -/
 theorem position_field_split120 :
-    ((120 :: (List.range 15).map levelWidth).map (fun w => w / 64)).sum = 48 ∧
-      ((120 :: (List.range 15).map levelWidth).map (fun w => w % 64)).sum = 626 := by decide
+    ((128 :: (List.range 15).map levelWidth).map (fun w => w / 64)).sum = 49 ∧
+      ((128 :: (List.range 15).map levelWidth).map (fun w => w % 64)).sum = 578 := by decide
 
 #print axioms c8_hiding_of_refines
 #print axioms tdProof_honest

@@ -17,7 +17,7 @@ theorem tagged {p sh hv r n mk : Nat} (h : T.H)
     (code : covers p (pre3 sh ++ restP r ++ tailH hv n mk) = true)
     (shh : sh = h.val+8) (hh : h.val + 9 = hv)
     (hk : T.k h = n + 1) (hb : T.b h = 256 - mk)
-    (w : levelWidth sh = 192+r) (hr1 : 1 ≤ r) (hr : r ≤ 46) (hmk : mk < 64) :
+    (w : levelWidth sh = 192+r) (hr1 : 1 ≤ r) (hr : r ≤ 47) (hmk : mk < 64) :
     Advance o F i p sh (p+46+n) (sh+1) [sibling F i sh] := by
   have hv32 : hv < 32 := by have := h.isLt;omega
   have hsh : 8 ≤ sh ∧ sh ≤ 15 := by have := h.isLt; omega
@@ -32,7 +32,7 @@ theorem tagged {p sh hv r n mk : Nat} (h : T.H)
   rw [ds] at x26a val
   have pad := g.pad (by omega)
   obtain ⟨loA,hiA,loT,hiT⟩ := dec.field_room (by omega)
-  have hX : nw s 128 4 < 2 ^ 238 := by
+  have hX : nw s 128 4 < 2 ^ 239 := by
     rw [val];exact bound.trans_le (Nat.pow_le_pow_right (by decide) (by omega))
   obtain ⟨c12, c3⟩ := (covers_append _ _ _).mp code
   have l : (pre3 sh ++ restP r).length = 34 := by rw [List.length_append, restP_len]; rfl
@@ -40,9 +40,9 @@ theorem tagged {p sh hv r n mk : Nat} (h : T.H)
   obtain ⟨s1, R1, A1, L1, H1, x15, x22, x23, G1, M1⟩ := setupP_run (o := o) g.pc c12 g.x19 i.isLt (by omega)
     x26a g.x15 g.x22 g.x23 hr1 (by omega) (by norm_num) (by norm_num) (by norm_num) dec.align loA hiA loT hiT
   have pad1 : PadOK s1 := padOK_of pad fun a al ha lo _ => M1 a al ha (by omega)
-  have hS : sibP s A Q r < 2 ^ 238 :=
+  have hS : sibP s A Q r < 2 ^ 239 :=
     lt_of_lt_of_le (sibP_lt s A Q r) (Nat.pow_le_pow_right (by norm_num) (by omega))
-  have hY : nw s1 32 4 < 2 ^ 238 := by
+  have hY : nw s1 32 4 < 2 ^ 239 := by
     rw [H1]; unfold highHalf; split <;> assumption
   obtain ⟨K, t, L, KK, R2, memL, A2, N2, padT, G2, M2⟩ := tailH_run (o := o) (n := n) A1 c3 hv32 hmk
     (by rw [G1 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact g.x5)

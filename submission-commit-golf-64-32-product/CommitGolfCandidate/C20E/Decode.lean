@@ -53,35 +53,12 @@ theorem Decoder.words {s : MachineState} {A Q w n : Nat} {v : Digest} {fs : Fiel
   · rw [Nat.testBit_lt_two_pow ((nw_lt s A n).trans_le (Nat.pow_le_pow_right (by decide) (by omega : 64*n ≤ i)))]
     simp [hi]
 
-theorem Decoder.salt {s : MachineState} {A Q : Nat} {salt : BitVec 120} {fs : Fields}
-    (h : Decoder s A Q ((120,salt.setWidth 256)::fs)) :
-    (s.getMem (bv A)).toNat +
-      2^64 * window2 (s.getMem (bv (8*(Q/64)))) (s.getMem (bv (8*(Q/64)+8))) (Q%64) 56 = salt.toNat := by
-  have e := h.words (n := 1) (by decide)
-  rw [BitVec.toNat_setWidth_of_le (by decide)] at e
-  have w0 : (s.getMem (bv A)).toNat = salt.toNat % 2^64 := by simpa [nw] using e
-  have w1 : window2 (s.getMem (bv (8*(Q/64)))) (s.getMem (bv (8*(Q/64)+8))) (Q%64) 56 = salt.toNat / 2^64 := by
-    apply Nat.eq_of_testBit_eq
-    intro i
-    rw [Nat.testBit_div_two_pow]
-    by_cases hi : i < 56
-    · have es : slowBits ((120, salt.setWidth 256)::fs) =
-          restPart 120 (salt.setWidth 256) ++ slowBits fs := by simp [slowBits]
-      have rlen : (restPart 120 (salt.setWidth 256)).length = 56 := by
-        simp [restPart, fieldBits]
-      rw [window_bit s Q 56 i (by decide) hi,
-        h.slow i (by rw [es, List.length_append, rlen]; omega),
-        es, List.getD_eq_getElem?_getD,
-        List.getElem?_append_left (by omega),
-        List.getElem?_eq_getElem (by omega), Option.getD_some]
-      simp only [restPart, fieldBits, List.getElem_drop, List.getElem_map, List.getElem_range]
-      rw [BitVec.getLsbD_setWidth, decide_eq_true (by omega : 64 + i < 256), Bool.true_and,
-        show 64 * (120 / 64) + i = i + 64 by omega]
-      rfl
-    · rw [window2, Nat.testBit_mod_two_pow, decide_eq_false hi, Bool.false_and]
-      symm
-      exact Nat.testBit_lt_two_pow (lt_of_lt_of_le salt.isLt (Nat.pow_le_pow_right (by decide) (by omega)))
-  rw [w0, w1, Nat.mod_add_div]
+theorem Decoder.salt {s : MachineState} {A Q : Nat} {salt : BitVec 128} {fs : Fields}
+    (h : Decoder s A Q ((128,salt.setWidth 256)::fs)) :
+    (s.getMem (bv A)).toNat + 2^64 * (s.getMem (bv (A+8))).toNat = salt.toNat := by
+  have e := h.words (n := 2) (by decide)
+  rw [BitVec.toNat_setWidth_of_le (by decide), Nat.mod_eq_of_lt salt.isLt] at e
+  simpa [nw] using e
 
 theorem Decoder.full {s : MachineState} {A Q : Nat} {v : Digest} {fs : Fields}
     (h : Decoder s A Q ((256,v)::fs)) : nw s A 4 = v.toNat :=

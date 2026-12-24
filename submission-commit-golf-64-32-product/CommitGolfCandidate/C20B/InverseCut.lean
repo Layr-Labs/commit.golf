@@ -11,9 +11,10 @@ set_option exponentiation.threshold 2048
 /-- The shared argument block and the inverse: the salt words land in scratch and memory at or
 above 328 is unchanged. -/
 theorem perm_cut (o : Oracle) {s : MachineState} {d : TD} {i : Index}
-    (pc : At 2952 s) (sel : Armed s d i) :
+    (pc : At 2952 s) (sel : Armed s d i)
+    (hon : oddSide (o.permutation.symm (raw (sparse d) i)) = !decide (i.val % 2 = 0)) :
     FixedCut o s 4 33 1 (fun v => At 2956 v ∧
-      SaltAt v (recoverSalt (sparse d) (perm o) i) ∧
+      SaltAt i v (recoverSalt (sparse d) (perm o) i) ∧
       (∀ x : Word, 328 ≤ x.toNat → v.mem x = s.mem x) ∧
       ∀ r : Reg, r ∉ [Reg.x11, .x12, .x13] → v.getReg r = s.getReg r) := by
   have valid : linearOK s permArgs := by
@@ -28,7 +29,7 @@ theorem perm_cut (o : Oracle) {s : MachineState} {d : TD} {i : Index}
   let ans : BitVec 1600 := o.permutation.symm (raw (sparse d) i)
   change u = writeBits (seq s permArgs) (bv 128) ans at hu
   subst hu
-  refine ⟨pc_next pt (by decide), inverse_salt _ o d i, perm_frame ans, ?_⟩
+  refine ⟨pc_next pt (by decide), inverse_salt _ o d i hon, perm_frame ans, ?_⟩
   intro r hr
   rw [writeBits_register]
   cases r <;> first | (simp at hr; done) | rfl
@@ -51,8 +52,9 @@ theorem fixedJal (o : Oracle) {s : MachineState} {p q : Nat} {off : BitVec 21}
 /-- From the parity branch through either arm to the salt copy at 2956. -/
 theorem arms_cut (o : Oracle) {h : MachineState} {d : TD} {i : Index} (ph : At 2947 h)
     (stored : Stored d h) (tag : h.getReg .x5 = 0) (side : h.getReg .x1 = bv (i.val%2))
-    (ptr : h.getReg .x27 = bv (8589934592+pairAt i+208*(i.val%2))) :
-    Reaches o h (fun v => At 2956 v ∧ SaltAt v (recoverSalt (sparse d) (perm o) i) ∧
+    (ptr : h.getReg .x27 = bv (8589934592+pairAt i+208*(i.val%2)))
+    (hon : oddSide (o.permutation.symm (raw (sparse d) i)) = !decide (i.val % 2 = 0)) :
+    Reaches o h (fun v => At 2956 v ∧ SaltAt i v (recoverSalt (sparse d) (perm o) i) ∧
       (∀ x : Word, 328 ≤ x.toNat → v.mem x = h.mem x) ∧
       (∀ q : Reg, q ∉ [Reg.x6, .x10, .x11, .x12, .x13, .x27] → v.getReg q = h.getReg q) ∧
       v.getReg .x27 = bv (8589934592+pairAt i-32*(i.val%2))) := by
@@ -82,7 +84,7 @@ theorem arms_cut (o : Oracle) {h : MachineState} {d : TD} {i : Index} (ph : At 2
       ⟨stored.frame (fun x _ _ => fz x),
         by rw [MachineState.getReg_setPC, rw _ (by decide), nregs, tag],
         by rw [MachineState.getReg_setPC, sw]⟩
-    apply (perm_cut o pz arm).reaches.imp
+    apply (perm_cut o pz arm hon).reaches.imp
     rintro v ⟨pv, sv, fv, rv⟩
     refine ⟨pv, sv, fun x hx => (fv x hx).trans (fz x), ?_, ?_⟩
     · intro q hq
@@ -104,7 +106,7 @@ theorem arms_cut (o : Oracle) {h : MachineState} {d : TD} {i : Index} (ph : At 2
     have fw (x : Word) : w.mem x = h.mem x := (congrFun mw x).trans (congrFun nmem x)
     have arm : Armed w d i :=
       ⟨stored.frame (fun x _ _ => fw x), by rw [rw _ (by decide), nregs, tag], sw⟩
-    apply (perm_cut o pw arm).reaches.imp
+    apply (perm_cut o pw arm hon).reaches.imp
     rintro v ⟨pv, sv, fv, rv⟩
     refine ⟨pv, sv, fun x hx => (fv x hx).trans (fw x), ?_, ?_⟩
     · intro q hq
@@ -123,16 +125,21 @@ theorem recover_record (o : Oracle) {s : MachineState} {r : Published} {i : Inde
     (pairs : s.getReg .x28 = 9126805504)
     (source : s.getReg .x18 = bv idx) (valid : Readable idx)
     (load : wordAt s idx = bv i.val) (cur : Cursor a b u s) (k : Consts s) :
-    Reaches o s (fun v => At 2956 v ∧ SaltAt v (salts i) ∧ Stored r.2 v ∧
+    Reaches o s (fun v => At 2956 v ∧ SaltAt i v (salts i) ∧ Stored r.2 v ∧
       (∀ x : Word, 328 ≤ x.toNat → v.mem x = s.mem x) ∧
       Rest s v ∧ Cursor a b u v ∧ v.getReg .x24 = s.getReg .x24 ∧
       v.getReg .x19 = bv i.val ∧ WithIndex v ∧
       v.getReg .x27 = bv (8589934592+pairAt i-32*(i.val%2))) := by
+  have hon : oddSide (o.permutation.symm (raw (sparse r.2) i)) = !decide (i.val % 2 = 0) := by
+    have hs : raw (sparse r.2) i = (perm o).forward (input o.compression i (messageWords m i) (salts i)) :=
+      matchesD.2.z i
+    change oddSide ((perm o).inverse (raw (sparse r.2) i)) = _
+    rw [hs, (perm o).leftInverse, oddSide_input]; rfl
   refine (head_values o pc pairs source valid load k).reaches.bind ?_
   rintro h ⟨ph,mh,xh,sh,ph27,rh⟩
   have sth : Stored r.2 h := stored.frame (fun x _ _ => congrFun mh x)
   have tagh : h.getReg .x5 = 0 := (rh _ (by decide)).trans tag
-  apply (arms_cut o ph sth tagh sh ph27).imp
+  apply (arms_cut o ph sth tagh sh ph27 hon).imp
   rintro v ⟨pv,salt,fv,rv,xv⟩
   have frame (x : Word) (hx : 328 ≤ x.toNat) : v.mem x = s.mem x := (fv x hx).trans (congrFun mh x)
   have R : ∀ q : Reg, q ∉ [Reg.x1, .x6, .x10, .x11, .x12, .x13, .x19, .x27] →

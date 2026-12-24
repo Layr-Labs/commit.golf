@@ -119,7 +119,7 @@ theorem contPK {p w k c : Nat} (cov : covers p (contJ c) = true)
 `x26`-addressed paired writers (no pointer setters). -/
 theorem subPairPX {p w c1 c2 d : Nat}
     (code1 : covers p (fieldAX c1 d 48) = true) (code2 : covers (p+16) (fieldBX c2 (d+24) 48) = true)
-    (bd : p+32 ≤ 4937) (dd : d+48 ≤ 384) (dal : d%8=0) (hc1 : c1+24 < 2048) (hc2 : c2+24 < 2048) (a1 : c1%8=0) (a2 : c2%8=0) :
+    (bd : p+32 ≤ 4937) (dd : d+48 ≤ 392) (dal : d%8=0) (hc1 : c1+24 < 2048) (hc2 : c2+24 < 2048) (a1 : c1%8=0) (a2 : c2%8=0) :
     Piece (Ready 2048 w) (Ready 2048 w) p (p+32) (48+48) 22 0 := by
   intro s a b u pc g cur hu aw bw
   have sum : (u+48)/64 + ((u+48)%64+48)/64 = (u+(48+48))/64 := by omega

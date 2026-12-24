@@ -21,10 +21,10 @@ theorem cut240 {m : Mem} {a : Nat} {v : Dg} (e : rd m a 256 = v) :
   · simp [show j<240 by omega]
 
 def trunc238 (m : Mem) (a : Nat) :=
-  put m (a+28) ((((rd m (a+28) 16).zeroExtend 64) &&& (16383 : Word)).truncate 32)
+  put m (a+28) ((((rd m (a+28) 16).zeroExtend 64) &&& (32767 : Word)).truncate 32)
 
 theorem cut238 {m : Mem} {a : Nat} {v : Dg} (e : rd m a 256 = v) :
-    rd (trunc238 m a) a 256 = keepLow 238 v := by
+    rd (trunc238 m a) a 256 = keepLow 239 v := by
   subst v
   apply BitVec.eq_of_getLsbD_eq
   intro j hj
@@ -33,14 +33,14 @@ theorem cut238 {m : Mem} {a : Nat} {v : Dg} (e : rd m a 256 = v) :
   · rename_i hit
     rw [BitVec.truncate,BitVec.getLsbD_setWidth,decide_eq_true (show 8*a+j-8*(a+28)<32 by omega),
       Bool.true_and,BitVec.getLsbD_and,BitVec.zeroExtend,BitVec.getLsbD_setWidth,
-      show (16383 : Word)=BitVec.ofNat 64 (2^14-1) by decide,BitVec.getLsbD_ofNat,
+      show (32767 : Word)=BitVec.ofNat 64 (2^15-1) by decide,BitVec.getLsbD_ofNat,
       Nat.testBit_two_pow_sub_one,decide_eq_true (show 8*a+j-8*(a+28)<64 by omega),
       Bool.true_and,Bool.true_and]
-    by_cases lo : j<238
+    by_cases lo : j<239
     · rw [bit_rd _ _ (by omega),show 8*(a+28)+(8*a+j-8*(a+28))=8*a+j by omega]
-      simp [lo,show 8*a+j-8*(a+28)<14 by omega]
-    · simp [lo,show ¬8*a+j-8*(a+28)<14 by omega]
-  · simp [show j<238 by omega]
+      simp [lo,show 8*a+j-8*(a+28)<15 by omega]
+    · simp [lo,show ¬8*a+j-8*(a+28)<15 by omega]
+  · simp [show j<239 by omega]
 
 def truncTop (m : Mem) (a w : Nat) :=
   put m (a+24) (rd m (a+24) 64 &&& BitVec.ofNat 64 (2^(w-192)-1))

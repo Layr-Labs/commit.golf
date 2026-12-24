@@ -21,25 +21,30 @@ theorem pad240_eq (v : Dg) : ShortTree.padLow v = keepLow 240 v := by
   rw [bit_keepLow _ _ _ hj,ShortTree.padLow,BitVec.getLsbD_append,low240]
   split <;> rename_i h <;> simp [h]
 
-theorem pad238_eq (v : Dg) : Hybrid.pad238 v = keepLow 238 v := by
+theorem pad239_eq (v : Dg) : ((0 : BitVec 17) ++ v.extractLsb' 0 239 : Dg) = keepLow 239 v := by
   apply BitVec.eq_of_getLsbD_eq
   intro j hj
-  rw [bit_keepLow _ _ _ hj,Hybrid.pad238,BitVec.getLsbD_append,low238]
-  split <;> rename_i h <;> simp [h]
+  rw [bit_keepLow _ _ _ hj,BitVec.getLsbD_append,BitVec.getLsbD_extractLsb']
+  by_cases h : j < 239 <;> simp [h]
 
 theorem recRef (b : Ctx) (m : Message) {n : Nat} (lo : 0 < n) (hi : n < 16777216) :
     refTree b m n =
       if 256 ≤ n ∧ n < 65536 then
         hardParent b.o.compression (hardIndex n) (refTree b m (2*n)) (refTree b m (2*n+1))
-      else Hybrid.normalize n (pairHash b (refTree b m) n) := by
+      else if n < LENGTH / 2 then
+        if n < 524288 then
+          ((0 : BitVec 17) ++ (pairHash b (refTree b m) n).extractLsb' 0 239 : Dg)
+        else ShortTree.padLow (pairHash b (refTree b m) n)
+      else pairHash b (refTree b m) n := by
   unfold refTree
   rw [gradedHeap,dite_eq_left (show 0 < n ∧ n < LENGTH from ⟨lo,hi⟩)]
   rfl
 
 theorem projected (b : Ctx) (m : Message) {n : Nat} (lo : 0 < n) (hi : n < 524288)
-    (skip' : n < 256 ∨ 65536 ≤ n) : refTree b m n = keepLow 238 (pairHash b (refTree b m) n) := by
-  rw [recRef b m lo (by omega),ite_eq_right (by omega),Hybrid.normalize,
-    ite_eq_left (show n < LENGTH/2 from show n < 8388608 by omega),ite_eq_left hi,pad238_eq]
+    (skip' : n < 256 ∨ 65536 ≤ n) : refTree b m n = keepLow 239 (pairHash b (refTree b m) n) := by
+  rw [recRef b m lo (by omega),ite_eq_right (by omega),
+    ite_eq_left (show n < LENGTH / 2 from show n < 8388608 by omega),
+    ite_eq_left hi,pad239_eq]
 
 theorem refBottom (b : Ctx) (m : Message) : Bottom b (messages m) (refTree b m) := by
   constructor
@@ -50,36 +55,28 @@ theorem refBottom (b : Ctx) (m : Message) : Bottom b (messages m) (refTree b m) 
     exact (gradedHeap_leaf b.o.compression (tape b.o.compression (permOf b) m (tableOf b)) i).trans
       (refDigest b m i).symm
   · intro n lo hi
-    rw [recRef b m (by omega) hi,ite_eq_right (by omega),Hybrid.normalize,
+    rw [recRef b m (by omega) hi,ite_eq_right (by omega),
       ite_eq_right (show ¬n<LENGTH/2 from show ¬n<8388608 by omega)]
   · intro n lo hi
-    rw [recRef b m (by omega) (by omega),ite_eq_right (by omega),Hybrid.normalize,
-      ite_eq_left (show n<LENGTH/2 from hi),ite_eq_right (by omega),pad240_eq]
+    rw [recRef b m (by omega) (by omega),ite_eq_right (by omega),
+      ite_eq_left (show n<LENGTH/2 from show n<8388608 by omega),
+      ite_eq_right (by omega),pad240_eq]
   · intro n lo hi
     exact projected b m (by omega) hi (by omega)
 
 theorem fits238 (b : Ctx) (m : Message) {n : Nat} (lo : 512 ≤ n) (hi : n < 131072) :
-    ((0 : BitVec 18) ++ c238 (refTree b m n)) = refTree b m n := by
-  change Hybrid.pad238 (refTree b m n) = _
+    ((0 : BitVec 17) ++ c238 (refTree b m n)) = refTree b m n := by
+  change Canonical (refTree b m n)
   by_cases lt : n < 65536
   · rw [recRef b m (by omega) (by omega),ite_eq_left (by omega)]
-    unfold hardParent hardStore low
-    rw [pad238_eq]
-    generalize hardIndex n = j
-    have small : C2.T.b j ≤ 238 := by unfold C2.T.b;split_ifs <;> decide
-    apply BitVec.eq_of_getLsbD_eq
-    intro t ht
-    rw [bit_keepLow _ _ _ ht,BitVec.getLsbD_ofNat,Nat.testBit_mod_two_pow]
-    by_cases h : t<238
-    · simp [h]
-    · simp [show ¬t<C2.T.b j by omega]
-  · rw [recRef b m (by omega) (by omega),ite_eq_right (by omega),Hybrid.normalize,
-      ite_eq_left (show n < LENGTH/2 from show n<8388608 by omega),ite_eq_left (by omega)]
-    unfold Hybrid.pad238 low238
-    rw [BitVec.extractLsb'_append_eq_right]
+    exact hardStore_canonical _ _
+  · rw [recRef b m (by omega) (by omega),ite_eq_right (by omega),
+      ite_eq_left (show n < LENGTH/2 from show n<8388608 by omega),
+      ite_eq_left (by omega)]
+    exact narrowStore_canonical _
 
-theorem highPart (v : Dg) (h : ((0 : BitVec 18) ++ c238 v) = v) :
-    v.extractLsb' 0 240 = (0 : BitVec 2) ++ c238 v := by
+theorem highPart (v : Dg) (h : ((0 : BitVec 17) ++ c238 v) = v) :
+    v.extractLsb' 0 240 = (0 : BitVec 1) ++ c238 v := by
   conv_lhs => rw [←h]
   apply BitVec.eq_of_getLsbD_eq
   intro j hj

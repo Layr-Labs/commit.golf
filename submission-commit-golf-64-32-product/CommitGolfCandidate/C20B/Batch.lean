@@ -24,10 +24,10 @@ theorem Batch.pc {td : TD} {b len j : Nat} {ns : List Nat} {xs : List Index} {fs
     Batch td b len ns j xs fs (s.setPC x) :=
   ⟨h.front.pc x,h.tag,h.pairs,h.left,h.ptr,h.input,h.consts.pc x⟩
 
-/-- Every record holds 48 full words, so the tail advances the fast cursor by 384. -/
+/-- Every record holds 49 full words, so the tail advances the fast cursor by 392. -/
 theorem record_words (a : Sparse) (f : Compression)
     (g : BiPermutation GradedTwoPermutation.Sampling.Block) (i : Index) :
-    widths (· / 64) (record a f g i) = 48 := by
+    widths (· / 64) (record a f g i) = 49 := by
   simp only [widths,record,List.map_cons,List.map_map,List.sum_cons,Function.comp_def]
   decide
 
@@ -52,12 +52,12 @@ theorem batch_step {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r :
   have ptr : t.getReg .x18 + signExtend12 8 = bv (17179869184+8*(j+1)) := by
     rw [fr.rest.x18,h.ptr];exact addr8 j
   have c := st.cursor
-  have big : 384 ≤ fastEnd (fs++record (sparse r.2) o.compression (perm o) i) := by
+  have big : 392 ≤ fastEnd (fs++record (sparse r.2) o.compression (perm o) i) := by
     rw [fastEnd_append,record_words]; exact Nat.le_add_left _ _
-  have fast : t.getReg .x15 + signExtend12 384 =
+  have fast : t.getReg .x15 + signExtend12 392 =
       bv (fastEnd (fs++record (sparse r.2) o.compression (perm o) i)) :=
-    (congrArg (· + signExtend12 384) c.fast).trans
-      ((add_small _ 384 (by decide)).trans (congrArg bv (Nat.sub_add_cancel big)))
+    (congrArg (· + signExtend12 392) c.fast).trans
+      ((add_small _ 392 (by decide)).trans (congrArg bv (Nat.sub_add_cancel big)))
   have tail := h.input.tail.move (by omega) fr.rest.frame
   apply (fixedStraight pt moveNext_code valid).reaches.imp
   rintro _ ⟨pu,rfl⟩

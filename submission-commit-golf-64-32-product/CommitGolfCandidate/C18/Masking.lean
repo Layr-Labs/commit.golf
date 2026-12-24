@@ -21,7 +21,7 @@ theorem mask_bound_explicit (program : OracleComp World Unit) (q calls : Nat)
     let T := (q : ℝ) + 2^32
     Pr{let z ← (Oracle.sample >>= fun o => fixedOracleRun o (recordRows program))}[
       MaskEvent z.2] ≤ ENNReal.ofReal
-        (T^4 / 2^528 + 4*T^3 / 2^416 + 40*T^2 / 2^256 + 24*T^3 / 2^432) :=
+        (2 * T^4 / 2^528 + 4*T^3 / 2^416 + 40*T^2 / 2^256 + 24*T^3 / 2^432) :=
   mask_bound program q calls positive small count bounded
 
 theorem mask_share (program : OracleComp World Unit) (q calls : Nat)

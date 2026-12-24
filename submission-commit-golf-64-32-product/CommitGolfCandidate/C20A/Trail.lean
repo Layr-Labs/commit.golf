@@ -10,7 +10,7 @@ set_option exponentiation.threshold 2048
 /-! A fuelled, fixed-oracle interpreter. A successful run returns the next
 unused index together with all of memory. Only successful 16-byte draws
 are admitted. A separate distribution lemma relates this to execute. -/
-abbrev Salt := BitVec 120
+abbrev Salt := BitVec 128
 abbrev Salts := Nat → Salt
 
 def answer (o : Oracle) (s : MachineState) (u : PublicSpec.Domain) :=
@@ -29,8 +29,8 @@ def follow (o : Oracle) (w : Salts) : Nat → MachineState → Nat → Option (N
       else if s.getReg .x5 = 1 then
         if s.getReg .x10 = 0 then some (q,view s) else none
       else if (true && s.getReg .x5 = 2 && randomArgumentsValid s) then
-        if (s.getReg .x11).toNat = 15 then
-          follow o w f (writeBits s (s.getReg .x10) (w q)) (q+1)
+        if (s.getReg .x11).toNat = 32 then
+          follow o w f (writeBits s (s.getReg .x10) (w (q+1) ++ w q)) (q+2)
         else none
       else none
     | some instruction =>
@@ -76,9 +76,9 @@ theorem publicRun {s : MachineState} {c q price : Nat} {u : PublicSpec.Domain} {
 
 theorem privateRun {s : MachineState} {c q : Nat} {b : Ctx}
     (h : fetch img s = some (.base .ECALL)) (tag : regs s .x5 = 2)
-    (len : regs s .x11 = 15) (ok : randomArgumentsValid s = true)
-    (tail : Runs b (writeBits s (s.getReg .x10) (b.w q)) c (q+1)) :
-    Runs b s (3+c) q := by
+    (len : regs s .x11 = 32) (ok : randomArgumentsValid s = true)
+    (tail : Runs b (writeBits s (s.getReg .x10) (b.w (q+1) ++ b.w q)) c (q+2)) :
+    Runs b s (5+c) q := by
   have tag' : s.getReg .x5 = 2 := BitVec.eq_of_toNat_eq tag
   intro f hf
   cases f with
@@ -132,7 +132,7 @@ inductive Act where
 def tick (b : Ctx) (t i : Nat) (d : Data) : Act → Data
   | .hash a y => {d with m := put d.m (y.val t i) (b.o.compression (rd d.m (a.val t i) 512))}
   | .perm a y => {d with m := put d.m (y.val t i) (b.o.permutation (rd d.m (a.val t i) 1600))}
-  | .coin a => {d with m := put d.m (a.val t i) (b.w d.q), q := d.q+1}
+  | .coin a => {d with m := put d.m (a.val t i) (b.w (d.q+1) ++ b.w d.q), q := d.q+2}
   | .sh a y => {d with m := put d.m (a.val t i) (BitVec.ofNat 16 (y.val t i))}
   | .ld29 a => {d with u := rd d.m (a.val t i) 64}
   | .ld30 a => {d with v := rd d.m (a.val t i) 64}

@@ -14,7 +14,7 @@ def Into0 (b : Ctx) (t : Nat) (a z : Site) (c : Nat) (P Q : Inv) : Prop :=
     (∀ n r, Ready z 0 0 n → Q (view n) r → Runs b n c' r) → Runs b s (c+c') q
 
 theorem enterWay0 {x t : Nat} {a z : Site} {c : Nat} {b : Ctx} {ops : List Act} {P Q : Inv}
-    (ht : t ≤ x) (k : Nat) (out : Env) (len : z.pc = a.pc+k) (bound : z.pc ≤ 253833)
+    (ht : t ≤ x) (k : Nat) (out : Env) (len : z.pc = a.pc+k) (bound : z.pc ≤ 251533)
     (ok : cert x 0 a.pc k a.env out c ops = true) (init : link out z.env id fix00 = true)
     (tr : Maps b t 0 ops P Q) : Into0 b t a z c P Q := by
   intro s hs q pre c' tail
@@ -30,16 +30,16 @@ theorem check_initPath : Connects 0 entry tileZero 31 [] := by
   intro b t ht P Q tr
   exact straight (ops := []) ht 31 rfl (by decide) (by decide +kernel) tr
 
-theorem check_p1Path : Repeats 4094 8191 p1 p1End 20 firstOps :=
-  unrolled (c := 20) 8191 6 p1Step rfl (by decide) p1Period
+theorem check_p1Path : Repeats 4094 4095 p1 p1End 40 pairFirstOps :=
+  unrolled (c := 40) 4095 12 p1Step rfl (by decide) p1Period
     (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 theorem check_drawPrep : Enters 4094 dPrep draws 4 [] := by
   intro b t ht P Q tr
   exact enterWay0 (ops := []) ht 4 dOut rfl (by decide) (by decide +kernel) (by decide +kernel) tr
 
-theorem check_drawPath : Repeats 4092 16383 draws drawEnd 4 coinOps :=
-  unrolled (c := 4) 16383 2 drawStep rfl (by decide) drawGPeriod
+theorem check_drawPath : Repeats 4088 16383 draws drawEnd 6 coinOps :=
+  unrolled (c := 6) 16383 2 drawStep rfl (by decide) drawGPeriod
     (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 theorem check_permPrep : Enters 4094 pPrep perms 5 [] := by

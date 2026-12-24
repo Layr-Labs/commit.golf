@@ -8,18 +8,17 @@ set_option maxHeartbeats 1200000
 set_option maxRecDepth 8192
 
 /-! Stored heap nodes of an honest trapdoor already fit their field width:
-soft nodes below height nine are padded to 238 bits and hardened nodes keep
+soft nodes below height nine are padded to 239 bits and hardened nodes keep
 only `b h` low bits. -/
 
 theorem heap_soft (c : Compression) (t : DigestTape) {j : Nat} (lo : 65536 ≤ j) (hi : j < 524288) :
-    (gradedHeap c t j).toNat < 2^238 := by
+    (gradedHeap c t j).toNat < 2^239 := by
   have size : LENGTH = 16777216 := rfl
-  rw [gradedHeap, dif_pos ⟨by omega, by omega⟩, if_neg (by omega)]
-  unfold GradedTwoPermutation.Hybrid.normalize
-  rw [if_pos (by omega), if_pos hi]
-  simp only [GradedTwoPermutation.Hybrid.pad238, BitVec.toNat_append]
-  simp
-  exact BitVec.isLt _
+  rw [gradedHeap, dif_pos ⟨by omega, by omega⟩, if_neg (by omega),
+    if_pos (by omega : j < LENGTH / 2), if_pos hi]
+  simp only [BitVec.toNat_append, BitVec.extractLsb'_toNat, Nat.shiftRight_zero,
+    show (0 : BitVec 17).toNat = 0 from rfl, Nat.zero_shiftLeft, Nat.zero_or]
+  exact Nat.mod_lt _ (by norm_num)
 
 theorem heap_hard (c : Compression) (t : DigestTape) {j : Nat} (lo : 256 ≤ j) (hi : j < 65536) :
     (gradedHeap c t j).toNat < 2^(GradedParent.C2.T.b (hardIndex j)) := by
@@ -55,7 +54,7 @@ theorem upper_top {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : 
   have pos : 0 < n ^^^ 1 := by omega
   rw [read_node ok.2 _ pos (by unfold TagClass; omega)]
   generalize tape o.compression (BiPermutation.equiv GradedTwoPermutation.Sampling.Block o.permutation) m salts = T
-  have w : levelWidth h = 238 := by
+  have w : levelWidth h = 239 := by
     unfold levelWidth; split_ifs <;> omega
   rw [w]; exact heap_soft _ _ (by omega) small
 
@@ -67,11 +66,10 @@ theorem cap_top {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Pu
   rw [read_node ok.2 _ pos (by unfold TagClass; omega)]
   generalize tape o.compression (BiPermutation.equiv GradedTwoPermutation.Sampling.Block o.permutation) m salts = T
   rw [capWidth, ite_eq_right (by omega : ¬256 ≤ n)]
-  rw [gradedHeap, dif_pos ⟨pos, by omega⟩, if_neg (by omega)]
-  unfold GradedTwoPermutation.Hybrid.normalize
-  rw [if_pos (by omega), if_pos (by omega)]
-  simp only [GradedTwoPermutation.Hybrid.pad238, BitVec.toNat_append]
-  simp
-  exact BitVec.isLt _
+  rw [gradedHeap, dif_pos ⟨pos, by omega⟩, if_neg (by omega),
+    if_pos (by omega : n < LENGTH / 2), if_pos (by omega : n < 524288)]
+  simp only [BitVec.toNat_append, BitVec.extractLsb'_toNat, Nat.shiftRight_zero,
+    show (0 : BitVec 17).toNat = 0 from rfl, Nat.zero_shiftLeft, Nat.zero_or]
+  exact Nat.mod_lt _ (by norm_num)
 
 end C20B

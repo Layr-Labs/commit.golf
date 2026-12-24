@@ -104,15 +104,15 @@ theorem stepW {o : Oracle} {s : MachineState} {p I A Q sh : Nat} (pc : At p s)
   exact step_wide (nw4_lt s 128) (lt_of_lt_of_le hS (by norm_num)) hK mem
 
 theorem stepN {o : Oracle} {s : MachineState} {p I A Q sh r : Nat} (pc : At p s)
-    (code : covers p (pre3 sh ++ restP r ++ tailN 18) = true) (inv : LI s I A Q) (hI : I < 2 ^ 24)
+    (code : covers p (pre3 sh ++ restP r ++ tailN 17) = true) (inv : LI s I A Q) (hI : I < 2 ^ 24)
     (h5 : 5 ≤ sh) (h7 : sh ≤ 7) (hr1 : 1 ≤ r) (hr : r ≤ 48) (hX : nw s 128 4 < 2 ^ 240) (B : Bnd A Q) :
     ∃ t L, Reach o s t L ∧ At (p + 41) t ∧ LI t I (A + 24) (Q + r) ∧
       T.Rows.GradedStep L (nodeAt I sh) sh (BitVec.ofNat 256 (nw s 128 4)) (BitVec.ofNat 256 (nw t 128 4)) ∧
-      nw t 128 4 < 2 ^ 238 ∧ Fr s t := by
+      nw t 128 4 < 2 ^ 239 ∧ Fr s t := by
   obtain ⟨t, L, S, R, A1, hS, ⟨K, hK, mem, out⟩, y26, y15, y22, y23, pad, G, M⟩ :=
-    lvlP_run (o := o) (r := r) (mk := 18) pc code inv.r19 hI (by omega) inv.r26 inv.r15 inv.r22 inv.r23
+    lvlP_run (o := o) (r := r) (mk := 17) pc code inv.r19 hI (by omega) inv.r26 inv.r15 inv.r22 inv.r23
       inv.r5 inv.r11 inv.r13 inv.pad hr1 (by omega) (by norm_num) B.al B.loA B.hiA B.loT B.hiT
-  rw [show (256 : Nat) - 18 = 238 from rfl] at out
+  rw [show (256 : Nat) - 17 = 239 from rfl] at out
   refine ⟨t, L, R, A1, ⟨by rw [G _ kept19]; exact inv.r19, y26, y15, y22, y23,
     by rw [G _ kept5]; exact inv.r5, by rw [G _ kept11]; exact inv.r11, by rw [G _ kept13]; exact inv.r13, pad⟩,
     ?_, by rw [out]; exact Nat.mod_lt _ (by norm_num), G, M⟩
@@ -123,8 +123,8 @@ theorem stepN {o : Oracle} {s : MachineState} {p I A Q sh r : Nat} (pc : At p s)
 theorem stepH {o : Oracle} {s : MachineState} {p I A Q hv r n mk : Nat} (h : T.H) (pc : At p s)
     (code : covers p (pre3 (hv - 1) ++ restP r ++ tailH hv n mk) = true)
     (hh : h.val + 9 = hv) (hk : T.k h = n + 1) (hb : T.b h = 256 - mk)
-    (inv : LI s I A Q) (hI : I < 2 ^ 24) (hX : nw s 128 4 < 2 ^ 238)
-    (hr1 : 1 ≤ r) (hr : r ≤ 46) (hmk : mk < 64) (B : Bnd A Q) :
+    (inv : LI s I A Q) (hI : I < 2 ^ 24) (hX : nw s 128 4 < 2 ^ 239)
+    (hr1 : 1 ≤ r) (hr : r ≤ 47) (hmk : mk < 64) (B : Bnd A Q) :
     ∃ t L, Reach o s t L ∧ At (p + 46 + n) t ∧ LI t I (A + 24) (Q + r) ∧
       T.Rows.GradedStep L (nodeAt I (hv - 1)) (hv - 1) (BitVec.ofNat 256 (nw s 128 4))
         (BitVec.ofNat 256 (nw t 128 4)) ∧
@@ -146,16 +146,16 @@ theorem code2 : covers 4466 (pre3 1 ++ restF ++ tailN 16) = true := by decide +k
 theorem code3 : covers 4494 (pre3 2 ++ restP 48 ++ tailN 16) = true := by decide +kernel
 theorem code4 : covers 4535 (pre3 3 ++ restP 48 ++ tailN 16) = true := by decide +kernel
 theorem code5 : covers 4576 (pre3 4 ++ restP 48 ++ tailN 16) = true := by decide +kernel
-theorem code6 : covers 4617 (pre3 5 ++ restP 48 ++ tailN 18) = true := by decide +kernel
-theorem code7 : covers 4658 (pre3 6 ++ restP 46 ++ tailN 18) = true := by decide +kernel
-theorem code8 : covers 4699 (pre3 7 ++ restP 46 ++ tailN 18) = true := by decide +kernel
-theorem code9 : covers 4740 (pre3 (9 - 1) ++ restP 46 ++ tailH 9 2 21) = true := by decide +kernel
-theorem code10 : covers 4788 (pre3 (10 - 1) ++ restP 43 ++ tailH 10 5 23) = true := by decide +kernel
-theorem code11 : covers 4839 (pre3 (11 - 1) ++ restP 41 ++ tailH 11 11 25) = true := by decide +kernel
-theorem code12 : covers 4896 (pre3 (12 - 1) ++ restP 39 ++ tailH 12 11 25) = true := by decide +kernel
-theorem code13 : covers 4953 (pre3 (13 - 1) ++ restP 39 ++ tailH 13 11 25) = true := by decide +kernel
-theorem code14 : covers 5010 (pre3 (14 - 1) ++ restP 39 ++ tailH 14 11 25) = true := by decide +kernel
-theorem code15 : covers 5067 (pre3 (15 - 1) ++ restP 39 ++ tailH 15 11 25) = true := by decide +kernel
-theorem i5124_skip : instr 5124 = some (.JAL .x0 (BitVec.ofNat 21 (4 * (5181 - 5124)))) := by decide +kernel
+theorem code6 : covers 4617 (pre3 5 ++ restP 48 ++ tailN 17) = true := by decide +kernel
+theorem code7 : covers 4658 (pre3 6 ++ restP 47 ++ tailN 17) = true := by decide +kernel
+theorem code8 : covers 4699 (pre3 7 ++ restP 47 ++ tailN 17) = true := by decide +kernel
+theorem code9 : covers 4740 (pre3 (9 - 1) ++ restP 47 ++ tailH 9 2 20) = true := by decide +kernel
+theorem code10 : covers 4788 (pre3 (10 - 1) ++ restP 44 ++ tailH 10 4 22) = true := by decide +kernel
+theorem code11 : covers 4838 (pre3 (11 - 1) ++ restP 42 ++ tailH 11 6 23) = true := by decide +kernel
+theorem code12 : covers 4890 (pre3 (12 - 1) ++ restP 41 ++ tailH 12 9 24) = true := by decide +kernel
+theorem code13 : covers 4945 (pre3 (13 - 1) ++ restP 40 ++ tailH 13 13 25) = true := by decide +kernel
+theorem code14 : covers 5004 (pre3 (14 - 1) ++ restP 39 ++ tailH 14 13 25) = true := by decide +kernel
+theorem code15 : covers 5063 (pre3 (15 - 1) ++ restP 39 ++ tailH 15 13 25) = true := by decide +kernel
+theorem i5122_skip : instr 5122 = some (.JAL .x0 (BitVec.ofNat 21 (4 * (5181 - 5122)))) := by decide +kernel
 
 end C20C

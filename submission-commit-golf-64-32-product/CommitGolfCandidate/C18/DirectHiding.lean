@@ -269,7 +269,8 @@ theorem salts_input_either_le {positions : Positions} (compress : Compression)
       (β := Salt120) i (fun s => pure s)).prEvent_eq (fun s => s = saltField guess)
     rw [bind_pure_comp, prEvent_map, bind_pure] at coord
     rw [coord]
-    exact uniform_injective_guess id Function.injective_id (saltField guess)
+    exact (uniform_injective_guess id Function.injective_id (saltField guess)).trans (by
+      apply ENNReal.div_le_div_left; norm_num)
 
 def HitsEither120 {positions : Positions} (compress : Compression) (digests : DigestTape)
     (msg₀ msg₁ : Message) (query : Row) (hidden : KeyTape120 positions) : Prop :=
@@ -334,7 +335,8 @@ theorem fixed_reference_either_hit_le (positions : Positions) (compress : Compre
         SampleableType.uniformSample_prod_eq_bind]
       have eq := (drop_independent_suffix ($ᵗ Salt120) ($ᵗ BitVec 1344)).prEvent_eq
         (fun s => s = saltField query.1)
-      exact eq.le.trans (uniform_injective_guess id Function.injective_id (saltField query.1))
+      exact eq.le.trans ((uniform_injective_guess id Function.injective_id (saltField query.1)).trans (by
+        apply ENNReal.div_le_div_left; norm_num))
   have cardBound : (Fintype.card (HiddenIndex positions) : ENNReal) ≤ 2 ^ 24 := by
     have n : Fintype.card (HiddenIndex positions) ≤ 2 ^ 24 :=
       (Fintype.card_le_of_injective (fun i : HiddenIndex positions => i.val) Subtype.val_injective).trans_eq

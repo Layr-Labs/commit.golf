@@ -230,7 +230,7 @@ theorem front_latch (o : Oracle) {s : MachineState} {a : Nat}
   · intro q ne; have h' := Ne.symm ne; rw [G]; sym [code, ne, h']
 
 /-- Remaining bits of a frontier field. -/
-def remBits (n : Nat) : Nat := if n < 256 then 46 else 39
+def remBits (n : Nat) : Nat := if n < 256 then 47 else 39
 
 theorem front_code (n : Nat) :
     covers (if n < 256 then 5250 else 5227) (fieldPart .x27 (remBits n)) = true := by
@@ -248,7 +248,7 @@ theorem front_step (o : Oracle) {s : MachineState} {a b A Q n : Nat} (pc : At 52
     (lQ : 49152 * 8 ≤ Q) (hQ : 8 * (Q / 64) + 16 ≤ 68719476736) :
     ∃ t, Reach o s t [] ∧ At 5221 t ∧ t.getReg .x20 = bv (a + 2) ∧ t.getReg .x15 = bv (A + 24) ∧
       t.getReg .x22 = bv (8 * ((Q + remBits n) / 64)) ∧ t.getReg .x23 = bv ((Q + remBits n) % 64) ∧
-      (∀ q, FKept q → t.getReg q = s.getReg q) ∧ nw t (16384 + 32 * n) 4 < 2 ^ 238 ∧
+      (∀ q, FKept q → t.getReg q = s.getReg q) ∧ nw t (16384 + 32 * n) 4 < 2 ^ 239 ∧
       (∀ c, c % 8 = 0 → c + 8 ≤ W64 → (c + 8 ≤ 16384 + 32 * n ∨ 16384 + 32 * n + 32 ≤ c) →
         t.getMem (bv c) = s.getMem (bv c)) := by
   obtain ⟨u, R1, A1, y27, G1, M1⟩ := queue_run o pc r20 r21 lt (by omega) (by omega) al2 r9 hn hn5
@@ -292,7 +292,7 @@ theorem front_step (o : Oracle) {s : MachineState} {a b A Q n : Nat} (pc : At 52
     have a0 := (w.getMem (bv (16384 + 32 * n))).isLt
     have a1 := (w.getMem (bv (16384 + 32 * n + 8))).isLt
     have a2 := (w.getMem (bv (16384 + 32 * n + 16))).isLt
-    have a3 : (w.getMem (bv (16384 + 32 * n + 24))).toNat < 2 ^ 46 := by
+    have a3 : (w.getMem (bv (16384 + 32 * n + 24))).toNat < 2 ^ 47 := by
       rw [tp]; unfold window2
       exact lt_of_lt_of_le (Nat.mod_lt _ (by positivity)) (Nat.pow_le_pow_right (by norm_num) (by
         unfold remBits; split <;> omega))

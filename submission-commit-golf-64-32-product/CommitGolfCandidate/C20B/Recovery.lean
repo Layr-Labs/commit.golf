@@ -11,27 +11,40 @@ set_option exponentiation.threshold 2048
 
 abbrev perm (o : Oracle) := BiPermutation.equiv GradedTwoPermutation.Sampling.Block o.permutation
 
-def SaltAt (s : MachineState) (salt : Salt120) : Prop :=
-  wordAt s 312 = salt.extractLsb' 0 64 ∧ (wordAt s 320).extractLsb' 0 56 = salt.extractLsb' 64 56
+def SaltAt (i : Index) (s : MachineState) (salt : Salt120) : Prop :=
+  if i.val % 2 = 0 then
+    wordAt s 312 = salt.extractLsb' 0 64 ∧ wordAt s 320 = salt.extractLsb' 64 64
+  else
+    wordAt s 128 = salt.extractLsb' 0 64 ∧ wordAt s 136 = salt.extractLsb' 64 64
 
-/-- The inverse writes 200 bytes to scratch. Word 23 and the low 56 bits of word 24 are
-precisely the low 64 bits and high 56 bits of the 120-bit salt in the reference reconstruction. -/
-theorem inverse_salt (s : MachineState) (o : Oracle) (d : TD) (i : Index) :
-    SaltAt (writeBits s (bv 128) (o.permutation.symm (raw (sparse d) i)))
+/-- The inverse writes 200 bytes to scratch. For even positions, words 23–24 (312, 320) hold the
+128-bit salt; for odd positions, words 0–1 (128, 136) hold it. -/
+theorem inverse_salt (s : MachineState) (o : Oracle) (d : TD) (i : Index)
+    (hon : oddSide (o.permutation.symm (raw (sparse d) i)) = !decide (i.val % 2 = 0)) :
+    SaltAt i (writeBits s (bv 128) (o.permutation.symm (raw (sparse d) i)))
       (recoverSalt (sparse d) (perm o) i) := by
   let ans : BitVec 1600 := o.permutation.symm (raw (sparse d) i)
-  have hsalt : recoverSalt (sparse d) (perm o) i = ans.extractLsb' 1472 120 := by
-    change (ans.extractLsb' 1472 128).extractLsb' 0 120 = ans.extractLsb' 1472 120
-    exact extract_extract ans (by decide : 0 + 120 ≤ 128)
+  have hsalt : recoverSalt (sparse d) (perm o) i =
+      if i.val % 2 = 0 then ans.extractLsb' 1472 128 else ans.extractLsb' 0 128 := by
+    change saltField ans = _
+    unfold saltField
+    rw [show oddSide ans = !decide (i.val % 2 = 0) from hon]
+    by_cases he : i.val % 2 = 0
+    · rw [if_pos he, show decide (i.val % 2 = 0) = true from decide_eq_true he]; rfl
+    · rw [if_neg he, show decide (i.val % 2 = 0) = false from decide_eq_false he]; rfl
   rw [hsalt]
   unfold SaltAt
-  have w23 := write_bits_word s 128 23 ans (by decide) (by decide) (by decide)
-  have w24 := write_bits_word s 128 24 ans (by decide) (by decide) (by decide)
-  refine ⟨?_, ?_⟩
-  · rw [extract_extract ans (by decide : 0+64 ≤ 120)]
-    exact w23
-  · change (wordAt (writeBits s (bv 128) ans) (128 + 8 * 24)).extractLsb' 0 56 = _
-    rw [w24, extract_extract ans (by decide : 0+56 ≤ 64), extract_extract ans (by decide : 64+56 ≤ 120)]
+  by_cases he : i.val % 2 = 0
+  · simp only [he, ↓reduceIte]
+    have w23 := write_bits_word s 128 23 ans (by decide) (by decide) (by decide)
+    have w24 := write_bits_word s 128 24 ans (by decide) (by decide) (by decide)
+    exact ⟨w23.trans (extract_extract ans (by decide : 0+64 ≤ 128)).symm,
+      w24.trans (extract_extract ans (by decide : 64+64 ≤ 128)).symm⟩
+  · simp only [he, ↓reduceIte]
+    have w0 := write_bits_word s 128 0 ans (by decide) (by decide) (by decide)
+    have w1 := write_bits_word s 128 1 ans (by decide) (by decide) (by decide)
+    exact ⟨w0.trans (extract_extract ans (by decide : 0+64 ≤ 128)).symm,
+      w1.trans (extract_extract ans (by decide : 64+64 ≤ 128)).symm⟩
 
 theorem inverse_frame (s : MachineState) (answer : BitVec 1600)
     (x : Word) (large : 328 ≤ x.toNat) :

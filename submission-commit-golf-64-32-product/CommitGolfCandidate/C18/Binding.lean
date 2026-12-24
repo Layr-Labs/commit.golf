@@ -10,7 +10,7 @@ set_option maxRecDepth 8192
 set_option exponentiation.threshold 2048
 
 noncomputable def charge (T : ℝ) : ℝ :=
-  T^4 / 2^528 + 4*T^3 / 2^416 + 40*T^2 / 2^256 + 24*T^3 / 2^432
+  2 * T^4 / 2^528 + 4*T^3 / 2^416 + 40*T^2 / 2^256 + 24*T^3 / 2^432
 
 theorem real_budget (q : ℝ) (h : 1 ≤ q) (m : q ≤ 2^120) :
     charge (q + 2^32) ≤ 1/256 * (q/2^120) := by

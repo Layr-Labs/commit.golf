@@ -57,7 +57,8 @@ theorem and1 {z : Word} {n : Nat} (h : z &&& signExtend12 1 = bv n) (lt : n < 2)
 theorem headPre_run {s : MachineState} {a b u : Nat} (pc : At 2943 s)
     (g : Start s) (k : Consts s) (cur : Cursor a b u s) :
     Seg s 7 0 (fun v => At 2947 v ∧ Rest s v ∧ Cursor a b u v ∧
-      ∃ y n, Pair y v ∧ n < 2 ∧ v.getReg .x1 = bv n ∧ v.getReg .x27 = bv (y+208*n) ∧ 32 ≤ y) := by
+      ∃ y n, Pair y v ∧ n < 2 ∧ v.getReg .x1 = bv n ∧ v.getReg .x27 = bv (y+208*n) ∧ 32 ≤ y ∧
+        v.getReg .x19 = s.getMem (s.getReg .x18)) := by
   obtain ⟨tag,trap,pairs,⟨i,hi,hb,al⟩,idx⟩ := g
   have load := offset8 (i := 0) (x := 0) hi rfl (by omega) al (by decide)
   have ok : linearOK s headPre := by
@@ -74,6 +75,7 @@ theorem headPre_run {s : MachineState} {a b u : Nat} (pc : At 2943 s)
   apply (straight pc headPre_code ok).imp
   rintro _ ⟨pt,rfl⟩
   exact ⟨pt,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨cur.fast,cur.slow,cur.used⟩,y,n,
-    ⟨⟨tag,trap,pairs,iz⟩,by unfold y;omega,by unfold y;omega⟩,lt,hn,ptr,by unfold y;omega⟩
+    ⟨⟨tag,trap,pairs,iz⟩,by unfold y;omega,by unfold y;omega⟩,lt,hn,ptr,by unfold y;omega,
+    by change s.getMem (s.getReg .x18 + signExtend12 0) = _; rw [show signExtend12 0 = 0#64 by rfl, BitVec.add_zero]⟩
 
 end C19B.Op

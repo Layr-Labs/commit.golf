@@ -108,7 +108,7 @@ theorem cap_body (o : Oracle) {s : MachineState} {n : Nat} {d : DigestTape} {p :
 
 theorem capBranchA (o : Oracle) {s : MachineState} {n : Nat} (pc : At 14287 s)
     (h : CapRegs s n) (hi : n < 512) :
-    ∃ t, Reach o s t [] ∧ At (if C19B.Op.flag s n=0 then 14340 else 14289) t ∧
+    ∃ t, Reach o s t [] ∧ At (if C19B.Op.flag s n=0 then 14342 else 14289) t ∧
       CapRegs t n ∧ t.mem=s.mem := by
   let l := [Instr.LBU .x1 .x26 1024]
   have ok : linearOK s l := by sym [l,h.x26]
@@ -116,8 +116,8 @@ theorem capBranchA (o : Oracle) {s : MachineState} {n : Nat} (pc : At 14287 s)
   let u := seq s l
   have x1 : u.getReg .x1 = (C19B.Op.flag s n).zeroExtend 64 := by
     unfold u C19B.Op.flag C19B.mb;sym [l,h.x26,Nat.add_comm n 1024]
-  have op : instr 14288 = some (.BEQ .x1 .x0 (BitVec.ofNat 13 (4*52))) := by decide +kernel
-  obtain ⟨t,rt,at',G,M,_⟩ := beq_to (o := o) 52 (show At 14288 u from a) op
+  have op : instr 14288 = some (.BEQ .x1 .x0 (BitVec.ofNat 13 (4*54))) := by decide +kernel
+  obtain ⟨t,rt,at',G,M,_⟩ := beq_to (o := o) 54 (show At 14288 u from a) op
     (by decide) (by decide) (by decide)
   refine ⟨t,r.trans rt,?_,⟨(G .x5).trans h.x5,(G .x8).trans h.x8,(G .x9).trans h.x9,
     (G .x11).trans h.x11,(G .x13).trans h.x13,(G .x26).trans h.x26⟩,show t.mem=u.mem from funext M⟩
@@ -131,7 +131,7 @@ theorem capBranchA (o : Oracle) {s : MachineState} {n : Nat} (pc : At 14287 s)
 
 theorem cap_bodyA (o : Oracle) {s : MachineState} {n : Nat} {d : DigestTape} {p : Positions}
     (pc : At 14287 s) (h : CapState o d p s n) (pad : PadOK s) (lo : 256 ≤ n) (hi : n < 512) :
-    ∃ t L, Reach o s t L ∧ At 14340 t ∧ CapRegs t n ∧ PadOK t ∧
+    ∃ t L, Reach o s t L ∧ At 14342 t ∧ CapRegs t n ∧ PadOK t ∧
       Locked (gradedHeap o.compression d) p t ∧
       Ready (gradedHeap o.compression d) (sortedGroups p) t (n-1) := by
   obtain ⟨u,r,a,g,m⟩ := capBranchA o pc h.regs hi
@@ -164,7 +164,7 @@ theorem cap_bodyA (o : Oracle) {s : MachineState} {n : Nat} {d : DigestTape} {p 
       · rw [eq] at zero;contradiction
       · rfl
     obtain ⟨l,r'⟩ := h.ready.children (d := 0) (by decide) b marked
-    have hY : nw u (addr (2*n+1)) 4 < 2^238 := by
+    have hY : nw u (addr (2*n+1)) 4 < 2^239 := by
       rw [nw_of_mem m, r']
       have hb := cap_stored o.compression d (2*n+1) (by omega) (by omega)
       have hw : capWidth (2*n+1) = 231 := by unfold capWidth; rw [ite_eq_left (by omega)]

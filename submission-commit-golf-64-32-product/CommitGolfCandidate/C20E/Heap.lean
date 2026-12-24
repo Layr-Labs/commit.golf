@@ -12,7 +12,7 @@ open GradedParent.C2 GradedTwoPermutation.Hybrid
 
 def storedWidth (n : Nat) : Nat :=
   if 256 ≤ n ∧ n < 65536 then T.b (hardIndex n)
-  else if n < 8388608 then if n < 524288 then 238 else 240 else 256
+  else if n < 8388608 then if n < 524288 then 239 else 240 else 256
 
 theorem hard_nat (c : Compression) (h : T.H) (l r : Digest) :
     (hardParent c h l r).toNat =
@@ -25,11 +25,11 @@ theorem heap_bound (c : Compression) (d : DigestTape) (n : Nat) (pos : 0 < n) :
   · rw [gradedHeap,dite_eq_left (And.intro pos internal),storedWidth]
     split
     · rw [hard_nat]; exact Nat.mod_lt _ (by positivity)
-    · unfold GradedTwoPermutation.Hybrid.normalize
-      simp only [show LENGTH/2 = 8388608 from rfl]
+    · simp only [show LENGTH/2 = 8388608 from rfl]
       split
       · split
-        · rw [show pad238 = T.Rows.narrowStore from rfl,narrowStore_toNat]
+        · rw [app_toNat, BitVec.extractLsb'_toNat]
+          simp
           exact Nat.mod_lt _ (by positivity)
         · rw [padLow_toNat]; exact Nat.mod_lt _ (by positivity)
       · exact BitVec.isLt _
@@ -76,13 +76,15 @@ theorem chain_ck (c : Compression) (h : T.H) (key : T.Key) (n : Nat) :
   simpa [T.keyAt] using gen 0
 
 theorem norm_value (m : Nat) (x : Digest) :
-    (GradedTwoPermutation.Hybrid.normalize m x).toNat =
-      x.toNat % 2 ^ (if m < 8388608 then if m < 524288 then 238 else 240 else 256) := by
-  unfold GradedTwoPermutation.Hybrid.normalize
+    (if m < LENGTH / 2 then
+      if m < 524288 then ((0 : BitVec 17) ++ x.extractLsb' 0 239 : BitVec 256)
+      else ShortTree.padLow x
+    else x).toNat =
+      x.toNat % 2 ^ (if m < 8388608 then if m < 524288 then 239 else 240 else 256) := by
   simp only [show LENGTH/2 = 8388608 from rfl]
   split
   · split
-    · exact narrowStore_toNat _
+    · rw [app_toNat, BitVec.extractLsb'_toNat]; simp
     · exact padLow_toNat _
   · exact (Nat.mod_eq_of_lt x.isLt).symm
 
@@ -104,8 +106,14 @@ theorem hard_parent (c : Compression) (d : DigestTape) (n : Nat) (h : T.H)
       (c (ck c (padN h) K (T.k h-1))).toNat % 2^T.b h := by
   have tr (m : Nat) (lo : 512 ≤ m) (hi : m < 131072) :
       (T.Rows.c238 (gradedHeap c d m)).toNat = (gradedHeap c d m).toNat := by
-    have e : storedWidth m ≤ 238 := by
-      unfold storedWidth T.b;split_ifs <;> omega
+    have hb : ∀ q : T.H, T.b q ≤ 236 := fun q => by fin_cases q <;> decide
+    have e : storedWidth m ≤ 239 := by
+      unfold storedWidth
+      split_ifs
+      · exact (hb _).trans (by decide)
+      · exact le_rfl
+      · omega
+      · omega
     unfold T.Rows.c238
     rw [BitVec.extractLsb'_toNat,Nat.shiftRight_zero,Nat.mod_eq_of_lt
       ((heap_bound c d m (by omega)).trans_le (Nat.pow_le_pow_right (by decide) e))]

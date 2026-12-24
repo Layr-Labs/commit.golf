@@ -35,7 +35,7 @@ theorem inverse_run {s : MachineState} {a b u y z w : Nat} (pc : At 2952 s) (cur
     (g : Pair y s) (src : s.getReg .x10 = bv w) (wb : w+200 ≤ 68719476736) (wa : w%8=0)
     (ptr : s.getReg .x27 = bv z) :
     Seg s 33 1 (fun v => At 2956 v ∧ Rest s v ∧ Cursor a b u v ∧ Pair y v ∧
-      v.getReg .x27 = bv z) := by
+      v.getReg .x27 = bv z ∧ v.getReg .x19 = s.getReg .x19) := by
   have ok : linearOK s permArgs := by
     simp only [permArgs,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet];simp
@@ -47,7 +47,7 @@ theorem inverse_run {s : MachineState} {a b u y z w : Nat} (pc : At 2952 s) (cur
     rfl rfl rfl wb wa).imp
   rintro v ⟨pv,sv⟩
   exact ⟨pv,rt.trans sv.stable.rest,sv.cursor ⟨cur.fast,cur.slow,cur.used⟩,gt.move sv.stable.rest (sv.reg _),
-    (sv.reg _).trans ptr⟩
+    (sv.reg _).trans ptr,sv.reg _⟩
 
 /-- The parity branch, both arms and the inverse, which leaves the salt words in scratch.
 The pair is only read; `x27` is the buddy's base minus 32. -/
@@ -55,7 +55,7 @@ theorem recover {s : MachineState} {a b u y n : Nat} (pc : At 2947 s)
     (cur : Cursor a b u s) (g : Pair y s) (lt : n < 2)
     (sel : s.getReg .x1 = bv n) (ptr : s.getReg .x27 = bv (y+208*n)) (big : 32 ≤ y) :
     Seg s 36 1 (fun v => At 2956 v ∧ Rest s v ∧ Cursor a b u v ∧ Pair y v ∧
-      v.getReg .x27 = bv (y-32*n)) := by
+      v.getReg .x27 = bv (y-32*n) ∧ v.getReg .x19 = s.getReg .x19) := by
   have lim := g.lim; have al := g.al
   have step := ord (i := .BNE .x1 .x0 12) (t := execInstrBr s (.BNE .x1 .x0 12)) pc rfl (by simp) rfl rfl
     (by decide) (P := fun v => v = execInstrBr s (.BNE .x1 .x0 12)) rfl
@@ -96,8 +96,9 @@ theorem recover {s : MachineState} {a b u y n : Nat} (pc : At 2947 s)
         MachineState.getReg_setPC.trans cn.used⟩
       (g.move r0 (MachineState.getReg_setPC.trans ((show v.getReg .x19 = n.getReg .x19 from rfl).trans (sr.reg .x19))))
       (MachineState.getReg_setPC.trans src) (by omega) al (MachineState.getReg_setPC.trans ptrn)).imp
-    rintro q ⟨pq,rq,cq,gq,kq⟩
-    exact ⟨pq,r0.trans rq,cq,gq,by simpa using kq⟩
+    rintro q ⟨pq,rq,cq,gq,kq,x19q⟩
+    exact ⟨pq,r0.trans rq,cq,gq,by simpa using kq,
+      x19q.trans (MachineState.getReg_setPC.trans ((show v.getReg .x19 = n.getReg .x19 from rfl).trans (sr.reg .x19)))⟩
   · have eq : (s.getReg .x1 != s.getReg .x0) = true := by rw [sel]; rfl
     have pt : At 2950 (execInstrBr s (.BNE .x1 .x0 12)) := by
       simp only [execInstrBr,eq,↓reduceIte]
@@ -131,7 +132,8 @@ theorem recover {s : MachineState} {a b u y n : Nat} (pc : At 2947 s)
     have cn := sr.cursor cur
     apply (inverse_run (z := y-32) (w := y+216) pv ⟨cn.fast,cn.slow,cn.used⟩
       (g.move r0 ((show v.getReg .x19 = n.getReg .x19 from rfl).trans (sr.reg .x19))) src (by omega) (by omega) low).imp
-    rintro q ⟨pq,rq,cq,gq,kq⟩
-    exact ⟨pq,r0.trans rq,cq,gq,by simpa using kq⟩
+    rintro q ⟨pq,rq,cq,gq,kq,x19q⟩
+    exact ⟨pq,r0.trans rq,cq,gq,by simpa using kq,
+      x19q.trans ((show v.getReg .x19 = n.getReg .x19 from rfl).trans (sr.reg .x19))⟩
 
 end C19B.Op

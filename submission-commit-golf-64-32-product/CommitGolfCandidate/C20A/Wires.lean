@@ -54,12 +54,19 @@ def spanAt (n : Nat) := 9126805504+416*(n/2)+208*(n%2)
 def nodeAt (n : Nat) := 8589934592+32*n
 def win (n : Nat) := if n%2=0 then 168 else 24
 
-def qWord (b : Ctx) (v : BitVec 2048) : Dg := b.o.compression (v.extractLsb' 0 512)
-def rWord (b : Ctx) (v : BitVec 2048) : Dg := b.o.compression (v.extractLsb' 1536 512)
-def lowWord (b : Ctx) (v : BitVec 2048) := (qWord b v).extractLsb' 0 64
+def qWord (b : Ctx) (v : BitVec 2048) (n : Nat) : Dg :=
+  b.o.compression (if n%2=0 then v.extractLsb' 0 512 else v.extractLsb' 1536 512)
+def rWord (b : Ctx) (v : BitVec 2048) (n : Nat) : Dg :=
+  b.o.compression (if n%2=0 then v.extractLsb' 1536 512 else v.extractLsb' 1024 512)
+def lowWord (b : Ctx) (v : BitVec 2048) (n : Nat) : Word :=
+  if n%2=0 then (qWord b v n).extractLsb' 0 64 else (qWord b v n).extractLsb' 192 64
 def wire (b : Ctx) (v : BitVec 2048) (n : Nat) : Reply :=
-  (v.extractLsb' 1912 8 ++ b.w n) ++ (((BitVec.ofNat 16 (outAt n) ++ (rWord b v).extractLsb' 0 240) ++
-    v.extractLsb' 512 1024) ++ (BitVec.ofNat 16 (n/4096) ++ (qWord b v).extractLsb' 64 176))
+  if n%2=0 then
+    b.w n ++ (((BitVec.ofNat 16 (outAt n) ++ (rWord b v n).extractLsb' 0 240) ++
+      v.extractLsb' 512 1024) ++ (BitVec.ofNat 16 (n/4096) ++ (qWord b v n).extractLsb' 64 176))
+  else
+    ((((qWord b v n).extractLsb' 64 128 ++ BitVec.ofNat 16 (outAt n)) ++ (qWord b v n).extractLsb' 0 48) ++
+      ((BitVec.ofNat 16 (n/4096) ++ (rWord b v n).extractLsb' 0 240) ++ v.extractLsb' 0 1024)) ++ b.w n
 
 def twistWord (y : Reply) (u : Word) (off : Nat) : Reply :=
   y ^^^ (u.zeroExtend 1600 <<< (8*off))
@@ -67,7 +74,7 @@ def reply (b : Ctx) (v : BitVec 2048) (n : Nat) : Reply :=
   b.o.permutation (wire b v n)
 /-- The folded word stored beside the reply. -/
 def foldWord (b : Ctx) (v : BitVec 2048) (n : Nat) : Word :=
-  (reply b v n).extractLsb' (8*win n) 64 ^^^ lowWord b v
+  (reply b v n).extractLsb' (8*win n) 64 ^^^ lowWord b v n
 /-- The leaf digest as it sits in memory (pair bytes 176..208 or 208..240). -/
 def leafVal (b : Ctx) (v : BitVec 2048) (n : Nat) : Dg :=
   if n%2=0 then foldWord b v n ++ (reply b v n).extractLsb' (8*176) 192
@@ -94,13 +101,18 @@ def Saved (b : Ctx) (msg : MessageAt) (m : Mem) (n : Nat) : Prop :=
   rd m (outAt n) 1600 = reply b (msg n) n ∧ rd m (savedAt n) 64 = foldWord b (msg n) n
 def Node (tree : Tree) (m : Mem) (n : Nat) := rd m (nodeAt n) 256 = tree n
 def Literal (msg : MessageAt) (m : Mem) (n : Nat) := rd m (msgAt n) 2048 = msg n
-def Mixed (b : Ctx) (msg : MessageAt) (m : Mem) (n : Nat) :=
-  rd m (msgAt n+32) 256 = qWord b (msg n) ∧
-  rd m (msgAt n+64) 1024 = (msg n).extractLsb' 512 1024 ∧
-  rd m (msgAt n+192) 256 = rWord b (msg n) ∧
-  rd m (msgAt n+239) 8 = (msg n).extractLsb' 1912 8
+def saltAt (n : Nat) := msgAt (2*(n/2)) + 224 + 16*(n%2)
+def Mixed (b : Ctx) (msg : MessageAt) (m : Mem) (n : Nat) : Prop :=
+  if n%2=0 then
+    rd m (msgAt n+32) 256 = qWord b (msg n) n ∧
+    rd m (msgAt n+64) 1024 = (msg n).extractLsb' 512 1024 ∧
+    rd m (msgAt n+192) 256 = rWord b (msg n) n
+  else
+    rd m (msgAt n) 1024 = (msg n).extractLsb' 0 1024 ∧
+    rd m (msgAt n+128) 256 = rWord b (msg n) n ∧
+    rd m (msgAt n+160) 256 = qWord b (msg n) n
 def Salted (b : Ctx) (msg : MessageAt) (m : Mem) (n : Nat) :=
-  Mixed b msg m n ∧ rd m (msgAt n+224) 120 = b.w n
+  Mixed b msg m n ∧ rd m (saltAt n) 128 = b.w n
 
 theorem Frame.saved {m m' : Mem} {a z n : Nat} {b : Ctx} {msg : MessageAt}
     (e : Frame m m' a z) (h : Saved b msg m n)
@@ -123,13 +135,31 @@ theorem Frame.literal {m m' : Mem} {a z n : Nat} {msg : MessageAt}
 
 theorem Frame.mixed {m m' : Mem} {a z n : Nat} {b : Ctx} {msg : MessageAt}
     (e : Frame m m' a z) (h : Mixed b msg m n)
-    (dis : msgAt n + 240 ≤ a ∨ z ≤ msgAt n+32 ∨ (msgAt n + 224 ≤ a ∧ z ≤ msgAt n + 239)) : Mixed b msg m' n := by
-  unfold Mixed;rw [e.read (by omega),e.read (by omega),e.read (by omega),e.read (by omega)];exact h
+    (dis : if n%2=0 then msgAt n + 224 ≤ a ∨ z ≤ msgAt n + 32
+           else msgAt n + 192 ≤ a ∨ z ≤ msgAt n) : Mixed b msg m' n := by
+  unfold Mixed at h ⊢
+  by_cases he : n%2=0
+  · simp only [he, ↓reduceIte] at h dis ⊢
+    rw [e.read (by omega), e.read (by omega), e.read (by omega)]
+    exact h
+  · simp only [he, ↓reduceIte] at h dis ⊢
+    rw [e.read (by omega), e.read (by omega), e.read (by omega)]
+    exact h
 
 theorem Frame.salted {m m' : Mem} {a z n : Nat} {b : Ctx} {msg : MessageAt}
     (e : Frame m m' a z) (h : Salted b msg m n)
-    (dis : msgAt n + 240 ≤ a ∨ z ≤ msgAt n+32) : Salted b msg m' n := by
-  refine ⟨e.mixed h.1 (by omega),?_⟩
-  rw [e.read (by omega),h.2]
+    (dis : if n%2=0 then msgAt n + 240 ≤ a ∨ z ≤ msgAt n + 32
+           else msgAt n + 192 ≤ a ∨ z ≤ msgAt (2*(n/2)) + 240) : Salted b msg m' n := by
+  refine ⟨e.mixed h.1 ?_, ?_⟩
+  · by_cases he : n%2=0
+    · simp only [he, ↓reduceIte] at dis ⊢; omega
+    · simp only [he, ↓reduceIte] at dis ⊢; unfold msgAt at dis ⊢; omega
+  · rw [e.read (p := saltAt n) (w := 128) (by
+      unfold saltAt msgAt
+      unfold msgAt at dis
+      by_cases he : n%2=0
+      · simp only [he, ↓reduceIte] at dis ⊢; omega
+      · simp only [he, ↓reduceIte] at dis ⊢; omega)]
+    exact h.2
 
 end C20A

@@ -22,13 +22,13 @@ def prep (x y k : Nat) (a : Env) : Bool :=
   (get a .x12).any (aligned x y 8 (if k = 0 then 32 else 200))
 
 def coins (x y : Nat) (a : Env) : Bool :=
-  decide (get a .x5 = some (con 2)) && decide (get a .x11 = some (con 15)) &&
-  (get a .x10).any (aligned x y 8 15)
+  decide (get a .x5 = some (con 2)) && decide (get a .x11 = some (con 32)) &&
+  (get a .x10).any (aligned x y 8 32)
 
 def syscall (x y : Nat) (a : Env) : Option Result :=
   if prep x y 0 a then some ⟨a,8,1⟩ else
   if prep x y 1 a then some ⟨a,30,1⟩ else
-  if coins x y a then some ⟨a,3,0⟩ else none
+  if coins x y a then some ⟨a,5,0⟩ else none
 
 def addr (x y w : Nat) (a : Env) (r : Reg) (u : BitVec 12) :=
   (get a r).any fun f => aligned x y w w (f.off u)

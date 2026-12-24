@@ -9,8 +9,10 @@ set_option maxRecDepth 16384
 set_option exponentiation.threshold 2048
 attribute [local irreducible] rd put
 
-def reps (j : Fin 8) := if j.val=0 then 3 else if j.val=1 then 6 else 12
-def width (j : Fin 8) := if j.val=0 then 235 else if j.val=1 then 233 else 231
+def reps (j : Fin 8) :=
+  match j.val with | 0 => 3 | 1 => 5 | 2 => 7 | 3 => 10 | _ => 14
+def width (j : Fin 8) :=
+  match j.val with | 0 => 236 | 1 => 234 | 2 => 233 | 3 => 232 | _ => 231
 def rowCount (j : Fin 8) := 2^(15-j.val)
 
 theorem rowBounds (j : Fin 8) : 256 ≤ rowCount j ∧ 2 * rowCount j ≤ 65536 := by
@@ -18,7 +20,7 @@ theorem rowBounds (j : Fin 8) : 256 ≤ rowCount j ∧ 2 * rowCount j ≤ 65536 
 
 structure Upper (b : Ctx) (tree : Tree) : Prop where
   soft : ∀ n, 0 < n → n < 262144 → (n < 256 ∨ 65536 ≤ n) →
-    tree n = keepLow 238 (pairHash b tree n)
+    tree n = keepLow 239 (pairHash b tree n)
   hard : ∀ j : Fin 8, ∀ n, rowCount j ≤ n → n < 2*rowCount j →
     tree n = hardValue b tree (9+j.val) (reps j) (width j) n
 
@@ -141,8 +143,8 @@ theorem hardBandJ (law : Upper b tree) (msg : MessageAt) (j : Fin 8)
     rw [← hm]; omega
   exact maps_zeroActT (hardOps_zero tot (9+j.val) (reps j) (width j))
     (hardMap b msg tree hn hlt (by omega) (by omega)
-      (by unfold reps;split_ifs <;> decide) (by unfold width;split_ifs <;> decide)
-      (by unfold width;split_ifs <;> decide)
+      (by unfold reps; fin_cases j <;> simp) (by unfold width; fin_cases j <;> simp)
+      (by unfold width; fin_cases j <;> simp)
       (by have r := rowBounds j; rw [size] at r; omega) (law.hard j _ (by omega) (by omega)))
 
 private theorem way_cast {t c' : Nat} {P Q : Inv}
@@ -151,17 +153,17 @@ private theorem way_cast {t c' : Nat} {P Q : Inv}
 
 set_option maxHeartbeats 5000000 in
 theorem highBands (law : Upper b tree) (msg : MessageAt) :
-    Way b 0 header7 exitBlock 6204672 (Band b msg tree 262144) (Band b msg tree 1) := by
+    Way b 0 header7 exitBlock 5741828 (Band b msg tree 262144) (Band b msg tree 1) := by
   have h7 := softBandJ law msg 63 2047 2048 131072 rfl rfl (by decide) (by decide) check_entry7 check_loop7
   have h8 := softBandJ law msg 31 2047 2048 65536 rfl rfl (by decide) (by decide) check_entry8 check_loop8
-  have h9 := hardBandJ law msg 0 128 9 3 235 31 7 8 32768 rfl rfl rfl rfl rfl (by decide) rfl check_entry9 check_loop9
-  have h10 := hardBandJ law msg 1 128 10 6 233 31 3 4 16384 rfl rfl rfl rfl rfl (by decide) rfl check_entry10 check_loop10
-  have h11 := hardBandJ law msg 2 128 11 12 231 15 3 4 8192 rfl rfl rfl rfl rfl (by decide) rfl check_entry11 check_loop11
-  have h12 := hardBandJ law msg 3 128 12 12 231 15 1 2 4096 rfl rfl rfl rfl rfl (by decide) rfl check_entry12 check_loop12
-  have h13 := hardBandJ law msg 4 128 13 12 231 7 1 2 2048 rfl rfl rfl rfl rfl (by decide) rfl check_entry13 check_loop13
-  have h14 := hardBandJ law msg 5 128 14 12 231 7 0 1 1024 rfl rfl rfl rfl rfl (by decide) rfl check_entry14 check_loop14
-  have h15 := hardBandJ law msg 6 128 15 12 231 3 0 1 512 rfl rfl rfl rfl rfl (by decide) rfl check_entry15 check_loop15
-  have h16 := hardBandJ law msg 7 128 16 12 231 1 0 1 256 rfl rfl rfl rfl rfl (by decide) rfl check_entry16 check_loop16
+  have h9 := hardBandJ law msg 0 128 9 3 236 31 7 8 32768 rfl rfl rfl rfl rfl (by decide) rfl check_entry9 check_loop9
+  have h10 := hardBandJ law msg 1 128 10 5 234 31 3 4 16384 rfl rfl rfl rfl rfl (by decide) rfl check_entry10 check_loop10
+  have h11 := hardBandJ law msg 2 128 11 7 233 15 3 4 8192 rfl rfl rfl rfl rfl (by decide) rfl check_entry11 check_loop11
+  have h12 := hardBandJ law msg 3 128 12 10 232 15 1 2 4096 rfl rfl rfl rfl rfl (by decide) rfl check_entry12 check_loop12
+  have h13 := hardBandJ law msg 4 128 13 14 231 7 1 2 2048 rfl rfl rfl rfl rfl (by decide) rfl check_entry13 check_loop13
+  have h14 := hardBandJ law msg 5 128 14 14 231 7 0 1 1024 rfl rfl rfl rfl rfl (by decide) rfl check_entry14 check_loop14
+  have h15 := hardBandJ law msg 6 128 15 14 231 3 0 1 512 rfl rfl rfl rfl rfl (by decide) rfl check_entry15 check_loop15
+  have h16 := hardBandJ law msg 7 128 16 14 231 1 0 1 256 rfl rfl rfl rfl rfl (by decide) rfl check_entry16 check_loop16
   have h17 := softBand law msg 128 0 128 rfl (by decide) (by decide) check_entry17 check_loop17
   have h18 := softBand law msg 64 0 64 rfl (by decide) (by decide) check_entry18 check_loop18
   have h19 := softBand law msg 32 0 32 rfl (by decide) (by decide) check_entry19 check_loop19

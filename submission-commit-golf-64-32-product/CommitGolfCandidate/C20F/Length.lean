@@ -63,8 +63,8 @@ theorem length_fail (o : Oracle) {p : Positions} {s : MachineState} {len : Nat}
   obtain ⟨r,a⟩ := straight (o := o) pc (show covers 4376 arithmetic = true by decide +kernel) ok
   let u := seq s arithmetic
   have computed : u.getReg .x25 = bv (expected p) := by
-    change s.getReg .x16 * bv 384 + s.getReg .x26 * bv 24 +
-      ((s.getReg .x16 * bv 626 + s.getReg .x26 * bv 46 - s.getReg .x27 * bv 7 + bv 7) >>> (3 : Nat)) = _
+    change s.getReg .x16 * bv 392 + s.getReg .x26 * bv 24 +
+      ((s.getReg .x16 * bv 578 + s.getReg .x26 * bv 47 - s.getReg .x27 * bv 8 + bv 7) >>> (3 : Nat)) = _
     have count : s.getReg .x26 = bv (frontier p).length := h.core.regs.count
     have lower : s.getReg .x27 = bv (leaves16 (frontier p)) := h.core.regs.lower
     have size : s.getReg .x16 = bv p.card := h.core.regs.size

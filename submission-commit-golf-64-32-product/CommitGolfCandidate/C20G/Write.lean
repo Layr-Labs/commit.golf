@@ -20,7 +20,7 @@ def row (o : Oracle) (s : MachineState) (n : Nat) : PublicRow :=
 theorem write_row (o : Oracle) {s : MachineState} {n : Nat} (pc : At 5283 s)
     (g : CapRegs s n) (hi : n < 256) :
     ∃ t, Reach o s t [row o s n] ∧ At 5291 t ∧ CapRegs t n ∧
-      nw t (addr n) 4 = (o.compression (cin s (addr (2*n)))).toNat % 2^238 ∧
+      nw t (addr n) 4 = (o.compression (cin s (addr (2*n)))).toNat % 2^239 ∧
       ∀ a, a%8=0 → a+8 ≤ W64 → (a+8 ≤ addr n ∨ addr n+32 ≤ a) →
         t.getMem (bv a) = s.getMem (bv a) := by
   have ok : linearOK s setupCap := by sym [setupCap]

@@ -91,15 +91,15 @@ structure FL (p Q : Nat) (w : MachineState) : Prop where
   reach : Reach o t w []
   pc : At 5221 w
   x20 : w.getReg .x20 = bv (8192 + 2 * p)
-  x15 : w.getReg .x15 = bv (34359738368 + 384 * x.positions.card + 24 * p)
+  x15 : w.getReg .x15 = bv (34359738368 + 392 * x.positions.card + 24 * p)
   x22 : w.getReg .x22 = bv (8 * (Q / 64))
   x23 : w.getReg .x23 = bv (Q % 64)
-  qlo : Q0 x f + 626 * x.positions.card ≤ Q
-  qhi : Q ≤ Q0 x f + 626 * x.positions.card + 46 * p
+  qlo : Q0 x f + 578 * x.positions.card ≤ Q
+  qhi : Q ≤ Q0 x f + 578 * x.positions.card + 47 * p
   regs : ∀ q, FKept q → w.getReg q = t.getReg q
   mem : ∀ c, c % 8 = 0 → c + 8 ≤ W64 → (c + 8 ≤ 16384 ∨ 49152 ≤ c) → w.getMem (bv c) = t.getMem (bv c)
   groups : ∀ i ∈ x.positions, nw w (capAddr (nodeAt i.val 15)) 4 = nw t (capAddr (nodeAt i.val 15)) 4
-  slots : ∀ n, n < 1024 → nw w (capAddr n) 4 < 2 ^ 238
+  slots : ∀ n, n < 1024 → nw w (capAddr n) 4 < 2 ^ 239
 
 theorem fl_step (hf : f ≤ 1022) (hk : x.positions.card ≤ 16777216)
     (t9 : t.getReg .x9 = bv 16384) (t21 : t.getReg .x21 = bv (8192 + 2 * f))
@@ -107,7 +107,7 @@ theorem fl_step (hf : f ≤ 1022) (hk : x.positions.card ≤ 16777216)
       ∀ i ∈ x.positions, (t.getHalfword (bv (8192 + 2 * p))).toNat ≠ nodeAt i.val 15)
     {p Q : Nat} {w : MachineState} (h : FL o x f t p Q w) (hp : p < f) :
     ∃ Q' w', FL o x f t (p + 1) Q' w' := by
-  have hQ0 : Q0 x f = 8 * (34359738368 + 384 * x.positions.card + 24 * f) := rfl
+  have hQ0 : Q0 x f = 8 * (34359738368 + 392 * x.positions.card + 24 * f) := rfl
   have hw : (w.getHalfword (bv (8192 + 2 * p))).toNat = (t.getHalfword (bv (8192 + 2 * p))).toNat := by
     rw [half_eq (by omega) (h.mem _ (by omega) (by omega) (by omega))]
   obtain ⟨hn5, hng⟩ := listed p hp
@@ -117,10 +117,10 @@ theorem fl_step (hf : f ≤ 1022) (hk : x.positions.card ≤ 16777216)
     (by rw [h.regs _ (by unfold FKept FPKept; decide)]; exact t9) h.x15 h.x22 h.x23 rfl hn5
     (by omega) (by omega) (by omega) (by have := h.qlo; omega) (by have := h.qhi; omega)
   set n := (w.getHalfword (bv (8192 + 2 * p))).toNat with hn
-  have rb : remBits n ≤ 46 := by unfold remBits; split <;> omega
+  have rb : remBits n ≤ 47 := by unfold remBits; split <;> omega
   refine ⟨Q + remBits n, u, ⟨by simpa using h.reach.trans R, A, by rw [u20, show 8192 + 2 * p + 2 = 8192 + 2 * (p + 1) by ring],
-    by rw [u15, show 34359738368 + 384 * x.positions.card + 24 * p + 24 =
-      34359738368 + 384 * x.positions.card + 24 * (p + 1) by ring],
+    by rw [u15, show 34359738368 + 392 * x.positions.card + 24 * p + 24 =
+      34359738368 + 392 * x.positions.card + 24 * (p + 1) by ring],
     u22, u23, by have := h.qlo; omega, by have := h.qhi; omega,
     fun q hq => by rw [G q hq, h.regs q hq], ?_, ?_, ?_⟩⟩
   · intro c al hc out
@@ -154,7 +154,7 @@ theorem fl_loop (hf : f ≤ 1022) (hk : x.positions.card ≤ 16777216)
     (t9 : t.getReg .x9 = bv 16384) (t21 : t.getReg .x21 = bv (8192 + 2 * f))
     (listed : ∀ p, p < f → (t.getHalfword (bv (8192 + 2 * p))).toNat < 1024 ∧
       ∀ i ∈ x.positions, (t.getHalfword (bv (8192 + 2 * p))).toNat ≠ nodeAt i.val 15)
-    (h0 : FL o x f t 0 (Q0 x f + 626 * x.positions.card) t) :
+    (h0 : FL o x f t 0 (Q0 x f + 578 * x.positions.card) t) :
     ∀ p, p ≤ f → ∃ Q w, FL o x f t p Q w := by
   intro p
   induction p with
@@ -190,23 +190,23 @@ theorem post_wp (cap : CapSpec) (o : Oracle) (x : CheckInput) {f : Nat} {s : Mac
   -- facts about the record-loop exit `t`
   have tpc : At 5221 t := by have := h.pc; rwa [if_pos rfl] at this
   have treg : ∀ q, RK q → t.getReg q = s.getReg q := h.regs
-  have tb : ∀ y, y < W64 → 336 ≤ y → 1024 ≤ y → y < 32768 → t.getByte (bv y) = s.getByte (bv y) :=
-    fun y a b c d => h.bytes y a b (Or.inr c) (Or.inl d) (Or.inl (by unfold valAddr; omega))
-  have twd : ∀ c, c % 8 = 0 → 1024 ≤ c → c + 8 ≤ 32768 → t.getMem (bv c) = s.getMem (bv c) :=
-    fun c al lo hi => word_of_bytes al (by omega) (fun y a b => tb y (by omega) (by omega) (by omega) (by omega))
+  have tb : ∀ y, y < W64 → 336 ≤ y → 1024 ≤ y → (y < 4096 ∨ 4304 ≤ y) → y < 32768 → t.getByte (bv y) = s.getByte (bv y) :=
+    fun y a b c scr d => h.bytes y a b (Or.inr c) scr (Or.inl d) (Or.inl (by unfold valAddr; omega))
+  have twd : ∀ c, c % 8 = 0 → 1024 ≤ c → (c + 8 ≤ 4096 ∨ 4304 ≤ c) → c + 8 ≤ 32768 → t.getMem (bv c) = s.getMem (bv c) :=
+    fun c al lo scr hi => word_of_bytes al (by omega) (fun y a b => tb y (by omega) (by omega) (by omega) (by omega) (by omega))
   have listed : ∀ p, p < f → (t.getHalfword (bv (8192 + 2 * p))).toNat < 1024 ∧
       ∀ i ∈ x.positions, (t.getHalfword (bv (8192 + 2 * p))).toNat ≠ nodeAt i.val 15 := by
     intro p hp
-    rw [half_eq (by omega) (twd _ (by omega) (by omega) (by omega))]
+    rw [half_eq (by omega) (twd _ (by omega) (by omega) (Or.inr (by omega)) (by omega))]
     exact P.listed p hp
   have t9 : t.getReg .x9 = bv 16384 := by rw [treg _ (by unfold RK rkList; decide)]; exact P.x9
   have t21 : t.getReg .x21 = bv (8192 + 2 * f) := by rw [treg _ (by unfold RK rkList; decide)]; exact P.x21
-  have h0 : FL o x f t 0 (Q0 x f + 626 * x.positions.card) t :=
+  have h0 : FL o x f t 0 (Q0 x f + 578 * x.positions.card) t :=
     ⟨.refl _, tpc, by rw [treg _ (by unfold RK rkList; decide)]; exact P.x20, by rw [h.x15]; congr 1,
       h.x22, h.x23, le_rfl, by omega, fun _ _ => rfl, fun _ _ _ _ => rfl, fun _ _ => rfl,
       fun n hn => by unfold capAddr; exact h.slots n hn⟩
   obtain ⟨Q, w, F⟩ := fl_loop o x f t hf hk t9 t21 listed h0 f le_rfl
-  have hQ0 : Q0 x f = 8 * (34359738368 + 384 * x.positions.card + 24 * f) := rfl
+  have hQ0 : Q0 x f = 8 * (34359738368 + 392 * x.positions.card + 24 * f) := rfl
   apply goal_reach F.reach
   -- leave the frontier loop
   have op : instr 5221 = some (.BEQ .x20 .x21 (BitVec.ofNat 13 (4 * 53))) := by decide +kernel
@@ -240,14 +240,14 @@ theorem post_wp (cap : CapSpec) (o : Oracle) (x : CheckInput) {f : Nat} {s : Mac
     have n5 := nodeAt_cap i.val hh (idx_lt i) a
     have y : e0.getByte (bv (1024 + nodeAt i.val hh)) = s.getByte (bv (1024 + nodeAt i.val hh)) := by
       rw [getByte_bv _ (by omega), getByte_bv _ (by omega), ewt _ (by omega) (by omega) (by omega),
-        twd _ (by omega) (by omega) (by omega)]
+        twd _ (by omega) (by omega) (Or.inl (by omega)) (by omega)]
     rw [y]; exact P.occupied i hi hh a b
   have com : nw e0 4294971392 4 = x.commitment.toNat := by
     rw [← P.commitment, nwe]
     rw [show nw w 4294971392 4 = nw t 4294971392 4 from
       nw_congr (fun j hj => F.mem _ (by omega) (by omega) (by omega))]
     exact nw_of_bytes (by norm_num) (by norm_num) (fun y a b =>
-      h.bytes y (by omega) (by omega) (Or.inr (by omega)) (Or.inr (by omega))
+      h.bytes y (by omega) (by omega) (Or.inr (by omega)) (Or.inr (by omega)) (Or.inr (by omega))
         (Or.inl (by unfold valAddr; omega)))
   have epad : PadOK e0 := by
     have hp := h.pad pos

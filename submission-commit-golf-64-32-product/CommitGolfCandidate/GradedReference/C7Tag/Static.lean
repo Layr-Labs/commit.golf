@@ -136,8 +136,11 @@ see `globalCollision_iff_extract` for the BitVec `extractLsb' 0 240` form used b
 def globalCollision (rows : List (Key × State)) : Prop :=
   ∃ x z a c, row rows x a ∧ row rows z c ∧ x ≠ z ∧ low 240 a = low 240 c
 
+def midCollision (rows : List (Key × State)) : Prop :=
+  ∃ x z a c, row rows x a ∧ row rows z c ∧ x ≠ z ∧ mid240 a = mid240 c
+
 def ordinaryCollision (rows : List (Key × State)) : Prop :=
-  ∃ x z a c, row rows x a ∧ row rows z c ∧ x ≠ z ∧ U x ∧ U z ∧ low 238 a = low 238 c
+  ∃ x z a c, row rows x a ∧ row rows z c ∧ x ≠ z ∧ U x ∧ U z ∧ low 239 a = low 239 c
 
 def gradedCollision (rows : List (Key × State)) : Prop :=
   -- C2-L repair (R3): the draft's binder list `∃ (h : H) r s a c,` does not parse
@@ -145,13 +148,15 @@ def gradedCollision (rows : List (Key × State)) : Prop :=
   ∃ (h : H) (r s : Key) (a c : State), CompleteChain rows h r a ∧ CompleteChain rows h s c ∧ r ≠ s ∧ low (b h) a = low (b h) c
 
 def GradedTreeWitness (rows : List (Key × State)) : Prop :=
-  ordinaryCollision rows ∨ globalCollision rows ∨ gradedCollision rows
+  ordinaryCollision rows ∨ globalCollision rows ∨ midCollision rows ∨ gradedCollision rows
 
 theorem tree_mono {a c : List (Key × State)} (inc : ∀ v ∈ a, v ∈ c) (w : GradedTreeWitness a) : GradedTreeWitness c := by
-  rcases w with ⟨x,z,y,w,hx,hz,ne,ux,uz,eq⟩ | ⟨x,z,y,w,hx,hz,ne,eq⟩ | ⟨h,r,s,y,w,hr,hs,ne,eq⟩
+  rcases w with ⟨x,z,y,w,hx,hz,ne,ux,uz,eq⟩ | ⟨x,z,y,w,hx,hz,ne,eq⟩ |
+      ⟨x,z,y,w,hx,hz,ne,eq⟩ | ⟨h,r,s,y,w,hr,hs,ne,eq⟩
   · exact Or.inl ⟨x,z,y,w,inc _ hx,inc _ hz,ne,ux,uz,eq⟩
   · exact Or.inr (Or.inl ⟨x,z,y,w,inc _ hx,inc _ hz,ne,eq⟩)
-  · exact Or.inr (Or.inr ⟨h,r,s,y,w,complete_mono inc hr,complete_mono inc hs,ne,eq⟩)
+  · exact Or.inr (Or.inr (Or.inl ⟨x,z,y,w,inc _ hx,inc _ hz,ne,eq⟩))
+  · exact Or.inr (Or.inr (Or.inr ⟨h,r,s,y,w,complete_mono inc hr,complete_mono inc hs,ne,eq⟩))
 
 -- Chronology abstraction: `time` maps a queried key to its unique first exposure.
 -- A no-Back prefix enforces the strict inequality for every recorded link into a
@@ -175,7 +180,7 @@ theorem globalCollision_iff_extract (rows : List (Key × State)) :
 
 theorem ordinaryCollision_iff_extract (rows : List (Key × State)) :
     ordinaryCollision rows ↔ ∃ x z a c, row rows x a ∧ row rows z c ∧ x ≠ z ∧ U x ∧ U z ∧
-      a.extractLsb' 0 238 = c.extractLsb' 0 238 := by
+      a.extractLsb' 0 239 = c.extractLsb' 0 239 := by
   simp only [ordinaryCollision, extract_eq_iff_low]
 
 /-- A full-output collision at distinct keys implies the global low-240 disjunct. -/

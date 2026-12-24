@@ -32,9 +32,9 @@ theorem honest_wire (o : Oracle) (m : Message) (s : CompleteSaltTape120) (p : Po
   exact ⟨rfl,rfl⟩
 
 theorem split_widths (heap : Nat → Digest) (p : Positions) (s : CompleteSaltTape120) :
-    widths (· / 64) (payload heap p s) = 48*p.card+3*(frontier p).length ∧
-    widths (· % 64) (payload heap p s) + 7*leaves16 (frontier p) =
-      626*p.card+46*(frontier p).length := by
+    widths (· / 64) (payload heap p s) = 49*p.card+3*(frontier p).length ∧
+    widths (· % 64) (payload heap p s) + 8*leaves16 (frontier p) =
+      578*p.card+47*(frontier p).length := by
   have a := widths_positions p heap (fun i => s i.val) (ordered p)
   have b := widths_frontier heap (frontier p)
   have c := (node_sums (frontier p)).2.1

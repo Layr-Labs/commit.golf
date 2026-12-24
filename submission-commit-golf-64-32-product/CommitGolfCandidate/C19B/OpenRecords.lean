@@ -16,21 +16,40 @@ theorem Loaded.protected {k : Nat} {s t : MachineState} (src : Loaded s k)
     (by rw [BitVec.toNat_ofNat,two_pow_64]; omega)]
   exact src j lt
 
-def moveNext : List Instr := [.ADDI .x15 .x15 384, .ADDI .x18 .x18 8]
+def moveNext : List Instr := [.ADDI .x15 .x15 392, .ADDI .x18 .x18 8]
 theorem moveNext_code : covers 3417 moveNext = true := by decide +kernel
 
-def chargeRecords (j n : Nat) := 846*n + 1 + 5*(626*(j+n)/64 - 626*j/64)
+def chargeRecords (j n : Nat) := 847*n + 1 + 5*(578*(j+n)/64 - 578*j/64)
+
+/-- Bounded-cycle segment used for records whose salt copy cost depends on index parity. -/
+def SegLe (s : MachineState) (c q : Nat) (post : MachineState → Prop) : Prop :=
+  ∀ enable f, c ≤ f → ∀ e ∈ support (execute im f s enable),
+    ∃ n g z d, d ≤ c ∧ post n ∧ f ≤ g+d ∧ z ∈ support (execute im g n enable) ∧ e = z.charge d q
+
+theorem SegLe.ofSeg {s : MachineState} {c d q : Nat} {P : MachineState → Prop}
+    (le : d ≤ c) (h : Seg s d q P) : SegLe s c q P := by
+  intro enable f hf e he
+  obtain ⟨n,g,z,hn,hg,hz,rfl⟩ := h enable f (le.trans hf) e he
+  exact ⟨n,g,z,d,le,hn,hg,hz,rfl⟩
+
+theorem SegLe.bind {s : MachineState} {c q a b : Nat} {P Q : MachineState → Prop}
+    (l : SegLe s c q P) (r : ∀ n, P n → SegLe n a b Q) : SegLe s (c+a) (q+b) Q := by
+  intro enable f hf e he
+  obtain ⟨n,g,z,d1,hd1,hn,hg,hz,rfl⟩ := l enable f (by omega) e he
+  obtain ⟨m,g',z',d2,hd2,hm,hg',hz',rfl⟩ := r n hn enable g (by omega) z hz
+  refine ⟨m,g',z',d1+d2,by omega,hm,by omega,hz',?_⟩
+  simp [Execution.charge, Nat.add_assoc]
 
 theorem record_step {s : MachineState} {k f l j : Nat} (body : RecordBody)
     (pc : At 2943 s) (live : Live k f l j s) (consts : Consts s) (lt : j < k) (lim : k ≤ 16777216) (cap : Caps f l) :
-    Seg s (845+5*((626*j%64+626)/64)) 59 (fun v => At 3419 v ∧ Live k f l (j+1) v ∧ Consts v) := by
+    SegLe s (846+5*((578*j%64+578)/64)) 59 (fun v => At 3419 v ∧ Live k f l (j+1) v ∧ Consts v) := by
   have readable : Readable (17179869184+8*j) := ⟨by omega,by omega⟩
   have src : (s.getMem (s.getReg .x18)).toNat < 16777216 := live.index.symm ▸ live.loaded j lt
   have hf := cap.count
-  have h := body pc ⟨live.fast,live.slow,live.bit⟩ live.tag live.trap live.pairs live.index
+  obtain ⟨d,hd,h⟩ := body pc ⟨live.fast,live.slow,live.bit⟩ live.tag live.trap live.pairs live.index
     readable src consts (by omega) ⟨by omega,by omega,by omega⟩
     (by unfold Space origin; exact ⟨by omega,by omega,by omega⟩)
-  rw [show 845+5*((626*j%64+626)/64)=843+5*((626*j%64+626)/64)+2 by omega]
+  refine SegLe.ofSeg (d := d+2) (by omega) ?_
   refine h.bind (a := 2) (b := 0) ?_
   rintro t ⟨pt,r,c⟩
   have ok : linearOK t moveNext := by
@@ -43,11 +62,11 @@ theorem record_step {s : MachineState} {k f l j : Nat} (body : RecordBody)
     ?_,?_,?_⟩,r.x17.trans consts.1,r.x14.trans consts.2.1,r.hi.trans consts.2.2⟩
   · exact r.x16.trans live.left
   · exact (congrArg (· + signExtend12 8) (r.x18.trans live.index)).trans (addr8 j)
-  · rw [show 34359738368+384*(j+1)=34359738368+384*j+384 by omega]
-    exact (congrArg (· + signExtend12 384) c.fast).trans (BitVec.ofNat_add_ofNat _ 384)
-  · rw [show origin k f+8*(626*(j+1)/64) =
-        origin k f+8*(626*j/64)+8*((626*j%64+626)/64) by omega]; exact c.slow
-  · rw [show (626*(j+1))%64=(626*j%64+626)%64 by omega]; exact c.used
+  · rw [show 34359738368+392*(j+1)=34359738368+392*j+392 by omega]
+    exact (congrArg (· + signExtend12 392) c.fast).trans (BitVec.ofNat_add_ofNat _ 392)
+  · rw [show origin k f+8*(578*(j+1)/64) =
+        origin k f+8*(578*j/64)+8*((578*j%64+578)/64) by omega]; exact c.slow
+  · rw [show (578*(j+1))%64=(578*j%64+578)%64 by omega]; exact c.used
 
 theorem LiveAt.pc {s : MachineState} {e k f l j : Nat} (h : LiveAt e k f l j s) (x : Word) :
     LiveAt e k f l j (s.setPC x) :=
@@ -142,28 +161,28 @@ theorem to_loop {s : MachineState} {k : Nat} {gs : List Nat} (pc : At 144 s) (ba
 theorem records (body : RecordBody) {k f l : Nat} (lim : k ≤ 16777216) (cap : Caps f l)
     (n j : Nat) (eq : j+(n+1)=k) (s : MachineState) (pc : At 2943 s) (h : Live k f l j s)
     (consts : Consts s) :
-    Seg s (chargeRecords j (n+1)) (59*(n+1)) (fun v => At 4863 v ∧ Live k f l k v) := by
+    SegLe s (chargeRecords j (n+1)) (59*(n+1)) (fun v => At 4863 v ∧ Live k f l k v) := by
   induction n generalizing j s with
   | zero =>
-    have len : chargeRecords j (0+1) = 845+5*((626*j%64+626)/64)+2 := by
+    have len : chargeRecords j (0+1) = 846+5*((578*j%64+578)/64)+2 := by
       unfold chargeRecords; omega
     rw [len]
     refine (record_step body pc h consts (by omega) lim cap).bind (a := 2) (b := 0) ?_
     rintro t ⟨pt,ht,_⟩
     have last : j+1=k := by omega
     rw [last] at ht
-    exact rec_last pt ht
+    exact SegLe.ofSeg le_rfl (rec_last pt ht)
   | succ n ih =>
-    have len : chargeRecords j (n+1+1) = 845+5*((626*j%64+626)/64)+(1+chargeRecords (j+1) (n+1)) := by
+    have len : chargeRecords j (n+1+1) = 846+5*((578*j%64+578)/64)+(1+chargeRecords (j+1) (n+1)) := by
       unfold chargeRecords
-      rw [show j+1+(n+1)=j+(n+1+1) by omega,show 626*(j+1)/64=626*j/64+(626*j%64+626)/64 by omega]
-      have monotone : 626*(j+1)/64 ≤ 626*(j+(n+1+1))/64 := Nat.div_le_div_right (by omega)
-      rw [show 626*(j+1)/64=626*j/64+(626*j%64+626)/64 by omega] at monotone
+      rw [show j+1+(n+1)=j+(n+1+1) by omega,show 578*(j+1)/64=578*j/64+(578*j%64+578)/64 by omega]
+      have monotone : 578*(j+1)/64 ≤ 578*(j+(n+1+1))/64 := Nat.div_le_div_right (by omega)
+      rw [show 578*(j+1)/64=578*j/64+(578*j%64+578)/64 by omega] at monotone
       omega
     rw [len,show 59*(n+1+1)=59+(0+59*(n+1)) by omega]
     refine (record_step body pc h consts (by omega) lim cap).bind ?_
     rintro t ⟨pt,ht,ct⟩
-    refine (rec_more pt ht ct (by omega) lim).bind ?_
+    refine (SegLe.ofSeg le_rfl (rec_more pt ht ct (by omega) lim)).bind ?_
     rintro x ⟨px,hx,cx⟩
     exact ih (j+1) (by omega) _ px hx cx
 

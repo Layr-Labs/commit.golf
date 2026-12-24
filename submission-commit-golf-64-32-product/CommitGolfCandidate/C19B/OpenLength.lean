@@ -11,10 +11,10 @@ the five multiplies in words 4374 through 4395. -/
 open CommitGolf.C18
 
 def lengths : List Instr := [
-  .ADDI .x1 .x0 384, .MUL .x1 .x16 .x1, .ADDI .x2 .x0 24,
+  .ADDI .x1 .x0 392, .MUL .x1 .x16 .x1, .ADDI .x2 .x0 24,
   .MUL .x2 .x26 .x2, .ADD .x1 .x1 .x2, .ADD .x22 .x15 .x1,
-  .ADDI .x2 .x0 626, .MUL .x2 .x16 .x2, .ADDI .x3 .x0 46,
-  .MUL .x3 .x26 .x3, .ADD .x2 .x2 .x3, .ADDI .x3 .x0 7,
+  .ADDI .x2 .x0 578, .MUL .x2 .x16 .x2, .ADDI .x3 .x0 47,
+  .MUL .x3 .x26 .x3, .ADD .x2 .x2 .x3, .ADDI .x3 .x0 8,
   .MUL .x3 .x27 .x3, .SUB .x2 .x2 .x3, .ADDI .x2 .x2 7,
   .SRLI .x2 .x2 3, .ADD .x25 .x1 .x2, .ADDI .x23 .x0 0,
   .ADDI .x24 .x0 0, .ADDI .x5 .x0 0, .LUI .x28 131072,
@@ -23,7 +23,7 @@ theorem lengths_code : covers 4374 lengths = true := by decide +kernel
 
 
 theorem mulA (k f : Nat) :
-    w k * w 384 + w f * w 24 = w (384*k+24*f) := by
+    w k * w 392 + w f * w 24 = w (392*k+24*f) := by
   unfold w
   rw [BitVec.ofNat_mul_ofNat,BitVec.ofNat_mul_ofNat,BitVec.ofNat_add_ofNat,
     Nat.mul_comm k,Nat.mul_comm f]
@@ -35,17 +35,17 @@ theorem div8 (t : Nat) (h : t < 18446744073709551616) :
   omega
 
 theorem mulB (k f l : Nat) (lim : k ≤ 16777216) (cap : Caps f l) :
-    (w k * w 626 + w f * w 46 - w l * w 7 + w 7) >>> (3 : Nat) =
+    (w k * w 578 + w f * w 47 - w l * w 8 + w 7) >>> (3 : Nat) =
       w ((tailBits k f l + 7)/8) := by
   obtain ⟨a,b,_⟩ := cap
-  have h : w k * w 626 + w f * w 46 - w l * w 7 + w 7 = w (tailBits k f l + 7) := by
+  have h : w k * w 578 + w f * w 47 - w l * w 8 + w 7 = w (tailBits k f l + 7) := by
     unfold w tailBits
     rw [BitVec.ofNat_mul_ofNat,BitVec.ofNat_mul_ofNat,BitVec.ofNat_mul_ofNat,
       BitVec.ofNat_add_ofNat,BitVec.ofNat_sub_ofNat_of_le _ _ (by omega) (by omega),
       BitVec.ofNat_add_ofNat,Nat.mul_comm k,Nat.mul_comm f,Nat.mul_comm l]
   rw [h,div8 _ (by unfold tailBits; omega)]
 
-def origin (k f : Nat) := 34359738368 + (384*k+24*f)
+def origin (k f : Nat) := 34359738368 + (392*k+24*f)
 
 /-- The record loop's state. `e` is the value of `x16`: the batch size when the
 lengths are computed, then the end of the index buffer inside the loop. -/
@@ -59,9 +59,9 @@ structure LiveAt (e k f l j : Nat) (s : MachineState) : Prop where
   endPtr : s.getReg .x21 = w (8192+2*f)
   len : s.getReg .x25 = w (wire k f l)
   pairs : s.getReg .x28 = 9126805504
-  fast : s.getReg .x15 = w (34359738368+384*j)
-  slow : s.getReg .x22 = w (origin k f+8*(626*j/64))
-  bit : s.getReg .x23 = w ((626*j)%64)
+  fast : s.getReg .x15 = w (34359738368+392*j)
+  slow : s.getReg .x22 = w (origin k f+8*(578*j/64))
+  bit : s.getReg .x23 = w ((578*j)%64)
 
 abbrev Live (k f l j : Nat) (s : MachineState) : Prop := LiveAt (17179869184+8*k) k f l j s
 
@@ -71,9 +71,9 @@ theorem length_block {s : MachineState} {k f l : Nat} {g : List Nat}
   have ok : linearOK s lengths := by
     simp only [lengths,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcPut]; simp
-  let x := s.getReg .x16 * w 384 + s.getReg .x26 * w 24
-  let y := (s.getReg .x16 * w 626 + s.getReg .x26 * w 46 - s.getReg .x27 * w 7 + w 7) >>> (3 : Nat)
-  have hx : x = w (384*k+24*f) := by unfold x; rw [h.size,h.count,mulA]
+  let x := s.getReg .x16 * w 392 + s.getReg .x26 * w 24
+  let y := (s.getReg .x16 * w 578 + s.getReg .x26 * w 47 - s.getReg .x27 * w 8 + w 7) >>> (3 : Nat)
+  have hx : x = w (392*k+24*f) := by unfold x; rw [h.size,h.count,mulA]
   have hy : y = w ((tailBits k f l+7)/8) := by
     unfold y; rw [h.size,h.count,h.lower,mulB _ _ _ lim cap]
   have len : x + y = w (wire k f l) := by rw [hx,hy]; exact BitVec.ofNat_add_ofNat _ _

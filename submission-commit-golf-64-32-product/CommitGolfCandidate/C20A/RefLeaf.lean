@@ -42,53 +42,68 @@ theorem literal8 (v : BitVec 2048) (n : Nat) :
       catSlice (l:=64) (r:=192) v (64*(n+0)) (64*(n+1)) (by omega),
       catSlice (l:=256) (r:=256) v (64*(n+0)) (64*(n+4)) (by omega), Nat.add_zero]
 
-theorem refQ (b : Ctx) (m : Message) (i : Index) :
-    qWord b (m i) = c3pQ b.o.compression (messageWords m i) := by
-  unfold qWord c3pQ c3pQInput
-  have e := literal8 (m i) 0
-  simp only [zero_add,mul_zero] at e
-  rw [←e];rfl
-theorem refR (b : Ctx) (m : Message) (i : Index) :
-    rWord b (m i) = c3pR b.o.compression (messageWords m i) := by
-  unfold rWord c3pR c3pRInput
-  exact congrArg b.o.compression (literal8 (m i) 24).symm
+theorem refQ' (b : Ctx) (m : Message) (i : Index) :
+    qWord b (m i) i.val = qDig b.o.compression i (messageWords m i) := by
+  unfold qWord qDig qInput c3pQInput c3pRInput
+  by_cases he : i.val % 2 = 0
+  · simp only [he, show c3pEven i from he, ↓reduceIte]
+    have e := literal8 (m i) 0; simp only [zero_add,mul_zero] at e; rw [←e]; rfl
+  · simp only [he, show ¬c3pEven i by unfold c3pEven; omega, ↓reduceIte]
+    exact congrArg b.o.compression (literal8 (m i) 24).symm
+
+theorem refR' (b : Ctx) (m : Message) (i : Index) :
+    rWord b (m i) i.val = rDig b.o.compression i (messageWords m i) := by
+  unfold rWord rDig rInput c3pRInput
+  by_cases he : i.val % 2 = 0
+  · simp only [he, show c3pEven i from he, ↓reduceIte]
+    exact congrArg b.o.compression (literal8 (m i) 24).symm
+  · simp only [he, show ¬c3pEven i by unfold c3pEven; omega, ↓reduceIte]
+    exact congrArg b.o.compression (literal8 (m i) 16).symm
+
 theorem refMid (m : Message) (i : Index) :
     BitVec.extractLsb' (n:=2048) 512 1024 (m i) = middle (messageWords m i) := by
   have e := catSlice (w:=2048) (l:=512) (r:=512) (m i) (64*8) (64*16) (by decide)
   rw [←literal8 (m i) 16,←literal8 (m i) 8] at e
   exact e.symm
 
+theorem refMidOdd (m : Message) (i : Index) :
+    BitVec.extractLsb' (n:=2048) 0 1024 (m i) = middleOdd (messageWords m i) := by
+  have e := catSlice (w:=2048) (l:=512) (r:=512) (m i) (64*0) (64*8) (by decide)
+  rw [←literal8 (m i) 8,←literal8 (m i) 0] at e
+  exact e.symm
+
 theorem refLow (b : Ctx) (m : Message) (i : Index) :
-    lowWord b (m i) = feed (c3pQ b.o.compression (messageWords m i)) := by
-  unfold lowWord
-  rw [refQ b m i]
-  apply BitVec.eq_of_getLsbD_eq
-  intro j hj
-  simp only [feed,lo,low240,BitVec.getLsbD_extractLsb',decide_eq_true hj,
-    decide_eq_true (show j<176+64 by omega),Bool.true_and,zero_add]
+    lowWord b (m i) i.val = feedB (!decide (c3pEven i)) (qDig b.o.compression i (messageWords m i)) := by
+  unfold lowWord feedB
+  rw [refQ' b m i]
+  by_cases he : i.val % 2 = 0
+  · rw [if_pos he, if_neg (by unfold c3pEven; simp [he])]
+    apply BitVec.eq_of_getLsbD_eq; intro j hj
+    simp only [lo,low240,BitVec.getLsbD_extractLsb',decide_eq_true hj,
+      decide_eq_true (show j<176+64 by omega),Bool.true_and,zero_add]
+  · rw [if_neg he, if_pos (by unfold c3pEven; simp [he])]
 
 theorem refWire (b : Ctx) (m : Message) (i : Index) :
     wire b (m i) i.val = input b.o.compression i (messageWords m i) (tableOf b i) := by
   have off : BitVec.ofNat 16 (outAt i.val) = offset i := by
     apply BitVec.eq_of_toNat_eq
     simp only [outAt,offset,BitVec.toNat_ofNat];omega
-  have rem (v : Dg) : v.extractLsb' 64 176 = retained v := by
-    apply BitVec.eq_of_getLsbD_eq
-    intro j hj
-    simp only [C18.retained,hi,low240,BitVec.getLsbD_extractLsb',decide_eq_true hj,
-      decide_eq_true (show 64+j<240 by omega),Bool.true_and,zero_add]
-  have b239 : BitVec.extractLsb' 1912 8 (m i) = msgByte239 (messageWords m i) := by
-    apply BitVec.eq_of_getLsbD_eq
-    intro j hj
-    have h1 : (BitVec.extractLsb' 1912 8 (m i)).getLsbD j = (m i).getLsbD (1912 + j) := by
-      simp [BitVec.getLsbD_extractLsb', hj]
-    rw [h1]
-    simp only [msgByte239, messageWords, BitVec.getLsbD_extractLsb', decide_eq_true hj,
-      decide_eq_true (show 56+j < 64 by omega), Bool.true_and, show 64*29 + (56+j) = 1912 + j by omega]
-  unfold wire
-  rw [refQ b m i,refR b m i,refMid m i,off,rem]
-  erw [b239]
-  rfl
+  have rem (v : Dg) : v.extractLsb' 64 176 = retainedB false v := by
+    apply BitVec.eq_of_getLsbD_eq; intro j hj
+    simp only [retainedB,Bool.false_eq_true,↓reduceIte,hi,low240,BitVec.getLsbD_extractLsb',
+      decide_eq_true hj,decide_eq_true (show 64+j<240 by omega),Bool.true_and,zero_add]
+  unfold wire input
+  by_cases he : i.val % 2 = 0
+  · rw [if_pos he, if_pos (by unfold c3pEven; omega)]
+    unfold inputEven
+    have hq : qWord b (m i) i.val = c3pQ b.o.compression (messageWords m i) := by
+      rw [refQ']; unfold qDig qInput; rw [if_pos (by unfold c3pEven; omega)]; rfl
+    have hr : rWord b (m i) i.val = c3pR b.o.compression (messageWords m i) := by
+      rw [refR']; unfold rDig rInput; rw [if_pos (by unfold c3pEven; omega)]; rfl
+    rw [hq, hr, refMid m i, off, rem]; rfl
+  · rw [if_neg he, if_neg (by unfold c3pEven; omega)]
+    unfold inputOdd
+    rw [refQ' b m i, refR' b m i, refMidOdd m i, off]; rfl
 
 theorem leafForm_even (y : BitVec 1600) (u : BitVec 64) :
     (y.extractLsb' (8*168) 64 ^^^ u) ++ y.extractLsb' (8*176) 192 =
@@ -125,7 +140,7 @@ theorem refReply (b : Ctx) (m : Message) (i : Index) :
 
 theorem refDigest (b : Ctx) (m : Message) (i : Index) :
     leafVal b (m i) i.val = tape b.o.compression (permOf b) m (tableOf b) i := by
-  unfold leafVal foldWord tape C18.digest mask
+  unfold leafVal foldWord tape C18.digest maskB
   rw [refLow, refReply]
   unfold C18.rot C18.window win c3pDigestWindow c3pEven
   by_cases e : i.val % 2 = 0
@@ -149,9 +164,9 @@ theorem foldWindow (i : Index) (r : GradedTwoPermutation.Sampling.Block) :
 
 theorem refFold (b : Ctx) (m : Message) (i : Index) :
     foldWord b (m i) i.val = lo 192 64 (C18.window i (reply b (m i) i.val)) ^^^
-      feed (c3pQ b.o.compression (messageWords m i)) := by
+      feedB (!decide (c3pEven i)) (qDig b.o.compression i (messageWords m i)) := by
   unfold foldWord
   rw [refLow]
-  exact congrArg (· ^^^ feed (c3pQ b.o.compression (messageWords m i))) (foldWindow i _)
+  exact congrArg (· ^^^ feedB (!decide (c3pEven i)) (qDig b.o.compression i (messageWords m i))) (foldWindow i _)
 
 end C20A

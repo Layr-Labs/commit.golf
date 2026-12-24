@@ -1,17 +1,19 @@
 import CommitGolfCandidate.GradedReference.C3PHidingScheme
 import CommitGolfCandidate.GradedReference.ProjectedCollisionROM
 
-/-! C18 (120-bit / 15-byte leaf salt). All entries and buffer fields are little endian.
-Concatenation puts the left operand in the more significant positions. Byte 239 of the
-leaf buffer retains `msg[239]` (`msgByte239`), while bytes 224..238 hold the 120-bit
-random salt `s : Salt120`. Only the output window varies with parity. -/
+/-! C18 Win #2 (128-bit / 16-byte pair-merged leaf salt). All entries and buffer fields are
+little endian. Concatenation puts the left operand in the more significant positions.
+Even leaves place `salt_even` at bytes `[184..200)` (`[1472..1600)`), `tile_even` at `[22..24)`,
+`offset_even` at `[182..184)` (`offset % 16 = 0`). Odd leaves place `salt_odd` at `[0..16)`,
+`tile_odd` at `[174..176)`, `q[0..48)` at `[176..182)`, `offset_odd` at `[182..184)` (`offset % 16 = 8`),
+and `q[64..192)` at `[184..200)`. `Salt120` is retained as the historical abbrev name for `BitVec 128`. -/
 namespace GradedTwoPermutation.Sampling.C18
 open CommitGolf GradedParent OracleComp GradedTwoPermutation.RV64
 set_option autoImplicit false
 set_option maxRecDepth 8192
 set_option maxHeartbeats 1000000
 
-abbrev Salt120 := BitVec 120
+abbrev Salt120 := BitVec 128
 abbrev CompleteSaltTape120 := Index → Salt120
 abbrev OpenedSalts120 (positions : Positions) := {i : Index // i ∈ positions} → Salt120
 abbrev UnopenedSalts120 (positions : Positions) := HiddenIndex positions → Salt120
@@ -82,28 +84,127 @@ theorem index_eq (i j : Index) (e : tag i = tag j) : i = j := by
 def midA (v : Words 32) : Words 8 := fun k => v ⟨8 + k.val, by omega⟩
 def midB (v : Words 32) : Words 8 := fun k => v ⟨16 + k.val, by omega⟩
 def middle (v : Words 32) : BitVec 1024 := packWords8 (midB v) ++ packWords8 (midA v)
-def retained (u : BitVec 256) : BitVec 176 := hi 176 64 (low240 u)
-def feed (u : BitVec 256) : BitVec 64 := lo 176 64 (low240 u)
-def mask (u : BitVec 256) : BitVec 256 := (0 : BitVec 192) ++ feed u
-def msgByte239 (v : Words 32) : BitVec 8 := (v ⟨29, by omega⟩).extractLsb' 56 8
+def middleOdd (v : Words 32) : BitVec 1024 := packWords8 (midA v) ++ c3pQInput v
+def qInput (i : Index) (v : Words 32) : BitVec 512 :=
+  if c3pEven i then c3pQInput v else c3pRInput v
+def rInput (i : Index) (v : Words 32) : BitVec 512 :=
+  if c3pEven i then c3pRInput v else packWords8 (midB v)
+def qDig (c : Compression) (i : Index) (v : Words 32) : BitVec 256 := c (qInput i v)
+def rDig (c : Compression) (i : Index) (v : Words 32) : BitVec 256 := c (rInput i v)
+def retainedB (b : Bool) (u : BitVec 256) : BitVec 176 :=
+  if b then u.extractLsb' 64 128 ++ u.extractLsb' 0 48 else hi 176 64 (low240 u)
+def feedB (b : Bool) (u : BitVec 256) : BitVec 64 :=
+  if b then u.extractLsb' 192 64 else lo 176 64 (low240 u)
+def maskB (b : Bool) (u : BitVec 256) : BitVec 256 := (0 : BitVec 192) ++ feedB b u
+def retained (u : BitVec 256) : BitVec 176 := retainedB false u
+def feed (u : BitVec 256) : BitVec 64 := feedB false u
+def mask (u : BitVec 256) : BitVec 256 := maskB false u
+def oddSide (x : Block) : Bool := x.getLsbD 1459
+
+def inputEven (c : Compression) (i : Index) (v : Words 32) (s : Salt120) : Block :=
+  s ++ (((offset i ++ low240 (c3pR c v)) ++ middle v) ++ (tile i ++ retainedB false (c3pQ c v)))
+
+def inputOdd (c : Compression) (i : Index) (v : Words 32) (s : Salt120) : Block :=
+  let q := qDig c i v
+  let r := rDig c i v
+  (((q.extractLsb' 64 128 ++ offset i) ++ q.extractLsb' 0 48) ++
+    ((tile i ++ low240 r) ++ middleOdd v)) ++ s
 
 def input (c : Compression) (i : Index) (v : Words 32) (s : Salt120) : Block :=
-  (msgByte239 v ++ s) ++ (((offset i ++ low240 (c3pR c v)) ++ middle v) ++ (tile i ++ retained (c3pQ c v)))
+  if c3pEven i then inputEven c i v s else inputOdd c i v s
 
 def tagField (x : Block) : BitVec 64 :=
-  let body := lo 128 1472 x
-  (0 : BitVec 32) ++ (hi 16 176 (lo 1280 192 body) ++ hi 16 240 (hi 256 1024 (hi 1280 192 body)))
+  (0 : BitVec 32) ++ ((if oddSide x then x.extractLsb' 1392 16 else x.extractLsb' 176 16) ++
+    x.extractLsb' 1456 16)
 
 def saltField (x : Block) : Salt120 :=
-  lo 8 120 (hi 128 1472 x)
+  if oddSide x then x.extractLsb' 0 128 else x.extractLsb' 1472 128
+
+theorem offset_bit3 (i : Index) : (offset i).getLsbD 3 = !decide (c3pEven i) := by
+  have hlt : i.val < 16777216 := i.isLt
+  unfold offset c3pEven
+  rw [BitVec.getLsbD_ofNat]
+  simp only [show (3 : Nat) < 16 by decide, decide_true, Bool.true_and]
+  have hmod : (416 * (i.val / 2) + 216 * (i.val % 2)) % 65536 / 8 % 2 = i.val % 2 := by omega
+  simp only [Nat.testBit_eq_decide_div_mod_eq, show (2 : Nat) ^ 3 = 8 by decide, hmod]
+  by_cases he : i.val % 2 = 0 <;> simp [he] <;> omega
+
+theorem input_even_of {c : Compression} {i : Index} {v : Words 32} {s : Salt120} (h : c3pEven i) :
+    input c i v s = inputEven c i v s := if_pos h
+
+theorem input_odd_of {c : Compression} {i : Index} {v : Words 32} {s : Salt120} (h : ¬c3pEven i) :
+    input c i v s = inputOdd c i v s := if_neg h
+
+theorem getLsbD_inputEven (c : Compression) (i : Index) (v : Words 32) (s : Salt120) (j : Nat) :
+    (inputEven c i v s).getLsbD j =
+      (s ++ (((offset i ++ low240 (c3pR c v)) ++ middle v) ++ (tile i ++ retainedB false (c3pQ c v)))).getLsbD j := rfl
+
+theorem getLsbD_inputOdd (c : Compression) (i : Index) (v : Words 32) (s : Salt120) (j : Nat) :
+    (inputOdd c i v s).getLsbD j =
+      ((((qDig c i v).extractLsb' 64 128 ++ offset i) ++ (qDig c i v).extractLsb' 0 48) ++
+        ((tile i ++ low240 (rDig c i v)) ++ middleOdd v) ++ s).getLsbD j := rfl
+
+theorem extract_offset_input (c : Compression) (i : Index) (v : Words 32) (s : Salt120) :
+    (input c i v s).extractLsb' 1456 16 = offset i := by
+  by_cases he : c3pEven i
+  · rw [input_even_of he]
+    apply BitVec.eq_of_getLsbD_eq; intro j hj
+    rw [BitVec.getLsbD_extractLsb', getLsbD_inputEven]
+    simp only [hj, decide_true, Bool.true_and, BitVec.getLsbD_append]
+    simp only [show 1456 + j < 1472 by omega, show ¬(1456 + j < 192) by omega,
+      show ¬(1456 + j - 192 < 1024) by omega, show ¬(1456 + j - 192 - 1024 < 240) by omega,
+      ↓reduceIte, show 1456 + j - 192 - 1024 - 240 = j by omega]
+  · rw [input_odd_of he]
+    apply BitVec.eq_of_getLsbD_eq; intro j hj
+    rw [BitVec.getLsbD_extractLsb', getLsbD_inputOdd]
+    simp only [hj, decide_true, Bool.true_and, BitVec.getLsbD_append]
+    simp only [show ¬(1456 + j < 128) by omega, show ¬(1456 + j - 128 < 1280) by omega,
+      show ¬(1456 + j - 128 - 1280 < 48) by omega, hj,
+      ↓reduceIte, show 1456 + j - 128 - 1280 - 48 = j by omega]
+
+theorem oddSide_input (c : Compression) (i : Index) (v : Words 32) (s : Salt120) :
+    oddSide (input c i v s) = !decide (c3pEven i) := by
+  unfold oddSide
+  have := congrArg (fun u : BitVec 16 => u.getLsbD 3) (extract_offset_input c i v s)
+  rw [BitVec.getLsbD_extractLsb'] at this
+  simp only [show (3 : Nat) < 16 by decide, decide_true, Bool.true_and] at this
+  exact this.trans (offset_bit3 i)
 
 theorem tag_input (c : Compression) (i : Index) (v : Words 32) (s : Salt120) :
     tagField (input c i v s) = tag i := by
-  simp only [tagField, input, lo_app, hi_app, tag]
+  unfold tagField tag
+  rw [oddSide_input, extract_offset_input]
+  congr 2
+  by_cases he : c3pEven i
+  · simp only [he, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte, input_even_of he]
+    apply BitVec.eq_of_getLsbD_eq; intro j hj
+    rw [BitVec.getLsbD_extractLsb', getLsbD_inputEven]
+    simp only [hj, decide_true, Bool.true_and, BitVec.getLsbD_append]
+    simp only [show 176 + j < 1472 by omega, show 176 + j < 192 by omega,
+      show ¬(176 + j < 176) by omega, ↓reduceIte, show 176 + j - 176 = j by omega]
+  · simp only [he, decide_false, Bool.not_false, ↓reduceIte, input_odd_of he]
+    apply BitVec.eq_of_getLsbD_eq; intro j hj
+    rw [BitVec.getLsbD_extractLsb', getLsbD_inputOdd]
+    simp only [hj, decide_true, Bool.true_and, BitVec.getLsbD_append]
+    simp only [show ¬(1392 + j < 128) by omega, show 1392 + j - 128 < 1280 by omega,
+      show ¬(1392 + j - 128 < 1024) by omega, show ¬(1392 + j - 128 - 1024 < 240) by omega,
+      ↓reduceIte, show 1392 + j - 128 - 1024 - 240 = j by omega]
 
 theorem salt_input (c : Compression) (i : Index) (v : Words 32) (s : Salt120) :
     saltField (input c i v s) = s := by
-  simp only [saltField, input, hi_app, lo_app]
+  unfold saltField
+  rw [oddSide_input]
+  by_cases he : c3pEven i
+  · simp only [he, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte, input_even_of he]
+    apply BitVec.eq_of_getLsbD_eq; intro j hj
+    rw [BitVec.getLsbD_extractLsb', getLsbD_inputEven]
+    simp only [hj, decide_true, Bool.true_and, BitVec.getLsbD_append]
+    simp only [show ¬(1472 + j < 1472) by omega, ↓reduceIte, show 1472 + j - 1472 = j by omega]
+  · simp only [he, decide_false, Bool.not_false, ↓reduceIte, input_odd_of he]
+    apply BitVec.eq_of_getLsbD_eq; intro j hj
+    rw [BitVec.getLsbD_extractLsb', getLsbD_inputOdd]
+    simp only [hj, decide_true, Bool.true_and, BitVec.getLsbD_append]
+    simp only [hj, ↓reduceIte, Nat.zero_add]
 
 theorem input_injective (c : Compression) (i : Index) (v : Words 32) :
     Function.Injective (input c i v) := by
@@ -163,7 +264,7 @@ theorem rot_injective (i : Index) : Function.Injective (rot i) := by
   intro a b h; rw [← rotP_apply, ← rotP_apply] at h; exact (rotP i).injective h
 
 def digest (c : Compression) (p : Block → Block) (i : Index) (v : Words 32) (s : Salt120) :=
-  rot i (window i (p (input c i v s)) ^^^ mask (c3pQ c v))
+  rot i (window i (p (input c i v s)) ^^^ maskB (!decide (c3pEven i)) (qDig c i v))
 
 def twist (d : BitVec 256) : (BitVec 256 × BitVec 1344) ≃ (BitVec 256 × BitVec 1344) where
   toFun z := (z.1 ^^^ d, z.2)
@@ -176,7 +277,7 @@ def onFirst (e : BitVec 256 ≃ BitVec 256) : (BitVec 256 × BitVec 1344) ≃ (B
 
 def split (c : Compression) (msg : Message) (i : Index) :
     Block ≃ BitVec 256 × BitVec 1344 :=
-  (((c3pSplit i).trans (onFirst (winE i))).trans (twist (mask (c3pQ c (messageWords msg i))))).trans
+  (((c3pSplit i).trans (onFirst (winE i))).trans (twist (maskB (!decide (c3pEven i)) (qDig c i (messageWords msg i))))).trans
     (onFirst (rotP i))
 
 def c18Digest (c : Compression) (msg : Message) (i : Index) (y : Block) : BitVec 256 :=
@@ -187,7 +288,7 @@ def leafReply (c : Compression) (msg : Message) (i : Index) (d : BitVec 256) (ta
   (split c msg i).symm (d, tail)
 
 theorem c18Digest_eq (c : Compression) (msg : Message) (i : Index) (y : Block) :
-    c18Digest c msg i y = rot i (window i y ^^^ mask (c3pQ c (messageWords msg i))) := by
+    c18Digest c msg i y = rot i (window i y ^^^ maskB (!decide (c3pEven i)) (qDig c i (messageWords msg i))) := by
   unfold c18Digest split
   simp only [Equiv.trans_apply, onFirst, Equiv.prodCongr_apply, Prod.map, Equiv.refl_apply, twist,
     Equiv.coe_fn_mk, rotP_apply]

@@ -166,8 +166,8 @@ theorem lvlH_run {o : Oracle} {s : MachineState} {p A I Q hv r n mk : Nat} (h : 
     (r26 : s.getReg .x26 = bv 128) (r15 : s.getReg .x15 = bv A)
     (r22 : s.getReg .x22 = bv (8 * (Q / 64))) (r23 : s.getReg .x23 = bv (Q % 64))
     (r5 : s.getReg .x5 = 0) (r11 : s.getReg .x11 = 64) (r13 : s.getReg .x13 = 0) (pad : PadOK s)
-    (hX : nw s 128 4 < 2 ^ 238)
-    (hr1 : 1 ≤ r) (hr : r ≤ 46) (hmk : mk < 64)
+    (hX : nw s 128 4 < 2 ^ 239)
+    (hr1 : 1 ≤ r) (hr : r ≤ 47) (hmk : mk < 64)
     (alA : A % 8 = 0) (loA : 32768 ≤ A) (hiA : A + 32 ≤ 68719476736)
     (loT : 32768 * 8 ≤ Q) (hiT : 8 * (Q / 64) + 16 ≤ 68719476736) :
     ∃ t L, Reach o s t L ∧ At (p + 46 + n) t ∧
@@ -185,9 +185,9 @@ theorem lvlH_run {o : Oracle} {s : MachineState} {p A I Q hv r n mk : Nat} (h : 
   obtain ⟨s1, R1, A1, L1, H1, x15, x22, x23, G1, M1⟩ := setupP_run (o := o) pc c12 r19 hI (by omega)
     r26 r15 r22 r23 hr1 (by omega) (by norm_num) (by norm_num) (by norm_num) alA loA hiA loT hiT
   have pad1 : PadOK s1 := padOK_of pad fun a al ha lo _ => M1 a al ha (by omega)
-  have hS : sibP s A Q r < 2 ^ 238 :=
+  have hS : sibP s A Q r < 2 ^ 239 :=
     lt_of_lt_of_le (sibP_lt s A Q r) (Nat.pow_le_pow_right (by norm_num) (by omega))
-  have hY : nw s1 32 4 < 2 ^ 238 := by
+  have hY : nw s1 32 4 < 2 ^ 239 := by
     rw [H1]; unfold highHalf; split <;> assumption
   obtain ⟨K, t, L, KK, R2, memL, A2, N2, padT, G2, M2⟩ := tailH_run (o := o) (n := n) A1 c3 hv32 hmk
     (by rw [G1 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact r5)

@@ -20,7 +20,7 @@ def EdgeAt (i r a b u len bits : Nat) (v : MachineState) : Prop :=
 theorem routeK {s : MachineState} {i r a b u len y : Nat} (pc : At 4872 s)
     (h : EdgeK i r a b u len s) (src : s.getReg .x27 = bv y) (yw : Readable y)
     (hu : u < 64) (aw : Window a) (bw : Window b) :
-    ∃ bits p c, bits ≤ 46 ∧ c ≤ 15 ∧ 64*c+5*bits ≤ 1027 ∧ (p = 4891 ∨ p = 4913) ∧
+    ∃ bits p c, bits ≤ 47 ∧ c ≤ 15 ∧ 64*c+5*bits ≤ 1027 ∧ (p = 4891 ∨ p = 4913) ∧
       Seg s (1+(c+5*((u+bits)/64))) 0 (fun v => At p v ∧ EdgeAt i r a b u len bits v) := by
   have fin : ∀ {p q : Nat} {bits : Nat} {t : MachineState}, At p t → EdgeK i r a b u len t →
       t.getReg .x27 = bv y → covers p (fieldNI bits .x16) = true → p+17 ≤ 4937 → bits < 64 → q = p+17 →
@@ -59,7 +59,7 @@ theorem routeK {s : MachineState} {i r a b u len y : Nat} (pc : At 4872 s)
       (t := n) (by simp only [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,lt,↓reduceIte,n])
       rfl (by decide) rfl
     have pn : At 4896 n := pc_branch pc (signExtend13 96) rfl rfl
-    refine ⟨46,4913,12,le_rfl,by decide,by decide,Or.inr rfl,branch.bind (a := 12+5*((u+46)/64)) (b := 0) ?_⟩
+    refine ⟨47,4913,12,le_rfl,by decide,by decide,Or.inr rfl,branch.bind (a := 12+5*((u+47)/64)) (b := 0) ?_⟩
     rintro _ rfl
     exact fin pn (hp _) src internalN (by decide) (by decide) rfl
   · let n := s.setPC (s.pc+4)

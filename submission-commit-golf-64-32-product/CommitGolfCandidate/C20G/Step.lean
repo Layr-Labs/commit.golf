@@ -10,7 +10,7 @@ set_option maxRecDepth 8192
 set_option exponentiation.threshold 2048
 
 /-- Cap links only require the bound which makes the ordinary key untagged. -/
-def Small (s : MachineState) : Prop := ∀ k, k < 1024 → nw s (addr k) 4 < 2^238
+def Small (s : MachineState) : Prop := ∀ k, k < 1024 → nw s (addr k) 4 < 2^239
 
 def value (s : MachineState) (k : Nat) := BitVec.ofNat 256 (nw s (addr k) 4)
 
@@ -26,7 +26,7 @@ The child and sibling words are arbitrary subject to the slot bounds. -/
 theorem row_step {o : Oracle} {s t : MachineState} {n k h : Nat} {L : List PublicRow}
     (small : Small s) (hi : n < 256) (parent : k/2=n) (lo : 16 ≤ h)
     (hit : row o s n ∈ L)
-    (out : nw t (addr n) 4 = (o.compression (cin s (addr (2*n)))).toNat % 2^238) :
+    (out : nw t (addr n) 4 = (o.compression (cin s (addr (2*n)))).toNat % 2^239) :
     T.Rows.GradedStep L k h (value s k) (value t n) := by
   let K := cin s (addr (2*n))
   have key : K.toNat = nw s (addr (2*n)) 4 + 2^256 * nw s (addr (2*n+1)) 4 := by
@@ -49,9 +49,9 @@ theorem row_step {o : Oracle} {s t : MachineState} {n k h : Nat} {L : List Publi
 theorem row_step_A {o : Oracle} {s t : MachineState} {n k : Nat} {K : BitVec 512} {L : List PublicRow}
     (small : Small s) (lo : 256 ≤ n) (hi : n < 512) (parent : k/2=n)
     (hK : K.toNat = nw s (addr (2*n)) 4 + 2^256 * (nw s (addr (2*n+1)) 4 + 2^240 * 17))
-    (hL : ∀ j < 12, PublicRow.compression (ck o.compression (273 * 2^240) K j)
+    (hL : ∀ j < 14, PublicRow.compression (ck o.compression (273 * 2^240) K j)
         (o.compression (ck o.compression (273 * 2^240) K j)) ∈ L)
-    (out : nw t (addr n) 4 = (o.compression (ck o.compression (273 * 2^240) K 11)).toNat % 2^231) :
+    (out : nw t (addr n) 4 = (o.compression (ck o.compression (273 * 2^240) K 13)).toNat % 2^231) :
     T.Rows.GradedStep L k 15 (value s k) (value t n) := by
   unfold T.Rows.GradedStep value
   rw [hard16, out]

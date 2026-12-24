@@ -255,7 +255,7 @@ theorem rootPairP {p c d r1 r2 : Nat}
     (c4 : covers (p+13) (slotB c (d+24)) = true) (op2 : atWord (p+15) = some .ECALL)
     (tr2 : atWord (p+16) = some (.SH .x12 .x0 30)) (c5 : covers (p+17) (topB r2) = true)
     (c6 : covers (p+21) tailB = true) (bd : p+27 ≤ 4937)
-    (dd : d+48 ≤ 384) (dal : d%8=0) (s1 : r1 < 64) (s2 : r2 < 64)
+    (dd : d+48 ≤ 392) (dal : d%8=0) (s1 : r1 < 64) (s2 : r2 < 64)
     (cs : c%8=0) (cb : 2048+c+64 ≤ 8192) (cl : c < 2048) :
     Piece (fun s => Low s ∧ ∃ x, RootIn x s) Low p (p+27) (r1+r2) 31 2 := by
   intro s a b u pc g cur hu aw bw

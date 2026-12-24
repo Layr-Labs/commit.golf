@@ -58,7 +58,7 @@ def sibling (td : TD) (o : Oracle) (i : Index) (h : Nat) : Nat × Digest :=
     else nodes (sparse td) o.compression (((LENGTH+i.val)/2^h) ^^^ 1))
 
 def saltField (td : TD) (o : Oracle) (i : Index) : Nat × Digest :=
-  (120,(recoverSalt (sparse td) (perm o) i).setWidth 256)
+  (128,(recoverSalt (sparse td) (perm o) i).setWidth 256)
 
 structure Chosen (i : Index) (s : MachineState) : Prop where
   env : WithIndex s

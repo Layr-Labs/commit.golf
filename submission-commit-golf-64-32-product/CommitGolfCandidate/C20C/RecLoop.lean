@@ -54,7 +54,7 @@ section Loop
 variable (o : Oracle) (x : CheckInput) (f : Nat) (s : MachineState)
 
 /-- Proof stream B cursor in bits at the first record. -/
-def Q0 : Nat := 8 * (34359738368 + 384 * x.positions.card + 24 * f)
+def Q0 : Nat := 8 * (34359738368 + 392 * x.positions.card + 24 * f)
 
 /-- The record-loop invariant after `j` records. -/
 structure RL (j : Nat) (t : MachineState) (L : List PublicRow) : Prop where
@@ -63,18 +63,18 @@ structure RL (j : Nat) (t : MachineState) (L : List PublicRow) : Prop where
   x18 : t.getReg .x18 = bv (ixAddr j)
   x14 : t.getReg .x14 = bv (valAddr j)
   x16 : t.getReg .x16 = bv (x.positions.card - j)
-  x15 : t.getReg .x15 = bv (34359738368 + 384 * j)
-  x22 : t.getReg .x22 = bv (8 * ((Q0 x f + 626 * j) / 64))
-  x23 : t.getReg .x23 = bv ((Q0 x f + 626 * j) % 64)
+  x15 : t.getReg .x15 = bv (34359738368 + 392 * j)
+  x22 : t.getReg .x22 = bv (8 * ((Q0 x f + 578 * j) / 64))
+  x23 : t.getReg .x23 = bv ((Q0 x f + 578 * j) % 64)
   x5 : t.getReg .x5 = 0
   regs : ∀ q, RK q → t.getReg q = s.getReg q
-  bytes : ∀ y, y < W64 → 336 ≤ y → (y < 512 ∨ 1024 ≤ y) → (y < 32768 ∨ 49152 ≤ y) →
-    (y < valAddr 0 ∨ valAddr j ≤ y) → t.getByte (bv y) = s.getByte (bv y)
-  slots : ∀ n, n < 1024 → nw t (16384 + 32 * n) 4 < 2 ^ 238
+  bytes : ∀ y, y < W64 → 336 ≤ y → (y < 512 ∨ 1024 ≤ y) → (y < 4096 ∨ 4304 ≤ y) →
+    (y < 32768 ∨ 49152 ≤ y) → (y < valAddr 0 ∨ valAddr j ≤ y) → t.getByte (bv y) = s.getByte (bv y)
+  slots : ∀ n, n < 1024 → nw t (16384 + 32 * n) 4 < 2 ^ 239
   pad : 0 < j → PadOK t
   done : ∀ j', j' < j → ∀ (i : Index) (e : Entry), s.getMem (bv (ixAddr j')) = bv i.val →
     (∀ m, m < 32 → (s.getMem (bv (valAddr j' + 8 * m))).toNat = chunk e.toNat m) →
-    t.getByte (bv (seenOf i.val)) ≠ 0 ∧ ∃ salt : BitVec 120,
+    t.getByte (bv (seenOf i.val)) ≠ 0 ∧ ∃ salt : BitVec 128,
       C18.Trace L o.compression o.permutation i salt (entryWords e) ∧
       T.Rows.Path (T.Rows.GradedStep L) (nodeAt i.val 0) 0 15
         (C18.digest o.compression o.permutation i (entryWords e) salt)
@@ -88,12 +88,12 @@ theorem rl_start (P : PreRecord x f s) (pos : 0 < x.positions.card) : RL o x f s
   have k := card_le x
   have fr := P.front
   refine ⟨.refl _, ?_, P.x18, P.x14, by rw [Nat.sub_zero]; exact P.x16, P.x15, ?_, ?_, P.x5,
-    fun _ _ => rfl, fun _ _ _ _ _ _ => rfl, P.slots, fun h => absurd h (Nat.not_lt_zero _),
+    fun _ _ => rfl, fun _ _ _ _ _ _ _ => rfl, P.slots, fun h => absurd h (Nat.not_lt_zero _),
     fun j' h => absurd h (Nat.not_lt_zero _)⟩
   · rw [if_neg (by omega)]; exact P.pc
   · rw [P.x22]; unfold Q0; congr 1; omega
-  · rw [P.x23]; unfold Q0; rw [show 8 * (34359738368 + 384 * x.positions.card + 24 * f) + 626 * 0 = 64 * (
-      (34359738368 + 384 * x.positions.card + 24 * f) / 8) by omega, Nat.mul_mod_right]; rfl
+  · rw [P.x23]; unfold Q0; rw [show 8 * (34359738368 + 392 * x.positions.card + 24 * f) + 578 * 0 = 64 * (
+      (34359738368 + 392 * x.positions.card + 24 * f) / 8) by omega, Nat.mul_mod_right]; rfl
 
 theorem rl_step (P : PreRecord x f s) {j : Nat} {t : MachineState} {L : List PublicRow}
     (h : RL o x f s j t L) (hj : j < x.positions.card) :
@@ -104,20 +104,22 @@ theorem rl_step (P : PreRecord x f s) {j : Nat} {t : MachineState} {L : List Pub
   have mI : t.getMem (bv (ixAddr j)) = bv i.val := by
     rw [← hi]; apply word_of_bytes (by unfold ixAddr; omega) (by unfold ixAddr; omega)
     intro y a b; apply h.bytes y (by unfold ixAddr at b; omega) (by unfold ixAddr at a; omega)
-      (by unfold ixAddr at a; omega) (by unfold ixAddr at a; omega) (by unfold ixAddr valAddr at *; omega)
+      (by unfold ixAddr at a; omega) (by unfold ixAddr at a; omega) (by unfold ixAddr at a; omega)
+      (by unfold ixAddr valAddr at *; omega)
   have Ev : ∀ m, m < 32 → (t.getMem (bv (valAddr j + 8 * m))).toNat = e.toNat / 2 ^ (64 * m) % 2 ^ 64 := by
     intro m hm
     rw [← chunk, ← he m hm]; congr 1
     apply word_of_bytes (by unfold valAddr; omega) (by unfold valAddr; omega)
     intro y a b; apply h.bytes y (by unfold valAddr at b; omega) (by unfold valAddr at a; omega)
-      (by unfold valAddr at a; omega) (by unfold valAddr at a; omega) (by right; omega)
+      (by unfold valAddr at a; omega) (by unfold valAddr at a; omega) (by unfold valAddr at a; omega)
+      (by right; omega)
   have pc : At 4398 t := by have := h.pc; rwa [if_neg (by omega)] at this
-  rcases record_run (o := o) (X := ixAddr j) (v := valAddr j) (A := 34359738368 + 384 * j)
-      (Q := Q0 x f + 626 * j) (c := x.positions.card - j) i e pc h.x18 h.x14 h.x15 h.x22 h.x23 h.x5
+  rcases record_run (o := o) (X := ixAddr j) (v := valAddr j) (A := 34359738368 + 392 * j)
+      (Q := Q0 x f + 578 * j) (c := x.positions.card - j) i e pc h.x18 h.x14 h.x15 h.x22 h.x23 h.x5
       (by rw [h.regs _ (by unfold RK rkList; decide)]; exact P.x9) h.x16 (by omega) (by omega) mI Ev
       (by unfold ixAddr; omega) (by unfold ixAddr; omega) (by unfold valAddr; omega)
       (by unfold valAddr; omega) (by unfold valAddr; omega) (by omega) (by omega)
-      (by unfold Q0; omega) (by unfold valAddr Q0; omega) (by unfold Q0; omega) with
+      (by unfold Q0; omega) (by unfold Q0; omega) with
     ⟨u, M, R, A⟩ | ⟨u, M, R, A, TR, PA, bd, sn, y18, y14, y16, y15, y22, y23, y5, pad, G, B, U⟩
   · exact Or.inl ⟨u, L ++ M, h.reach.trans R, A⟩
   right
@@ -125,7 +127,7 @@ theorem rl_step (P : PreRecord x f s) {j : Nat} {t : MachineState} {L : List Pub
   have inc' : ∀ r ∈ M, r ∈ L ++ M := fun r hr => List.mem_append_right _ hr
   have hg : i.val / 32768 < 512 := by have := idx_lt i; omega
   -- bytes outside this record's slot, seen byte and value block are kept
-  have keep : ∀ y, y < W64 → 336 ≤ y → (y < valAddr j ∨ valAddr j + 256 ≤ y) → y ≠ seenOf i.val →
+  have keep : ∀ y, y < W64 → 336 ≤ y → (y < 4096 ∨ 4304 ≤ y) → (y < valAddr j ∨ valAddr j + 256 ≤ y) → y ≠ seenOf i.val →
       (y < slotOf i.val ∨ slotOf i.val + 32 ≤ y) → u.getByte (bv y) = t.getByte (bv y) := B
   refine ⟨u, L ++ M, ⟨h.reach.trans R, ?_, ?_, ?_, ?_, ?_, ?_, ?_, y5, ?_, ?_, ?_, fun _ => pad, ?_⟩⟩
   · by_cases e1 : j + 1 = x.positions.card
@@ -138,14 +140,14 @@ theorem rl_step (P : PreRecord x f s) {j : Nat} {t : MachineState} {L : List Pub
   · rw [y22]; congr 2; try ring
   · rw [y23]; congr 2; try ring
   · intro q hq; rw [G q hq, h.regs q hq]
-  · intro y hy lo sb sl va
-    rw [keep y hy lo (by unfold valAddr at *; omega) (by unfold seenOf; omega)
+  · intro y hy lo sb scr sl va
+    rw [keep y hy lo scr (by unfold valAddr at *; omega) (by unfold seenOf; omega)
       (by unfold slotOf; omega)]
-    exact h.bytes y hy lo sb sl (by unfold valAddr at *; omega)
+    exact h.bytes y hy lo sb scr sl (by unfold valAddr at *; omega)
   · intro n hn
     by_cases same : 16384 + 32 * n = slotOf i.val
     · rw [same]; exact lt_trans bd (by norm_num)
-    · rw [nw_of_bytes (by omega) (by omega) (fun y a b => keep y (by omega) (by omega)
+    · rw [nw_of_bytes (by omega) (by omega) (fun y a b => keep y (by omega) (by omega) (by omega)
         (by unfold valAddr; omega) (by unfold seenOf; omega) (by unfold slotOf at *; omega))]
       exact h.slots n hn
   · intro j' hj' i' e' hi' he'
@@ -165,11 +167,11 @@ theorem rl_step (P : PreRecord x f s) {j : Nat} {t : MachineState} {L : List Pub
         rw [U sn']
         exact ⟨sn, salt, T'.mono inc, path_mono inc P'⟩
       · have sb : u.getByte (bv (seenOf i'.val)) = t.getByte (bv (seenOf i'.val)) :=
-          keep _ (by unfold seenOf; omega) (by unfold seenOf; omega) (by unfold seenOf valAddr; omega)
-            (by unfold seenOf; omega) (by unfold seenOf slotOf; omega)
+          keep _ (by unfold seenOf; omega) (by unfold seenOf; omega) (by unfold seenOf; omega)
+            (by unfold seenOf valAddr; omega) (by unfold seenOf; omega) (by unfold seenOf slotOf; omega)
         have sl : nw u (slotOf i'.val) 4 = nw t (slotOf i'.val) 4 :=
           nw_of_bytes (by unfold slotOf; omega) (by unfold slotOf; omega) (fun y a b =>
-            keep y (by unfold slotOf at b; omega) (by unfold slotOf at a; omega)
+            keep y (by unfold slotOf at b; omega) (by unfold slotOf at a; omega) (by unfold slotOf at a; omega)
               (by unfold slotOf valAddr at *; omega) (by unfold slotOf seenOf at *; omega)
               (by unfold slotOf at *; omega))
         rw [sb, sl]

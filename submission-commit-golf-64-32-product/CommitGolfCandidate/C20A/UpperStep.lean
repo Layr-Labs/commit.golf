@@ -42,18 +42,18 @@ theorem produceT {m z0 z : Mem} {x j w : Nat} {v : Dg} (b : Ctx)
 
 theorem softMap {n i : Nat} (b : Ctx) (msg : MessageAt) (tree : Tree)
     (bound : n ≤ 131072) (hi : i < n) (range : n+i < 256 ∨ 65536 ≤ n+i)
-    (value : tree (n+i) = keepLow 238 (pairHash b tree (n+i))) :
+    (value : tree (n+i) = keepLow 239 (pairHash b tree (n+i))) :
     Maps b 0 i (softOps n) (Layer b msg tree n 0 i) (Layer b msg tree n 0 (i+1)) := by
   intro d p
   obtain ⟨l,r,_⟩ := p.kidsExact bound hi (by unfold TagC;omega)
   have v := softHash b tree d.m (n+i) _ l r
-  have e : (play b 0 i d (softOps n)).m = saveTop b d.m (nodeAt (2*(n+i))) (nodeAt (n+i)) 238 := by
+  have e : (play b 0 i d (softOps n)).m = saveTop b d.m (nodeAt (2*(n+i))) (nodeAt (n+i)) 239 := by
     simp only [softOps,cutOps,play,List.foldl_cons,List.foldl_nil,tick,
       childAddr bound hi 0 (by decide),highAddr bound hi 0 (by decide),highAddr bound hi 24 (by decide),
-      val_con (maskSmall (w:=238) (by decide)),add_zero]
+      val_con (maskSmall (w:=239) (by decide)),add_zero]
     rfl
   rw [e]
-  exact p.update bound hi (produce b (w := 238) (x:=nodeAt (2*(n+i))) (by decide) (by decide)
+  exact p.update bound hi (produce b (w := 239) (x:=nodeAt (2*(n+i))) (by decide) (by decide)
     (fun _ _ => rfl) (by rw [v,←value]))
 
 theorem hardEval {n i h k w : Nat} (b : Ctx) (d : Data) (bound : n ≤ 131072) (hi : i < n)

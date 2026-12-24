@@ -15,14 +15,14 @@ theorem admission : Artifact.submission.Admission := by
   cases p <;> simp only [Artifact.submission,Image.Valid,Image.byteSize,LayoutValid,
     dataBase,ArtifactEncoding.length_decode] <;> decide
 
-def commitSteps : Nat := 338973244
+def commitSteps : Nat := 322137152
 
-theorem commit_ledger : commitSteps = 338973244 ∧ commitSteps ≤ 2^31 ∧
-    commitSteps + 7*50656511 + 29*16777216 + 2*16777216 = 1213662517 := by decide
+theorem commit_ledger : commitSteps = 322137152 ∧ commitSteps ≤ 2^31 ∧
+    commitSteps + 7*50598655 + 29*16777216 + 4*8388608 = 1196421433 := by decide
 
-def tailBits (k f l : Nat) := 626*k + 46*f - 7*l
-def wire (k f l : Nat) := 384*k + 24*f + (tailBits k f l + 7)/8
-def openSteps (k f l : Nat) := 1428 + 384*k + 22*f + l + 5*(tailBits k f l/64)
+def tailBits (k f l : Nat) := 578*k + 47*f - 8*l
+def wire (k f l : Nat) := 392*k + 24*f + (tailBits k f l + 7)/8
+def openSteps (k f l : Nat) := 1428 + 385*k + 22*f + l + 5*(tailBits k f l/64)
 def openCycles (k f l : Nat) := openSteps k f l + 7*(62*k) + 29*k + 3*(5+3*k)
 def checkSteps (k f l u a : Nat) :=
   14415 + 763*k + 3*(k-u) + 24*f + l + 6*(tailBits k f l/64) + 8*a
@@ -41,23 +41,23 @@ structure Counts (k f l u r s t : Nat) : Prop where
   subset : l ≤ f
 
 theorem frontier_bounds {k f l u r s t : Nat} (c : Counts k f l u r s t) :
-    f ≤ 256 ∧ l ≤ f ∧ 238*f - 7*l ≤ 59136 := by
+    f ≤ 256 ∧ l ≤ f ∧ 239*f - 8*l ≤ 59136 := by
   obtain ⟨_,_,_,_,_,_,_,_⟩ := c
   omega
 
 theorem batch_bound {f l u r s t : Nat} (c : Counts BATCH f l u r s t) :
-    wire BATCH f l ≤ 66560 ∧ openCycles BATCH f l ≤ 123939 := by
+    wire BATCH f l ≤ 66816 ∧ openCycles BATCH f l ≤ 123587 := by
   obtain ⟨hf,hl,hw⟩ := frontier_bounds c
   unfold wire openCycles openSteps tailBits BATCH
   omega
 
 theorem attainable_counts :
     Counts 128 256 256 128 128 128 126 ∧
-    wire 128 256 256 = 66560 ∧ openCycles 128 256 256 ≤ 123939 := by
+    wire 128 256 256 = 66816 ∧ openCycles 128 256 256 ≤ 123587 := by
   refine ⟨?_,by decide,by decide⟩
   constructor <;> decide
 
-theorem commit_calls : 50656511 + 16777216 ≤ COMMIT_BUDGET := by decide
+theorem commit_calls : 50598655 + 16777216 ≤ COMMIT_BUDGET := by decide
 theorem public_calls (k a : Nat) (hk : k ≤ LENGTH) (ha : a ≤ 8*k) :
     61*k + k ≤ OPEN_BUDGET k ∧ 91*k + k + a ≤ CHECK_BUDGET k ∧
       91*k + k + a ≤ 2^31 := by

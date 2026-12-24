@@ -66,21 +66,21 @@ theorem grade_hard (h : H) : grade (9 + h.val) = .hard h := by
 theorem grade_frozen :
     (List.range 25).map (fun t => match grade t with | .hard h => (k h, b h) | _ => (0, 0)) =
       [(0,0), (0,0), (0,0), (0,0), (0,0), (0,0), (0,0), (0,0), (0,0),
-       (3,235), (6,233), (12,231), (12,231), (12,231), (12,231), (12,231), (12,231),
+       (3,236), (5,234), (7,233), (10,232), (14,231), (14,231), (14,231), (14,231),
        (0,0), (0,0), (0,0), (0,0), (0,0), (0,0), (0,0), (0,0)] := by
   decide
 
-/-- The 238-bit field of a stored child. -/
-def c238 (v : State) : BitVec 238 := v.extractLsb' 0 238
+/-- The 239-bit field of a stored child. -/
+def c238 (v : State) : BitVec 239 := v.extractLsb' 0 239
 
-/-- A stored child is canonical when its high 18 bits are zero. -/
-def Canonical (v : State) : Prop := ((0 : BitVec 18) ++ c238 v : BitVec 256) = v
+/-- A stored child is canonical when its high 17 bits are zero. -/
+def Canonical (v : State) : Prop := ((0 : BitVec 17) ++ c238 v : BitVec 256) = v
 
-theorem canonical_of_lt {v : State} (small : v.toNat < 2 ^ 238) : Canonical v := by
+theorem canonical_of_lt {v : State} (small : v.toNat < 2 ^ 239) : Canonical v := by
   unfold Canonical c238
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_append, BitVec.extractLsb'_toNat]
-  have zero : (0 : BitVec 18).toNat = 0 := rfl
+  have zero : (0 : BitVec 17).toNat = 0 := rfl
   rw [zero, Nat.zero_shiftLeft, Nat.zero_or, Nat.shiftRight_zero]
   exact Nat.mod_eq_of_lt small
 
@@ -106,14 +106,14 @@ theorem hardStore_low {h : H} {y z : State} (same : hardStore h y = hardStore h 
     low (b h) y = low (b h) z := by
   rw [← hardStore_toNat, ← hardStore_toNat, same]
 
-/-- The leader's low-238 storage. -/
-def narrowStore (reply : State) : State := ((0 : BitVec 18) ++ low238 reply : BitVec 256)
+/-- The low-239 storage. -/
+def narrowStore (reply : State) : State := ((0 : BitVec 17) ++ reply.extractLsb' 0 239 : BitVec 256)
 
 theorem narrowStore_canonical (reply : State) : Canonical (narrowStore reply) := by
   unfold Canonical c238 narrowStore
   rw [BitVec.extractLsb'_append_eq_right]
 
-theorem narrowStore_low {y z : State} (same : narrowStore y = narrowStore z) : low 238 y = low 238 z := by
+theorem narrowStore_low {y z : State} (same : narrowStore y = narrowStore z) : low 239 y = low 239 z := by
   have hit := congrArg c238 same
   unfold c238 narrowStore at hit
   rw [BitVec.extractLsb'_append_eq_right, BitVec.extractLsb'_append_eq_right] at hit
@@ -124,7 +124,7 @@ theorem narrowStore_low {y z : State} (same : narrowStore y = narrowStore z) : l
 
 /-- The first key of a hardened chain at heap address `node`, from the canonical child field and
 the revealed sibling field. Even addresses are left children (low half), as in `pathPair`. -/
-def hardKey (h : H) (node : Nat) (child sibling : BitVec 238) : Key :=
+def hardKey (h : H) (node : Nat) (child sibling : BitVec 239) : Key :=
   if node % 2 = 0 then first h child sibling else first h sibling child
 
 theorem pathPair_left (node : Nat) (child sibling : State) :
@@ -132,18 +132,18 @@ theorem pathPair_left (node : Nat) (child sibling : State) :
   unfold pathPair leftHalf
   split <;> exact BitVec.extractLsb'_append_eq_right
 
-theorem hardKey_left (h : H) (node : Nat) (child sibling : BitVec 238) :
+theorem hardKey_left (h : H) (node : Nat) (child sibling : BitVec 239) :
     leftHalf (hardKey h node child sibling) =
-      (0 : BitVec 18) ++ (if node % 2 = 0 then child else sibling) := by
+      (0 : BitVec 17) ++ (if node % 2 = 0 then child else sibling) := by
   unfold hardKey
   split <;> exact first_left _ _ _
 
-theorem hardKey_first (h : H) (node : Nat) (child sibling : BitVec 238) :
+theorem hardKey_first (h : H) (node : Nat) (child sibling : BitVec 239) :
     First h (hardKey h node child sibling) := by
   unfold hardKey
   split <;> exact first_class _ _ _
 
-theorem hardKey_child {h : H} {node : Nat} {c₀ s₀ c₁ s₁ : BitVec 238}
+theorem hardKey_child {h : H} {node : Nat} {c₀ s₀ c₁ s₁ : BitVec 239}
     (same : hardKey h node c₀ s₀ = hardKey h node c₁ s₁) : c₀ = c₁ := by
   unfold hardKey at same
   split at same
@@ -173,7 +173,7 @@ def StepAt (rows : List PublicRow) : Grade → Nat → State → State → Prop
       ∃ sibling reply, row rows (pathPair node child sibling) reply ∧
         U (pathPair node child sibling) ∧ parent = narrowStore reply
   | .hard h, node, child, parent =>
-      Canonical child ∧ ∃ (sibling : BitVec 238) (final : State),
+      Canonical child ∧ ∃ (sibling : BitVec 239) (final : State),
         CompleteChain rows h (hardKey h node (c238 child) sibling) final ∧ parent = hardStore h final
 
 /-- One authenticated step from a stored child at `node`/`height` to its stored parent. -/
@@ -230,8 +230,8 @@ theorem stepAt_compare (rows : List PublicRow) (g : Grade) {node : Nat} {a c par
     rcases hardened_conflict chain₀ chain₁ (hardStore_low (e₀.symm.trans e₁)) with hit | same
     · exact Or.inl hit
     · have field := hardKey_child same
-      exact Or.inr (canon₀.symm.trans ((congrArg (fun w : BitVec 238 =>
-        ((0 : BitVec 18) ++ w : BitVec 256)) field).trans canon₁))
+      exact Or.inr (canon₀.symm.trans ((congrArg (fun w : BitVec 239 =>
+        ((0 : BitVec 17) ++ w : BitVec 256)) field).trans canon₁))
 
 /-- The `localCompare` premise of `path_compare`, for every grade. -/
 theorem graded_local_compare (rows : List PublicRow) :
@@ -262,13 +262,13 @@ theorem honest_chain (f : Key → State) (h : H) (r : Key) (isFirst : First h r)
   ⟨isFirst, f, fun i hi => List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩, rfl⟩
 
 theorem honest_hard_step (f : Key → State) (h : H) (node : Nat) (child : State)
-    (sibling : BitVec 238) (canon : Canonical child) :
+    (sibling : BitVec 239) (canon : Canonical child) :
     StepAt (chainRows f h (hardKey h node (c238 child) sibling)) (.hard h) node child
       (hardStore h (f (keyAt f h (hardKey h node (c238 child) sibling) (k h - 1)))) :=
   ⟨canon, sibling, _, honest_chain f h _ (hardKey_first h node _ sibling), rfl⟩
 
 theorem honest_hard_output_canonical (f : Key → State) (h : H) (node : Nat) (child : State)
-    (sibling : BitVec 238) :
+    (sibling : BitVec 239) :
     Canonical (hardStore h (f (keyAt f h (hardKey h node (c238 child) sibling) (k h - 1)))) :=
   hardStore_canonical h _
 

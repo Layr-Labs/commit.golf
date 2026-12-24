@@ -50,7 +50,7 @@ private theorem jal_x0_wcnt (s : MachineState) (imm : BitVec 21) (t : Nat) :
 
 -- Helper steps for direct `wrun_marks` proof (pc 13..36)
 private theorem step_srli_x4 {s : MachineState} {p T C : Nat} {sh : BitVec 6}
-    (hp : At p s) (small : p < 14344) (hi : instr p = some (.SRLI .x4 .x4 sh))
+    (hp : At p s) (small : p < 14346) (hi : instr p = some (.SRLI .x4 .x4 sh))
     (tail : ∀ n, At (p + 1) n →
       regs n .x4 = regs s .x4 >>> sh.toNat →
       regs n .x1 = regs s .x1 → regs n .x2 = regs s .x2 →
@@ -75,7 +75,7 @@ private theorem step_srli_x4 {s : MachineState} {p T C : Nat} {sh : BitVec 6}
   · exact posOK_pc _ _ (posOK_reg _ _ _ hpos)
 
 private theorem step_sb_x4_gen {s : MachineState} {p T C d : Nat}
-    (hp : At p s) (small : p < 14344) (hi : instr p = some (.SB .x4 .x3 1024))
+    (hp : At p s) (small : p < 14346) (hi : instr p = some (.SB .x4 .x3 1024))
     (hb4 : regs s .x4 ≤ 1024)
     (hw : ∀ (x : Word) (v : BitVec 8),
       x = s.getReg .x4 + signExtend12 1024 →
@@ -114,7 +114,7 @@ private theorem addr1024_toNat (s : MachineState) (hb : regs s .x4 ≤ 1024) :
   omega
 
 private theorem step_sb_out {s : MachineState} {p T C : Nat}
-    (hp : At p s) (small : p < 14344) (hi : instr p = some (.SB .x4 .x3 1024))
+    (hp : At p s) (small : p < 14346) (hi : instr p = some (.SB .x4 .x3 1024))
     (hx : 512 ≤ regs s .x4 ∧ regs s .x4 ≤ 1024) (hpos : PosOK s)
     (tail : ∀ n, At (p + 1) n →
       regs n .x4 = regs s .x4 →
@@ -223,7 +223,7 @@ theorem run_marks {s : MachineState} {T C : Nat} (pc : At 13 s)
         regs n .x16 = regs s .x16 →
         PosOK n →
         Safe n T (C + wcnt n 511)) :
-    Safe s (T + 23) (C + wcnt s 511 + 20) := by
+    Safe s (T + 23) (C + wcnt s 511 + 22) := by
   -- pc 13: LD x4, 0(x1)
   rw [show T + 23 = (T + 22) + 1 by omega]
   apply ordinary (i := .LD .x4 .x1 0) pc (by decide +kernel) rfl rfl
@@ -282,7 +282,7 @@ theorem run_marks {s : MachineState} {T C : Nat} (pc : At 13 s)
     rw [h4_18, hsh1, Nat.shiftRight_eq_div_pow]; omega
   -- pc 18: SB (hi, +12)
   rw [show T + 18 = (T + 17) + 1 by omega]
-  apply step_sb_x4_gen (d := 12) p18 (by decide) (by decide +kernel) (by omega)
+  apply step_sb_x4_gen (d := 14) p18 (by decide) (by decide +kernel) (by omega)
     (fun x v hx => by rw [hx]; exact wcnt_byte_hi _ _ _ (by rw [addr1024_toNat s18 (by omega)]; omega)) pos18
   intro s19 p19 h4_19 r1_19 r2_19 _ r9_19 r14_19 r16_19 w19 pos19
   -- pc 19..34: 8 pairs of (SRLI 1, SB lo +1)
@@ -433,19 +433,187 @@ theorem run_scan {s : MachineState} {T C t : Nat} (pc : At 38 s)
       exact h2.mono (by simp [scanDfsB, Block.time]) (by rw [jal_x0_wcnt]; simp [scanDfsB]))
   exact h1.mono (by simp [scanStartB, Block.time]) (by simp [scanStartB])
 
-private theorem recordB1_nosb : blockNoUnsafeSB recordB1 4398 9 = true := by decide +kernel
-private theorem trampB_nosb : blockNoUnsafeSB trampB 5316 22 = true := by decide +kernel
-private theorem recordB2_nosb_0 : blockNoUnsafeSB recordB2 4412 128 = true := by decide +kernel
-private theorem recordB2_nosb_1 : blockNoUnsafeSB recordB2 4540 128 = true := by decide +kernel
-private theorem recordB2_nosb_2 : blockNoUnsafeSB recordB2 4668 128 = true := by decide +kernel
-private theorem recordB2_nosb_3 : blockNoUnsafeSB recordB2 4796 128 = true := by decide +kernel
-private theorem recordB2_nosb_4 : blockNoUnsafeSB recordB2 4924 128 = true := by decide +kernel
-private theorem recordB2_nosb_5 : blockNoUnsafeSB recordB2 5052 72 = true := by decide +kernel
-private theorem recordB2_nosb : blockNoUnsafeSB recordB2 4412 712 = true :=
+private theorem recordB1_nosb : blockNoUnsafeSB recordB1 4398 1 = true := by decide +kernel
+private theorem trampEvenB_nosb : blockNoUnsafeSB trampEvenB 302 31 = true := by decide +kernel
+private theorem trampOddB_nosb : blockNoUnsafeSB trampOddB 340 65 = true := by decide +kernel
+private theorem recordB2_nosb_0 : blockNoUnsafeSB recordB2 4438 128 = true := by decide +kernel
+private theorem recordB2_nosb_1 : blockNoUnsafeSB recordB2 4566 128 = true := by decide +kernel
+private theorem recordB2_nosb_2 : blockNoUnsafeSB recordB2 4694 128 = true := by decide +kernel
+private theorem recordB2_nosb_3 : blockNoUnsafeSB recordB2 4822 128 = true := by decide +kernel
+private theorem recordB2_nosb_4 : blockNoUnsafeSB recordB2 4950 128 = true := by decide +kernel
+private theorem recordB2_nosb_5 : blockNoUnsafeSB recordB2 5078 44 = true := by decide +kernel
+set_option maxRecDepth 65536 in
+private theorem recordB2_nosb : blockNoUnsafeSB recordB2 4438 684 = true :=
   blockNoUnsafeSB_join (blockNoUnsafeSB_join (blockNoUnsafeSB_join (blockNoUnsafeSB_join
     (blockNoUnsafeSB_join recordB2_nosb_0 recordB2_nosb_1) recordB2_nosb_2) recordB2_nosb_3)
     recordB2_nosb_4) recordB2_nosb_5
 private theorem recordB3_nosb : blockNoUnsafeSB recordB3 5181 35 = true := by decide +kernel
+
+private theorem run_recordB2 {s : MachineState} {T C t : Nat} (pc : At 4438 s)
+    (h14 : 17179869184 ≤ regs s .x14 ∧ regs s .x14 ≤ 34359738368)
+    (h9 : 16384 ≤ regs s .x9 ∧ regs s .x9 ≤ 16384)
+    (ht : t ≤ 511) (hT : 2 ≤ T)
+    (tail : ∀ n, At 5216 n →
+        regs n .x14 = regs s .x14 →
+        regs n .x9 = regs s .x9 →
+        regs n .x16 = regs s .x16 →
+        Safe n T (C + wcnt n t)) :
+    Safe s (T + 720) (C + wcnt s t + 75) := by
+  have ht2 : recordB2.time recordB2.first = 684 := by decide
+  have hw2 : recordB2.weight recordB2.first = 75 := by decide
+  have ht3 : recordB3.time recordB3.first = 35 := by decide
+  have hw3 : recordB3.weight recordB3.first = 0 := by decide
+  have h2 := wspan_of_all recordB2_valid (by decide) pc
+    (holds_pair (x := .x9) (y := .x14) h9 h14)
+    ht (T := T + 36) (C := C) (by omega) recordB2_nosb (by
+      intro n3 hp3 _ g3
+      have r14_3 : regs n3 .x14 = regs s .x14 := congrArg BitVec.toNat (g3 .x14 (by decide))
+      have r9_3 : regs n3 .x9 = regs s .x9 := congrArg BitVec.toNat (g3 .x9 (by decide))
+      have r16_3 : regs n3 .x16 = regs s .x16 := congrArg BitVec.toNat (g3 .x16 (by decide))
+      rw [show T + 36 = (T + 35) + 1 by omega]
+      apply ordinary (i := .JAL .x0 236) hp3 (by decide +kernel) rfl rfl
+      intro _
+      have pt3 : At 5181 (execInstrBr n3 (.JAL .x0 236)) :=
+        pc_branch hp3 (signExtend21 236) rfl (by decide +kernel)
+      have h3 := wspan_of_all recordB3_valid (by decide) pt3
+        (by
+          have hpre3' : recordB3.pre recordB3.first = [(9, ⟨16384, 16384⟩)] := by decide
+          intro r; rw [hpre3']; simp only [aget]
+          split
+          · rename_i e; have e' : Reg.x9.toNat = r.toNat := e
+            rw [← reg_toNat_inj e']
+            change ({ lo := 16384, hi := 16384 } : Itv).Mem (regs (execInstrBr n3 (.JAL .x0 236)) .x9)
+            rw [jal_x0_regs, r9_3]; exact h9
+          · exact Itv.mem_top _)
+        ht (T := T) (C := C) hT recordB3_nosb (by
+          intro n4 hp4 _ g4
+          exact tail n4 hp4
+            ((congrArg BitVec.toNat (g4 .x14 (by decide))).trans ((jal_x0_regs ..).trans r14_3))
+            ((congrArg BitVec.toNat (g4 .x9 (by decide))).trans ((jal_x0_regs ..).trans r9_3))
+            ((congrArg BitVec.toNat (g4 .x16 (by decide))).trans ((jal_x0_regs ..).trans r16_3)))
+      exact h3.mono (by rw [ht3]) (by rw [hw3, jal_x0_wcnt]; omega))
+  exact h2.mono (by rw [ht2]) (by rw [hw2])
+
+private theorem run_trampOdd {s : MachineState} {T C t : Nat} (pc : At 340 s)
+    (h14 : 17179869184 ≤ regs s .x14 ∧ regs s .x14 ≤ 34359738368)
+    (h9 : 16384 ≤ regs s .x9 ∧ regs s .x9 ≤ 16384)
+    (ht : t ≤ 511) (hT : 2 ≤ T)
+    (tail : ∀ n, At 5216 n →
+        regs n .x14 = regs s .x14 →
+        regs n .x9 = regs s .x9 →
+        regs n .x16 = regs s .x16 →
+        Safe n T (C + wcnt n t)) :
+    Safe s (T + 786) (C + wcnt s t + 78) := by
+  have hto : trampOddB.time trampOddB.first = 65 := by decide
+  have hwo : trampOddB.weight trampOddB.first = 3 := by decide
+  have ho := wspan_of_all trampOddB_valid (by decide) pc
+    (holds_pair (x := .x9) (y := .x14) h9 h14)
+    ht (T := T + 721) (C := C + 75) (by omega) trampOddB_nosb (by
+      intro n2 hp2 _ g2
+      have r14_2 : regs n2 .x14 = regs s .x14 := congrArg BitVec.toNat (g2 .x14 (by decide))
+      have r9_2 : regs n2 .x9 = regs s .x9 := congrArg BitVec.toNat (g2 .x9 (by decide))
+      have r16_2 : regs n2 .x16 = regs s .x16 := congrArg BitVec.toNat (g2 .x16 (by decide))
+      rw [show T + 721 = (T + 720) + 1 by omega]
+      apply ordinary (i := .JAL .x0 16132) hp2 (by decide +kernel) rfl rfl
+      intro _
+      have pt2 : At 4438 (execInstrBr n2 (.JAL .x0 16132)) :=
+        pc_branch hp2 (signExtend21 16132) rfl (by decide +kernel)
+      have br14 : regs (execInstrBr n2 (.JAL .x0 16132)) .x14 = regs s .x14 := (jal_x0_regs ..).trans r14_2
+      have br9 : regs (execInstrBr n2 (.JAL .x0 16132)) .x9 = regs s .x9 := (jal_x0_regs ..).trans r9_2
+      have br16 : regs (execInstrBr n2 (.JAL .x0 16132)) .x16 = regs s .x16 := (jal_x0_regs ..).trans r16_2
+      exact (run_recordB2 pt2 (by rw [br14]; exact h14) (by rw [br9]; exact h9) ht hT
+        (fun n hn a b c => tail n hn (a.trans br14) (b.trans br9) (c.trans br16))).mono
+        le_rfl (by rw [jal_x0_wcnt]; omega))
+  exact ho.mono (by rw [hto]) (by rw [hwo]; omega)
+
+private theorem run_trampEven {s : MachineState} {T C t : Nat} (pc : At 302 s)
+    (h14 : 17179869184 ≤ regs s .x14 ∧ regs s .x14 ≤ 34359738368)
+    (h9 : 16384 ≤ regs s .x9 ∧ regs s .x9 ≤ 16384)
+    (ht : t ≤ 511) (hT : 2 ≤ T)
+    (tail : ∀ n, At 5216 n →
+        regs n .x14 = regs s .x14 →
+        regs n .x9 = regs s .x9 →
+        regs n .x16 = regs s .x16 →
+        Safe n T (C + wcnt n t)) :
+    Safe s (T + 752) (C + wcnt s t + 78) := by
+  have hte : trampEvenB.time trampEvenB.first = 31 := by decide
+  have hwe : trampEvenB.weight trampEvenB.first = 3 := by decide
+  have he := wspan_of_all trampEvenB_valid (by decide) pc
+    (holds_pair (x := .x9) (y := .x14) h9 h14)
+    ht (T := T + 721) (C := C + 75) (by omega) trampEvenB_nosb (by
+      intro n2 hp2 _ g2
+      have r14_2 : regs n2 .x14 = regs s .x14 := congrArg BitVec.toNat (g2 .x14 (by decide))
+      have r9_2 : regs n2 .x9 = regs s .x9 := congrArg BitVec.toNat (g2 .x9 (by decide))
+      have r16_2 : regs n2 .x16 = regs s .x16 := congrArg BitVec.toNat (g2 .x16 (by decide))
+      rw [show T + 721 = (T + 720) + 1 by omega]
+      apply ordinary (i := .JAL .x0 16420) hp2 (by decide +kernel) rfl rfl
+      intro _
+      have pt2 : At 4438 (execInstrBr n2 (.JAL .x0 16420)) :=
+        pc_branch hp2 (signExtend21 16420) rfl (by decide +kernel)
+      have br14 : regs (execInstrBr n2 (.JAL .x0 16420)) .x14 = regs s .x14 := (jal_x0_regs ..).trans r14_2
+      have br9 : regs (execInstrBr n2 (.JAL .x0 16420)) .x9 = regs s .x9 := (jal_x0_regs ..).trans r9_2
+      have br16 : regs (execInstrBr n2 (.JAL .x0 16420)) .x16 = regs s .x16 := (jal_x0_regs ..).trans r16_2
+      exact (run_recordB2 pt2 (by rw [br14]; exact h14) (by rw [br9]; exact h9) ht hT
+        (fun n hn a b c => tail n hn (a.trans br14) (b.trans br9) (c.trans br16))).mono
+        le_rfl (by rw [jal_x0_wcnt]; omega))
+  exact he.mono (by rw [hte]) (by rw [hwe]; omega)
+
+private theorem run_trampDispatch {s : MachineState} {T C t : Nat} (pc : At 300 s)
+    (h14 : 17179869184 ≤ regs s .x14 ∧ regs s .x14 ≤ 34359738368)
+    (h9 : 16384 ≤ regs s .x9 ∧ regs s .x9 ≤ 16384)
+    (ht : t ≤ 511) (hT : 2 ≤ T)
+    (tail : ∀ n, At 5216 n →
+        regs n .x14 = regs s .x14 →
+        regs n .x9 = regs s .x9 →
+        regs n .x16 = regs s .x16 →
+        Safe n T (C + wcnt n t)) :
+    Safe s (T + 788) (C + wcnt s t + 78) := by
+  rw [show T + 788 = (T + 787) + 1 by omega]
+  apply ordinary (i := .ANDI .x1 .x19 1) pc (by decide +kernel) rfl rfl
+  intro _
+  let m1 := execInstrBr s (.ANDI .x1 .x19 1)
+  have pm1 : At 301 m1 := pc_next pc (by decide)
+  have m1_14 : regs m1 .x14 = regs s .x14 := by
+    simp only [m1, regs, execInstrBr, MachineState.getReg_setPC,
+      MachineState.getReg_setReg_ne _ _ _ _ (by decide : Reg.x1 ≠ .x14)]
+  have m1_9 : regs m1 .x9 = regs s .x9 := by
+    simp only [m1, regs, execInstrBr, MachineState.getReg_setPC,
+      MachineState.getReg_setReg_ne _ _ _ _ (by decide : Reg.x1 ≠ .x9)]
+  have m1_16 : regs m1 .x16 = regs s .x16 := by
+    simp only [m1, regs, execInstrBr, MachineState.getReg_setPC,
+      MachineState.getReg_setReg_ne _ _ _ _ (by decide : Reg.x1 ≠ .x16)]
+  have m1_w : wcnt m1 t = wcnt s t := by simp only [m1, execInstrBr, wcnt_pc, wcnt_reg]
+  rw [show T + 787 = (T + 786) + 1 by omega]
+  apply ordinary (i := .BNE .x1 .x0 156) pm1 (by decide +kernel) rfl rfl
+  intro _
+  let m2 := execInstrBr m1 (.BNE .x1 .x0 156)
+  by_cases hodd : (m1.getReg .x1 != m1.getReg .x0) = true
+  · have pm2 : At 340 m2 := by
+      simp only [m2, execInstrBr, hodd, ↓reduceIte]
+      exact pc_branch pm1 (signExtend13 156) rfl (by decide +kernel)
+    have m2_14 : regs m2 .x14 = regs s .x14 := by
+      simp only [m2, execInstrBr, hodd, ↓reduceIte, regs, MachineState.getReg_setPC]; exact m1_14
+    have m2_9 : regs m2 .x9 = regs s .x9 := by
+      simp only [m2, execInstrBr, hodd, ↓reduceIte, regs, MachineState.getReg_setPC]; exact m1_9
+    have m2_16 : regs m2 .x16 = regs s .x16 := by
+      simp only [m2, execInstrBr, hodd, ↓reduceIte, regs, MachineState.getReg_setPC]; exact m1_16
+    have m2_w : wcnt m2 t = wcnt s t := by simp only [m2, execInstrBr, hodd, ↓reduceIte, m1_w, wcnt_pc]
+    exact (run_trampOdd pm2 (by rw [m2_14]; exact h14) (by rw [m2_9]; exact h9) ht hT
+      (fun n hn a b c => tail n hn (a.trans m2_14) (b.trans m2_9) (c.trans m2_16))).mono
+      le_rfl (by rw [m2_w])
+  · have pm2 : At 302 m2 := by
+      simp only [m2, execInstrBr, hodd, Bool.false_eq_true, ↓reduceIte]
+      exact pc_next pm1 (by decide)
+    have m2_14 : regs m2 .x14 = regs s .x14 := by
+      simp only [m2, execInstrBr, hodd, Bool.false_eq_true, ↓reduceIte, regs, MachineState.getReg_setPC]; exact m1_14
+    have m2_9 : regs m2 .x9 = regs s .x9 := by
+      simp only [m2, execInstrBr, hodd, Bool.false_eq_true, ↓reduceIte, regs, MachineState.getReg_setPC]; exact m1_9
+    have m2_16 : regs m2 .x16 = regs s .x16 := by
+      simp only [m2, execInstrBr, hodd, Bool.false_eq_true, ↓reduceIte, regs, MachineState.getReg_setPC]; exact m1_16
+    have m2_w : wcnt m2 t = wcnt s t := by simp only [m2, execInstrBr, hodd, Bool.false_eq_true, ↓reduceIte, m1_w, wcnt_pc]
+    exact (run_trampEven pm2 (by rw [m2_14]; exact h14) (by rw [m2_9]; exact h9) ht hT
+      (fun n hn a b c => tail n hn (a.trans m2_14) (b.trans m2_9) (c.trans m2_16))).mono
+      (by omega) (by rw [m2_w])
 
 theorem run_recordB {s : MachineState} {T C t : Nat} (pc : At 4398 s)
     (h14 : 17179869184 ≤ regs s .x14 ∧ regs s .x14 ≤ 34359738368)
@@ -456,81 +624,28 @@ theorem run_recordB {s : MachineState} {T C t : Nat} (pc : At 4398 s)
         regs n .x9 = regs s .x9 →
         regs n .x16 = regs s .x16 →
         Safe n T (C + wcnt n t)) :
-    Safe s (T + 837) (C + wcnt s t + 80) := by
-  have ht1 : recordB1.time recordB1.first = 9 := by decide
-  have hw1 : recordB1.weight recordB1.first = 2 := by decide
-  have htr_t : trampB.time trampB.first = 22 := by decide
-  have htr_w : trampB.weight trampB.first = 0 := by decide
-  have ht2 : recordB2.time recordB2.first = 712 := by decide
-  have hw2 : recordB2.weight recordB2.first = 78 := by decide
-  have ht3 : recordB3.time recordB3.first = 35 := by decide
-  have hw3 : recordB3.weight recordB3.first = 0 := by decide
+    Safe s (T + 837) (C + wcnt s t + 78) := by
+  have ht1 : recordB1.time recordB1.first = 1 := by decide
+  have hw1 : recordB1.weight recordB1.first = 0 := by decide
   have h1 := wspan_of_all recordB1_valid (by decide) pc
-    (holds_pair (x := .x14) (y := .x9) h14 h9) ht (T := T + 828) (C := C + 78) (by omega)
+    (holds_pair (x := .x14) (y := .x9) h14 h9) ht (T := T + 789) (C := C + 78) (by omega)
     recordB1_nosb (by
       intro n1 hp1 _ g1
       have r14_1 : regs n1 .x14 = regs s .x14 := congrArg BitVec.toNat (g1 .x14 (by decide))
       have r9_1 : regs n1 .x9 = regs s .x9 := congrArg BitVec.toNat (g1 .x9 (by decide))
       have r16_1 : regs n1 .x16 = regs s .x16 := congrArg BitVec.toNat (g1 .x16 (by decide))
-      rw [show T + 828 = (T + 827) + 1 by omega]
-      apply ordinary (i := .JAL .x0 3636) hp1 rfl rfl rfl
+      rw [show T + 789 = (T + 788) + 1 by omega]
+      apply ordinary (i := .JAL .x0 (BitVec.ofNat 21 2080756)) hp1 (by decide +kernel) rfl rfl
       intro _
-      have pt1 : At 5316 (execInstrBr n1 (.JAL .x0 3636)) :=
-        pc_branch hp1 (signExtend21 3636) rfl rfl
-      have htr := wspan_of_all trampB_valid (by decide) pt1
-        (holds_pair (x := .x14) (y := .x9)
-          (by rw [jal_x0_regs, r14_1]; exact h14)
-          (by rw [jal_x0_regs, r9_1]; exact h9))
-        ht (T := T + 805) (C := C + 78) (by omega) trampB_nosb (by
-          intro n2 hp2 _ g2
-          have r14_2 : regs n2 .x14 = regs s .x14 :=
-            (congrArg BitVec.toNat (g2 .x14 (by decide))).trans ((jal_x0_regs ..).trans r14_1)
-          have r9_2 : regs n2 .x9 = regs s .x9 :=
-            (congrArg BitVec.toNat (g2 .x9 (by decide))).trans ((jal_x0_regs ..).trans r9_1)
-          have r16_2 : regs n2 .x16 = regs s .x16 :=
-            (congrArg BitVec.toNat (g2 .x16 (by decide))).trans ((jal_x0_regs ..).trans r16_1)
-          rw [show T + 805 = (T + 804) + 1 by omega]
-          apply ordinary (i := .JAL .x0 (BitVec.ofNat 21 2093448)) hp2 rfl rfl rfl
-          intro _
-          have pt2 : At 4412 (execInstrBr n2 (.JAL .x0 (BitVec.ofNat 21 2093448))) :=
-            pc_branch hp2 (signExtend21 (BitVec.ofNat 21 2093448)) rfl rfl
-          have h2 := wspan_of_all recordB2_valid (by decide) pt2
-            (holds_pair (x := .x14) (y := .x9)
-              (by rw [jal_x0_regs, r14_2]; exact h14)
-              (by rw [jal_x0_regs, r9_2]; exact h9))
-            ht (T := T + 36) (C := C) (by omega) recordB2_nosb (by
-              intro n3 hp3 hpre3 g3
-              have r14_3 : regs n3 .x14 = regs s .x14 :=
-                (congrArg BitVec.toNat (g3 .x14 (by decide))).trans ((jal_x0_regs ..).trans r14_2)
-              have r9_3 : regs n3 .x9 = regs s .x9 :=
-                (congrArg BitVec.toNat (g3 .x9 (by decide))).trans ((jal_x0_regs ..).trans r9_2)
-              have r16_3 : regs n3 .x16 = regs s .x16 :=
-                (congrArg BitVec.toNat (g3 .x16 (by decide))).trans ((jal_x0_regs ..).trans r16_2)
-              rw [show T + 36 = (T + 35) + 1 by omega]
-              apply ordinary (i := .JAL .x0 228) hp3 (by decide +kernel) rfl rfl
-              intro _
-              have pt3 : At 5181 (execInstrBr n3 (.JAL .x0 228)) :=
-                pc_branch hp3 (signExtend21 228) rfl (by decide +kernel)
-              have h3 := wspan_of_all recordB3_valid (by decide) pt3
-                (by
-                  have hpre3' : recordB3.pre recordB3.first = [(9, ⟨16384, 16384⟩)] := by decide
-                  intro r; rw [hpre3']; simp only [aget]
-                  split
-                  · rename_i e; have e' : Reg.x9.toNat = r.toNat := e
-                    rw [← reg_toNat_inj e']
-                    change ({ lo := 16384, hi := 16384 } : Itv).Mem (regs (execInstrBr n3 (.JAL .x0 228)) .x9)
-                    rw [jal_x0_regs, r9_3]; exact h9
-                  · exact Itv.mem_top _)
-                ht (T := T) (C := C) hT recordB3_nosb (by
-                  intro n4 hp4 _ g4
-                  exact tail n4 hp4
-                    ((congrArg BitVec.toNat (g4 .x14 (by decide))).trans ((jal_x0_regs ..).trans r14_3))
-                    ((congrArg BitVec.toNat (g4 .x9 (by decide))).trans ((jal_x0_regs ..).trans r9_3))
-                    ((congrArg BitVec.toNat (g4 .x16 (by decide))).trans ((jal_x0_regs ..).trans r16_3)))
-              exact h3.mono (by rw [ht3]; try omega) (by rw [hw3, jal_x0_wcnt]; try omega))
-          exact h2.mono (by rw [ht2]; try omega) (by rw [hw2, jal_x0_wcnt]; try omega))
-      exact htr.mono (by rw [htr_t]; try omega) (by rw [htr_w, jal_x0_wcnt]; try omega))
-  exact h1.mono (by rw [ht1]; try omega) (by rw [hw1]; try omega)
+      let m0 := execInstrBr n1 (.JAL .x0 (BitVec.ofNat 21 2080756))
+      have pm0 : At 300 m0 := pc_branch hp1 (signExtend21 (BitVec.ofNat 21 2080756)) rfl (by decide +kernel)
+      have m0_14 : regs m0 .x14 = regs s .x14 := (jal_x0_regs ..).trans r14_1
+      have m0_9 : regs m0 .x9 = regs s .x9 := (jal_x0_regs ..).trans r9_1
+      have m0_16 : regs m0 .x16 = regs s .x16 := (jal_x0_regs ..).trans r16_1
+      exact (run_trampDispatch pm0 (by rw [m0_14]; exact h14) (by rw [m0_9]; exact h9) ht hT
+        (fun n hn a b c => tail n hn (a.trans m0_14) (b.trans m0_9) (c.trans m0_16))).mono
+        le_rfl (by rw [jal_x0_wcnt]; omega))
+  exact h1.mono (by rw [ht1]; omega) (by rw [hw1]; omega)
 
 private theorem advanceB_nosb : blockNoUnsafeSB advanceB 5217 1 = true := by decide +kernel
 theorem run_advanceB {s : MachineState} {T C t : Nat} (pc : At 5217 s)
@@ -591,16 +706,16 @@ theorem run_padB {s : MachineState} {T C t : Nat} (pc : At 5274 s)
       exact h2.mono (by simp [padTailB, Block.time]) (by rw [jal_x0_wcnt]; simp [padTailB]))
   exact h1.mono (by simp [padB, Block.time]) (by simp [padB])
 
-private theorem loopAB_nosb : blockNoUnsafeSB loopAB 14287 53 = true := by decide +kernel
+private theorem loopAB_nosb : blockNoUnsafeSB loopAB 14287 55 = true := by decide +kernel
 theorem run_loopAB {s : MachineState} {T C t : Nat} (pc : At 14287 s)
     (h9 : 16384 ≤ regs s .x9 ∧ regs s .x9 ≤ 16384)
     (h26 : 256 ≤ regs s .x26 ∧ regs s .x26 ≤ 511)
     (ht : t ≤ 511) (hT : 2 ≤ T)
-    (tail : ∀ n, At 14340 n →
+    (tail : ∀ n, At 14342 n →
         regs n .x9 = regs s .x9 →
         regs n .x26 = regs s .x26 →
         Safe n T (C + wcnt n t)) :
-    Safe s (T + 53) (C + wcnt s t + 12) := by
+    Safe s (T + 55) (C + wcnt s t + 14) := by
   have h1 := wspan_of_all loopAB_valid (by decide) pc (holds_pair (x := .x9) (y := .x26) h9 h26)
     ht hT loopAB_nosb (C := C) (by
       intro n hp _ g

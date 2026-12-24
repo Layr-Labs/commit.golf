@@ -13,13 +13,19 @@ def inputF (d : Nat) : F := ⟨4096+d,1048576,256⟩
 def pairF (d : Nat) : F := ⟨4096+d,1048576,512⟩
 def outF (d : Nat) : F := ⟨9126805504+d,851968,416⟩
 
-def firstOps : List Act := [.hash (inputF 0) (inputF 32),.hash (inputF 192) (inputF 192)]
-def coinOps : List Act := [.coin (inputF 224)]
+def pairFirstOps : List Act := [
+  .hash (pairF 0) (pairF 32), .hash (pairF 192) (pairF 192),
+  .hash (pairF 384) (pairF 384), .hash (pairF 448) (pairF 416)]
+def coinOps : List Act := [.coin (pairF 224)]
 def lastOps (u v w z : Nat) : List Act := [
   .sh (pairF (u+62)) ⟨0,1,0⟩,.sh (pairF (u+222)) (outF v),
   .ld29 (pairF (u+32)),.perm (pairF (u+40)) (outF v),
   .ld30 (outF z),.xor,.sd30 (outF w)]
-def pairOps := lastOps 0 0 200 168 ++ lastOps 256 216 208 240
+def lastOpsOdd : List Act := [
+  .sh (pairF 414) ⟨0,1,0⟩,.sh (pairF 422) (outF 216),
+  .ld29 (pairF 440),.perm (pairF 240) (outF 216),
+  .ld30 (outF 240),.xor,.sd30 (outF 208)]
+def pairOps := lastOps 0 0 200 168 ++ lastOpsOdd
 
 structure Row where
   h : Nat
@@ -52,7 +58,7 @@ def rowOps (r : Row) : List Act :=
   let src := if r.h = 1 then evenF r.j else cellF (32*r.k)
   .hash src (cellF (32*r.d)) ::
    if r.h = 1 then [] else if r.h = 6 then
-     [.lh7 (cellF (32*r.d+28)),.mask (con 16383),.sw7 (cellF (32*r.d+28))]
+     [.lh7 (cellF (32*r.d+28)),.mask (con 32767),.sw7 (cellF (32*r.d+28))]
    else [.sh (cellF (32*r.d+30)) (con 0)]
 def bottomOps := rows.flatMap rowOps
 
@@ -113,7 +119,7 @@ def highF (n d : Nat) : F := ⟨8589934592+32*n+d,0,32⟩
 def childF (n d : Nat) : F := ⟨8589934592+64*n+d,0,64⟩
 def cutOps (n width : Nat) : List Act :=
   [.ld7 (highF n 24),.mask (con (2^(width-192)-1)),.sd7 (highF n 24)]
-def softOps (n : Nat) : List Act := .hash (childF n 0) (highF n 0) :: cutOps n 238
+def softOps (n : Nat) : List Act := .hash (childF n 0) (highF n 0) :: cutOps n 239
 def hardOps (n h k width : Nat) : List Act :=
   [.sh (childF n 62) (con (h+1)), .hash (childF n 0) (con 0)] ++
   List.replicate (k-2) (.hash (con 0) (con 0)) ++

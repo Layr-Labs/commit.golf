@@ -17,8 +17,8 @@ abbrev Key := BitVec 512
 abbrev State := BitVec 256
 abbrev H := Fin 8
 
-def k (h : H) : Nat := if h.val = 0 then 3 else if h.val = 1 then 6 else 12
-def b (h : H) : Nat := if h.val = 0 then 235 else if h.val = 1 then 233 else 231
+def k (h : H) : Nat := match h.val with | 0 => 3 | 1 => 5 | 2 => 7 | 3 => 10 | _ => 14
+def b (h : H) : Nat := match h.val with | 0 => 236 | 1 => 234 | 2 => 233 | 3 => 232 | _ => 231
 
 def firstTag (h : H) : BitVec 16 := BitVec.ofNat 16 (h.val + 10)
 def contTag (h : H) : BitVec 16 := BitVec.ofNat 16 (h.val + 266)
@@ -27,8 +27,8 @@ def rightHalf (x : Key) : State := x.extractLsb' 256 256
 def tag (x : Key) : BitVec 16 := (rightHalf x).extractLsb' 240 16
 
 def pad (h : H) : State := contTag h ++ (0 : BitVec 240)
-def first (h : H) (l r : BitVec 238) : Key :=
-  (firstTag h ++ ((0 : BitVec 2) ++ r)) ++ ((0 : BitVec 18) ++ l)
+def first (h : H) (l r : BitVec 239) : Key :=
+  (firstTag h ++ ((0 : BitVec 1) ++ r)) ++ ((0 : BitVec 17) ++ l)
 def cont (h : H) (y : State) : Key := pad h ++ y
 
 def U (x : Key) : Prop := tag x = 0
@@ -116,31 +116,31 @@ theorem class_coverage (x : Key) : U x ∨ (∃ h : H, InHeight h x) ∨ Other x
   · exact Or.inr (Or.inl hh)
   · exact Or.inr (Or.inr ⟨hu, fun h hc => hh ⟨h, hc⟩⟩)
 
-theorem first_class (h : H) (l r : BitVec 238) : First h (first h l r) := by
+theorem first_class (h : H) (l r : BitVec 239) : First h (first h l r) := by
   unfold First tag rightHalf first
   rw [BitVec.extractLsb'_append_eq_left, BitVec.extractLsb'_append_eq_left]
 
-theorem first_left (h : H) (l r : BitVec 238) :
-    leftHalf (first h l r) = (0 : BitVec 18) ++ l := by
+theorem first_left (h : H) (l r : BitVec 239) :
+    leftHalf (first h l r) = (0 : BitVec 17) ++ l := by
   exact BitVec.extractLsb'_append_eq_right
 
-theorem first_right (h : H) (l r : BitVec 238) :
-    rightHalf (first h l r) = firstTag h ++ ((0 : BitVec 2) ++ r) := by
+theorem first_right (h : H) (l r : BitVec 239) :
+    rightHalf (first h l r) = firstTag h ++ ((0 : BitVec 1) ++ r) := by
   exact BitVec.extractLsb'_append_eq_left
 
--- Canonical child round-trip; use the actual low-238 fields rather than overwrite arbitrary bits.
-theorem first_pair_inj {h : H} {l r l' r' : BitVec 238}
+-- Canonical child round-trip; use the actual low-239 fields rather than overwrite arbitrary bits.
+theorem first_pair_inj {h : H} {l r l' r' : BitVec 239}
     (e : first h l r = first h l' r') : l = l' ∧ r = r' := by
   have le := congrArg leftHalf e
   have re := congrArg rightHalf e
   simp only [first_left] at le
   simp only [first_right] at re
   constructor
-  · have hit := congrArg (fun x : State => x.extractLsb' 0 238) le
+  · have hit := congrArg (fun x : State => x.extractLsb' 0 239) le
     simpa only [BitVec.extractLsb'_append_eq_right] using hit
   · have hit := congrArg (fun x : State => x.extractLsb' 0 240) re
     simp only [BitVec.extractLsb'_append_eq_right] at hit
-    have hit' := congrArg (fun x : BitVec 240 => x.extractLsb' 0 238) hit
+    have hit' := congrArg (fun x : BitVec 240 => x.extractLsb' 0 239) hit
     simpa only [BitVec.extractLsb'_append_eq_right] using hit'
 
 -- Top 16 zero, NOT top 18 zero, for any right child of width 240 or less.
@@ -187,15 +187,17 @@ theorem U_inHeight_disjoint {h : H} {x : Key} (hu : U x) (hh : InHeight h x) : F
 theorem k_pos (h : H) : 0 < k h := by fin_cases h <;> decide
 theorem k_ge_three (h : H) : 3 ≤ k h := by fin_cases h <;> decide
 theorem b_ge (h : H) : 231 ≤ b h := by fin_cases h <;> decide
-theorem b_le (h : H) : b h ≤ 235 := by fin_cases h <;> decide
+theorem b_le (h : H) : b h ≤ 236 := by fin_cases h <;> decide
 
-/-- Hardened heights 9..16 of the frozen 98-call schedule use
-(k,b) = (3,235),(6,233),(9,232),(12,231)x5: 78 compression calls in place of 8, i.e. the
-70 additional calls per lower record reported by C1 (90*2^24+255 full-position checker calls). -/
+/-- Hardened heights 9..16 of the Win #2 schedule use
+(k,b) = (3,236),(5,234),(7,233),(10,232),(14,231)x4: sum k = 81 (CHECK_BUDGET 100 exact). -/
 theorem hardened_calls : (∑ h : H, k h) = 81 := by decide
 
-/-- Bit-level projection used by the official sources (`low240`, `low238`), and its Nat form. -/
+/-- Bit-level projection used by the official sources (`low240`, `low239`), and its Nat form. -/
 def low (n : Nat) (v : State) : Nat := v.toNat % 2^n
+
+/-- Odd-leaf `q` projection dropping bits `[48..64)` (overwritten by `offset_odd`). -/
+def mid240 (v : State) : BitVec 240 := v.extractLsb' 64 192 ++ v.extractLsb' 0 48
 
 theorem low_eq_extract (n : Nat) (v : State) : low n v = (v.extractLsb' 0 n).toNat := by
   unfold low

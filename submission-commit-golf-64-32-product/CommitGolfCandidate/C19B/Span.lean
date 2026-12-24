@@ -37,7 +37,7 @@ theorem cnt_byte_safe (s : MachineState) (x : Word) (v : BitVec 8) {t : Nat} (ht
   rw [g]
 
 theorem transfer {b : Block} {p : Nat} {s n : MachineState} {i : Instr} {fee t : Nat}
-    (hp : At p s) (small : p < 14344) (hs : Holds (b.pre p) s) (ok : row b p = true)
+    (hp : At p s) (small : p < 14346) (hs : Holds (b.pre p) s) (ok : row b p = true)
     (hi : instr p = some i) (step : Move s i n fee) (ht : t ≤ 511) :
     ∃ (q : Nat × AState) (d : Nat), edge b p d q = true ∧ At q.1 n ∧
       Holds q.2 n ∧ Keeps b s n ∧ cnt n t + fee ≤ cnt s t + d := by

@@ -31,7 +31,7 @@ theorem rowEval (b : Ctx) (ht : t ≤ 4095) (hi : i ≤ 63) (d : Data)
   by_cases six : r.h=6
   · simp only [ite_eq_right one,ite_eq_left six,normalized,List.foldl_cons,List.foldl_nil,tick,
       cellAddr ht hi _ 28 hd (by decide),hashAt,trunc238]
-    rw [val_con (n:=16383) (by decide)]
+    rw [val_con (n:=32767) (by decide)]
     exact ⟨trivial,rfl⟩
   · simp only [ite_eq_right one,ite_eq_right six,normalized,List.foldl_cons,List.foldl_nil,tick,
       cellAddr ht hi _ 30 hd (by decide),hashAt]

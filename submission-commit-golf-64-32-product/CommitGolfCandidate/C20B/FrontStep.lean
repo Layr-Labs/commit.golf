@@ -23,7 +23,7 @@ structure FrontK (td : TD) (b len a : Nat) (fs : Fields) (ns : List Nat) (s : Ma
   k256 : s.getReg .x12 = 256
   mask : s.getReg .x14 = tagMask
   k103 : s.getReg .x13 = bv 103
-  k110 : s.getReg .x16 = bv 110
+  k110 : s.getReg .x16 = bv 111
 
 theorem FrontK.pc {td : TD} {b len a : Nat} {fs : Fields} {ns : List Nat} {s : MachineState}
     (h : FrontK td b len a fs ns s) (w : Word) : FrontK td b len a fs ns (s.setPC w) :=

@@ -29,8 +29,8 @@ theorem padLow_toNat (x : BitVec 256) : (GradedParent.ShortTree.padLow x).toNat 
   rw [app_toNat, BitVec.extractLsb'_toNat]
   simp
 
-theorem narrowStore_toNat (x : BitVec 256) : (T.Rows.narrowStore x).toNat = x.toNat % 2 ^ 238 := by
-  unfold T.Rows.narrowStore GradedParent.low238
+theorem narrowStore_toNat (x : BitVec 256) : (T.Rows.narrowStore x).toNat = x.toNat % 2 ^ 239 := by
+  unfold T.Rows.narrowStore
   rw [app_toNat, BitVec.extractLsb'_toNat]
   simp
 
@@ -44,7 +44,7 @@ theorem U_of_lt {x : T.Key} (hx : x.toNat < 2 ^ 496) : T.U x := by
   rw [Nat.mod_eq_of_lt (h1.trans (by norm_num)), Nat.div_eq_of_lt h1]
   rfl
 
-theorem first_toNat (h : T.H) (l r : BitVec 238) :
+theorem first_toNat (h : T.H) (l r : BitVec 239) :
     (T.first h l r).toNat = l.toNat + 2 ^ 256 * (r.toNat + 2 ^ 240 * (h.val + 10)) := by
   unfold T.first T.firstTag
   rw [app_toNat, app_toNat, app_toNat, app_toNat, ofNat_toNat_lt (by omega)]
@@ -114,15 +114,15 @@ theorem step_wide {rows : List PublicRow} {node X S : Nat} {K : T.Key} {Y : T.St
 theorem step_narrow {rows : List PublicRow} {node X S : Nat} {K : T.Key} {Y : T.State}
     (hX : X < 2 ^ 240) (hS : S < 2 ^ 240) (hK : K.toNat = oriented node X S)
     (mem : PublicRow.compression K Y ∈ rows) :
-    T.Rows.StepAt rows .narrow node (BitVec.ofNat 256 X) (BitVec.ofNat 256 (Y.toNat % 2 ^ 238)) := by
+    T.Rows.StepAt rows .narrow node (BitVec.ofNat 256 X) (BitVec.ofNat 256 (Y.toNat % 2 ^ 239)) := by
   refine ⟨BitVec.ofNat 256 S, Y, ?_, ?_, ?_⟩
   · unfold T.Rows.row; rw [← key_eq (by omega) (by omega) hK]; exact mem
   · rw [← key_eq (by omega) (by omega) hK]; exact U_of_lt (by rw [hK]; exact oriented_lt _ _ _ hX hS)
   · apply BitVec.eq_of_toNat_eq
     rw [narrowStore_toNat, ofNat_toNat_lt (by omega)]
 
-theorem hardKey_toNat (h : T.H) (node X S : Nat) (hX : X < 2 ^ 238) (hS : S < 2 ^ 238) :
-    (T.Rows.hardKey h node (T.Rows.c238 (BitVec.ofNat 256 X)) (BitVec.ofNat 238 S)).toNat =
+theorem hardKey_toNat (h : T.H) (node X S : Nat) (hX : X < 2 ^ 239) (hS : S < 2 ^ 239) :
+    (T.Rows.hardKey h node (T.Rows.c238 (BitVec.ofNat 256 X)) (BitVec.ofNat 239 S)).toNat =
       oriented node X S + 2 ^ 496 * (h.val + 10) := by
   have c : (T.Rows.c238 (BitVec.ofNat 256 X)).toNat = X := by
     unfold T.Rows.c238; rw [BitVec.extractLsb'_toNat, ofNat_toNat_lt (by omega)]
@@ -133,13 +133,13 @@ theorem hardKey_toNat (h : T.H) (node X S : Nat) (hX : X < 2 ^ 238) (hS : S < 2 
   · rw [first_toNat, c, ofNat_toNat_lt hS]; ring
 
 theorem step_hard (h : T.H) {rows : List PublicRow} {node X S : Nat} {K : T.Key} (f : T.Key → T.State)
-    (hX : X < 2 ^ 238) (hS : S < 2 ^ 238) (hK : K.toNat = oriented node X S + 2 ^ 496 * (h.val + 10))
+    (hX : X < 2 ^ 239) (hS : S < 2 ^ 239) (hK : K.toNat = oriented node X S + 2 ^ 496 * (h.val + 10))
     (mem : ∀ j < T.k h, PublicRow.compression (ck f (padN h) K j) (f (ck f (padN h) K j)) ∈ rows) :
     T.Rows.StepAt rows (.hard h) node (BitVec.ofNat 256 X)
       (BitVec.ofNat 256 ((f (ck f (padN h) K (T.k h - 1))).toNat % 2 ^ T.b h)) := by
-  have eK : K = T.Rows.hardKey h node (T.Rows.c238 (BitVec.ofNat 256 X)) (BitVec.ofNat 238 S) := by
+  have eK : K = T.Rows.hardKey h node (T.Rows.c238 (BitVec.ofNat 256 X)) (BitVec.ofNat 239 S) := by
     apply BitVec.eq_of_toNat_eq; rw [hK, hardKey_toNat h node X S hX hS]
-  refine ⟨T.Rows.canonical_of_lt (by rw [ofNat_toNat_lt (by omega)]; exact hX), BitVec.ofNat 238 S,
+  refine ⟨T.Rows.canonical_of_lt (by rw [ofNat_toNat_lt (by omega)]; exact hX), BitVec.ofNat 239 S,
     f (ck f (padN h) K (T.k h - 1)), ⟨?_, f, ?_, ?_⟩, ?_⟩
   · rw [← eK]; exact (eK ▸ T.Rows.hardKey_first h node _ _)
   · intro j hj

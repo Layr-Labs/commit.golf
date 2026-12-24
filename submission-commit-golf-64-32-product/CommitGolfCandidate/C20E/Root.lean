@@ -76,16 +76,16 @@ theorem cap_loop (o : Oracle) {d : DigestTape} {p : Positions} (pos : 0 < p.card
     obtain ⟨t,rt,at',state⟩ := cap_dec o a g hi l v
     exact wp_reach (r.trans rt) (ih (by omega) at' state)
 
-private theorem decA_cov : covers 14340 [Instr.ADDI .x26 .x26 4095, .ADDI .x1 .x0 256] = true := by decide +kernel
-private theorem decA_op : instr 14342 = some (.BGEU .x26 .x1 7972) := by decide +kernel
-private theorem decA_opj : instr 14343 = some (.JAL .x0 (BitVec.ofNat 21 (2097152 - 4 * (14343 - 5281)))) := by decide +kernel
+private theorem decA_cov : covers 14342 [Instr.ADDI .x26 .x26 4095, .ADDI .x1 .x0 256] = true := by decide +kernel
+private theorem decA_op : instr 14344 = some (.BGEU .x26 .x1 7964) := by decide +kernel
+private theorem decA_opj : instr 14345 = some (.JAL .x0 (BitVec.ofNat 21 (2097152 - 4 * (14345 - 5281)))) := by decide +kernel
 
 private theorem CapRegs.setPC {s : MachineState} {n : Nat} {w : Word} (h : CapRegs s n) :
     CapRegs (s.setPC w) n :=
   ⟨h.x5, h.x8, h.x9, h.x11, h.x13, h.x26⟩
 
 theorem decrementA (o : Oracle) {s : MachineState} {n : Nat}
-    (pc : At 14340 s) (g : CapRegs s (n+1)) (lo : 255 ≤ n) (hi : n < 511) :
+    (pc : At 14342 s) (g : CapRegs s (n+1)) (lo : 255 ≤ n) (hi : n < 511) :
     ∃ t, Reach o s t [] ∧ At (if n=255 then 5281 else 14287) t ∧ CapRegs t n ∧ t.mem = s.mem := by
   let code := [Instr.ADDI .x26 .x26 4095, .ADDI .x1 .x0 256]
   have ok : linearOK s code := by
@@ -102,7 +102,7 @@ theorem decrementA (o : Oracle) {s : MachineState} {n : Nat}
   have ug : ∀ q, q ≠ .x1 → q ≠ .x26 → u.getReg q = s.getReg q := by
     intro q h1 h26
     simp [u, code, seq, List.foldl, execInstrBr, MachineState.getReg, MachineState.setReg, MachineState.setPC, h1, h26]
-  have run := one_step (o := o) (i := .BGEU .x26 .x1 7972) (show At 14342 u from a) decA_op (by simp) rfl
+  have run := one_step (o := o) (i := .BGEU .x26 .x1 7964) (show At 14344 u from a) decA_op (by simp) rfl
   simp only [execInstrBr] at run
   have hult : (u.getReg .x26).ult (u.getReg .x1) = decide (n < 256) := by
     rw [x26, x1, ult_bv (by omega) (by decide)]
@@ -111,7 +111,7 @@ theorem decrementA (o : Oracle) {s : MachineState} {n : Nat}
   · have hlt : decide (n < 256) = true := by simp [hz]
     simp only [hlt] at run
     let v := u.setPC (u.pc + 4)
-    have av : At 14343 v := at_step a (by decide)
+    have av : At 14345 v := at_step a (by decide)
     obtain ⟨t,rt,at',G,M,_⟩ := jal_back (o := o) 5281 av decA_opj (by decide) (by decide)
     rw [ite_eq_left hz]
     refine ⟨t,(r.trans run).trans rt,at',⟨?_,?_,?_,?_,?_,?_⟩,(show t.mem = v.mem from funext M).trans um⟩
@@ -131,14 +131,14 @@ theorem decrementA (o : Oracle) {s : MachineState} {n : Nat}
        (ug .x11 (by decide) (by decide)).trans g.x11,
        (ug .x13 (by decide) (by decide)).trans g.x13,
        x26⟩
-    have at' : At 14287 (u.setPC (u.pc + signExtend13 7972)) := by
+    have at' : At 14287 (u.setPC (u.pc + signExtend13 7964)) := by
       unfold At
-      change (u.pc + signExtend13 7972).toNat = 4096 + 4 * 14287
-      have hu : u.pc.toNat = 4096 + 4 * 14342 := a
-      have hse : (signExtend13 7972).toNat = 2 ^ 64 - 220 := by decide
+      change (u.pc + signExtend13 7964).toNat = 4096 + 4 * 14287
+      have hu : u.pc.toNat = 4096 + 4 * 14344 := a
+      have hse : (signExtend13 7964).toNat = 2 ^ 64 - 228 := by decide
       rw [BitVec.toNat_add, hu, hse]
       omega
-    exact ⟨u.setPC (u.pc + signExtend13 7972), r.trans run, at', hg.setPC, um⟩
+    exact ⟨u.setPC (u.pc + signExtend13 7964), r.trans run, at', hg.setPC, um⟩
 
 theorem cap_loopA (o : Oracle) {d : DigestTape} {p : Positions} (pos : 0 < p.card)
     {s : MachineState} {n : Nat} (lo : 255 ≤ n) (hi : n ≤ 511)

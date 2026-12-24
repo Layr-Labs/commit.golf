@@ -136,10 +136,11 @@ theorem sysTrace {a : Env} {s : MachineState} {x y t i c q : Nat} {z : Result} {
       rw [h.fixed len (by decide)]
       exact l
     apply privateRun hf (h.fixed tag (by decide)) (h.fixed len (by decide)) valid
-    obtain ⟨pc,reg⟩ := after_bits s (s.getReg .x10) (b.w q)
+    obtain ⟨pc,reg⟩ := after_bits s (s.getReg .x10) (b.w (q+1) ++ b.w q)
     apply tail _ _ pc (h.same reg)
     unfold regs at a₀ l
-    simp only [play,List.foldl_cons,List.foldl_nil,tick,see,reg,write_view s (s.getReg .x10) (b.w q) (by decide : 120%8=0) (by omega),a₀]
+    simp only [play,List.foldl_cons,List.foldl_nil,tick,see,reg,
+      write_view s (s.getReg .x10) (b.w (q+1) ++ b.w q) (by decide : 256%8=0) (by omega),a₀]
   contradiction
 
 end C20A

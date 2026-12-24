@@ -48,8 +48,11 @@ theorem complete_mono {a c : List PublicRow} (inc : ∀ v ∈ a, v ∈ c)
   obtain ⟨hf, f, cv, fin⟩ := w
   exact ⟨hf, f, fun i hi => inc _ (cv i hi), fin⟩
 
+def midCollision (rows : List PublicRow) : Prop :=
+  ∃ x z a c, row rows x a ∧ row rows z c ∧ x ≠ z ∧ mid240 a = mid240 c
+
 def ordinaryCollision (rows : List PublicRow) : Prop :=
-  ∃ x z a c, row rows x a ∧ row rows z c ∧ x ≠ z ∧ U x ∧ U z ∧ low 238 a = low 238 c
+  ∃ x z a c, row rows x a ∧ row rows z c ∧ x ≠ z ∧ U x ∧ U z ∧ low 239 a = low 239 c
 
 def gradedCollision (rows : List PublicRow) : Prop :=
   -- C2-L repair (R3) carried over: the draft's mixed binder list does not parse.
@@ -57,17 +60,19 @@ def gradedCollision (rows : List PublicRow) : Prop :=
     low (b h) a = low (b h) c
 
 def GradedTreeWitness (rows : List PublicRow) : Prop :=
-  ordinaryCollision rows ∨ CompressionWitness rows ∨ gradedCollision rows
+  ordinaryCollision rows ∨ CompressionWitness rows ∨ midCollision rows ∨ gradedCollision rows
 
 def GradedReplayEvidence (rows : List PublicRow) : Prop :=
   GradedTreeWitness rows ∨ C3PPermWitness rows
 
 theorem tree_mono {a c : List PublicRow} (inc : ∀ v ∈ a, v ∈ c) (w : GradedTreeWitness a) :
     GradedTreeWitness c := by
-  rcases w with ⟨x,z,y,w,hx,hz,ne,ux,uz,eq⟩ | ⟨x,z,y,w,hx,hz,ne,eq⟩ | ⟨h,r,s,y,w,hr,hs,ne,eq⟩
+  rcases w with ⟨x,z,y,w,hx,hz,ne,ux,uz,eq⟩ | ⟨x,z,y,w,hx,hz,ne,eq⟩ |
+      ⟨x,z,y,w,hx,hz,ne,eq⟩ | ⟨h,r,s,y,w,hr,hs,ne,eq⟩
   · exact Or.inl ⟨x,z,y,w,inc _ hx,inc _ hz,ne,ux,uz,eq⟩
   · exact Or.inr (Or.inl ⟨x,z,y,w,inc _ hx,inc _ hz,ne,eq⟩)
-  · exact Or.inr (Or.inr ⟨h,r,s,y,w,complete_mono inc hr,complete_mono inc hs,ne,eq⟩)
+  · exact Or.inr (Or.inr (Or.inl ⟨x,z,y,w,inc _ hx,inc _ hz,ne,eq⟩))
+  · exact Or.inr (Or.inr (Or.inr ⟨h,r,s,y,w,complete_mono inc hr,complete_mono inc hs,ne,eq⟩))
 
 theorem replay_mono {a c : List PublicRow} (inc : ∀ v ∈ a, v ∈ c) (w : GradedReplayEvidence a) :
     GradedReplayEvidence c := by
@@ -116,7 +121,8 @@ theorem compressionWitness_iff (rows : List PublicRow) :
 theorem gradedTreeWitness_iff (rows : List PublicRow) :
     GradedTreeWitness rows ↔ C2.T.GradedTreeWitness (compressionPairs rows) := by
   simp only [GradedTreeWitness, C2.T.GradedTreeWitness, ordinaryCollision, C2.T.ordinaryCollision,
-    gradedCollision, C2.T.gradedCollision, row_iff, completeChain_iff, compressionWitness_iff]
+    midCollision, C2.T.midCollision, gradedCollision, C2.T.gradedCollision,
+    row_iff, completeChain_iff, compressionWitness_iff]
 
 /-! ### Terminal-cache event -/
 

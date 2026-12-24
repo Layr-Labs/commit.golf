@@ -2,7 +2,7 @@ import CommitGolfCandidate.C20C.EpiRun
 import CommitGolfCandidate.C20C.Adv
 set_option linter.deprecated false
 
-/-! # C20-C. One complete record (4398 → next record or 5221) -/
+/-! # C20-C. One complete Win #2 record (4398 → next record or 5221) -/
 namespace C20C
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp
 open GradedTwoPermutation.Checker GradedTwoPermutation.Sampling
@@ -44,50 +44,44 @@ theorem record_run {o : Oracle} {s : MachineState} {X v A Q c : Nat} (i : Index)
     (Ev : ∀ k, k < 32 → (s.getMem (bv (v + 8 * k))).toNat = e.toNat / 2 ^ (64 * k) % 2 ^ 64)
     (alX : X % 8 = 0) (hX : X + 8 ≤ 68719476736) (alv : v % 8 = 0) (lov : 49152 ≤ v) (hvA : v + 256 ≤ A)
     (alA : A % 8 = 0) (hA : A + 448 ≤ 68719476736)
-    (loT : 32768 * 8 ≤ Q) (hvQ : v + 256 ≤ 8 * (Q / 64)) (hiT : 8 * ((Q + 626) / 64) + 16 ≤ 68719476736) :
+    (loT : 32768 * 8 ≤ Q) (hiT : 8 * ((Q + 578) / 64) + 16 ≤ 68719476736) :
     (∃ t L, Reach o s t L ∧ At 5313 t) ∨
     (∃ t L, Reach o s t L ∧ At (if c = 1 then 5221 else 4398) t ∧
       C18.Trace L o.compression o.permutation i
-        (BitVec.ofNat 120 ((s.getMem (bv A)).toNat +
-          2 ^ 64 * window2 (s.getMem (bv (8 * (Q / 64)))) (s.getMem (bv (8 * (Q / 64) + 8))) (Q % 64) 56))
+        (BitVec.ofNat 128 ((s.getMem (bv A)).toNat + 2 ^ 64 * (s.getMem (bv (A + 8))).toNat))
         (entryWords e) ∧
       T.Rows.Path (T.Rows.GradedStep L) (nodeAt i.val 0) 0 15
         (C18.digest o.compression o.permutation i (entryWords e)
-          (BitVec.ofNat 120 ((s.getMem (bv A)).toNat +
-            2 ^ 64 * window2 (s.getMem (bv (8 * (Q / 64)))) (s.getMem (bv (8 * (Q / 64) + 8))) (Q % 64) 56)))
+          (BitVec.ofNat 128 ((s.getMem (bv A)).toNat + 2 ^ 64 * (s.getMem (bv (A + 8))).toNat)))
         (BitVec.ofNat 256 (nw t (slotOf i.val) 4)) ∧
       nw t (slotOf i.val) 4 < 2 ^ 231 ∧ t.getByte (bv (seenOf i.val)) ≠ 0 ∧
       t.getReg .x18 = bv (X + 8) ∧ t.getReg .x14 = bv (v + 256) ∧ t.getReg .x16 = bv (c - 1) ∧
-      t.getReg .x15 = bv (A + 384) ∧ t.getReg .x22 = bv (8 * ((Q + 626) / 64)) ∧
-      t.getReg .x23 = bv ((Q + 626) % 64) ∧ t.getReg .x5 = 0 ∧ PadOK t ∧
+      t.getReg .x15 = bv (A + 392) ∧ t.getReg .x22 = bv (8 * ((Q + 578) / 64)) ∧
+      t.getReg .x23 = bv ((Q + 578) % 64) ∧ t.getReg .x5 = 0 ∧ PadOK t ∧
       (∀ q, RK q → t.getReg q = s.getReg q) ∧
-      (∀ x < W64, 336 ≤ x → (x < v ∨ v + 256 ≤ x) → x ≠ seenOf i.val →
+      (∀ x < W64, 336 ≤ x → (x < 4096 ∨ 4304 ≤ x) → (x < v ∨ v + 256 ≤ x) → x ≠ seenOf i.val →
         (x < slotOf i.val ∨ slotOf i.val + 32 ≤ x) → t.getByte (bv x) = s.getByte (bv x)) ∧
       (s.getByte (bv (seenOf i.val)) ≠ 0 → nw t (slotOf i.val) 4 = nw s (slotOf i.val) 4)) := by
   have hI : i.val < 2 ^ 24 := i.isLt
   set I := i.val with hIdef
   -- prologue
   obtain ⟨t1, Lp, Pin, R1, A1, mq, mr, mp, PIN, DIG, y19, y26, y15, y22, y23, y11, y13, G1, M1⟩ :=
-    prologue_run (o := o) pc r18 r14 r15 r22 r23 r5 mI hI alX hX alv (by omega) (by omega) alA (by omega) hvA hvQ (by omega)
+    prologue_run (o := o) pc r18 r14 r15 r22 r23 r5 mI hI alX hX alv (by omega) (by omega) alA (by omega) hvA
   obtain ⟨TR, DG⟩ := leaf_of_prologue (o := o) (Pin := Pin) i e _
-    (by have := (s.getMem (bv A)).isLt
-        have : window2 (s.getMem (bv (8 * (Q / 64)))) (s.getMem (bv (8 * (Q / 64) + 8))) (Q % 64) 56 < 2 ^ 56 :=
-          Nat.mod_lt _ (by positivity)
-        omega)
+    (by have := (s.getMem (bv A)).isLt; have := (s.getMem (bv (A + 8))).isLt; omega)
     Ev alv (by omega) mq mr mp PIN DIG
   have g1 : ∀ q, RK q → t1.getReg q = s.getReg q := fun q h =>
     G1 q (h.ne (by decide)) (h.ne (by decide)) (h.ne (by decide)) (h.ne (by decide)) (h.ne (by decide))
       (h.ne (by decide)) (h.ne (by decide)) (h.ne (by decide)) (h.ne (by decide)) (h.ne (by decide))
-      (h.ne (by decide)) (h.ne (by decide)) (h.ne (by decide))
+      (h.ne (by decide))
   have k1 : ∀ q, q = .x5 ∨ q = .x9 ∨ q = .x14 ∨ q = .x16 ∨ q = .x18 →
       t1.getReg q = s.getReg q := by
-    intro q hq
-    apply G1 <;> rcases hq with h | h | h | h | h <;> subst h <;> decide
+    intro q hq; apply G1 <;> rcases hq with h | h | h | h | h <;> subst h <;> decide
   -- levels
   obtain ⟨t2, Ll, R2, A2, P2, b2, I2, F2⟩ :=
-    levels_run (o := o) (I := I) (A := A + 8) (Q := Q + 56) (D := (1 - I % 2) * 184 + 120) A1 hI y19 y26 y15
+    levels_run (o := o) (I := I) (A := A + 16) (Q := Q) (D := (1 - I % 2) * 184 + 120) A1 hI y19 y26 y15
       y22 y23 (by rw [k1 _ (by simp)]; exact r5) y11 y13 (by omega) (by omega) (by omega) (by omega) (by omega)
-      (by omega) (by omega) (by rw [show Q + 56 + 570 = Q + 626 by omega]; exact hiT)
+      (by omega) loT hiT
   rw [DG, ofNat_toNat256] at P2
   have k2 : ∀ q, RK q → t2.getReg q = t1.getReg q := fun q h => F2.1 q h.kept
   -- epilogue
@@ -113,17 +107,16 @@ theorem record_run {o : Oracle} {s : MachineState} {X v A Q c : Nat} (i : Index)
     w18, w14, w16, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [nwt]; exact path_mono (fun x hx => by simp [hx]) P2
   · rw [G4 _ (by decide) (by decide) (by decide), G3 _ (by decide) (by decide) (by decide) (by decide)]
-    rw [show A + 384 = A + 8 + 376 by ring]; exact I2.r15
+    rw [show A + 392 = A + 16 + 376 by ring]; exact I2.r15
   · rw [G4 _ (by decide) (by decide) (by decide), G3 _ (by decide) (by decide) (by decide) (by decide)]
-    rw [show Q + 626 = Q + 56 + 570 by ring]; exact I2.r22
+    exact I2.r22
   · rw [G4 _ (by decide) (by decide) (by decide), G3 _ (by decide) (by decide) (by decide) (by decide)]
-    rw [show Q + 626 = Q + 56 + 570 by ring]; exact I2.r23
+    exact I2.r23
   · rw [G4 _ (by decide) (by decide) (by decide), G3 _ (by decide) (by decide) (by decide) (by decide)]
     exact I2.r5
   · have pm : ∀ a, a % 8 = 0 → a < 328 → t.getMem (bv a) = t2.getMem (bv a) := fun a al ha => by
       rw [M4]
-      exact mem_of_bytes al al (by omega) (by omega) fun j hj =>
-        B3 _ (by omega) (by omega) (by omega)
+      exact mem_of_bytes al al (by omega) (by omega) fun j hj => B3 _ (by omega) (by omega) (by omega)
     exact ⟨by rw [pm 160 (by decide) (by decide)]; exact I2.pad.1,
       by rw [pm 168 (by decide) (by decide)]; exact I2.pad.2.1,
       by rw [pm 176 (by decide) (by decide)]; exact I2.pad.2.2.1,
@@ -132,19 +125,19 @@ theorem record_run {o : Oracle} {s : MachineState} {X v A Q c : Nat} (i : Index)
     rw [G4 q (h.ne (by decide)) (h.ne (by decide)) (h.ne (by decide)),
       G3 q (h.ne (by decide)) (h.ne (by decide)) (h.ne (by decide)) (h.ne (by decide)),
       k2 q h, g1 q h]
-  · intro x hx lo ov ns osl
+  · intro x hx lo scr ov ns osl
     rw [B4, B3 x hx ns osl]
     apply byte_of_word hx
-    rw [F2.2 _ (by omega) (by omega) (by omega), M1 _ (by omega) (by omega) (by omega) (by omega)]
+    rw [F2.2 _ (by omega) (by omega) (by omega), M1 _ (by omega) (by omega) (by omega) (by omega) (by omega)]
   · intro hs
     have hg : I / 32768 < 512 := by omega
     have sb : t2.getByte (bv (512 + I / 32768)) = s.getByte (bv (512 + I / 32768)) := by
       apply byte_of_word (by omega)
-      rw [F2.2 _ (by omega) (by omega) (by omega), M1 _ (by omega) (by omega) (by omega) (by omega)]
+      rw [F2.2 _ (by omega) (by omega) (by omega), M1 _ (by omega) (by omega) (by omega) (by omega) (by omega)]
     have W := U3 (by rw [sb]; exact hs)
     unfold slotOf
     apply nw_congr
     intro j hj
-    rw [M4, W, F2.2 _ (by omega) (by omega) (by omega), M1 _ (by omega) (by omega) (by omega) (by omega)]
+    rw [M4, W, F2.2 _ (by omega) (by omega) (by omega), M1 _ (by omega) (by omega) (by omega) (by omega) (by omega)]
 
 end C20C

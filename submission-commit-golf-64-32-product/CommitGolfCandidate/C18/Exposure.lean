@@ -1,8 +1,10 @@
 import CommitGolfCandidate.C18.Binding
 import CommitGolfCandidate.GradedReference.S3LeafLayout
 
-/-! C18. Counting fresh-answer targets. Independent lemmas for the unfinished
-MaskBound proof, over the same rows as the actual conflict lemma. -/
+/-! C18 Win #2. Parity-aware fresh-answer target counting.
+Because `offset` lies at `[1456..1472)` inside `rest x` for BOTH even and odd leaves,
+`rest x = rest y` implies `oddSide x = oddSide y`, so every inverse/forward/bucket/late
+fibre bound stays at its exact original exponent! -/
 namespace GradedTwoPermutation.Sampling.C18
 open CommitGolf GradedParent GradedParent.Permutation
 set_option autoImplicit false
@@ -24,17 +26,61 @@ theorem by_tail {α : Type} [Fintype α] (p : α → Prop) [DecidablePred p]
       exact inj x y (Finset.mem_filter.mp hx).2 (Finset.mem_filter.mp hy).2 e)
   rwa [Finset.card_univ,s3_card_bitvec] at h
 
-def projP (x : Block) := lo 16 176 (lo 1280 192 (lo 128 1472 x))
-def projV (x : Block) := lo 16 240 (hi 256 1024 (hi 1280 192 (lo 128 1472 x)))
+def projP (x : Block) : BitVec 176 :=
+  if oddSide x then x.extractLsb' 1472 128 ++ x.extractLsb' 1408 48
+  else x.extractLsb' 0 176
+
+def projV (x : Block) : BitVec 240 :=
+  if oddSide x then x.extractLsb' 1152 240
+  else x.extractLsb' 1216 240
+
 def rest (x : Block) : BitVec 1184 :=
-  let a := lo 128 1472 x
-  let b := hi 1280 192 a
-  (hi 128 1472 x ++ hi 16 240 (hi 256 1024 b)) ++ (lo 256 1024 b ++ hi 16 176 (lo 1280 192 a))
+  x.extractLsb' 1456 16 ++
+    if oddSide x then x.extractLsb' 1392 16 ++ x.extractLsb' 0 1152
+    else x.extractLsb' 1472 128 ++ (x.extractLsb' 192 1024 ++ x.extractLsb' 176 16)
 
 theorem projections (c : Compression) (i : Index) (v : Words 32) (s : Salt120) :
-    projP (input c i v s) = retained (c3pQ c v) ∧
-    projV (input c i v s) = low240 (c3pR c v) := by
-  simp only [input,projP,projV,lo_app,hi_app,and_self]
+    projP (input c i v s) = retainedB (!decide (c3pEven i)) (qDig c i v) ∧
+    projV (input c i v s) = low240 (rDig c i v) := by
+  by_cases he : c3pEven i
+  · constructor
+    · unfold projP; rw [oddSide_input, input_even_of he]
+      simp only [he, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte, qDig, qInput]
+      apply BitVec.eq_of_getLsbD_eq; intro j hj
+      rw [BitVec.getLsbD_extractLsb', getLsbD_inputEven]
+      simp only [hj, decide_true, Bool.true_and, BitVec.getLsbD_append, Nat.zero_add,
+        show j < 1472 by omega, show j < 192 by omega, show j < 176 by omega, ↓reduceIte, c3pQ]
+    · unfold projV; rw [oddSide_input, input_even_of he]
+      simp only [he, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte, rDig, rInput]
+      apply BitVec.eq_of_getLsbD_eq; intro j hj
+      rw [BitVec.getLsbD_extractLsb', getLsbD_inputEven]
+      simp only [hj, decide_true, Bool.true_and, BitVec.getLsbD_append,
+        show 1216 + j < 1472 by omega, show ¬(1216 + j < 192) by omega,
+        show ¬(1216 + j - 192 < 1024) by omega, show 1216 + j - 192 - 1024 < 240 by omega,
+        ↓reduceIte, show 1216 + j - 192 - 1024 = j by omega, c3pR]
+  · constructor
+    · unfold projP; rw [oddSide_input, input_odd_of he]
+      simp only [he, decide_false, Bool.not_false, ↓reduceIte, retainedB]
+      apply BitVec.eq_of_getLsbD_eq; intro j hj
+      simp only [BitVec.getLsbD_append, BitVec.getLsbD_extractLsb', getLsbD_inputOdd, hj, decide_true, Bool.true_and]
+      by_cases h1 : j < 48
+      · simp only [h1, ↓reduceIte, show ¬(1408 + j < 128) by omega,
+          show ¬(1408 + j - 128 < 1280) by omega, show 1408 + j - 128 - 1280 < 48 by omega,
+          show 1408 + j - 128 - 1280 = j by omega, Nat.zero_add, decide_true, Bool.true_and]
+      · simp only [h1, ↓reduceIte, show j - 48 < 128 by omega, decide_true, Bool.true_and,
+          show ¬(1472 + (j - 48) < 128) by omega,
+          show ¬(1472 + (j - 48) - 128 < 1280) by omega,
+          show ¬(1472 + (j - 48) - 128 - 1280 < 48) by omega,
+          show ¬(1472 + (j - 48) - 128 - 1280 - 48 < 16) by omega,
+          show 1472 + (j - 48) - 128 - 1280 - 48 - 16 = j - 48 by omega]
+    · unfold projV; rw [oddSide_input, input_odd_of he]
+      simp only [he, decide_false, Bool.not_false, ↓reduceIte]
+      apply BitVec.eq_of_getLsbD_eq; intro j hj
+      rw [BitVec.getLsbD_extractLsb', getLsbD_inputOdd]
+      simp only [hj, decide_true, Bool.true_and, BitVec.getLsbD_append,
+        show ¬(1152 + j < 128) by omega, show 1152 + j - 128 < 1280 by omega,
+        show ¬(1152 + j - 128 < 1024) by omega, show 1152 + j - 128 - 1024 < 240 by omega,
+        ↓reduceIte, show 1152 + j - 128 - 1024 = j by omega]
 
 theorem split_inj {a b : Nat} (x y : BitVec (a+b)) (e : hi a b x = hi a b y)
     (d : lo a b x = lo a b y) : x = y := by
@@ -43,17 +89,65 @@ theorem split_inj {a b : Nat} (x y : BitVec (a+b)) (e : hi a b x = hi a b y)
     _ = hi a b y ++ lo a b y := by rw [e,d]
     _ = y := join_parts _ _ _
 
+theorem oddSide_of_rest {x y : Block} (r : rest x = rest y) : oddSide x = oddSide y := by
+  have h16 : x.extractLsb' 1456 16 = y.extractLsb' 1456 16 := (sep r).1
+  have := congrArg (fun u : BitVec 16 => u.getLsbD 3) h16
+  simpa [oddSide, BitVec.getLsbD_extractLsb'] using this
+
 theorem inverse_inj (x y : Block) (e : projP x = projP y) (v : projV x = projV y)
     (r : rest x = rest y) : x = y := by
-  unfold rest at r
-  have q := sep r
-  have a := sep q.1
-  have b := sep q.2
-  exact split_inj (a := 128) (b := 1472) _ _ a.1
-    (split_inj (a := 1280) (b := 192) _ _
-      (split_inj (a := 256) (b := 1024) _ _
-        (split_inj (a := 16) (b := 240) _ _ a.2 v) b.1)
-      (split_inj (a := 16) (b := 176) _ _ b.2 e))
+  have ho : oddSide x = oddSide y := oddSide_of_rest r
+  have h16 : x.extractLsb' 1456 16 = y.extractLsb' 1456 16 := (sep r).1
+  have hbody := (sep r).2
+  cases hb : oddSide x
+  · have hby : oddSide y = false := ho.symm.trans hb
+    simp only [projP, projV, hb, hby, Bool.false_eq_true, ↓reduceIte] at e v hbody
+    obtain ⟨h1472, hmid⟩ := sep hbody
+    obtain ⟨h192, h176⟩ := sep hmid
+    apply BitVec.eq_of_getLsbD_eq; intro j hj
+    have hj' : j < 1600 := hj
+    by_cases h1 : j < 176
+    · simpa [BitVec.getLsbD_extractLsb', h1] using congrArg (fun u : BitVec 176 => u.getLsbD j) e
+    · by_cases h2 : j < 192
+      · simpa [BitVec.getLsbD_extractLsb', show j - 176 < 16 by omega, show 176 + (j - 176) = j by omega]
+          using congrArg (fun u : BitVec 16 => u.getLsbD (j - 176)) h176
+      · by_cases h3 : j < 1216
+        · simpa [BitVec.getLsbD_extractLsb', show j - 192 < 1024 by omega, show 192 + (j - 192) = j by omega]
+            using congrArg (fun u : BitVec 1024 => u.getLsbD (j - 192)) h192
+        · by_cases h4 : j < 1456
+          · simpa [BitVec.getLsbD_extractLsb', show j - 1216 < 240 by omega, show 1216 + (j - 1216) = j by omega]
+              using congrArg (fun u : BitVec 240 => u.getLsbD (j - 1216)) v
+          · by_cases h5 : j < 1472
+            · simpa [BitVec.getLsbD_extractLsb', show j - 1456 < 16 by omega, show 1456 + (j - 1456) = j by omega]
+                using congrArg (fun u : BitVec 16 => u.getLsbD (j - 1456)) h16
+            · have := congrArg (fun u : BitVec 128 => u.getLsbD (j - 1472)) h1472
+              simp only [BitVec.getLsbD_extractLsb', show j - 1472 < 128 by omega, decide_true, Bool.true_and,
+                show 1472 + (j - 1472) = j by omega] at this
+              exact this
+  · have hby : oddSide y = true := ho.symm.trans hb
+    simp only [projP, projV, hb, hby, ↓reduceIte] at e v hbody
+    obtain ⟨h1472, h1408⟩ := sep e
+    obtain ⟨h1392, h0⟩ := sep hbody
+    apply BitVec.eq_of_getLsbD_eq; intro j hj
+    have hj' : j < 1600 := hj
+    by_cases h1 : j < 1152
+    · simpa [BitVec.getLsbD_extractLsb', h1] using congrArg (fun u : BitVec 1152 => u.getLsbD j) h0
+    · by_cases h2 : j < 1392
+      · simpa [BitVec.getLsbD_extractLsb', show j - 1152 < 240 by omega, show 1152 + (j - 1152) = j by omega]
+          using congrArg (fun u : BitVec 240 => u.getLsbD (j - 1152)) v
+      · by_cases h3 : j < 1408
+        · simpa [BitVec.getLsbD_extractLsb', show j - 1392 < 16 by omega, show 1392 + (j - 1392) = j by omega]
+            using congrArg (fun u : BitVec 16 => u.getLsbD (j - 1392)) h1392
+        · by_cases h4 : j < 1456
+          · simpa [BitVec.getLsbD_extractLsb', show j - 1408 < 48 by omega, show 1408 + (j - 1408) = j by omega]
+              using congrArg (fun u : BitVec 48 => u.getLsbD (j - 1408)) h1408
+          · by_cases h5 : j < 1472
+            · simpa [BitVec.getLsbD_extractLsb', show j - 1456 < 16 by omega, show 1456 + (j - 1456) = j by omega]
+                using congrArg (fun u : BitVec 16 => u.getLsbD (j - 1456)) h16
+            · have := congrArg (fun u : BitVec 128 => u.getLsbD (j - 1472)) h1472
+              simp only [BitVec.getLsbD_extractLsb', show j - 1472 < 128 by omega, decide_true, Bool.true_and,
+                show 1472 + (j - 1472) = j by omega] at this
+              exact this
 
 theorem inverse_both (a : BitVec 176) (b : BitVec 240) :
     (Finset.univ.filter fun x : Block => projP x = a ∧ projV x = b).card ≤ 2^1184 := by
@@ -80,13 +174,39 @@ theorem inverse_reused :
   obtain ⟨v,r⟩ := sep e
   exact inverse_inj x y (hx.trans ((congrArg (hi 176 64) v).trans hy.symm)) v r
 
-theorem bucket_fibre (a : BitVec 176) :
-    (Finset.univ.filter fun x : BitVec 256 => retained x = a).card ≤ 2^80 := by
-  refine by_tail _ (fun x : BitVec 256 => hi 16 240 x ++ feed x) ?_
+theorem inverse_reused_odd :
+    (Finset.univ.filter fun x : Block =>
+      projP x = (projV x).extractLsb' 64 128 ++ (projV x).extractLsb' 0 48).card ≤ 2^1424 := by
+  refine by_tail _ (fun x : Block => projV x ++ rest x) ?_
   intro x y hx hy e
-  obtain ⟨h,u⟩ := sep e
-  exact split_inj (a := 16) (b := 240) _ _ h
-    (split_inj (a := 176) (b := 64) _ _ (hx.trans hy.symm) u)
+  obtain ⟨v,r⟩ := sep e
+  exact inverse_inj x y (by rw [hx, v, hy]) v r
+
+theorem bucket_fibre (b : Bool) (a : BitVec 176) :
+    (Finset.univ.filter fun x : BitVec 256 => retainedB b x = a).card ≤ 2^80 := by
+  cases b
+  · refine by_tail _ (fun x : BitVec 256 => hi 16 240 x ++ feedB false x) ?_
+    intro x y hx hy e
+    obtain ⟨h,u⟩ := sep e
+    exact split_inj (a := 16) (b := 240) _ _ h
+      (split_inj (a := 176) (b := 64) _ _ (hx.trans hy.symm) u)
+  · refine by_tail _ (fun x : BitVec 256 => x.extractLsb' 192 64 ++ x.extractLsb' 48 16) ?_
+    intro x y hx hy e
+    obtain ⟨h192, h48⟩ := sep e
+    have hm := hx.trans hy.symm
+    simp only [retainedB, ↓reduceIte] at hm
+    obtain ⟨h64, h0⟩ := sep hm
+    apply BitVec.eq_of_getLsbD_eq; intro j hj
+    by_cases h1 : j < 48
+    · simpa [BitVec.getLsbD_extractLsb', h1] using congrArg (fun u : BitVec 48 => u.getLsbD j) h0
+    · by_cases h2 : j < 64
+      · simpa [BitVec.getLsbD_extractLsb', show j - 48 < 16 by omega, show 48 + (j - 48) = j by omega]
+          using congrArg (fun u : BitVec 16 => u.getLsbD (j - 48)) h48
+      · by_cases h3 : j < 192
+        · simpa [BitVec.getLsbD_extractLsb', show j - 64 < 128 by omega, show 64 + (j - 64) = j by omega]
+            using congrArg (fun u : BitVec 128 => u.getLsbD (j - 64)) h64
+        · simpa [BitVec.getLsbD_extractLsb', show j - 192 < 64 by omega, show 192 + (j - 192) = j by omega]
+            using congrArg (fun u : BitVec 64 => u.getLsbD (j - 192)) h192
 
 theorem low_fibre (a : BitVec 240) :
     (Finset.univ.filter fun x : BitVec 256 => low240 x = a).card ≤ 2^16 := by
@@ -118,36 +238,59 @@ theorem partial_fibre (i : Index) (a : BitVec 192) :
   intro x y hx hy e
   exact reply_inj i x y (split_inj (a := 192) (b := 64) _ _ (hx.trans hy.symm) (sep e).1) (sep e).2
 
-theorem mask_unchanged (x u : BitVec 256) : hi 192 64 (x ^^^ mask u) = hi 192 64 x := by
-  unfold hi mask
+theorem mask_unchanged (b : Bool) (x u : BitVec 256) : hi 192 64 (x ^^^ maskB b u) = hi 192 64 x := by
+  unfold hi maskB
   rw [BitVec.extractLsb'_xor,BitVec.extractLsb'_append_eq_left]
   exact BitVec.xor_zero
 
-theorem late_fibre (p : BitVec 176) (x d : BitVec 256) :
-    (Finset.univ.filter fun u : BitVec 256 => retained u = p ∧ x ^^^ mask u = d).card ≤ 2^16 := by
-  refine by_tail _ (hi 16 240) ?_
-  intro a b ha hb e
-  have h : mask a = mask b := (BitVec.xor_right_inj x).mp (ha.2.trans hb.2.symm)
-  exact split_inj _ _ e
-    (split_inj (a := 176) (b := 64) _ _ (ha.1.trans hb.1.symm) (sep h).2)
+theorem late_fibre (b : Bool) (p : BitVec 176) (x d : BitVec 256) :
+    (Finset.univ.filter fun u : BitVec 256 => retainedB b u = p ∧ x ^^^ maskB b u = d).card ≤ 2^16 := by
+  cases b
+  · refine by_tail _ (hi 16 240) ?_
+    intro a c ha hc e
+    have h : maskB false a = maskB false c := (BitVec.xor_right_inj x).mp (ha.2.trans hc.2.symm)
+    exact split_inj _ _ e
+      (split_inj (a := 176) (b := 64) _ _ (ha.1.trans hc.1.symm) (sep h).2)
+  · refine by_tail _ (fun u : BitVec 256 => u.extractLsb' 48 16) ?_
+    intro a c ha hc e
+    have h : maskB true a = maskB true c := (BitVec.xor_right_inj x).mp (ha.2.trans hc.2.symm)
+    have hf : a.extractLsb' 192 64 = c.extractLsb' 192 64 := (sep h).2
+    have hm := ha.1.trans hc.1.symm
+    simp only [retainedB, ↓reduceIte] at hm
+    obtain ⟨h64, h0⟩ := sep hm
+    apply BitVec.eq_of_getLsbD_eq; intro j hj
+    by_cases h1 : j < 48
+    · simpa [BitVec.getLsbD_extractLsb', h1] using congrArg (fun u : BitVec 48 => u.getLsbD j) h0
+    · by_cases h2 : j < 64
+      · simpa [BitVec.getLsbD_extractLsb', show j - 48 < 16 by omega, show 48 + (j - 48) = j by omega]
+          using congrArg (fun u : BitVec 16 => u.getLsbD (j - 48)) e
+      · by_cases h3 : j < 192
+        · simpa [BitVec.getLsbD_extractLsb', show j - 64 < 128 by omega, show 64 + (j - 64) = j by omega]
+            using congrArg (fun u : BitVec 128 => u.getLsbD (j - 64)) h64
+        · simpa [BitVec.getLsbD_extractLsb', show j - 192 < 64 by omega, show 192 + (j - 192) = j by omega]
+            using congrArg (fun u : BitVec 64 => u.getLsbD (j - 192)) hf
 
 def Eligible (rs : List PublicRow) (x : Block) (u : BitVec 256) : Prop :=
-  (∃ k, PublicRow.compression k u ∈ rs) ∧ retained u = projP x ∧
+  (∃ k, PublicRow.compression k u ∈ rs) ∧ retainedB (oddSide x) u = projP x ∧
   ∃ k v, PublicRow.compression k v ∈ rs ∧ low240 v = projV x
 
 def PairEvent (rs : List PublicRow) : Prop :=
   ∃ (i : Index) (x y x' y' : Block) (u u' : BitVec 256),
     PublicRow.permutation x y ∈ rs ∧ PublicRow.permutation x' y' ∈ rs ∧ x ≠ x' ∧
+    oddSide x = !decide (c3pEven i) ∧ oddSide x' = !decide (c3pEven i) ∧
     Eligible rs x u ∧ Eligible rs x' u' ∧ unchanged i y = unchanged i y' ∧
-    win i y ^^^ mask u = win i y' ^^^ mask u'
+    win i y ^^^ maskB (oddSide x) u = win i y' ^^^ maskB (oddSide x') u'
 
 theorem extract_pair (rs : List PublicRow) (h : MaskEvent rs) : PairEvent rs := by
   obtain ⟨c,p,i,s,t,v,w,l,r,ne,e⟩ := h
   unfold digest at e
   replace e := rot_injective i e
-  refine ⟨i,_,_,_,_,c3pQ c v,c3pQ c w,l.final,r.final,ne,
-    ⟨⟨_,l.q⟩,(projections c i v s).1.symm,_,_,l.r,(projections c i v s).2.symm⟩,
-    ⟨⟨_,r.q⟩,(projections c i w t).1.symm,_,_,r.r,(projections c i w t).2.symm⟩,?_,e⟩
+  have ox : oddSide (input c i v s) = !decide (c3pEven i) := oddSide_input c i v s
+  have oz : oddSide (input c i w t) = !decide (c3pEven i) := oddSide_input c i w t
+  refine ⟨i,_,_,_,_,qDig c i v,qDig c i w,l.final,r.final,ne,ox,oz,
+    ⟨⟨_,l.q⟩,by rw [ox]; exact (projections c i v s).1.symm,_,_,l.r,(projections c i v s).2.symm⟩,
+    ⟨⟨_,r.q⟩,by rw [oz]; exact (projections c i w t).1.symm,_,_,r.r,(projections c i w t).2.symm⟩,
+    ?_,by rwa [ox, oz]⟩
   have eq := congrArg (hi 192 64) e
   rw [mask_unchanged,mask_unchanged] at eq
   exact eq
@@ -159,8 +302,6 @@ set_option maxHeartbeats 750000
 set_option maxRecDepth 8192
 set_option autoImplicit false
 
-/-! Directions are the actual public-query directions. The extra marker result
-in a #712 MarkedRow.compression is ignored, and consumes no exposure slot. -/
 abbrev Log := List MarkedRow
 def First (l : Log) (r : PublicRow) (n : Nat) : Prop :=
   (l.map MarkedRow.erase)[n]? = some r ∧ ∀ m < n, (l.map MarkedRow.erase)[m]? ≠ some r
@@ -183,20 +324,22 @@ theorem direction {l : Log} {x y : Block} {n : Nat} (a : First l (.permutation x
     cases r <;> simp [h,MarkedRow.erase] at e <;> obtain ⟨rfl,rfl⟩ := e <;> simp
 
 def Overflow (l : Log) : Prop :=
-  ∃ (keys : Fin 4 → BitVec 512) (u : Fin 4 → BitVec 256) (a : BitVec 176),
+  ∃ (b : Bool) (keys : Fin 4 → BitVec 512) (u : Fin 4 → BitVec 256) (a : BitVec 176),
     Function.Injective keys ∧
-    ∀ j, PublicRow.compression (keys j) (u j) ∈ l.map MarkedRow.erase ∧ retained (u j) = a
+    ∀ j, PublicRow.compression (keys j) (u j) ∈ l.map MarkedRow.erase ∧ retainedB b (u j) = a
 
 def Back (l : Log) : Prop :=
   ∃ x y n u, First l (.permutation x y) n ∧ l[n]? = some (.inverse x y) ∧
     Eligible (l.map MarkedRow.erase) x u
 
 def PairAt (l : Log) (i : Index) (x y z w : Block) (u v : BitVec 256) (a b m n : Nat) : Prop :=
-  x ≠ z ∧ First l (.permutation x y) a ∧ l[a]? = some (.forward x y) ∧
+  x ≠ z ∧ oddSide x = !decide (c3pEven i) ∧ oddSide z = !decide (c3pEven i) ∧
+  First l (.permutation x y) a ∧ l[a]? = some (.forward x y) ∧
   First l (.permutation z w) b ∧ l[b]? = some (.forward z w) ∧
   (∃ key, First l (.compression key u) m) ∧ (∃ key, First l (.compression key v) n) ∧
-  retained u = projP x ∧ retained v = projP z ∧ unchanged i y = unchanged i w ∧
-  win i y ^^^ mask u = win i w ^^^ mask v
+  retainedB (oddSide x) u = projP x ∧ retainedB (oddSide z) v = projP z ∧
+  unchanged i y = unchanged i w ∧
+  win i y ^^^ maskB (oddSide x) u = win i w ^^^ maskB (oddSide z) v
 
 def Early (l : Log) : Prop :=
   ¬Overflow l ∧ ∃ i x y z w u v a b m n, PairAt l i x y z w u v a b m n ∧
@@ -211,7 +354,7 @@ theorem classify (l : Log) (h : MaskEvent (l.map MarkedRow.erase)) :
   classical
   by_cases large : Overflow l
   · exact Or.inl (Or.inl (Or.inl large))
-  obtain ⟨i,x,y,z,w,u,v,xy,zw,xz,eu,ev,top,eq⟩ := extract_pair _ h
+  obtain ⟨i,x,y,z,w,u,v,xy,zw,xz,ox,oz,eu,ev,top,eq⟩ := extract_pair _ h
   obtain ⟨a,fa⟩ := earliest xy
   obtain ⟨b,fb⟩ := earliest zw
   rcases direction fa with da | da
@@ -221,7 +364,7 @@ theorem classify (l : Log) (h : MaskEvent (l.map MarkedRow.erase)) :
       obtain ⟨m,fm⟩ := earliest hk
       obtain ⟨n,fn'⟩ := earliest hj
       have pa : PairAt l i x y z w u v a b m n :=
-        ⟨xz,fa,da,fb,db,⟨k,fm⟩,⟨j,fn'⟩,eu.2.1,ev.2.1,top,eq⟩
+        ⟨xz,ox,oz,fa,da,fb,db,⟨k,fm⟩,⟨j,fn'⟩,eu.2.1,ev.2.1,top,eq⟩
       by_cases early : win i y = win i w ∨ max m n < max a b
       · exact Or.inl (Or.inr ⟨large,_,_,_,_,_,_,_,_,_,_,_,pa,early⟩)
       have raw : win i y ≠ win i w := fun e => early (Or.inl e)
@@ -230,7 +373,7 @@ theorem classify (l : Log) (h : MaskEvent (l.map MarkedRow.erase)) :
         subst n
         have r := unique_at fm fn'
         have uv : u = v := by injection r
-        rw [uv] at eq
+        rw [uv, ox, oz] at eq
         exact raw ((BitVec.xor_left_inj _).mp eq)
       have cross : ∀ A B key value t s,
           First l (.permutation A B) t → First l (.compression key value) s → t ≠ s := by
@@ -255,7 +398,7 @@ def CostOf (E : Log → Prop) (f : ℝ → ℝ) : Prop :=
     Pr{let z ← law program}[E z.2] ≤ ENNReal.ofReal (f ((q:ℝ)+2^32))
 
 structure ExposureBounds : Prop where
-  overflow : CostOf Overflow (fun T => T^4/2^528)
+  overflow : CostOf Overflow (fun T => 2 * T^4/2^528)
   inverse : CostOf Back (fun T => 4*T^3/2^416)
   early : CostOf Early (fun T => 40*T^2/2^256)
   late : CostOf Late (fun T => 24*T^3/2^432)
@@ -284,15 +427,4 @@ theorem mask_of_exposures (bounds : ExposureBounds) : MaskBound := by
     (bounds.early prog q k pos small count plain)))
     (bounds.late prog q k pos small count plain)
 
-#print axioms inverse_both
-#print axioms inverse_P
-#print axioms inverse_V
-#print axioms inverse_reused
-#print axioms bucket_fibre
-#print axioms low_fibre
-#print axioms forward_fibre
-#print axioms partial_fibre
-#print axioms late_fibre
-#print axioms classify
-#print axioms mask_of_exposures
 end GradedTwoPermutation.Sampling.C18

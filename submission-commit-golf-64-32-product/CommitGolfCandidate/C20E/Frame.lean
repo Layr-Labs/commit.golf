@@ -34,15 +34,15 @@ theorem byte_move {s t : MachineState} {x : Nat} (h : x < W64)
 
 theorem Saved.move {f : Nat → Digest} {g : List Nat} {s t : MachineState}
     (h : Saved f g s) (bound : ∀ n ∈ g, 512 ≤ n ∧ n < 1024)
-    (e : ∀ x, 512 ≤ x → x < 49152 → t.getByte (bv x) = s.getByte (bv x)) :
+    (e : ∀ x, 512 ≤ x → (x < 4096 ∨ 4304 ≤ x) → x < 49152 → t.getByte (bv x) = s.getByte (bv x)) :
     Saved f g t := by
   constructor
-  · intro n a b;unfold flagAt;rw [e _ (by omega) (by omega)];exact h.marks n a b
+  · intro n a b;unfold flagAt;rw [e _ (by omega) (Or.inl (by omega)) (by omega)];exact h.marks n a b
   · intro n hn
     have b := bound n hn
     apply Eq.trans _ (h.values n hn)
     apply nw_copy <;> unfold addr <;> try omega
-    intro j hj;apply e <;> omega
+    intro j hj;apply e <;> first | exact Or.inr (by omega) | omega
 
 theorem Put.saved {f : Nat → Digest} {g : List Nat} {s t : MachineState} {n : Nat}
     (p : Put s t n) (value : nw s 128 4 = (f n).toNat)

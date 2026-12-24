@@ -11,14 +11,14 @@ set_option exponentiation.threshold 2048
 
 
 theorem node_emit (o : Oracle) (td : TD) (i : Index) :
-    Stage 40 72 o td (fun s => Located td o i 2048 32 1 s ∧ s.getReg .x27 = bv (2048+32*localIndex i 1 32))
+    Stage 48 80 o td (fun s => Located td o i 2048 32 1 s ∧ s.getReg .x27 = bv (2048+32*localIndex i 1 32))
       (fun s => Layer td o i 2048 32 s ∧ s.getReg .x27 = bv (2048+32*localIndex i 1 32))
       3083 3091 [sibling td o i 1] := by
   intro s b fs pc pre _ stream room
   obtain ⟨⟨layer,y,src,al,lim,read⟩,key⟩ := pre
   have aw := room.left.fast
   have low := aw.1
-  have back : fastEnd fs - 40 + 40 = fastEnd fs :=
+  have back : fastEnd fs - 48 + 48 = fastEnd fs :=
     Nat.sub_add_cancel (by omega)
   apply (nodeWords_cut o pc (by decide +kernel) stream.cursor src (by omega) al aw back
     (le_trans (by omega : y+32 ≤ 34359738368) aw.1)).reaches.imp
@@ -27,7 +27,7 @@ theorem node_emit (o : Oracle) (td : TD) (i : Index) :
     fun z hi => ct.keep z (Or.inl (hi.trans_le aw.1))
   refine ⟨pt,⟨layer.move ct.stable (by decide) (by decide) keep,kt.trans key⟩,ct.frame aw.1,?_⟩
   apply ct.streams (v := nodes (sparse td) o.compression (((LENGTH+i.val)/2^1) ^^^ 1))
-    stream (by change fastEnd fs - 40 + 72 = _; omega) (by decide) room
+    stream (by change fastEnd fs - 48 + 80 = _; omega) (by decide) room
   intro k hk
   rw [← read]
   exact (read_digest_word _ _ _ al (by omega)).symm
@@ -62,7 +62,7 @@ theorem local_top (o : Oracle) (td : TD) (i : Index) {h : Nat} (lo : 2 ≤ h) (h
   exact BitVec.isLt _
 
 theorem height1 (o : Oracle) (td : TD) (i : Index) :
-    Stage 40 72 o td (fun s => Chosen i s ∧ Consts s) (fun s => (Layer td o i 2048 32 s ∧
+    Stage 48 80 o td (fun s => Chosen i s ∧ Consts s) (fun s => (Layer td o i 2048 32 s ∧
       s.getReg .x27 = bv (2048+32*localIndex i 1 32)) ∧ Consts s) 2977 3091 [sibling td o i 1] :=
   Stage.join (configure_stage o td i) (Stage.keep
     (Stage.join (build_stage o td i (p := 2984) (n := 31) (y := 2048) (d := 416) (e := 0) (z := 3079)

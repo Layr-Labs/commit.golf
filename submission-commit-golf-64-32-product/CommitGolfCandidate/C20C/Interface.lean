@@ -33,7 +33,7 @@ structure PreRecord (x : CheckInput) (f : Nat) (s : MachineState) : Prop where
   x18 : s.getReg .x18 = bv 17179869184
   x20 : s.getReg .x20 = bv 8192
   x21 : s.getReg .x21 = bv (8192 + 2 * f)
-  x22 : s.getReg .x22 = bv (34359738368 + 384 * x.positions.card + 24 * f)
+  x22 : s.getReg .x22 = bv (34359738368 + 392 * x.positions.card + 24 * f)
   x23 : s.getReg .x23 = 0
   front : f ≤ 1022
   /-- Every record slot holds some index and some 256-byte entry. -/
@@ -50,8 +50,8 @@ structure PreRecord (x : CheckInput) (f : Nat) (s : MachineState) : Prop where
   /-- Listed frontier nodes are cap nodes and never a requested group node. -/
   listed : ∀ t, t < f → (s.getHalfword (bv (8192 + 2 * t))).toNat < 1024 ∧
     ∀ i ∈ x.positions, (s.getHalfword (bv (8192 + 2 * t))).toNat ≠ nodeAt i.val 15
-  /-- All cap slots are below `2^238` (they are zero initially). -/
-  slots : ∀ n, n < 1024 → nw s (16384 + 32 * n) 4 < 2 ^ 238
+  /-- All cap slots are below `2^239` (they are zero initially). -/
+  slots : ∀ n, n < 1024 → nw s (16384 + 32 * n) 4 < 2 ^ 239
   /-- The commitment buffer. -/
   commitment : nw s 4294971392 4 = x.commitment.toNat
 

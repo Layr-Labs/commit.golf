@@ -39,7 +39,7 @@ structure EdgeK (i r a b u len : Nat) (s : MachineState) : Prop where
   k64 : s.getReg .x11 = 64
   k256 : s.getReg .x12 = 256
   k103 : s.getReg .x13 = bv 103
-  k110 : s.getReg .x16 = bv 110
+  k110 : s.getReg .x16 = bv 111
 
 theorem EdgeK.pc {s : MachineState} {i r a b u len : Nat} (h : EdgeK i r a b u len s) (w : Word) :
     EdgeK i r a b u len (s.setPC w) :=
@@ -49,7 +49,7 @@ theorem EdgeK.pc {s : MachineState} {i r a b u len : Nat} (h : EdgeK i r a b u l
     by rw [MachineState.getReg_setPC]; exact h.k110⟩
 
 def frConst : List Instr :=
-  [.ADDI .x11 .x0 64, .ADDI .x12 .x0 256, .ADDI .x13 .x0 103, .ADDI .x16 .x0 110]
+  [.ADDI .x11 .x0 64, .ADDI .x12 .x0 256, .ADDI .x13 .x0 103, .ADDI .x16 .x0 111]
 theorem frConst_code : covers 4864 frConst = true := by decide +kernel
 
 theorem enter {s : MachineState} {i r a b u len : Nat} (pc : At 4863 s)
@@ -107,6 +107,6 @@ theorem locateK {s : MachineState} {i r a b u len : Nat} (pc : At 4868 s)
 def bumpF : List Instr := [.ADDI .x15 .x15 24]
 theorem leafK : covers 4873 (fieldMI 0 39 .x13) = true := by decide +kernel
 theorem leafBump : covers 4890 bumpF = true := by decide +kernel
-theorem internalN : covers 4896 (fieldNI 46 .x16) = true := by decide +kernel
+theorem internalN : covers 4896 (fieldNI 47 .x16) = true := by decide +kernel
 
 end C19B.Op

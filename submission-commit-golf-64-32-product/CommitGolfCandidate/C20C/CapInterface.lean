@@ -29,8 +29,8 @@ structure CapEntry (x : CheckInput) (s : MachineState) : Prop where
   /-- The cap ancestors (heights 15–24) of every requested position are marked. -/
   occupied : ∀ i ∈ x.positions, ∀ h, 15 ≤ h → h ≤ 24 →
     s.getByte (bv (1024 + nodeAt i.val h)) ≠ 0
-  /-- Every cap slot holds a value below `2^238`. -/
-  slots : ∀ n, n < 1024 → nw s (capAddr n) 4 < 2 ^ 238
+  /-- Every cap slot holds a value below `2^239`. -/
+  slots : ∀ n, n < 1024 → nw s (capAddr n) 4 < 2 ^ 239
   /-- The commitment buffer. -/
   commitment : nw s 4294971392 4 = x.commitment.toNat
   /-- The hardened continuation pad words `[160, 192)` are zero below the tag halfword. -/

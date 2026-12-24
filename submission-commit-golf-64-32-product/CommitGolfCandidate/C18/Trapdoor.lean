@@ -45,7 +45,7 @@ instance (n : Nat) : Decidable (TagClass n) := by unfold TagClass; infer_instanc
 structure Fits (t : Sparse) (c : Compression) (p : BiPermutation Block) (m : Message)
     (s : CompleteSaltTape120) : Prop where
   z : ∀ i, t.stored i = p.forward (input c i (messageWords m i) (s i))
-  u : ∀ i, t.lowWord i = lo 192 64 (window i (t.stored i)) ^^^ feed (c3pQ c (messageWords m i))
+  u : ∀ i, t.lowWord i = lo 192 64 (window i (t.stored i)) ^^^ feedB (!decide (c3pEven i)) (qDig c i (messageWords m i))
   high : ∀ n, 0 < n → n < 524288 → ¬ TagClass n → t.high n = gradedHeap c (tape c p m s) n
   low : ∀ n, 0 < n → n < 524288 →
     (t.high n).extractLsb' 0 240 = (gradedHeap c (tape c p m s) n).extractLsb' 0 240
@@ -59,7 +59,7 @@ theorem read_salt (h : Fits t c p m s) (i : Index) : recoverSalt t p i = s i := 
 
 theorem read_leaves (h : Fits t c p m s) : leaves t = tape c p m s := by
   funext i
-  unfold leaves tape digest mask
+  unfold leaves tape digest maskB
   rw [h.u i, ← h.z i, xor_mask]
 
 theorem read_node (h : Fits t c p m s) (n : Nat) (g : 0 < n) (nt : ¬ TagClass n) :
@@ -142,7 +142,7 @@ theorem level_ok (i : Index) (level : Nat) (h1 : 1 ≤ level) (h2 : level < 15) 
 
 def record (a : Sparse) (f : Compression) (π : BiPermutation Block) (i : Index) :
     List (Nat × Digest) :=
-  (120, (recoverSalt a π i).setWidth 256) ::
+  (128, (recoverSalt a π i).setWidth 256) ::
     (List.range 15).map fun h => (levelWidth h,
       if h = 0 then leaves a (mate i)
       else nodes a f (((LENGTH+i.val) / 2^h) ^^^ 1))

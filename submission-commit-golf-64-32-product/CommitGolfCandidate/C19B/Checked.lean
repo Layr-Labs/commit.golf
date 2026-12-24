@@ -102,28 +102,32 @@ private theorem marks_13 : rows marks 13 23 = true := by decide +kernel
 theorem marks_valid : Valid marks :=
   ⟨by decide +kernel, by decide +kernel, rows_spec marks 13 23 marks_13⟩
 
-private theorem recordB1_4398 : rows recordB1 4398 9 = true := by decide +kernel
+private theorem recordB1_4398 : rows recordB1 4398 1 = true := by decide +kernel
 theorem recordB1_valid : Valid recordB1 :=
-  ⟨by decide +kernel, by decide +kernel, rows_spec recordB1 4398 9 recordB1_4398⟩
+  ⟨by decide +kernel, by decide +kernel, rows_spec recordB1 4398 1 recordB1_4398⟩
 
-private theorem trampB_5316 : rows trampB 5316 22 = true := by decide +kernel
-theorem trampB_valid : Valid trampB :=
-  ⟨by decide +kernel, by decide +kernel, rows_spec trampB 5316 22 trampB_5316⟩
+private theorem trampEvenB_302 : rows trampEvenB 302 31 = true := by decide +kernel
+theorem trampEvenB_valid : Valid trampEvenB :=
+  ⟨by decide +kernel, by decide +kernel, rows_spec trampEvenB 302 31 trampEvenB_302⟩
 
-private theorem recordB2_4412 : rows recordB2 4412 114 = true := by decide +kernel
-private theorem recordB2_4526 : rows recordB2 4526 128 = true := by decide +kernel
-private theorem recordB2_4654 : rows recordB2 4654 128 = true := by decide +kernel
-private theorem recordB2_4782 : rows recordB2 4782 128 = true := by decide +kernel
-private theorem recordB2_4910 : rows recordB2 4910 128 = true := by decide +kernel
-private theorem recordB2_5038 : rows recordB2 5038 86 = true := by decide +kernel
+private theorem trampOddB_340 : rows trampOddB 340 65 = true := by decide +kernel
+theorem trampOddB_valid : Valid trampOddB :=
+  ⟨by decide +kernel, by decide +kernel, rows_spec trampOddB 340 65 trampOddB_340⟩
+
+private theorem recordB2_4438 : rows recordB2 4438 128 = true := by decide +kernel
+private theorem recordB2_4566 : rows recordB2 4566 128 = true := by decide +kernel
+private theorem recordB2_4694 : rows recordB2 4694 128 = true := by decide +kernel
+private theorem recordB2_4822 : rows recordB2 4822 128 = true := by decide +kernel
+private theorem recordB2_4950 : rows recordB2 4950 128 = true := by decide +kernel
+private theorem recordB2_5078 : rows recordB2 5078 44 = true := by decide +kernel
 theorem recordB2_valid : Valid recordB2 :=
-  ⟨by decide +kernel, by decide +kernel, rows_spec recordB2 4412 712
-    (rows_join (p := 4412) (m := 626) (n := 86) (rows_join (p := 4412) (m := 498) (n := 128) (rows_join (p := 4412) (m := 370) (n := 128) (rows_join (p := 4412) (m := 242) (n := 128) (rows_join (p := 4412) (m := 114) (n := 128) recordB2_4412
-    recordB2_4526)
-    recordB2_4654)
-    recordB2_4782)
-    recordB2_4910)
-    recordB2_5038)⟩
+  ⟨by decide +kernel, by decide +kernel, rows_spec recordB2 4438 684
+    (rows_join (p := 4438) (m := 640) (n := 44) (rows_join (p := 4438) (m := 512) (n := 128) (rows_join (p := 4438) (m := 384) (n := 128) (rows_join (p := 4438) (m := 256) (n := 128) (rows_join (p := 4438) (m := 128) (n := 128) recordB2_4438
+    recordB2_4566)
+    recordB2_4694)
+    recordB2_4822)
+    recordB2_4950)
+    recordB2_5078)⟩
 
 private theorem recordB3_5181 : rows recordB3 5181 35 = true := by decide +kernel
 theorem recordB3_valid : Valid recordB3 :=
@@ -145,9 +149,9 @@ private theorem padTailB_14284 : rows padTailB 14284 3 = true := by decide +kern
 theorem padTailB_valid : Valid padTailB :=
   ⟨by decide +kernel, by decide +kernel, rows_spec padTailB 14284 3 padTailB_14284⟩
 
-private theorem loopAB_14287 : rows loopAB 14287 53 = true := by decide +kernel
+private theorem loopAB_14287 : rows loopAB 14287 55 = true := by decide +kernel
 theorem loopAB_valid : Valid loopAB :=
-  ⟨by decide +kernel, by decide +kernel, rows_spec loopAB 14287 53 loopAB_14287⟩
+  ⟨by decide +kernel, by decide +kernel, rows_spec loopAB 14287 55 loopAB_14287⟩
 
 private theorem capB_5283 : rows capB 5283 8 = true := by decide +kernel
 theorem capB_valid : Valid capB :=

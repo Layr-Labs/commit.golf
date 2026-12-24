@@ -2,421 +2,360 @@ import CommitGolfCandidate.C20C.Ops
 import CommitGolfCandidate.C20C.Level
 set_option linter.deprecated false
 
-/-! # C20-C. The record prologue (4398–4436): value compressions, salt, tags, permutation, digest -/
+/-! # C20-C. The Win #2 record prologue (4398–4399 → 300–301 → even 302–333 | odd 340–405 → 4438) -/
 namespace C20C
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp
 set_option autoImplicit false
 set_option maxHeartbeats 8000000
 set_option maxRecDepth 32768
 
-def pseg1 : List Instr :=
-  [.LD .x19 .x18 0, .ADDI .x10 .x14 0, .ADDI .x11 .x0 64, .ADDI .x12 .x14 32, .ADDI .x13 .x0 0]
-def pseg2 : List Instr := [.ADDI .x10 .x14 192, .ADDI .x12 .x10 0]
-def pseg3b : List Instr :=
+def pEntry : List Instr := [.LD .x19 .x18 0]
+def pEven1 : List Instr :=
+  [.ADDI .x10 .x14 0, .ADDI .x11 .x0 64, .ADDI .x12 .x14 32, .ADDI .x13 .x0 0]
+def pEven2 : List Instr := [.ADDI .x10 .x14 192, .ADDI .x12 .x10 0]
+def pEven3 : List Instr :=
   [.SRLI .x1 .x19 12, .SH .x14 .x1 62, .SRLI .x1 .x19 1, .ADDI .x2 .x0 416,
-   .MUL .x1 .x1 .x2, .ANDI .x2 .x19 1, .ADDI .x3 .x0 216, .MUL .x3 .x2 .x3, .ADD .x1 .x1 .x3,
-   .SH .x14 .x1 222, .ADDI .x10 .x14 40, .ADDI .x11 .x0 200, .ADDI .x12 .x0 128, .ADDI .x13 .x0 1]
-def saltT1 : List Instr :=
-  [.LD .x1 .x15 0, .SD .x14 .x1 224, .ADDI .x15 .x15 8,
-   .LD .x1 .x22 0, .SRL .x1 .x1 .x23, .ADDI .x2 .x23 56, .ADDI .x3 .x0 64]
-def saltT3 : List Instr :=
-  [.ADDI .x23 .x2 0, .SLLI .x1 .x1 8, .SRLI .x1 .x1 8,
-   .LD .x4 .x14 232, .SRLI .x4 .x4 56, .SLLI .x4 .x4 56, .OR .x1 .x1 .x4, .SD .x14 .x1 232]
-def pseg4 : List Instr :=
-  [.ADDI .x2 .x2 4095, .ANDI .x1 .x2 184, .ADDI .x26 .x1 120, .ANDI .x1 .x2 144, .LD .x3 .x1 152,
-   .LD .x1 .x14 32, .XOR .x3 .x3 .x1, .ANDI .x1 .x2 208, .SD .x1 .x3 120, .ADDI .x11 .x0 64,
-   .ADDI .x13 .x0 0]
+   .MUL .x1 .x1 .x2, .SH .x14 .x1 222,
+   .LD .x1 .x15 0, .SD .x14 .x1 224, .LD .x1 .x15 8, .SD .x14 .x1 232, .ADDI .x15 .x15 16,
+   .ADDI .x10 .x14 40, .ADDI .x11 .x0 200, .ADDI .x12 .x0 128, .ADDI .x13 .x0 1]
+def pEven4 : List Instr :=
+  [.LD .x3 .x0 296, .LD .x1 .x14 32, .XOR .x3 .x3 .x1, .SD .x0 .x3 328,
+   .ADDI .x26 .x0 304, .ADDI .x11 .x0 64, .ADDI .x13 .x0 0]
 
-def prologA : List Instr := pseg1 ++ [.ECALL] ++ pseg2 ++ [.ECALL]
-def prologB : List Instr := pseg3b ++ [.ECALL] ++ pseg4
+def pEvenA : List Instr := pEven1 ++ [.ECALL] ++ pEven2 ++ [.ECALL]
+def pEvenB : List Instr := pEven3 ++ [.ECALL] ++ pEven4
 
-theorem prologA_code : covers 4398 prologA = true := by decide +kernel
-theorem prologB_code : covers 4412 prologB = true := by decide +kernel
-theorem saltT1_code : covers 5316 saltT1 = true := by decide +kernel
-theorem saltBLTU_code : instr 5323 = some (.BLTU .x2 .x3 28) := by decide +kernel
-theorem saltFP2_code : covers 5324 fp2 = true := by decide +kernel
-theorem saltT3_code : covers 5330 saltT3 = true := by decide +kernel
-theorem saltJmpIn_code : instr 4407 = some (.JAL .x0 3636) := by decide +kernel
-theorem saltJmpOut_code : instr 5338 = some (.JAL .x0 (BitVec.ofNat 21 2093448)) := by decide +kernel
+def pOddSalt : List Instr :=
+  [.LUI .x4 1, .LD .x1 .x15 0, .SD .x4 .x1 0, .LD .x1 .x15 8, .SD .x4 .x1 8, .ADDI .x15 .x15 16]
+def pOddCopyPair (off : Nat) : List Instr :=
+  [.LD .x1 .x14 (BitVec.ofNat 12 off), .SD .x4 .x1 (BitVec.ofNat 12 (off + 16))]
+def pOddCopy1 : List Instr :=
+  pOddCopyPair 0 ++ pOddCopyPair 8 ++ pOddCopyPair 16 ++ pOddCopyPair 24 ++
+  pOddCopyPair 32 ++ pOddCopyPair 40 ++ pOddCopyPair 48 ++ pOddCopyPair 56
+def pOddCopy2 : List Instr :=
+  pOddCopyPair 64 ++ pOddCopyPair 72 ++ pOddCopyPair 80 ++ pOddCopyPair 88 ++
+  pOddCopyPair 96 ++ pOddCopyPair 104 ++ pOddCopyPair 112 ++ pOddCopyPair 120
+def pOdd1 : List Instr :=
+  [.ADDI .x10 .x14 128, .ADDI .x11 .x0 64, .ADDI .x12 .x4 144, .ADDI .x13 .x0 0]
+def pOdd2 : List Instr := [.ADDI .x10 .x14 192, .ADDI .x12 .x4 176]
+def pOdd3 : List Instr :=
+  [.SRLI .x1 .x19 12, .SH .x4 .x1 174, .SRLI .x1 .x19 1, .ADDI .x2 .x0 416,
+   .MUL .x1 .x1 .x2, .ADDI .x1 .x1 216, .SH .x4 .x1 182,
+   .ADDI .x10 .x4 0, .ADDI .x11 .x0 200, .ADDI .x12 .x0 128, .ADDI .x13 .x0 1]
+def pOdd4 : List Instr :=
+  [.LD .x3 .x0 152, .LD .x1 .x4 200, .XOR .x3 .x3 .x1, .SD .x0 .x3 120,
+   .ADDI .x26 .x0 120, .ADDI .x11 .x0 64, .ADDI .x13 .x0 0]
 
-theorem pseg1_run {o : Oracle} {s : MachineState} {p X v I : Nat} (pc : At p s)
-    (code : covers p pseg1 = true) (r18 : s.getReg .x18 = bv X) (r14 : s.getReg .x14 = bv v)
-    (mI : s.getMem (bv X) = bv I) (alX : X % 8 = 0) (hX : X + 8 ≤ 68719476736) (hv : v + 256 ≤ 68719476736) :
-    Reach o s (seq s pseg1) [] ∧ At (p + 5) (seq s pseg1) ∧
-      ((seq s pseg1).getReg .x19 = bv I ∧ (seq s pseg1).getReg .x10 = bv v ∧
-        (seq s pseg1).getReg .x11 = bv 64 ∧ (seq s pseg1).getReg .x12 = bv (v + 32) ∧
-        (seq s pseg1).getReg .x13 = bv 0) ∧
-      (∀ q, q ≠ .x10 → q ≠ .x11 → q ≠ .x12 → q ≠ .x13 → q ≠ .x19 → (seq s pseg1).getReg q = s.getReg q) ∧
-      (seq s pseg1).mem = s.mem := by
-  have ok : linearOK s pseg1 := by sym [pseg1, r18, r14, getReg_x0']
+def pOddA : List Instr := pOddSalt ++ pOddCopy1 ++ pOddCopy2 ++ pOdd1 ++ [.ECALL] ++ pOdd2 ++ [.ECALL]
+def pOddB : List Instr := pOdd3 ++ [.ECALL] ++ pOdd4
+
+theorem pEntry_code : covers 4398 pEntry = true := by decide +kernel
+theorem pEntryJmp_code : instr 4399 = some (.JAL .x0 (BitVec.ofNat 21 2080756)) := by decide +kernel
+theorem dispAnd_code : instr 300 = some (.ANDI .x1 .x19 1) := by decide +kernel
+theorem dispBne_code : instr 301 = some (.BNE .x1 .x0 156) := by decide +kernel
+theorem pEvenA_code : covers 302 pEvenA = true := by decide +kernel
+theorem pEvenB_code : covers 310 pEvenB = true := by decide +kernel
+theorem pEvenJmp_code : instr 333 = some (.JAL .x0 16420) := by decide +kernel
+theorem pOddA_code : covers 340 pOddA = true := by decide +kernel
+theorem pOddB_code : covers 386 pOddB = true := by decide +kernel
+theorem pOddJmp_code : instr 405 = some (.JAL .x0 16132) := by decide +kernel
+
+theorem pjal_ok (u : MachineState) (k : BitVec 21) :
+    ordinaryStep u (.base (.JAL .x0 k)) = some (execInstrBr u (.JAL .x0 k)) := by
+  simp [ordinaryStep, memoryArgumentsValid, memAccess]
+
+theorem pbne_ok (u : MachineState) (a b : Reg) (k : BitVec 13) :
+    ordinaryStep u (.base (.BNE a b k)) = some (execInstrBr u (.BNE a b k)) := by
+  simp [ordinaryStep, memoryArgumentsValid, memAccess]
+
+theorem pEntry_run {o : Oracle} {s : MachineState} {X I : Nat} (pc : At 4398 s)
+    (r18 : s.getReg .x18 = bv X) (mI : s.getMem (bv X) = bv I)
+    (alX : X % 8 = 0) (hX : X + 8 ≤ 68719476736) :
+    Reach o s (seq s pEntry) [] ∧ At 4399 (seq s pEntry) ∧
+      (seq s pEntry).getReg .x19 = bv I ∧
+      (∀ q, q ≠ .x19 → (seq s pEntry).getReg q = s.getReg q) ∧
+      (seq s pEntry).mem = s.mem := by
+  have ok : linearOK s pEntry := by sym [pEntry, r18]
+  obtain ⟨R, A⟩ := straight (o := o) pc pEntry_code ok
+  refine ⟨R, A, ?_, ?_, ?_⟩
+  · sym [pEntry, r18, mI]
+  · intro q h19; have h19' := Ne.symm h19; sym [pEntry, h19, h19']
+  · simp only [pEntry, seq, List.foldl, execInstrBr, mem_setReg]; rfl
+
+theorem pEven1_run {o : Oracle} {s : MachineState} {p v : Nat} (pc : At p s)
+    (code : covers p pEven1 = true) (r14 : s.getReg .x14 = bv v) :
+    Reach o s (seq s pEven1) [] ∧ At (p + 4) (seq s pEven1) ∧
+      ((seq s pEven1).getReg .x10 = bv v ∧ (seq s pEven1).getReg .x11 = bv 64 ∧
+        (seq s pEven1).getReg .x12 = bv (v + 32) ∧ (seq s pEven1).getReg .x13 = bv 0) ∧
+      (∀ q, q ≠ .x10 → q ≠ .x11 → q ≠ .x12 → q ≠ .x13 → (seq s pEven1).getReg q = s.getReg q) ∧
+      (seq s pEven1).mem = s.mem := by
+  have ok : linearOK s pEven1 := by sym [pEven1, r14, getReg_x0']
   obtain ⟨R, A⟩ := straight (o := o) pc code ok
   refine ⟨R, A, ?_, ?_, ?_⟩
-  · sym [pseg1, r18, r14, getReg_x0', mI]
-  · intro q h10 h11 h12 h13 h19
-    have h10' := Ne.symm h10
-    have h11' := Ne.symm h11
-    have h12' := Ne.symm h12
-    have h13' := Ne.symm h13
-    have h19' := Ne.symm h19
-    sym [pseg1, h10, h11, h12, h13, h19, h10', h11', h12', h13', h19']
-  · simp only [pseg1, seq, List.foldl, execInstrBr, mem_setReg]; rfl
+  · sym [pEven1, r14, getReg_x0']
+  · intro q h10 h11 h12 h13
+    have h10' := h10.symm; have h11' := h11.symm; have h12' := h12.symm; have h13' := h13.symm
+    sym [pEven1, h10, h11, h12, h13, h10', h11', h12', h13']
+  · simp only [pEven1, seq, List.foldl, execInstrBr, mem_setReg]; rfl
 
-theorem pseg2_run {o : Oracle} {s : MachineState} {p v : Nat} (pc : At p s)
-    (code : covers p pseg2 = true) (r14 : s.getReg .x14 = bv v) :
-    Reach o s (seq s pseg2) [] ∧ At (p + 2) (seq s pseg2) ∧
-      ((seq s pseg2).getReg .x10 = bv (v + 192) ∧ (seq s pseg2).getReg .x12 = bv (v + 192)) ∧
-      (∀ q, q ≠ .x10 → q ≠ .x12 → (seq s pseg2).getReg q = s.getReg q) ∧
-      (seq s pseg2).mem = s.mem := by
-  have ok : linearOK s pseg2 := by sym [pseg2, r14]
+theorem pEven2_run {o : Oracle} {s : MachineState} {p v : Nat} (pc : At p s)
+    (code : covers p pEven2 = true) (r14 : s.getReg .x14 = bv v) :
+    Reach o s (seq s pEven2) [] ∧ At (p + 2) (seq s pEven2) ∧
+      ((seq s pEven2).getReg .x10 = bv (v + 192) ∧ (seq s pEven2).getReg .x12 = bv (v + 192)) ∧
+      (∀ q, q ≠ .x10 → q ≠ .x12 → (seq s pEven2).getReg q = s.getReg q) ∧
+      (seq s pEven2).mem = s.mem := by
+  have ok : linearOK s pEven2 := by sym [pEven2, r14]
   obtain ⟨R, A⟩ := straight (o := o) pc code ok
   refine ⟨R, A, ?_, ?_, ?_⟩
-  · sym [pseg2, r14]
+  · sym [pEven2, r14]
   · intro q h10 h12
-    have h10' := Ne.symm h10
-    have h12' := Ne.symm h12
-    sym [pseg2, h10, h12, h10', h12']
-  · simp only [pseg2, seq, List.foldl, execInstrBr, mem_setReg]; rfl
+    have h10' := h10.symm; have h12' := h12.symm
+    sym [pEven2, h10, h12, h10', h12']
+  · simp only [pEven2, seq, List.foldl, execInstrBr, mem_setReg]; rfl
 
-theorem saltT1_run {o : Oracle} {s : MachineState} {v A B u : Nat} (pc : At 5316 s)
-    (r14 : s.getReg .x14 = bv v) (r15 : s.getReg .x15 = bv A)
-    (r22 : s.getReg .x22 = bv B) (r23 : s.getReg .x23 = bv u) (hu : u < 64)
-    (alv : v % 8 = 0) (hv : v + 256 ≤ 68719476736)
-    (alA : A % 8 = 0) (hA : A + 8 ≤ 68719476736) (hvA : v + 256 ≤ A)
-    (alB : B % 8 = 0) (hB : B + 16 ≤ 68719476736) (hvB : v + 256 ≤ B) :
-    Reach o s (seq s saltT1) [] ∧ At 5323 (seq s saltT1) ∧
-      ((seq s saltT1).getReg .x15 = bv (A + 8) ∧
-        (seq s saltT1).getReg .x1 = s.getMem (bv B) >>> u ∧
-        (seq s saltT1).getReg .x2 = bv (u + 56) ∧
-        (seq s saltT1).getReg .x3 = bv 64 ∧
-        (seq s saltT1).getMem (bv (v + 224)) = s.getMem (bv A)) ∧
-      (∀ q, q ≠ .x1 → q ≠ .x2 → q ≠ .x3 → q ≠ .x15 → (seq s saltT1).getReg q = s.getReg q) ∧
-      (∀ a, a % 8 = 0 → a + 8 ≤ W64 → a ≠ v + 224 →
-        (seq s saltT1).getMem (bv a) = s.getMem (bv a)) := by
-  have eu : (bv u).toNat % 64 = u := by rw [bv_toNat (by omega)]; omega
-  have ok : linearOK s saltT1 := by sym [saltT1, r14, r15, r22, r23, getReg_x0', eu]
-  obtain ⟨R, Q⟩ := straight (o := o) pc saltT1_code ok
-  refine ⟨R, Q, ?_, ?_, ?_⟩
-  · sym [saltT1, r14, r15, r22, r23, getReg_x0', eu]
-  · intro q h1 h2 h3 h15
-    have h1' := Ne.symm h1; have h2' := Ne.symm h2; have h3' := Ne.symm h3; have h15' := Ne.symm h15
-    sym [saltT1, h1, h2, h3, h15, h1', h2', h3', h15']
-  · intro a al ha ne
-    sym [saltT1, r14, r15, r22, r23, getReg_x0', eu, ne]
-
-theorem saltFP2_run {o : Oracle} {s : MachineState} {B u : Nat} {w1 : Word} (pc : At 5324 s)
-    (r1 : s.getReg .x1 = w1) (r2 : s.getReg .x2 = bv (u + 56)) (r3 : s.getReg .x3 = bv 64)
-    (r22 : s.getReg .x22 = bv B) (r23 : s.getReg .x23 = bv u)
-    (hu : u < 64) (big : 64 ≤ u + 56) (alB : B % 8 = 0) (hB : B + 16 ≤ 68719476736) :
-    Reach o s (seq s fp2) [] ∧ At 5330 (seq s fp2) ∧
-      ((seq s fp2).getReg .x1 = w1 ||| (s.getMem (bv (B + 8)) <<< (64 - u)) ∧
-        (seq s fp2).getReg .x2 = bv (u + 56 - 64) ∧
-        (seq s fp2).getReg .x22 = bv (B + 8)) ∧
-      (∀ q, q ≠ .x1 → q ≠ .x2 → q ≠ .x3 → q ≠ .x4 → q ≠ .x22 → (seq s fp2).getReg q = s.getReg q) ∧
-      (seq s fp2).mem = s.mem := by
-  have es : bv 64 - bv u = bv (64 - u) := by
-    apply BitVec.eq_of_toNat_eq
-    rw [BitVec.toNat_sub, bv_toNat (by omega), bv_toNat (by omega), bv_toNat (by omega), two64]
-    omega
-  have em : (bv (64 - u)).toNat % 64 = 64 - u := by rw [bv_toNat (by omega)]; omega
-  have ex : bv (u + 56) + bv 18446744073709551552 = bv (u + 56 - 64) := by
-    apply BitVec.eq_of_toNat_eq
-    rw [BitVec.toNat_add, bv_toNat (by omega), bv_toNat (by omega), bv_toNat (by omega)]
-    omega
-  have ok : linearOK s fp2 := by symx [fp2, se_m64, se12, r1, r2, r3, r22, r23, es, em, ex]
-  obtain ⟨R, Q⟩ := straight (o := o) pc saltFP2_code ok
-  refine ⟨R, Q, ?_, ?_, ?_⟩
-  · symx [fp2, se_m64, se12, r1, r2, r3, r22, r23, es, em, ex]
-  · intro q h1 h2 h3 h4 h22
-    have h1' := h1.symm; have h2' := h2.symm; have h3' := h3.symm
-    have h4' := h4.symm; have h22' := h22.symm
-    simp (disch := assumption) only [fp2, seq, List.foldl, execInstrBr,
-      MachineState.getReg_setPC, MachineState.getReg_setReg_ne]
-  · simp only [fp2, seq, List.foldl, execInstrBr]; rfl
-
-theorem saltT3_run {o : Oracle} {s : MachineState} {v u' : Nat} {w1 : Word} (pc : At 5330 s)
-    (r1 : s.getReg .x1 = w1) (r2 : s.getReg .x2 = bv u') (r14 : s.getReg .x14 = bv v)
-    (alv : v % 8 = 0) (hv : v + 256 ≤ 68719476736) :
-    Reach o s (seq s saltT3) [] ∧ At 5338 (seq s saltT3) ∧
-      ((seq s saltT3).getReg .x23 = bv u' ∧
-        ((seq s saltT3).getMem (bv (v + 232))).toNat =
-          ((w1 <<< 8) >>> 8).toNat + 2 ^ 56 * ((s.getMem (bv (v + 232))).toNat / 2 ^ 56)) ∧
-      (∀ q, q ≠ .x1 → q ≠ .x4 → q ≠ .x23 → (seq s saltT3).getReg q = s.getReg q) ∧
-      (∀ a, a % 8 = 0 → a + 8 ≤ W64 → a ≠ v + 232 →
-        (seq s saltT3).getMem (bv a) = s.getMem (bv a)) := by
-  have ok : linearOK s saltT3 := by sym [saltT3, r1, r2, r14]
-  obtain ⟨R, Q⟩ := straight (o := o) pc saltT3_code ok
-  refine ⟨R, Q, ?_, ?_, ?_⟩
-  · constructor
-    · sym [saltT3, r1, r2, r14]
-    · have hw : (seq s saltT3).getMem (bv (v + 232)) =
-          ((w1 <<< 8) >>> 8) ||| (((s.getMem (bv (v + 232))) >>> 56) <<< 56) := by
-        sym [saltT3, r1, r2, r14]
-      rw [hw]
-      exact lo56_or_hi8_toNat w1 (s.getMem (bv (v + 232)))
-  · intro q h1 h4 h23
-    have h1' := Ne.symm h1; have h4' := Ne.symm h4; have h23' := Ne.symm h23
-    sym [saltT3, h1, h4, h23, h1', h4', h23']
-  · intro a al ha ne
-    sym [saltT3, r1, r2, r14, ne]
-
-theorem saltTramp_run {o : Oracle} {s : MachineState} {v A B u : Nat} (pc : At 4407 s)
-    (r14 : s.getReg .x14 = bv v) (r15 : s.getReg .x15 = bv A)
-    (r22 : s.getReg .x22 = bv B) (r23 : s.getReg .x23 = bv u) (hu : u < 64)
-    (alv : v % 8 = 0) (hv : v + 256 ≤ 68719476736)
-    (alA : A % 8 = 0) (hA : A + 8 ≤ 68719476736) (hvA : v + 256 ≤ A)
-    (alB : B % 8 = 0) (hB : B + 16 ≤ 68719476736) (hvB : v + 256 ≤ B) :
-    ∃ t, Reach o s t [] ∧ At 4412 t ∧
-      (t.getReg .x15 = bv (A + 8) ∧
-        t.getReg .x22 = bv (B + 8 * ((u + 56) / 64)) ∧
-        t.getReg .x23 = bv ((u + 56) % 64) ∧
-        t.getMem (bv (v + 224)) = s.getMem (bv A) ∧
-        (t.getMem (bv (v + 232))).toNat =
-          window2 (s.getMem (bv B)) (s.getMem (bv (B + 8))) u 56 +
-            2 ^ 56 * ((s.getMem (bv (v + 232))).toNat / 2 ^ 56)) ∧
-      (∀ q, q ≠ .x1 → q ≠ .x2 → q ≠ .x3 → q ≠ .x4 → q ≠ .x15 → q ≠ .x22 → q ≠ .x23 →
-        t.getReg q = s.getReg q) ∧
-      (∀ a, a % 8 = 0 → a + 8 ≤ W64 → a ≠ v + 224 → a ≠ v + 232 →
-        t.getMem (bv a) = s.getMem (bv a)) := by
-  have jal_ok : ∀ (u0 : MachineState) (k : BitVec 21),
-      ordinaryStep u0 (.base (.JAL .x0 k)) = some (execInstrBr u0 (.JAL .x0 k)) := by
-    intro u0 k; simp [ordinaryStep, memoryArgumentsValid, memAccess]
-  -- 1. Jump 4407 → 5316
-  have st0 := one_step (o := o) pc saltJmpIn_code (by decide) (jal_ok s _)
-  have e_in : signExtend21 (3636 : BitVec 21) = bv 3636 := by decide
-  have j0 : execInstrBr s (.JAL .x0 3636) = s.setPC (s.pc + bv 3636) := by
-    show s.setPC (s.pc + signExtend21 3636) = _; rw [e_in]
-  rw [j0] at st0
-  have A0 : At 5316 (s.setPC (s.pc + bv 3636)) := by
-    unfold At C19B.At at pc ⊢
-    change (s.pc + bv 3636).toNat = _
-    rw [BitVec.toNat_add, pc, bv_toNat (by omega), two64]
-  obtain ⟨s0, hs0⟩ : ∃ s0, s0 = s.setPC (s.pc + bv 3636) := ⟨_, rfl⟩
-  rw [← hs0] at st0 A0
-  have G0 : ∀ q, s0.getReg q = s.getReg q := fun q => by rw [hs0]; rfl
-  have M0 : ∀ a, s0.getMem a = s.getMem a := fun a => by rw [hs0]; rfl
-  -- 2. saltT1 (5316 → 5323)
-  obtain ⟨R1, A1, ⟨x15_1, x1_1, x2_1, x3_1, m224_1⟩, G1, M1⟩ :=
-    saltT1_run (o := o) A0 (by rw [G0]; exact r14) (by rw [G0]; exact r15)
-      (by rw [G0]; exact r22) (by rw [G0]; exact r23) hu alv hv alA hA hvA alB hB hvB
-  obtain ⟨s1, hs1⟩ : ∃ s1, s1 = seq s0 saltT1 := ⟨_, rfl⟩
-  rw [← hs1] at R1 A1 x15_1 x1_1 x2_1 x3_1 m224_1 G1 M1
-  rw [M0] at x1_1 m224_1
-  -- helper for final jump 5338 → 4412
-  have fin_jmp : ∀ (s4 : MachineState), At 5338 s4 →
-      ∃ t, Reach o s4 t [] ∧ At 4412 t ∧ (∀ q, t.getReg q = s4.getReg q) ∧ (∀ a, t.getMem a = s4.getMem a) := by
-    intro s4 A4
-    have stf := one_step (o := o) A4 saltJmpOut_code (by decide) (jal_ok s4 _)
-    have hpc4 : s4.pc = bv (4096 + 4 * 5338) := by
-      apply BitVec.eq_of_toNat_eq
-      rw [A4, bv_toNat (by omega)]
-    have dest : bv (4096 + 4 * 5338) + signExtend21 (BitVec.ofNat 21 2093448) = bv (4096 + 4 * 4412) := by
-      decide +kernel
-    have jf : execInstrBr s4 (.JAL .x0 (BitVec.ofNat 21 2093448)) = s4.setPC (bv (4096 + 4 * 4412)) := by
-      show s4.setPC (s4.pc + signExtend21 _) = _; rw [hpc4, dest]
-    rw [jf] at stf
-    have Af : At 4412 (s4.setPC (bv (4096 + 4 * 4412))) := by
-      unfold At C19B.At
-      change (bv (4096 + 4 * 4412)).toNat = _
-      exact bv_toNat (by omega)
-    exact ⟨s4.setPC (bv (4096 + 4 * 4412)), stf, Af,
-      fun _ => MachineState.getReg_setPC, fun _ => MachineState.getMem_setPC⟩
-  -- 3. BLTU at 5323
-  have branch_ok : ∀ (u0 : MachineState) (a b : Reg) (k : BitVec 13),
-      ordinaryStep u0 (.base (.BLTU a b k)) = some (execInstrBr u0 (.BLTU a b k)) := by
-    intro u0 a b k; simp [ordinaryStep, memoryArgumentsValid, memAccess]
-  have stb := one_step (o := o) A1 saltBLTU_code (by decide) (branch_ok _ _ _ _)
-  by_cases small : u + 56 < 64
-  · have cond : BitVec.ult (s1.getReg .x2) (s1.getReg .x3) = true := by
-      rw [x2_1, x3_1, ult_bv (by omega) (by omega)]; simp [small]
-    have e13 : signExtend13 (28 : BitVec 13) = bv (4 * 7) := se13 28 (by norm_num)
-    have jb : execInstrBr s1 (.BLTU .x2 .x3 28) = s1.setPC (s1.pc + bv (4 * 7)) := by
-      simp only [execInstrBr, cond, ite_true, e13]
-    rw [jb] at stb
-    have A2 : At 5330 (s1.setPC (s1.pc + bv (4 * 7))) := by
-      have := at_jump (k := 7) A1 (by omega) _ rfl; simpa using this
-    obtain ⟨s2, hs2⟩ : ∃ s2, s2 = s1.setPC (s1.pc + bv (4 * 7)) := ⟨_, rfl⟩
-    rw [← hs2] at stb A2
-    have G2 : ∀ q, s2.getReg q = s1.getReg q := fun q => by rw [hs2]; rfl
-    have M2 : ∀ a, s2.getMem a = s1.getMem a := fun a => by rw [hs2]; rfl
-    obtain ⟨R3, A3, ⟨x23_3, m232_3⟩, G3, M3⟩ :=
-      saltT3_run (o := o) (w1 := s.getMem (bv B) >>> u) A2 (by rw [G2]; exact x1_1) (by rw [G2]; exact x2_1)
-        (by rw [G2, G1 _ (by decide) (by decide) (by decide) (by decide), G0]; exact r14) alv hv
-    obtain ⟨s3, hs3⟩ : ∃ s3, s3 = seq s2 saltT3 := ⟨_, rfl⟩
-    rw [← hs3] at R3 A3 x23_3 m232_3 G3 M3
-    obtain ⟨t, Rf, Af, Gf, Mf⟩ := fin_jmp s3 A3
-    have q0 : (u + 56) / 64 = 0 := by omega
-    have q1 : (u + 56) % 64 = u + 56 := by omega
-    refine ⟨t, st0.trans (R1.trans (stb.trans (R3.trans Rf))), Af, ⟨?_, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩
-    · rw [Gf, G3 _ (by decide) (by decide) (by decide), G2]; exact x15_1
-    · rw [Gf, G3 _ (by decide) (by decide) (by decide), G2,
-        G1 _ (by decide) (by decide) (by decide) (by decide), G0, r22, q0]; rfl
-    · rw [Gf, x23_3, q1]
-    · rw [Mf, M3 _ (by omega) (by omega) (by omega), M2]; exact m224_1
-    · rw [Mf, m232_3, M2, M1 _ (by omega) (by omega) (by omega), M0]
-      have hw := window_small (s.getMem (bv B)) (s.getMem (bv (B + 8))) u 56 small (by decide)
-      change (((s.getMem (bv B) >>> u) <<< 8) >>> 8).toNat = _ at hw
-      rw [hw]
-    · intro q h1 h2 h3 h4 h15 h22 h23
-      rw [Gf, G3 q h1 h4 h23, G2, G1 q h1 h2 h3 h15, G0]
-    · intro a al ha n224 n232
-      rw [Mf, M3 a al ha n232, M2, M1 a al ha n224, M0]
-  · have cond : BitVec.ult (s1.getReg .x2) (s1.getReg .x3) = false := by
-      rw [x2_1, x3_1, ult_bv (by omega) (by omega)]; simp [small]
-    have jb : execInstrBr s1 (.BLTU .x2 .x3 28) = s1.setPC (s1.pc + 4) := by
-      simp only [execInstrBr, cond]; rfl
-    rw [jb] at stb
-    have A2 : At 5324 (s1.setPC (s1.pc + 4)) := at_step A1 (by omega)
-    obtain ⟨s2, hs2⟩ : ∃ s2, s2 = s1.setPC (s1.pc + 4) := ⟨_, rfl⟩
-    rw [← hs2] at stb A2
-    have G2 : ∀ q, s2.getReg q = s1.getReg q := fun q => by rw [hs2]; rfl
-    have M2 : ∀ a, s2.getMem a = s1.getMem a := fun a => by rw [hs2]; rfl
-    obtain ⟨R2, A2', ⟨x1_2, x2_2, x22_2⟩, G2', M2'⟩ :=
-      saltFP2_run (o := o) (w1 := s.getMem (bv B) >>> u) A2 (by rw [G2]; exact x1_1)
-        (by rw [G2]; exact x2_1) (by rw [G2]; exact x3_1)
-        (by rw [G2, G1 _ (by decide) (by decide) (by decide) (by decide), G0]; exact r22)
-        (by rw [G2, G1 _ (by decide) (by decide) (by decide) (by decide), G0]; exact r23)
-        hu (by omega) alB hB
-    obtain ⟨s2', hs2'⟩ : ∃ s2', s2' = seq s2 fp2 := ⟨_, rfl⟩
-    rw [← hs2'] at R2 A2' x1_2 x2_2 x22_2 G2' M2'
-    have gm2' : ∀ a, s2'.getMem a = s2.getMem a := fun a => by unfold MachineState.getMem; rw [M2']
-    obtain ⟨R3, A3, ⟨x23_3, m232_3⟩, G3, M3⟩ :=
-      saltT3_run (o := o) A2' x1_2 x2_2
-        (by rw [G2' _ (by decide) (by decide) (by decide) (by decide) (by decide), G2,
-          G1 _ (by decide) (by decide) (by decide) (by decide), G0]; exact r14) alv hv
-    obtain ⟨s3, hs3⟩ : ∃ s3, s3 = seq s2' saltT3 := ⟨_, rfl⟩
-    rw [← hs3] at R3 A3 x23_3 m232_3 G3 M3
-    obtain ⟨t, Rf, Af, Gf, Mf⟩ := fin_jmp s3 A3
-    have q0 : (u + 56) / 64 = 1 := by omega
-    have q1 : (u + 56) % 64 = u + 56 - 64 := by omega
-    refine ⟨t, st0.trans (R1.trans (stb.trans (R2.trans (R3.trans Rf)))), Af, ⟨?_, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩
-    · rw [Gf, G3 _ (by decide) (by decide) (by decide),
-        G2' _ (by decide) (by decide) (by decide) (by decide) (by decide), G2]; exact x15_1
-    · rw [Gf, G3 _ (by decide) (by decide) (by decide), x22_2, q0]
-    · rw [Gf, x23_3, q1]
-    · rw [Mf, M3 _ (by omega) (by omega) (by omega), gm2', M2]; exact m224_1
-    · rw [Mf, m232_3, gm2', M2, M2, M1 _ (by omega) (by omega) (by omega),
-        M1 _ (by omega) (by omega) (by omega), M0, M0]
-      have hw := window_cross (s.getMem (bv B)) (s.getMem (bv (B + 8))) u 56 hu (by decide) (by omega) (by decide)
-      change (((s.getMem (bv B) >>> u ||| s.getMem (bv (B + 8)) <<< (64 - u)) <<< 8) >>> 8).toNat = _ at hw
-      rw [hw]
-    · intro q h1 h2 h3 h4 h15 h22 h23
-      rw [Gf, G3 q h1 h4 h23, G2' q h1 h2 h3 h4 h22, G2, G1 q h1 h2 h3 h15, G0]
-    · intro a al ha n224 n232
-      rw [Mf, M3 a al ha n232, gm2', M2, M1 a al ha n224, M0]
-
-theorem pseg3b_run {o : Oracle} {s : MachineState} {p v I : Nat} (pc : At p s)
-    (code : covers p pseg3b = true) (r14 : s.getReg .x14 = bv v)
+theorem pEven3_run {o : Oracle} {s : MachineState} {p v A I : Nat} (pc : At p s)
+    (code : covers p pEven3 = true) (r14 : s.getReg .x14 = bv v) (r15 : s.getReg .x15 = bv A)
     (r19 : s.getReg .x19 = bv I) (hI : I < 2 ^ 24)
-    (alv : v % 8 = 0) (hv : v + 256 ≤ 68719476736) :
-    Reach o s (seq s pseg3b) [] ∧ At (p + 14) (seq s pseg3b) ∧
-      ((seq s pseg3b).getReg .x2 = bv (I % 2) ∧
-        (seq s pseg3b).getReg .x10 = bv (v + 40) ∧ (seq s pseg3b).getReg .x11 = bv 200 ∧
-        (seq s pseg3b).getReg .x12 = bv 128 ∧ (seq s pseg3b).getReg .x13 = bv 1 ∧
-        (seq s pseg3b).getMem (bv (v + 56)) =
+    (alv : v % 8 = 0) (hv : v + 256 ≤ 68719476736)
+    (alA : A % 8 = 0) (hA : A + 16 ≤ 68719476736) (hvA : v + 256 ≤ A) :
+    Reach o s (seq s pEven3) [] ∧ At (p + 15) (seq s pEven3) ∧
+      ((seq s pEven3).getReg .x15 = bv (A + 16) ∧
+        (seq s pEven3).getReg .x10 = bv (v + 40) ∧ (seq s pEven3).getReg .x11 = bv 200 ∧
+        (seq s pEven3).getReg .x12 = bv 128 ∧ (seq s pEven3).getReg .x13 = bv 1 ∧
+        (seq s pEven3).getMem (bv (v + 56)) =
           replaceHalfword (s.getMem (bv (v + 56))) 3 ((bv (I / 4096)).truncate 16) ∧
-        (seq s pseg3b).getMem (bv (v + 216)) =
-          replaceHalfword (s.getMem (bv (v + 216))) 3 ((bv (I / 2 * 416 + I % 2 * 216)).truncate 16)) ∧
-      (∀ q, q ≠ .x1 → q ≠ .x2 → q ≠ .x3 → q ≠ .x10 → q ≠ .x11 → q ≠ .x12 → q ≠ .x13 →
-        (seq s pseg3b).getReg q = s.getReg q) ∧
-      (∀ a, a % 8 = 0 → a + 8 ≤ W64 → a ≠ v + 56 → a ≠ v + 216 →
-        (seq s pseg3b).getMem (bv a) = s.getMem (bv a)) := by
-  have ok : linearOK s pseg3b := by
-    sym [pseg3b, r14, r19, getReg_x0', bv_shr, bv_mul, bv_and1]
+        (seq s pEven3).getMem (bv (v + 216)) =
+          replaceHalfword (s.getMem (bv (v + 216))) 3 ((bv (I / 2 * 416)).truncate 16) ∧
+        (seq s pEven3).getMem (bv (v + 224)) = s.getMem (bv A) ∧
+        (seq s pEven3).getMem (bv (v + 232)) = s.getMem (bv (A + 8))) ∧
+      (∀ q, q ≠ .x1 → q ≠ .x2 → q ≠ .x10 → q ≠ .x11 → q ≠ .x12 → q ≠ .x13 → q ≠ .x15 →
+        (seq s pEven3).getReg q = s.getReg q) ∧
+      (∀ a, a % 8 = 0 → a + 8 ≤ W64 → a ≠ v + 56 → a ≠ v + 216 → a ≠ v + 224 → a ≠ v + 232 →
+        (seq s pEven3).getMem (bv a) = s.getMem (bv a)) := by
+  have ok : linearOK s pEven3 := by
+    sym [pEven3, r14, r15, r19, getReg_x0', bv_shr, bv_mul]
   obtain ⟨R, Q⟩ := straight (o := o) pc code ok
   refine ⟨R, Q, ?_, ?_, ?_⟩
-  · sym [pseg3b, r14, r19, getReg_x0', bv_shr, bv_mul, bv_and1,
+  · sym [pEven3, r14, r15, r19, getReg_x0', bv_shr, bv_mul,
       getMem_setHalfword_ne, getMem_setHalfword_hi, Nat.reducePow, Nat.pow_one]
-  · intro q h1 h2 h3 h10 h11 h12 h13
-    have h1' := Ne.symm h1; have h2' := Ne.symm h2; have h3' := Ne.symm h3
-    have h10' := Ne.symm h10; have h11' := Ne.symm h11; have h12' := Ne.symm h12; have h13' := Ne.symm h13
-    sym [pseg3b, h1, h2, h3, h10, h11, h12, h13, h1', h2', h3', h10', h11', h12', h13']
-  · intro a al ha n56 n216
-    sym [pseg3b, r14, r19, getReg_x0', bv_shr, bv_mul, bv_and1,
-      getMem_setHalfword_ne, getMem_setHalfword_hi, Nat.reducePow, Nat.pow_one]
-
-theorem pseg3_run {o : Oracle} {s : MachineState} {v A B u I : Nat} (pc : At 4407 s)
-    (code : covers 4412 pseg3b = true) (r14 : s.getReg .x14 = bv v) (r15 : s.getReg .x15 = bv A)
-    (r22 : s.getReg .x22 = bv B) (r23 : s.getReg .x23 = bv u) (hu : u < 64)
-    (r19 : s.getReg .x19 = bv I) (hI : I < 2 ^ 24)
-    (alv : v % 8 = 0) (hv : v + 256 ≤ 68719476736) (alA : A % 8 = 0) (hA : A + 8 ≤ 68719476736)
-    (hvA : v + 256 ≤ A) (alB : B % 8 = 0) (hB : B + 16 ≤ 68719476736) (hvB : v + 256 ≤ B) :
-    ∃ t, Reach o s t [] ∧ At 4426 t ∧
-      (t.getReg .x15 = bv (A + 8) ∧
-        t.getReg .x22 = bv (B + 8 * ((u + 56) / 64)) ∧
-        t.getReg .x23 = bv ((u + 56) % 64) ∧
-        t.getReg .x2 = bv (I % 2) ∧
-        t.getReg .x10 = bv (v + 40) ∧ t.getReg .x11 = bv 200 ∧
-        t.getReg .x12 = bv 128 ∧ t.getReg .x13 = bv 1 ∧
-        t.getMem (bv (v + 224)) = s.getMem (bv A) ∧
-        (t.getMem (bv (v + 232))).toNat =
-          window2 (s.getMem (bv B)) (s.getMem (bv (B + 8))) u 56 +
-            2 ^ 56 * ((s.getMem (bv (v + 232))).toNat / 2 ^ 56) ∧
-        t.getMem (bv (v + 56)) =
-          replaceHalfword (s.getMem (bv (v + 56))) 3 ((bv (I / 4096)).truncate 16) ∧
-        t.getMem (bv (v + 216)) =
-          replaceHalfword (s.getMem (bv (v + 216))) 3 ((bv (I / 2 * 416 + I % 2 * 216)).truncate 16)) ∧
-      (∀ q, q ≠ .x1 → q ≠ .x2 → q ≠ .x3 → q ≠ .x4 → q ≠ .x10 → q ≠ .x11 → q ≠ .x12 → q ≠ .x13 →
-        q ≠ .x15 → q ≠ .x22 → q ≠ .x23 → t.getReg q = s.getReg q) ∧
-      (∀ a, a % 8 = 0 → a + 8 ≤ W64 → a ≠ v + 56 → a ≠ v + 216 → a ≠ v + 224 → a ≠ v + 232 →
-        t.getMem (bv a) = s.getMem (bv a)) := by
-  obtain ⟨u1, R1, A1, ⟨u15, u22, u23, w224, w232⟩, G1, M1⟩ :=
-    saltTramp_run (o := o) pc r14 r15 r22 r23 hu alv hv alA hA hvA alB hB hvB
-  obtain ⟨R2, A2, ⟨v2, v10, v11, v12, v13, w56, w216⟩, G2, M2⟩ :=
-    pseg3b_run (o := o) A1 code
-      (by rw [G1 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact r14)
-      (by rw [G1 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact r19)
-      hI alv hv
-  refine ⟨seq u1 pseg3b, R1.trans R2, A2, ⟨?_, ?_, ?_, v2, v10, v11, v12, v13, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩
-  · rw [G2 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact u15
-  · rw [G2 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact u22
-  · rw [G2 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact u23
-  · rw [M2 _ (by omega) (by omega) (by omega) (by omega)]; exact w224
-  · rw [M2 _ (by omega) (by omega) (by omega) (by omega)]; exact w232
-  · rw [w56, M1 _ (by omega) (by omega) (by omega) (by omega)]
-  · rw [w216, M1 _ (by omega) (by omega) (by omega) (by omega)]
-  · intro q h1 h2 h3 h4 h10 h11 h12 h13 h15 h22 h23
-    rw [G2 q h1 h2 h3 h10 h11 h12 h13, G1 q h1 h2 h3 h4 h15 h22 h23]
+  · intro q h1 h2 h10 h11 h12 h13 h15
+    have h1' := h1.symm; have h2' := h2.symm; have h10' := h10.symm; have h11' := h11.symm
+    have h12' := h12.symm; have h13' := h13.symm; have h15' := h15.symm
+    sym [pEven3, h1, h2, h10, h11, h12, h13, h15, h1', h2', h10', h11', h12', h13', h15']
   · intro a al ha n56 n216 n224 n232
-    rw [M2 a al ha n56 n216, M1 a al ha n224 n232]
+    sym [pEven3, r14, r15, r19, getReg_x0', bv_shr, bv_mul,
+      getMem_setHalfword_ne, getMem_setHalfword_hi, Nat.reducePow, Nat.pow_one]
 
-theorem p4k0 : bv 18446744073709551616 = bv 0 := by decide
-theorem p4e1 : bv 18446744073709551615 &&& 184#64 = bv 184 := by decide
-theorem p4e2 : bv 18446744073709551615 &&& 144#64 = bv 144 := by decide
-theorem p4e3 : bv 18446744073709551615 &&& 208#64 = bv 208 := by decide
-theorem p4o1 : bv 0 &&& 184#64 = bv 0 := by decide
-theorem p4o2 : bv 0 &&& 144#64 = bv 0 := by decide
-theorem p4o3 : bv 0 &&& 208#64 = bv 0 := by decide
-
-theorem pseg4_run {o : Oracle} {s : MachineState} {p v I : Nat} (pc : At p s)
-    (code : covers p pseg4 = true) (r14 : s.getReg .x14 = bv v) (r2 : s.getReg .x2 = bv (I % 2))
+theorem pEven4_run {o : Oracle} {s : MachineState} {p v : Nat} (pc : At p s)
+    (code : covers p pEven4 = true) (r14 : s.getReg .x14 = bv v)
     (alv : v % 8 = 0) (hv : v + 256 ≤ 68719476736) :
-    Reach o s (seq s pseg4) [] ∧ At (p + 11) (seq s pseg4) ∧
-      ((seq s pseg4).getReg .x26 = bv ((1 - I % 2) * 184 + 120) ∧
-        (seq s pseg4).getReg .x11 = bv 64 ∧ (seq s pseg4).getReg .x13 = bv 0 ∧
-        (seq s pseg4).getMem (bv ((1 - I % 2) * 208 + 120)) =
-          s.getMem (bv ((1 - I % 2) * 144 + 152)) ^^^ s.getMem (bv (v + 32))) ∧
-      (∀ q, q ≠ .x1 → q ≠ .x2 → q ≠ .x3 → q ≠ .x11 → q ≠ .x13 → q ≠ .x26 →
-        (seq s pseg4).getReg q = s.getReg q) ∧
-      (∀ a, a % 8 = 0 → a + 8 ≤ W64 → a ≠ (1 - I % 2) * 208 + 120 →
-        (seq s pseg4).getMem (bv a) = s.getMem (bv a)) := by
-  obtain h | h : I % 2 = 0 ∨ I % 2 = 1 := by omega
-  all_goals rw [h] at r2 ⊢
-  all_goals simp only [Nat.sub_zero, Nat.sub_self, Nat.one_mul, Nat.zero_mul, Nat.zero_add, Nat.reduceAdd]
-  all_goals
-    have ok : linearOK s pseg4 := by sym [pseg4, r14, r2, getReg_x0', p4k0, p4e1, p4e2, p4e3, p4o1, p4o2, p4o3]
-    obtain ⟨R, Q⟩ := straight (o := o) pc code ok
-    refine ⟨R, Q, ?_, ?_, ?_⟩
-    · sym [pseg4, r14, r2, getReg_x0', p4k0, p4e1, p4e2, p4e3, p4o1, p4o2, p4o3]
-    · intro q h1 h2 h3 h11 h13 h26
-      have h1' := Ne.symm h1
-      have h2' := Ne.symm h2
-      have h3' := Ne.symm h3
-      have h11' := Ne.symm h11
-      have h13' := Ne.symm h13
-      have h26' := Ne.symm h26
-      sym [pseg4, r14, r2, getReg_x0', h1, h2, h3, h11, h13, h26, h1', h2', h3', h11', h13', h26', p4k0, p4e1, p4e2, p4e3, p4o1, p4o2, p4o3]
-    · intro a al ha ne
-      sym [pseg4, r14, r2, getReg_x0', ne, p4k0, p4e1, p4e2, p4e3, p4o1, p4o2, p4o3]
+    Reach o s (seq s pEven4) [] ∧ At (p + 7) (seq s pEven4) ∧
+      ((seq s pEven4).getReg .x26 = bv 304 ∧
+        (seq s pEven4).getReg .x11 = bv 64 ∧ (seq s pEven4).getReg .x13 = bv 0 ∧
+        (seq s pEven4).getMem (bv 328) = s.getMem (bv 296) ^^^ s.getMem (bv (v + 32))) ∧
+      (∀ q, q ≠ .x1 → q ≠ .x3 → q ≠ .x11 → q ≠ .x13 → q ≠ .x26 →
+        (seq s pEven4).getReg q = s.getReg q) ∧
+      (∀ a, a % 8 = 0 → a + 8 ≤ W64 → a ≠ 328 →
+        (seq s pEven4).getMem (bv a) = s.getMem (bv a)) := by
+  have ok : linearOK s pEven4 := by sym [pEven4, r14, getReg_x0']
+  obtain ⟨R, Q⟩ := straight (o := o) pc code ok
+  refine ⟨R, Q, ?_, ?_, ?_⟩
+  · sym [pEven4, r14, getReg_x0']
+  · intro q h1 h3 h11 h13 h26
+    have h1' := h1.symm; have h3' := h3.symm; have h11' := h11.symm
+    have h13' := h13.symm; have h26' := h26.symm
+    sym [pEven4, h1, h3, h11, h13, h26, h1', h3', h11', h13', h26']
+  · intro a al ha ne
+    sym [pEven4, r14, getReg_x0', ne]
+
+theorem lui1_val : BitVec.signExtend 64 (BitVec.zeroExtend 32 1#20 <<< 12) = bv 4096 := by decide
+
+theorem bv_add_nat (a b : Nat) : bv a + bv b = bv (a + b) := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [bv, BitVec.toNat_add, BitVec.toNat_ofNat]
+  rw [← Nat.add_mod]
+
+theorem pOddSalt_run {o : Oracle} {s : MachineState} {p A : Nat} (pc : At p s)
+    (code : covers p pOddSalt = true) (r15 : s.getReg .x15 = bv A)
+    (alA : A % 8 = 0) (hA : A + 16 ≤ 68719476736) (hAS : A + 16 ≤ 4096 ∨ 4304 ≤ A) :
+    Reach o s (seq s pOddSalt) [] ∧ At (p + 6) (seq s pOddSalt) ∧
+      ((seq s pOddSalt).getReg .x4 = bv 4096 ∧
+        (seq s pOddSalt).getReg .x15 = bv (A + 16) ∧
+        (seq s pOddSalt).getMem (bv 4096) = s.getMem (bv A) ∧
+        (seq s pOddSalt).getMem (bv 4104) = s.getMem (bv (A + 8))) ∧
+      (∀ q, q ≠ .x1 → q ≠ .x4 → q ≠ .x15 → (seq s pOddSalt).getReg q = s.getReg q) ∧
+      (∀ a, a % 8 = 0 → a + 8 ≤ W64 → a ≠ 4096 → a ≠ 4104 →
+        (seq s pOddSalt).getMem (bv a) = s.getMem (bv a)) := by
+  have ok : linearOK s pOddSalt := by sym [pOddSalt, r15, lui1_val]
+  obtain ⟨R, Q⟩ := straight (o := o) pc code ok
+  refine ⟨R, Q, ?_, ?_, ?_⟩
+  · sym [pOddSalt, r15, lui1_val]
+  · intro q h1 h4 h15
+    have h1' := h1.symm; have h4' := h4.symm; have h15' := h15.symm
+    sym [pOddSalt, h1, h4, h15, h1', h4', h15']
+  · intro a al ha n0 n8
+    sym [pOddSalt, r15, lui1_val, n0, n8]
+
+theorem pOddCopyPair_run {o : Oracle} {s : MachineState} {p v off : Nat} (pc : At p s)
+    (code : covers p (pOddCopyPair off) = true)
+    (r14 : s.getReg .x14 = bv v) (r4 : s.getReg .x4 = bv 4096)
+    (hoff : off < 128) (hoff8 : off % 8 = 0)
+    (alv : v % 8 = 0) (hv : v + 256 ≤ 68719476736) (hvS : v + 256 ≤ 4096 ∨ 4304 ≤ v) :
+    Reach o s (seq s (pOddCopyPair off)) [] ∧ At (p + 2) (seq s (pOddCopyPair off)) ∧
+      (seq s (pOddCopyPair off)).getMem (bv (4096 + off + 16)) = s.getMem (bv (v + off)) ∧
+      (∀ q, q ≠ .x1 → (seq s (pOddCopyPair off)).getReg q = s.getReg q) ∧
+      (∀ a, a % 8 = 0 → a + 8 ≤ W64 → a ≠ 4096 + off + 16 →
+        (seq s (pOddCopyPair off)).getMem (bv a) = s.getMem (bv a)) := by
+  have se1 : BitVec.signExtend 64 (BitVec.ofNat 12 off) = bv off := se12 off (by omega)
+  have se2 : BitVec.signExtend 64 (BitVec.ofNat 12 (off + 16)) = bv (off + 16) := se12 (off + 16) (by omega)
+  have e2 : 4096 + (off + 16) = 4096 + off + 16 := by omega
+  have ok : linearOK s (pOddCopyPair off) := by
+    sym [pOddCopyPair, r14, r4, se1, se2, bv_add_nat, e2]
+  obtain ⟨R, Q⟩ := straight (o := o) pc code ok
+  refine ⟨R, Q, ?_, ?_, ?_⟩
+  · sym [pOddCopyPair, r14, r4, se1, se2, bv_add_nat, e2]
+  · intro q h1; have h1' := h1.symm; sym [pOddCopyPair, h1, h1']
+  · intro a al ha ne
+    sym [pOddCopyPair, r14, r4, se1, se2, bv_add_nat, e2, ne]
+
+theorem pOddCopy16_run {o : Oracle} {s : MachineState} {p v : Nat} (pc : At p s)
+    (c1 : covers p pOddCopy1 = true) (c2 : covers (p + 16) pOddCopy2 = true)
+    (r14 : s.getReg .x14 = bv v) (r4 : s.getReg .x4 = bv 4096)
+    (alv : v % 8 = 0) (hv : v + 256 ≤ 68719476736) (hvS : v + 256 ≤ 4096 ∨ 4304 ≤ v) :
+    ∃ t, Reach o s t [] ∧ At (p + 32) t ∧
+      (∀ j, j < 16 → t.getMem (bv (4112 + 8 * j)) = s.getMem (bv (v + 8 * j))) ∧
+      (∀ q, q ≠ .x1 → t.getReg q = s.getReg q) ∧
+      (∀ a, a % 8 = 0 → a + 8 ≤ W64 → (a + 8 ≤ 4112 ∨ 4240 ≤ a) →
+        t.getMem (bv a) = s.getMem (bv a)) := by
+  have step : ∀ (u : MachineState) (q off : Nat), At q u → covers q (pOddCopyPair off) = true →
+      u.getReg .x14 = bv v → u.getReg .x4 = bv 4096 → off < 128 → off % 8 = 0 →
+      (∀ j, j < off / 8 → u.getMem (bv (4112 + 8 * j)) = s.getMem (bv (v + 8 * j))) →
+      (∀ r, r ≠ .x1 → u.getReg r = s.getReg r) →
+      (∀ a, a % 8 = 0 → a + 8 ≤ W64 → (a + 8 ≤ 4112 ∨ 4240 ≤ a) → u.getMem (bv a) = s.getMem (bv a)) →
+      ∃ w, Reach o u w [] ∧ At (q + 2) w ∧
+        (∀ j, j < off / 8 + 1 → w.getMem (bv (4112 + 8 * j)) = s.getMem (bv (v + 8 * j))) ∧
+        (∀ r, r ≠ .x1 → w.getReg r = s.getReg r) ∧
+        (∀ a, a % 8 = 0 → a + 8 ≤ W64 → (a + 8 ≤ 4112 ∨ 4240 ≤ a) → w.getMem (bv a) = s.getMem (bv a)) := by
+    intro u q off hq hc h14 h4 ho ho8 hprev hgr hmem
+    obtain ⟨R, Q, hnew, hrg, hm⟩ := pOddCopyPair_run (o := o) hq hc h14 h4 ho ho8 alv hv hvS
+    refine ⟨seq u (pOddCopyPair off), R, Q, ?_, fun r hr => (hrg r hr).trans (hgr r hr),
+      fun a al ha out => (hm a al ha (by omega)).trans (hmem a al ha out)⟩
+    intro j hj
+    by_cases last : j = off / 8
+    · subst last
+      have e1 : 4112 + 8 * (off / 8) = 4096 + off + 16 := by omega
+      have e2 : v + 8 * (off / 8) = v + off := by omega
+      rw [e1, e2, hnew, hmem (v + off) (by omega) (by omega) (by omega)]
+    · rw [hm _ (by omega) (by omega) (by omega), hprev j (by omega)]
+  have lp : ∀ (cp : List Instr) (off : Nat), cp = pOddCopyPair off →
+      cp.length = 2 := fun _ _ h => by subst h; rfl
+  have c1' := c1; unfold pOddCopy1 at c1'
+  repeat rw [covers_append] at c1'
+  obtain ⟨⟨⟨⟨⟨⟨⟨k0, k1⟩, k2⟩, k3⟩, k4⟩, k5⟩, k6⟩, k7⟩ := c1'
+  simp only [List.length_append, lp _ _ rfl, Nat.reduceAdd] at k1 k2 k3 k4 k5 k6 k7
+  have c2' := c2; unfold pOddCopy2 at c2'
+  repeat rw [covers_append] at c2'
+  obtain ⟨⟨⟨⟨⟨⟨⟨k8, k9⟩, k10⟩, k11⟩, k12⟩, k13⟩, k14⟩, k15⟩ := c2'
+  simp only [List.length_append, lp _ _ rfl, Nat.reduceAdd] at k9 k10 k11 k12 k13 k14 k15
+  obtain ⟨u0, R0, Q0, P0, G0, M0⟩ := step s p 0 pc k0 r14 r4 (by decide) (by decide) (fun _ h => absurd h (by omega)) (fun _ _ => rfl) (fun _ _ _ _ => rfl)
+  obtain ⟨u1, R1, Q1, P1, G1, M1⟩ := step u0 (p+2) 8 Q0 k1 (by rw [G0 _ (by decide)]; exact r14) (by rw [G0 _ (by decide)]; exact r4) (by decide) (by decide) P0 G0 M0
+  obtain ⟨u2, R2, Q2, P2, G2, M2⟩ := step u1 (p+4) 16 Q1 k2 (by rw [G1 _ (by decide)]; exact r14) (by rw [G1 _ (by decide)]; exact r4) (by decide) (by decide) P1 G1 M1
+  obtain ⟨u3, R3, Q3, P3, G3, M3⟩ := step u2 (p+6) 24 Q2 k3 (by rw [G2 _ (by decide)]; exact r14) (by rw [G2 _ (by decide)]; exact r4) (by decide) (by decide) P2 G2 M2
+  obtain ⟨u4, R4, Q4, P4, G4, M4⟩ := step u3 (p+8) 32 Q3 k4 (by rw [G3 _ (by decide)]; exact r14) (by rw [G3 _ (by decide)]; exact r4) (by decide) (by decide) P3 G3 M3
+  obtain ⟨u5, R5, Q5, P5, G5, M5⟩ := step u4 (p+10) 40 Q4 k5 (by rw [G4 _ (by decide)]; exact r14) (by rw [G4 _ (by decide)]; exact r4) (by decide) (by decide) P4 G4 M4
+  obtain ⟨u6, R6, Q6, P6, G6, M6⟩ := step u5 (p+12) 48 Q5 k6 (by rw [G5 _ (by decide)]; exact r14) (by rw [G5 _ (by decide)]; exact r4) (by decide) (by decide) P5 G5 M5
+  obtain ⟨u7, R7, Q7, P7, G7, M7⟩ := step u6 (p+14) 56 Q6 k7 (by rw [G6 _ (by decide)]; exact r14) (by rw [G6 _ (by decide)]; exact r4) (by decide) (by decide) P6 G6 M6
+  obtain ⟨u8, R8, Q8, P8, G8, M8⟩ := step u7 (p+16) 64 Q7 k8 (by rw [G7 _ (by decide)]; exact r14) (by rw [G7 _ (by decide)]; exact r4) (by decide) (by decide) P7 G7 M7
+  obtain ⟨u9, R9, Q9, P9, G9, M9⟩ := step u8 (p+18) 72 Q8 k9 (by rw [G8 _ (by decide)]; exact r14) (by rw [G8 _ (by decide)]; exact r4) (by decide) (by decide) P8 G8 M8
+  obtain ⟨u10, R10, Q10, P10, G10, M10⟩ := step u9 (p+20) 80 Q9 k10 (by rw [G9 _ (by decide)]; exact r14) (by rw [G9 _ (by decide)]; exact r4) (by decide) (by decide) P9 G9 M9
+  obtain ⟨u11, R11, Q11, P11, G11, M11⟩ := step u10 (p+22) 88 Q10 k11 (by rw [G10 _ (by decide)]; exact r14) (by rw [G10 _ (by decide)]; exact r4) (by decide) (by decide) P10 G10 M10
+  obtain ⟨u12, R12, Q12, P12, G12, M12⟩ := step u11 (p+24) 96 Q11 k12 (by rw [G11 _ (by decide)]; exact r14) (by rw [G11 _ (by decide)]; exact r4) (by decide) (by decide) P11 G11 M11
+  obtain ⟨u13, R13, Q13, P13, G13, M13⟩ := step u12 (p+26) 104 Q12 k13 (by rw [G12 _ (by decide)]; exact r14) (by rw [G12 _ (by decide)]; exact r4) (by decide) (by decide) P12 G12 M12
+  obtain ⟨u14, R14, Q14, P14, G14, M14⟩ := step u13 (p+28) 112 Q13 k14 (by rw [G13 _ (by decide)]; exact r14) (by rw [G13 _ (by decide)]; exact r4) (by decide) (by decide) P13 G13 M13
+  obtain ⟨u15, R15, Q15, P15, G15, M15⟩ := step u14 (p+30) 120 Q14 k15 (by rw [G14 _ (by decide)]; exact r14) (by rw [G14 _ (by decide)]; exact r4) (by decide) (by decide) P14 G14 M14
+  exact ⟨u15, R0.trans (R1.trans (R2.trans (R3.trans (R4.trans (R5.trans (R6.trans (R7.trans
+    (R8.trans (R9.trans (R10.trans (R11.trans (R12.trans (R13.trans (R14.trans R15)))))))))))))),
+    Q15, P15, G15, M15⟩
+
+theorem pOdd1_run {o : Oracle} {s : MachineState} {p v : Nat} (pc : At p s)
+    (code : covers p pOdd1 = true) (r14 : s.getReg .x14 = bv v) (r4 : s.getReg .x4 = bv 4096) :
+    Reach o s (seq s pOdd1) [] ∧ At (p + 4) (seq s pOdd1) ∧
+      ((seq s pOdd1).getReg .x10 = bv (v + 128) ∧ (seq s pOdd1).getReg .x11 = bv 64 ∧
+        (seq s pOdd1).getReg .x12 = bv 4240 ∧ (seq s pOdd1).getReg .x13 = bv 0) ∧
+      (∀ q, q ≠ .x10 → q ≠ .x11 → q ≠ .x12 → q ≠ .x13 → (seq s pOdd1).getReg q = s.getReg q) ∧
+      (seq s pOdd1).mem = s.mem := by
+  have ok : linearOK s pOdd1 := by sym [pOdd1, r14, r4, getReg_x0']
+  obtain ⟨R, A⟩ := straight (o := o) pc code ok
+  refine ⟨R, A, ?_, ?_, ?_⟩
+  · sym [pOdd1, r14, r4, getReg_x0']
+  · intro q h10 h11 h12 h13
+    have h10' := h10.symm; have h11' := h11.symm; have h12' := h12.symm; have h13' := h13.symm
+    sym [pOdd1, h10, h11, h12, h13, h10', h11', h12', h13']
+  · simp only [pOdd1, seq, List.foldl, execInstrBr, mem_setReg]; rfl
+
+theorem pOdd2_run {o : Oracle} {s : MachineState} {p v : Nat} (pc : At p s)
+    (code : covers p pOdd2 = true) (r14 : s.getReg .x14 = bv v) (r4 : s.getReg .x4 = bv 4096) :
+    Reach o s (seq s pOdd2) [] ∧ At (p + 2) (seq s pOdd2) ∧
+      ((seq s pOdd2).getReg .x10 = bv (v + 192) ∧ (seq s pOdd2).getReg .x12 = bv 4272) ∧
+      (∀ q, q ≠ .x10 → q ≠ .x12 → (seq s pOdd2).getReg q = s.getReg q) ∧
+      (seq s pOdd2).mem = s.mem := by
+  have ok : linearOK s pOdd2 := by sym [pOdd2, r14, r4]
+  obtain ⟨R, A⟩ := straight (o := o) pc code ok
+  refine ⟨R, A, ?_, ?_, ?_⟩
+  · sym [pOdd2, r14, r4]
+  · intro q h10 h12
+    have h10' := h10.symm; have h12' := h12.symm
+    sym [pOdd2, h10, h12, h10', h12']
+  · simp only [pOdd2, seq, List.foldl, execInstrBr, mem_setReg]; rfl
+
+theorem pOdd3_run {o : Oracle} {s : MachineState} {p I : Nat} (pc : At p s)
+    (code : covers p pOdd3 = true) (r4 : s.getReg .x4 = bv 4096)
+    (r19 : s.getReg .x19 = bv I) (hI : I < 2 ^ 24) :
+    Reach o s (seq s pOdd3) [] ∧ At (p + 11) (seq s pOdd3) ∧
+      ((seq s pOdd3).getReg .x10 = bv 4096 ∧ (seq s pOdd3).getReg .x11 = bv 200 ∧
+        (seq s pOdd3).getReg .x12 = bv 128 ∧ (seq s pOdd3).getReg .x13 = bv 1 ∧
+        (seq s pOdd3).getMem (bv 4264) =
+          replaceHalfword (s.getMem (bv 4264)) 3 ((bv (I / 4096)).truncate 16) ∧
+        (seq s pOdd3).getMem (bv 4272) =
+          replaceHalfword (s.getMem (bv 4272)) 3 ((bv (I / 2 * 416 + 216)).truncate 16)) ∧
+      (∀ q, q ≠ .x1 → q ≠ .x2 → q ≠ .x10 → q ≠ .x11 → q ≠ .x12 → q ≠ .x13 →
+        (seq s pOdd3).getReg q = s.getReg q) ∧
+      (∀ a, a % 8 = 0 → a + 8 ≤ W64 → a ≠ 4264 → a ≠ 4272 →
+        (seq s pOdd3).getMem (bv a) = s.getMem (bv a)) := by
+  have ok : linearOK s pOdd3 := by
+    sym [pOdd3, r4, r19, getReg_x0', bv_shr, bv_mul]
+  obtain ⟨R, Q⟩ := straight (o := o) pc code ok
+  refine ⟨R, Q, ?_, ?_, ?_⟩
+  · sym [pOdd3, r4, r19, getReg_x0', bv_shr, bv_mul,
+      getMem_setHalfword_ne, getMem_setHalfword_hi, Nat.reducePow, Nat.pow_one]
+  · intro q h1 h2 h10 h11 h12 h13
+    have h1' := h1.symm; have h2' := h2.symm; have h10' := h10.symm
+    have h11' := h11.symm; have h12' := h12.symm; have h13' := h13.symm
+    sym [pOdd3, h1, h2, h10, h11, h12, h13, h1', h2', h10', h11', h12', h13']
+  · intro a al ha n1 n2
+    sym [pOdd3, r4, r19, getReg_x0', bv_shr, bv_mul,
+      getMem_setHalfword_ne, getMem_setHalfword_hi, Nat.reducePow, Nat.pow_one]
+
+theorem pOdd4_run {o : Oracle} {s : MachineState} {p : Nat} (pc : At p s)
+    (code : covers p pOdd4 = true) (r4 : s.getReg .x4 = bv 4096) :
+    Reach o s (seq s pOdd4) [] ∧ At (p + 7) (seq s pOdd4) ∧
+      ((seq s pOdd4).getReg .x26 = bv 120 ∧
+        (seq s pOdd4).getReg .x11 = bv 64 ∧ (seq s pOdd4).getReg .x13 = bv 0 ∧
+        (seq s pOdd4).getMem (bv 120) = s.getMem (bv 152) ^^^ s.getMem (bv 4296)) ∧
+      (∀ q, q ≠ .x1 → q ≠ .x3 → q ≠ .x11 → q ≠ .x13 → q ≠ .x26 →
+        (seq s pOdd4).getReg q = s.getReg q) ∧
+      (∀ a, a % 8 = 0 → a + 8 ≤ W64 → a ≠ 120 →
+        (seq s pOdd4).getMem (bv a) = s.getMem (bv a)) := by
+  have ok : linearOK s pOdd4 := by sym [pOdd4, r4, getReg_x0']
+  obtain ⟨R, Q⟩ := straight (o := o) pc code ok
+  refine ⟨R, Q, ?_, ?_, ?_⟩
+  · sym [pOdd4, r4, getReg_x0']
+  · intro q h1 h3 h11 h13 h26
+    have h1' := h1.symm; have h3' := h3.symm; have h11' := h11.symm
+    have h13' := h13.symm; have h26' := h26.symm
+    sym [pOdd4, h1, h3, h11, h13, h26, h1', h3', h11', h13', h26']
+  · intro a al ha ne
+    sym [pOdd4, r4, getReg_x0', ne]
 
 theorem nw_add (s : MachineState) (a m n : Nat) :
     nw s a (m + n) = nw s a m + 2 ^ (64 * m) * nw s (a + 8 * m) n := by
@@ -439,20 +378,24 @@ theorem words_of_nw4 (s : MachineState) (d : Nat) :
   have a3 := (s.getMem (bv (d + 24))).isLt
   refine ⟨?_, ?_, ?_, ?_⟩ <;> omega
 
-theorem xor_word0 (C0 Y : Nat) (h : C0 < 2 ^ 64) :
-    (C0 ^^^ Y % 2 ^ 64) + 2 ^ 64 * (Y / 2 ^ 64 % 2 ^ 64) + 2 ^ 128 * (Y / 2 ^ 128 % 2 ^ 64) +
-      2 ^ 192 * (Y / 2 ^ 192 % 2 ^ 64) = (Y % 2 ^ 256) ^^^ C0 := by
-  rw [xor_low (Y % 2 ^ 256) C0 h, Nat.mod_mod_of_dvd _ (by norm_num : 2 ^ 64 ∣ 2 ^ 256), Nat.xor_comm]
-  omega
-
 /-- The leaf digest in memory order as a number: the reply words beside the folded word. -/
 def digN (n P M : Nat) : Nat :=
   if n = 0 then P / 2 ^ (64 * 22) % 2 ^ 192 + 2 ^ 192 * ((P / 2 ^ (64 * 21) % 2 ^ 64) ^^^ M)
   else ((P / 2 ^ (64 * 3) % 2 ^ 64) ^^^ M) + 2 ^ 64 * (P % 2 ^ 192)
 
-/-- The 200-byte permutation input as a number: tagged `q` window, middle words, tagged `r`, salt. -/
-def pinN (Qn Mn Rn Sn tileN offN : Nat) : Nat :=
+/-- Even 200-byte permutation input as a number. -/
+def pinEvenN (Qn Mn Rn Sn tileN offN : Nat) : Nat :=
   (Qn / 2 ^ 64 % 2 ^ 176 + 2 ^ 176 * tileN) + 2 ^ 192 * Mn +
     2 ^ 1216 * (Rn % 2 ^ 240 + 2 ^ 240 * offN) + 2 ^ 1472 * Sn
+
+/-- Odd 200-byte permutation input as a number. -/
+def pinOddN (Qn Mn Rn Sn tileN offN : Nat) : Nat :=
+  Sn + 2 ^ 128 * Mn + 2 ^ 1152 * (Rn % 2 ^ 240 + 2 ^ 240 * tileN) +
+    2 ^ 1408 * (Qn % 2 ^ 48 + 2 ^ 48 * offN + 2 ^ 64 * (Qn / 2 ^ 64 % 2 ^ 128))
+
+/-- Parity-aware 200-byte permutation input as a number. -/
+def pinN (par Qn Mn Rn Sn tileN offN : Nat) : Nat :=
+  if par = 0 then pinEvenN Qn Mn Rn Sn tileN offN
+  else pinOddN Qn Mn Rn Sn tileN offN
 
 end C20C

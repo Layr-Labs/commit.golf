@@ -9,15 +9,23 @@ set_option maxHeartbeats 2400000
 
 open CommitGolf.C18 GradedParent.C18Machine
 
+theorem beforeLe {s : MachineState} {c q cost calls len : Nat} {P : MachineState → Prop}
+    (seg : SegLe s c q P) (next : ∀ n, P n → Budget n cost calls len) :
+    Budget s (64*c+cost) (q+calls) len := by
+  intro enable f hf z hz
+  obtain ⟨n,g,v,d,hd,hn,hg,hv,rfl⟩ := seg enable f (by omega) z hz
+  obtain ⟨e,a,b,d'⟩ := next n hn enable g (by omega) v hv
+  exact ⟨e,show 64*(d+v.cycles) ≤ _ by omega,congrArg (q+·) b,d'⟩
+
 theorem from_record {s : MachineState} {k f l : Nat} (body : RecordBody)
     (pc : At 2943 s) (h : Live k f l 0 s) (consts : Consts s) (cap : Caps f l) (pos : 0 < k) (lim : k ≤ 16777216) :
-    Budget s (64*(846*k+1+5*(626*k/64))+allowance f (626*k%64)) (59*k) (wire k f l) := by
+    Budget s (64*(847*k+1+5*(578*k/64))+allowance f (578*k%64)) (59*k) (wire k f l) := by
   have run := records body lim cap (k-1) 0 (by omega) s pc h consts
   rw [show k-1+1=k by omega,chargeRecords,Nat.zero_add,Nat.mul_zero,Nat.zero_div,Nat.sub_zero] at run
-  refine before run (calls := 0) (cost := allowance f (626*k%64)) ?_
+  refine beforeLe run (calls := 0) (cost := allowance f (578*k%64)) ?_
   rintro v ⟨pv,live⟩
   have b := cap.count
-  have e : Edge 8192 f (34359738368+384*k) (origin k f+8*(626*k/64)) (626*k%64) (wire k f l) v :=
+  have e : Edge 8192 f (34359738368+392*k) (origin k f+8*(578*k/64)) (578*k%64) (wire k f l) v :=
     ⟨⟨live.fast,live.slow,live.bit⟩,live.trap,live.begin,live.endPtr,live.len⟩
   exact front_run pv e (by decide) (by omega) (by omega) ⟨by omega,by omega,by omega⟩
     (by unfold Window origin; exact ⟨by omega,by omega,by omega⟩) (by omega) (by unfold origin; omega)
@@ -26,7 +34,7 @@ theorem enabled_run (enable : Bool) (body : RecordBody) (d : candidate.scheme.Tr
     (pos : 0 < p.card) (e : Execution) (he : e ∈ support (execute im 1099511627776 (init d p) enable)) :
     e.exit = .success ∧ e.oracleCalls = 59*p.card ∧ ∃ f l, Caps f l ∧
     (e.state.getReg .x11).toNat = wire p.card f l ∧
-    64*e.cycles ≤ 64*(1443+856*p.card+3*f+l)+3130*p.card+1411*f := by
+    64*e.cycles ≤ 64*(1443+857*p.card+3*f+l)+2890*p.card+1411*f := by
   have lim : p.card ≤ 16777216 := by
     change p.card ≤ LENGTH; simpa [Index] using Finset.card_le_univ p
   obtain ⟨s0,fuel0,z0,⟨pc0,base,gs,short,marks⟩,hf0,hz0,rfl⟩ :=

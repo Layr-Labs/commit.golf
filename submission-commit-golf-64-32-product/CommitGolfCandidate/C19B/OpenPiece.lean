@@ -12,7 +12,7 @@ cursor `x15` stays at the start of the record: every writer stores at a fixed
 offset inside its 384 bytes, and the record tail advances the cursor once. -/
 def Piece (P Q : MachineState → Prop) (p q bits cost calls : Nat) : Prop :=
   ∀ {s : MachineState} {a b u : Nat}, At p s → P s → Cursor a b u s → u < 64 →
-   Space a 384 → Space b (8*((u+bits)/64)) →
+   Space a 392 → Space b (8*((u+bits)/64)) →
    Seg s (cost+5*((u+bits)/64)) calls (fun v => At q v ∧ Q v ∧ Rest s v ∧
      Cursor a (b+8*((u+bits)/64)) ((u+bits)%64) v)
 
@@ -46,7 +46,7 @@ theorem Piece.keep {P Q : MachineState → Prop} {p q bits cost calls : Nat}
   exact ⟨pv,⟨qv,g.2.move rv⟩,rv,cv⟩
 
 /-- The window of a 24-byte field at the fixed offset `d` of a record. -/
-theorem Space.field {a d : Nat} (h : Space a 384) (dd : d+24 ≤ 384) (dal : d%8=0) :
+theorem Space.field {a d : Nat} (h : Space a 392) (dd : d+24 ≤ 392) (dal : d%8=0) :
     Window (a+d) := (h.next d 24 dd dal).front
 
 structure Ready (x y : Nat) (s : MachineState) : Prop where

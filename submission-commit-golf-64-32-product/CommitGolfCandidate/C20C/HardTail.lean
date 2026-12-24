@@ -71,19 +71,19 @@ theorem segC_run {o : Oracle} {s : MachineState} {p hv : Nat} (pc : At p s)
   · intro a al ha ne
     sym [segC, getReg_x0', e1, getMem_setHalfword6, ne, ite_false, if_false]
 
-theorem top_small {s : MachineState} {a : Nat} (hY : nw s a 4 < 2 ^ 238) :
-    (s.getMem (bv (a + 24))).toNat < 2 ^ 46 := by
+theorem top_small {s : MachineState} {a : Nat} (hY : nw s a 4 < 2 ^ 239) :
+    (s.getMem (bv (a + 24))).toNat < 2 ^ 47 := by
   rw [nw_four] at hY
-  have : 2 ^ 192 * (s.getMem (bv (a + 24))).toNat < 2 ^ 192 * 2 ^ 46 := by
+  have : 2 ^ 192 * (s.getMem (bv (a + 24))).toNat < 2 ^ 192 * 2 ^ 47 := by
     calc _ ≤ _ := Nat.le_add_left _ _
-      _ < 2 ^ 238 := hY
-      _ = 2 ^ 192 * 2 ^ 46 := by norm_num
+      _ < 2 ^ 239 := hY
+      _ = 2 ^ 192 * 2 ^ 47 := by norm_num
   exact Nat.lt_of_mul_lt_mul_left this
 
 theorem tailH_run {o : Oracle} {s : MachineState} {p hv n mk : Nat} (pc : At p s)
     (code : covers p (tailH hv n mk) = true) (hh : hv < 32) (hmk : mk < 64)
     (r5 : s.getReg .x5 = 0) (r11 : s.getReg .x11 = 64) (r13 : s.getReg .x13 = 0)
-    (pad : PadOK s) (hY : nw s 32 4 < 2 ^ 238) :
+    (pad : PadOK s) (hY : nw s 32 4 < 2 ^ 239) :
     ∃ (K : BitVec 512) (t : MachineState) (L : List PublicRow),
       K.toNat = nw s 0 4 + 2 ^ 256 * (nw s 32 4 + 2 ^ 240 * (hv + 1)) ∧
       Reach o s t L ∧

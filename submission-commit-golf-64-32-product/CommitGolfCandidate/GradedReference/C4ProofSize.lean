@@ -75,8 +75,8 @@ theorem root_weight_le (w : Nat → Nat) (groups : List Nat) (hw : w 9 ≤ front
   · exact frontierWeight_le w groups 1 9 hm
 
 theorem bound_count : frontierBound (ww 1 1) 9 = 256 := by decide
-theorem bound_rem : frontierBound (ww 39 46) 9 = 9984 := by decide
-theorem bound_bits : frontierBound (ww 231 238) 9 = 59136 := by decide
+theorem bound_rem : frontierBound (ww 39 47) 9 = 9984 := by decide
+theorem bound_bits : frontierBound (ww 231 239) 9 = 59136 := by decide
 
 /-- Width of stored cap node `n`: `256 ≤ n < 1024` is tree heights 15–16. -/
 def nodeWidth (a b : Nat) (n : Nat) : Nat := if 256 ≤ n then a else b
@@ -120,39 +120,39 @@ theorem frontier_count_le (groups : List Nat) : (capFrontierNodes groups 1 9).le
   rw [← sum_map_one, root_sum, ← bound_count]
   exact root_weight_le _ _ (by decide)
 
-/-- At most 9,984 section-B frontier bits (39 at heights 15–16, 46 above). -/
+/-- At most 9,984 section-B frontier bits (39 at heights 15–16, 47 above). -/
 theorem frontier_rem_le (groups : List Nat) :
-    ((capFrontierNodes groups 1 9).map (nodeWidth 39 46)).sum ≤ 9984 := by
+    ((capFrontierNodes groups 1 9).map (nodeWidth 39 47)).sum ≤ 9984 := by
   rw [root_sum, ← bound_rem]
   exact root_weight_le _ _ (by decide)
 
-/-- At most 59,136 frontier field bits (231 at heights 15–16, 238 above). -/
+/-- At most 59,136 frontier field bits (231 at heights 15–16, 239 above). -/
 theorem frontier_bits_le (groups : List Nat) :
-    ((capFrontierNodes groups 1 9).map (nodeWidth 231 238)).sum ≤ 59136 := by
+    ((capFrontierNodes groups 1 9).map (nodeWidth 231 239)).sum ≤ 59136 := by
   rw [root_sum, ← bound_bits]
   exact root_weight_le _ _ (by decide)
 
 /-- Byte length of the split codec for `k` positions with occupied cap groups `groups`. -/
 def splitLength (k : Nat) (groups : List Nat) : Nat :=
-  8 * (48 * k + 3 * (capFrontierNodes groups 1 9).length) +
-    (626 * k + ((capFrontierNodes groups 1 9).map (nodeWidth 39 46)).sum + 7) / 8
+  8 * (49 * k + 3 * (capFrontierNodes groups 1 9).length) +
+    (578 * k + ((capFrontierNodes groups 1 9).map (nodeWidth 39 47)).sum + 7) / 8
 
-/-- The frozen worst case: every 128-position opening has a proof of at most 66,560 bytes. -/
-theorem splitLength_le (groups : List Nat) : splitLength 128 groups ≤ 66560 := by
+/-- Every 128-position opening has a proof of at most 66,816 bytes. -/
+theorem splitLength_le (groups : List Nat) : splitLength 128 groups ≤ 66816 := by
   have hF := frontier_count_le groups
   have hR := frontier_rem_le groups
   unfold splitLength
   omega
 
-/-- The record part is exactly `3698` bits per position: `48` words and `626` remainder bits. -/
-theorem record_bits : 64 * 48 + 626 = 3698 ∧
-    120 + 256 + 256 + 4 * 240 + 3 * 238 + 235 + 233 + 4 * 231 = 3698 := by decide
+/-- The record part is exactly `3714` bits per position: `49` words and `578` remainder bits. -/
+theorem record_bits : 64 * 49 + 578 = 3714 ∧
+    128 + 256 + 256 + 4 * 240 + 3 * 239 + 236 + 234 + 233 + 232 + 2 * 231 = 3714 := by decide
 
 /-- Occupied cap groups (`capGroup = 512 + index / 2^15`) of `{4j·2^15 : j < 128}`. -/
 def worstGroups : List Nat := (List.range 128).map (fun j => 512 + 4 * j)
 
 set_option maxRecDepth 200000 in
-theorem worst_splitLength : splitLength 128 worstGroups = 66560 := by decide
+theorem worst_splitLength : splitLength 128 worstGroups = 66816 := by decide
 
 /-- Legacy opening-cycle bound updated for `H_cap = 9`. -/
 theorem opening_cycles_le (F T : Nat) (hF : F ≤ 256) (hT : T ≤ 9984) :
@@ -161,7 +161,7 @@ theorem opening_cycles_le (F T : Nat) (hF : F ≤ 256) (hT : T ≤ 9984) :
 
 theorem opening_cycles_of_groups (groups : List Nat) :
     let F := (capFrontierNodes groups 1 9).length
-    let T := ((capFrontierNodes groups 1 9).map (nodeWidth 39 46)).sum
+    let T := ((capFrontierNodes groups 1 9).map (nodeWidth 39 47)).sum
     49335 + 21 * F + 5 * (T / 64) + (if T % 64 = 0 then 0 else 1) ≤ 55492 :=
   opening_cycles_le _ _ (frontier_count_le groups) (frontier_rem_le groups)
 

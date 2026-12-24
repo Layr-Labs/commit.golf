@@ -35,29 +35,29 @@ theorem all_levels (o : Oracle) (d : DigestTape) (i : Index) :
       [sibling (gradedHeap o.compression d) i 7] := packed o d i code8 (by decide) (by decide) rfl rfl (by decide) (by decide) (by decide)
   have b9 : Advance o (gradedHeap o.compression d) i 4740 8 4788 9
       [sibling (gradedHeap o.compression d) i 8] := tagged o d i 0 code9 rfl rfl rfl rfl rfl (by decide) (by decide) (by decide)
-  have b10 : Advance o (gradedHeap o.compression d) i 4788 9 4839 10
+  have b10 : Advance o (gradedHeap o.compression d) i 4788 9 4838 10
       [sibling (gradedHeap o.compression d) i 9] := tagged o d i 1 code10 rfl rfl rfl rfl rfl (by decide) (by decide) (by decide)
-  have b11 : Advance o (gradedHeap o.compression d) i 4839 10 4896 11
+  have b11 : Advance o (gradedHeap o.compression d) i 4838 10 4890 11
       [sibling (gradedHeap o.compression d) i 10] := tagged o d i 2 code11 rfl rfl rfl rfl rfl (by decide) (by decide) (by decide)
-  have b12 : Advance o (gradedHeap o.compression d) i 4896 11 4953 12
+  have b12 : Advance o (gradedHeap o.compression d) i 4890 11 4945 12
       [sibling (gradedHeap o.compression d) i 11] := tagged o d i 3 code12 rfl rfl rfl rfl rfl (by decide) (by decide) (by decide)
-  have b13 : Advance o (gradedHeap o.compression d) i 4953 12 5010 13
+  have b13 : Advance o (gradedHeap o.compression d) i 4945 12 5004 13
       [sibling (gradedHeap o.compression d) i 12] := tagged o d i 4 code13 rfl rfl rfl rfl rfl (by decide) (by decide) (by decide)
-  have b14 : Advance o (gradedHeap o.compression d) i 5010 13 5067 14
+  have b14 : Advance o (gradedHeap o.compression d) i 5004 13 5063 14
       [sibling (gradedHeap o.compression d) i 13] := tagged o d i 5 code14 rfl rfl rfl rfl rfl (by decide) (by decide) (by decide)
-  have b15 : Advance o (gradedHeap o.compression d) i 5067 14 5124 15
+  have b15 : Advance o (gradedHeap o.compression d) i 5063 14 5122 15
       [sibling (gradedHeap o.compression d) i 14] := tagged o d i 6 code15 rfl rfl rfl rfl rfl (by decide) (by decide) (by decide)
-  have jmp : Advance o (gradedHeap o.compression d) i 5124 15 5181 15 [] := by
+  have jmp : Advance o (gradedHeap o.compression d) i 5122 15 5181 15 [] := by
     intro s A Q fs g
-    let v := execInstrBr s (.JAL .x0 (BitVec.ofNat 21 (4 * (5181 - 5124))))
+    let v := execInstrBr s (.JAL .x0 (BitVec.ofNat 21 (4 * (5181 - 5122))))
     have hr : Reach o s v [] :=
-      one_step (o := o) g.pc i5124_skip (fun h => by cases h)
+      one_step (o := o) g.pc i5122_skip (fun h => by cases h)
         (by simp [ordinaryStep, memoryArgumentsValid, memAccess])
     have hpc : At 5181 v := by
       have gpc := g.pc
       unfold At C19B.At at gpc ⊢
-      change (s.pc + signExtend21 (BitVec.ofNat 21 (4 * (5181 - 5124)))).toNat = 4096 + 4 * 5181
-      have hse : signExtend21 (BitVec.ofNat 21 (4 * (5181 - 5124))) = bv 228 := by decide
+      change (s.pc + signExtend21 (BitVec.ofNat 21 (4 * (5181 - 5122)))).toNat = 4096 + 4 * 5181
+      have hse : signExtend21 (BitVec.ofNat 21 (4 * (5181 - 5122))) = bv 236 := by decide
       rw [hse, BitVec.toNat_add, gpc, bv_toNat (by omega), two64]
     refine ⟨v, [], hr, ⟨fun _ _ => rfl, fun _ _ _ _ => rfl⟩,
       ⟨hpc, g.x19, g.x26, g.x15, g.x22, g.x23, g.x5, g.x11, g.x13, g.pad,

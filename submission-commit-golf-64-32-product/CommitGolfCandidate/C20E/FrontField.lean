@@ -10,7 +10,7 @@ set_option exponentiation.threshold 2048
 
 set_option maxHeartbeats 2700000
 
-def remBits (n : Nat) := if n < 256 then 46 else 39
+def remBits (n : Nat) := if n < 256 then 47 else 39
 
 theorem width_rem (n : Nat) : capWidth n = 192+remBits n := by
   unfold capWidth remBits;split_ifs <;> omega

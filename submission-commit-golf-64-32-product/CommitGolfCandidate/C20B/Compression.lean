@@ -98,7 +98,6 @@ theorem rebuild_node (o : Oracle) (d : TD) (n : Nat) (lo : 524288 ≤ n) (hi : n
     ite_eq_right (by omega : ¬ 2*n < 524288), ite_eq_right (by omega : ¬ 2*n+1 < 524288)]
   rw [gradedHeap,dite_eq_left (show 0 < n ∧ n < LENGTH by omega),
     ite_eq_right (by omega : ¬ (256 ≤ n ∧ n < 65536))]
-  unfold GradedTwoPermutation.Hybrid.normalize
   split <;> simp [projected, show ¬ n < 524288 by omega]
 
 theorem rebuild_cut (o : Oracle) (d : TD) {s : MachineState} {p x y count n e : Nat}

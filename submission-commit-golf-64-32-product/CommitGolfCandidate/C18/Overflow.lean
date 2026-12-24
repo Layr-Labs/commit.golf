@@ -21,17 +21,17 @@ theorem ticket_price (f : Frame) (d : Nat) (S : Schedule) (bits : points S = d) 
   · exact f.pay _ d S ok bits (fun _ a => a.2)
   · exact f.impossible _ d (fun _ a => ok a.1)
 
-def sameBucket (t : Nat) : Probe :=
-  probeC 176 80 rfl (fun h u => retained u = retained (cmpAt h t))
-    (fun _ => bucket_fibre _)
+def sameBucket (b : Bool) (t : Nat) : Probe :=
+  probeC 176 80 rfl (fun h u => retainedB b u = retainedB b (cmpAt h t))
+    (fun _ => bucket_fibre b _)
 
-def quad {T : Nat} (t : Fin 4 → Fin T) : Schedule :=
-  [((t 1).val,sameBucket (t 0)), ((t 2).val,sameBucket (t 0)), ((t 3).val,sameBucket (t 0))]
+def quad {T : Nat} (b : Bool) (t : Fin 4 → Fin T) : Schedule :=
+  [((t 1).val,sameBucket b (t 0)), ((t 2).val,sameBucket b (t 0)), ((t 3).val,sameBucket b (t 0))]
 
 theorem quad_witness {l : Log} {T : Nat} (ok : Legal T l) (bad : Overflow l) :
-    ∃ t : Fin 4 → Fin T, ticket (quad t) l := by
+    ∃ p : Bool × (Fin 4 → Fin T), ticket (quad p.1 p.2) l := by
   classical
-  obtain ⟨k,u,a,inj,all⟩ := bad
+  obtain ⟨b,k,u,a,inj,all⟩ := bad
   choose m first using fun j => earliest (all j).1
   have mi : Function.Injective m := by
     intro i j eq
@@ -50,21 +50,21 @@ theorem quad_witness {l : Log} {T : Nat} (ok : Legal T l) (bad : Overflow l) :
       exact small _ (Finset.mem_univ _)
     · exact fun e => nz (ti e.symm)
   have paid (i : Fin 4) (nz : i ≠ 0) :
-      Hit (clean l) ((t i).val,sameBucket (t 0)) := by
+      Hit (clean l) ((t i).val,sameBucket b (t 0)) := by
     refine comp_hit _ (first (σ i)) ?_
-    change retained (u (σ i)) = retained (cmpAt ((clean l).take (m (σ i))) (m (σ 0)))
+    change retainedB b (u (σ i)) = retainedB b (cmpAt ((clean l).take (m (σ i))) (m (σ 0)))
     rw [readC (first (σ 0)) (least i nz),(all (σ i)).2,(all (σ 0)).2]
-  refine ⟨t,?_, hit_cons (paid 1 (by decide)) (hit_cons (paid 2 (by decide))
+  refine ⟨(b, t),?_, hit_cons (paid 1 (by decide)) (hit_cons (paid 2 (by decide))
     (hit_one (paid 3 (by decide))))⟩
   have nod := List.Nodup.map ti (show ([1,2,3] : List (Fin 4)).Nodup by decide)
   exact nod
 
-theorem overflow_bound : CostOf Overflow (fun T => T^4/2^528) := by
+theorem overflow_bound : CostOf Overflow (fun T => 2 * T^4/2^528) := by
   apply of_frames
   intro f
-  have h := f.cover Overflow (fun t : Fin 4 → Fin f.T => ticket (quad t)) 528
-    (fun _ ok bad => quad_witness ok bad) (fun t => ticket_price f 528 (quad t) rfl)
-  simpa only [Fintype.card_fun,Fintype.card_fin,Nat.cast_pow] using h
+  have h := f.cover Overflow (fun p : Bool × (Fin 4 → Fin f.T) => ticket (quad p.1 p.2)) 528
+    (fun _ ok bad => quad_witness ok bad) (fun p => ticket_price f 528 (quad p.1 p.2) rfl)
+  simpa only [Fintype.card_prod,Fintype.card_bool,Fintype.card_fun,Fintype.card_fin,Nat.cast_mul,Nat.cast_pow,Nat.cast_ofNat] using h
 
 end
 end GradedTwoPermutation.Sampling.C18

@@ -29,8 +29,9 @@ theorem band_width (k n : Nat) (hk : k ≤ 16) (b : band k n) : storedWidth n = 
   unfold storedWidth
   by_cases h : 9 ≤ k
   · obtain ⟨l,r,e⟩ := band_hard k n h hk b
-    rw [ite_eq_left ⟨l,r⟩]
-    unfold T.b levelWidth; split_ifs <;> omega
+    rw [ite_eq_left ⟨l,r⟩, ← e]
+    generalize hardIndex n = q
+    fin_cases q <;> decide
   · unfold band at b
     have le : k ≤ 8 := by omega
     interval_cases k <;> norm_num [levelWidth] at b ⊢ <;> split_ifs <;> omega
