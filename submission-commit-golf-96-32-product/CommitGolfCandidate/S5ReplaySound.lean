@@ -8,12 +8,12 @@ open Chained.Replay (PublicRow recordRows)
 def allRecords (v : Auth.View) (data : Nat→Nat→Peers) (n : Nat) : Code (n*100) Unit :=
   widen (foreach (fun r=>map (fun _=>()) (recordCode v r (data r) 23)) (List.range n)) (by rw [List.length_range,proof_queries.1])
 def trialBudget:=128*recordCost 14+(171*16+8*(171*16))+128*100
-def oneTrial (x : CheckInput) (q : Fin 4) : Code trialBudget Unit :=
+def oneTrial (x : CheckInput) (q : Fin 32) : Code trialBudget Unit :=
   let v:=batchView x q
   join (recover v) (fun data=>allRecords v data 128)
 def replay (x : CheckInput) : Code (2^31) Unit :=
   if x.positions.card=BATCH then
-    widen (foreach (oneTrial x) (List.finRange 4)) (by rw [List.length_finRange];decide +kernel)
+    widen (foreach (oneTrial x) (List.finRange 32)) (by rw [List.length_finRange];decide +kernel)
   else widen (allRecords (plainView x) (plainView x).peers x.positions.card) (by
     have upper : x.positions.card≤LENGTH:=by simpa using Finset.card_le_univ x.positions
     change x.positions.card≤16777216 at upper;omega)
@@ -43,7 +43,7 @@ theorem replay_valid (o : Oracle) (x : CheckInput) (valid : wireValid o.compress
     intro z hz
     apply add
     unfold replay;rw [if_pos yes]
-    apply foreach_mem (oneTrial x) (List.finRange 4) H (List.mem_finRange trial)
+    apply foreach_mem (oneTrial x) (List.finRange 32) H (List.mem_finRange trial)
     simp only [oneTrial,join]
     change z∈(recover v).inputs H++(allRecords v data 128).inputs H
     exact List.mem_append_right _ (per_record row hz)
@@ -62,5 +62,5 @@ def replay_of_wire (sound : ∀ (o : Oracle) (x : CheckInput),
     rw [(replay x).correct o,support_pure,Set.mem_singleton_iff] at reach
     subst result;exact replay_valid o x (sound o x ok) i present
 
-theorem replay_size : 4*trialBudget=189120 := by decide +kernel
+theorem replay_size : 32*trialBudget=1529344 := by decide +kernel
 end CommitGolfCandidate.S5.Replay

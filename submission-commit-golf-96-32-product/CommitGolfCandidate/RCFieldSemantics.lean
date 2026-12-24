@@ -9,7 +9,7 @@ def indexAbove (i : Index) (l : Nat) := S4.nodeIndex i.val l
 def mate (i : Index) (l : Nat) := indexAbove i l ^^^ 1
 def recordFields (tree : Levels) (salt : SaltTape) (xs : List Index) := xs.flatMap fun i=>S5.record tree salt i true
 theorem record_width_sum (tree : Levels) (salt : SaltTape) (xs : List Index) :
-    Writer.widths (recordFields tree salt xs)=4029*xs.length := by
+    Writer.widths (recordFields tree salt xs)=4026*xs.length := by
   induction xs with
   | nil=>rfl
   | cons i xs ih=>
@@ -53,7 +53,7 @@ def flags (xs : List Index) (p : Nat) : Bool × Bool :=
   (xs.any fun i=>S4.nodeIndex i.val 15==2*p,xs.any fun i=>S4.nodeIndex i.val 15==2*p+1)
 theorem slot_eq (tree : Levels) (xs : List Index) (p : Nat) :
     let l:=(flags xs p).1;let r:=(flags xs p).2
-    S5.slot tree xs p=(230,(node tree (slotLevel l r) (slotIndex p l r)).toNat) := by
+    S5.slot tree xs p=(231,(node tree (slotLevel l r) (slotIndex p l r)).toNat) := by
   dsimp only [S5.slot,flags,slotLevel,slotIndex,secondSide]
   split <;> simp_all
 end CommitGolfCandidate.S5Machine.Open

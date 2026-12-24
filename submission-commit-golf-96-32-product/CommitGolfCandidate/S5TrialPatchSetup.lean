@@ -6,11 +6,11 @@ namespace CommitGolfCandidate.S5Machine.Check
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 open Open (W)
 
-structure TrialRegs (H : Compression) (x : CheckInput) (q : Fin 4) (s : MachineState) : Prop where
+structure TrialRegs (H : Compression) (x : CheckInput) (q : Fin 32) (s : MachineState) : Prop where
   addr : s.getReg .x9=W (slotAddr 170)
   baseWord : s.getReg .x18=(slotValue x 0 170).extractLsb' 192 64
   trial : s.getReg .x19=W q.val
-  limit : s.getReg .x20=W 4
+  limit : s.getReg .x20=W 32
   left : s.getReg .x21=markedWord (lookup H x 128 340)
   right : s.getReg .x22=markedWord (lookup H x 128 341)
 
@@ -23,7 +23,7 @@ def bothMarked (H : Compression) (x : CheckInput) :=
   (lookup H x 128 340).isSome && (lookup H x 128 341).isSome
 
 private def setupOps : List Sym.Calc := [
-  .lui .x9 22,.addi .x9 .x9 1344,.ld .x18 .x9 24,.addi .x19 .x0 1,.addi .x20 .x0 4,
+  .lui .x9 22,.addi .x9 .x9 1344,.ld .x18 .x9 24,.addi .x19 .x0 1,.addi .x20 .x0 32,
   .lui .x6 16,.addi .x6 .x6 1364,.lbu .x21 .x6 0,.lbu .x22 .x6 1,.band .x6 .x21 .x22]
 
 private theorem both_marks_test (a b : Option Late.Digest) :

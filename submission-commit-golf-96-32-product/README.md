@@ -1,6 +1,28 @@
-# Check-free rebuild loop and glue trims on the cache-read S10 opener (`837,172,328 × 69,380`)
+# Rebalanced chained widths and 32-trial cap tail (`837,473,256 × 69,353`)
 
-This 96-byte compression candidate certifies commitment in `837,074,395` cycles, 128-position opening in `97,933` cycles, and `69,380` proof bytes. Total prover work is `837,172,328` cycles and the scalar score is `58,083,016,116,640`.
+This 96-byte compression candidate certifies commitment in `837,375,647` cycles, 128-position opening in `97,609` cycles, and `69,353` proof bytes. Total prover work is `837,473,256` cycles and the scalar score is `58,081,282,723,368`.
+
+## Rebalanced chained heights 8..15 and a five-bit trial tail (69,353 bytes)
+
+The chained schedule for heights 8..15 moves from calls `[2,4,6,8,15,15,15,15]` / widths `[236,234,233,232,230,230,230,230]`
+to calls `[2,4,11,11,15,15,11,11]` / widths `[236,234,231,231,230,230,231,231]`. Every height keeps the density
+`225·2^230 ≤ calls²·2^width` (`Chained.density`), and the opening-path work is unchanged (`normal_work = 100`, `batch_work = 12,031`).
+Heights 10 and 11 shrink by 2 and 1 bits, so a batch record is `4,026` bits instead of `4,029`. Heights 14 and 15 grow to 231 bits, so each of the
+171 cap slots is 231 bits. The batch wire is `128·4026 + 171·231 = 554,829 = 8·69,353 + 5` bits: the proof drops 27 bytes, and the last
+5 bits of cap slot 170 are completed by the checker's trials. There are now 32 trials instead of 4: `x20 = 32`, and bits 34..38 of the slot's word 3 are patched (`SLLI x6,x19,34`).
+
+- **Commit:** the D2 stream for heights 10, 11, 14 and 15 is regenerated with the new tags and 231-bit masks. Layers 2 and 3 now use the two-word loop gate, because their loop bodies exceed the short branch range.
+  - The image is `261,754` words; every later PC moves by `−44`.
+  - Commit cycles go from `837,074,395` to `837,375,647` (`+301,252`).
+  - Oracle calls go from `78,430,596` to `78,464,047`.
+- **Opening:** the S10 serializer is regenerated from its Lean definitions for the new widths.
+  - The tile is `25,034` words and the cap is `3,944`; the cap section moves to S10 word 47,048 so the latch `BEQ` stays in range. Exit is `x11 = 69353` (`LUI 17; ADDI -279`).
+  - The serializer takes `55,194` cycles (was `55,518`), and the opening total is `97,609`.
+- **Check:** 24 immediates change: the length gate, the per-height call/width loads, the slot width, the trial limit and the patch shift.
+  - The batch query bound now charges only touched cap pairs. `S5CapPairs.pair_queries` shows that at most 128 of the 171 pairs (those holding a record's bucket) are hashed. That gives `10,368 + 1,408 + upper + 31·24` within the 12,800 budget.
+
+Certificate: `Certificate submission 69353 837375647 97609`.
+
 
 ## Check-free rebuild loop (97,933)
 

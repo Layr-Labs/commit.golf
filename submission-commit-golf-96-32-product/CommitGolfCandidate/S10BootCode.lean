@@ -34,10 +34,10 @@ def capInit : List HOp := [
   .lui .x28 1048574,
   .addi .x28 .x28 2064,
   .add .x28 .x1 .x28]
-theorem capInitFacts : hValid capMap capInit ∧ scan 47090 (capInit.map HOp.code) ∧ (capInit.map HOp.code).length=3 ∧ clocks (capInit.map HOp.code)=3 := by decide +kernel
+theorem capInitFacts : hValid capMap capInit ∧ scan 47048 (capInit.map HOp.code) ∧ (capInit.map HOp.code).length=3 ∧ clocks (capInit.map HOp.code)=3 := by decide +kernel
 def exitRegs : List HOp := [
   .lui .x11 17,
-  .addi .x11 .x11 3844,
+  .addi .x11 .x11 3817,
   .addi .x5 .x0 1,
   .addi .x10 .x0 0]
 theorem exitRegsFacts : hValid (emptyRegs) exitRegs ∧ scan 50996 (exitRegs.map HOp.code) ∧ (exitRegs.map HOp.code).length=4 ∧ clocks (exitRegs.map HOp.code)=4 := by decide +kernel
@@ -50,6 +50,6 @@ theorem bootKnown (r : Reg) (v : Word) (h : expected r=some v) : bootRegs r=some
   cases r <;> cases h <;> decide +kernel
 theorem capConst : hFinal capMap capInit .x28=some (W capBase) := by decide +kernel
 theorem capUnwritten (r : Reg) (diff : r≠.x28) : some r∉capInit.map HOp.dst := by cases r <;> first | decide | contradiction
-theorem exitKnown : hFinal emptyRegs exitRegs .x5=some 1 ∧ hFinal emptyRegs exitRegs .x10=some 0 ∧ hFinal emptyRegs exitRegs .x11=some (W 69380) := by decide +kernel
+theorem exitKnown : hFinal emptyRegs exitRegs .x5=some 1 ∧ hFinal emptyRegs exitRegs .x10=some 0 ∧ hFinal emptyRegs exitRegs .x11=some (W 69353) := by decide +kernel
 theorem exitNoStores : exitRegs.all (fun op=>op.dst.isSome) := by decide
 end CommitGolfCandidate.S10

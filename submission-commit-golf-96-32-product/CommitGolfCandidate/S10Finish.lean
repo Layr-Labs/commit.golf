@@ -14,8 +14,8 @@ private theorem lowBits (old v : Word) (j : Nat) (h : j<32) :
 theorem flush (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (s : MachineState)
     (ip : s.pc=pcAt 50995) (frame : CapFrame td ps tree salt 171 s) :
     ∃ z,Runs .opening s z 1 1 ∧ z.pc=pcAt 50996 ∧
-      (Good tree salt ps → ∀ j,j<555040 → outBit z j=tape tree salt ps j) := by
-  let a:=proofBase+69376
+      (Good tree salt ps → ∀ j,j<554824 → outBit z j=tape tree salt ps j) := by
+  let a:=proofBase+69352
   have addr : s.getReg .x19+signExtend12 0=W a:=by rw [frame.out];rfl
   have valid : memoryArgumentsValid s (.SW .x19 .x20 0)=true:=by
     change accessValid _ 4=true;rw [addr];decide
@@ -27,8 +27,8 @@ theorem flush (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape)
     simp only [z,execInstrBr,addr,MachineState.setWord32,show alignToDword (W a)=W a by decide +kernel,show byteOffset (W a)/4=0 by decide +kernel];rfl
   refine ⟨z,step,(congrArg (·+4) ip).trans (pc_succ 50995).symm,?_⟩
   intro g j lim
-  have cur : Cursor (tape tree salt ps) 555042 s:=frame.cursor g
-  by_cases first:j<555008
+  have cur : Cursor (tape tree salt ps) 554829 s:=frame.cursor g
+  by_cases first:j<554816
   · have same : outBit z j=outBit s j:=by
       unfold outBit;rw [Machine.byteWord,Machine.byteWord s]
       have ne : W (8*((proofBase+j/8)/8))≠W a:=by
@@ -42,10 +42,10 @@ theorem flush (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape)
     rw [Machine.byteWord,show 8*((proofBase+j/8)/8)=a by dsimp [a,proofBase];omega]
     have eqv : z.getMem (W a)=newWord:=(congrFun mem _).trans MachineState.getMem_setMem_eq
     rw [eqv,bitOfByte _ _ _ (Nat.mod_lt _ (by decide))]
-    have bit : 8*((proofBase+j/8)%8)+j%8=j-555008:=by unfold proofBase;omega
-    rw [bit,show newWord.getLsbD (j-555008)=(s.getReg .x20).getLsbD (j-555008) from lowBits _ _ _ (by omega)]
-    rw [cur.pending (by decide) _ (by omega),if_pos (by change j-555008<34;omega)]
-    exact congrArg (tape tree salt ps) (show 555008+(j-555008)=j by omega)
+    have bit : 8*((proofBase+j/8)%8)+j%8=j-554816:=by unfold proofBase;omega
+    rw [bit,show newWord.getLsbD (j-554816)=(s.getReg .x20).getLsbD (j-554816) from lowBits _ _ _ (by omega)]
+    rw [cur.pending (by decide) _ (by omega),if_pos (by change j-554816<13;omega)]
+    exact congrArg (tape tree salt ps) (show 554816+(j-554816)=j by omega)
 
 private theorem halt {s : MachineState} {n : Nat} (small : n<Machine.Code.opening.count) (ip : s.pc=pcAt n)
     (enc : decodeInstruction (Machine.Code.opening.word n)=some (.base .ECALL)) (mode : s.getReg .x5=1)
@@ -55,8 +55,8 @@ private theorem halt {s : MachineState} {n : Nat} (small : n<Machine.Code.openin
 
 theorem finish (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (batch : ps.card=128) (s : MachineState)
     (ip : s.pc=pcAt 50995) (frame : CapFrame td ps tree salt 171 s) (fuel : Nat) :
-    ∃ z,execute Machine.Code.opening.image (fuel+6) s true=pure ⟨.success,z,6,0⟩ ∧ z.getReg .x11=W 69380 ∧
-      (Good tree salt ps → ∀ j,j<69380 → byte z (proofBase+j)=BitVec.ofNat 8 (wire tree salt ps/2^(8*j))) := by
+    ∃ z,execute Machine.Code.opening.image (fuel+6) s true=pure ⟨.success,z,6,0⟩ ∧ z.getReg .x11=W 69353 ∧
+      (Good tree salt ps → ∀ j,j<69353 → byte z (proofBase+j)=BitVec.ofNat 8 (wire tree salt ps/2^(8*j))) := by
   obtain ⟨u,sw,after,bits⟩:=flush td ps tree salt s ip frame
   have ag : HAgree emptyRegs u:=by intro r v h;cases r <;> cases h;rfl
   obtain ⟨z,footer,last,regs,frameEnd,_⟩:=runHeader 50996 4 u _ exitRegs after ag exitRegsFacts (by decide)
@@ -73,10 +73,10 @@ theorem finish (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape
     rw [e,BitVec.getLsbD_ofNat,decide_eq_true hb,Bool.true_and,Nat.testBit_div_two_pow,Nat.add_comm b]
 
 theorem returned (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (batch : ps.card=128)
-    (z : MachineState) (len : z.getReg .x11=W 69380) (cy : Nat)
-    (mem : ∀ j,j<69380 → byte z (proofBase+j)=BitVec.ofNat 8 (wire tree salt ps/2^(8*j))) :
+    (z : MachineState) (len : z.getReg .x11=W 69353) (cy : Nat)
+    (mem : ∀ j,j<69353 → byte z (proofBase+j)=BitVec.ofNat 8 (wire tree salt ps/2^(8*j))) :
     Artifact.submission.readProof ⟨.success,z,cy,0⟩=S5.opening tree salt ps := by
-  have num : (z.getReg .x11).toNat=69380:=by rw [len];rfl
+  have num : (z.getReg .x11).toNat=69353:=by rw [len];rfl
   have success : Artifact.submission.openingSucceeded ⟨.success,z,cy,0⟩=true:=by
     change (true && decide ((z.getReg .x11).toNat≤17179869184))=true;rw [num];decide
   have small:(indices ps).length≤128:=(Finset.length_sort ..).trans_le batch.le
@@ -86,7 +86,7 @@ theorem returned (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTa
   apply List.ext_getElem
   · simp
   · intro j a b;simp only [List.getElem_map,List.getElem_range]
-    have bound:j<69380:=by simpa using a
+    have bound:j<69353:=by simpa using a
     have e:=mem j bound
     unfold wire records caps at e
     rw [List.take_of_length_le small] at e

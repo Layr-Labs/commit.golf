@@ -176,6 +176,6 @@ theorem rawCapMasked {o m r after ps} (f : BatchReads o m r after ps) : S10.CapM
   rw [capEq f _ p bp,treeDef]
   unfold S5.slot;dsimp only
   split
-  · exact testFalse (treeMasked _ _ _ 15 _ (by decide)) (by rw [show S5.bits 15=230 by decide];exact hk)
-  · exact testFalse (treeMasked _ _ _ 16 _ (by decide)) (by rw [show S5.bits 16=230 by decide];exact hk)
+  · exact testFalse (treeMasked _ _ _ 15 _ (by decide)) (by rw [show S5.bits 15=231 by decide];exact hk)
+  · exact testFalse (treeMasked _ _ _ 16 _ (by decide)) (by rw [show S5.bits 16=231 by decide];exact hk)
 end CommitGolfCandidate.RungD

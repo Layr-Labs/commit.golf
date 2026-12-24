@@ -12,21 +12,21 @@ theorem window_mod (v bits pos len : Nat) (inside : pos+len≤bits) : window (v%
   simp only [window,Nat.zero_add,pow_zero,Nat.div_one] at h
   unfold window;rw [h,Nat.mod_mod_of_dvd _ (pow_dvd_pow 2 (by omega : len≤bits-pos))]
 
-theorem wire_source (x : CheckInput) (len : x.proof.length=69380) :
-    Reader.Source (initial x) proofBase 69381 (packedInput x) := by
+theorem wire_source (x : CheckInput) (len : x.proof.length=69353) :
+    Reader.Source (initial x) proofBase 69354 (packedInput x) := by
   intro j hj
-  by_cases inside : j<69380
-  · have e:=congrArg BitVec.toNat (read_buffer_byte (initial x) proofBase 69380 j inside)
+  by_cases inside : j<69353
+  · have e:=congrArg BitVec.toNat (read_buffer_byte (initial x) proofBase 69353 j inside)
     change _=(Open.byteAt (initial x) (proofBase+j)).toNat at e
     rw [←e,BitVec.extractLsb'_toNat,Nat.shiftRight_eq_div_pow];rfl
-  · have last : j=69380:=by omega
+  · have last : j=69353:=by omega
     subst j
     have raw : packedInput x<2^wireBits:=BitVec.isLt _
-    change (byte (initial x) (proofBase+69380)).toNat=window (packedInput x) wireBits 8
+    change (byte (initial x) (proofBase+69353)).toNat=window (packedInput x) wireBits 8
     rw [proof_end_byte x len,window,Nat.div_eq_of_lt raw];rfl
 
 theorem opening_length (tree : Late.Levels) (salt : Late.SaltTape) (ps : Positions) (batch : ps.card=BATCH) :
-    (S5.opening tree salt ps).length=69380 := by simp only [S5.opening,if_pos batch,List.length_map,List.length_range]
+    (S5.opening tree salt ps).length=69353 := by simp only [S5.opening,if_pos batch,List.length_map,List.length_range]
 
 attribute [local irreducible] readBuffer S5.encode List.range
 theorem packed_roundtrip (x : CheckInput) (tree : Late.Levels) (salt : Late.SaltTape) (b : x.positions.card=BATCH)
@@ -34,18 +34,18 @@ theorem packed_roundtrip (x : CheckInput) (tree : Late.Levels) (salt : Late.Salt
     packedInput x=S5.encode (S5.batchFields tree salt (Open.indices x.positions))%2^wireBits := by
   let num:=S5.encode (S5.batchFields tree salt (Open.indices x.positions))
   let raw:=BitVec.ofNat wireBits num
-  have len : x.proof.length=69380:=proof ▸ opening_length _ _ _ b
-  have cells (j : Nat) (inside : j<69380) : (initial x).getByte (Open.W (proofBase+j))=raw.extractLsb' (8*(0+j)) 8 := by
+  have len : x.proof.length=69353:=proof ▸ opening_length _ _ _ b
+  have cells (j : Nat) (inside : j<69353) : (initial x).getByte (Open.W (proofBase+j))=raw.extractLsb' (8*(0+j)) 8 := by
     have elem:=proof_byte x j (by omega) (by unfold proofBase;omega)
-    have equal : x.proof=(List.range 69380).map (fun j=>BitVec.ofNat 8 (num/2^(8*j))) := by
+    have equal : x.proof=(List.range 69353).map (fun j=>BitVec.ofNat 8 (num/2^(8*j))) := by
       rw [proof,S5.opening,if_pos b];rfl
     apply elem.trans
     rw [List.getElem_of_eq equal];simp only [List.getElem_map,List.getElem_range,Nat.zero_add]
     apply BitVec.eq_of_toNat_eq
     simp only [raw,BitVec.extractLsb'_toNat,BitVec.toNat_ofNat,Nat.shiftRight_eq_div_pow]
     exact (window_mod num wireBits (8*j) 8 (by unfold wireBits;omega)).symm
-  have e:=read_serialized_slice (initial x) raw proofBase 0 69380 cells
-  change readBuffer (initial x) proofBase 69380=raw.extractLsb' 0 wireBits at e
+  have e:=read_serialized_slice (initial x) raw proofBase 0 69353 cells
+  change readBuffer (initial x) proofBase 69353=raw.extractLsb' 0 wireBits at e
   rw [BitVec.extractLsb'_eq_self] at e
   exact congrArg BitVec.toNat e
 end CommitGolfCandidate.S5Machine.Check

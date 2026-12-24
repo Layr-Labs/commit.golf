@@ -32,6 +32,7 @@ def fastBaseRegs (k r : Nat) : NRegs
   | .x24 => some rowBase
   | .x25 => some (tdAddress + Late.levelOffset 4)
   | .x26 => some (rowBase + 120)
+  | .x27 => some (tdAddress + Late.levelOffset 5)
   | .x28 => some 4416
   | .x30 => some 276
   | .x31 => some (tdAddress + Late.levelOffset 1)
@@ -80,9 +81,12 @@ def fastInitOps : List Op := [
   .add .x23 .x8 .x23,
   .hi .x25 245760,
   .pos .x25 .x25 192,
-  .add .x25 .x8 .x25]
+  .add .x25 .x8 .x25,
+  .hi .x27 253952,
+  .pos .x27 .x27 256,
+  .add .x27 .x8 .x27]
 
-theorem fastInitSite : Site 69670 fastInitOps 23 23 := by decide +kernel
+theorem fastInitSite : Site 69667 fastInitOps 26 26 := by decide +kernel
 theorem fastInitOK (k : Nat) :
     let a := finalRegs (abi k) initOps
     okList a fastInitOps ∧ Includes (fastBaseRegs k 0) (finalRegs a fastInitOps) := by
@@ -814,14 +818,14 @@ theorem fastLoopRun (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (non : 0 
     (pc : s.pc = pcAt 37356) (ag : Agree (finalRegs (abi ps.card) initOps) s)
     (mem : Opener.View o td ps (Opener.seen []) s) :
     ∃ t n c C, DetRun o image s n t c (RungD.publicCalls 5 ps) ∧
-      n ≤ 160 * ps.card + 50 ∧ (ps.card = 128 → c ≤ 331 * ps.card + 32) ∧
+      n ≤ 160 * ps.card + 50 ∧ (ps.card = 128 → c ≤ 331 * ps.card + 35) ∧
       t.pc = pcAt 37951 ∧ Agree (finishRegs ps.card) t ∧ Opener.View o td ps C t ∧
       (∀ h j, Opener.seen (indices ps) h j → C h j) ∧ (ps.card ≠ 128 → ∀ h j, Opener.full (indices ps) h j → C h j) := by
-  have j0 := liftRun o (S4.Machine.jump .opening 37356 69670 s pc (by decide))
-  let s0 := s.setPC (pcAt 69670)
+  have j0 := liftRun o (S4.Machine.jump .opening 37356 69667 s pc (by decide))
+  let s0 := s.setPC (pcAt 69667)
   have ag0 : Agree (finalRegs (abi ps.card) initOps) s0 := fun q x eq => ag q x eq
   obtain ⟨okI, fI⟩ := fastInitOK ps.card
-  obtain ⟨a, init, pa, ma, ra, _⟩ := arithRun o 69670 23 23 fastInitOps _ s0 rfl ag0 okI fastInitSite
+  obtain ⟨a, init, pa, ma, ra, _⟩ := arithRun o 69667 26 26 fastInitOps _ s0 rfl ag0 okI fastInitSite
   let k := ps.card; let xs := indices ps
   have len : ps.card ≤ 16777216 := by change ps.card ≤ LENGTH; simpa using Finset.card_le_univ ps
   have lenx : xs.length = k := Finset.length_sort ..
@@ -934,7 +938,7 @@ theorem fastLoopRun (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (non : 0 
     let t := m1.setPC (pcAt 37951)
     have agT : Agree (finishRegs k) t := fun q x eq => (Agree.weaken agB (fastFinish k)) q x eq
     have fullRun := ((((((j0.trans init).trans pre).trans ldRun).trans whole).trans mr).trans c1).trans jEnd
-    refine ⟨t, 1 + 23 + 2 + 1 + n + 1 + 1 + 1, 1 + 23 + 2 + 1 + c + 1 + 1 + 1, Opener.seen xs, ?_, by omega,
+    refine ⟨t, 1 + 26 + 2 + 1 + n + 1 + 1 + 1, 1 + 26 + 2 + 1 + c + 1 + 1 + 1, Opener.seen xs, ?_, by omega,
       fun h => by have := cs h; omega,
       rfl, agT, known'.same rfl, fun _ _ p => p, fun nb => (nb batch).elim⟩
     simpa only [Nat.zero_add, Nat.add_zero, Nat.add_assoc] using fullRun
@@ -966,7 +970,7 @@ theorem fastLoopRun (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (non : 0 
     let t := e1.setPC (pcAt 37951)
     have agT : Agree (finishRegs k) t := fun q x eq => (Agree.weaken re (ordFinish k)) q x eq
     have fullRun := (((((((((j0.trans init).trans pre).trans ldRun).trans whole).trans mr).trans c1).trans pre0).trans cl0).trans jBack).trans jEnd
-    refine ⟨t, 1 + 23 + 2 + 1 + n + 1 + 1 + 3 + 38 * k + 1 + 1, 1 + 23 + 2 + 1 + c + 1 + 1 + 3 + 44 * k + 1 + 1, Opener.full xs, ?_,
+    refine ⟨t, 1 + 26 + 2 + 1 + n + 1 + 1 + 3 + 38 * k + 1 + 1, 1 + 26 + 2 + 1 + c + 1 + 1 + 3 + 44 * k + 1 + 1, Opener.full xs, ?_,
       by omega, fun h => (batch h).elim, rfl, agT, ve.same rfl, fun _ _ p => Opener.seenFull p, fun _ _ _ p => p⟩
     simpa only [Nat.zero_add, Nat.add_zero, Nat.add_assoc] using fullRun
 

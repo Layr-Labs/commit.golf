@@ -49,7 +49,7 @@ theorem inconsistent {H x n k} (no : (lookup H x n (bucket x n)).getD (lower H x
 
 theorem bucket_bound (x : CheckInput) (r : Nat) : bucket x r<342:=S5.Auth.indexInside _ 15
 theorem lookup_all (H : Compression) (x : CheckInput) (j : Nat) : lookup H x 128 j=S5.Auth.select (view true x) (S5.Auth.lower H (view true x)) j:=rfl
-theorem batch_condition (H : Compression) (x : CheckInput) (q : Fin 4) :
+theorem batch_condition (H : Compression) (x : CheckInput) (q : Fin 32) :
     S5.Auth.BatchValid H (S5.batchView x q) x.commitment ↔ Consistent H x 128 ∧ S5.Auth.batchRoot H (S5.batchView x q)=x.commitment := by
   unfold S5.Auth.BatchValid;rw [S5.trial_consistent];rfl
 

@@ -21,6 +21,7 @@ theorem batch_of_cap (judge : CapJudgment) : BatchChecker := by
     obtain ⟨w,b,bs,read,slots_⟩:=slots o x 0 171 v (by decide) zero
     obtain ⟨z,entry,start⟩:=pair_entry o x w slots_
     obtain ⟨a,n,q,ns,qs,pair,done_⟩:=pairs o x 0 171 z start (by decide)
+    have pq:=pair_queries o.compression x
     obtain ⟨t,m,ms,up_,tip,env,evidence,cache⟩:=build_upper o x a done_
     have end_:=judge o x t tip env evidence cache
     have flow:=((((rows.trans first).trans read).trans entry).trans pair).trans up_

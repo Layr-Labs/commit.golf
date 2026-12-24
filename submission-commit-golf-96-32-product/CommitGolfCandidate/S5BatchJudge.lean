@@ -24,10 +24,10 @@ theorem RecordRegs.bucket_saved {b x r} {s u : MachineState} (g : RecordRegs b x
 def batchRowsPC (r : Nat) := if r<128 then 233 else 810
 structure RowsPassed (o : Oracle) (x : CheckInput) (s : MachineState) (n : Nat) : Prop where
   valid : Consistent o.compression x 128
-  reached : ∃ t steps,steps≤11030*n ∧ Flow o s t steps (77*n) ∧ t.pc=pcAt 810 ∧ RecordRegs true x 128 t ∧ BucketTable o.compression x 128 t
+  reached : ∃ t steps,steps≤11030*n ∧ Flow o s t steps (81*n) ∧ t.pc=pcAt 810 ∧ RecordRegs true x 128 t ∧ BucketTable o.compression x 128 t
 structure RowsFailed (o : Oracle) (x : CheckInput) (s : MachineState) (n : Nat) : Prop where
   invalid : ¬Consistent o.compression x 128
-  reached : ∃ steps q,steps≤11030*n+3 ∧ q≤77*n ∧ Finished o s steps q .failure
+  reached : ∃ steps q,steps≤11030*n+3 ∧ q≤81*n ∧ Finished o s steps q .failure
 
 attribute [local irreducible] readBuffer view lookup lower
 set_option maxRecDepth 12000 in
@@ -47,7 +47,7 @@ theorem batch_rows (o : Oracle) (x : CheckInput) (r n : Nat) (s : MachineState) 
     have pos : u.getReg .x14=W (bucket x r):=by simpa only [bucket,S5.Auth.bucket,positionAt,(view_indices x true).1,pathDepth,ite_true] using out.parent
     have dp : u.getReg .x27=W digestBuf:=out.next.fixed.digest
     obtain ⟨v,b,blim,check⟩:=check_bucket o x r u there out.pc pos dp dig
-    have partial_ : Flow o s v (a+b) 77:=out.run.trans check.run
+    have partial_ : Flow o s v (a+b) 81:=out.run.trans check.run
     change a≤11000 at alim
     by_cases same : agreesBucket o.compression x r
     · have ip : v.pc=pcAt 807:=check.pc.trans (congrArg pcAt (if_pos same))
@@ -58,13 +58,13 @@ theorem batch_rows (o : Oracle) (x : CheckInput) (r n : Nat) (s : MachineState) 
       have newReg : RecordRegs true x (r+1) w:=regs.advanced rfl (fun _ _=>rfl)
       have tab : BucketTable o.compression x (r+1) w:=(check.table same).same rfl
       have nw : w.pc=pcAt (batchRowsPC (r+1)):=by unfold w advanced batchRowsPC;rw [len];rfl
-      have front : Flow o s w (a+b+z) 77:=partial_.trans next
+      have front : Flow o s w (a+b+z) 81:=partial_.trans next
       rcases ih (r+1) w (by omega) nw newReg tab (consistent_next consistent same) with passed|failed
       · obtain ⟨valid,⟨t,m,limit,last,end_,final,memory⟩⟩:=passed
         refine Or.inl ⟨valid,⟨t,a+b+z+m,by omega,?_,end_,final,memory⟩⟩
-        simpa only [Nat.mul_succ,Nat.add_comm 77 (77*n)] using front.trans last
+        simpa only [Nat.mul_succ,Nat.add_comm 81 (81*n)] using front.trans last
       · obtain ⟨bad,⟨m,q,limit,bound,last⟩⟩:=failed
-        exact Or.inr ⟨bad,⟨a+b+z+m,77+q,by omega,by omega,front.finish last⟩⟩
+        exact Or.inr ⟨bad,⟨a+b+z+m,81+q,by omega,by omega,front.finish last⟩⟩
     · have ip : v.pc=pcAt 2333:=check.pc.trans (congrArg pcAt (if_neg same))
-      exact Or.inr ⟨inconsistent same earlier,⟨a+b+3,77,by omega,by omega,partial_.finish (verdict o v false ip)⟩⟩
+      exact Or.inr ⟨inconsistent same earlier,⟨a+b+3,81,by omega,by omega,partial_.finish (verdict o v false ip)⟩⟩
 end CommitGolfCandidate.S5Machine.Check

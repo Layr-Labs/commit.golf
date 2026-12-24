@@ -10,7 +10,7 @@ open Open (W Outside wordAt)
 
 attribute [local irreducible] readBuffer slotValue lookup
 
-private theorem patched_slot {x s t} (old new : Fin 4)
+private theorem patched_slot {x s t} (old new : Fin 32)
     (before : readBuffer s (slotAddr 170) 32=slotValue x old 170)
     (top : wordAt t (slotAddr 170+24)=(slotValue x new 170).extractLsb' 192 64)
     (frame : Outside s t (slotAddr 170+24) 8) : readBuffer t (slotAddr 170) 32=slotValue x new 170 := by
@@ -64,7 +64,7 @@ private theorem patch_cache {s t v} (cache : Cache s v) (frame : Outside s t (sl
     have g:=cap_geometry ⟨d,by omega⟩
     exact (read _ (g.1.trans lo) (hi.trans g.2.1)).trans (cache.gap d hd j hj)
 
-private def patchOps : List Sym.Calc := [.slli .x6 .x19 36,.bor .x6 .x18 .x6]
+private def patchOps : List Sym.Calc := [.slli .x6 .x19 34,.bor .x6 .x18 .x6]
 
 set_option maxHeartbeats 2000000 in
 private theorem patch_listed : Sym.Listed patchOps 1125 := by decide +kernel
@@ -79,7 +79,7 @@ private theorem stored_reg (s : MachineState) (a : Nat) (v ip : Word) (r : Reg) 
   rw [MachineState.getReg_setPC]
   cases r <;> rfl
 
-theorem trial_patch (o : Oracle) (x : CheckInput) (old new : Fin 4) (s : MachineState) (v : Values)
+theorem trial_patch (o : Oracle) (x : CheckInput) (old new : Fin 32) (s : MachineState) (v : Values)
     (pc : s.pc=pcAt 1125) (regs : TrialRegs o.compression x new s)
     (ev : Evidence o.compression x old s) (cache : Cache s v) :
     ∃ t,Flow o s t 3 0 ∧ t.pc=pcAt 1128 ∧ CapKeeps s t ∧ Evidence o.compression x new t ∧ Cache t v := by
@@ -93,7 +93,7 @@ theorem trial_patch (o : Oracle) (x : CheckInput) (old new : Fin 4) (s : Machine
     rw [addr,regs.addr];rfl
   have word : u.getReg .x6=value := by
     apply (values .x6).trans
-    change s.getReg .x18 ||| (s.getReg .x19 <<< 36)=_
+    change s.getReg .x18 ||| (s.getReg .x19 <<< 34)=_
     rw [regs.baseWord,regs.trial];exact last_slot_patch_word x new
   let t:=(store u a value).setPC (pcAt 1128)
   have two:=store_step o u 1127 .x9 .x6 24 a value ip (known (by decide +kernel)) dst word (by decide) (by decide)

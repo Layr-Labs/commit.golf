@@ -8,16 +8,16 @@ open Open (W)
 
 def trialIndex (d : Nat) := 170 / 2^d
 
-def trialValues (H : Compression) (x : CheckInput) (q0 q : Fin 4) (d : Nat) : Values :=
+def trialValues (H : Compression) (x : CheckInput) (q0 q : Fin 32) (d : Nat) : Values :=
   fun h j => if h ≤ d then capVal H x q h j else capVal H x q0 h j
 
-private theorem trial_away (H : Compression) (x : CheckInput) (q0 q : Fin 4)
+private theorem trial_away (H : Compression) (x : CheckInput) (q0 q : Fin 32)
     (h j : Nat) (away : j ≠ trialIndex h) : capVal H x q0 h j = capVal H x q h j := by
   apply S5.upper_local _ _ _ _ _ _ away
   intro i small distinct
   exact (S5.trial_pairs H x q0 i (by omega)).trans (S5.trial_pairs H x q i (by omega)).symm
 
-theorem trial_start_values (H : Compression) (x : CheckInput) (q0 q : Fin 4) :
+theorem trial_start_values (H : Compression) (x : CheckInput) (q0 q : Fin 32) :
     replaceNode (capVal H x q0) 0 170 (capVal H x q 0 170) = trialValues H x q0 q 0 := by
   funext h j
   by_cases hz : h = 0
@@ -28,7 +28,7 @@ theorem trial_start_values (H : Compression) (x : CheckInput) (q0 q : Fin 4) :
       exact trial_away H x q0 q 0 j jlast
   · simp [replaceNode,trialValues,hz]
 
-theorem trial_next_values (H : Compression) (x : CheckInput) (q0 q : Fin 4) (d : Nat) :
+theorem trial_next_values (H : Compression) (x : CheckInput) (q0 q : Fin 32) (d : Nat) :
     replaceNode (trialValues H x q0 q d) (d+1) (trialIndex (d+1))
       (capVal H x q (d+1) (trialIndex (d+1))) = trialValues H x q0 q (d+1) := by
   funext h j

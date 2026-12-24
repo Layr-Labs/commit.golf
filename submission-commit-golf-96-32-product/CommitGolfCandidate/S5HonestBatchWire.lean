@@ -22,7 +22,7 @@ theorem honestValue (o : Oracle) (m : Message) (ps : Positions) (s : SaltTape) (
 
 theorem true_completion (x : CheckInput) (t : Levels) (s : SaltTape) (batch : x.positions.card=BATCH)
     (e : x.proof=opening t s x.positions) :
-    ∃ trial : Fin 4, complete (packedInput x) trial.val=encode (batchFields t s (S5Machine.Open.indices x.positions)) := by
+    ∃ trial : Fin 32, complete (packedInput x) trial.val=encode (batchFields t s (S5Machine.Open.indices x.positions)) := by
   have len : (S5Machine.Open.indices x.positions).length=128:=(Finset.length_sort ..).trans batch
   obtain ⟨trial,h⟩:=true_trial t s _ len
   refine ⟨trial,?_⟩;rw [S5Machine.Check.packed_roundtrip x t s batch e]
@@ -35,7 +35,7 @@ private theorem get_sib (t : Levels) (i : Index) (h k : Nat) (fit : S5Machine.Op
 
 theorem honest_batch_wire (o : Oracle) (m : Message) (ps : Positions) (s : SaltTape) (batch : ps.card=BATCH) :
     let x:=canonicalInput o m ps s
-    ∃ trial : Fin 4,Auth.BatchValid o.compression (batchView x trial) x.commitment := by
+    ∃ trial : Fin 32,Auth.BatchValid o.compression (batchView x trial) x.commitment := by
   let x:=canonicalInput o m ps s
   let t:=S5Hiding.tree o.compression m s
   let xs:=S5Machine.Open.indices ps
@@ -54,15 +54,15 @@ theorem honest_batch_wire (o : Oracle) (m : Message) (ps : Positions) (s : SaltT
     have rx : v.idx r=i:=idx r small
     have row:=record_located t s xs r small
     have saltData:= (row.nested (salt_located t s i)).get
-    change window num (4029*r+0) 192=(s i).toNat%2^192 at saltData
+    change window num (4026*r+0) 192=(s i).toNat%2^192 at saltData
     have peer (h k : Nat) (bh : h<15) (bk : k<S4.radix h-1) :
-        BitVec.ofNat 256 (window num (4029*r+layerBits h+k*bits h) (bits h))=Auth.sibling t i.val h k := by
+        BitVec.ofNat 256 (window num (4026*r+layerBits h+k*bits h) (bits h))=Auth.sibling t i.val h k := by
       have data:=(row.nested (peer_located t s i h k bh bk)).get
-      change window num (4029*r+(layerBits h+k*bits h)) _=_ at data
+      change window num (4026*r+(layerBits h+k*bits h)) _=_ at data
       rw [Nat.add_assoc,data];exact get_sib t i h k fit (by omega)
     refine ⟨?_,honestValue o m ps s r (by change r<ps.card;rw [batch];exact hr),?_⟩
-    · change BitVec.ofNat 192 (window (complete (packedInput x) q.val) (4029*r) 192)=_
-      rw [eqn,rx,show window num (4029*r) 192=_ from saltData,Nat.mod_eq_of_lt (s i).isLt,BitVec.ofNat_toNat,BitVec.setWidth_eq]
+    · change BitVec.ofNat 192 (window (complete (packedInput x) q.val) (4026*r) 192)=_
+      rw [eqn,rx,show window num (4026*r) 192=_ from saltData,Nat.mod_eq_of_lt (s i).isLt,BitVec.ofNat_toNat,BitVec.setWidth_eq]
     · intro h bh;rw [rx]
       change (BitVec.ofNat 256 (window (complete (packedInput x) q.val) _ _),if h=0 then _ else _) =_
       rw [eqn];apply Prod.ext
@@ -73,15 +73,15 @@ theorem honest_batch_wire (o : Oracle) (m : Message) (ps : Positions) (s : SaltT
   · apply Auth.canonicalSlots t ps batch v idx
     intro j hj
     have slotData:=(slot_located t s xs len j hj).get
-    change window num (515712+230*j) 230=(slot t xs j).2%2^230 at slotData
-    change BitVec.ofNat 256 (window (complete (packedInput x) q.val) (515712+230*j) 230)=_
+    change window num (515328+231*j) 231=(slot t xs j).2%2^231 at slotData
+    change BitVec.ofNat 256 (window (complete (packedInput x) q.val) (515328+231*j) 231)=_
     rw [eqn,slotData]
-    change BitVec.ofNat 256 ((slot t xs j).2%2^230)=BitVec.ofNat 256 (slot t xs j).2
+    change BitVec.ofNat 256 ((slot t xs j).2%2^231)=BitVec.ofNat 256 (slot t xs j).2
     rw [S5Machine.Open.slot_eq]
     let l:=(S5Machine.Open.flags xs j).1;let r:=(S5Machine.Open.flags xs j).2
     let d:=S5Machine.Open.slotLevel l r
     have bound : d≤16:=by unfold d S5Machine.Open.slotLevel;split <;> decide
-    have w : bits d=230:=by unfold d S5Machine.Open.slotLevel;split <;> decide
+    have w : bits d=231:=by unfold d S5Machine.Open.slotLevel;split <;> decide
     have ready:=fit d bound (S5Machine.Open.slotIndex j l r)
     rw [w] at ready;exact congrArg (BitVec.ofNat 256) (Nat.mod_eq_of_lt ready)
 end CommitGolfCandidate.S5

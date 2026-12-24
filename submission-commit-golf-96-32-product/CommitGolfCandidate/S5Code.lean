@@ -12,7 +12,7 @@ abbrev image (p : Program) := Artifact.submission.image p
 abbrev commitImage := image .commit
 def pcAt (i : Nat) := BitVec.ofNat 64 (4096+4*i)
 def words : Program→Nat
-  | .commit=>261798
+  | .commit=>261754
   | .opening=>69884
   | .check=>2336
 
@@ -47,7 +47,7 @@ def Site (p : Program) (n : Nat) (op : Instr) :=
 theorem site {p : Program} {n : Nat} {op : Instr} (h : n<words p)
     (code : decodeInstruction (atWord p ⟨n,h⟩)=some (.base op)) : Site p n op := by
   intro s pc
-  have below : n<261799 := by cases p <;> simp only [words] at h <;> omega
+  have below : n<261755 := by cases p <;> simp only [words] at h <;> omega
   have bound : 4096+4*n<2^64:=by omega
   simp only [fetch,pc,pcAt,BitVec.toNat_ofNat,Nat.mod_eq_of_lt bound]
   rw [if_pos (by constructor <;> omega)]

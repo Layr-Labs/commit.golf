@@ -24,10 +24,10 @@ theorem cache_row (s : MachineState) (v : Values) (cache : Cache s v) (d p : Nat
   rw [b,c,BitVec.extractLsb'_eq_self] at upper
   rw [←upper] at all;exact all.symm
 
-theorem cache_base {H x} (q : Fin 4) (p : Nat) (small : p<171) :
+theorem cache_base {H x} (q : Fin 32) (p : Nat) (small : p<171) :
     capVal H x q 0 p=pairValue H (lookup H x 128 (2*p)) (lookup H x 128 (2*p+1)) (slotValue x q p) := by
   unfold capVal;rw [S5.Auth.upper,if_pos small,pair_model]
-theorem cache_next (H : Compression) (x : CheckInput) (q : Fin 4) (d p : Nat) (hp : p<layerCount (d+1)) :
+theorem cache_next (H : Compression) (x : CheckInput) (q : Fin 32) (d p : Nat) (hp : p<layerCount (d+1)) :
     capVal H x q (d+1) p=S5.Auth.compressRow H ((16+d)+1) (Late.parentBlock (capVal H x q d (2*p)) (capVal H x q d (2*p+1))) := by
   have same : 16+(d+1)=17+d:=by omega
   change p<S4.width (16+(d+1)) at hp;rw [same] at hp

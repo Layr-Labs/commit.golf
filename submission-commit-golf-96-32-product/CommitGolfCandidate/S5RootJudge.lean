@@ -5,7 +5,7 @@ set_option Elab.async false
 namespace CommitGolfCandidate.S5Machine.Check
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 open Open (W)
-def rootMatches (H : Compression) (x : CheckInput) (q : Fin 4) :=capVal H x q 8 0=x.commitment
+def rootMatches (H : Compression) (x : CheckInput) (q : Fin 32) :=capVal H x q 8 0=x.commitment
 noncomputable instance (H x q) : Decidable (rootMatches H x q):=Classical.propDecidable _
 def rootPC (later : Bool) :=if later then 1260 else 1094
 def rootCompare (later : Bool) : CompareSite:=if later then ⟨1262,1275,false,.x28,.x8,.x6,.x7⟩ else ⟨1096,1113,true,.x28,.x8,.x6,.x7⟩
@@ -14,7 +14,7 @@ private theorem rootSites : ∀ b : Bool,Sym.Listed rootOps (rootPC b) ∧ (root
     rootPC b+rootOps.length=(rootCompare b).start ∧ JumpSite ((rootCompare b).pc 4) 2330 .x0 :=by decide +kernel
 private theorem cmpRegs (r : Reg) (h : r∈capRegs) (b : Bool) : r≠(rootCompare b).temp ∧ r≠(rootCompare b).other ∧ r≠.x28 := by
   cases b <;> cases r <;> simp_all [capRegs,rootCompare]
-theorem root_judge (o : Oracle) (x : CheckInput) (s : MachineState) (b : Bool) (q : Fin 4) (pc : s.pc=pcAt (rootPC b))
+theorem root_judge (o : Oracle) (x : CheckInput) (s : MachineState) (b : Bool) (q : Fin 32) (pc : s.pc=pcAt (rootPC b))
     (env : CapEnv x s) (cache : Cache s (capVal o.compression x q)) :
     ∃ t n,n≤19 ∧ Flow o s t n 0 ∧ t.pc=pcAt (if rootMatches o.compression x q then 2330 else (rootCompare b).mismatch)
       ∧ t.mem=s.mem ∧ CapKeeps s t := by
@@ -42,7 +42,7 @@ private theorem both_values (H : Compression) (a b u v : Late.Digest) :
 attribute [local irreducible] lookup slotValue S5.batchView capVal Chained.parentDigest
 set_option maxRecDepth 6000 in
 theorem two_marks_same (H : Compression) (x : CheckInput) (left right : Late.Digest)
-    (a : lookup H x 128 340=some left) (b : lookup H x 128 341=some right) (q : Fin 4) :
+    (a : lookup H x 128 340=some left) (b : lookup H x 128 341=some right) (q : Fin 32) :
     rootMatches H x q ↔ rootMatches H x 0 := by
   have base (i : Nat) : capVal H x q 0 i=capVal H x 0 0 i := by
     by_cases inside : i<171

@@ -5,7 +5,7 @@ namespace CommitGolfCandidate.S5Machine.Check
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 open Open (W)
 
-private structure ClimbState (H : Compression) (x : CheckInput) (q0 q : Fin 4)
+private structure ClimbState (H : Compression) (x : CheckInput) (q0 q : Fin 32)
     (d : Nat) (s : MachineState) : Prop where
   pc : s.pc = pcAt (trialPathPC d)
   cache : Cache s (trialValues H x q0 q d)
@@ -14,7 +14,7 @@ private structure ClimbState (H : Compression) (x : CheckInput) (q0 q : Fin 4)
 
 attribute [local irreducible] capVal readBuffer Sym.evaluated
 
-private theorem climb_step (o : Oracle) (x : CheckInput) (q0 q : Fin 4)
+private theorem climb_step (o : Oracle) (x : CheckInput) (q0 q : Fin 32)
     (d : Nat) (s : MachineState) (hd : d < 8) (st : ClimbState o.compression x q0 q d s) :
     ∃ t n, n ≤ 27 ∧ Flow o s t n 1 ∧ CapKeeps s t ∧ ClimbState o.compression x q0 q (d+1) t := by
   let p := trialIndex (d+1)
@@ -53,7 +53,7 @@ private theorem climb_step (o : Oracle) (x : CheckInput) (q0 q : Fin 4)
   rw [← trial_next_values]
   exact stored
 
-private theorem climb (o : Oracle) (x : CheckInput) (q0 q : Fin 4)
+private theorem climb (o : Oracle) (x : CheckInput) (q0 q : Fin 32)
     (d k : Nat) (s : MachineState) (st : ClimbState o.compression x q0 q d s) (inside : d+k ≤ 8) :
     ∃ t n, n ≤ 27*k ∧ Flow o s t n k ∧ CapKeeps s t ∧ ClimbState o.compression x q0 q (d+k) t := by
   induction k generalizing d s with
@@ -65,7 +65,7 @@ private theorem climb (o : Oracle) (x : CheckInput) (q0 q : Fin 4)
     · simpa only [Nat.add_comm 1 k] using first.trans rest
     · simpa only [Nat.add_assoc,Nat.add_comm 1 k] using last
 
-theorem trial_path (o : Oracle) (x : CheckInput) (q0 q : Fin 4) (s : MachineState)
+theorem trial_path (o : Oracle) (x : CheckInput) (q0 q : Fin 32) (s : MachineState)
     (pc : s.pc=pcAt 1197) (env : CapEnv x s) (data : Evidence o.compression x q s)
     (cache : Cache s (replaceNode (capVal o.compression x q0) 0 170 (capVal o.compression x q 0 170))) :
     ∃ t n, n≤300 ∧ Flow o s t n 8 ∧ t.pc=pcAt 1260 ∧ Cache t (capVal o.compression x q) ∧

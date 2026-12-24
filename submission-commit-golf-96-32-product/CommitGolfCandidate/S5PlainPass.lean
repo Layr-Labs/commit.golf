@@ -39,7 +39,7 @@ theorem plain_pass (d : Height) (high : 16 ≤ d.val) (simple : ¬chained d) : S
       let t:=plainResult o.compression d 0 a 0 0
       have run := plain_observed o addr ef.toCommon size simple (tailPC d) startPC
         (decoded_site (by omega) x) (decoded_site (by omega) y) (decoded_site range call)
-        (fun ok => False.elim (by rw [noMask] at ok;contradiction)) ((by decide +kernel : ∀ h : Height,tailPC h+5<261798) d) narrow
+        (fun ok => False.elim (by rw [noMask] at ok;contradiction)) ((by decide +kernel : ∀ h : Height,tailPC h+5<261754) d) narrow
       have eff:=plain_effect o.compression addr state.pads size simple selected
       have all:=runs_comp header run
       have cm : Common t := by

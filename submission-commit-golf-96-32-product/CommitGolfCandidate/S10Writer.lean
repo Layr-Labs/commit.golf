@@ -26,14 +26,14 @@ theorem Protect.sources {td : Trapdoor} {ps : Positions} {s t : MachineState} (h
 theorem Protect.table {s t : MachineState} (h : Protect s t) (known : TableMem s) : TableMem t :=
   tableOfBytes known (fun a lo hi=>h a (by unfold capBase tableBase at hi;omega) (Or.inr (by unfold proofBase capBase tableBase at *;omega)))
 
-theorem advanceProtect {s t : MachineState} (k n : Nat) (v p : Word) (fit : k+n≤555042)
+theorem advanceProtect {s t : MachineState} (k n : Nat) (v p : Word) (fit : k+n≤554829)
     (stored : if 64≤k%64+n then Wrote s t (proofBase+8*(k/64)) 8 (extractByte (mergeWord (k%64) v p)) else t.mem=s.mem) :
     Protect s t := by
   by_cases flush:64≤k%64+n
   · rw [if_pos flush] at stored;intro a ha away;rw [stored a ha,if_neg (by omega)]
   · rw [if_neg flush] at stored;exact Protect.ofMem stored
 theorem advanceWord {s t : MachineState} (tape : Nat→Bool) (k n : Nat) (v : Word)
-    (fit : k+n≤555042) (nlen : 0<n ∧ n≤64)
+    (fit : k+n≤554829) (nlen : 0<n ∧ n≤64)
     (prior : Cursor tape k s) (input : ∀ j,j<n → v.getLsbD j=tape (k+j))
     (tail : (k%64+n)%64≠0 → t.getReg .x20=restWord (k%64) n v (mergeWord (k%64) v (s.getReg .x20)))
     (stored : if 64≤k%64+n then Wrote s t (proofBase+8*(k/64)) 8 (extractByte (mergeWord (k%64) v (s.getReg .x20))) else t.mem=s.mem) :

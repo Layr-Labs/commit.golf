@@ -56,7 +56,7 @@ theorem bump (o : Oracle) (l : Layer) (b : Nat) (s : MachineState) (more:b<count
 theorem branch (o : Oracle) (l : Layer) (b : Nat) (s : MachineState) (limit:b≤count (height l)/42)
     (pc:s.pc=pcAt (latch l)) (z:LaneRegs (height l) b s) :
     let more:=decide (b<count (height l)/42)
-    let k:=if l.val<4 then 1 else (if more then 2 else 1)
+    let k:=if l.val<2 then 1 else (if more then 2 else 1)
     ∃ u,Run o s u k k 0 ∧ u.pc=pcAt (if more then loop l else origin l true) ∧ u.mem=s.mem ∧ LaneRegs (height l) b u := by
   intro more k
   have c2:42*(count (height l)/42)<count (height l):=by
@@ -78,7 +78,7 @@ theorem branch (o : Oracle) (l : Layer) (b : Nat) (s : MachineState) (limit:b≤
     intro ge;have eqb:b=count (height l)/42:=by omega
     rw [z.src,z.limit,eqb]
   have pg:=(allSites l).2.1;unfold PtrGate at pg
-  by_cases sh:l.val<4
+  by_cases sh:l.val<2
   · rw [if_pos sh] at pg;obtain ⟨small,word,back⟩:=pg
     have found:=S5Machine.decoded_site small word s pc
     by_cases e:b<count (height l)/42
@@ -96,7 +96,7 @@ theorem branch (o : Oracle) (l : Layer) (b : Nat) (s : MachineState) (limit:b≤
       simp only [more,e,decide_false,k,if_pos sh,Bool.false_eq_true,ite_false,origin,gateWidth]
       exact ⟨_,S5Machine.runs_step found step,rfl,rfl,z.stable (fun _ _ _ _=>rfl)⟩
   · rw [if_neg sh] at pg;obtain ⟨small,beq,jal,back⟩:=pg
-    have found:=S5Machine.decoded_site (by omega : latch l<261798) beq s pc
+    have found:=S5Machine.decoded_site (by omega : latch l<261754) beq s pc
     by_cases e:b<count (height l)/42
     · have ne:s.getReg .x21≠s.getReg .x20:=ptrNe e
       have beqF:(s.getReg .x21==s.getReg .x20)=false:=beq_eq_false_iff_ne.mpr ne

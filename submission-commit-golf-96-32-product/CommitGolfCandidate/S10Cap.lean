@@ -67,7 +67,7 @@ structure CapFrame (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : Salt
   sources : Sources td ps s
   table : TableMem s
   marks : Marked ps 128 s
-  cursor : Good tree salt ps → Cursor (tape tree salt ps) (515712+230*p) s
+  cursor : Good tree salt ps → Cursor (tape tree salt ps) (515328+231*p) s
 
 private theorem prepCap (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (batch : ps.card=128)
     (p : Nat) (bp : p<171) (s : MachineState) (f : CapFrame td ps tree salt p s) :
@@ -130,11 +130,11 @@ theorem capBumpRun (w : MachineState) (p : Nat) (bp : p<171)
 theorem capStep (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (store : Storage td tree salt)
     (batch : ps.card=128) (p : Nat) (bp : p<171) (s : MachineState) (f : CapFrame td ps tree salt p s) :
     ∃ z,Straight s (capCode p) z ∧ CapFrame td ps tree salt (p+1) z := by
-  let k:=515712+230*p;let tag:=tagAt ps p
+  let k:=515328+231*p;let tag:=tagAt ps p
   obtain ⟨v,prep,mem,ptr,keep⟩:=prepCap td ps tree salt batch p bp s f
   have geom:=capGeometry p tag bp (tagBound ps p)
   have base : v.getReg .x19=W (proofBase+capOut p):=(keep _ (by decide) (by decide) (by decide)).trans f.out
-  have inBits (u : MachineState) (away : Protect v u) (j : Nat) (hj:j<(230+63)/64) (b : Nat) (hb:b<min 64 (230-64*j)) :
+  have inBits (u : MachineState) (away : Protect v u) (j : Nat) (hj:j<(231+63)/64) (b : Nat) (hb:b<min 64 (231-64*j)) :
       (u.getMem (W (capAddr p tag+8*j))).getLsbD b=tape tree salt ps (k+64*j+b) := by
     have h:=capData td ps tree salt store u (((Protect.ofMem mem).trans away).sources f.sources) p tag j b bp (tagBound ps p) hj (by omega)
     have e:=tapeCap tree salt ps batch p (64*j+b) bp (by omega)
@@ -143,9 +143,9 @@ theorem capStep (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTap
   have sz := geom.2.2
   have loc : proofBase+capOut p+8*(capOff p/64)=proofBase+8*(k/64):=by
     unfold capOut capOff;rw [if_neg (by omega)];dsimp [k]
-    have key : 230*p=230*(35*(p/35))+230*(p-35*(p/35)):=by omega
-    rw [key];generalize 230*(35*(p/35))=X;generalize 230*(p-35*(p/35))=Y;omega
-  obtain ⟨w,copy,frame,saved,cur⟩:=emit v (tape tree salt ps) k 230 (capAddr p tag) _ (capOff p)
+    have key : 231*p=231*(35*(p/35))+231*(p-35*(p/35)):=by omega
+    rw [key];generalize 231*(35*(p/35))=X;generalize 231*(p-35*(p/35))=Y;omega
+  obtain ⟨w,copy,frame,saved,cur⟩:=emit v (tape tree salt ps) k 231 (capAddr p tag) _ (capOff p)
     (by decide) (by decide) (by dsimp [k];omega) (by unfold capOff;omega) loc (by unfold capOff;dsimp [k];omega)
     ⟨geom.2.2.2.2,by change capAddr p tag+32≤68719476736;have:=geom.2.2.2.1;unfold Machine.indexBase at this;omega⟩ ptr base
     (Good tree salt ps) (fun g=>(f.cursor g).mem mem (keep _ (by decide) (by decide) (by decide))) inBits
@@ -155,7 +155,7 @@ theorem capStep (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTap
   have same := (Protect.ofMem mem).trans frame
   obtain ⟨z,bump,zmem,z19,z28,zo⟩:=capBumpRun w p bp ((saved _ (by decide) (by decide) (by decide)).trans base)
     ((saved _ (by decide) (by decide) (by decide)).trans ((keep _ (by decide) (by decide) (by decide)).trans f.lookup))
-  have endEq : k+230=515712+230*(p+1):=by dsimp [k];omega
+  have endEq : k+231=515328+231*(p+1):=by dsimp [k];omega
   refine ⟨z,(prep.append copy).append bump,⟨z19,z28,?_,?_,?_,?_,?_⟩⟩
   · exact (zo _ (by decide) (by decide)).trans ((saved _ (by decide) (by decide) (by decide)).trans
       ((keep _ (by decide) (by decide) (by decide)).trans f.base))

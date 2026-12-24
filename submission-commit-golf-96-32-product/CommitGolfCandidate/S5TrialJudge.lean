@@ -8,7 +8,7 @@ namespace CommitGolfCandidate.S5Machine.Check
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 open Open (W)
 attribute [local irreducible] readBuffer lookup S5.batchView
-theorem trial_cycle (o : Oracle) (x : CheckInput) (old q : Fin 4) (s : MachineState)
+theorem trial_cycle (o : Oracle) (x : CheckInput) (old q : Fin 32) (s : MachineState)
     (alone : bothMarked o.compression x=false) (pc : s.pc=pcAt 1125) (regs : TrialRegs o.compression x q s)
     (env : CapEnv x s) (ev : Evidence o.compression x old s) (cache : Cache s (capVal o.compression x old)) :
     ∃ t n c,n≤572 ∧ c≤24 ∧ TrialEnd o x q s t n c := by

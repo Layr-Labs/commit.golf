@@ -3,10 +3,10 @@ import CommitGolfCandidate.S5SlotLoop
 namespace CommitGolfCandidate.S5Machine.Check
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 open Open (W Outside)
-def slotValue (x : CheckInput) (q : Fin 4) (j : Nat) :=(S5.batchView x q).slot j
+def slotValue (x : CheckInput) (q : Fin 32) (j : Nat) :=(S5.batchView x q).slot j
 def pairValue (H : Compression) (a b : Option Late.Digest) (v : Late.Digest) : Late.Digest :=
   if a.isNone && b.isNone then v else Chained.parentDigest H (S5.height 15) (a.getD v) (b.getD v)
-theorem pair_model (H : Compression) (x : CheckInput) (q : Fin 4) (j : Nat) :
+theorem pair_model (H : Compression) (x : CheckInput) (q : Fin 32) (j : Nat) :
     pairValue H (lookup H x 128 (2*j)) (lookup H x 128 (2*j+1)) (slotValue x q j)=S5.Auth.batchCap H (S5.batchView x q) j := by
   unfold S5.Auth.batchCap S5.Auth.pairAt S5.Auth.pairChildren S5.Auth.mergePair
   rw [S5.trial_select H x q (2*j),S5.trial_select H x q (2*j+1)]
@@ -19,7 +19,7 @@ theorem pair_model (H : Compression) (x : CheckInput) (q : Fin 4) (j : Nat) :
       S5.Auth.row_parent H 15 a b 0
     exact (material _ _).symm
 
-structure Evidence (H : Compression) (x : CheckInput) (q : Fin 4) (s : MachineState) : Prop where
+structure Evidence (H : Compression) (x : CheckInput) (q : Fin 32) (s : MachineState) : Prop where
   mark : ∀ j<342,Open.byteAt s (marksBuf+j)=markBit (lookup H x 128 j)
   computed : ∀ j<342,∀ v,lookup H x 128 j=some v → readBuffer s (bucketAddress j) 32=v
   slot : ∀ j<171,readBuffer s (slotAddr j) 32=slotValue x q j
@@ -45,7 +45,7 @@ theorem Evidence.after_node {H x q s t dst} (old : Evidence H x q s) (frame : Ch
       (Or.inr (by dsimp [slotAddr,slotBase,rowBuf];omega)) (Or.inl (by dsimp [slotAddr,slotBase];unfold capBase at lo;omega)) al).trans (old.slot j small)
   · apply (frame.read rootBase 32 (by decide) (Or.inr (by decide)) (Or.inr (end_.trans (by decide))) al).trans old.root
 
-def capVal (H : Compression) (x : CheckInput) (q : Fin 4) (d j : Nat) :=S5.Auth.upper H (S5.Auth.batchCap H (S5.batchView x q)) d j
+def capVal (H : Compression) (x : CheckInput) (q : Fin 32) (d j : Nat) :=S5.Auth.upper H (S5.Auth.batchCap H (S5.batchView x q)) d j
 def progress (H : Compression) (x : CheckInput) (d p : Nat) : Values := fun h i=>
   if h<d ∨ h=d ∧ i<p then capVal H x 0 h i else 0
 theorem write_progress (H : Compression) (x : CheckInput) (d p : Nat) :

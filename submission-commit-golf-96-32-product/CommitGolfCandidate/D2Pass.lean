@@ -28,7 +28,7 @@ theorem rows (o : Oracle) (l : Layer) (tail : Bool) (b k : Nat) (len:k≤validLa
     change Run o s t (span d (k+1)) _ _
     rw [amt];convert total using 1 <;> dsimp only [d] at * <;> simp only [Nat.succ_mul,Nat.add_mul,Nat.one_mul] at * <;> omega
 def loopSteps (l : Layer) (k : Nat) :=
-  (span (height l) 42+(closeOps l).length+gateWidth l)*k-(if 4≤l.val ∧ k=count (height l)/42 then 1 else 0)
+  (span (height l) 42+(closeOps l).length+gateWidth l)*k-(if 2≤l.val ∧ k=count (height l)/42 then 1 else 0)
 theorem bulk (o : Oracle) (l : Layer) (k : Nat) (bk:k≤count (height l)/42)
     (s salt : MachineState) (base : Nat→Output) (pc:s.pc=pcAt (loop l)) (r:LaneRegs (height l) 0 s)
     (init:State o base salt (height l) 0 s) :
@@ -51,9 +51,9 @@ theorem bulk (o : Oracle) (l : Layer) (k : Nat) (bk:k≤count (height l)/42)
     obtain ⟨c,inc,pc',mc,rc⟩:=bump o l k b more pb rb
     obtain ⟨t,edge,pt,mt,rt⟩:=branch o l (k+1) c bk pc' rc
     have total:=S5Machine.runs_comp (S5Machine.runs_comp (S5Machine.runs_comp pre bank) inc) edge
-    have gw:gateWidth l=(if l.val<4 then 1 else 2):=rfl
+    have gw:gateWidth l=(if l.val<2 then 1 else 2):=rfl
     have cpos:0<(closeOps l).length:=by unfold closeOps; decide
-    have amt:loopSteps l (k+1)=loopSteps l k+span (height l) 42+(closeOps l).length+(if l.val<4 then 1 else if decide (k+1<count (height l)/42) then 2 else 1):=by
+    have amt:loopSteps l (k+1)=loopSteps l k+span (height l) 42+(closeOps l).length+(if l.val<2 then 1 else if decide (k+1<count (height l)/42) then 2 else 1):=by
       unfold loopSteps;rw [Nat.mul_succ,gw];simp only [decide_eq_true_eq];split_ifs <;> omega
     have q:42*(k+1)*calls (height l)=42*k*calls (height l)+42*calls (height l):=by ring
     refine ⟨t,?_,by simpa only [decide_eq_true_eq] using pt,rt,?_⟩

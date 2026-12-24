@@ -50,8 +50,8 @@ theorem targetBounds (i : Index) (q : Nat) (bq : q<17) :
     unfold rowAddress tdBase indexBase;omega
 
 theorem fieldWidthFacts (q : Nat) (h : q<17) : 0<widthAt q ∧ widthAt q≤256 ∧
-    offsetAt q+widthAt q≤4029 ∧ (q=0 → widthAt q=192) :=
-  (show ∀ k : Fin 17,0<widthAt k ∧ widthAt k≤256 ∧ offsetAt k+widthAt k≤4029 ∧ (k.val=0 → widthAt k=192) by decide) ⟨q,h⟩
+    offsetAt q+widthAt q≤4026 ∧ (q=0 → widthAt q=192) :=
+  (show ∀ k : Fin 17,0<widthAt k ∧ widthAt k≤256 ∧ offsetAt k+widthAt k≤4026 ∧ (k.val=0 → widthAt k=192) by decide) ⟨q,h⟩
 
 private theorem equality (v : Word) {s : MachineState} (a len j b : Nat) (al : a%8=0)
     (word : s.getMem (W (a+8*j))=v) (bound : 8*j+8≤len) (bb : b<64) :
@@ -128,6 +128,6 @@ theorem capData (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTap
   have h:=equality _ (s:=s) (capAddr p tag) 32 j b al rfl (by omega) bb
   rw [src.fixed _ _ lo hi,addr,stored.nodes _ (by unfold capLevel;split <;> decide) _ lim] at h;rw [←addr] at h;exact h
 def CapMasked (tree : Levels) (ps : Positions) : Prop :=
-  ∀ p,p<171 → ∀ k,230≤k → (S5.slot tree (indices ps) p).2.testBit k=false
+  ∀ p,p<171 → ∀ k,231≤k → (S5.slot tree (indices ps) p).2.testBit k=false
 def Good (tree : Levels) (salt : SaltTape) (ps : Positions) : Prop := Masked tree salt ps ∧ CapMasked tree ps
 end CommitGolfCandidate.S10

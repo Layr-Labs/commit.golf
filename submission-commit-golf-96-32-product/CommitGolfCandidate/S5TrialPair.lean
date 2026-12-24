@@ -69,16 +69,16 @@ private theorem body (o : Oracle) (s : MachineState) (a b : Option Late.Digest) 
     | some v =>
       obtain ⟨t,n,lim,run,ip,out,keep,frame⟩ := single o s false slot v pc dst ptr rp scratch
         (by change (s.getReg .x21 == 0#64) = true; rw [l]; rfl) slotRead (rRead _ rfl)
-      exact ⟨t,n,15,lim,by decide,run,ip,out,keep,frame⟩
+      exact ⟨t,n,11,lim,by decide,run,ip,out,keep,frame⟩
   | some v =>
     cases b with
     | none =>
       obtain ⟨t,n,lim,run,ip,out,keep,frame⟩ := single o s true v slot pc dst ptr rp scratch
         (by change (s.getReg .x21 == 0#64) = false; rw [l]; rfl) (lRead _ rfl) slotRead
-      exact ⟨t,n,15,lim,by decide,run,ip,out,keep,frame⟩
+      exact ⟨t,n,11,lim,by decide,run,ip,out,keep,frame⟩
     | some w => simp at singleMark
 
-private theorem model (H : Compression) (x : CheckInput) (q : Fin 4) :
+private theorem model (H : Compression) (x : CheckInput) (q : Fin 32) :
     pairValue H (lookup H x 128 340) (lookup H x 128 341) (slotValue x q 170) = capVal H x q 0 170 := by
   unfold capVal
   rw [S5.Auth.upper,if_pos (by decide : 170<171)]
@@ -87,7 +87,7 @@ private theorem model (H : Compression) (x : CheckInput) (q : Fin 4) :
 end TrialPair
 
 attribute [local irreducible] readBuffer lookup slotValue capVal
-theorem trial_pair (o : Oracle) (x : CheckInput) (q : Fin 4) (s : MachineState)
+theorem trial_pair (o : Oracle) (x : CheckInput) (q : Fin 32) (s : MachineState)
     (pc : s.pc = pcAt 1128) (env : CapEnv x s) (e : Evidence o.compression x q s)
     (ptr : s.getReg .x9 = W (slotAddr 170))
     (left : s.getReg .x21 = markedWord (lookup o.compression x 128 340))

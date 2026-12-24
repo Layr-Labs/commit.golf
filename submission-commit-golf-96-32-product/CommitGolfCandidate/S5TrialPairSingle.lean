@@ -23,7 +23,7 @@ theorem single (o : Oracle) (s : MachineState) (l : Bool) (a b : Late.Digest)
     (ptr : s.getReg .x9 = W (slotAddr 170)) (rp : s.getReg .x25 = W rowBuf) (scratch : s.getReg .x26 = W chainBuf)
     (flag : Rel.eq.test (s.getReg .x21) (s.getReg .x0) = !l)
     (left : readBuffer s (cellSource l false) 32 = a) (right : readBuffer s (cellSource l true) 32 = b) :
-    ∃ t n, n ≤ 214 ∧ Flow o s t n 15 ∧ t.pc = pcAt 1197 ∧
+    ∃ t n, n ≤ 214 ∧ Flow o s t n 11 ∧ t.pc = pcAt 1197 ∧
       readBuffer t (nodeAt 0 170) 32 = Chained.parentDigest o.compression (S5.height 15) a b ∧
       CapKeeps s t ∧ ChainOutside s t (nodeAt 0 170) := by
   obtain ⟨u,erase⟩ := clear_words o s 1141 rowBuf 12 .x25 (by unfold ZeroSites; decide +kernel)

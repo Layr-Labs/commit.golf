@@ -7,6 +7,40 @@ set_option Elab.async false
 namespace CommitGolfCandidate.S5Machine.Check
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 open Open (W Outside)
+open scoped BigOperators
+
+/-- Queries charged to cap pair `j`: one chained hash, only when a record marked a child. -/
+def pairQ (H : Compression) (x : CheckInput) (j : Nat) : Nat :=
+  pairCalls (lookup H x 128 (2*j)) (lookup H x 128 (2*j+1))
+
+private theorem marked_bucket {H : Compression} {x : CheckInput} {j : Nat} (h : (lookup H x 128 j).isSome=true) :
+    ∃ r<128,bucket x r=j := by
+  unfold lookup at h
+  rw [Option.isSome_map] at h
+  obtain ⟨r,mem,eq⟩:=List.find?_isSome.mp h
+  exact ⟨r,List.mem_range.mp mem,beq_iff_eq.mp eq⟩
+
+/-- Only the at most 128 pairs holding a record's bucket are hashed. -/
+theorem pair_queries (H : Compression) (x : CheckInput) :
+    ∑ j ∈ Finset.Ico 0 (0+171),pairQ H x j≤11*128 := by
+  let T:=(Finset.range 128).image (fun r=>bucket x r/2)
+  have hit (j : Nat) (_ : j∈Finset.Ico 0 (0+171)) (h : pairQ H x j≠0) : j∈T := by
+    unfold pairQ pairCalls at h
+    split at h
+    next t=>
+      simp only [touched,Bool.or_eq_true] at t
+      rcases t with t|t <;> obtain ⟨r,small,e⟩:=marked_bucket t <;>
+        exact Finset.mem_image.mpr ⟨r,Finset.mem_range.mpr small,by omega⟩
+    next=>exact absurd rfl h
+  calc ∑ j ∈ Finset.Ico 0 (0+171),pairQ H x j
+      ≤ ∑ j ∈ T,pairQ H x j := Finset.sum_le_sum_of_ne_zero hit
+    _ ≤ ∑ _j ∈ T,11 := Finset.sum_le_sum (fun j _=>by unfold pairQ pairCalls;split <;> omega)
+    _ = 11*T.card := by rw [Finset.sum_const,smul_eq_mul,Nat.mul_comm]
+    _ ≤ 11*128 := Nat.mul_le_mul_left 11 (Finset.card_image_le.trans (by rw [Finset.card_range]))
+
+private theorem split_sum (H : Compression) (x : CheckInput) (p n : Nat) :
+    ∑ j ∈ Finset.Ico p (p+(n+1)),pairQ H x j=pairQ H x p+∑ j ∈ Finset.Ico (p+1) (p+1+n),pairQ H x j := by
+  rw [Finset.sum_eq_sum_Ico_succ_bot (by omega : p<p+(n+1)),show p+(n+1)=p+1+n by omega]
 theorem pair_entry (o : Oracle) (x : CheckInput) (s : MachineState) (st : SlotState o.compression x 171 s) :
     ∃ t,Flow o s t 4 0 ∧ PairState o.compression x 0 t := by
   let u:=s.setPC (pcAt 823)
@@ -50,7 +84,7 @@ theorem make_pair (o : Oracle) (x : CheckInput) (p : Nat) (s : MachineState) (st
     (ChainOutside.same h.mem).trans body.frame⟩⟩
 
 theorem pair_cycle (o : Oracle) (x : CheckInput) (p : Nat) (s : MachineState) (st : PairState o.compression x p s) (small : p<171) :
-    ∃ t n q,n≤241 ∧ q≤15 ∧ Flow o s t n q ∧ PairState o.compression x (p+1) t := by
+    ∃ t n q,n≤241 ∧ q≤pairQ o.compression x p ∧ Flow o s t n q ∧ PairState o.compression x (p+1) t := by
   obtain ⟨u,a,lim,body⟩:=make_pair o x p s st small
   have ctr:=(body.keep _ (by decide)).trans st.ctr
   have end_:=(body.keep _ (by decide)).trans st.bound
@@ -69,14 +103,15 @@ theorem pair_cycle (o : Oracle) (x : CheckInput) (p : Nat) (s : MachineState) (s
   refine ⟨t,a+2,_,by omega,?_,body.run.trans latch,⟨rfl,rfl,(keep _ (by decide) (by decide)).trans st.bound,
     ⟨(keep _ (by decide) (by decide)).trans st.env.root,(keep _ (by decide) (by decide)).trans st.env.row,
      (keep _ (by decide) (by decide)).trans st.env.chain,entries.root⟩,entries,cached.same same⟩⟩
-  unfold pairCalls;split <;> decide
+  exact Nat.le_refl _
 
 theorem pairs (o : Oracle) (x : CheckInput) (p n : Nat) (s : MachineState) (st : PairState o.compression x p s) (bound : p+n≤171) :
-    ∃ t k q,k≤241*n ∧ q≤15*n ∧ Flow o s t k q ∧ PairState o.compression x (p+n) t := by
+    ∃ t k q,k≤241*n ∧ q≤∑ j ∈ Finset.Ico p (p+n),pairQ o.compression x j ∧ Flow o s t k q ∧ PairState o.compression x (p+n) t := by
   induction n generalizing p s with
-  | zero=>exact ⟨s,0,0,by decide,by decide,Flow.refl o s,st⟩
+  | zero=>exact ⟨s,0,0,by decide,Nat.zero_le _,Flow.refl o s,st⟩
   | succ n ih=>
     obtain ⟨u,a,q,al,ql,head,mid⟩:=pair_cycle o x p s st (by omega)
     obtain ⟨t,b,k,bl,kl,tail,last⟩:=ih (p+1) u mid (by omega)
+    have sum:=split_sum o.compression x p n
     exact ⟨t,a+b,q+k,by omega,by omega,head.trans tail,by simpa only [Nat.add_assoc,Nat.add_comm 1 n] using last⟩
 end CommitGolfCandidate.S5Machine.Check

@@ -222,9 +222,9 @@ private def chunks (j : Fin 126) := ([[],
 [9, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 19],
 [17, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 11],
 [25, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 50, 14, 3]] : List (List Nat))[j.val]?.getD []
-private theorem chunkSites : ∀ j:Fin 126,42≤j.val → compareChunks (refPC j) (refPC ⟨j.val-42,by omega⟩) (chunks j)=true ∧ (chunks j).sum=1002 ∧ refPC j+1002≤261798 := by decide +kernel
+private theorem chunkSites : ∀ j:Fin 126,42≤j.val → compareChunks (refPC j) (refPC ⟨j.val-42,by omega⟩) (chunks j)=true ∧ (chunks j).sum=1002 ∧ refPC j+1002≤261754 := by decide +kernel
 private theorem copyListed {a b : Nat} {xs : List Instr} {ns : List Nat} (base : listed b xs) (cmp : compareChunks a b ns=true)
-    (len : ns.sum=xs.length) (fa : a+xs.length≤261798) (fb : b+xs.length≤261798) : listed a xs := by
+    (len : ns.sum=xs.length) (fa : a+xs.length≤261754) (fb : b+xs.length≤261754) : listed a xs := by
   apply List.all_eq_true.mpr
   intro k mem
   have ok:=List.all_eq_true.mp base k mem
@@ -238,7 +238,7 @@ theorem bulkListed (j : Fin 126) : listed (refPC j) (instructions (j.val%42) ful
     obtain ⟨cmp,len,fit⟩:=chunkSites i hi
     rw [show (i.val-42)%42=i.val%42 by omega] at prev
     have b0:=chunkSites
-    have fb:refPC ⟨i.val-42,by omega⟩+1002≤261798:=by unfold refPC at *;dsimp only at *;omega
+    have fb:refPC ⟨i.val-42,by omega⟩+1002≤261754:=by unfold refPC at *;dsimp only at *;omega
     exact copyListed prev cmp (len.trans (fullLen _).symm) (by rw [fullLen];exact fit) (by rw [fullLen];exact fb)
   have base (i : Fin 126) (hi : i.val<42) : listed (refPC i) (instructions (i.val%42) fullCore) := by
     have e:=fastSound (exemplars ⟨i.val,hi⟩)

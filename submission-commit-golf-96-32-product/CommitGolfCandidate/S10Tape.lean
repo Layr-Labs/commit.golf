@@ -30,15 +30,15 @@ theorem nextRecord (t : Levels) (s : SaltTape) (ps : Positions) (r : Nat) (br : 
   simp only [records,List.take_succ_eq_append_getElem h,List.flatMap_append,List.flatMap_cons,List.flatMap_nil,List.append_nil]
   rw [show recordIndex ps r=(indices ps)[r] from by change (indices ps)[r]?.getD _=_;rw [List.getElem?_eq_getElem h];rfl]
 theorem widthAppend (a b : List S5.Field) : widths (a++b)=widths a+widths b:=by simp [widths]
-theorem recordWidth (t : Levels) (s : SaltTape) (ps : Positions) (r : Nat) (hr : r≤ps.card) : widths (records t s ps r)=4029*r := by
+theorem recordWidth (t : Levels) (s : SaltTape) (ps : Positions) (r : Nat) (hr : r≤ps.card) : widths (records t s ps r)=4026*r := by
   induction r with
   | zero=>rfl
-  | succ r ih=>rw [nextRecord _ _ _ _ (by omega),widthAppend,←fullRecord,prefixWidth,ih (by omega)];change _+4029=_;omega
+  | succ r ih=>rw [nextRecord _ _ _ _ (by omega),widthAppend,←fullRecord,prefixWidth,ih (by omega)];change _+4026=_;omega
 theorem nextCap (t : Levels) (ps : Positions) (p : Nat) : caps t ps (p+1)=caps t ps p++[S5.slot t (indices ps) p] := by simp [caps,List.range_succ]
-theorem capWidth (t : Levels) (ps : Positions) (p : Nat) : widths (caps t ps p)=230*p := by
+theorem capWidth (t : Levels) (ps : Positions) (p : Nat) : widths (caps t ps p)=231*p := by
   induction p with
   | zero=>rfl
-  | succ p ih=>rw [nextCap,widthAppend,ih];change _+230=_;omega
+  | succ p ih=>rw [nextCap,widthAppend,ih];change _+231=_;omega
 
 private theorem extend {α : Type} (xs : Nat→List α) (bound : Nat)
     (more : ∀ k,k<bound → ∃ e,xs (k+1)=xs k++e) (a b : Nat) (le : a≤b) (hi : b≤bound) :
@@ -64,7 +64,7 @@ private theorem fieldBit (pre rest : List S5.Field) (w v b : Nat) (h : b<w) :
 
 theorem tapeRecord (t : Levels) (s : SaltTape) (ps : Positions) (batch : ps.card=128) (r q b : Nat)
     (br : r<128) (bq : q<17) (bh : b<widthAt q) :
-    tape t s ps (4029*r+offsetAt q+b)=(bitValue t s (recordIndex ps r) q).testBit b := by
+    tape t s ps (4026*r+offsetAt q+b)=(bitValue t s (recordIndex ps r) q).testBit b := by
   let i:=recordIndex ps r
   obtain ⟨tail,whole⟩:=extend (records t s ps) 128 (fun a ha=>⟨_,nextRecord t s ps a (by omega)⟩) (r+1) 128 (by omega) le_rfl
   rw [nextRecord t s ps r (by omega)] at whole
@@ -75,18 +75,18 @@ theorem tapeRecord (t : Levels) (s : SaltTape) (ps : Positions) (batch : ps.card
   let pre:=records t s ps r++recordPrefix t s i q
   have form : records t s ps 128++caps t ps 171=pre++partField t s i q::(more++tail++caps t ps 171):=by
     rw [whole];simp only [pre,List.append_assoc,List.cons_append,List.nil_append]
-  have size : widths pre=4029*r+offsetAt q:=by rw [widthAppend,recordWidth _ _ _ _ (by omega),prefixWidth]
+  have size : widths pre=4026*r+offsetAt q:=by rw [widthAppend,recordWidth _ _ _ _ (by omega),prefixWidth]
   unfold tape wire;rw [form,←size]
   exact fieldBit _ _ _ _ _ bh
 
 theorem tapeCap (t : Levels) (s : SaltTape) (ps : Positions) (batch : ps.card=128) (p b : Nat)
-    (bp : p<171) (bh : b<230) :
-    tape t s ps (515712+230*p+b)=(S5.slot t (indices ps) p).2.testBit b := by
+    (bp : p<171) (bh : b<231) :
+    tape t s ps (515328+231*p+b)=(S5.slot t (indices ps) p).2.testBit b := by
   obtain ⟨tail,whole⟩:=extend (caps t ps) 171 (fun a _=>⟨_,nextCap t ps a⟩) (p+1) 171 (by omega) le_rfl
   rw [nextCap t ps p] at whole
   let pre:=records t s ps 128++caps t ps p
   have form : records t s ps 128++caps t ps 171=pre++S5.slot t (indices ps) p::tail:=by
     rw [whole];simp only [pre,List.append_assoc,List.cons_append,List.nil_append]
-  have size : widths pre=515712+230*p:=by rw [widthAppend,recordWidth _ _ _ _ batch.symm.le,capWidth]
+  have size : widths pre=515328+231*p:=by rw [widthAppend,recordWidth _ _ _ _ batch.symm.le,capWidth]
   unfold tape wire;rw [form,←size];exact fieldBit _ _ _ _ _ bh
 end CommitGolfCandidate.S10

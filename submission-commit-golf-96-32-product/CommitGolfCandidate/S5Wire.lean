@@ -20,18 +20,18 @@ def plainView (i : CheckInput) : Auth.View where
     (atProof i at_ 32,if h=0 then atProof i (at_+32) 32 else 0)
   slot _:=0
 def layerBits (h : Nat) := 192+((List.range h).map fun j=>(S4.radix j-1)*bits j).sum
-def packedInput (i : CheckInput) := (atProof i 0 69380).toNat
-def batchView (i : CheckInput) (trial : Fin 4) : Auth.View :=
+def packedInput (i : CheckInput) := (atProof i 0 69353).toNat
+def batchView (i : CheckInput) (trial : Fin 32) : Auth.View :=
   let v:=complete (packedInput i) trial.val
   { idx:=recordIndex i.positions
     entry:=recordValue i
-    salt:=fun r=>BitVec.ofNat 192 (window v (4029*r) 192)
+    salt:=fun r=>BitVec.ofNat 192 (window v (4026*r) 192)
     peers:=fun r h=>
-      let off:=4029*r+layerBits h
+      let off:=4026*r+layerBits h
       (BitVec.ofNat 256 (window v off (bits h)),if h=0 then BitVec.ofNat 256 (window v (off+256) 256) else 0)
-    slot:=fun j=>BitVec.ofNat 256 (window v (515712+230*j) 230) }
+    slot:=fun j=>BitVec.ofNat 256 (window v (515328+231*j) 231) }
 def wireValid (H : Compression) (i : CheckInput) : Prop :=
-  if i.positions.card=BATCH then i.proof.length=69380 ∧ ∃ trial,Auth.BatchValid H (batchView i trial) i.commitment else
+  if i.positions.card=BATCH then i.proof.length=69353 ∧ ∃ trial,Auth.BatchValid H (batchView i trial) i.commitment else
     i.proof.length=i.positions.card*824 ∧ ∀ r < i.positions.card,
       Auth.recordAt H (plainView i) r 24 ((plainView i).peers r)=i.commitment
 theorem selected (input : CheckInput) (i : Index) (mem : i ∈ input.positions) :

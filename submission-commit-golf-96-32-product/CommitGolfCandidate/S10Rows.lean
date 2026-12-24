@@ -22,7 +22,7 @@ theorem markChanged {ps : Positions} {r : Nat} {s t : MachineState} (br : r<ps.c
 
 structure Frame (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (t l : Nat) (s : MachineState) : Prop where
   consts : Agree (fixed t) s
-  out : s.getReg .x19=W (proofBase+8*((4029*(64*t+lead l))/64))
+  out : s.getReg .x19=W (proofBase+8*((4026*(64*t+lead l))/64))
   count : s.getReg .x9=W (indexBase+1024)
   flagBase : s.getReg .x24=512
   one : s.getReg .x25=1
@@ -30,7 +30,7 @@ structure Frame (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTap
   sources : Sources td ps s
   table : TableMem s
   flags : Marked ps (64*t+l) s
-  cursor : Good tree salt ps → Cursor (tape tree salt ps) (4029*(64*t+l)) s
+  cursor : Good tree salt ps → Cursor (tape tree salt ps) (4026*(64*t+l)) s
 
 set_option maxRecDepth 20000 in
 private theorem finalMark (s : MachineState) (i : Index) (ix : s.getReg .x28=W (i.val/3/128))
@@ -75,23 +75,23 @@ theorem recordRun (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltT
   have away (q : Nat) (above : 1024≤q) (h : q<2^64) : byte z q=byte u q:=(wr q h).trans (if_neg (by omega))
   have ss:=frame.sources f.sources
   have ts:=frame.table f.table
-  have cur (g : Good tree salt ps) : Cursor (tape tree salt ps) (4029*(64*t+(l+1))) z := by
-    have eq : 4029*(64*t+l)+offsetAt 17=4029*(64*t+(l+1)):=by change 4029*(64*t+l)+4029=_;omega
+  have cur (g : Good tree salt ps) : Cursor (tape tree salt ps) (4026*(64*t+(l+1))) z := by
+    have eq : 4026*(64*t+l)+offsetAt 17=4026*(64*t+(l+1)):=by change 4026*(64*t+l)+4026=_;omega
     have bytes:=bytes g
     rw [eq] at bytes
     refine ⟨fun j hj=>?_,fun nz j hj=>by rw [carryWord];exact bytes.pending nz j hj⟩
     unfold outBit;rw [away _ (by unfold proofBase;omega) (by unfold completed proofBase at *;omega)];exact bytes.filled _ hj
-  let a:=proofBase+8*((4029*(64*t+lead l))/64)
+  let a:=proofBase+8*((4026*(64*t+lead l))/64)
   have bump : ∃ w,Straight z (if l%4=3 then [.ADDI .x19 .x19 (imm12 (rowBytes l))] else []) w ∧ w.mem=z.mem ∧
-      w.getReg .x19=W (proofBase+8*((4029*(64*t+lead (l+1)))/64)) ∧ ∀ r,r≠.x19 → w.getReg r=z.getReg r := by
+      w.getReg .x19=W (proofBase+8*((4026*(64*t+lead (l+1)))/64)) ∧ ∀ r,r≠.x19 → w.getReg r=z.getReg r := by
     by_cases e:l%4=3
     · have step : rowBytes l<2048:=by unfold rowBytes lead;omega
       obtain ⟨add,mem,dest,other⟩:=addImm z .x19 a (rowBytes l) step (by decide) ((pres _ rfl).trans f.out)
       refine ⟨_,by rw [if_pos e];exact add,mem,dest.trans (congrArg W ?_),other⟩
-      have sp (x : Nat) : (4029*(64*t+x))/64=4029*t+(4029*x)/64:=by omega
+      have sp (x : Nat) : (4026*(64*t+x))/64=4026*t+(4026*x)/64:=by omega
       dsimp [a];rw [sp,sp];unfold rowBytes lead
       rw [show (l+1)/4=l/4+1 by omega];generalize l/4=k
-      have mono : (4029*(4*k))/64≤(4029*(4*k+4))/64:=Nat.div_le_div_right (by omega)
+      have mono : (4026*(4*k))/64≤(4026*(4*k+4))/64:=Nat.div_le_div_right (by omega)
       rw [show 4*(k+1)=4*k+4 by ring];omega
     · refine ⟨z,by rw [if_neg e];exact .nil _,rfl,((pres _ rfl).trans f.out).trans (congrArg W ?_),fun _ _=>rfl⟩
       unfold lead;congr 3;omega

@@ -44,7 +44,7 @@ def record (t : Levels) (s : SaltTape) (i : Index) (batch : Bool) : List Field :
 def slot (t : Levels) (xs : List Index) (j : Nat) : Field :=
   let l:=xs.any fun i=>S4.nodeIndex i.val 15==2*j
   let r:=xs.any fun i=>S4.nodeIndex i.val 15==2*j+1
-  (230,(if l || r then Late.node t 15 (2*j+(if l && !r then 1 else 0)) else Late.node t 16 j).toNat)
+  (231,(if l || r then Late.node t 15 (2*j+(if l && !r then 1 else 0)) else Late.node t 16 j).toNat)
 
 def encode : List Field→Nat
   | []=>0
@@ -54,7 +54,7 @@ def opening (t : Levels) (s : SaltTape) (ps : Positions) : Proof :=
   let xs:=ps.sort (·≤·)
   if ps.card=BATCH then
     let data:=encode (xs.flatMap (fun i=>record t s i true)++(List.range 171).map (slot t xs))
-    (List.range 69380).map fun j=>BitVec.ofNat 8 (data/2^(8*j))
+    (List.range 69353).map fun j=>BitVec.ofNat 8 (data/2^(8*j))
   else
     xs.flatMap fun i=>(record t s i false).flatMap fun (w,v)=>(List.range (w/8)).map fun j=>BitVec.ofNat 8 (v/2^(8*j))
 
@@ -68,11 +68,11 @@ def parentCost : Nat→Nat
   | 0=>0
   | d+1=>S4.width (23-d+1)*Chained.calls (height (23-d))+parentCost d
 
-theorem parent_cost : parentCost 24=11321732 := by decide +kernel
+theorem parent_cost : parentCost 24=11355183 := by decide +kernel
 theorem parentAllowance : parentCost 24≤LENGTH := by rw [parent_cost];decide
 theorem wire_geometry :
     let recordBits:=192+((List.range 15).map (fun d=>(S4.radix d-1)*bits d)).sum
-    128*recordBits+171*230=8*69380+2 := by decide +kernel
+    128*recordBits+171*231=8*69353+5 := by decide +kernel
 
 theorem opening_congr (t : Levels) (a b : SaltTape) (ps : Positions) (same : ∀ i∈ps,a i=b i) :
     opening t a ps=opening t b ps := by

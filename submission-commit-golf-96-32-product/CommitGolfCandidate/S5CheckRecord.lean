@@ -6,7 +6,7 @@ namespace CommitGolfCandidate.S5Machine.Check
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 open Open (W)
 def recordLimit (b : Bool) :=if b then 11000 else 3700
-def recordQueries (b : Bool) :=if b then 77 else 100
+def recordQueries (b : Bool) :=if b then 81 else 100
 structure RecordResult (o : Oracle) (b : Bool) (x : CheckInput) (r : Nat) (s t : MachineState) (steps : Nat) : Prop where
   run : Flow o s t steps (recordQueries b)
   pc : t.pc=pcAt (rowPC b (pathDepth b))
@@ -25,7 +25,7 @@ private theorem record_budget (b : Bool) (ns np f : Nat) (bs : ns≤saltCost b) 
   cases b
   · change ns≤7 at bs;change np≤pathFuel false 0 24 at budget;change _≤3700;have lim:=path_limits.1;omega
   · change ns≤438 at bs;change np≤pathFuel true 0 15 at budget;change _≤11000;have lim:=path_limits.2.1;omega
-private theorem fifteen : S5.layerBits 15=4029:=by decide +kernel
+private theorem fifteen : S5.layerBits 15=4026:=by decide +kernel
 attribute [local irreducible] readBuffer S5.packedInput S5.bits S5.layerBits
 set_option maxRecDepth 10000 in
 theorem check_record (o : Oracle) (x : CheckInput) (b : Bool) (r : Nat) (s : MachineState) (lt : r<x.positions.card)
@@ -73,10 +73,10 @@ theorem check_record (o : Oracle) (x : CheckInput) (b : Bool) (r : Nat) (s : Mac
   have fk (q : Reg) (ne : q≠.x23) : f.getReg q=t.getReg q:=MachineState.getReg_setReg_ne _ _ _ _ ne.symm
   have finalPc : 0+pathDepth b=pathDepth b:=Nat.zero_add _
   rw [finalPc] at result
-  have endBit : peerBit r (pathDepth b)=4029*(r+1) ∨ b=false:=by cases b <;> first | exact Or.inr rfl | (left;change 4029*r+S5.layerBits 15=_;rw [fifteen];omega)
+  have endBit : peerBit r (pathDepth b)=4026*(r+1) ∨ b=false:=by cases b <;> first | exact Or.inr rfl | (left;change 4026*r+S5.layerBits 15=_;rw [fifteen];omega)
   have endByte : peerOffset r (pathDepth b)=824*(r+1) ∨ b=true:=by cases b <;> first | exact Or.inr rfl | (left;change 824*r+24+32*25=_;omega)
   have nextStream := result.stream.same (t:=f) rfl (fk _ (by decide)) (fk _ (by decide)) (fk _ (by decide)) (fk _ (by decide))
-  have stream : WireCursor b x f (4029*(r+1)) (824*(r+1)) := by
+  have stream : WireCursor b x f (4026*(r+1)) (824*(r+1)) := by
     cases b
     · exact nextStream.trans (congrArg (fun pos=>W (proofBase+pos)) (endByte.resolve_right (by decide)))
     · rw [endBit.resolve_right (by decide)] at nextStream;exact nextStream

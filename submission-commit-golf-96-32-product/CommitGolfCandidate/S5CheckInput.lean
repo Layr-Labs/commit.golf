@@ -125,8 +125,8 @@ theorem loaded_value (x : CheckInput) (r : Nat) (hr : r<x.positions.card) :
     rw [List.getElem?_eq_getElem fit];simp
   exact (read_serialized_slice _ _ _ 0 256 bytes).trans BitVec.extractLsb'_eq_self
 
-theorem proof_end_byte (x : CheckInput) (len : x.proof.length=69380) : byte (initial x) (proofBase+69380)=0 := by
-  let a:=proofBase+69380
+theorem proof_end_byte (x : CheckInput) (len : x.proof.length=69353) : byte (initial x) (proofBase+69353)=0 := by
+  let a:=proofBase+69353
   have noRoot : ¬hits a (cb x):=fun h=>(Nat.not_lt_of_ge ((sizes x).1.trans (by decide : indexBase≤a))) h.2
   have noIx : ¬hits a (ib x):=fun h=>(Nat.not_lt_of_ge ((sizes x).2.1.trans (by decide : valueBase≤a))) h.2
   have noVal : ¬hits a (vb x):=fun h=>(Nat.not_lt_of_ge ((sizes x).2.2.trans (by decide : proofBase≤a))) h.2

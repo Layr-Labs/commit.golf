@@ -7,11 +7,11 @@ theorem wire_peer (x : CheckInput) (b : Bool) (r h : Nat) :
   cases b
   · simp only [wireValue,view,S5.plainView,peerOffset,Bool.false_eq_true,ite_false,ite_true,↓reduceIte]
   · simp only [wireValue,view,S5.batchView,Reader.decoded,peerBit,↓reduceIte]
-    rw [show (0 : Fin 4).val=0 from rfl,packed_zero]
+    rw [show (0 : Fin 32).val=0 from rfl,packed_zero]
 theorem wire_bottom_peer (x : CheckInput) (b : Bool) (r : Nat) :
     wireValue b x (peerBit r 0+256) (peerOffset r 0+32) 256=((view b x).peers r 0).2 := by
   cases b
   · simp only [wireValue,view,S5.plainView,peerOffset,Bool.false_eq_true,ite_false,ite_true,↓reduceIte]
   · simp only [wireValue,view,S5.batchView,Reader.decoded,peerBit,↓reduceIte]
-    rw [show (0 : Fin 4).val=0 from rfl,packed_zero]
+    rw [show (0 : Fin 32).val=0 from rfl,packed_zero]
 end CommitGolfCandidate.S5Machine.Check

@@ -55,14 +55,14 @@ theorem upper_args (o : Oracle) (s : MachineState) (d p : Nat) (hd : d<8) (hp : 
       apply (BitVec.ofNat_add ..).symm.trans;apply congrArg W;dsimp [nodeAt];omega
   · intro q h;apply (regs q).trans;apply sym_keep _ _ _ written;cases q <;> simp_all [capRegs]
 
-structure UpperWrite (o : Oracle) (x : CheckInput) (q : Fin 4) (s t : MachineState) (d p pc n : Nat) : Prop where
+structure UpperWrite (o : Oracle) (x : CheckInput) (q : Fin 32) (s t : MachineState) (d p pc n : Nat) : Prop where
   run : Flow o s t n 1
   pc : t.pc=pcAt pc
   value : readBuffer t (nodeAt (d+1) p) 32=capVal o.compression x q (d+1) p
   keep : CapKeeps s t
   frame : ChainOutside s t (nodeAt (d+1) p)
 
-theorem hash_upper (o : Oracle) (x : CheckInput) (q : Fin 4) (s : MachineState) (d p pc : Nat) (hd : d<8) (hp : p<layerCount (d+1))
+theorem hash_upper (o : Oracle) (x : CheckInput) (q : Fin 32) (s : MachineState) (d p pc : Nat) (hd : d<8) (hp : p<layerCount (d+1))
     (code : parentSites pc (16+d)) (legal : pc+4<2336) (ip : s.pc=pcAt pc) (a : s.getReg .x10=W (rowAt d p))
     (b : s.getReg .x12=W (nodeAt (d+1) p)) (sc : s.getReg .x26=W chainBuf)
     (raw : readBuffer s (rowAt d p) 96=Late.parentBlock (capVal o.compression x q d (2*p)) (capVal o.compression x q d (2*p+1))) :

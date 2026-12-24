@@ -35,11 +35,11 @@ theorem joinedRegs {s : MachineState} {tile i q : Nat} (f : Agree (fixed tile) s
 theorem fieldRun (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (stored : Storage td tree salt) (batch : ps.card=128) (t l q : Nat)
     (bt : t<2) (bl : l<64) (bq : q<17) (s : MachineState) (src : Sources td ps s) (table : TableMem s)
     (consts : Agree (fixed t) s) (states : Agree (locals (recordIndex ps (64*t+l)).val q) s)
-    (out : s.getReg .x19=W (proofBase+8*((4029*(64*t+lead l))/64)))
-    (cur : Good tree salt ps → Cursor (tape tree salt ps) (4029*(64*t+l)+offsetAt q) s) :
+    (out : s.getReg .x19=W (proofBase+8*((4026*(64*t+lead l))/64)))
+    (cur : Good tree salt ps → Cursor (tape tree salt ps) (4026*(64*t+l)+offsetAt q) s) :
     ∃ z,Straight s (fieldCode l q) z ∧ Protect s z ∧ Kept s z ∧
       Agree (locals (recordIndex ps (64*t+l)).val (q+1)) z ∧
-      (Good tree salt ps → Cursor (tape tree salt ps) (4029*(64*t+l)+offsetAt (q+1)) z) := by
+      (Good tree salt ps → Cursor (tape tree salt ps) (4026*(64*t+l)+offsetAt (q+1)) z) := by
   let r:=64*t+l;let i:=recordIndex ps r
   have bi : i.val<16777216:=i.isLt
   obtain ⟨ok,addr,form⟩:=allFacts bq bt bl bi
@@ -54,11 +54,11 @@ theorem fieldRun (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTa
   have noCarry : .x20∉(addressOps l q).map Op.dest := by
     exact (show ∀ a : Fin 64,∀ b : Fin 17,Reg.x20∉(addressOps a b).map Op.dest by decide) ⟨l,bl⟩ ⟨q,bq⟩
   have address := (regs .x12 _ addr).trans (congrArg W (sourceEq i q bq))
-  let start:=4029*r
+  let start:=4026*r
   let a:=targetAddr i q
   let off:=rowOff l+offsetAt q
-  let o:=proofBase+8*((4029*(64*t+lead l))/64)
-  have layout : start=64*((4029*(64*t+lead l))/64)+rowOff l ∧ rowOff l≤12160:=by
+  let o:=proofBase+8*((4026*(64*t+lead l))/64)
+  have layout : start=64*((4026*(64*t+lead l))/64)+rowOff l ∧ rowOff l≤12160:=by
     dsimp [start,r];unfold rowOff lead;omega
   have size:=fieldWidthFacts q bq
   have bound:=targetBounds i q bq
@@ -87,11 +87,11 @@ theorem fieldRun (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTa
 
 theorem fieldsRun (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (stored : Storage td tree salt) (batch : ps.card=128) (t l : Nat)
     (bt : t<2) (bl : l<64) (s : MachineState) (src : Sources td ps s) (table : TableMem s)
-    (consts : Agree (fixed t) s) (out : s.getReg .x19=W (proofBase+8*((4029*(64*t+lead l))/64)))
-    (cur : Good tree salt ps → Cursor (tape tree salt ps) (4029*(64*t+l)) s) (q : Nat) (bound : q≤17) :
+    (consts : Agree (fixed t) s) (out : s.getReg .x19=W (proofBase+8*((4026*(64*t+lead l))/64)))
+    (cur : Good tree salt ps → Cursor (tape tree salt ps) (4026*(64*t+l)) s) (q : Nat) (bound : q≤17) :
     ∃ z,Straight s ((List.range q).flatMap (fieldCode l)) z ∧ Protect s z ∧ Kept s z ∧
       Agree (locals (recordIndex ps (64*t+l)).val q) z ∧
-      (Good tree salt ps → Cursor (tape tree salt ps) (4029*(64*t+l)+offsetAt q) z) := by
+      (Good tree salt ps → Cursor (tape tree salt ps) (4026*(64*t+l)+offsetAt q) z) := by
   induction q with
   | zero=>
     refine ⟨s,.nil _,Protect.ofMem rfl,fun _ _=>rfl,?_,cur⟩

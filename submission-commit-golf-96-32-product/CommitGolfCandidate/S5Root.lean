@@ -18,22 +18,22 @@ def copyWord (s : MachineState) (i : Fin 4) :=
   execInstrBr (execInstrBr s (.LD .x28 .x7 off)) (.SD .x9 .x28 off)
 
 set_option maxRecDepth 20000
-private theorem decoded_word (n : Nat) (bound : n<261798) (op : Instr) (code : decoded n=some (.base op)) :
+private theorem decoded_word (n : Nat) (bound : n<261754) (op : Instr) (code : decoded n=some (.base op)) :
     AtWord n op := decoded_site bound code
 
 private theorem copy_sites (i : Fin 4) :
-    AtWord (261787+2*i.val) (.LD .x28 .x7 (BitVec.ofNat 12 (8*i.val))) ∧
-    AtWord (261787+2*i.val+1) (.SD .x9 .x28 (BitVec.ofNat 12 (8*i.val))) := by
+    AtWord (261743+2*i.val) (.LD .x28 .x7 (BitVec.ofNat 12 (8*i.val))) ∧
+    AtWord (261743+2*i.val+1) (.SD .x9 .x28 (BitVec.ofNat 12 (8*i.val))) := by
   constructor <;> apply decoded_word _ (by have := i.isLt; omega) _ <;> fin_cases i <;> rfl
 
 private theorem copy_run (s : MachineState) (i : Fin 4) (fuel : Nat)
-    (pc : s.pc = pcAt (261787+2*i.val)) (src : s.getReg .x7 = BitVec.ofNat 64 rootSource)
+    (pc : s.pc = pcAt (261743+2*i.val)) (src : s.getReg .x7 = BitVec.ofNat 64 rootSource)
     (dst : s.getReg .x9 = BitVec.ofNat 64 rootDestination) :
     execute commitImage (fuel+2) s true =
       (do let out ← execute commitImage fuel (copyWord s i) true; pure (out.charge 2 0)) := by
   let off := BitVec.ofNat 12 (8*i.val)
   let t := execInstrBr s (.LD .x28 .x7 off)
-  have pc' : t.pc = pcAt (261787+2*i.val+1) := by change s.pc+4 = _; rw [pc,pc_succ]
+  have pc' : t.pc = pcAt (261743+2*i.val+1) := by change s.pc+4 = _; rw [pc,pc_succ]
   have d' : t.getReg .x9 = BitVec.ofNat 64 rootDestination := dst
   have good : ordinaryStep s (.base (.LD .x28 .x7 off)) = some t := by
     have e : memoryArgumentsValid s (.LD .x28 .x7 off) = true := by
@@ -55,26 +55,26 @@ private theorem copied_pc (s : MachineState) (i : Fin 4) : (copyWord s i).pc=s.p
 def rootCopy (s : MachineState) := copyWord (copyWord (copyWord (copyWord s 0) 1) 2) 3
 def haltState (s : MachineState) := execInstrBr (execInstrBr s (.ADDI .x5 .x0 1)) (.ADDI .x10 .x0 0)
 
-private theorem halt_run (s : MachineState) (pc : s.pc=pcAt 261795) (fuel : Nat) :
+private theorem halt_run (s : MachineState) (pc : s.pc=pcAt 261751) (fuel : Nat) :
     execute commitImage (fuel+3) s true = pure ⟨.success,haltState s,3,0⟩ := by
   let t := execInstrBr s (.ADDI .x5 .x0 1)
-  have pt : t.pc=pcAt 261796 := by change s.pc+4=_;rw [pc];rfl
-  have pu : (haltState s).pc=pcAt 261797 := by change t.pc+4=_;rw [pt];rfl
-  have f := decoded_word 261795 (by decide) (.ADDI .x5 .x0 1) (by rfl) s pc
-  have f' := decoded_word 261796 (by decide) (.ADDI .x10 .x0 0) (by rfl) t pt
-  have f'' := decoded_word 261797 (by decide) .ECALL (by rfl) (haltState s) pu
+  have pt : t.pc=pcAt 261752 := by change s.pc+4=_;rw [pc];rfl
+  have pu : (haltState s).pc=pcAt 261753 := by change t.pc+4=_;rw [pt];rfl
+  have f := decoded_word 261751 (by decide) (.ADDI .x5 .x0 1) (by rfl) s pc
+  have f' := decoded_word 261752 (by decide) (.ADDI .x10 .x0 0) (by rfl) t pt
+  have f'' := decoded_word 261753 (by decide) .ECALL (by rfl) (haltState s) pu
   rw [execute_ordinary_step _ _ _ t _ _ f rfl, execute_ordinary_step _ _ _ (haltState s) _ _ f' rfl,
     execute,f'',show (haltState s).getReg .x5=1 by rfl,show (haltState s).getReg .x10=0 by rfl]
   rfl
 
-theorem commit_exit (s : MachineState) (pc : s.pc=pcAt 261787)
+theorem commit_exit (s : MachineState) (pc : s.pc=pcAt 261743)
     (src : s.getReg .x7 = BitVec.ofNat 64 rootSource) (dst : s.getReg .x9 = BitVec.ofNat 64 rootDestination)
     (fuel : Nat) : execute commitImage (fuel+11) s true = pure ⟨.success,haltState (rootCopy s),11,0⟩ := by
   let t := copyWord s 0; let u := copyWord t 1; let v := copyWord u 2
-  have pt : t.pc=pcAt 261789 := by rw [copied_pc,pc];rfl
-  have pu : u.pc=pcAt 261791 := by rw [copied_pc,pt];rfl
-  have pv : v.pc=pcAt 261793 := by rw [copied_pc,pu];rfl
-  have endPc : (rootCopy s).pc=pcAt 261795 := by change (copyWord v 3).pc = _; rw [copied_pc,pv];rfl
+  have pt : t.pc=pcAt 261745 := by rw [copied_pc,pc];rfl
+  have pu : u.pc=pcAt 261747 := by rw [copied_pc,pt];rfl
+  have pv : v.pc=pcAt 261749 := by rw [copied_pc,pu];rfl
+  have endPc : (rootCopy s).pc=pcAt 261751 := by change (copyWord v 3).pc = _; rw [copied_pc,pv];rfl
   rw [copy_run s 0 (fuel+9) pc src dst, copy_run t 1 (fuel+7) pt src dst,
     copy_run u 2 (fuel+5) pu src dst,copy_run v 3 (fuel+3) pv src dst,halt_run (copyWord v 3) endPc]
   rfl
