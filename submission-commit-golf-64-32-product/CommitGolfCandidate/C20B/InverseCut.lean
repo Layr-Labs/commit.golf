@@ -142,7 +142,7 @@ theorem recover_record (o : Oracle) {s : MachineState} {r : Published} {i : Inde
     R _ (by decide),idxreg,⟨(R _ (by decide)).trans tag,(R _ (by decide)).trans trap,
       (R _ (by decide)).trans pairs,num⟩,xv⟩
   unfold Hi
-  rw [R .x4 (by decide), R .x29 (by decide), R .x31 (by decide), R .x8 (by decide), R .x30 (by decide),
+  rw [R .x29 (by decide), R .x31 (by decide), R .x30 (by decide),
     R .x7 (by decide)]
 
 end C20B

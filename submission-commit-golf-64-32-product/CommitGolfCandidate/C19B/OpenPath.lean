@@ -30,7 +30,7 @@ def TallK (s : MachineState) : Prop :=
 
 theorem Stable.tallK {s t : MachineState} (h : Stable s t) (g : TallK s) : TallK t :=
   ⟨h.tall g.1,h.x11.trans g.2.1,h.x17.trans g.2.2.1,h.x14.trans g.2.2.2.1,
-    (congrArg (fun h : Word × Word × Word × Word × Word × Word => h.2.2.2.2.2) h.hi).trans g.2.2.2.2⟩
+    (congrArg (fun h : Word × Word × Word × Word => h.2.2.2) h.hi).trans g.2.2.2.2⟩
 
 theorem highX_ok (s : MachineState) (i : BitVec 6) : linearOK s (highX i) := by
   simp only [highX,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,

@@ -25,8 +25,8 @@ theorem Protect.refl (s : MachineState) : Protect s s := fun _ _ _ => rfl
 
 /-- Record-loop constants kept in otherwise unused registers: the salt mask (`x4`), the
 pair stride `208` (`x29`) and the first height-one row source offset (`x31 = x28+168`). -/
-def Hi (s : MachineState) : Word × Word × Word × Word × Word × Word :=
-  (s.getReg .x4, s.getReg .x29, s.getReg .x31, s.getReg .x8, s.getReg .x30, s.getReg .x7)
+def Hi (s : MachineState) : Word × Word × Word × Word :=
+  (s.getReg .x29, s.getReg .x31, s.getReg .x30, s.getReg .x7)
 
 structure Stable (s t : MachineState) : Prop where
   frame : Protect s t

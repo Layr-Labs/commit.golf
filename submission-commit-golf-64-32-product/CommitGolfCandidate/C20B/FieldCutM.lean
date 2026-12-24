@@ -242,7 +242,7 @@ theorem emitM (o : Oracle) {s : MachineState} {lag b p y r : Nat} {fs : Fields} 
   exact extend_field h (by change fastEnd fs - lag + (lag+24) = fastEnd fs + 24; omega) hr small space (by have := bw.2.1; unfold slowEnd at *; omega) al e
 
 theorem stable_x7 {s t : MachineState} (h : Stable s t) : t.getReg .x7 = s.getReg .x7 :=
-  congrArg (fun z : Word × Word × Word × Word × Word × Word => z.2.2.2.2.2) h.hi
+  congrArg (fun z : Word × Word × Word × Word => z.2.2.2) h.hi
 
 theorem write_first_valuesMZ {s : MachineState} {e a b u y d : Nat}
     (c : Cursor e b u s) (ha : e+d = a) (ds : d+24 < 2048) (src : s.getReg .x27 = bv y) (hi : a+24 < 2^64)

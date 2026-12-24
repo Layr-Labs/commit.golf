@@ -103,10 +103,10 @@ theorem rec_last {s : MachineState} {k f l : Nat} (pc : At 3419 s) (h : Live k f
 /-- The lengths block ends at 4396. The batch size in `x16` becomes the end of the
 index buffer, the two path constants are set, and one jump enters the record loop at 2943. -/
 def loopSetup : List Instr := [.SLLI .x16 .x16 3, .ADD .x16 .x16 .x18,
-  .ADDI .x17 .x9 32, .ADDI .x14 .x0 4095, .SRLI .x4 .x14 8, .SRLI .x14 .x14 16,
-  .ADDI .x29 .x0 208, .ADDI .x31 .x28 176, .ADDI .x8 .x0 8, .LUI .x30 4096,
+  .ADDI .x17 .x9 32, .ADDI .x14 .x0 4095, .SRLI .x14 .x14 16,
+  .ADDI .x29 .x0 208, .ADDI .x31 .x28 176, .LUI .x30 4096,
   .ADDI .x7 .x0 25]
-theorem loopSetup_code : covers 4396 loopSetup = true := by decide +kernel
+theorem loopSetup_code : covers 4398 loopSetup = true := by decide +kernel
 
 /-- The constants computed by `loopSetup`. -/
 theorem loopSetup_consts {s : MachineState} (h : s.getReg .x9 = 8589934592)
@@ -116,8 +116,8 @@ theorem loopSetup_consts {s : MachineState} (h : s.getReg .x9 = 8589934592)
     rw [h]; decide
   · change (s.getReg .x0 + signExtend12 4095) >>> 16 = _
     rw [show s.getReg .x0 = 0#64 from rfl]; decide
-  · change ((s.getReg .x0 + signExtend12 4095) >>> 8, s.getReg .x0 + signExtend12 208,
-      s.getReg .x28 + signExtend12 176, s.getReg .x0 + signExtend12 8, bv 16777216,
+  · change (s.getReg .x0 + signExtend12 208,
+      s.getReg .x28 + signExtend12 176, bv 16777216,
       s.getReg .x0 + signExtend12 25) = _
     rw [show s.getReg .x0 = 0#64 from rfl,p]; decide
 
@@ -131,8 +131,8 @@ theorem endIndex_value (k : Nat) : (w k <<< (3 : Nat)) + w (17179869184+8*0) = w
   rw [BitVec.ofNat_add_ofNat]
   congr 1; exact Nat.add_comm _ _
 
-theorem enter_records {s : MachineState} {k f l : Nat} (pc : At 4396 s) (h : LiveAt k k f l 0 s) :
-    Seg s 12 0 (fun t => At 2943 t ∧ Live k f l 0 t ∧ Consts t) := by
+theorem enter_records {s : MachineState} {k f l : Nat} (pc : At 4398 s) (h : LiveAt k k f l 0 s) :
+    Seg s 10 0 (fun t => At 2943 t ∧ Live k f l 0 t ∧ Consts t) := by
   have ok : linearOK s loopSetup := by
     simp only [loopSetup,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcPut]; simp
@@ -149,12 +149,12 @@ theorem enter_records {s : MachineState} {k f l : Nat} (pc : At 4396 s) (h : Liv
 theorem to_loop {s : MachineState} {k : Nat} {gs : List Nat} (pc : At 144 s) (base : Base k s)
     (marks : WMarks s gs) (lim : k ≤ 16777216) :
     ∃ f l m, Caps f l ∧ m ≤ gs.length ∧
-      Seg s (1292 + 3*m + (3*f + l)) 0 (fun v => At 2943 v ∧ Live k f l 0 v ∧ Consts v) := by
+      Seg s (1286 + 3*m + (3*f + l)) 0 (fun v => At 2943 v ∧ Live k f l 0 v ∧ Consts v) := by
   obtain ⟨f,l,m,cap,le,run⟩ := to_record pc base marks lim
   refine ⟨f,l,m,cap,le,?_⟩
-  have e : ∀ y x, 1292 + y + x = 1280 + y + x + 12 := by intro y x; omega
+  have e : ∀ y x, 1286 + y + x = 1276 + y + x + 10 := by intro y x; omega
   rw [e]
-  refine run.bind (a := 12) (b := 0) ?_
+  refine run.bind (a := 10) (b := 0) ?_
   rintro n ⟨pn,h⟩
   exact enter_records pn h
 
