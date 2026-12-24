@@ -8,7 +8,7 @@ set_option maxHeartbeats 1200000
 set_option maxRecDepth 65536
 set_option exponentiation.threshold 2048
 
-/-! The four sibling subtrees, 3091..3240: the subtrees at heights three to five are built
+/-! The four sibling subtrees, 3091..3237: the subtrees at heights three to five are built
 level by level into scratch (3072..3776) up to their roots' children, then the four roots are
 compressed straight into their proof slots (`root_pair`). -/
 
@@ -40,43 +40,43 @@ def l5 : List (Nat × Nat × Nat) := (3712,2*T i 5,2) :: (3584,4*T i 5,4) :: (33
 
 theorem sub3_stage : Stage 72 72 o td (fun s => Built td o i 3072 (l0 i) s ∧ KeyV i s)
     (fun s => Built td o i 3136 (l3 i) s ∧ KeyV i s) 3091 3100 [] :=
-  Stage.join (l := []) (chain_stage o td i (p := 3091) (K := 128) (C := 2) (nn := 8) (D := 4) 3 chain3
+  Stage.join (l := []) (chain_stage o td i (p := 3091) (dst := 3072) (K := 128) (C := 2) (nn := 8) (D := 4) 3 chain3
     rfl (by decide +kernel) (by decide) (by decide) (by decide) (fun v => by simp only [Nat.reducePow]; omega)
     (by decide) (by decide) (by decide) (by simp [l0]) (by decide))
-  (level_stage o td i (p := 3093) (n := 1) (w := 3072) (j := 2*T i 3) (by decide +kernel) (by unfold T; ring) (by decide)
+  (level_stage o td i (p := 3093) (bump := true) (n := 1) (w := 3072) (j := 2*T i 3) (by decide +kernel) (by unfold T; ring) (by decide)
     (by decide) (by have := tgt3 i; unfold T; omega) (by have := tgt3 i; unfold T; have := len; omega))
 
 theorem sub4_stage : Stage 72 72 o td (fun s => Built td o i 3136 (l3 i) s ∧ KeyV i s)
     (fun s => Built td o i 3328 (l4 i) s ∧ KeyV i s) 3100 3125 [] :=
-  Stage.join (l := []) (chain_stage o td i (p := 3100) (K := 256) (C := 4) (nn := 4) (D := 8) 4 chain4
+  Stage.join (l := []) (chain_stage o td i (p := 3100) (dst := 3136) (K := 256) (C := 4) (nn := 4) (D := 8) 4 chain4
     rfl (by decide +kernel) (by decide) (by decide) (by decide) (fun v => by simp only [Nat.reducePow]; omega)
     (by decide) (by decide) (by decide) (by simp [l3,l0]) (by decide))
-  (Stage.join (l := []) (level_stage o td i (p := 3102) (n := 3) (w := 3136) (j := 4*T i 4) (by decide +kernel) (by unfold T; ring) (by decide)
+  (Stage.join (l := []) (level_stage o td i (p := 3102) (bump := true) (n := 3) (w := 3136) (j := 4*T i 4) (by decide +kernel) (by unfold T; ring) (by decide)
     (by decide) (by have := tgt4 i; unfold T; omega) (by have := tgt4 i; unfold T; have := len; omega))
   (Stage.join (l := []) (cont_stage o td i (p := 3117) (w := 3264) (k := 128) (y := 3136) (jj := 4*T i 4) (cnt := 4)
     (by decide +kernel) n128 (by decide) (by simp))
-  (level_stage o td i (p := 3118) (n := 1) (w := 3264) (j := 2*T i 4) (by decide +kernel) (by ring) (by decide)
+  (level_stage o td i (p := 3118) (bump := true) (n := 1) (w := 3264) (j := 2*T i 4) (by decide +kernel) (by ring) (by decide)
     (by decide) (by have := tgt4 i; unfold T; omega) (by have := tgt4 i; unfold T; have := len; omega))))
 
 theorem sub5_stage : Stage 72 72 o td (fun s => Built td o i 3328 (l4 i) s ∧ KeyV i s)
-    (fun s => Lowered td o i 3776 (l5 i) s ∧ KeyV i s) 3125 3181 [] :=
-  Stage.join (l := []) (chain_stage o td i (p := 3125) (K := 512) (C := 8) (nn := 2) (D := 16) 5 chain5
+    (fun s => BuiltAt td o i 3776 3744 (l5 i) s ∧ KeyV i s) 3125 3181 [] :=
+  Stage.join (l := []) (chain_stage o td i (p := 3125) (dst := 3328) (K := 512) (C := 8) (nn := 2) (D := 16) 5 chain5
     rfl (by decide +kernel) (by decide) (by decide) (by decide) (fun v => by simp only [Nat.reducePow]; omega)
     (by decide) (by decide) (by decide) (by simp [l4,l3,l0]) (by decide))
-  (Stage.join (l := []) (level_stage o td i (p := 3127) (n := 7) (w := 3328) (j := 8*T i 5) (by decide +kernel) (by unfold T; ring) (by decide)
+  (Stage.join (l := []) (level_stage o td i (p := 3127) (bump := true) (n := 7) (w := 3328) (j := 8*T i 5) (by decide +kernel) (by unfold T; ring) (by decide)
     (by decide) (by have := tgt5 i; unfold T; omega) (by have := tgt5 i; unfold T; have := len; omega))
   (Stage.join (l := []) (cont_stage o td i (p := 3158) (w := 3584) (k := 256) (y := 3328) (jj := 8*T i 5) (cnt := 8)
     (by decide +kernel) n256 (by decide) (by simp))
-  (Stage.join (l := []) (level_stage o td i (p := 3159) (n := 3) (w := 3584) (j := 4*T i 5) (by decide +kernel) (by ring) (by decide)
+  (Stage.join (l := []) (level_stage o td i (p := 3159) (bump := true) (n := 3) (w := 3584) (j := 4*T i 5) (by decide +kernel) (by ring) (by decide)
     (by decide) (by have := tgt5 i; unfold T; omega) (by have := tgt5 i; unfold T; have := len; omega))
   (Stage.join (l := []) (cont_stage o td i (p := 3174) (w := 3712) (k := 128) (y := 3584) (jj := 4*T i 5) (cnt := 4)
     (by decide +kernel) n128 (by decide) (by simp))
-  (level_stageN o td i (p := 3175) (n := 1) (w := 3712) (j := 2*T i 5) (by decide +kernel) (by ring) (by decide)
+  (level_stage o td i (p := 3175) (bump := false) (n := 1) (w := 3712) (j := 2*T i 5) (by decide +kernel) (by ring) (by decide)
     (by decide) (by have := tgt5 i; unfold T; omega) (by have := tgt5 i; unfold T; have := len; omega))))))
 
-theorem root2_at : Stage 72 72 o td (fun s => Lowered td o i 3776 (l5 i) s ∧ KeyV i s)
+theorem root2_at : Stage 72 72 o td (fun s => BuiltAt td o i 3776 3744 (l5 i) s ∧ KeyV i s)
     (PreRoot td o i 3776 (l5 i) (((LENGTH+i.val)/2^2) ^^^ 1)) 3181 3183 [] :=
-  root2_stageN o td i (by decide +kernel) (by simp [l5,l4,l3,l0]) (by decide)
+  root2_stage o td i (dst := 3744) (by decide +kernel) (by simp [l5,l4,l3,l0]) (by decide)
 
 theorem pair23_stage : StageX 8 72 120 o td (PreRoot td o i 3776 (l5 i) (((LENGTH+i.val)/2^2) ^^^ 1))
     (Lowered td o i 3776 (l5 i)) 3183 3210 [sibling td o i 2, sibling td o i 3] :=

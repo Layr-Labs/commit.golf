@@ -11,11 +11,11 @@ the five multiplies in words 4374 through 4395. -/
 open CommitGolf.C18
 
 def lengths : List Instr := [
-  .ADDI .x1 .x0 384, .MUL .x1 .x16 .x1, .ADDI .x2 .x0 24,
-  .MUL .x2 .x26 .x2, .ADD .x1 .x1 .x2, .ADD .x22 .x15 .x1,
+  .SLLI .x1 .x16 4, .ADD .x1 .x1 .x26, .SLLI .x2 .x1 3,
+  .SLLI .x1 .x1 4, .ADD .x1 .x1 .x2, .ADD .x22 .x15 .x1,
   .ADDI .x2 .x0 626, .MUL .x2 .x16 .x2, .ADDI .x3 .x0 46,
-  .MUL .x3 .x26 .x3, .ADD .x2 .x2 .x3, .ADDI .x3 .x0 7,
-  .MUL .x3 .x27 .x3, .SUB .x2 .x2 .x3, .ADDI .x2 .x2 7,
+  .MUL .x3 .x26 .x3, .ADD .x2 .x2 .x3, .SLLI .x3 .x27 3,
+  .SUB .x3 .x3 .x27, .SUB .x2 .x2 .x3, .ADDI .x2 .x2 7,
   .SRLI .x2 .x2 3, .ADD .x25 .x1 .x2, .ADDI .x23 .x0 0,
   .ADDI .x24 .x0 0, .ADDI .x5 .x0 0, .LUI .x28 131072,
   .ADD .x28 .x9 .x28]
@@ -23,10 +23,18 @@ theorem lengths_code : covers 4374 lengths = true := by decide +kernel
 
 
 theorem mulA (k f : Nat) :
-    w k * w 384 + w f * w 24 = w (384*k+24*f) := by
+    (((w k <<< (4 : Nat)) + w f) <<< (4 : Nat)) + (((w k <<< (4 : Nat)) + w f) <<< (3 : Nat)) =
+      w (384*k+24*f) := by
+  have hsh4 : ∀ a : BitVec 64, a <<< (4 : Nat) = a * w 16 := fun a => by
+    apply BitVec.eq_of_toNat_eq
+    simp only [w, BitVec.toNat_shiftLeft, BitVec.toNat_mul, BitVec.toNat_ofNat, two_pow_64, Nat.shiftLeft_eq]
+  have hsh3 : ∀ a : BitVec 64, a <<< (3 : Nat) = a * w 8 := fun a => by
+    apply BitVec.eq_of_toNat_eq
+    simp only [w, BitVec.toNat_shiftLeft, BitVec.toNat_mul, BitVec.toNat_ofNat, two_pow_64, Nat.shiftLeft_eq]
+  rw [hsh4 _, hsh3 _, hsh4 _]
   unfold w
-  rw [BitVec.ofNat_mul_ofNat,BitVec.ofNat_mul_ofNat,BitVec.ofNat_add_ofNat,
-    Nat.mul_comm k,Nat.mul_comm f]
+  simp only [BitVec.ofNat_mul_ofNat, BitVec.ofNat_add_ofNat]
+  congr 1; omega
 
 theorem div8 (t : Nat) (h : t < 18446744073709551616) :
     w t >>> (3 : Nat) = w (t/8) := by
@@ -35,10 +43,16 @@ theorem div8 (t : Nat) (h : t < 18446744073709551616) :
   omega
 
 theorem mulB (k f l : Nat) (lim : k ≤ 16777216) (cap : Caps f l) :
-    (w k * w 626 + w f * w 46 - w l * w 7 + w 7) >>> (3 : Nat) =
+    (w k * w 626 + w f * w 46 - ((w l <<< (3 : Nat)) - w l) + w 7) >>> (3 : Nat) =
       w ((tailBits k f l + 7)/8) := by
   obtain ⟨a,b,_⟩ := cap
-  have h : w k * w 626 + w f * w 46 - w l * w 7 + w 7 = w (tailBits k f l + 7) := by
+  have h7 : (w l <<< (3 : Nat)) - w l = w l * w 7 := by
+    apply BitVec.eq_of_toNat_eq
+    simp only [w, BitVec.toNat_sub, BitVec.toNat_shiftLeft, BitVec.toNat_mul, BitVec.toNat_ofNat,
+      two_pow_64, Nat.shiftLeft_eq]
+    omega
+  have h : w k * w 626 + w f * w 46 - ((w l <<< (3 : Nat)) - w l) + w 7 = w (tailBits k f l + 7) := by
+    rw [h7]
     unfold w tailBits
     rw [BitVec.ofNat_mul_ofNat,BitVec.ofNat_mul_ofNat,BitVec.ofNat_mul_ofNat,
       BitVec.ofNat_add_ofNat,BitVec.ofNat_sub_ofNat_of_le _ _ (by omega) (by omega),
@@ -67,12 +81,13 @@ abbrev Live (k f l j : Nat) (s : MachineState) : Prop := LiveAt (17179869184+8*k
 
 theorem length_block {s : MachineState} {k f l : Nat} {g : List Nat}
     (pc : At 4374 s) (h : Scan k g f l s) (cap : Caps f l) (lim : k ≤ 16777216) :
-    Seg s 37 0 (fun v => At 4396 v ∧ LiveAt k k f l 0 v) := by
+    Seg s 28 0 (fun v => At 4396 v ∧ LiveAt k k f l 0 v) := by
   have ok : linearOK s lengths := by
     simp only [lengths,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcPut]; simp
-  let x := s.getReg .x16 * w 384 + s.getReg .x26 * w 24
-  let y := (s.getReg .x16 * w 626 + s.getReg .x26 * w 46 - s.getReg .x27 * w 7 + w 7) >>> (3 : Nat)
+  let x := (((s.getReg .x16 <<< (4 : Nat)) + s.getReg .x26) <<< (4 : Nat)) +
+    (((s.getReg .x16 <<< (4 : Nat)) + s.getReg .x26) <<< (3 : Nat))
+  let y := (s.getReg .x16 * w 626 + s.getReg .x26 * w 46 - ((s.getReg .x27 <<< (3 : Nat)) - s.getReg .x27) + w 7) >>> (3 : Nat)
   have hx : x = w (384*k+24*f) := by unfold x; rw [h.size,h.count,mulA]
   have hy : y = w ((tailBits k f l+7)/8) := by
     unfold y; rw [h.size,h.count,h.lower,mulB _ _ _ lim cap]
@@ -98,11 +113,11 @@ of which there are at most as many as groups. -/
 theorem to_record {s : MachineState} {k : Nat} {gs : List Nat} (pc : At 144 s) (base : Base k s)
     (marks : WMarks s gs) (lim : k ≤ 16777216) :
     ∃ f l m, Caps f l ∧ m ≤ gs.length ∧
-      Seg s (1289 + 3*m + (3*f + l)) 0 (fun v => At 4396 v ∧ LiveAt k k f l 0 v) := by
+      Seg s (1280 + 3*m + (3*f + l)) 0 (fun v => At 4396 v ∧ LiveAt k k f l 0 v) := by
   refine ⟨_,_,mk gs 1 7,scan_caps gs,mk_top gs,?_⟩
-  have e : ∀ y x, 1289 + y + x = 1252 + y + x + 37 := by intro y x; omega
+  have e : ∀ y x, 1280 + y + x = 1252 + y + x + 28 := by intro y x; omega
   rw [e]
-  refine (scannedT pc base marks lim).bind (a := 37) (b := 0) ?_
+  refine (scannedT pc base marks lim).bind (a := 28) (b := 0) ?_
   rintro n ⟨pn,h⟩
   exact length_block pn h (scan_caps gs) lim
 

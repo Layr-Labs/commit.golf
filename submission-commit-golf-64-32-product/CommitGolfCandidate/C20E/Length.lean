@@ -8,12 +8,34 @@ set_option maxHeartbeats 1800000
 set_option maxRecDepth 8192
 set_option exponentiation.threshold 2048
 
-open C19B.Op (mulA mulB)
 open CommitGolf.C18 (tailBits)
 set_option maxHeartbeats 2700000
 
-def arithmetic : List Instr := C19B.Op.lengths.take 17
+def arithmetic : List Instr := [
+  .ADDI .x1 .x0 384, .MUL .x1 .x16 .x1, .ADDI .x2 .x0 24,
+  .MUL .x2 .x26 .x2, .ADD .x1 .x1 .x2, .ADD .x22 .x15 .x1,
+  .ADDI .x2 .x0 626, .MUL .x2 .x16 .x2, .ADDI .x3 .x0 46,
+  .MUL .x3 .x26 .x3, .ADD .x2 .x2 .x3, .ADDI .x3 .x0 7,
+  .MUL .x3 .x27 .x3, .SUB .x2 .x2 .x3, .ADDI .x2 .x2 7,
+  .SRLI .x2 .x2 3, .ADD .x25 .x1 .x2]
 def resetCode : List Instr := [.ADDI .x23 .x0 0,.ADDI .x24 .x0 0,.ADDI .x5 .x0 0]
+
+theorem mulA (k f : Nat) :
+    C19B.Op.w k * C19B.Op.w 384 + C19B.Op.w f * C19B.Op.w 24 = C19B.Op.w (384*k+24*f) := by
+  unfold C19B.Op.w
+  rw [BitVec.ofNat_mul_ofNat,BitVec.ofNat_mul_ofNat,BitVec.ofNat_add_ofNat,
+    Nat.mul_comm k,Nat.mul_comm f]
+
+theorem mulB (k f l : Nat) (lim : k ≤ 16777216) (cap : C19B.Op.Caps f l) :
+    (C19B.Op.w k * C19B.Op.w 626 + C19B.Op.w f * C19B.Op.w 46 - C19B.Op.w l * C19B.Op.w 7 + C19B.Op.w 7) >>> (3 : Nat) =
+      C19B.Op.w ((tailBits k f l + 7)/8) := by
+  obtain ⟨a,b,_⟩ := cap
+  have h : C19B.Op.w k * C19B.Op.w 626 + C19B.Op.w f * C19B.Op.w 46 - C19B.Op.w l * C19B.Op.w 7 + C19B.Op.w 7 = C19B.Op.w (tailBits k f l + 7) := by
+    unfold C19B.Op.w tailBits
+    rw [BitVec.ofNat_mul_ofNat,BitVec.ofNat_mul_ofNat,BitVec.ofNat_mul_ofNat,
+      BitVec.ofNat_add_ofNat,BitVec.ofNat_sub_ofNat_of_le _ _ (by omega) (by omega),
+      BitVec.ofNat_add_ofNat,Nat.mul_comm k,Nat.mul_comm f,Nat.mul_comm l]
+  rw [h,C19B.Op.div8 _ (by unfold tailBits; omega)]
 
 theorem lengths (o : Oracle) {s : MachineState} (pc : At 4376 s)
     {p : Positions} {z : CompleteSaltTape120} {f : Nat → Digest}
@@ -41,7 +63,7 @@ theorem lengths (o : Oracle) {s : MachineState} (pc : At 4376 s)
     unfold tailBits fs k n l
     omega
   have ok : linearOK s arithmetic := by
-    simp only [arithmetic,C19B.Op.lengths,List.take_succ_cons,List.take_zero,linearOK,
+    simp only [arithmetic,linearOK,
       ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,↓reduceIte,C19B.Op.pcPut];simp
   obtain ⟨r,a⟩ := straight (o := o) pc (show covers 4376 arithmetic = true by decide +kernel) ok
   let u := seq s arithmetic

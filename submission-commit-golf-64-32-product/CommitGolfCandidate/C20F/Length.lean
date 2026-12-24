@@ -11,7 +11,7 @@ set_option maxRecDepth 8192
 set_option exponentiation.threshold 2048
 
 open CommitGolf.C18 (wire tailBits)
-open C19B.Op (origin mulA mulB)
+open C19B.Op (origin)
 
 /-- The lengths depend only on the set of positions. -/
 abbrev expected (p : Positions) :=
@@ -58,7 +58,7 @@ theorem length_fail (o : Oracle) {p : Positions} {s : MachineState} {len : Nat}
   have lim := card_bound p
   have cap : C19B.Op.Caps (frontier p).length (leaves16 (frontier p)) := C20B.actual_caps p
   have ok : linearOK s arithmetic := by
-    simp only [arithmetic,C19B.Op.lengths,List.take_succ_cons,List.take_zero,linearOK,
+    simp only [arithmetic,linearOK,
       ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,↓reduceIte,C19B.Op.pcPut];simp
   obtain ⟨r,a⟩ := straight (o := o) pc (show covers 4376 arithmetic = true by decide +kernel) ok
   let u := seq s arithmetic

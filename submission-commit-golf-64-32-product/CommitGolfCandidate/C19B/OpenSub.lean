@@ -131,7 +131,7 @@ theorem levelP {p n w : Nat} (block : covers p (rowsU 64 1 n) = true)
   obtain ⟨r,x,hx,xa,xb⟩ := g
   have built := rebuildU (by decide) (by decide) (by decide) n block pc cur
     (row_any x w r.tag hx r.bytes r.dst r.kind) xa wa (by omega) lim
-  rw [show (10+1)*n+(9+1) = 11*n+10 by ring,show p+(3+1)*n+(2+1) = p+4*n+3 by ring] at built
+  simp only [show Bool.toNat true = 1 by rfl, Nat.reduceAdd] at built
   apply built.imp
   rintro t ⟨pt,st,dst,ct,-,-⟩
   exact ⟨pt,r.saved st dst,st.rest,ct⟩

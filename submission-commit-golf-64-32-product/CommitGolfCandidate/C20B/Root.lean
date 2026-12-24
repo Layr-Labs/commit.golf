@@ -459,8 +459,8 @@ theorem Lowered.move {td : TD} {o : Oracle} {i : Index} {w : Nat} {l : List (Nat
   obtain ⟨a,b,c⟩ := h.rows r hr
   exact ⟨a.keep b (by have := h.lim; omega) keep,b,c⟩
 
-theorem Built.lowered {td : TD} {o : Oracle} {i : Index} {w : Nat} {l : List (Nat × Nat × Nat)}
-    {s : MachineState} (h : Built td o i w l s) : Lowered td o i w l s :=
+theorem BuiltAt.lowered {td : TD} {o : Oracle} {i : Index} {w dst : Nat} {l : List (Nat × Nat × Nat)}
+    {s : MachineState} (h : BuiltAt td o i w dst l s) : Lowered td o i w l s :=
   ⟨h.pick,h.ready.low,h.rows,h.lim⟩
 
 /-- Ready to compress a root whose two children sit at `x10`. -/
@@ -528,78 +528,16 @@ theorem root_pair (o : Oracle) (td : TD) (i : Index) {p d c w hA hB : Nat} {l : 
   simpa [show d+24+24 = d+48 by omega] using wv
 
 /-- The height-two sibling's children, located from the height-one key. -/
-theorem root2_stage (o : Oracle) (td : TD) (i : Index) {lag p w : Nat} {l : List (Nat × Nat × Nat)}
+theorem root2_stage (o : Oracle) (td : TD) (i : Index) {lag p w dst : Nat} {l : List (Nat × Nat × Nat)}
     (cov : covers p (chainH 4063 64) = true) (mem1 : (2048,groupBase i 32,32) ∈ l) (room : 3072 ≤ w) :
-    Stage lag lag o td (fun s => Built td o i w l s ∧ KeyV i s)
+    Stage lag lag o td (fun s => BuiltAt td o i w dst l s ∧ KeyV i s)
       (PreRoot td o i w l (((LENGTH+i.val)/2^2) ^^^ 1)) p (p+2) [] := by
   intro s b fs pc pre stored stream room'
-  apply (chain_stage (lag := lag) o td i (p := p) (L := 2) (K := 64) (C := 1) (nn := 16) (D := 2) 2 chain2
+  apply (chain_stage (lag := lag) (dst := dst) o td i (p := p) (L := 2) (K := 64) (C := 1) (nn := 16) (D := 2) 2 chain2
     rfl cov (by decide) (by decide) (by decide) (fun v => by simp only [Nat.reducePow]; omega)
     (by decide) (by decide) (by decide) mem1 room pc pre stored stream room').imp
   rintro t ⟨pt,⟨⟨B,_⟩,hx,row,xa,xb⟩,fr,wt⟩
   exact ⟨pt,⟨B.lowered,_,hx,by simpa using row,xa,by have := B.lim; omega⟩,fr,wt⟩
-
-theorem level_stageN {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p n w x j jj cnt : Nat}
-    {l : List (Nat × Nat × Nat)} (block : covers p (rowsUN 64 1 n) = true)
-    (hj : jj = 2*j) (hc : cnt = 2*(n+1)) (lim : w+32*(n+1) ≤ 8192)
-    (lo : 524288 ≤ j) (hi : j+(n+1) ≤ LENGTH/2) :
-    Stage lag lag o td (fun s => (Built td o i w l s ∧ KeyV i s) ∧ s.getReg .x10 = bv x ∧ HeapRow td o s x jj cnt ∧
-      x%8=0 ∧ x+64*(n+1) ≤ w)
-      (fun s => Lowered td o i (w+32*(n+1)) ((w,j,n+1)::l) s ∧ KeyV i s) p (p+4*n+2) [] := by
-  intro s b fs pc pre stored stream room
-  obtain ⟨⟨B,key⟩,hx,row,xa,xb⟩ := pre
-  subst hj hc
-  rw [List.append_nil] at room ⊢
-  have ins := row.inputsS xa xb B.lim lo hi
-  apply (rebuild_rowsUN o td (by decide) (by decide) (by decide) (by decide) n block pc stream.cursor
-    (row_any x w B.ready.tag hx B.ready.bytes B.ready.dst B.ready.kind) B.wa lim ins).reaches.imp
-  rintro v ⟨pv,sv,cur,cv,keep,out,-,kv⟩
-  rw [show p+(3+1)*n+(1+1) = p+4*n+2 by ring] at pv
-  have ch := B.pick
-  have keepR : Keep s v := ⟨sv,sv.rest.x5⟩
-  refine ⟨pv,⟨⟨⟨ch.env.move sv.rest sv.x19,sv.x19.trans ch.idx⟩,B.ready.low.keep keepR,?_,lim⟩,kv.trans key⟩,
-    ⟨sv.rest,fun z lo _ => keep z (Or.inr (by omega))⟩,?_⟩
-  · intro r hr
-    rcases List.mem_cons.mp hr with e | hr
-    · subst e
-      exact ⟨out,B.wa,le_refl _⟩
-    · obtain ⟨a,al,c⟩ := B.rows r hr
-      exact ⟨a.away al c B.lim keep,al,by omega⟩
-  · exact stream.move room (fun z lo => keep z (Or.inr (by unfold proofBase at lo;omega))) cur cv
-
-/-- The height-two sibling's children, located from the height-one key, without needing `x12`. -/
-theorem root2_stageN (o : Oracle) (td : TD) (i : Index) {lag p w : Nat} {l : List (Nat × Nat × Nat)}
-    (cov : covers p (chainH 4063 64) = true) (mem1 : (2048,groupBase i 32,32) ∈ l) (room : 3072 ≤ w) :
-    Stage lag lag o td (fun s => Lowered td o i w l s ∧ KeyV i s)
-      (PreRoot td o i w l (((LENGTH+i.val)/2^2) ^^^ 1)) p (p+2) [] := by
-  intro s b fs pc ⟨L,key⟩ stored stream room'
-  rw [List.append_nil] at room' ⊢
-  obtain ⟨below,eq⟩ := local_address i (h := 2) (by decide) (by decide) (n := 16) rfl
-  have st := chain2.stable s
-  have keep : ∀ z : Word, z.toNat < proofBase → (seq s (chainH 4063 64)).mem z = s.mem z :=
-    fun z _ => congrFun (chain2.mem s) z
-  have val := chain2.val s (i.val/2^1 % 32) (Nat.mod_lt _ (by decide)) key
-  have hidx : (i.val/2^1 % 32)/2 = i.val/2^2 % 16 := by omega
-  rw [hidx] at val
-  obtain ⟨row1,_,_⟩ := L.rows _ mem1
-  set Lx := localIndex i 2 16 with hLx
-  have hlt : (i.val / 2^2 % 16) ^^^ 1 < 16 :=
-    Nat.xor_lt_two_pow (n := 4) (Nat.mod_lt _ (by decide)) (by decide)
-  have m1 : 1*(Lx+1) ≤ 16 := by
-    have : Lx < 16 := hlt
-    omega
-  have sub := (row1.keep (by norm_num) (by norm_num) keep).sub (a := 2*Lx) (m := 2) (by omega)
-  rw [show 2048+32*(2*Lx) = 2048+64*Lx by ring,
-    show groupBase i 32 + 2*Lx = 2*(((LENGTH+i.val)/2^2) ^^^ 1) by
-      rw [← eq]; unfold groupBase; ring] at sub
-  have c := stream.cursor
-  have ts : StreamsL lag (seq s (chainH 4063 64)) b fs :=
-    stream.move room' (fun z _ => congrFun (chain2.mem s) z)
-      ⟨(chain2.x15 s).trans c.fast,(chain2.x22 s).trans c.slow,(chain2.x23 s).trans c.used⟩ (chain2.x24 s)
-  apply (fixedStraight pc cov (chain2.ok s)).reaches.imp
-  rintro _ ⟨pt,rfl⟩
-  exact ⟨pt,⟨L.move st.keepR keep,_,val,sub,by omega,by have := hlt; omega⟩,
-    ⟨st.rest,fun z _ hz => keep z hz⟩,ts⟩
 
 /-- A sibling whose children sit at the fixed scratch offset `c`. -/
 theorem set_stage (o : Oracle) (td : TD) (i : Index) {lag p w c j : Nat} {l : List (Nat × Nat × Nat)}

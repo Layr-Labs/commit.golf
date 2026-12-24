@@ -82,15 +82,16 @@ theorem chainP {code : List Instr} {K D p w : Nat} (cc : ChainCode code K D)
     by rw [Nat.add_mod,Nat.mul_mod,ka];simp,bd⟩,c,hc,(cc.x27 s).trans key⟩,st.rest,?_⟩
   exact ⟨(cc.x15 s).trans cur.fast,(cc.x22 s).trans cur.slow,(cc.x23 s).trans cur.used⟩
 
-theorem levelPK {p n w : Nat} (block : covers p (rowsU 64 1 n) = true)
+theorem levelPK {p n w : Nat} {bump : Bool} (block : covers p (rowsU 64 1 n bump) = true)
     (wa : w%8=0) (lim : w+32*(n+1) ≤ 8192) :
-    Piece (SrcK w) (ReadyK (w+32*(n+1))) p (p+4*n+3) 0 (11*n+10) (n+1) := by
+    Piece (SrcK w) (ReadyK (w+32*(n+bump.toNat))) p (p+4*n+(2+bump.toNat)) 0 (11*n+(9+bump.toNat)) (n+1) := by
   intro s a b u pc g cur hu aw bw
   rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu,Nat.mul_zero,Nat.add_zero]
   obtain ⟨⟨r,x,hx,xa,xb⟩,c,hc,key⟩ := g
   have built := rebuildU (by decide) (by decide) (by decide) n block pc cur
     (row_any x w r.tag hx r.bytes r.dst r.kind) xa wa (by omega) lim
-  rw [show (10+1)*n+(9+1) = 11*n+10 by ring,show p+(3+1)*n+(2+1) = p+4*n+3 by ring] at built
+  rw [show (10+1)*n+(8+bump.toNat+1) = 11*n+(9+bump.toNat) by ring,
+    show p+(3+1)*n+(1+bump.toNat+1) = p+4*n+(2+bump.toNat) by ring] at built
   apply built.imp
   rintro t ⟨pt,st,dst,ct,-,kt⟩
   exact ⟨pt,⟨r.saved st dst,c,hc,kt.trans key⟩,st.rest,ct⟩

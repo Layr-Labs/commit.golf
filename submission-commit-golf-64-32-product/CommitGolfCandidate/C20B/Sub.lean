@@ -13,8 +13,8 @@ set_option exponentiation.threshold 2048
 
 /-! Sibling subtrees (value side). Every sibling at heights two to five is rebuilt from
 its own level-one nodes; the scratch rows written so far are tracked as a list of
-`(address, first heap index, count)` facts, all below the write pointer `x12`, so each
-new row (written at or above `x12`) leaves them intact. -/
+`(address, first heap index, count)` facts below the exclusive bound `w`. The next
+write starts at `w` until the final level, which leaves `x12` on its last output. -/
 
 theorem HeapRow.keep {td : TD} {o : Oracle} {s v : MachineState} {x j n : Nat}
     (h : HeapRow td o s x j n) (al : x%8=0) (lim : x+32*n ≤ 8192)
@@ -57,17 +57,19 @@ theorem HeapRow.inputsS {s : MachineState} {td : TD} {o : Oracle} {x y j n : Nat
 def Rows (td : TD) (o : Oracle) (s : MachineState) (w : Nat) (l : List (Nat × Nat × Nat)) : Prop :=
   ∀ r ∈ l, HeapRow td o s r.1 r.2.1 r.2.2 ∧ r.1%8=0 ∧ r.1+32*r.2.2 ≤ w
 
-structure Built (td : TD) (o : Oracle) (i : Index) (w : Nat) (l : List (Nat × Nat × Nat))
+structure BuiltAt (td : TD) (o : Oracle) (i : Index) (w dst : Nat) (l : List (Nat × Nat × Nat))
     (s : MachineState) : Prop where
   pick : Chosen i s
-  ready : Ready 2048 w s
+  ready : Ready 2048 dst s
   rows : Rows td o s w l
   lim : w ≤ 8192
   wa : w%8=0
 
-theorem Built.move {td : TD} {o : Oracle} {i : Index} {w : Nat} {l : List (Nat × Nat × Nat)}
-    {s v : MachineState} (h : Built td o i w l s) (st : Stable s v)
-    (keep : ∀ z : Word, z.toNat < proofBase → v.mem z = s.mem z) : Built td o i w l v := by
+abbrev Built (td : TD) (o : Oracle) (i : Index) (w : Nat) := BuiltAt td o i w w
+
+theorem BuiltAt.move {td : TD} {o : Oracle} {i : Index} {w dst : Nat} {l : List (Nat × Nat × Nat)}
+    {s v : MachineState} (h : BuiltAt td o i w dst l s) (st : Stable s v)
+    (keep : ∀ z : Word, z.toNat < proofBase → v.mem z = s.mem z) : BuiltAt td o i w dst l v := by
   refine ⟨h.pick.stable st,h.ready.saved st.save (st.x12.trans h.ready.dst),fun r hr => ?_,h.lim,h.wa⟩
   obtain ⟨a,b,c⟩ := h.rows r hr
   exact ⟨a.keep b (by have := h.lim; omega) keep,b,c⟩
@@ -124,14 +126,15 @@ theorem index_val {code : List Instr} {h : BitVec 6} {m : Nat} {s : MachineState
 def KeyV (i : Index) (s : MachineState) : Prop := s.getReg .x27 = bv (2048+32*localIndex i 1 32)
 
 /-- Chained start of the sibling subtree at height `h`, from the height-one locator. -/
-theorem chain_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p L K C nn D w : Nat} (h : Nat)
+theorem chain_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p L K C nn D w dst : Nat} (h : Nat)
     {code : List Instr} {l : List (Nat × Nat × Nat)}
     (cc : ChainCode code K D) (ln : code.length = L) (cov : covers p code = true)
     (lo : 2 ≤ h) (hi : h ≤ 5) (width : nn = 2^(6-h))
     (hidx : ∀ v : Nat, (v/2^1 % 32)/D = v/2^h % nn)
     (hK : 2^(h+4) = K) (KC : K = 64*C) (Cn : C*nn = 16)
     (mem1 : (2048,groupBase i 32,32) ∈ l) (room : 3072 ≤ w) :
-    Stage lag lag o td (fun s => Built td o i w l s ∧ KeyV i s) (fun s => (Built td o i w l s ∧ KeyV i s) ∧
+    Stage lag lag o td (fun s => BuiltAt td o i w dst l s ∧ KeyV i s)
+      (fun s => (BuiltAt td o i w dst l s ∧ KeyV i s) ∧
       s.getReg .x10 = bv (2048+K*localIndex i h nn) ∧
       HeapRow td o s (2048+K*localIndex i h nn)
         (2*(C*(((LENGTH+i.val)/2^h) ^^^ 1))) (2*C) ∧
@@ -209,12 +212,13 @@ theorem start_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p L K C nn m
 
 /-- One level of a subtree: `n+1` rows read from `x10`, written at the pointer `w`. -/
 theorem level_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p n w x j jj cnt : Nat}
-    {l : List (Nat × Nat × Nat)} (block : covers p (rowsU 64 1 n) = true)
+    {bump : Bool} {l : List (Nat × Nat × Nat)} (block : covers p (rowsU 64 1 n bump) = true)
     (hj : jj = 2*j) (hc : cnt = 2*(n+1)) (lim : w+32*(n+1) ≤ 8192)
     (lo : 524288 ≤ j) (hi : j+(n+1) ≤ LENGTH/2) :
     Stage lag lag o td (fun s => (Built td o i w l s ∧ KeyV i s) ∧ s.getReg .x10 = bv x ∧ HeapRow td o s x jj cnt ∧
       x%8=0 ∧ x+64*(n+1) ≤ w)
-      (fun s => Built td o i (w+32*(n+1)) ((w,j,n+1)::l) s ∧ KeyV i s) p (p+4*n+3) [] := by
+      (fun s => BuiltAt td o i (w+32*(n+1)) (w+32*(n+bump.toNat)) ((w,j,n+1)::l) s ∧ KeyV i s)
+      p (p+4*n+(2+bump.toNat)) [] := by
   intro s b fs pc pre stored stream room
   obtain ⟨⟨B,key⟩,hx,row,xa,xb⟩ := pre
   subst hj hc
@@ -223,7 +227,7 @@ theorem level_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p n w x j jj
   apply (rebuild_rowsU o td (by decide) (by decide) (by decide) (by decide) n block pc stream.cursor
     (row_any x w B.ready.tag hx B.ready.bytes B.ready.dst B.ready.kind) B.wa lim ins).reaches.imp
   rintro v ⟨pv,sv,dst,cur,cv,keep,out,-,kv⟩
-  rw [show p+(3+1)*n+(2+1) = p+4*n+3 by ring] at pv
+  rw [show p+(3+1)*n+(1+bump.toNat+1) = p+4*n+(2+bump.toNat) by ring] at pv
   have ch := B.pick
   refine ⟨pv,⟨⟨⟨ch.env.move sv.rest sv.x19,sv.x19.trans ch.idx⟩,B.ready.saved sv dst,?_,lim,
     by have := B.wa; omega⟩,kv.trans key⟩,⟨sv.rest,fun z lo _ => keep z (Or.inr (by omega))⟩,?_⟩

@@ -11,8 +11,8 @@ set_option maxRecDepth 16384
 set_option maxHeartbeats 2400000
 
 /-! The remaining four rebuild levels and all fourteen split fields, laid out
-straight-line in opening words 3091..3419 and followed by the record loop tail
-(3417..3423: both cursor advances, `bne` back to the record head, exit jump). The
+straight-line in opening words 3091..3416 and followed by the record loop tail
+(3417..3420: both cursor advances, `bne` back to the record head, exit jump). The
 rebuilt nodes are already trimmed to 240 bits, so the lower fields are unmasked. The upper fields are unmasked too:
 the retained nodes of an honest trapdoor already fit their widths. -/
 
@@ -233,35 +233,35 @@ scratch (3072..3776); the four roots are then compressed into their proof slots.
 theorem s3a : Piece (ReadyK 3072) (SrcK 3072) 3091 3093 0 2 0 :=
   chainP (p := 3091) chain3 rfl rfl (by decide +kernel) (by decide) (by decide)
 theorem s3b : Piece (SrcK 3072) (ReadyK 3136) 3093 3100 0 21 2 :=
-  levelPK (p := 3093) (n := 1) (w := 3072) (by decide +kernel) (by decide) (by decide)
+  levelPK (p := 3093) (bump := true) (n := 1) (w := 3072) (by decide +kernel) (by decide) (by decide)
 theorem sub3 : Piece (ReadyK 3072) (ReadyK 3136) 3091 3100 0 23 2 :=
   s3a.join s3b
 theorem s4a : Piece (ReadyK 3136) (SrcK 3136) 3100 3102 0 2 0 :=
   chainP (p := 3100) chain4 rfl rfl (by decide +kernel) (by decide) (by decide)
 theorem s4b : Piece (SrcK 3136) (ReadyK 3264) 3102 3117 0 43 4 :=
-  levelPK (p := 3102) (n := 3) (w := 3136) (by decide +kernel) (by decide) (by decide)
+  levelPK (p := 3102) (bump := true) (n := 3) (w := 3136) (by decide +kernel) (by decide) (by decide)
 theorem s4c : Piece (ReadyK 3264) (SrcK 3264) 3117 3118 0 1 0 :=
   contPK (p := 3117) (w := 3264) (k := 128) (by decide +kernel) n128 (by decide) (by decide) (by decide) (by decide)
 theorem s4d : Piece (SrcK 3264) (ReadyK 3328) 3118 3125 0 21 2 :=
-  levelPK (p := 3118) (n := 1) (w := 3264) (by decide +kernel) (by decide) (by decide)
+  levelPK (p := 3118) (bump := true) (n := 1) (w := 3264) (by decide +kernel) (by decide) (by decide)
 theorem sub4 : Piece (ReadyK 3136) (ReadyK 3328) 3100 3125 0 67 6 :=
   s4a.join (s4b.join (s4c.join s4d))
 theorem s5a : Piece (ReadyK 3328) (SrcK 3328) 3125 3127 0 2 0 :=
   chainP (p := 3125) chain5 rfl rfl (by decide +kernel) (by decide) (by decide)
 theorem s5b : Piece (SrcK 3328) (ReadyK 3584) 3127 3158 0 87 8 :=
-  levelPK (p := 3127) (n := 7) (w := 3328) (by decide +kernel) (by decide) (by decide)
+  levelPK (p := 3127) (bump := true) (n := 7) (w := 3328) (by decide +kernel) (by decide) (by decide)
 theorem s5c : Piece (ReadyK 3584) (SrcK 3584) 3158 3159 0 1 0 :=
   contPK (p := 3158) (w := 3584) (k := 256) (by decide +kernel) n256 (by decide) (by decide) (by decide) (by decide)
 theorem s5d : Piece (SrcK 3584) (ReadyK 3712) 3159 3174 0 43 4 :=
-  levelPK (p := 3159) (n := 3) (w := 3584) (by decide +kernel) (by decide) (by decide)
+  levelPK (p := 3159) (bump := true) (n := 3) (w := 3584) (by decide +kernel) (by decide) (by decide)
 theorem s5e : Piece (ReadyK 3712) (SrcK 3712) 3174 3175 0 1 0 :=
   contPK (p := 3174) (w := 3712) (k := 128) (by decide +kernel) n128 (by decide) (by decide) (by decide) (by decide)
-theorem s5f : Piece (SrcK 3712) (fun s => Low s ∧ Keyed s) 3175 3181 0 20 2 :=
-  levelPKN (p := 3175) (n := 1) (w := 3712) (by decide +kernel) (by decide) (by decide)
-theorem sub5 : Piece (ReadyK 3328) (fun s => Low s ∧ Keyed s) 3125 3181 0 154 14 :=
+theorem s5f : Piece (SrcK 3712) (ReadyK 3744) 3175 3181 0 20 2 :=
+  levelPK (p := 3175) (bump := false) (n := 1) (w := 3712) (by decide +kernel) (by decide) (by decide)
+theorem sub5 : Piece (ReadyK 3328) (ReadyK 3744) 3125 3181 0 154 14 :=
   s5a.join (s5b.join (s5c.join (s5d.join (s5e.join s5f))))
-theorem root2 : Piece (fun s => Low s ∧ Keyed s) (fun s => Low s ∧ ∃ x, RootIn x s) 3181 3183 0 2 0 :=
-  chainRootPN (by decide +kernel)
+theorem root2 : Piece (ReadyK 3744) (fun s => Low s ∧ ∃ x, RootIn x s) 3181 3183 0 2 0 :=
+  chainRootP (by decide +kernel)
 theorem pair23 : Piece (fun s => Low s ∧ ∃ x, RootIn x s) Low 3183 3210 (48+48) 31 2 :=
   rootPairP (d := 72) (c := 1024) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)

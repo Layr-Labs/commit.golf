@@ -130,10 +130,10 @@ theorem enter_records {s : MachineState} {k f l : Nat} (pc : At 4396 s) (h : Liv
 theorem to_loop {s : MachineState} {k : Nat} {gs : List Nat} (pc : At 144 s) (base : Base k s)
     (marks : WMarks s gs) (lim : k ≤ 16777216) :
     ∃ f l m, Caps f l ∧ m ≤ gs.length ∧
-      Seg s (1301 + 3*m + (3*f + l)) 0 (fun v => At 2943 v ∧ Live k f l 0 v ∧ Consts v) := by
+      Seg s (1292 + 3*m + (3*f + l)) 0 (fun v => At 2943 v ∧ Live k f l 0 v ∧ Consts v) := by
   obtain ⟨f,l,m,cap,le,run⟩ := to_record pc base marks lim
   refine ⟨f,l,m,cap,le,?_⟩
-  have e : ∀ y x, 1301 + y + x = 1289 + y + x + 12 := by intro y x; omega
+  have e : ∀ y x, 1292 + y + x = 1280 + y + x + 12 := by intro y x; omega
   rw [e]
   refine run.bind (a := 12) (b := 0) ?_
   rintro n ⟨pn,h⟩

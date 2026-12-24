@@ -9,16 +9,19 @@ set_option maxHeartbeats 2400000
 /-! Unrolled rebuild rows. The five per-record compression loops now run as
 straight-line blocks in otherwise unused opening words: each row is the call, the
 optional scratch trim and the two pointer bumps, and the final row omits the dead
-source bump. The loop counter `x6` is never written, so the row record keeps
+source bump. The final scratch level also omits the destination bump.
+The loop counter `x6` is never written, so the row record keeps
 whatever value it holds. -/
 
 def incU (d : Nat) : List Instr := [.ADDI .x10 .x10 (BitVec.ofNat 12 d), .ADDI .x12 .x12 32]
 def trimL (e : Nat) : List Instr := if e = 1 then [.SH .x12 .x0 30] else []
 def rowU (d e : Nat) : List Instr := .ECALL :: (trimL e ++ incU d)
-def lastU (e : Nat) : List Instr := .ECALL :: (trimL e ++ [.ADDI .x12 .x12 32])
-def rowsU (d e : Nat) : Nat → List Instr
-  | 0 => lastU e
-  | n+1 => rowU d e ++ rowsU d e n
+def lastU (e : Nat) (bump : Bool) : List Instr :=
+  .ECALL :: (trimL e ++ if bump then [.ADDI .x12 .x12 32] else [])
+def rowsU (d e n : Nat) (bump : Bool := true) : List Instr :=
+  match n with
+  | 0 => lastU e bump
+  | n+1 => rowU d e ++ rowsU d e n bump
 
 theorem trimL_len {e : Nat} (he : e ≤ 1) : (trimL e).length = e := by
   unfold trimL; split <;> simp <;> omega
@@ -75,13 +78,24 @@ theorem cycleU {p d e x y c a b u : Nat} {s : MachineState} (he : e ≤ 1) (hd :
     ⟨r.tag,sx,r.bytes,sy,r.kind,r.count⟩,⟨(h.cursor cur).fast,(h.cursor cur).slow,(h.cursor cur).used⟩,
     show (seq z (incU d)).getReg .x27 = s.getReg .x27 from h.reg .x27⟩
 
-theorem lastRowU {p e x y c a b u : Nat} {s : MachineState} (he : e ≤ 1)
-    (cov : covers p (lastU e) = true) (pc : At p s) (cur : Cursor a b u s)
+theorem lastRowU {p e x y c a b u : Nat} {s : MachineState} {bump : Bool} (he : e ≤ 1)
+    (cov : covers p (lastU e bump) = true) (pc : At p s) (cur : Cursor a b u s)
     (row : Row x y c s) (xa : x%8=0) (ya : y%8=0) (xb : x+64 ≤ 68719476736) (yb : y ≤ 8192) :
-    Seg s (9+e) 1 (fun v => At (p+(2+e)) v ∧ Save s v ∧ v.getReg .x12 = bv (y+32) ∧
+    Seg s (8+bump.toNat+e) 1 (fun v => At (p+(1+bump.toNat+e)) v ∧ Save s v ∧ v.getReg .x12 = bv (y+32*bump.toNat) ∧
       Cursor a b u v ∧ v.getReg .x10 = bv x ∧ v.getReg .x27 = s.getReg .x27) := by
   obtain ⟨call,rest⟩ := covers_at cov
   obtain ⟨cut,tick⟩ := trim_of_covers he rest
+  cases bump
+  · refine (compress pc call row xa ya xb yb).bind (a := e) (b := 0) ?_
+    rintro t ⟨pt,g⟩
+    apply (trim pt cut (row.move g).dst ya yb).imp
+    rintro z ⟨pz,j⟩
+    have h := g.trans j
+    have r := row.move h
+    rw [Nat.add_assoc] at pz
+    exact ⟨pz,h.stable.save,r.dst,h.cursor cur,r.source,h.reg .x27⟩
+  rw [show 8+Bool.toNat true = 9 by rfl]
+  change covers (p+1+e) [.ADDI .x12 .x12 32] = true at tick
   rw [show 9+e = 8+(e+1) by omega]
   refine (compress pc call row xa ya xb yb).bind (a := e+1) (b := 0) ?_
   rintro t ⟨pt,g⟩
@@ -103,12 +117,12 @@ theorem lastRowU {p e x y c a b u : Nat} {s : MachineState} (he : e ≤ 1)
     show (seq z [Instr.ADDI .x12 .x12 32]).getReg .x10 = bv x from r.source,
     show (seq z [Instr.ADDI .x12 .x12 32]).getReg .x27 = s.getReg .x27 from h.reg .x27⟩
 
-theorem rebuildU {p d e a b u c : Nat} (he : e ≤ 1) (hd : d < 2048) (good : d%8=0)
-    (n : Nat) {x y : Nat} {s : MachineState} (cov : covers p (rowsU d e n) = true)
+theorem rebuildU {p d e a b u c : Nat} {bump : Bool} (he : e ≤ 1) (hd : d < 2048) (good : d%8=0)
+    (n : Nat) {x y : Nat} {s : MachineState} (cov : covers p (rowsU d e n bump) = true)
     (pc : At p s) (cur : Cursor a b u s) (row : Row x y c s) (xa : x%8=0) (ya : y%8=0)
     (xb : x+d*n+64 ≤ 68719476736) (yb : y+32*(n+1) ≤ 8192) :
-    Seg s ((10+e)*n+(9+e)) (n+1) (fun v => At (p+(3+e)*n+(2+e)) v ∧ Save s v ∧
-      v.getReg .x12 = bv (y+32*(n+1)) ∧ Cursor a b u v ∧ v.getReg .x10 = bv (x+d*n) ∧
+    Seg s ((10+e)*n+(8+bump.toNat+e)) (n+1) (fun v => At (p+(3+e)*n+(1+bump.toNat+e)) v ∧ Save s v ∧
+      v.getReg .x12 = bv (y+32*(n+bump.toNat)) ∧ Cursor a b u v ∧ v.getReg .x10 = bv (x+d*n) ∧
       v.getReg .x27 = s.getReg .x27) := by
   induction n generalizing s x y p with
   | zero =>
@@ -119,62 +133,16 @@ theorem rebuildU {p d e a b u c : Nat} (he : e ≤ 1) (hd : d < 2048) (good : d%
     exact ⟨pv,sv,dv,cv,xv,kv⟩
   | succ n ih =>
     rw [rowsU,covers_append,rowU_len he] at cov
-    rw [show (10+e)*(n+1)+(9+e) = (10+e)+((10+e)*n+(9+e)) by ring,
+    rw [show (10+e)*(n+1)+(8+bump.toNat+e) = (10+e)+((10+e)*n+(8+bump.toNat+e)) by ring,
       show n+1+1 = 1+(n+1) by omega]
     refine (cycleU he hd cov.1 pc cur row xa ya (by rw [Nat.mul_succ] at xb; omega) (by omega)).bind ?_
     rintro v ⟨pv,sv,rv,cv,kv⟩
     apply (ih cov.2 pv cv rv (by omega) (by omega) (by rw [Nat.mul_succ] at xb; omega)
       (by omega)).imp
     rintro t ⟨pt,st,dt,ct,xt,kt⟩
-    refine ⟨by rw [show p+(3+e)*(n+1)+(2+e) = p+(3+e)+(3+e)*n+(2+e) by ring]; exact pt,
+    refine ⟨by rw [show p+(3+e)*(n+1)+(1+bump.toNat+e) = p+(3+e)+(3+e)*n+(1+bump.toNat+e) by ring]; exact pt,
       sv.trans st,?_,ct,?_,kt.trans kv⟩
     · rw [dt]; congr 1; omega
     · rw [xt]; congr 1; ring
-
-def lastUN (e : Nat) : List Instr := .ECALL :: trimL e
-def rowsUN (d e : Nat) : Nat → List Instr
-  | 0 => lastUN e
-  | n+1 => rowU d e ++ rowsUN d e n
-
-theorem lastRowUN {p e x y c a b u : Nat} {s : MachineState} (he : e ≤ 1)
-    (cov : covers p (lastUN e) = true) (pc : At p s) (cur : Cursor a b u s)
-    (row : Row x y c s) (xa : x%8=0) (ya : y%8=0) (xb : x+64 ≤ 68719476736) (yb : y ≤ 8192) :
-    Seg s (8+e) 1 (fun v => At (p+(1+e)) v ∧ Save s v ∧
-      Cursor a b u v ∧ v.getReg .x10 = bv x ∧ v.getReg .x27 = s.getReg .x27) := by
-  obtain ⟨call,rest⟩ := covers_at cov
-  obtain ⟨cut,_⟩ := trim_of_covers (l := []) he (by simpa using rest)
-  refine (compress pc call row xa ya xb yb).bind (a := e) (b := 0) ?_
-  rintro t ⟨pt,g⟩
-  apply (trim pt cut (row.move g).dst ya yb).imp
-  rintro z ⟨pz,j⟩
-  have h := g.trans j
-  have r := row.move h
-  rw [show p+1+e = p+(1+e) by omega] at pz
-  exact ⟨pz,h.stable.save,⟨(h.cursor cur).fast,(h.cursor cur).slow,(h.cursor cur).used⟩,
-    r.source,h.reg .x27⟩
-
-theorem rebuildUN {p d e a b u c : Nat} (he : e ≤ 1) (hd : d < 2048) (good : d%8=0)
-    (n : Nat) {x y : Nat} {s : MachineState} (cov : covers p (rowsUN d e n) = true)
-    (pc : At p s) (cur : Cursor a b u s) (row : Row x y c s) (xa : x%8=0) (ya : y%8=0)
-    (xb : x+d*n+64 ≤ 68719476736) (yb : y+32*(n+1) ≤ 8192) :
-    Seg s ((10+e)*n+(8+e)) (n+1) (fun v => At (p+(3+e)*n+(1+e)) v ∧ Save s v ∧
-      Cursor a b u v ∧ v.getReg .x10 = bv (x+d*n) ∧ v.getReg .x27 = s.getReg .x27) := by
-  induction n generalizing s x y p with
-  | zero =>
-    rw [rowsUN] at cov
-    simp only [Nat.mul_zero,Nat.zero_add,Nat.add_zero] at xb ⊢
-    exact lastRowUN he cov pc cur row xa ya xb (by omega)
-  | succ n ih =>
-    rw [rowsUN,covers_append,rowU_len he] at cov
-    rw [show (10+e)*(n+1)+(8+e) = (10+e)+((10+e)*n+(8+e)) by ring,
-      show n+1+1 = 1+(n+1) by omega]
-    refine (cycleU he hd cov.1 pc cur row xa ya (by rw [Nat.mul_succ] at xb; omega) (by omega)).bind ?_
-    rintro v ⟨pv,sv,rv,cv,kv⟩
-    apply (ih cov.2 pv cv rv (by omega) (by omega) (by rw [Nat.mul_succ] at xb; omega)
-      (by omega)).imp
-    rintro t ⟨pt,st,ct,xt,kt⟩
-    refine ⟨by rw [show p+(3+e)*(n+1)+(1+e) = p+(3+e)+(3+e)*n+(1+e) by ring]; exact pt,
-      sv.trans st,ct,?_,kt.trans kv⟩
-    rw [xt]; congr 1; ring
 
 end C19B.Op
