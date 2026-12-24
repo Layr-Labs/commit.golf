@@ -83,8 +83,8 @@ structure AfterDraw (m : Message) (r : Tape) (s : MachineState) : Prop where
 The prefix used 16,778,262 steps, 58,721,302 cycles, and zero public queries. -/
 def FixedTapeCommit (g : Group) (commit : Image) (price : Nat) : Prop :=
   ∀ o m r s, AfterDraw m r s → ∃ t, Final g o m r t ∧
-    o.run (execute commit (2^40-16778262) s true) =
-      pure (commitExec (price-58721302) t, commitCalls)
+    o.run (execute commit (2^40-16778257) s true) =
+      pure (commitExec (price-58721297) t, commitCalls)
 
 /-- Public commit-side result after assembling the unchanged uniform tape draw. -/
 def CommitLaw (g : Group) (commit opening : Image) (price : Nat) : Prop :=

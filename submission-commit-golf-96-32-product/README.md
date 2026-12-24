@@ -6,7 +6,7 @@ This 96-byte compression candidate claims `837,375,643` commit cycles, `97,350` 
 - The serializer keeps both successive quotients in x28 and uses the last one directly for the flag store. This saves two cycles per 4,026-bit row, or 256 cycles for 128 rows. Setup starts at global word 39,320. The 24,906-word tile occupies local words 21,147 through 46,052, followed by the original latch and cap section. Serialization takes 54,938 cycles.
 - The commit setup jumps from word 32,787 to 32,792 and sets the leaf-loop sentinel to x26 minus 256. The jump and five additions save four cycles. The leaf loop still starts at word 32,797.
 
-Certificate target is `Certificate submission 69353 837375643 97350`.
+Certificate target is `Certificate submission 69353 837375638 97350`.
 
 ## Baseline `2a2949a4`
 
