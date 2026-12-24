@@ -29,7 +29,7 @@ def treeSystem : HazardSystem Key State where
   Safe := Safe
   Ψ := fun L => (1 + 1/2^108) * Φ L
   p := hazard
-  M := fun n => (1 + 1/2^108) * ((113/49 + 1/2^16) * (n : ℝ)^2 / 2^240)
+  M := fun n => (1 + 1/2^108) * ((41/18 + 1/2^16) * (n : ℝ)^2 / 2^240)
   Nmax := Nmax
   hazard := fun L x s fresh _ => by
     rw [card_bitvec, Nat.cast_pow, Nat.cast_ofNat]

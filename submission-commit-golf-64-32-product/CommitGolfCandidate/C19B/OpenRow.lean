@@ -48,7 +48,7 @@ theorem compress {s : MachineState} {p x y n : Nat} (pc : At p s) (op : atWord p
     (by rw [regs,row.bytes];rfl) (X.symm ▸ xa) (Y.symm ▸ ya) (by rw [X];exact xb) (by rw [Y];simp;omega)
 
 def trimOp (p extra : Nat) : Prop :=
-  extra = 0 ∨ (extra = 1 ∧ atWord p = some (.SH .x12 .x0 30))
+  extra = 0 ∨ (extra = 1 ∧ atWord p = some (.SH .x12 .x0 22))
 
 theorem trim {s : MachineState} {p extra y : Nat} (pc : At p s) (op : trimOp p extra)
     (dst : s.getReg .x12 = bv y) (ya : y%8=0) (yb : y ≤ 8192) :
@@ -56,18 +56,18 @@ theorem trim {s : MachineState} {p extra y : Nat} (pc : At p s) (op : trimOp p e
   rcases op with rfl|⟨rfl,op⟩
   · exact Seg.refl ⟨pc,Protect.refl _,fun _ => rfl⟩
   have bound : p < 10819 := by by_contra h; simp [atWord,h] at op
-  have loc : (s.getReg .x12+signExtend12 30).toNat = y+30 := by
-    rw [dst,bv,show signExtend12 30=BitVec.ofNat 64 30 by rfl,BitVec.ofNat_add_ofNat,
+  have loc : (s.getReg .x12+signExtend12 22).toNat = y+22 := by
+    rw [dst,bv,show signExtend12 22=BitVec.ofNat 64 22 by rfl,BitVec.ofNat_add_ofNat,
       BitVec.toNat_ofNat,two_pow_64,Nat.mod_eq_of_lt (by omega)]
-  have ok : accessValid (s.getReg .x12+signExtend12 30) 2 = true := by
+  have ok : accessValid (s.getReg .x12+signExtend12 22) 2 = true := by
     simp only [accessValid,rangeValid,loc,MEMORY_BYTES,Bool.and_eq_true,decide_eq_true_eq];omega
-  apply ord pc op (by simp) (t := execInstrBr s (.SH .x12 .x0 30))
+  apply ord pc op (by simp) (t := execInstrBr s (.SH .x12 .x0 22))
     (by simp only [ordinaryStep,memoryArgumentsValid,memAccess,ok,↓reduceIte]) rfl (by decide)
   refine ⟨pc_next pc (by omega),?_,fun r => by cases r <;> rfl⟩
   intro a lo _
-  have ne : a ≠ alignToDword (s.getReg .x12+signExtend12 30) := by
+  have ne : a ≠ alignToDword (s.getReg .x12+signExtend12 22) := by
     intro eq; rw [eq,align_toNat,loc] at lo;omega
-  change (s.setHalfword (s.getReg .x12 + signExtend12 30) _).mem a = _
+  change (s.setHalfword (s.getReg .x12 + signExtend12 22) _).mem a = _
   exact memFar _ _ ne
 
 def incRow (d : Nat) : List Instr :=

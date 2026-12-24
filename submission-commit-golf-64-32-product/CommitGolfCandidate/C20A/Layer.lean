@@ -17,13 +17,16 @@ def TagC (n : Nat) : Prop := n % 2 = 1 ∧ 512 ≤ n ∧ n < 131072
 instance (n : Nat) : Decidable (TagC n) := by unfold TagC; infer_instance
 
 def Known (tree : Tree) (m : Mem) (n : Nat) :=
-  (if TagC n then rd m (nodeAt n) 240 = (tree n).extractLsb' 0 240 else Node tree m n) ∧ Clean (tree n)
+  (if TagC n then
+    rd m (nodeAt n) 176 = (tree n).extractLsb' 0 176 ∧
+    rd m (nodeAt n + 24) 64 = (tree n).extractLsb' 192 64
+   else Node tree m n) ∧ Clean (tree n)
 
 theorem Known.ofNode {tree : Tree} {m : Mem} {n : Nat} (h : Node tree m n) (c : Clean (tree n)) :
     Known tree m n := by
   refine ⟨?_,c⟩
   split
-  · simpa using part h 0 (by decide)
+  · exact ⟨by simpa using part h 0 (by decide), part h 24 (by decide)⟩
   · exact h
 
 theorem Known.frame {tree : Tree} {m m' : Mem} {a z n : Nat} (e : Frame m m' a z)
@@ -32,28 +35,28 @@ theorem Known.frame {tree : Tree} {m m' : Mem} {a z n : Nat} (e : Frame m m' a z
   have h1 := h.1
   by_cases t : TagC n
   · simp only [t,if_true] at h1 ⊢
-    rw [e.read (by omega)];exact h1
+    exact ⟨(e.read (by omega)).trans h1.1, (e.read (by omega)).trans h1.2⟩
   · simp only [t,if_false] at h1 ⊢
     exact e.node h1 dis
 
 theorem Known.tagged {tree : Tree} {m m' : Mem} {n : Nat}
-    (e : Frame m m' (nodeAt n + 30) (nodeAt n + 32)) (t : TagC n)
+    (e : Frame m m' (nodeAt n + 22) (nodeAt n + 24)) (t : TagC n)
     (h : Known tree m n) : Known tree m' n := by
   refine ⟨?_,h.2⟩
   have h1 := h.1
   simp only [t,if_true] at h1 ⊢
-  rw [e.read (by omega)];exact h1
+  exact ⟨(e.read (by omega)).trans h1.1, (e.read (by omega)).trans h1.2⟩
 
 structure Band (b : Ctx) (msg : MessageAt) (tree : Tree) (n : Nat) (m : Mem) (q : Nat) : Prop where
   endTape : q = 16777216
-  pad : rd m 32 240 = 0
+  pad : rd m 32 176 = 0 ∧ rd m 56 64 = 0
   saved : ∀ i, i < 16777216 → Saved b msg m i
   heap : ∀ j, n ≤ j → j < 524288 → Known tree m j
 
 structure Layer (b : Ctx) (msg : MessageAt) (tree : Tree) (n h i : Nat) (m : Mem) (q : Nat) : Prop where
   below : Band b msg tree (2*n) m q
   done : ∀ j, n ≤ j → j < n+i → Known tree m j
-  tag : h ≠ 0 → rd m 62 16 = BitVec.ofNat 16 (h+257)
+  tag : h ≠ 0 → rd m 54 16 = BitVec.ofNat 16 (h+257)
 
 variable {b : Ctx} {msg : MessageAt} {tree : Tree} {m y : Mem} {q n i h : Nat}
 
@@ -73,9 +76,10 @@ theorem hardStart (b : Ctx) (msg : MessageAt) (tree : Tree) (n h : Nat) (hh : h 
     Maps b 0 0 (headerOps h) (Band b msg tree (2*n)) (Layer b msg tree n h 0) := by
   intro d p
   simp only [play,List.foldl_cons,List.foldl_nil,tick,headerOps,
-    val_con (n:=62) (by decide),val_con (n:=h+257) (by unfold modulus;omega)]
-  have f : Frame d.m (put d.m 62 (BitVec.ofNat 16 (h+257))) 62 64 := Frame.write le_rfl (by decide)
-  refine ⟨⟨p.endTape,(f.read (by decide)).trans p.pad,?_,?_⟩,fun _ _ _ => by omega,fun _ => selfRead _ _ _⟩
+    val_con (n:=54) (by decide),val_con (n:=h+257) (by unfold modulus;omega)]
+  have f : Frame d.m (put d.m 54 (BitVec.ofNat 16 (h+257))) 54 56 := Frame.write le_rfl (by decide)
+  refine ⟨⟨p.endTape,⟨(f.read (by decide)).trans p.pad.1,(f.read (by decide)).trans p.pad.2⟩,?_,?_⟩,
+    fun _ _ _ => by omega,fun _ => selfRead _ _ _⟩
   · intro j hi
     exact f.saved (p.saved j hi) (by unfold spanAt;omega)
   · intro j lo hi
@@ -85,14 +89,14 @@ structure Produced (m y : Mem) (n : Nat) (v : Dg) : Prop where
   node : rd y (nodeAt n) 256 = v
   clean : Clean v
   frame : ∃ z0 z, (z0 = m ∨ (TagC (2*n+1) ∧
-      Frame m z0 (nodeAt (2*n+1)+30) (nodeAt (2*n+1)+32))) ∧
+      Frame m z0 (nodeAt (2*n+1)+22) (nodeAt (2*n+1)+24))) ∧
     Frame z0 z 0 32 ∧ Frame z y (nodeAt n) (nodeAt n+32)
 
 theorem Layer.update (p : Layer b msg tree n h i m q) (bound : n ≤ 131072) (hi : i < n)
     (r : Produced m y (n+i) (tree (n+i))) : Layer b msg tree n h (i+1) y q := by
   obtain ⟨z0,z,t,a,f⟩ := r.frame
   have far0 : ∀ (k : Nat), 8*k+256 ≤ 8*nodeAt 0 → rd z0 k 256 = rd m k 256 ∧ rd z0 k 16 = rd m k 16 ∧
-      rd z0 k 240 = rd m k 240 ∧ rd z0 k 64 = rd m k 64 := by
+      rd z0 k 176 = rd m k 176 ∧ rd z0 k 64 = rd m k 64 := by
     intro k hk
     rcases t with e|⟨_,t⟩
     · subst e;exact ⟨rfl,rfl,rfl,rfl⟩
@@ -109,7 +113,8 @@ theorem Layer.update (p : Layer b msg tree n h i m q) (bound : n ≤ 131072) (hi
     intro j ne kj
     exact ((frame0 j ne kj).frame a (by unfold nodeAt;omega)).frame f (by unfold nodeAt;omega)
   refine ⟨⟨p.below.endTape,?_,?_,?_⟩,?_,?_⟩
-  · rw [f.read (by unfold nodeAt;omega),a.read (by omega),(far0 32 (by unfold nodeAt;omega)).2.2.1,p.below.pad]
+  · exact ⟨by rw [f.read (by unfold nodeAt;omega),a.read (by omega),(far0 32 (by unfold nodeAt;omega)).2.2.1,p.below.pad.1],
+      by rw [f.read (by unfold nodeAt;omega),a.read (by omega),(far0 56 (by unfold nodeAt;omega)).2.2.2,p.below.pad.2]⟩
   · intro j hj
     have s0 : Saved b msg z0 j := by
       rcases t with e|⟨_,t⟩
@@ -123,12 +128,14 @@ theorem Layer.update (p : Layer b msg tree n h i m q) (bound : n ≤ 131072) (hi
     · subst j;exact Known.ofNode r.node r.clean
     exact old j e (p.done _ lo (by omega))
   · intro pos
-    rw [f.read (by unfold nodeAt;omega),a.read (by omega),(far0 62 (by unfold nodeAt;omega)).2.1,p.tag pos]
+    rw [f.read (by unfold nodeAt;omega),a.read (by omega),(far0 54 (by unfold nodeAt;omega)).2.1,p.tag pos]
 
 theorem Layer.kids (p : Layer b msg tree n h i m q) (bound : n ≤ 131072) (hi : i < n) :
     rd m (nodeAt (2*(n+i))) 256 = tree (2*(n+i)) ∧
-    rd m (nodeAt (2*(n+i))+32) 240 = (tree (2*(n+i)+1)).extractLsb' 0 240 := by
-  rw [show nodeAt (2*(n+i))+32 = nodeAt (2*(n+i)+1) by unfold nodeAt;omega]
+    rd m (nodeAt (2*(n+i))+32) 176 = (tree (2*(n+i)+1)).extractLsb' 0 176 ∧
+    rd m (nodeAt (2*(n+i))+56) 64 = (tree (2*(n+i)+1)).extractLsb' 192 64 := by
+  rw [show nodeAt (2*(n+i))+32 = nodeAt (2*(n+i)+1) by unfold nodeAt;omega,
+      show nodeAt (2*(n+i))+56 = nodeAt (2*(n+i)+1)+24 by unfold nodeAt;omega]
   have l := (p.below.heap (2*(n+i)) (by omega) (by omega)).1
   have r := (p.below.heap (2*(n+i)+1) (by omega) (by omega)).1
   have nl : ¬ TagC (2*(n+i)) := by unfold TagC;omega
@@ -136,7 +143,7 @@ theorem Layer.kids (p : Layer b msg tree n h i m q) (bound : n ≤ 131072) (hi :
   refine ⟨l,?_⟩
   by_cases t : TagC (2*(n+i)+1)
   · simp only [t,if_true] at r;exact r
-  · simp only [t,if_false] at r;simpa using part r 0 (by decide)
+  · simp only [t,if_false] at r;exact ⟨by simpa using part r 0 (by decide), part r 24 (by decide)⟩
 
 theorem Layer.kidsExact (p : Layer b msg tree n h i m q) (bound : n ≤ 131072) (hi : i < n)
     (nt : ¬ TagC (2*(n+i)+1)) :

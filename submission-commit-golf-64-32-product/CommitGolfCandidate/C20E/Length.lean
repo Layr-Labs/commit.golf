@@ -14,7 +14,7 @@ set_option maxHeartbeats 2700000
 def arithmetic : List Instr := [
   .ADDI .x1 .x0 392, .MUL .x1 .x16 .x1, .ADDI .x2 .x0 24,
   .MUL .x2 .x26 .x2, .ADD .x1 .x1 .x2, .ADD .x22 .x15 .x1,
-  .ADDI .x2 .x0 578, .MUL .x2 .x16 .x2, .ADDI .x3 .x0 47,
+  .ADDI .x2 .x0 575, .MUL .x2 .x16 .x2, .ADDI .x3 .x0 46,
   .MUL .x3 .x26 .x3, .ADD .x2 .x2 .x3, .ADDI .x3 .x0 8,
   .MUL .x3 .x27 .x3, .SUB .x2 .x2 .x3, .ADDI .x2 .x2 7,
   .SRLI .x2 .x2 3, .ADD .x25 .x1 .x2]
@@ -27,10 +27,10 @@ theorem mulA (k f : Nat) :
     Nat.mul_comm k,Nat.mul_comm f]
 
 theorem mulB (k f l : Nat) (lim : k ≤ 16777216) (cap : C19B.Op.Caps f l) :
-    (C19B.Op.w k * C19B.Op.w 578 + C19B.Op.w f * C19B.Op.w 47 - C19B.Op.w l * C19B.Op.w 8 + C19B.Op.w 7) >>> (3 : Nat) =
+    (C19B.Op.w k * C19B.Op.w 575 + C19B.Op.w f * C19B.Op.w 46 - C19B.Op.w l * C19B.Op.w 8 + C19B.Op.w 7) >>> (3 : Nat) =
       C19B.Op.w ((tailBits k f l + 7)/8) := by
   obtain ⟨a,b,_⟩ := cap
-  have h : C19B.Op.w k * C19B.Op.w 578 + C19B.Op.w f * C19B.Op.w 47 - C19B.Op.w l * C19B.Op.w 8 + C19B.Op.w 7 =
+  have h : C19B.Op.w k * C19B.Op.w 575 + C19B.Op.w f * C19B.Op.w 46 - C19B.Op.w l * C19B.Op.w 8 + C19B.Op.w 7 =
       C19B.Op.w (tailBits k f l + 7) := by
     unfold C19B.Op.w tailBits
     rw [BitVec.ofNat_mul_ofNat,BitVec.ofNat_mul_ofNat,BitVec.ofNat_mul_ofNat,
@@ -69,7 +69,7 @@ theorem lengths (o : Oracle) {s : MachineState} (pc : At 4376 s)
   obtain ⟨r,a⟩ := straight (o := o) pc (show covers 4376 arithmetic = true by decide +kernel) ok
   let u := seq s arithmetic
   let fast := s.getReg .x16 * bv 392 + s.getReg .x26 * bv 24
-  let slow := (s.getReg .x16 * bv 578 + s.getReg .x26 * bv 47 - s.getReg .x27 * bv 8 + bv 7) >>> (3 : Nat)
+  let slow := (s.getReg .x16 * bv 575 + s.getReg .x26 * bv 46 - s.getReg .x27 * bv 8 + bv 7) >>> (3 : Nat)
   have hx : fast = bv (392*k+24*n) := by unfold fast;rw [x16,x26];exact mulA k n
   have hy : slow = bv ((tailBits k n l+7)/8) := by
     unfold slow;rw [x16,x26,x27];exact mulB k n l (card_bound p) cap

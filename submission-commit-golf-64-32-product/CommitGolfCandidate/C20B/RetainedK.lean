@@ -20,7 +20,7 @@ their stored nodes may still carry a commitment tag in the top sixteen bits. -/
 
 def TaggedK (i : Index) (s : MachineState) : Prop :=
   Tagged i s ∧ s.getReg .x11 = 64 ∧ s.getReg .x17 = 8589934624 ∧ s.getReg .x14 = tagMask ∧
-    s.getReg .x7 = 25#64
+    s.getReg .x7 = 26#64
 
 theorem Stable.taggedK {i : Index} {s t : MachineState} (st : Stable s t) (g : TaggedK i s) :
     TaggedK i t :=
@@ -28,12 +28,12 @@ theorem Stable.taggedK {i : Index} {s t : MachineState} (st : Stable s t) (g : T
     st.x14.trans g.2.2.2.1,(stable_x7 st).trans g.2.2.2.2⟩
 
 theorem tag_stageK {lag : Nat} (o : Oracle) (td : TD) (i : Index) :
-    Stage lag lag o td (fun s => (Chosen i s ∧ s.getReg .x11 = 64) ∧ Consts s) (TaggedK i) 3238 3239 [] := by
+    Stage lag lag o td (fun s => (Chosen i s ∧ s.getReg .x11 = 64) ∧ Consts s) (TaggedK i) 3246 3247 [] := by
   intro s b fs pc pre _ stream _
   have ok : linearOK s tagPathC := by
     simp only [tagPathC,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
-  have code : covers 3238 tagPathC = true := by decide +kernel
+  have code : covers 3246 tagPathC = true := by decide +kernel
   apply (fixedStraight pc code ok).reaches.imp
   rintro _ ⟨p,rfl⟩
   rw [List.append_nil]
@@ -83,7 +83,7 @@ theorem shadow_locate {s : MachineState} {b : Nat} {fs : Fields} {h : BitVec 6} 
 /-- Honest nodes at the tagged heights fit their field width. -/
 theorem sibling_fits (c : Compression) (T : DigestTape) (i : Index) {h : Nat} (ge : 8 ≤ h)
     (le : h ≤ 14) :
-    (gradedHeap c T (((LENGTH+i.val)/2^h) ^^^ 1)).toNat < 2^(levelWidth h) := by
+    (GradedParent.C2.T.swapW23 (gradedHeap c T (((LENGTH+i.val)/2^h) ^^^ 1))).toNat < 2^(levelWidth h) := by
   have size : LENGTH = 16777216 := rfl
   have il : i.val < LENGTH := i.isLt
   generalize hn : (LENGTH+i.val)/2^h = n
@@ -102,7 +102,7 @@ theorem sibling_fits (c : Compression) (T : DigestTape) (i : Index) {h : Nat} (g
     omega
   have range := flip (24-h) (by omega) lo (by rw [show 24-h+1 = 25-h by omega]; exact hi)
   interval_cases h
-  · have w : levelWidth 8 = 239 := by decide
+  · have w : levelWidth 8 = 238 := by decide
     rw [w]; exact heap_soft _ _ (by omega) (by omega)
   all_goals
     refine lt_of_lt_of_le (heap_hard _ _ (by omega) (by omega)) (Nat.pow_le_pow_right (by decide) ?_)
@@ -116,7 +116,7 @@ theorem sibling_mask {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r
     (ge : 8 ≤ h) (le : h ≤ 14) (width : levelWidth h = 192+w) (hr : 0 < w) (sm : w ≤ 48)
     (al : y%8=0)
     (read : readBuffer s y 32 = nodes (sparse r.2) o.compression (((LENGTH+i.val)/2^h) ^^^ 1)) :
-    s.getMem (bv (y+24)) &&& tagMask = maskRemainder (s.getMem (bv (y+24))) w := by
+    s.getMem (bv (y+16)) &&& tagMask = maskRemainder (s.getMem (bv (y+16))) w := by
   have size : LENGTH = 16777216 := rfl
   have il : i.val < LENGTH := i.isLt
   have pos : 0 < ((LENGTH+i.val)/2^h) ^^^ 1 := by
@@ -266,7 +266,7 @@ theorem high_stageMZ {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r
     (ok : Matches o m salts r) (i : Index) {d p w : Nat} {h : BitVec 6}
     (loc : covers p (highX h) = true) (code : covers (p+3) (fieldMZ d w) = true)
     (bd : p+20 ≤ 4937) (dal : d%8=0) (ds : d+24 < 2048) (ge : 8 ≤ h.toNat) (le : h.toNat ≤ 14) (width : levelWidth h.toNat = 192+w)
-    (hr : 0 < w) (sm : w ≤ 48) (k7 : (25#64 : Word) = bv (64-w)) :
+    (hr : 0 < w) (sm : w ≤ 48) (k7 : (26#64 : Word) = bv (64-w)) :
     Stage d (d+24) o r.2 (TaggedK i) (TaggedK i) p (p+20) [sibling r.2 o i h.toNat] := by
   intro s b fs pc pre stored stream room
   obtain ⟨small,ptr⟩ := high_ptr (s := s) pre (h := h) (by omega)
@@ -293,37 +293,37 @@ theorem high_stageMZ {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r
 
 theorem retainedP6 {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) (i : Index) :
-    Stage 176 224 o r.2 (TaggedK i) (TaggedK i) 3239 3277 [sibling r.2 o i 6, sibling r.2 o i 7] :=
-  pair_stageN ok i (h1 := 6) (h2 := 7) (w1 := 47) (w2 := 47) (by decide +kernel) (by decide +kernel)
+    Stage 176 224 o r.2 (TaggedK i) (TaggedK i) 3247 3285 [sibling r.2 o i 6, sibling r.2 o i 7] :=
+  pair_stageN ok i (h1 := 6) (h2 := 7) (w1 := 46) (w2 := 46) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     rfl rfl (by decide) (by decide) (by decide) (by decide)
 theorem retainedM8 {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) (i : Index) :
-    Stage 224 272 o r.2 (TaggedK i) (TaggedK i) 3277 3317 [sibling r.2 o i 8, sibling r.2 o i 9] :=
-  pair_stageM ok i (h1 := 8) (h2 := 9) (w1 := 47) (w2 := 44) (by decide +kernel) (by decide +kernel)
+    Stage 224 272 o r.2 (TaggedK i) (TaggedK i) 3285 3325 [sibling r.2 o i 8, sibling r.2 o i 9] :=
+  pair_stageM ok i (h1 := 8) (h2 := 9) (w1 := 46) (w2 := 43) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     rfl rfl (by decide) (by decide) (by decide) (by decide)
 theorem retainedM10 {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) (i : Index) :
-    Stage 272 320 o r.2 (TaggedK i) (TaggedK i) 3317 3357 [sibling r.2 o i 10, sibling r.2 o i 11] :=
-  pair_stageM ok i (h1 := 10) (h2 := 11) (w1 := 42) (w2 := 41) (by decide +kernel) (by decide +kernel)
+    Stage 272 320 o r.2 (TaggedK i) (TaggedK i) 3325 3365 [sibling r.2 o i 10, sibling r.2 o i 11] :=
+  pair_stageM ok i (h1 := 10) (h2 := 11) (w1 := 43) (w2 := 41) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     rfl rfl (by decide) (by decide) (by decide) (by decide)
 theorem retainedM12 {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) (i : Index) :
-    Stage 320 368 o r.2 (TaggedK i) (TaggedK i) 3357 3397 [sibling r.2 o i 12, sibling r.2 o i 13] :=
-  pair_stageM ok i (h1 := 12) (h2 := 13) (w1 := 40) (w2 := 39) (by decide +kernel) (by decide +kernel)
+    Stage 320 368 o r.2 (TaggedK i) (TaggedK i) 3365 3405 [sibling r.2 o i 12, sibling r.2 o i 13] :=
+  pair_stageM ok i (h1 := 12) (h2 := 13) (w1 := 41) (w2 := 39) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     rfl rfl (by decide) (by decide) (by decide) (by decide)
 theorem retainedM14 {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) (i : Index) :
-    Stage 368 392 o r.2 (TaggedK i) (TaggedK i) 3397 3417 [sibling r.2 o i 14] :=
-  high_stageMZ ok i (h := 14) (w := 39) (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide)
+    Stage 368 392 o r.2 (TaggedK i) (TaggedK i) 3405 3425 [sibling r.2 o i 14] :=
+  high_stageMZ ok i (h := 14) (w := 38) (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide)
     (by decide) rfl (by decide) (by decide) rfl
 
 theorem retained_pathK {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) (i : Index) :
-    Stage 176 392 o r.2 (fun s => (Chosen i s ∧ s.getReg .x11 = 64) ∧ Consts s) (TaggedK i) 3238 3417
+    Stage 176 392 o r.2 (fun s => (Chosen i s ∧ s.getReg .x11 = 64) ∧ Consts s) (TaggedK i) 3246 3425
       ([6,7,8,9,10,11,12,13,14].map (sibling r.2 o i)) :=
   Stage.join (l := []) (tag_stageK o r.2 i) (Stage.join (retainedP6 ok i) (Stage.join (retainedM8 ok i)
   (Stage.join (retainedM10 ok i) (Stage.join (retainedM12 ok i) (retainedM14 ok i)))))

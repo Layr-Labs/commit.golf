@@ -62,11 +62,11 @@ theorem cap_loop (k : Nat) (s : MachineState) (hp : At 5281 s)
 
 theorem cap_loop_A (k : Nat) (s : MachineState) (hp : At 14287 s)
     (hx : regs s .x26 = 256 + k) (hm : k ≤ 255) (hb : regs s .x9 = 16384) :
-    Safe s (3093 + 58*(k+1)) (wcnt s (256 + k)) := by
+    Safe s (3093 + 61*(k+1)) (wcnt s (256 + k)) := by
   induction k using Nat.strong_induction_on generalizing s with
   | h k ih =>
-    have latch : ∀ z, At 14342 z → regs z .x9 = 16384 → regs z .x26 = 256 + k →
-        Safe z (3093 + 58*k + 3) (wcnt z (255 + k)) := by
+    have latch : ∀ z, At 14345 z → regs z .x9 = 16384 → regs z .x26 = 256 + k →
+        Safe z (3093 + 61*k + 3) (wcnt z (255 + k)) := by
       intro z hz zb zx
       apply dec (a := .x26) hz (by decide) (by decide +kernel) (by decide) (by omega)
       intro n hn nx nk nc _
@@ -77,7 +77,7 @@ theorem cap_loop_A (k : Nat) (s : MachineState) (hp : At 14287 s)
       have mb := (mk .x9 (by decide)).trans nb
       have mx26 : regs m .x26 = 255 + k := by
         have := (mk .x26 (by decide)); omega
-      apply bgeu (a := .x26) (b := .x1) (off := 7964) (q := 14287) hm (by decide)
+      apply bgeu (a := .x26) (b := .x1) (off := 7952) (q := 14287) hm (by decide)
         (by decide +kernel) (by decide +kernel)
       · intro hge u hu ru cu
         have hk0 : k ≠ 0 := by omega
@@ -90,8 +90,8 @@ theorem cap_loop_A (k : Nat) (s : MachineState) (hp : At 14287 s)
         exact r'.mono (by omega) le_rfl
       · intro hlt u hu ru cu
         have hk0 : k = 0 := by omega
-        rw [hk0, show 3093 + 58 * 0 = 3092 + 1 by omega]
-        apply jump (q := 5281) (off := 2060896) hu (by decide +kernel) (by decide +kernel)
+        rw [hk0, show 3093 + 61 * 0 = 3092 + 1 by omega]
+        apply jump (q := 5281) (off := 2060884) hu (by decide +kernel) (by decide +kernel)
         intro v hv rv cv
         have v26 : regs v .x26 = 255 := by rw [rv, ru]; omega
         have v9 : regs v .x9 = 16384 := (rv _).trans ((ru _).trans mb)
@@ -102,13 +102,13 @@ theorem cap_loop_A (k : Nat) (s : MachineState) (hp : At 14287 s)
     have f := wcnt_splitA s k
     by_cases hz : mb s (1024 + (256 + k)) = 0
     · rw [if_pos hz, Nat.add_zero] at f
-      rw [show 3093 + 58 * (k + 1) = (3093 + 58 * k + 57) + 1 by omega]
+      rw [show 3093 + 61 * (k + 1) = (3093 + 61 * k + 60) + 1 by omega]
       apply flagLoadAt hp (by decide) (by decide +kernel) (by omega)
       intro n hn load x b c
       rw [hx] at load
       have hx1 : regs n .x1 = 0 := by simp [load, hz]
-      rw [show 3093 + 58 * k + 57 = (3093 + 58 * k + 56) + 1 by omega]
-      apply branch (a := .x1) (b := .x0) (off := 216) (q := 14342) false
+      rw [show 3093 + 61 * k + 60 = (3093 + 61 * k + 59) + 1 by omega]
+      apply branch (a := .x1) (b := .x0) (off := 228) (q := 14345) false
         hn (by decide) (by decide +kernel) (by decide +kernel)
       · intro _ m pm rm cm _
         have l := latch m pm ((rm _).trans (b.trans hb)) ((rm _).trans (x.trans hx))
@@ -119,14 +119,14 @@ theorem cap_loop_A (k : Nat) (s : MachineState) (hp : At 14287 s)
         exact (hne hx1).elim
     · rw [if_neg hz] at f
       have run := run_loopAB hp ⟨by omega, by omega⟩ ⟨by omega, by omega⟩ (t := 255 + k) (by omega)
-        (T := 3093 + 58 * k + 3) (C := 0) (by omega) (by
+        (T := 3093 + 61 * k + 3) (C := 0) (by omega) (by
           intro z hz9 z9 z26
           simpa only [Nat.zero_add] using latch z hz9 (z9.trans hb) (z26.trans hx))
       exact run.mono (by omega) (by omega)
 
 theorem pad {s : MachineState} (hp : At 5274 s) (hb : regs s .x9 = 16384) :
-    Safe s 17952 (wcnt s 511) := by
-  have r := run_padB hp (t := 511) le_rfl (T := 17941) (C := 0) (by decide) (by
+    Safe s 18720 (wcnt s 511) := by
+  have r := run_padB hp (t := 511) le_rfl (T := 18709) (C := 0) (by decide) (by
     intro z hz x b
     have c := cap_loop_A 255 z hz x (by decide) (b.trans hb)
     rw [show 256 + 255 = 511 by decide] at c
@@ -135,24 +135,24 @@ theorem pad {s : MachineState} (hp : At 5274 s) (hb : regs s .x9 = 16384) :
 
 theorem frontier (k : Nat) (s : MachineState) (hp : At 5221 s)
     (bound : 68719476736 < regs s .x20 + 2*(k+1)) (hb : regs s .x9 = 16384) :
-    Safe s (17954+31*k) (wcnt s 511) := by
+    Safe s (18722+31*k) (wcnt s 511) := by
   induction k using Nat.strong_induction_on generalizing s with
   | h k ih =>
-    rw [show 17954+31*k = 17953+31*k+1 by omega]
+    rw [show 18722+31*k = 18721+31*k+1 by omega]
     apply branch (a := .x20) (b := .x21) (off := 212) (q := 5274) false hp (by decide) rfl rfl
     · intro _ n hn r c _
       have a := pad hn ((r _).trans hb)
       rw [c] at a
       exact a.mono (by omega) le_rfl
     · intro _ n hn r c _
-      rw [show 17953+31*k = 17952+31*k+1 by omega]
+      rw [show 18721+31*k = 18720+31*k+1 by omega]
       apply indexLoad hn
       intro z hz valid num addr b f
       rw [r] at valid
       obtain ⟨j,hj⟩ := Nat.exists_eq_succ_of_ne_zero (show k ≠ 0 by omega)
       have base := b.trans ((r _).trans hb)
       have run := run_frontB hz ⟨Nat.zero_le _,num⟩ ⟨by omega,by omega⟩ (t := 511) le_rfl
-        (T := 17954+31*j+2) (C := 0) (by omega) (by
+        (T := 18722+31*j+2) (C := 0) (by omega) (by
           intro m pm x y
           apply plus (a := .x20) (b := .x20) (u := 2) pm (by decide) rfl (by decide)
           intro l pl xl k' c' _
@@ -168,7 +168,7 @@ theorem frontier (k : Nat) (s : MachineState) (hp : At 5221 s)
       exact run.mono (by omega) (by omega)
 
 theorem front_start {s : MachineState} (hp : At 5221 s) (hb : regs s .x9 = 16384) :
-    Safe s 1065151907362 (wcnt s 511) :=
+    Safe s 1065151908130 (wcnt s 511) :=
   frontier 34359738368 s hp (by omega) hb
 
 end C19B

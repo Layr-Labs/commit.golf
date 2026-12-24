@@ -93,7 +93,7 @@ theorem Ready.children {f : Nat → Digest} {g : List Nat} {s : MachineState}
 theorem cap_parent {c : Compression} {d : DigestTape} {s : MachineState} {n : Nat}
     (pos : 0 < n) (lim : n < 256) (l : Stored (gradedHeap c d) s (2*n))
     (r : Stored (gradedHeap c d) s (2*n+1)) :
-    (c (cin s (addr (2*n)))).toNat % 2^239 = (gradedHeap c d n).toNat := by
+    maskW2 (c (cin s (addr (2*n)))).toNat 46 = (gradedHeap c d n).toNat := by
   have pair : cin s (addr (2*n)) =
       gradedHeap c d (2*n+1) ++ gradedHeap c d (2*n) := by
     apply BitVec.eq_of_toNat_eq
@@ -102,14 +102,9 @@ theorem cap_parent {c : Compression} {d : DigestTape} {s : MachineState} {n : Na
   have ok : 0 < n ∧ n < LENGTH := ⟨pos,lt_trans lim (by decide)⟩
   conv_rhs => rw [gradedHeap]
   have size : LENGTH = 16777216 := rfl
-  have htrim : ∀ x : BitVec 256,
-      x.toNat % 2 ^ 239 = ((0#17) ++ BitVec.extractLsb' 0 239 x).toNat := by
-    intro x
-    rw [app_toNat, BitVec.extractLsb'_toNat]
-    simp
   rw [pair,dite_eq_left ok,ite_eq_right (by omega),
     ite_eq_left (by omega : n < LENGTH / 2),ite_eq_left (by omega : n < 524288),combine]
-  exact htrim _
+  exact (narrowStore_toNat _).symm
 
 theorem cap_parent_high {c : Compression} {d : DigestTape} {n : Nat}
     (lo : 256 ≤ n) (lim : n < 512) :

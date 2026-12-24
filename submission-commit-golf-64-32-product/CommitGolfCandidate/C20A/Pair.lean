@@ -9,8 +9,8 @@ set_option maxRecDepth 16384
 set_option exponentiation.threshold 2048
 
 theorem lastStep (b : Ctx) (t j : Nat) (d : Data) (u v w z n : Nat)
-    (a1 : (pairF (u+62)).val t j = msgAt n+62)
-    (a2 : (pairF (u+222)).val t j = msgAt n+222)
+    (a1 : (pairF (u+54)).val t j = msgAt n+54)
+    (a2 : (pairF (u+214)).val t j = msgAt n+214)
     (a3 : (pairF (u+32)).val t j = msgAt n+32)
     (a4 : (pairF (u+40)).val t j = msgAt n+40)
     (a5 : (outF v).val t j = outAt n)
@@ -22,8 +22,8 @@ theorem lastStep (b : Ctx) (t j : Nat) (d : Data) (u v w z n : Nat)
     finishLeaf,even,↓reduceIte,tagMem]
 
 theorem lastStepOdd (b : Ctx) (t j : Nat) (d : Data) (n : Nat)
-    (a1 : (pairF 414).val t j = msgAt n+158)
-    (a2 : (pairF 422).val t j = msgAt n+166)
+    (a1 : (pairF 406).val t j = msgAt n+150)
+    (a2 : (pairF 438).val t j = msgAt n+182)
     (a3 : (pairF 440).val t j = msgAt n+184)
     (a4 : (pairF 240).val t j = msgAt n - 16)
     (a5 : (outF 216).val t j = outAt n)

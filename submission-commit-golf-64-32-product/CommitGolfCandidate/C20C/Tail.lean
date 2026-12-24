@@ -45,39 +45,98 @@ theorem nw_split (s : MachineState) (a : Nat) : nw s a 8 = nw s a 4 + 2 ^ 256 * 
   simp only [nw, show a + 8 + 8 + 8 + 8 = a + 32 by ring]
   ring
 
-theorem mask_combine (w0 w1 w2 w3 k : Nat) (h0 : w0 < 2 ^ 64) (h1 : w1 < 2 ^ 64)
-    (h2 : w2 < 2 ^ 64) :
-    (w0 + 2 ^ 64 * w1 + 2 ^ 128 * w2 + 2 ^ 192 * w3) % 2 ^ (192 + k) =
-      w0 + 2 ^ 64 * w1 + 2 ^ 128 * w2 + 2 ^ 192 * (w3 % 2 ^ k) := by
-  have L : w0 + 2 ^ 64 * w1 + 2 ^ 128 * w2 < 2 ^ 192 := by
+/-- Mask word 2 (`bits [128..192)`) of a 256-bit value to its low `r` bits (`r ≤ 64`). -/
+def maskW2 (X r : Nat) : Nat :=
+  X % 2 ^ 128 + 2 ^ 128 * (X / 2 ^ 128 % 2 ^ r) + 2 ^ 192 * (X / 2 ^ 192 % 2 ^ 64)
+
+/-- Word 2 (`bits [128..192)`) of a 256-bit value fits in `r` bits (`(swapW23 v).toNat < 2^(192+r)`). -/
+def w2Bound (X r : Nat) : Prop := X < 2 ^ 256 ∧ X / 2 ^ 128 % 2 ^ 64 < 2 ^ r
+
+theorem w2Bound_mono {X r r' : Nat} (h : w2Bound X r) (le : r ≤ r') : w2Bound X r' :=
+  ⟨h.1, lt_of_lt_of_le h.2 (Nat.pow_le_pow_right (by norm_num) le)⟩
+
+theorem maskW2_combine (w0 w1 w2 w3 r : Nat) (h0 : w0 < 2 ^ 64) (h1 : w1 < 2 ^ 64)
+    (h2 : w2 < 2 ^ 64) (h3 : w3 < 2 ^ 64) (hr : r ≤ 64) :
+    maskW2 (w0 + 2 ^ 64 * w1 + 2 ^ 128 * w2 + 2 ^ 192 * w3) r =
+      w0 + 2 ^ 64 * w1 + 2 ^ 128 * (w2 % 2 ^ r) + 2 ^ 192 * w3 := by
+  have L128 : w0 + 2 ^ 64 * w1 < 2 ^ 128 := by
     have : 2 ^ 64 * w1 ≤ 2 ^ 64 * (2 ^ 64 - 1) := Nat.mul_le_mul_left _ (by omega)
+    norm_num at *; omega
+  have L192 : w0 + 2 ^ 64 * w1 + 2 ^ 128 * w2 < 2 ^ 192 := by
     have : 2 ^ 128 * w2 ≤ 2 ^ 128 * (2 ^ 64 - 1) := Nat.mul_le_mul_left _ (by omega)
     norm_num at *; omega
-  rw [Nat.pow_add, Nat.mod_mul, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt L]
-  congr 2
-  rw [show w0 + 2 ^ 64 * w1 + 2 ^ 128 * w2 + 2 ^ 192 * w3 =
-    2 ^ 192 * w3 + (w0 + 2 ^ 64 * w1 + 2 ^ 128 * w2) by ring,
-    Nat.mul_add_div (by positivity), Nat.div_eq_of_lt L, Nat.add_zero]
+  have e1 : (w0 + 2 ^ 64 * w1 + 2 ^ 128 * w2 + 2 ^ 192 * w3) % 2 ^ 128 = w0 + 2 ^ 64 * w1 := by
+    rw [show w0 + 2 ^ 64 * w1 + 2 ^ 128 * w2 + 2 ^ 192 * w3 =
+      (w0 + 2 ^ 64 * w1) + 2 ^ 128 * (w2 + 2 ^ 64 * w3) by ring,
+      Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt L128]
+  have e2 : (w0 + 2 ^ 64 * w1 + 2 ^ 128 * w2 + 2 ^ 192 * w3) / 2 ^ 128 % 2 ^ r = w2 % 2 ^ r := by
+    rw [show w0 + 2 ^ 64 * w1 + 2 ^ 128 * w2 + 2 ^ 192 * w3 =
+      2 ^ 128 * (w2 + 2 ^ 64 * w3) + (w0 + 2 ^ 64 * w1) by ring,
+      Nat.mul_add_div (by positivity), Nat.div_eq_of_lt L128, Nat.add_zero]
+    have dvd : 2 ^ r ∣ 2 ^ 64 := Nat.pow_dvd_pow 2 hr
+    obtain ⟨q, hq⟩ := dvd
+    rw [hq, show w2 + 2 ^ r * q * w3 = w2 + 2 ^ r * (q * w3) by ring, Nat.add_mul_mod_self_left]
+  have e3 : (w0 + 2 ^ 64 * w1 + 2 ^ 128 * w2 + 2 ^ 192 * w3) / 2 ^ 192 % 2 ^ 64 = w3 := by
+    rw [show w0 + 2 ^ 64 * w1 + 2 ^ 128 * w2 + 2 ^ 192 * w3 =
+      2 ^ 192 * w3 + (w0 + 2 ^ 64 * w1 + 2 ^ 128 * w2) by ring,
+      Nat.mul_add_div (by positivity), Nat.div_eq_of_lt L192, Nat.add_zero, Nat.mod_eq_of_lt h3]
+  unfold maskW2
+  rw [e1, e2, e3]
 
-/-- The width mask on the top word of `[128,160)`. -/
+theorem w2Bound_maskW2 (X r : Nat) (hr : r ≤ 64) : w2Bound (maskW2 X r) r := by
+  unfold maskW2 w2Bound
+  have a0 : X % 2 ^ 128 < 2 ^ 128 := Nat.mod_lt _ (by positivity)
+  have a2 : X / 2 ^ 128 % 2 ^ r < 2 ^ r := Nat.mod_lt _ (by positivity)
+  have a2' : X / 2 ^ 128 % 2 ^ r < 2 ^ 64 := lt_of_lt_of_le a2 (Nat.pow_le_pow_right (by norm_num) hr)
+  have a3 : X / 2 ^ 192 % 2 ^ 64 < 2 ^ 64 := Nat.mod_lt _ (by positivity)
+  constructor
+  · have h1 : 2 ^ 128 * (X / 2 ^ 128 % 2 ^ r) ≤ 2 ^ 128 * (2 ^ 64 - 1) := Nat.mul_le_mul_left _ (by omega)
+    have h2 : 2 ^ 192 * (X / 2 ^ 192 % 2 ^ 64) ≤ 2 ^ 192 * (2 ^ 64 - 1) := Nat.mul_le_mul_left _ (by omega)
+    norm_num at *; omega
+  · rw [show X % 2 ^ 128 + 2 ^ 128 * (X / 2 ^ 128 % 2 ^ r) + 2 ^ 192 * (X / 2 ^ 192 % 2 ^ 64) =
+      2 ^ 128 * (X / 2 ^ 128 % 2 ^ r + 2 ^ 64 * (X / 2 ^ 192 % 2 ^ 64)) + X % 2 ^ 128 by ring,
+      Nat.mul_add_div (by positivity), Nat.div_eq_of_lt a0, Nat.add_zero,
+      Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt a2']
+    exact a2
+
+theorem w2Bound_nw4 (s : MachineState) (a r : Nat) :
+    w2Bound (nw s a 4) r ↔ (s.getMem (bv (a + 16))).toNat < 2 ^ r := by
+  have hlt : nw s a 4 < 2 ^ 256 := by simpa using nw_lt s a 4
+  have h0 := (s.getMem (bv a)).isLt
+  have h1 := (s.getMem (bv (a + 8))).isLt
+  have h2 := (s.getMem (bv (a + 16))).isLt
+  have L128 : (s.getMem (bv a)).toNat + 2 ^ 64 * (s.getMem (bv (a + 8))).toNat < 2 ^ 128 := by
+    have : 2 ^ 64 * (s.getMem (bv (a + 8))).toNat ≤ 2 ^ 64 * (2 ^ 64 - 1) := Nat.mul_le_mul_left _ (by omega)
+    norm_num at *; omega
+  have w2eq : nw s a 4 / 2 ^ 128 % 2 ^ 64 = (s.getMem (bv (a + 16))).toNat := by
+    rw [nw_four, show (s.getMem (bv a)).toNat + 2 ^ 64 * (s.getMem (bv (a + 8))).toNat +
+      2 ^ 128 * (s.getMem (bv (a + 16))).toNat + 2 ^ 192 * (s.getMem (bv (a + 24))).toNat =
+      2 ^ 128 * ((s.getMem (bv (a + 16))).toNat + 2 ^ 64 * (s.getMem (bv (a + 24))).toNat) +
+      ((s.getMem (bv a)).toNat + 2 ^ 64 * (s.getMem (bv (a + 8))).toNat) by ring,
+      Nat.mul_add_div (by positivity), Nat.div_eq_of_lt L128, Nat.add_zero,
+      Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt h2]
+  unfold w2Bound
+  rw [w2eq]
+  exact ⟨fun h => h.2, fun h => ⟨hlt, h⟩⟩
+
+/-- The width mask on word 2 (`144(x0)`) of `[128,160)`. -/
 theorem mask_run {o : Oracle} {s : MachineState} {p mk : Nat} (pc : At p s)
     (code : covers p (maskc mk) = true) (hmk : mk < 64) :
     Reach o s (seq s (maskc mk)) [] ∧ At (p + 4) (seq s (maskc mk)) ∧
-      nw (seq s (maskc mk)) 128 4 = nw s 128 4 % 2 ^ (256 - mk) ∧
+      nw (seq s (maskc mk)) 128 4 = maskW2 (nw s 128 4) (64 - mk) ∧
       (∀ q, q ≠ .x1 → (seq s (maskc mk)).getReg q = s.getReg q) ∧
-      (∀ a, a % 8 = 0 → a + 8 ≤ W64 → a ≠ 152 → (seq s (maskc mk)).getMem (bv a) = s.getMem (bv a)) := by
+      (∀ a, a % 8 = 0 → a + 8 ≤ W64 → a ≠ 144 → (seq s (maskc mk)).getMem (bv a) = s.getMem (bv a)) := by
   have e_k : (BitVec.ofNat 6 mk).toNat = mk := by rw [BitVec.toNat_ofNat]; omega
   have ok : linearOK s (maskc mk) := by sym [maskc, getReg_x0', e_k]
   obtain ⟨R, A⟩ := straight (o := o) pc code ok
   refine ⟨R, A, ?_, ?_, ?_⟩
   · have w0 : (seq s (maskc mk)).getMem (bv 128) = s.getMem (bv 128) := by sym [maskc, getReg_x0', e_k]
     have w1 : (seq s (maskc mk)).getMem (bv 136) = s.getMem (bv 136) := by sym [maskc, getReg_x0', e_k]
-    have w2 : (seq s (maskc mk)).getMem (bv 144) = s.getMem (bv 144) := by sym [maskc, getReg_x0', e_k]
-    have w3 : (seq s (maskc mk)).getMem (bv 152) = (s.getMem (bv 152) <<< mk) >>> mk := by
+    have w2 : (seq s (maskc mk)).getMem (bv 144) = (s.getMem (bv 144) <<< mk) >>> mk := by
       sym [maskc, getReg_x0', e_k]
+    have w3 : (seq s (maskc mk)).getMem (bv 152) = s.getMem (bv 152) := by sym [maskc, getReg_x0', e_k]
     rw [nw_four, nw_four, w0, w1, w2, w3, mask_toNat _ _ hmk,
-      show 256 - mk = 192 + (64 - mk) by omega,
-      mask_combine _ _ _ _ _ (s.getMem _).isLt (s.getMem _).isLt (s.getMem _).isLt]
+      maskW2_combine _ _ _ _ _ (s.getMem _).isLt (s.getMem _).isLt (s.getMem _).isLt (s.getMem _).isLt (by omega)]
   · intro q h1
     have h1' := Ne.symm h1
     sym [maskc, h1, h1']
@@ -91,7 +150,7 @@ theorem tailN_run {o : Oracle} {s : MachineState} {p mk : Nat} (pc : At p s)
     (code : covers p (tailN mk) = true) (hmk : mk < 64)
     (r5 : s.getReg .x5 = 0) (r11 : s.getReg .x11 = 64) (r13 : s.getReg .x13 = 0) :
     ∃ t, Reach o s t [.compression (cin s 0) (o.compression (cin s 0))] ∧ At (p + 7) t ∧
-      nw t 128 4 = (o.compression (cin s 0)).toNat % 2 ^ (256 - mk) ∧
+      nw t 128 4 = maskW2 (o.compression (cin s 0)).toNat (64 - mk) ∧
       t.getReg .x10 = 0 ∧ t.getReg .x12 = bv 128 ∧
       (∀ q, q ≠ .x1 → q ≠ .x10 → q ≠ .x12 → t.getReg q = s.getReg q) ∧
       (∀ a, a % 8 = 0 → a + 8 ≤ W64 → (a + 8 ≤ 128 ∨ 160 ≤ a) → t.getMem (bv a) = s.getMem (bv a)) := by

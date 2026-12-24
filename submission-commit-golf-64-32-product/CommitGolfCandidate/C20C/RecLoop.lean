@@ -64,13 +64,13 @@ structure RL (j : Nat) (t : MachineState) (L : List PublicRow) : Prop where
   x14 : t.getReg .x14 = bv (valAddr j)
   x16 : t.getReg .x16 = bv (x.positions.card - j)
   x15 : t.getReg .x15 = bv (34359738368 + 392 * j)
-  x22 : t.getReg .x22 = bv (8 * ((Q0 x f + 578 * j) / 64))
-  x23 : t.getReg .x23 = bv ((Q0 x f + 578 * j) % 64)
+  x22 : t.getReg .x22 = bv (8 * ((Q0 x f + 575 * j) / 64))
+  x23 : t.getReg .x23 = bv ((Q0 x f + 575 * j) % 64)
   x5 : t.getReg .x5 = 0
   regs : ∀ q, RK q → t.getReg q = s.getReg q
   bytes : ∀ y, y < W64 → 336 ≤ y → (y < 512 ∨ 1024 ≤ y) → (y < 4096 ∨ 4304 ≤ y) →
     (y < 32768 ∨ 49152 ≤ y) → (y < valAddr 0 ∨ valAddr j ≤ y) → t.getByte (bv y) = s.getByte (bv y)
-  slots : ∀ n, n < 1024 → nw t (16384 + 32 * n) 4 < 2 ^ 239
+  slots : ∀ n, n < 1024 → w2Bound (nw t (16384 + 32 * n) 4) 46
   pad : 0 < j → PadOK t
   done : ∀ j', j' < j → ∀ (i : Index) (e : Entry), s.getMem (bv (ixAddr j')) = bv i.val →
     (∀ m, m < 32 → (s.getMem (bv (valAddr j' + 8 * m))).toNat = chunk e.toNat m) →
@@ -92,7 +92,7 @@ theorem rl_start (P : PreRecord x f s) (pos : 0 < x.positions.card) : RL o x f s
     fun j' h => absurd h (Nat.not_lt_zero _)⟩
   · rw [if_neg (by omega)]; exact P.pc
   · rw [P.x22]; unfold Q0; congr 1; omega
-  · rw [P.x23]; unfold Q0; rw [show 8 * (34359738368 + 392 * x.positions.card + 24 * f) + 578 * 0 = 64 * (
+  · rw [P.x23]; unfold Q0; rw [show 8 * (34359738368 + 392 * x.positions.card + 24 * f) + 575 * 0 = 64 * (
       (34359738368 + 392 * x.positions.card + 24 * f) / 8) by omega, Nat.mul_mod_right]; rfl
 
 theorem rl_step (P : PreRecord x f s) {j : Nat} {t : MachineState} {L : List PublicRow}
@@ -115,7 +115,7 @@ theorem rl_step (P : PreRecord x f s) {j : Nat} {t : MachineState} {L : List Pub
       (by right; omega)
   have pc : At 4398 t := by have := h.pc; rwa [if_neg (by omega)] at this
   rcases record_run (o := o) (X := ixAddr j) (v := valAddr j) (A := 34359738368 + 392 * j)
-      (Q := Q0 x f + 578 * j) (c := x.positions.card - j) i e pc h.x18 h.x14 h.x15 h.x22 h.x23 h.x5
+      (Q := Q0 x f + 575 * j) (c := x.positions.card - j) i e pc h.x18 h.x14 h.x15 h.x22 h.x23 h.x5
       (by rw [h.regs _ (by unfold RK rkList; decide)]; exact P.x9) h.x16 (by omega) (by omega) mI Ev
       (by unfold ixAddr; omega) (by unfold ixAddr; omega) (by unfold valAddr; omega)
       (by unfold valAddr; omega) (by unfold valAddr; omega) (by omega) (by omega)
@@ -146,7 +146,7 @@ theorem rl_step (P : PreRecord x f s) {j : Nat} {t : MachineState} {L : List Pub
     exact h.bytes y hy lo sb scr sl (by unfold valAddr at *; omega)
   · intro n hn
     by_cases same : 16384 + 32 * n = slotOf i.val
-    · rw [same]; exact lt_trans bd (by norm_num)
+    · rw [same]; exact w2Bound_mono bd (by decide)
     · rw [nw_of_bytes (by omega) (by omega) (fun y a b => keep y (by omega) (by omega) (by omega)
         (by unfold valAddr; omega) (by unfold seenOf; omega) (by unfold slotOf at *; omega))]
       exact h.slots n hn

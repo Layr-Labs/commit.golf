@@ -63,14 +63,37 @@ theorem outputMatches (b : Ctx) (m : Message) {v : Mem} {q : Nat}
     rw [heapSlot v n hi];exact k
   · intro n hn hi
     have k := (fin.1.heap n hn hi).1
-    rw [heapSlot v n hi]
+    have href : refTree b m n = gradedHeap b.o.compression
+        (tape b.o.compression ((BiPermutation.equiv Sampling.Block) b.o.permutation) m (tableOf b)) n := rfl
+    rw [heapSlot v n hi, ← href]
     by_cases t : TagC n
-    · simp only [t,if_true] at k
-      have e := part (m := v) (a := nodeAt n) (v := rd v (nodeAt n) 256) rfl 0 (l := 240) (by decide)
-      rw [Nat.add_zero] at e
-      rw [← e];exact k
-    · simp only [t,if_false] at k
-      rw [k];rfl
+    · simp only [t, ite_true] at k
+      obtain ⟨kLo, kHi⟩ := k
+      apply BitVec.eq_of_getLsbD_eq; intro j hj
+      rw [GradedParent.C2.T.drop240, GradedParent.C2.T.drop240,
+        BitVec.getLsbD_extractLsb', BitVec.getLsbD_extractLsb']
+      simp only [hj, decide_true, Bool.true_and, Nat.zero_add]
+      rw [GradedParent.C2.T.swapW23_getLsbD _ j (by omega),
+        GradedParent.C2.T.swapW23_getLsbD _ j (by omega)]
+      by_cases h1 : j < 128
+      · simp only [h1, ↓reduceIte]
+        have e := part (m := v) (a := nodeAt n) (v := rd v (nodeAt n) 256) rfl 0 (l := 176) (by decide)
+        rw [Nat.add_zero] at e
+        have hbit := congrArg (fun u : BitVec 176 => u.getLsbD j) (e.symm.trans kLo)
+        simpa [BitVec.getLsbD_extractLsb', show j < 176 by omega] using hbit
+      · by_cases h2 : j < 192
+        · simp only [h1, h2, ↓reduceIte]
+          have e := part (m := v) (a := nodeAt n) (v := rd v (nodeAt n) 256) rfl 24 (l := 64) (by decide)
+          have hbit := congrArg (fun u : BitVec 64 => u.getLsbD (j - 128)) (e.symm.trans kHi)
+          simpa [BitVec.getLsbD_extractLsb', show j - 128 < 64 by omega,
+            show 192 + (j - 128) = j + 64 by omega] using hbit
+        · simp only [h1, h2, ↓reduceIte]
+          have e := part (m := v) (a := nodeAt n) (v := rd v (nodeAt n) 256) rfl 0 (l := 176) (by decide)
+          rw [Nat.add_zero] at e
+          have hbit := congrArg (fun u : BitVec 176 => u.getLsbD (j - 64)) (e.symm.trans kLo)
+          simpa [BitVec.getLsbD_extractLsb', show j - 64 < 176 by omega] using hbit
+    · simp only [t, ite_false] at k
+      rw [k]
 
 theorem initial (b : Ctx) (m : Message) :
     start b (messages m) (refTree b m) 0 (bootMem m) 0 := by

@@ -37,14 +37,12 @@ def F (L : Cache) (h : H) : ℕ := (completeRoots L h).card
 def pairs (n : ℝ) : ℝ := n * (n - 1) / 2
 
 def Φ (L : Cache) : ℝ :=
-  pairs (uCount L) / 2^239 + (pairs L.length - pairs (uCount L)) / 2^240 +
-    pairs L.length / 2^240 +
+  pairs (uCount L) / 2^238 + (pairs L.length - pairs (uCount L)) / 2^240 +
     (∑ h : H, pairs (F L h) / 2^(b h)) + (L.length : ℝ)^2 / 2^256
 
 def hazard (L : Cache) (x : Key) : ℝ :=
-  (if U x then (uCount L : ℝ) / 2^239 + ((L.length : ℝ) - uCount L) / 2^240
+  (if U x then (uCount L : ℝ) / 2^238 + ((L.length : ℝ) - uCount L) / 2^240
     else (L.length : ℝ) / 2^240) +
-  (L.length : ℝ) / 2^240 +
   (∑ h : H, if Completes L x h then (F L h : ℝ) / 2^(b h) else 0) +
   (2 * (L.length : ℝ) + 1) / 2^256
 
@@ -152,12 +150,12 @@ theorem pairs_step (a c : ℕ) (le : a + 1 ≤ c) : pairs a + a ≤ pairs c := b
   have a0 : (0 : ℝ) ≤ a := by positivity
   nlinarith
 
-/-- Numeric schedule condition `2^240 ≤ (128/49) k_h^2 2^b_h`, i.e. `A_h ≤ 64/49`. -/
-theorem schedule_constant (h : H) : (2 : ℝ)^240 ≤ 64/49 * 2 * (k h : ℝ)^2 * 2^(b h) := by
+/-- Numeric schedule condition `2^240 ≤ (32/9) k_h^2 2^b_h`, i.e. `A_h ≤ 16/9`. -/
+theorem schedule_constant (h : H) : (2 : ℝ)^240 ≤ 16/9 * 2 * (k h : ℝ)^2 * 2^(b h) := by
   fin_cases h <;> norm_num [k, b]
 
 theorem height_term (h : H) (Fn n : ℕ) (hk : k h * Fn ≤ n) :
-    pairs Fn / 2^(b h) ≤ 64/49 * (n : ℝ)^2 / 2^240 := by
+    pairs Fn / 2^(b h) ≤ 16/9 * (n : ℝ)^2 / 2^240 := by
   have K0 : (0 : ℝ) < k h := by exact_mod_cast k_pos h
   have hk' : (k h : ℝ) * Fn ≤ n := by exact_mod_cast hk
   have F0 : (0 : ℝ) ≤ Fn := by positivity
@@ -167,10 +165,10 @@ theorem height_term (h : H) (Fn n : ℕ) (hk : k h * Fn ≤ n) :
   rw [div_le_div_iff₀ B0 (by positivity)]
   calc pairs Fn * 2^240 ≤ (Fn : ℝ)^2 / 2 * 2^240 :=
         mul_le_mul_of_nonneg_right (pairs_le_sq _ F0) (by positivity)
-    _ ≤ (Fn : ℝ)^2 / 2 * (64/49 * 2 * (k h : ℝ)^2 * 2^(b h)) :=
+    _ ≤ (Fn : ℝ)^2 / 2 * (16/9 * 2 * (k h : ℝ)^2 * 2^(b h)) :=
         mul_le_mul_of_nonneg_left A (by positivity)
-    _ = 64/49 * ((k h : ℝ) * Fn)^2 * 2^(b h) := by ring
-    _ ≤ 64/49 * (n : ℝ)^2 * 2^(b h) := by gcongr
+    _ = 16/9 * ((k h : ℝ) * Fn)^2 * 2^(b h) := by ring
+    _ ≤ 16/9 * (n : ℝ)^2 * 2^(b h) := by gcongr
 
 /-- Weighted class squares (C2 draft `class_squares`, statement and proof text unchanged). -/
 theorem class_squares {ι : Type} (s : Finset ι) (z : ι → ℝ) (y : ℝ)
@@ -187,10 +185,10 @@ theorem class_squares {ι : Type} (s : Finset ι) (z : ι → ℝ) (y : ℝ)
     _ = (∑ i ∈ s, z i) * y := by rw [Finset.sum_mul]
     _ ≤ y^2 := by simpa [pow_two] using mul_le_mul_of_nonneg_right allocation hy
 
-/-- **Static pathwise bound**: on every safe cache,
-`Φ ≤ (113/49 + 2^-16) N^2 / 2^240`. No chronology or allocation assumption is used. -/
+/-- **Static pathwise bound** (C1 §4): on every safe cache,
+`Φ ≤ (41/18 + 2^-16) N^2 / 2^240`. No chronology or allocation assumption is used. -/
 theorem potential_static {L : Cache} (s : Safe L) :
-    Φ L ≤ (113/49 + 1/2^16) * (L.length : ℝ)^2 / 2^240 := by
+    Φ L ≤ (41/18 + 1/2^16) * (L.length : ℝ)^2 / 2^240 := by
   set N : ℝ := ((L.length : ℕ) : ℝ) with hN
   set u : ℝ := ((uCount L : ℕ) : ℝ) with hu0
   have u0 : 0 ≤ u := by positivity
@@ -199,7 +197,7 @@ theorem potential_static {L : Cache} (s : Safe L) :
   have classes : u + ∑ h : H, (hCount L h : ℝ) ≤ N := by
     have := class_count L
     rw [hu0, hN]; exact_mod_cast this
-  have heights : ∑ h : H, pairs (F L h) / 2^(b h) ≤ 64/49 * ∑ h : H, (hCount L h : ℝ)^2 / 2^240 := by
+  have heights : ∑ h : H, pairs (F L h) / 2^(b h) ≤ 16/9 * ∑ h : H, (hCount L h : ℝ)^2 / 2^240 := by
     rw [mul_sum]
     exact sum_le_sum fun h _ => by
       have := height_term h (F L h) (hCount L h) (roots_bound s h)
@@ -210,13 +208,11 @@ theorem potential_static {L : Cache} (s : Safe L) :
   set S : ℝ := ∑ h : H, (hCount L h : ℝ)
   have S0 : 0 ≤ S := sum_nonneg fun h _ => by positivity
   have total : u^2 + S^2 ≤ N^2 := by nlinarith
-  have upart : pairs u / 2^239 + (pairs N - pairs u) / 2^240 + pairs N / 2^240 ≤
-      (1/2 * u^2 + N^2) / 2^240 := by
-    rw [show (2 : ℝ)^240 = 2 * 2^239 by norm_num]
-    generalize hT : (2 : ℝ)^239 = T
+  have upart : pairs u / 2^238 + (pairs N - pairs u) / 2^240 ≤ (3/2 * u^2 + 1/2 * N^2) / 2^240 := by
+    rw [show (2 : ℝ)^240 = 4 * 2^238 by norm_num]
+    generalize hT : (2 : ℝ)^238 = T
     have T0 : 0 < T := by rw [← hT]; positivity
-    have e : pairs u / T + (pairs N - pairs u) / (2 * T) + pairs N / (2 * T) =
-        (pairs u + 2 * pairs N) / (2 * T) := by
+    have e : pairs u / T + (pairs N - pairs u) / (4 * T) = (3 * pairs u + pairs N) / (4 * T) := by
       field_simp; ring
     rw [e]
     apply div_le_div_of_nonneg_right _ (by positivity)
@@ -229,15 +225,15 @@ theorem potential_static {L : Cache} (s : Safe L) :
   have e256 : (N : ℝ)^2 / 2^256 = (1/2^16) * N^2 / 2^240 := by
     rw [show (2 : ℝ)^256 = 2^16 * 2^240 by norm_num]; field_simp
   rw [e256]
-  have key : (1/2 * u^2 + N^2) / 2^240 + 64/49 * ((∑ h : H, (hCount L h : ℝ)^2) / 2^240) ≤
-      (113/49) * N^2 / 2^240 := by
+  have key : (3/2 * u^2 + 1/2 * N^2) / 2^240 + 16/9 * ((∑ h : H, (hCount L h : ℝ)^2) / 2^240) ≤
+      (41/18) * N^2 / 2^240 := by
     rw [← mul_div_assoc, ← add_div, div_le_div_iff_of_pos_right (by positivity)]
     nlinarith
   have := add_le_add upart heights
-  calc _ ≤ (1/2 * u^2 + N^2) / 2^240 + 64/49 * ((∑ h : H, (hCount L h : ℝ)^2) / 2^240) +
+  calc _ ≤ (3/2 * u^2 + 1/2 * N^2) / 2^240 + 16/9 * ((∑ h : H, (hCount L h : ℝ)^2) / 2^240) +
         (1/2^16) * N^2 / 2^240 := by linarith
-    _ ≤ (113/49) * N^2 / 2^240 + (1/2^16) * N^2 / 2^240 := by linarith
-    _ = (113/49 + 1/2^16) * N^2 / 2^240 := by ring
+    _ ≤ (41/18) * N^2 / 2^240 + (1/2^16) * N^2 / 2^240 := by linarith
+    _ = (41/18 + 1/2^16) * N^2 / 2^240 := by ring
 
 /-- **Exact pair-charge increment**: `p ≤ Φ(L') - Φ(L)` on every fresh extension of a safe cache. -/
 theorem potential_increment {L : Cache} {x : Key} (y : State) (s : Safe L) (fresh : x ∉ keys L) :
@@ -258,17 +254,17 @@ theorem potential_increment {L : Cache} {x : Key} (y : State) (s : Safe L) (fres
   push_cast
   set N : ℝ := ((L.length : ℕ) : ℝ) with hN
   set u : ℝ := ((uCount L : ℕ) : ℝ) with hu0
-  have em : pairs (N + 1) / 2^240 = pairs N / 2^240 + N / 2^240 := by unfold pairs; ring
-  have e2 : (N + 1)^2 / 2^256 = N^2 / 2^256 + (2 * N + 1) / 2^256 := by ring
   by_cases hu : U x
   · simp only [hu, if_true]
-    have e : pairs (u + 1) / 2^239 + (pairs (N + 1) - pairs (u + 1)) / 2^240 =
-        pairs u / 2^239 + (pairs N - pairs u) / 2^240 + (u / 2^239 + (N - u) / 2^240) := by
+    have e : pairs (u + 1) / 2^238 + (pairs (N + 1) - pairs (u + 1)) / 2^240 =
+        pairs u / 2^238 + (pairs N - pairs u) / 2^240 + (u / 2^238 + (N - u) / 2^240) := by
       unfold pairs; ring
+    have e2 : (N + 1)^2 / 2^256 = N^2 / 2^256 + (2 * N + 1) / 2^256 := by ring
     linarith
   · simp only [hu, if_false, add_zero]
     have e : (pairs (N + 1) - pairs u) / 2^240 = (pairs N - pairs u) / 2^240 + N / 2^240 := by
       unfold pairs; ring
+    have e2 : (N + 1)^2 / 2^256 = N^2 / 2^256 + (2 * N + 1) / 2^256 := by ring
     linarith
 
 /-- Horizon on the number of fresh keys: `q + 2^32 ≤ 2^120 + 2^32`. -/
@@ -292,34 +288,33 @@ theorem hazard_small {L : Cache} (x : Key) (s : Safe L) (short : L.length < Nmax
     rw [hN]; exact_mod_cast this
   have heightTerm0 : 0 ≤ ∑ h : H, (if Completes L x h then (F L h : ℝ) / 2^(b h) else 0) :=
     sum_nonneg fun h _ => by split <;> positivity
-  have heightTerm : ∑ h : H, (if Completes L x h then (F L h : ℝ) / 2^(b h) else 0) ≤ N / 2^231 := by
-    calc _ ≤ ∑ h : H, (F L h : ℝ) / 2^231 := sum_le_sum fun h _ => by
+  have heightTerm : ∑ h : H, (if Completes L x h then (F L h : ℝ) / 2^(b h) else 0) ≤ N / 2^230 := by
+    calc _ ≤ ∑ h : H, (F L h : ℝ) / 2^230 := sum_le_sum fun h _ => by
           split
           · apply div_le_div_of_nonneg_left (by positivity) (by positivity)
             exact pow_le_pow_right₀ (by norm_num) (b_ge h)
           · positivity
-      _ = (∑ h : H, (F L h : ℝ)) / 2^231 := by simp only [div_eq_mul_inv, ← Finset.sum_mul]
-      _ ≤ N / 2^231 := div_le_div_of_nonneg_right Fsum (by positivity)
-  have first0 : 0 ≤ (if U x then u / 2^239 + (N - u) / 2^240 else N / 2^240) := by
+      _ = (∑ h : H, (F L h : ℝ)) / 2^230 := by simp only [div_eq_mul_inv, ← Finset.sum_mul]
+      _ ≤ N / 2^230 := div_le_div_of_nonneg_right Fsum (by positivity)
+  have first0 : 0 ≤ (if U x then u / 2^238 + (N - u) / 2^240 else N / 2^240) := by
     split
     · have : 0 ≤ N - u := by linarith
       positivity
     · positivity
-  have first : (if U x then u / 2^239 + (N - u) / 2^240 else N / 2^240) ≤ N / 2^239 := by
+  have first : (if U x then u / 2^238 + (N - u) / 2^240 else N / 2^240) ≤ N / 2^238 := by
     split
-    · have : (N - u) / 2^240 ≤ (N - u) / 2^239 :=
+    · have : (N - u) / 2^240 ≤ (N - u) / 2^238 :=
         div_le_div_of_nonneg_left (by linarith) (by positivity) (by norm_num)
-      have : u / 2^239 + (N - u) / 2^239 = N / 2^239 := by ring
+      have : u / 2^238 + (N - u) / 2^238 = N / 2^238 := by ring
       linarith
     · exact div_le_div_of_nonneg_left N0 (by positivity) (by norm_num)
   unfold hazard
   constructor
-  · have : 0 ≤ (L.length : ℝ) / 2^240 := by positivity
-    have : 0 ≤ (2 * N + 1) / 2^256 := by positivity
+  · have : 0 ≤ (2 * N + 1) / 2^256 := by positivity
     linarith
-  · have bound : N / 2^239 + N / 2^240 + N / 2^231 + (2 * N + 1) / 2^256 ≤ 1/2^108 := by
-      have : N / 2^239 + N / 2^240 + N / 2^231 + (2 * N + 1) / 2^256 ≤
-          2^121 / 2^239 + 2^121 / 2^240 + 2^121 / 2^231 + (2 * 2^121 + 1) / 2^256 := by gcongr
+  · have bound : N / 2^238 + N / 2^230 + (2 * N + 1) / 2^256 ≤ 1/2^108 := by
+      have : N / 2^238 + N / 2^230 + (2 * N + 1) / 2^256 ≤
+          2^121 / 2^238 + 2^121 / 2^230 + (2 * 2^121 + 1) / 2^256 := by gcongr
       refine this.trans ?_
       norm_num
     linarith

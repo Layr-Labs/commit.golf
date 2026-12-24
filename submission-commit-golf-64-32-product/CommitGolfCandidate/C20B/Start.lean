@@ -78,6 +78,7 @@ theorem SaltEmitted.streams {s t : MachineState} {base y : Nat} {fs : Fields} {v
   · rw [wa]
     apply fast_extend fast
     intro k hk
+    rw [encodeVal, ite_eq_right (show ¬(192 ≤ 128 ∧ 128 < 256) by decide)]
     have lt2 : k < 2 := by omega
     interval_cases k
     · rw [Nat.mul_zero, Nat.add_zero, e.below a]

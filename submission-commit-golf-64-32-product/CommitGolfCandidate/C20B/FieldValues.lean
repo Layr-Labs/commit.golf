@@ -16,17 +16,17 @@ theorem address_ne {a b : Nat} (ha : a < 2^64) (hb : b < 2^64) (ne : a ≠ b) :
 
 def storeFast (s : MachineState) (a y : Nat) : MachineState :=
   ((s.setMem (bv a) (s.getMem (bv y))).setMem (bv (a+8))
-    (s.getMem (bv (y+8)))).setMem (bv (a+16)) (s.getMem (bv (y+16)))
+    (s.getMem (bv (y+8)))).setMem (bv (a+16)) (s.getMem (bv (y+24)))
 
-/-- The first fourteen instructions copy three unchanged source words and
-append the low width-many bits of the fourth word to the carry register. -/
+/-- The first fourteen instructions copy three unchanged source words (`W0, W1, W3`) and
+append the low width-many bits of the third word (`W2`) to the carry register. -/
 theorem write_first_values {s : MachineState} {a b u y r : Nat}
     (c : Cursor a b u s) (src : s.getReg .x27 = bv y) (hi : a+24 < 2^64)
     (sep : y+32 ≤ a) (used : u < 64) :
     let t := seq s (writeFirst r)
     t.mem = (storeFast s a y).mem ∧
-    t.getReg .x1 = maskRemainder (s.getMem (bv (y+24))) r ∧
-    t.getReg .x24 = (s.getReg .x24 ||| (maskRemainder (s.getMem (bv (y+24))) r <<< u)) := by
+    t.getReg .x1 = maskRemainder (s.getMem (bv (y+16))) r ∧
+    t.getReg .x24 = (s.getReg .x24 ||| (maskRemainder (s.getMem (bv (y+16))) r <<< u)) := by
   have addOff (base : Nat) (off : Nat) (h : off < 2048) :
       bv base + signExtend12 (BitVec.ofNat 12 off) = bv (base+off) := by
     rw [smallOff h]
@@ -34,9 +34,9 @@ theorem write_first_values {s : MachineState} {a b u y r : Nat}
   have d8 : bv (y+8) ≠ bv a := address_ne (by omega) (by omega) (by omega)
   have d16 : bv (y+16) ≠ bv a := address_ne (by omega) (by omega) (by omega)
   have d16' : bv (y+16) ≠ bv (a+8) := address_ne (by omega) (by omega) (by omega)
+  have d16'' : bv (y+16) ≠ bv (a+16) := address_ne (by omega) (by omega) (by omega)
   have d24 : bv (y+24) ≠ bv a := address_ne (by omega) (by omega) (by omega)
   have d24' : bv (y+24) ≠ bv (a+8) := address_ne (by omega) (by omega) (by omega)
-  have d24'' : bv (y+24) ≠ bv (a+16) := address_ne (by omega) (by omega) (by omega)
   have shift : u % 18446744073709551616 % 64 = u := by omega
   have add0 (base : Nat) : bv base + signExtend12 0 = bv base := by
     simpa using addOff base 0 (by decide)
@@ -48,8 +48,8 @@ theorem write_first_values {s : MachineState} {a b u y r : Nat}
     getReg_setMem, MachineState.getMem_setPC, MachineState.getMem_setReg, memPC, memReg,
     c.fast, c.used, src, add0, add8, add16, add24, shift, BitVec.toNat_ofNat,
     MachineState.getMem_setMem_ne d8, MachineState.getMem_setMem_ne d16,
-    MachineState.getMem_setMem_ne d16', MachineState.getMem_setMem_ne d24,
-    MachineState.getMem_setMem_ne d24', MachineState.getMem_setMem_ne d24'',
+    MachineState.getMem_setMem_ne d16', MachineState.getMem_setMem_ne d16'',
+    MachineState.getMem_setMem_ne d24, MachineState.getMem_setMem_ne d24',
     storeFast, maskRemainder, Nat.reducePow, and_true]
   rfl
 

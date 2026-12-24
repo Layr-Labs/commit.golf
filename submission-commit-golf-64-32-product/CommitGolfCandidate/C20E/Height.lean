@@ -37,9 +37,9 @@ theorem band_width (k n : Nat) (hk : k ≤ 16) (b : band k n) : storedWidth n = 
     interval_cases k <;> norm_num [levelWidth] at b ⊢ <;> split_ifs <;> omega
 
 theorem width_path (c : Compression) (d : DigestTape) (i : Index) (k : Nat) (hk : k ≤ 16) :
-    (gradedHeap c d (nodeAt i.val k)).toNat < 2 ^ levelWidth k ∧
-    (gradedHeap c d (nodeAt i.val k ^^^ 1)).toNat < 2 ^ levelWidth k := by
-  have h (n : Nat) (b : band k n) : (gradedHeap c d n).toNat < 2^levelWidth k := by
+    w2Bound (gradedHeap c d (nodeAt i.val k)).toNat (levelWidth k - 192) ∧
+    w2Bound (gradedHeap c d (nodeAt i.val k ^^^ 1)).toNat (levelWidth k - 192) := by
+  have h (n : Nat) (b : band k n) : w2Bound (gradedHeap c d n).toNat (levelWidth k - 192) := by
     rw [← band_width k n hk b]
     exact heap_bound c d n (lt_of_lt_of_le (by positivity) b.1)
   exact ⟨h _ (band_path i k hk).1,h _ (band_path i k hk).2⟩
@@ -47,7 +47,7 @@ theorem width_path (c : Compression) (d : DigestTape) (i : Index) (k : Nat) (hk 
 theorem ordinary (c : Compression) (d : DigestTape) (i : Index) (k : Nat) (hk : k < 8)
     (K : T.Key) (key : K.toNat = oriented (nodeAt i.val k)
       (gradedHeap c d (nodeAt i.val k)).toNat (gradedHeap c d (nodeAt i.val k ^^^ 1)).toNat) :
-    (gradedHeap c d (nodeAt i.val (k+1))).toNat = (c K).toNat % 2^levelWidth (k+1) := by
+    (gradedHeap c d (nodeAt i.val (k+1))).toNat = maskW2 (c K).toNat (levelWidth (k+1) - 192) := by
   have b := (band_path i (k+1) (by omega)).1
   have e := band_width _ _ (by omega : k+1 ≤ 16) b
   have g : 65536 ≤ nodeAt i.val (k+1) ∧ nodeAt i.val (k+1) < LENGTH := by
@@ -60,9 +60,9 @@ theorem ordinary (c : Compression) (d : DigestTape) (i : Index) (k : Nat) (hk : 
 theorem hardened (c : Compression) (d : DigestTape) (i : Index) (h : T.H)
     (K : T.Key) (key : K.toNat = oriented (nodeAt i.val (h.val+8))
       (gradedHeap c d (nodeAt i.val (h.val+8))).toNat
-      (gradedHeap c d (nodeAt i.val (h.val+8) ^^^ 1)).toNat + 2^496*(h.val+10)) :
+      (gradedHeap c d (nodeAt i.val (h.val+8) ^^^ 1)).toNat + 2^432*(h.val+10)) :
     (gradedHeap c d (nodeAt i.val (h.val+8+1))).toNat =
-      (c (ck c (padN h) K (T.k h-1))).toNat % 2^T.b h := by
+      maskW2 (c (ck c (padN h) K (T.k h-1))).toNat (T.b h - 192) := by
   have hh := h.isLt
   obtain ⟨l,r,e⟩ := band_hard _ _ (by omega) (by omega)
     (band_path i (h.val+8+1) (by omega)).1

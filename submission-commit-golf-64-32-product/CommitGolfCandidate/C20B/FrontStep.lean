@@ -22,8 +22,8 @@ structure FrontK (td : TD) (b len a : Nat) (fs : Fields) (ns : List Nat) (s : Ma
   k64 : s.getReg .x11 = 64
   k256 : s.getReg .x12 = 256
   mask : s.getReg .x14 = tagMask
-  k103 : s.getReg .x13 = bv 103
-  k110 : s.getReg .x16 = bv 111
+  k103 : s.getReg .x13 = bv 102
+  k110 : s.getReg .x16 = bv 110
 
 theorem FrontK.pc {td : TD} {b len a : Nat} {fs : Fields} {ns : List Nat} {s : MachineState}
     (h : FrontK td b len a fs ns s) (w : Word) : FrontK td b len a fs ns (s.setPC w) :=
@@ -113,9 +113,9 @@ theorem front_fieldK {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {R
     hf.data.move lo lim (fun z _ hi => keep z hi)⟩,st.x11.trans h.k64,st.x12.trans h.k256,st.x14.trans h.mask,
     st.x13.trans h.k103,st.x16.trans h.k110⟩
 
-/-- An honest leaf-type frontier node (heights 15 and 16) fits its field. -/
+/-- An honest leaf-type frontier node (heights 15 and 16) fits its field under `swapW23`. -/
 theorem leaf_fits (c : Compression) (T : DigestTape) {n : Nat} (lo : 256 ≤ n) (hi : n < 1024) :
-    (gradedHeap c T n).toNat < 2^(capWidth n) := by
+    (GradedParent.C2.T.swapW23 (gradedHeap c T n)).toNat < 2^(capWidth n) := by
   rw [capWidth, ite_eq_left lo]
   refine lt_of_lt_of_le (heap_hard c T lo (by omega)) (Nat.pow_le_pow_right (by decide) ?_)
   unfold hardIndex

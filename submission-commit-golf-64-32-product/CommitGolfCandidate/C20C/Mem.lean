@@ -200,7 +200,7 @@ theorem add_lit (x : Word) (a b : Nat) :
     x + BitVec.ofNat 64 a + BitVec.ofNat 64 b = x + BitVec.ofNat 64 (a + b) := by
   rw [BitVec.add_assoc, BitVec.ofNat_add_ofNat]
 
-theorem at_of_pc {s : MachineState} {p k : Nat} (pc : At p s) (lt : p + k < 14346) :
+theorem at_of_pc {s : MachineState} {p k : Nat} (pc : At p s) (lt : p + k < 14349) :
     At (p + k) (s.setPC (s.pc + BitVec.ofNat 64 (4 * k))) := by
   unfold At C19B.At at *
   change (s.pc + BitVec.ofNat 64 (4 * k)).toNat = _

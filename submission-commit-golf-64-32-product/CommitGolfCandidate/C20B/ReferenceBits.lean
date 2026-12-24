@@ -64,16 +64,20 @@ theorem stored_carry_byte {s : MachineState} {base : Nat} {bits : List Bool} {wo
   exact carry_byte h j bound
 
 /-- The residual portion of each split field comes from the low bits
-of its fourth word, starting at exactly bit 192 of the digest. -/
+of its third word (`W2`, starting at bit 128) under the `drop22_23` (`swapW23`) layout. -/
 theorem reference_remainder (digest : Digest) (r : Nat) (hr : r < 64) :
     restPart (192+r) digest =
-      (List.range r).map (digest.extractLsb' 192 64).getLsbD := by
-  simp only [restPart, fieldBits, show (192+r)/64=3 by omega, Nat.reduceMul]
+      (List.range r).map (digest.extractLsb' 128 64).getLsbD := by
+  simp only [restPart, fieldBits, encodeVal, show 192 ≤ 192+r ∧ 192+r < 256 by omega,
+    and_self, ↓reduceIte, show (192+r)/64=3 by omega, Nat.reduceMul]
   apply List.ext_getElem
   · simp
   · intro j h₁ h₂
     have hj : j < r := by simpa using h₂
     simp only [List.getElem_drop, List.getElem_map, List.getElem_range,
       BitVec.getLsbD_extractLsb', decide_eq_true (by omega : j < 64), Bool.true_and]
+    rw [GradedParent.C2.T.swapW23_getLsbD _ (192 + j) (by omega)]
+    simp [show ¬(192 + j < 128) by omega, show ¬(192 + j < 192) by omega,
+      show 192 + j - 64 = 128 + j by omega]
 
 end C20B

@@ -90,14 +90,14 @@ private theorem even_arm {o : Oracle} {s : MachineState} {v A Q I : Nat} (pc : A
   have gr4 : ∀ q, q ≠ .x10 → q ≠ .x11 → q ≠ .x12 → q ≠ .x13 → s4.getReg q = s.getReg q := by
     intro q h10 h11 h12 h13; rw [G4, G3 q h10 h12, G2, G1 q h10 h11 h12 h13]
   -- tags + 16B salt + perm args
-  obtain ⟨R5, A5, ⟨u15, u10, u11, u12, u13, w56, w216, w224, w232⟩, G5, M5⟩ :=
+  obtain ⟨R5, A5, ⟨u15, u10, u11, u12, u13, w48, w208, w224, w232⟩, G5, M5⟩ :=
     pEven3_run (o := o) A4 c5
       (by rw [gr4 _ (by decide) (by decide) (by decide) (by decide)]; exact r14)
       (by rw [gr4 _ (by decide) (by decide) (by decide) (by decide)]; exact r15)
       (by rw [gr4 _ (by decide) (by decide) (by decide) (by decide)]; exact r19)
       hI alv hv alA hA hvA
   obtain ⟨s5, hs5⟩ : ∃ s5, s5 = seq s4 pEven3 := ⟨_, rfl⟩
-  rw [← hs5] at R5 A5 u15 u10 u11 u12 u13 w56 w216 w224 w232 G5 M5
+  rw [← hs5] at R5 A5 u15 u10 u11 u12 u13 w48 w208 w224 w232 G5 M5
   have PIN : (pin s5 (v + 40)).toNat = pinEvenN (o.compression (cin s v)).toNat (nw s (v + 64) 16)
       (o.compression (cin s (v + 192))).toNat
       ((s.getMem (bv A)).toNat + 2 ^ 64 * (s.getMem (bv (A + 8))).toNat)
@@ -110,14 +110,18 @@ private theorem even_arm {o : Oracle} {s : MachineState} {v A Q I : Nat} (pc : A
     have e40 : (s5.getMem (bv (v + 40))).toNat = (o.compression (cin s v)).toNat / 2 ^ 64 % 2 ^ 64 := by
       rw [M5 _ (by omega) (by omega) (by omega) (by omega) (by omega) (by omega),
         M4 _ (by omega) (by omega) (by omega), gm3, show v + 40 = v + 32 + 8 by ring, q1]
-    have e48 : (s5.getMem (bv (v + 48))).toNat = (o.compression (cin s v)).toNat / 2 ^ 128 % 2 ^ 64 := by
-      rw [M5 _ (by omega) (by omega) (by omega) (by omega) (by omega) (by omega),
+    have e48 : (s5.getMem (bv (v + 48))).toNat =
+        (o.compression (cin s v)).toNat / 2 ^ 128 % 2 ^ 48 + I / 4096 * 2 ^ 48 := by
+      rw [w48, replaceHalfword_three, trunc16_mod _ (by omega), Nat.mod_eq_of_lt (show I / 4096 < 2 ^ 16 by omega),
         M4 _ (by omega) (by omega) (by omega), gm3, show v + 48 = v + 32 + 16 by ring, q2]
-    have e56 : (s5.getMem (bv (v + 56))).toNat =
-        (o.compression (cin s v)).toNat / 2 ^ 192 % 2 ^ 48 + I / 4096 * 2 ^ 48 := by
-      rw [w56, replaceHalfword_three, trunc16_mod _ (by omega), Nat.mod_eq_of_lt (show I / 4096 < 2 ^ 16 by omega),
+      rw [Nat.mod_mod_of_dvd _ (by norm_num)]
+    have e56 : (s5.getMem (bv (v + 56))).toNat = (o.compression (cin s v)).toNat / 2 ^ 192 % 2 ^ 64 := by
+      rw [M5 _ (by omega) (by omega) (by omega) (by omega) (by omega) (by omega),
         M4 _ (by omega) (by omega) (by omega), gm3, show v + 56 = v + 32 + 24 by ring, q3]
-    have hq : nw s5 (v + 40) 3 = (o.compression (cin s v)).toNat / 2 ^ 64 % 2 ^ 176 + 2 ^ 176 * (I / 4096) := by
+      have := (o.compression (cin s v)).isLt; omega
+    have hq : nw s5 (v + 40) 3 =
+        (o.compression (cin s v)).toNat / 2 ^ 64 % 2 ^ 112 + 2 ^ 112 * (I / 4096) +
+          2 ^ 128 * ((o.compression (cin s v)).toNat / 2 ^ 192 % 2 ^ 64) := by
       simp only [nw, Nat.mul_zero, Nat.add_zero, show v + 40 + 8 = v + 48 by ring, show v + 48 + 8 = v + 56 by ring]
       rw [e40, e48, e56]; have := (o.compression (cin s v)).isLt; omega
     have hm : nw s5 (v + 64) 16 = nw s (v + 64) 16 := by
@@ -126,13 +130,15 @@ private theorem even_arm {o : Oracle} {s : MachineState} {v A Q I : Nat} (pc : A
       exact back4 _ (by omega) (by omega) (by omega) (by omega)
     obtain ⟨r0, r1, r2, r3⟩ := words_of_nw4 s4 (v + 192)
     rw [N4] at r0 r1 r2 r3
-    have hr : nw s5 (v + 192) 4 = (o.compression (cin s (v + 192))).toNat % 2 ^ 240 +
-        2 ^ 240 * ((I / 2 * 416) % 2 ^ 16) := by
-      rw [nw_four, M5 _ (by omega) (by omega) (by omega) (by omega) (by omega) (by omega),
-        M5 _ (by omega) (by omega) (by omega) (by omega) (by omega) (by omega),
-        M5 _ (by omega) (by omega) (by omega) (by omega) (by omega) (by omega),
-        show v + 192 + 24 = v + 216 by ring, w216, replaceHalfword_three, trunc16_mod _ (by omega),
-        r0, r1, r2, show v + 216 = v + 192 + 24 by ring, r3]
+    have hr : nw s5 (v + 192) 4 =
+        (o.compression (cin s (v + 192))).toNat % 2 ^ 176 +
+          2 ^ 176 * ((I / 2 * 416) % 2 ^ 16) +
+          2 ^ 192 * ((o.compression (cin s (v + 192))).toNat / 2 ^ 192 % 2 ^ 64) := by
+      rw [nw_four, M5 (v + 192) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega),
+        M5 (v + 192 + 8) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega),
+        M5 (v + 192 + 24) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega),
+        show v + 192 + 16 = v + 208 by ring, w208, replaceHalfword_three, trunc16_mod _ (by omega),
+        r0, r1, show v + 208 = v + 192 + 16 by ring, r2, r3]
       have := (o.compression (cin s (v + 192))).isLt; omega
     have hs : nw s5 (v + 224) 2 = (s.getMem (bv A)).toNat + 2 ^ 64 * (s.getMem (bv (A + 8))).toNat := by
       simp only [nw, Nat.mul_zero, Nat.add_zero, show v + 224 + 8 = v + 232 by ring]
@@ -287,7 +293,7 @@ private theorem odd_arm {o : Oracle} {s : MachineState} {v A Q I : Nat} (pc : At
   have back4 : ∀ a, a % 8 = 0 → a + 8 ≤ W64 → (a + 8 ≤ 4096 ∨ 4304 ≤ a) →
       s4.getMem (bv a) = s.getMem (bv a) := fun a al ha out => by
     rw [M4 a al ha (by omega), gm3, M2 a al ha (by omega), gm1, Mc a al ha (by omega), M0 a al ha (by omega) (by omega)]
-  have m5_sc : ∀ a, a % 8 = 0 → a + 8 ≤ W64 → a ≠ 4264 → a ≠ 4272 → (a + 8 ≤ 4240 ∨ 4304 ≤ a) →
+  have m5_sc : ∀ a, a % 8 = 0 → a + 8 ≤ W64 → a ≠ 4256 → a ≠ 4288 → (a + 8 ≤ 4240 ∨ 4304 ≤ a) →
       s5.getMem (bv a) = sc.getMem (bv a) := fun a al ha n1 n2 out => by
     rw [M5 a al ha n1 n2, M4 a al ha (by omega), gm3, M2 a al ha (by omega), gm1]
   have m4_s2 : ∀ a, a % 8 = 0 → a + 8 ≤ W64 → (a + 8 ≤ 4272 ∨ 4304 ≤ a) →
@@ -327,28 +333,30 @@ private theorem odd_arm {o : Oracle} {s : MachineState} {v A Q I : Nat} (pc : At
         Wc j hj, M0 (v + 8 * j) (by omega) (by omega) (by rcases hvS with h | h <;> omega) (by rcases hvS with h | h <;> omega)]
     obtain ⟨r0, r1, r2, r3⟩ := words_of_nw4 s2 4240
     rw [N2] at r0 r1 r2 r3
-    have hr : nw s5 4240 4 = (o.compression (cin s (v + 128))).toNat % 2 ^ 240 + 2 ^ 240 * (I / 4096) := by
+    have hr : nw s5 4240 4 =
+        (o.compression (cin s (v + 128))).toNat % 2 ^ 176 + 2 ^ 176 * (I / 4096) +
+          2 ^ 192 * ((o.compression (cin s (v + 128))).toNat / 2 ^ 192 % 2 ^ 64) := by
       rw [nw_four,
         M5 4240 (by decide) (by decide) (by decide) (by decide),
         M5 4248 (by decide) (by decide) (by decide) (by decide),
-        M5 4256 (by decide) (by decide) (by decide) (by decide),
-        show 4240 + 24 = 4264 by norm_num, wT, replaceHalfword_three, trunc16_mod _ (by omega),
+        M5 4264 (by decide) (by decide) (by decide) (by decide),
+        show 4240 + 16 = 4256 by norm_num, wT, replaceHalfword_three, trunc16_mod _ (by omega),
         Nat.mod_eq_of_lt (show I / 4096 < 2 ^ 16 by omega),
         m4_s2 4240 (by decide) (by decide) (Or.inl (by decide)),
         m4_s2 4248 (by decide) (by decide) (Or.inl (by decide)),
         m4_s2 4256 (by decide) (by decide) (Or.inl (by decide)),
         m4_s2 4264 (by decide) (by decide) (Or.inl (by decide)),
-        r0, r1, r2, show 4264 = 4240 + 24 by norm_num, r3]
+        r0, r1, show 4256 = 4240 + 16 by norm_num, r2, show 4264 = 4240 + 24 by norm_num, r3]
       have := (o.compression (cin s (v + 128))).isLt; omega
     obtain ⟨q0, q1, q2, _⟩ := words_of_nw4 s4 4272
     rw [N4] at q0 q1 q2
     have hq : nw s5 4272 3 =
-        (o.compression (cin s (v + 192))).toNat % 2 ^ 48 +
-          2 ^ 48 * ((I / 2 * 416 + 216) % 2 ^ 16) +
-          2 ^ 64 * ((o.compression (cin s (v + 192))).toNat / 2 ^ 64 % 2 ^ 128) := by
+        (o.compression (cin s (v + 192))).toNat % 2 ^ 176 +
+          2 ^ 176 * ((I / 2 * 416 + 216) % 2 ^ 16) := by
       simp only [nw, Nat.mul_zero, Nat.add_zero, show 4272 + 8 = 4280 by norm_num, show 4280 + 8 = 4288 by norm_num]
-      rw [wO, replaceHalfword_three, trunc16_mod _ (by omega),
-        M5 _ (by omega) (by omega) (by omega) (by omega), M5 _ (by omega) (by omega) (by omega) (by omega),
+      rw [M5 4272 (by decide) (by decide) (by decide) (by decide),
+        M5 4280 (by decide) (by decide) (by decide) (by decide),
+        wO, replaceHalfword_three, trunc16_mod _ (by omega),
         q0, show 4280 = 4272 + 8 by norm_num, q1, show 4288 = 4272 + 16 by norm_num, q2]
       have := (o.compression (cin s (v + 192))).isLt; omega
     rw [hs, hm, hr, hq]; unfold pinOddN; ring

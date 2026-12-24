@@ -12,14 +12,14 @@ set_option maxHeartbeats 2400000
 
 def writeFirstM (d r : Nat) : List Instr :=
   [.LD .x1 .x27 0, .SD .x15 .x1 (BitVec.ofNat 12 d), .LD .x1 .x27 8, .SD .x15 .x1 (BitVec.ofNat 12 (d+8)),
-   .LD .x1 .x27 16, .SD .x15 .x1 (BitVec.ofNat 12 (d+16)),
-   .LD .x1 .x27 24, .AND .x1 .x1 .x14,
+   .LD .x1 .x27 24, .SD .x15 .x1 (BitVec.ofNat 12 (d+16)),
+   .LD .x1 .x27 16, .AND .x1 .x1 .x14,
    .SLL .x2 .x1 .x23, .OR .x24 .x24 .x2, .ADDI .x2 .x23 (BitVec.ofNat 12 r)]
 
 def writeFirstBM (d r : Nat) : List Instr :=
   [.LD .x1 .x27 0, .SD .x15 .x1 (BitVec.ofNat 12 d), .LD .x1 .x27 8, .SD .x15 .x1 (BitVec.ofNat 12 (d+8)),
-   .LD .x1 .x27 16, .SD .x15 .x1 (BitVec.ofNat 12 (d+16)),
-   .LD .x1 .x27 24, .AND .x1 .x1 .x14,
+   .LD .x1 .x27 24, .SD .x15 .x1 (BitVec.ofNat 12 (d+16)),
+   .LD .x1 .x27 16, .AND .x1 .x1 .x14,
    .SLL .x3 .x1 .x2, .OR .x24 .x24 .x3, .ADDI .x23 .x2 (BitVec.ofNat 12 r)]
 
 def fieldM (d r : Nat) : List Instr := writeFirstM d r ++ tailK
@@ -158,8 +158,8 @@ count against `x7 = 64 - r`, spills with a shift of `-u` (mod 64) and lowering t
 and both paths end in `addi x23,x23,r`. -/
 def writeFirstMZ (d : Nat) : List Instr :=
   [.LD .x1 .x27 0, .SD .x15 .x1 (BitVec.ofNat 12 d), .LD .x1 .x27 8, .SD .x15 .x1 (BitVec.ofNat 12 (d+8)),
-   .LD .x1 .x27 16, .SD .x15 .x1 (BitVec.ofNat 12 (d+16)),
-   .LD .x1 .x27 24, .AND .x1 .x1 .x14,
+   .LD .x1 .x27 24, .SD .x15 .x1 (BitVec.ofNat 12 (d+16)),
+   .LD .x1 .x27 16, .AND .x1 .x1 .x14,
    .SLL .x2 .x1 .x23, .OR .x24 .x24 .x2]
 def spillZ : List Instr :=
   [.SUB .x3 .x0 .x23, .SD .x22 .x24 0, .SRL .x24 .x1 .x3, .ADDI .x23 .x23 4032, .ADDI .x22 .x22 8]

@@ -12,7 +12,7 @@ def flagsA (s : MachineState) (t : Nat) : Finset Nat :=
   (Finset.Icc 256 t).filter fun j => mb s (1024 + j) ≠ 0
 
 def wcnt (s : MachineState) (t : Nat) : Nat :=
-  cnt s (min t 255) + 14 * (flagsA s t).card
+  cnt s (min t 255) + 17 * (flagsA s t).card
 
 theorem wcnt_eq {s n : MachineState} (h : LowFrame s n) {t : Nat} (ht : t ≤ 511) :
     wcnt n t = wcnt s t := by
@@ -49,7 +49,7 @@ theorem wcnt_split1 (s : MachineState) {j : Nat} (hj : j < 255) :
   exact cnt_split s j
 
 theorem wcnt_splitA (s : MachineState) (k : Nat) :
-    wcnt s (256 + k) = wcnt s (255 + k) + if mb s (1024 + (256 + k)) = 0 then 0 else 14 := by
+    wcnt s (256 + k) = wcnt s (255 + k) + if mb s (1024 + (256 + k)) = 0 then 0 else 17 := by
   unfold wcnt
   have hm1 : min (256 + k) 255 = 255 := by omega
   have hm2 : min (255 + k) 255 = 255 := by omega
@@ -79,7 +79,7 @@ theorem wcnt_byte_out (s : MachineState) (x : Word) (v : BitVec 8) {t : Nat} (ht
 
 theorem wcnt_byte_hi (s : MachineState) (x : Word) (v : BitVec 8)
     (hx : 1280 ≤ x.toNat ∧ x.toNat ≤ 1535) :
-    wcnt (s.setByte x v) 511 ≤ wcnt s 511 + 14 := by
+    wcnt (s.setByte x v) 511 ≤ wcnt s 511 + 17 := by
   unfold wcnt
   have hc : cnt (s.setByte x v) (min 511 255) = cnt s (min 511 255) := by
     unfold cnt flags
@@ -126,7 +126,7 @@ theorem wcnt_byte_lo (s : MachineState) (x : Word) (v : BitVec 8)
   omega
 
 theorem wtransfer {b : Block} {p : Nat} {s n : MachineState} {i : Instr} {fee t : Nat}
-    (hp : At p s) (small : p < 14346) (hs : Holds (b.pre p) s) (ok : row b p = true)
+    (hp : At p s) (small : p < 14349) (hs : Holds (b.pre p) s) (ok : row b p = true)
     (hi : instr p = some i) (step : Move s i n fee) (ht : t ≤ 511)
     (no_unsafe_sb : ∀ a v off, i = .SB a v off → sbSafe (b.pre p) a off = true) :
     ∃ (q : Nat × AState) (d : Nat), edge b p d q = true ∧ At q.1 n ∧

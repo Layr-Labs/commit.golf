@@ -45,7 +45,7 @@ theorem at_record {x : CheckInput} {s t : MachineState}
   · rw [regs.common.x23,off];rfl
   · intro n hn
     rw [slots_zero high n hn]
-    positivity
+    exact ⟨by positivity, by decide⟩
 
 /-- The exact C20C interface. Both alternatives run the actual check image
 from the ABI initial state, emit no rows and keep the original oracle. -/

@@ -11,7 +11,7 @@ set_option exponentiation.threshold 2048
 prefix have different endpoints during the three streaming passes. -/
 structure Record (b : Ctx) (msg : MessageAt) (tree : Tree) (m : Mem)
     (future done groups : Nat) : Prop where
-  pad : rd m 32 240 = 0
+  pad : rd m 32 256 = 0
   raw : ∀ i, future ≤ i → i < 16777216 → Literal msg m i
   past : ∀ i, i < done → Saved b msg m i
   level : ∀ i, i < groups → Node tree m (262144+i)

@@ -12,14 +12,14 @@ holding `64+r`, so no closing copy into `x23` is needed. -/
 
 def writeFirstMI (d r : Nat) : List Instr :=
   [.LD .x1 .x27 0, .SD .x15 .x1 (BitVec.ofNat 12 d), .LD .x1 .x27 8, .SD .x15 .x1 (BitVec.ofNat 12 (d+8)),
-   .LD .x1 .x27 16, .SD .x15 .x1 (BitVec.ofNat 12 (d+16)),
-   .LD .x1 .x27 24, .AND .x1 .x1 .x14,
+   .LD .x1 .x27 24, .SD .x15 .x1 (BitVec.ofNat 12 (d+16)),
+   .LD .x1 .x27 16, .AND .x1 .x1 .x14,
    .SLL .x2 .x1 .x23, .OR .x24 .x24 .x2, .ADDI .x23 .x23 (BitVec.ofNat 12 r)]
 
 def writeFirstNI (r : Nat) : List Instr :=
   [.LD .x1 .x27 0, .SD .x15 .x1 0, .LD .x1 .x27 8, .SD .x15 .x1 8,
-   .LD .x1 .x27 16, .SD .x15 .x1 16, .ADDI .x15 .x15 24,
-   .LD .x1 .x27 24,
+   .LD .x1 .x27 24, .SD .x15 .x1 16, .ADDI .x15 .x15 24,
+   .LD .x1 .x27 16,
    .SLL .x2 .x1 .x23, .OR .x24 .x24 .x2, .ADDI .x23 .x23 (BitVec.ofNat 12 r)]
 
 def spillI (c : Reg) : List Instr :=

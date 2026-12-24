@@ -54,7 +54,7 @@ theorem rootMap (b : Ctx) (msg : MessageAt) (tree : Tree) :
     Maps b 0 0 rootOps (Band b msg tree 1) (Final b msg tree) := by
   intro d p
   obtain ⟨r,e⟩ := copyWhole b d
-  refine ⟨⟨p.endTape,(e.read (by decide)).trans p.pad,?_,?_⟩,r.trans (e.read (by decide)).symm⟩
+  refine ⟨⟨p.endTape,⟨(e.read (by decide)).trans p.pad.1,(e.read (by decide)).trans p.pad.2⟩,?_,?_⟩,r.trans (e.read (by decide)).symm⟩
   · intro i hi
     exact e.saved (p.saved i hi) (by unfold spanAt rootAddr;omega)
   · intro j lo hi

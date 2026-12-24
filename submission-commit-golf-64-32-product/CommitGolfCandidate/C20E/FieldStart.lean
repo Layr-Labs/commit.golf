@@ -23,9 +23,9 @@ structure FieldStart (s t : MachineState) (A B D u r : Nat) : Prop where
   x27 : t.getReg .x27 = bv D
   mem0 : t.getMem (bv D) = s.getMem (bv A)
   mem1 : t.getMem (bv (D+8)) = s.getMem (bv (A+8))
-  mem2 : t.getMem (bv (D+16)) = s.getMem (bv (A+16))
+  mem2 : t.getMem (bv (D+24)) = s.getMem (bv (A+16))
   regs : ∀ q, FPKept q → t.getReg q = s.getReg q
-  mem : ∀ a, a%8=0 → a+8 ≤ W64 → (a+8 ≤ D ∨ D+24 ≤ a) → t.getMem (bv a) = s.getMem (bv a)
+  mem : ∀ a, a%8=0 → a+8 ≤ W64 → (a+8 ≤ D ∨ a = D+16 ∨ D+32 ≤ a) → t.getMem (bv a) = s.getMem (bv a)
 
 /-- Frontier nodes use the level bit reader with a variable destination
 in the cap array. -/

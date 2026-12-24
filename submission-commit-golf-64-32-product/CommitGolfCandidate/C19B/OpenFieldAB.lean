@@ -15,16 +15,16 @@ pair costs two cycles less than two `fieldN` writers. -/
 def tailA : List Instr := .BLTU .x2 .x11 24 :: spillK
 def writeFirstA (d r : Nat) : List Instr :=
   [.LD .x1 .x27 0, .SD .x15 .x1 (BitVec.ofNat 12 d), .LD .x1 .x27 8, .SD .x15 .x1 (BitVec.ofNat 12 (d+8)),
-   .LD .x1 .x27 16, .SD .x15 .x1 (BitVec.ofNat 12 (d+16)),
-   .LD .x1 .x27 24,
+   .LD .x1 .x27 24, .SD .x15 .x1 (BitVec.ofNat 12 (d+16)),
+   .LD .x1 .x27 16,
    .SLL .x2 .x1 .x23, .OR .x24 .x24 .x2, .ADDI .x2 .x23 (BitVec.ofNat 12 r)]
 
 def fieldA (d r : Nat) : List Instr := writeFirstA d r ++ tailA
 
 def writeFirstB (d r : Nat) : List Instr :=
   [.LD .x1 .x27 0, .SD .x15 .x1 (BitVec.ofNat 12 d), .LD .x1 .x27 8, .SD .x15 .x1 (BitVec.ofNat 12 (d+8)),
-   .LD .x1 .x27 16, .SD .x15 .x1 (BitVec.ofNat 12 (d+16)),
-   .LD .x1 .x27 24,
+   .LD .x1 .x27 24, .SD .x15 .x1 (BitVec.ofNat 12 (d+16)),
+   .LD .x1 .x27 16,
    .SLL .x3 .x1 .x2, .OR .x24 .x24 .x3, .ADDI .x23 .x2 (BitVec.ofNat 12 r)]
 
 def spillB : List Instr :=

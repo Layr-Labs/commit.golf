@@ -19,19 +19,17 @@ def SaltAt (i : Index) (s : MachineState) (salt : Salt120) : Prop :=
 
 /-- The inverse writes 200 bytes to scratch. For even positions, words 23–24 (312, 320) hold the
 128-bit salt; for odd positions, words 0–1 (128, 136) hold it. -/
-theorem inverse_salt (s : MachineState) (o : Oracle) (d : TD) (i : Index)
-    (hon : oddSide (o.permutation.symm (raw (sparse d) i)) = !decide (i.val % 2 = 0)) :
+theorem inverse_salt (s : MachineState) (o : Oracle) (d : TD) (i : Index) :
     SaltAt i (writeBits s (bv 128) (o.permutation.symm (raw (sparse d) i)))
       (recoverSalt (sparse d) (perm o) i) := by
   let ans : BitVec 1600 := o.permutation.symm (raw (sparse d) i)
   have hsalt : recoverSalt (sparse d) (perm o) i =
       if i.val % 2 = 0 then ans.extractLsb' 1472 128 else ans.extractLsb' 0 128 := by
-    change saltField ans = _
-    unfold saltField
-    rw [show oddSide ans = !decide (i.val % 2 = 0) from hon]
+    change saltFieldB (!decide (c3pEven i)) ans = _
+    unfold saltFieldB c3pEven
     by_cases he : i.val % 2 = 0
-    · rw [if_pos he, show decide (i.val % 2 = 0) = true from decide_eq_true he]; rfl
-    · rw [if_neg he, show decide (i.val % 2 = 0) = false from decide_eq_false he]; rfl
+    · simp only [he, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte]; rfl
+    · simp only [he, decide_false, Bool.not_false, ↓reduceIte]; rfl
   rw [hsalt]
   unfold SaltAt
   by_cases he : i.val % 2 = 0

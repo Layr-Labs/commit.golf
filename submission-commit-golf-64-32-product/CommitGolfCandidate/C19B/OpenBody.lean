@@ -34,7 +34,7 @@ theorem Stable.rest {s t : MachineState} (a : Stable s t) : Rest s t :=
 node (`x17`, so a sibling address is one `XOR`), the 48-bit tag mask (`x14`) and `Hi`. -/
 def Consts (s : MachineState) : Prop :=
   s.getReg .x17 = 8589934624 ∧ s.getReg .x14 = 281474976710655 ∧
-    Hi s = (208#64, 9126805680#64, 16777216#64, 25#64)
+    Hi s = (72057594037927935#64, 208#64, 9126805680#64, 8#64, 16777216#64, 26#64)
 
 theorem Consts.pc {s : MachineState} (h : Consts s) (x : Word) : Consts (s.setPC x) :=
   ⟨h.1,h.2.1,h.2.2⟩
@@ -43,13 +43,17 @@ theorem Consts.move {s t : MachineState} (h : Consts s) (r : Rest s t) : Consts 
   ⟨r.x17.trans h.1,r.x14.trans h.2.1,r.hi.trans h.2.2⟩
 
 theorem Consts.x29 {s : MachineState} (k : Consts s) : s.getReg .x29 = 208#64 :=
-  congrArg (fun h : Word × Word × Word × Word => h.1) k.2.2
+  congrArg (fun h : Word × Word × Word × Word × Word × Word => h.2.1) k.2.2
 theorem Consts.x31 {s : MachineState} (k : Consts s) : s.getReg .x31 = 9126805680#64 :=
-  congrArg (fun h : Word × Word × Word × Word => h.2.1) k.2.2
+  congrArg (fun h : Word × Word × Word × Word × Word × Word => h.2.2.1) k.2.2
+theorem Consts.x4 {s : MachineState} (k : Consts s) : s.getReg .x4 = 72057594037927935#64 :=
+  congrArg (fun h : Word × Word × Word × Word × Word × Word => h.1) k.2.2
+theorem Consts.x8 {s : MachineState} (k : Consts s) : s.getReg .x8 = 8#64 :=
+  congrArg (fun h : Word × Word × Word × Word × Word × Word => h.2.2.2.1) k.2.2
 theorem Consts.x30 {s : MachineState} (k : Consts s) : s.getReg .x30 = 16777216#64 :=
-  congrArg (fun h : Word × Word × Word × Word => h.2.2.1) k.2.2
-theorem Consts.x7 {s : MachineState} (k : Consts s) : s.getReg .x7 = 25#64 :=
-  congrArg (fun h : Word × Word × Word × Word => h.2.2.2) k.2.2
+  congrArg (fun h : Word × Word × Word × Word × Word × Word => h.2.2.2.2.1) k.2.2
+theorem Consts.x7 {s : MachineState} (k : Consts s) : s.getReg .x7 = 26#64 :=
+  congrArg (fun h : Word × Word × Word × Word × Word × Word => h.2.2.2.2.2) k.2.2
 
 
 def Space (a n : Nat) : Prop :=
@@ -67,7 +71,7 @@ def RecordBody : Prop :=
    s.getReg .x5 = 0 → s.getReg .x9 = 8589934592 → s.getReg .x28 = 9126805504 →
    s.getReg .x18 = bv i → Readable i → (s.getMem (s.getReg .x18)).toNat < 16777216 →
    Consts s → u < 64 → Space a 392 → Space b 80 →
-   ∃ d, d ≤ 839+5*((u+578)/64) ∧ Seg s d 59 (fun v => At 3417 v ∧ Rest s v ∧
-      Cursor a (b+8*((u+578)/64)) ((u+578)%64) v)
+   ∃ d, d ≤ 847+5*((u+575)/64) ∧ Seg s d 59 (fun v => At 3425 v ∧ Rest s v ∧
+      Cursor a (b+8*((u+575)/64)) ((u+575)%64) v)
 
 end C19B.Op

@@ -21,7 +21,7 @@ def fieldA4 (pb : Reg) : List Instr :=
    .LD .x1 .x15 16, .SD pb .x1 16, .LD .x1 .x15 24, .SD pb .x1 24, .ADDI .x15 .x15 32]
 
 def fp1 (pb : Reg) (r : Nat) : List Instr :=
-  [.LD .x1 .x15 0, .SD pb .x1 0, .LD .x1 .x15 8, .SD pb .x1 8, .LD .x1 .x15 16, .SD pb .x1 16,
+  [.LD .x1 .x15 0, .SD pb .x1 0, .LD .x1 .x15 8, .SD pb .x1 8, .LD .x1 .x15 16, .SD pb .x1 24,
    .ADDI .x15 .x15 24,
    .LD .x1 .x22 0, .SRL .x1 .x1 .x23, .ADDI .x2 .x23 (BitVec.ofNat 12 r), .ADDI .x3 .x0 64]
 
@@ -31,7 +31,7 @@ def fp2 : List Instr :=
 
 def fp3 (pb : Reg) (r : Nat) : List Instr :=
   [.ADDI .x23 .x2 0, .SLLI .x1 .x1 (BitVec.ofNat 6 (64 - r)),
-   .SRLI .x1 .x1 (BitVec.ofNat 6 (64 - r)), .SD pb .x1 24]
+   .SRLI .x1 .x1 (BitVec.ofNat 6 (64 - r)), .SD pb .x1 16]
 
 /-- A `192 + r`-bit field: three words of A and `r` bits of B. -/
 def fieldPart (pb : Reg) (r : Nat) : List Instr :=

@@ -131,13 +131,13 @@ theorem coinPairStep (b : Ctx) (msg : MessageAt) (t j : Nat) (ht : t ≤ 4095) (
 
 def tagMem (m : Mem) (n : Nat) :=
   if n%2=0 then
-    put (put m (msgAt n+62) (BitVec.ofNat 16 (n/4096))) (msgAt n+222) (BitVec.ofNat 16 (outAt n))
+    put (put m (msgAt n+54) (BitVec.ofNat 16 (n/4096))) (msgAt n+214) (BitVec.ofNat 16 (outAt n))
   else
-    put (put m (msgAt n+158) (BitVec.ofNat 16 (n/4096))) (msgAt n+166) (BitVec.ofNat 16 (outAt n))
+    put (put m (msgAt n+150) (BitVec.ofNat 16 (n/4096))) (msgAt n+182) (BitVec.ofNat 16 (outAt n))
 
 theorem tagFrame (m : Mem) (n : Nat) :
-    Frame m (tagMem m n) (if n%2=0 then msgAt n+62 else msgAt n+158)
-      (if n%2=0 then msgAt n+224 else msgAt n+168) := by
+    Frame m (tagMem m n) (if n%2=0 then msgAt n+54 else msgAt n+150)
+      (if n%2=0 then msgAt n+216 else msgAt n+184) := by
   unfold tagMem
   by_cases he : n%2=0
   · simp only [he, ↓reduceIte]; exact Frame.more (Frame.write le_rfl (by omega)) (by omega) (by omega)
@@ -153,76 +153,60 @@ theorem assembled {m : Mem} {b : Ctx} {msg : MessageAt} {n : Nat}
   by_cases he : n%2=0
   · unfold Mixed at hm; simp only [he, ↓reduceIte] at hm ⊢
     obtain ⟨q, mid, r⟩ := hm
-    have fr : Frame m y (a+62) (a+224) := by simpa [he, y, a] using tagFrame m n
-    have q' : rd y (a+40) 176 = (qWord b (msg n) n).extractLsb' 64 176 := by
+    have fr : Frame m y (a+54) (a+216) := by simpa [he, y, a] using tagFrame m n
+    have qlo : rd y (a+40) 112 = (qWord b (msg n) n).extractLsb' 64 112 := by
       rw [show a+40=a+32+8 by omega, fr.read (by omega)]
       exact part q 8 (by decide)
-    have ti : rd y (a+62) 16 = BitVec.ofNat 16 (n/4096) := by
+    have ti : rd y (a+54) 16 = BitVec.ofNat 16 (n/4096) := by
       unfold y tagMem; rw [if_pos he, far _ _ (by omega), selfRead]
+    have qhi : rd y (a+56) 64 = (qWord b (msg n) n).extractLsb' 192 64 := by
+      unfold y tagMem; rw [if_pos he, far _ _ (by omega), far _ _ (by omega), show a+56=a+32+24 by omega]
+      exact part q 24 (by decide)
     have mi : rd y (a+64) 1024 = (msg n).extractLsb' 512 1024 := by
       unfold y tagMem; rw [if_pos he, far _ _ (by omega), far _ _ (by omega), mid]
-    have ri : rd y (a+192) 240 = (rWord b (msg n) n).extractLsb' 0 240 := by
+    have rlo : rd y (a+192) 176 = (rWord b (msg n) n).extractLsb' 0 176 := by
       unfold y tagMem; rw [if_pos he, far _ _ (by omega), far _ _ (by omega)]; exact part r 0 (by decide)
-    have ofst : rd y (a+222) 16 = BitVec.ofNat 16 (outAt n) := by
+    have ofst : rd y (a+214) 16 = BitVec.ofNat 16 (outAt n) := by
       unfold y tagMem; rw [if_pos he, selfRead]
+    have rhi : rd y (a+216) 64 = (rWord b (msg n) n).extractLsb' 192 64 := by
+      rw [fr.read (by omega), show a+216=a+192+24 by omega]; exact part r 24 (by decide)
     have si : rd y (a+224) 128 = b.w n := by
       rw [fr.read (by omega), ← show saltAt n = a+224 by unfold saltAt a msgAt; omega]; exact salt
     constructor
     · rw [fr.read (by omega)]; unfold lowWord; rw [if_pos he]; exact part q 0 (by decide)
     · unfold wire; rw [if_pos he]
+      have qblk := splitAt _ _ _ _ _ (by omega) qhi (splitAt _ _ _ _ _ (by omega) ti qlo)
+      have rblk := splitAt _ _ _ _ _ (by omega) rhi (splitAt _ _ _ _ _ (by omega) ofst rlo)
       exact splitAt _ _ _ _ _ (by omega) si
-        (splitAt _ _ _ _ _ (by omega) (splitAt _ _ _ _ _ (by omega)
-          (splitAt _ _ _ _ _ (by omega) ofst ri) mi)
-          (splitAt _ _ _ _ _ (by omega) ti q'))
+        (splitAt _ _ _ _ _ (by omega) (splitAt _ _ _ _ _ (by omega) rblk mi) qblk)
   · unfold Mixed at hm; simp only [he, ↓reduceIte] at hm ⊢
     obtain ⟨mid, r, q⟩ := hm
-    have fr : Frame m y (a+158) (a+168) := by simpa [he, y, a] using tagFrame m n
+    have fr : Frame m y (a+150) (a+184) := by simpa [he, y, a] using tagFrame m n
     have ha16 : 16 ≤ a := by unfold a msgAt; omega
     have si : rd y (a - 16) 128 = b.w n := by
       rw [fr.read (by omega), ← show saltAt n = a - 16 by unfold saltAt a msgAt; omega]; exact salt
     have mi : rd y a 1024 = (msg n).extractLsb' 0 1024 := by
       rw [fr.read (by omega), mid]
-    have ri : rd y (a+128) 240 = (rWord b (msg n) n).extractLsb' 0 240 := by
+    have rlo : rd y (a+128) 176 = (rWord b (msg n) n).extractLsb' 0 176 := by
       rw [fr.read (by omega)]; exact part r 0 (by decide)
-    have ti : rd y (a+158) 16 = BitVec.ofNat 16 (n/4096) := by
+    have ti : rd y (a+150) 16 = BitVec.ofNat 16 (n/4096) := by
       unfold y tagMem; rw [if_neg he, far _ _ (by omega), selfRead]
-    have qlo : rd y (a+160) 48 = (qWord b (msg n) n).extractLsb' 0 48 := by
+    have rhi : rd y (a+152) 64 = (rWord b (msg n) n).extractLsb' 192 64 := by
+      unfold y tagMem; rw [if_neg he, far _ _ (by omega), far _ _ (by omega), show a+152=a+128+24 by omega]
+      exact part r 24 (by decide)
+    have qlo : rd y (a+160) 176 = (qWord b (msg n) n).extractLsb' 0 176 := by
       unfold y tagMem; rw [if_neg he, far _ _ (by omega), far _ _ (by omega)]; exact part q 0 (by decide)
-    have ofst : rd y (a+166) 16 = BitVec.ofNat 16 (outAt n) := by
+    have ofst : rd y (a+182) 16 = BitVec.ofNat 16 (outAt n) := by
       unfold y tagMem; rw [if_neg he, selfRead]
-    have qmid : rd y (a+168) 128 = (qWord b (msg n) n).extractLsb' 64 128 := by
-      rw [fr.read (by omega), show a+168 = a+160+8 by omega]; exact part q 8 (by decide)
     constructor
     · rw [fr.read (by omega), show a+184 = a+160+24 by omega]
       unfold lowWord; rw [if_neg he]; exact part q 24 (by decide)
     · unfold wire; rw [if_neg he]
-      apply BitVec.eq_of_getLsbD_eq; intro j hj
-      rw [bit_rd _ _ hj]
-      simp only [BitVec.getLsbD_append]
-      by_cases h1 : j < 128
-      · rw [if_pos h1, ← si, bit_rd _ _ h1]
-      · rw [if_neg h1]
-        by_cases h2 : j - 128 < 1024
-        · have hlt : j - 128 < 1280 := by omega
-          rw [if_pos hlt, if_pos h2, ← mi, bit_rd _ _ h2]
-          congr 1; omega
-        · by_cases h3 : j - 128 - 1024 < 240
-          · have hlt : j - 128 < 1280 := by omega
-            rw [if_pos hlt, if_neg h2, if_pos h3, ← ri, bit_rd _ _ h3]
-            congr 1; omega
-          · by_cases h4 : j - 128 < 1280
-            · rw [if_pos h4, if_neg h2, if_neg h3, ← ti, bit_rd _ _ (by omega)]
-              congr 1; omega
-            · rw [if_neg h4]
-              by_cases h5 : j - 128 - 1280 < 48
-              · rw [if_pos h5, ← qlo, bit_rd _ _ h5]
-                congr 1; omega
-              · rw [if_neg h5]
-                by_cases h6 : j - 128 - 1280 - 48 < 16
-                · rw [if_pos h6, ← ofst, bit_rd _ _ h6]
-                  congr 1; omega
-                · rw [if_neg h6, ← qmid, bit_rd _ _ (by omega)]
-                  congr 1; omega
+      have rblk := splitAt _ _ _ _ _ (by omega) rhi (splitAt _ _ _ _ _ (by omega) ti rlo)
+      have qblk := splitAt _ _ _ _ _ (by omega) ofst qlo
+      have rm := splitAt _ _ _ _ _ (by omega) rblk mi
+      have top := splitAt _ _ _ _ _ (by omega) qblk rm
+      exact splitAt _ _ _ _ _ (by omega) top si
 
 theorem xorWindow (m : Mem) (a p : Nat) (u : Word) (y : Reply) (h : rd m a 1600 = y)
     (hp : p ≤ 168) :

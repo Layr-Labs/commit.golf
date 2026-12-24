@@ -14,14 +14,14 @@ and a spill still costs exactly five extra instructions. -/
 
 def writeFirstK (r : Nat) : List Instr :=
   [.LD .x1 .x27 0, .SD .x15 .x1 0, .LD .x1 .x27 8, .SD .x15 .x1 8,
-   .LD .x1 .x27 16, .SD .x15 .x1 16, .ADDI .x15 .x15 24,
-   .LD .x1 .x27 24, .SLLI .x1 .x1 (BitVec.ofNat 6 (64-r)), .SRLI .x1 .x1 (BitVec.ofNat 6 (64-r)),
+   .LD .x1 .x27 24, .SD .x15 .x1 16, .ADDI .x15 .x15 24,
+   .LD .x1 .x27 16, .SLLI .x1 .x1 (BitVec.ofNat 6 (64-r)), .SRLI .x1 .x1 (BitVec.ofNat 6 (64-r)),
    .SLL .x2 .x1 .x23, .OR .x24 .x24 .x2, .ADDI .x2 .x23 (BitVec.ofNat 12 r)]
 
 def writeFirstN (r : Nat) : List Instr :=
   [.LD .x1 .x27 0, .SD .x15 .x1 0, .LD .x1 .x27 8, .SD .x15 .x1 8,
-   .LD .x1 .x27 16, .SD .x15 .x1 16, .ADDI .x15 .x15 24,
-   .LD .x1 .x27 24,
+   .LD .x1 .x27 24, .SD .x15 .x1 16, .ADDI .x15 .x15 24,
+   .LD .x1 .x27 16,
    .SLL .x2 .x1 .x23, .OR .x24 .x24 .x2, .ADDI .x2 .x23 (BitVec.ofNat 12 r)]
 
 def spillK : List Instr :=

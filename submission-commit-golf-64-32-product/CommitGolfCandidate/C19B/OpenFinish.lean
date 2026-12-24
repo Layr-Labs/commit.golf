@@ -20,7 +20,7 @@ def EdgeAt (i r a b u len bits : Nat) (v : MachineState) : Prop :=
 theorem routeK {s : MachineState} {i r a b u len y : Nat} (pc : At 4872 s)
     (h : EdgeK i r a b u len s) (src : s.getReg .x27 = bv y) (yw : Readable y)
     (hu : u < 64) (aw : Window a) (bw : Window b) :
-    ∃ bits p c, bits ≤ 47 ∧ c ≤ 15 ∧ 64*c+5*bits ≤ 1027 ∧ (p = 4891 ∨ p = 4913) ∧
+    ∃ bits p c, bits ≤ 46 ∧ c ≤ 15 ∧ 64*c+5*bits ≤ 1022 ∧ (p = 4891 ∨ p = 4913) ∧
       Seg s (1+(c+5*((u+bits)/64))) 0 (fun v => At p v ∧ EdgeAt i r a b u len bits v) := by
   have fin : ∀ {p q : Nat} {bits : Nat} {t : MachineState}, At p t → EdgeK i r a b u len t →
       t.getReg .x27 = bv y → covers p (fieldNI bits .x16) = true → p+17 ≤ 4937 → bits < 64 → q = p+17 →
@@ -59,7 +59,7 @@ theorem routeK {s : MachineState} {i r a b u len y : Nat} (pc : At 4872 s)
       (t := n) (by simp only [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,lt,↓reduceIte,n])
       rfl (by decide) rfl
     have pn : At 4896 n := pc_branch pc (signExtend13 96) rfl rfl
-    refine ⟨47,4913,12,le_rfl,by decide,by decide,Or.inr rfl,branch.bind (a := 12+5*((u+47)/64)) (b := 0) ?_⟩
+    refine ⟨46,4913,12,le_rfl,by decide,by decide,Or.inr rfl,branch.bind (a := 12+5*((u+46)/64)) (b := 0) ?_⟩
     rintro _ rfl
     exact fin pn (hp _) src internalN (by decide) (by decide) rfl
   · let n := s.setPC (s.pc+4)
@@ -67,7 +67,7 @@ theorem routeK {s : MachineState} {i r a b u len y : Nat} (pc : At 4872 s)
       (t := n) (by simp only [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,lt,
         Bool.false_eq_true,↓reduceIte,n]) rfl (by decide) rfl
     have pn : At 4873 n := pc_next pc (by decide)
-    refine ⟨39,4891,13,by decide,by decide,by decide,Or.inl rfl,branch.bind (a := 13+5*((u+39)/64)) (b := 0) ?_⟩
+    refine ⟨38,4891,13,by decide,by decide,by decide,Or.inl rfl,branch.bind (a := 13+5*((u+38)/64)) (b := 0) ?_⟩
     rintro _ rfl
     exact finK pn (hp _) src leafK leafBump (by decide) (by decide) rfl
 
@@ -121,10 +121,10 @@ theorem front_runK {r i a b u len : Nat} {s : MachineState} (pc : At 4868 s)
     (h : EdgeK i (r+1) a b u len s) (even : i%2=0) (lim : i+2*(r+1) ≤ 8704)
     (hu : u < 64) (aw : Window a) (bw : Window b)
     (ar : a+24*(r+1)+40 ≤ 68719476736) (br : b+8*(r+1)+40 ≤ 68719476736) :
-    Budget s (384+1411*(r+1)+5*u) 0 len := by
+    Budget s (384+1406*(r+1)+5*u) 0 len := by
   induction r generalizing i a b u s with
   | zero =>
-    refine (before (locateK pc h even lim) (calls := 0) (cost := 384+1411+5*u-64*4) ?_).weaken (by omega)
+    refine (before (locateK pc h even lim) (calls := 0) (cost := 384+1406+5*u-64*4) ?_).weaken (by omega)
     rintro n ⟨pn,hn,y,src,yw⟩
     obtain ⟨bits,p,c,sm,hc,hq,hp,seg⟩ := routeK pn hn src yw hu aw bw
     have carry : (u+bits)/64 ≤ 1 := by omega
@@ -133,15 +133,15 @@ theorem front_runK {r i a b u len : Nat} {s : MachineState} (pc : At 4868 s)
     rintro t ⟨pt,ht⟩
     exact lastK pt hp ht (by unfold Window; exact ⟨by omega,by omega,by omega⟩)
   | succ r ih =>
-    refine (before (locateK pc h even lim) (calls := 0) (cost := 384+1411*(r+2)+5*u-64*4) ?_).weaken
+    refine (before (locateK pc h even lim) (calls := 0) (cost := 384+1406*(r+2)+5*u-64*4) ?_).weaken
       (by omega)
     rintro n ⟨pn,hn,y,src,yw⟩
     obtain ⟨bits,p,c,sm,hc,hq,hp,seg⟩ := routeK pn hn src yw hu aw bw
     have carry : (u+bits)/64 ≤ 1 := by omega
     have aa := aw.1; have ab := aw.2.2; have ba := bw.1; have bb := bw.2.2
-    refine (before seg (calls := 0) (cost := 64+(384+1411*(r+1)+5*((u+bits)%64))) ?_).weaken (by omega)
+    refine (before seg (calls := 0) (cost := 64+(384+1406*(r+1)+5*((u+bits)%64))) ?_).weaken (by omega)
     rintro t ⟨pt,ht⟩
-    refine before (closeK pt hp ht (by omega)) (calls := 0) (cost := 384+1411*(r+1)+5*((u+bits)%64)) ?_
+    refine before (closeK pt hp ht (by omega)) (calls := 0) (cost := 384+1406*(r+1)+5*((u+bits)%64)) ?_
     rintro v ⟨pv,hv⟩
     exact ih pv hv (by omega) (by omega) (by omega)
       (by unfold Window; exact ⟨by omega,by omega,by omega⟩)
@@ -155,7 +155,7 @@ theorem front_run {r i a b u len : Nat} {s : MachineState} (pc : At 4863 s)
   cases r with
   | zero => exact front_empty pc h bw
   | succ r =>
-    refine (before (enter pc h lim) (calls := 0) (cost := 384+1411*(r+1)+5*u) ?_).weaken
+    refine (before (enter pc h lim) (calls := 0) (cost := 384+1406*(r+1)+5*u) ?_).weaken
       (by unfold allowance; omega)
     rintro n ⟨pn,hn⟩
     exact front_runK pn hn even lim hu aw bw ar br

@@ -67,7 +67,7 @@ theorem lvl1_run {o : Oracle} {s : MachineState} {p A D I Q : Nat} (pc : At p s)
   have eY : BitVec.ofNat 256 (nw t 128 4) = o.compression (cin s1 0) := by
     apply BitVec.eq_of_toNat_eq; rw [ofNat_toNat_lt (nw4_lt t 128), N2]; exact rfl
   refine ⟨t, _, R1.trans R2, by rw [show p + 28 = p + 20 + 8 by omega]; exact A2, ?_, nw4_lt t 128,
-    x26, ?_, ?_, ?_, ⟨z0, z1, z2, by rw [z3]; decide⟩, ?_, ?_⟩
+    x26, ?_, ?_, ?_, ⟨z0, z1, by rw [z2]; decide, z3⟩, ?_, ?_⟩
   · rw [eY]; simpa using step
   · rw [G2 _ (by decide) (by decide) (by decide)]; exact x15
   · rw [G2 _ (by decide) (by decide) (by decide), G1 _ (by decide) (by decide) (by decide)]; exact r22
@@ -86,7 +86,7 @@ theorem lvl2_run {o : Oracle} {s : MachineState} {p A I Q : Nat} (pc : At p s)
     (alA : A % 8 = 0) (loA : 32768 ≤ A) (hiA : A + 32 ≤ 68719476736) :
     ∃ t L, Reach o s t L ∧ At (p + 28) t ∧
       T.Rows.StepAt L .wide (nodeAt I 1) (BitVec.ofNat 256 (nw s 128 4)) (BitVec.ofNat 256 (nw t 128 4)) ∧
-      nw t 128 4 < 2 ^ 240 ∧
+      w2Bound (nw t 128 4) 48 ∧
       t.getReg .x26 = bv 128 ∧ t.getReg .x15 = bv (A + 32) ∧
       t.getReg .x22 = bv (8 * (Q / 64)) ∧ t.getReg .x23 = bv (Q % 64) ∧ PadOK t ∧
       (∀ q, Kept q → t.getReg q = s.getReg q) ∧
@@ -103,7 +103,7 @@ theorem lvl2_run {o : Oracle} {s : MachineState} {p A I Q : Nat} (pc : At p s)
   have K := cin_oriented L1 H1
   have step := step_wide (rows := [.compression (cin s1 0) (o.compression (cin s1 0))])
     (nw4_lt s 128) (nw4_lt s A) K (List.mem_singleton_self _)
-  have lt : nw t 128 4 < 2 ^ 240 := by rw [N2]; exact Nat.mod_lt _ (by positivity)
+  have lt : w2Bound (nw t 128 4) 48 := by rw [N2]; exact w2Bound_maskW2 _ 48 (by decide)
   refine ⟨t, _, R1.trans R2, by rw [show p + 28 = p + 21 + 7 by omega]; exact A2, ?_, lt,
     ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [N2]; exact step
@@ -127,9 +127,9 @@ theorem lvlP_run {o : Oracle} {s : MachineState} {p A I Q sh r mk : Nat} (pc : A
     (hr1 : 1 ≤ r) (hr : r < 64) (hmk : mk < 64)
     (alA : A % 8 = 0) (loA : 32768 ≤ A) (hiA : A + 32 ≤ 68719476736)
     (loT : 32768 * 8 ≤ Q) (hiT : 8 * (Q / 64) + 16 ≤ 68719476736) :
-    ∃ t L S, Reach o s t L ∧ At (p + 41) t ∧ S < 2 ^ (192 + r) ∧
+    ∃ t L S, Reach o s t L ∧ At (p + 41) t ∧ w2Bound S r ∧
       (∃ K : T.Key, K.toNat = oriented (nodeAt I sh) (nw s 128 4) S ∧
-        PublicRow.compression K (o.compression K) ∈ L ∧ nw t 128 4 = (o.compression K).toNat % 2 ^ (256 - mk)) ∧
+        PublicRow.compression K (o.compression K) ∈ L ∧ nw t 128 4 = maskW2 (o.compression K).toNat (64 - mk)) ∧
       t.getReg .x26 = bv 128 ∧ t.getReg .x15 = bv (A + 24) ∧
       t.getReg .x22 = bv (8 * ((Q + r) / 64)) ∧ t.getReg .x23 = bv ((Q + r) % 64) ∧ PadOK t ∧
       (∀ q, Kept q → t.getReg q = s.getReg q) ∧
@@ -145,7 +145,7 @@ theorem lvlP_run {o : Oracle} {s : MachineState} {p A I Q sh r mk : Nat} (pc : A
     (by rw [G1 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact r13)
   have K := cin_oriented L1 H1
   refine ⟨t, _, sibP s A Q r, R1.trans R2, by rw [show p + 41 = p + 34 + 7 by omega]; exact A2,
-    sibP_lt s A Q r, ⟨cin s1 0, K, List.mem_singleton_self _, N2⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    sibP_bound s A Q r (by omega), ⟨cin s1 0, K, List.mem_singleton_self _, N2⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [G2 _ (by decide) (by decide) (by decide),
       G1 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]
     exact r26
@@ -166,14 +166,14 @@ theorem lvlH_run {o : Oracle} {s : MachineState} {p A I Q hv r n mk : Nat} (h : 
     (r26 : s.getReg .x26 = bv 128) (r15 : s.getReg .x15 = bv A)
     (r22 : s.getReg .x22 = bv (8 * (Q / 64))) (r23 : s.getReg .x23 = bv (Q % 64))
     (r5 : s.getReg .x5 = 0) (r11 : s.getReg .x11 = 64) (r13 : s.getReg .x13 = 0) (pad : PadOK s)
-    (hX : nw s 128 4 < 2 ^ 239)
-    (hr1 : 1 ≤ r) (hr : r ≤ 47) (hmk : mk < 64)
+    (hX : w2Bound (nw s 128 4) 46)
+    (hr1 : 1 ≤ r) (hr : r ≤ 46) (hmk : mk < 64)
     (alA : A % 8 = 0) (loA : 32768 ≤ A) (hiA : A + 32 ≤ 68719476736)
     (loT : 32768 * 8 ≤ Q) (hiT : 8 * (Q / 64) + 16 ≤ 68719476736) :
     ∃ t L, Reach o s t L ∧ At (p + 46 + n) t ∧
       T.Rows.StepAt L (.hard h) (nodeAt I (hv - 1)) (BitVec.ofNat 256 (nw s 128 4))
         (BitVec.ofNat 256 (nw t 128 4)) ∧
-      nw t 128 4 < 2 ^ (256 - mk) ∧
+      w2Bound (nw t 128 4) (64 - mk) ∧
       t.getReg .x26 = bv 128 ∧ t.getReg .x15 = bv (A + 24) ∧
       t.getReg .x22 = bv (8 * ((Q + r) / 64)) ∧ t.getReg .x23 = bv ((Q + r) % 64) ∧ PadOK t ∧
       (∀ q, Kept q → t.getReg q = s.getReg q) ∧
@@ -185,24 +185,23 @@ theorem lvlH_run {o : Oracle} {s : MachineState} {p A I Q hv r n mk : Nat} (h : 
   obtain ⟨s1, R1, A1, L1, H1, x15, x22, x23, G1, M1⟩ := setupP_run (o := o) pc c12 r19 hI (by omega)
     r26 r15 r22 r23 hr1 (by omega) (by norm_num) (by norm_num) (by norm_num) alA loA hiA loT hiT
   have pad1 : PadOK s1 := padOK_of pad fun a al ha lo _ => M1 a al ha (by omega)
-  have hS : sibP s A Q r < 2 ^ 239 :=
-    lt_of_lt_of_le (sibP_lt s A Q r) (Nat.pow_le_pow_right (by norm_num) (by omega))
-  have hY : nw s1 32 4 < 2 ^ 239 := by
+  have hS : w2Bound (sibP s A Q r) 46 := w2Bound_mono (sibP_bound s A Q r (by omega)) hr
+  have hY : w2Bound (nw s1 32 4) 46 := by
     rw [H1]; unfold highHalf; split <;> assumption
   obtain ⟨K, t, L, KK, R2, memL, A2, N2, padT, G2, M2⟩ := tailH_run (o := o) (n := n) A1 c3 hv32 hmk
     (by rw [G1 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact r5)
     (by rw [G1 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact r11)
     (by rw [G1 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact r13)
     pad1 hY
-  have eP : padN h = (hv + 257) * 2 ^ 240 := by
+  have eP : padN h = (hv + 257) * 2 ^ 176 := by
     unfold padN; rw [show h.val + 266 = hv + 257 by omega]
-  have hK : K.toNat = oriented (nodeAt I (hv - 1)) (nw s 128 4) (sibP s A Q r) + 2 ^ 496 * (h.val + 10) := by
+  have hK : K.toNat = oriented (nodeAt I (hv - 1)) (nw s 128 4) (sibP s A Q r) + 2 ^ 432 * (h.val + 10) := by
     rw [KK, L1, H1, ← oriented_halves, show h.val + 10 = hv + 1 by omega]; ring
   have step := step_hard h o.compression hX hS hK (fun j hj => by rw [eP]; exact memL j (by omega))
   have eParent : BitVec.ofNat 256 (nw t 128 4) =
-      BitVec.ofNat 256 ((o.compression (ck o.compression (padN h) K (T.k h - 1))).toNat % 2 ^ T.b h) := by
-    rw [N2, eP, hb, show T.k h - 1 = n by omega]
-  have lt : nw t 128 4 < 2 ^ (256 - mk) := by rw [N2]; exact Nat.mod_lt _ (by positivity)
+      BitVec.ofNat 256 (maskW2 (o.compression (ck o.compression (padN h) K (T.k h - 1))).toNat (T.b h - 192)) := by
+    rw [N2, eP, show T.b h - 192 = 64 - mk by omega, show T.k h - 1 = n by omega]
+  have lt : w2Bound (nw t 128 4) (64 - mk) := by rw [N2]; exact w2Bound_maskW2 _ _ (by omega)
   refine ⟨t, L, R1.trans R2, by rw [show p + 46 + n = p + 34 + 12 + n by omega]; exact A2, ?_, lt,
     ?_, ?_, ?_, ?_, padT, ?_, ?_⟩
   · rw [eParent]; exact step

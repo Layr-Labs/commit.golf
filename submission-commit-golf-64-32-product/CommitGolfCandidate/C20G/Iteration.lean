@@ -51,7 +51,7 @@ theorem iteration (o : Oracle) {s : MachineState} {n : Nat} (hn : n < 255)
     apply nw_congr
     intro q hq
     apply frame <;> first | omega | unfold addr;omega
-  have out : nw t (addr j) 4 = (o.compression (cin s (addr (2*j)))).toNat % 2^239 := by
+  have out : nw t (addr j) 4 = maskW2 (o.compression (cin s (addr (2*j)))).toNat 46 := by
     rw [nw_of_mem mt,val,cin_of_mem m]
   have roweq : row o u j = row o s j := by unfold row;rw [cin_of_mem m]
   have run : Reach o s t [row o s j] := by rw [← roweq];exact (r.trans rv).trans rt
@@ -59,7 +59,7 @@ theorem iteration (o : Oracle) {s : MachineState} {n : Nat} (hn : n < 255)
   · intro k hk
     by_cases eq : k=j
     · rw [eq,out]
-      exact Nat.mod_lt _ (by decide)
+      exact w2Bound_maskW2 _ 46 (by decide)
     · rw [same k hk eq];exact small k hk
   · intro k hk
     exact C20E.byte_move (by omega) (frame _ (by omega) (by omega) (by unfold addr;omega))
@@ -104,7 +104,7 @@ theorem iterationA (o : Oracle) {s : MachineState} {n : Nat} (lo : 255 ≤ n) (h
       unfold value;rw [nw_of_mem eq]
   rw [ite_eq_right zero] at a
   let j := n+1
-  have hY : nw u (addr (2*j+1)) 4 < 2^239 := by
+  have hY : w2Bound (nw u (addr (2*j+1)) 4) 46 := by
     rw [nw_of_mem m]; exact small (2*j+1) (by unfold j; omega)
   obtain ⟨K,v,L,hK,rv,hL,av,gv,vpad,val,M⟩ := C20E.capWriteA o a g (by omega) (by omega) upad hY
   obtain ⟨t,rt,at',gt,mt⟩ := C20E.decrementA o av gv lo hn
@@ -122,15 +122,15 @@ theorem iterationA (o : Oracle) {s : MachineState} {n : Nat} (lo : 255 ≤ n) (h
     apply nw_congr
     intro q hq
     apply frame <;> first | omega | unfold addr;omega
-  have out : nw t (addr j) 4 = (o.compression (ck o.compression (273 * 2^240) K 13)).toNat % 2^231 := by
+  have out : nw t (addr j) 4 = maskW2 (o.compression (ck o.compression (273 * 2^176) K 16)).toNat 38 := by
     rw [nw_of_mem mt, val]
-  have hKs : K.toNat = nw s (addr (2*j)) 4 + 2^256 * (nw s (addr (2*j+1)) 4 + 2^240 * 17) := by
+  have hKs : K.toNat = nw s (addr (2*j)) 4 + 2^256 * (nw s (addr (2*j+1)) 4 + 2^176 * 17) := by
     rw [hK, nw_of_mem m, nw_of_mem m]
   refine ⟨t,[] ++ L ++ [],by simpa using (r.trans rv).trans rt,at',gt,tpad,?_,?_,?_,?_,?_⟩
   · intro k hk
     by_cases eq : k=j
     · rw [eq, out]
-      exact lt_trans (Nat.mod_lt _ (by decide)) (by decide)
+      exact w2Bound_mono (w2Bound_maskW2 _ 38 (by decide)) (by decide)
     · rw [same k hk eq]; exact small k hk
   · intro k hk
     exact C20E.byte_move (by omega) (frame _ (by omega) (by omega) (by omega) (by unfold addr;omega))

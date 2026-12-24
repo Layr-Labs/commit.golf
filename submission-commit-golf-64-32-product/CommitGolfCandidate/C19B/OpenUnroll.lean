@@ -13,7 +13,7 @@ source bump. The loop counter `x6` is never written, so the row record keeps
 whatever value it holds. -/
 
 def incU (d : Nat) : List Instr := [.ADDI .x10 .x10 (BitVec.ofNat 12 d), .ADDI .x12 .x12 32]
-def trimL (e : Nat) : List Instr := if e = 1 then [.SH .x12 .x0 30] else []
+def trimL (e : Nat) : List Instr := if e = 1 then [.SH .x12 .x0 22] else []
 def rowU (d e : Nat) : List Instr := .ECALL :: (trimL e ++ incU d)
 def lastU (e : Nat) : List Instr := .ECALL :: (trimL e ++ [.ADDI .x12 .x12 32])
 def rowsU (d e : Nat) : Nat → List Instr

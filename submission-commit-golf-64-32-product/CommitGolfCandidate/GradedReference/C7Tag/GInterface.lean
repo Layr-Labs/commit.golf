@@ -167,7 +167,7 @@ theorem hardened_conflict {rows : List PublicRow} {h : H} {r s : Key} {y z : Sta
   classical
   by_cases eq : r = s
   · exact Or.inr eq
-  · exact Or.inl (Or.inr (Or.inr (Or.inr ⟨h, r, s, y, z, left, right, eq, same⟩)))
+  · exact Or.inl (Or.inr (Or.inr ⟨h, r, s, y, z, left, right, eq, same⟩))
 
 #print axioms graded_replay_bound_sharp
 #print axioms graded_replay_bound

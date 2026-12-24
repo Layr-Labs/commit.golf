@@ -25,9 +25,9 @@ theorem restP_run {o : Oracle} {s : MachineState} {p A B D u c r : Nat} (pc : At
         t.getMem (bv (32 * c + 24)) = s.getMem (bv (D + 24)) ∧
         t.getMem (bv (32 * (1 - c))) = s.getMem (bv A) ∧
         t.getMem (bv (32 * (1 - c) + 8)) = s.getMem (bv (A + 8)) ∧
-        t.getMem (bv (32 * (1 - c) + 16)) = s.getMem (bv (A + 16)) ∧
-        (t.getMem (bv (32 * (1 - c) + 24))).toNat =
-          window2 (s.getMem (bv B)) (s.getMem (bv (B + 8))) u r) ∧
+        (t.getMem (bv (32 * (1 - c) + 16))).toNat =
+          window2 (s.getMem (bv B)) (s.getMem (bv (B + 8))) u r ∧
+        t.getMem (bv (32 * (1 - c) + 24)) = s.getMem (bv (A + 16))) ∧
       (∀ q, q ≠ .x1 → q ≠ .x2 → q ≠ .x3 → q ≠ .x4 → q ≠ .x15 → q ≠ .x22 → q ≠ .x23 → q ≠ .x27 →
         t.getReg q = s.getReg q) ∧
       (∀ a, a % 8 = 0 → a + 8 ≤ W64 → 64 ≤ a → t.getMem (bv a) = s.getMem (bv a)) := by
@@ -40,7 +40,7 @@ theorem restP_run {o : Oracle} {s : MachineState} {p A B D u c r : Nat} (pc : At
   rw [fp2_len, show p + 20 + 1 + 6 = p + 27 by omega] at c5
   have opb : instr (p + 20) = some (.BLTU .x2 .x3 28) := by
     have := cb; simp only [covers, Bool.and_eq_true, decide_eq_true_eq] at this; exact this.1
-  have op5 : p + 27 < 14346 := by
+  have op5 : p + 27 < 14349 := by
     have := c5; unfold fp3 at this
     simp only [covers, Bool.and_eq_true, decide_eq_true_eq] at this
     exact instr_lt this.1
@@ -48,7 +48,7 @@ theorem restP_run {o : Oracle} {s : MachineState} {p A B D u c r : Nat} (pc : At
     prefP_run (o := o) pc c1 hc r27 r26 r15 r22 r23 hu hr alD loD hiD alA loA hiA alB loB hiB
   obtain ⟨w0, w1, w2, w3, w4, w5, w6⟩ := W1
   have st := one_step (o := o) A1 opb (by decide) (branch_ok _ _ _ _)
-  have lo3 : 32 * (1 - c) + 24 < 64 := by omega
+  have lo3 : 32 * (1 - c) + 16 < 64 := by omega
   by_cases small : u + r < 64
   · have cond : BitVec.ult (s1.getReg .x2) (s1.getReg .x3) = true := by
       rw [x2v, x3v, ult_bv (by omega) (by omega)]; simp [small]
@@ -70,7 +70,7 @@ theorem restP_run {o : Oracle} {s : MachineState} {p A B D u c r : Nat} (pc : At
     have q0 : (u + r) / 64 = 0 := by omega
     have q1 : (u + r) % 64 = u + r := by omega
     refine ⟨_, (R1.trans st).trans R3, by rw [show p + 31 = p + 27 + 4 by omega]; exact A3,
-      ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, zwin⟩, ?_, ?_⟩
+      ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, zwin, ?_⟩, ?_, ?_⟩
     · rw [G3 _ (by decide) (by decide), G2]; exact x15v
     · rw [G3 _ (by decide) (by decide), G2, x22v, q0]; rfl
     · rw [z23, q1]
@@ -114,7 +114,7 @@ theorem restP_run {o : Oracle} {s : MachineState} {p A B D u c r : Nat} (pc : At
     have M3 := fp23_mem hc hu hr1 hr big y1 y2 y3 y22 y23 y27 alB loB' hiB
     rw [M2, M2, mB, mB8] at zwin
     have q0 : (u + r) / 64 = 1 := by omega
-    refine ⟨_, (R1.trans st).trans R3, ?_, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, zwin⟩, ?_, ?_⟩
+    refine ⟨_, (R1.trans st).trans R3, ?_, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, zwin, ?_⟩, ?_, ?_⟩
     · have := A3
       rw [List.length_append, fp2_len, fp3_len, show p + 20 + 1 + (6 + 4) = p + 31 by omega] at this
       exact this

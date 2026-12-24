@@ -40,7 +40,7 @@ structure Bottom (b : Ctx) (msg : MessageAt) (tree : Tree) : Prop where
     tree (16777216+i) = leafVal b (msg i) i
   full : ∀ n, 8388608 ≤ n → n < 16777216 → tree n = pairHash b tree n
   low : ∀ n, 524288 ≤ n → n < 8388608 → tree n = keepLow 240 (pairHash b tree n)
-  six : ∀ n, 262144 ≤ n → n < 524288 → tree n = keepLow 239 (pairHash b tree n)
+  six : ∀ n, 262144 ≤ n → n < 524288 → tree n = keepLow 238 (pairHash b tree n)
 
 theorem fromPairs {b : Ctx} {msg : MessageAt} {tree : Tree} (law : Bottom b msg tree)
     {m : Mem} {g : Nat} (bound : g < 262144)

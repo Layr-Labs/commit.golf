@@ -14,7 +14,7 @@ open GradedTwoPermutation.Sampling GradedTwoPermutation.Sampling.C18 GradedParen
 structure Caps (f l : Nat) : Prop where
   count : f ≤ 256
   subset : l ≤ f
-  bits : 239*f ≤ 59136 + 8*l
+  bits : 238*f ≤ 58880 + 8*l
 
 theorem caps (g : List Nat) :
     let a := picked g 2 8

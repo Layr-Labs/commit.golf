@@ -25,8 +25,8 @@ theorem Protect.refl (s : MachineState) : Protect s s := fun _ _ _ => rfl
 
 /-- Record-loop constants kept in otherwise unused registers: the salt mask (`x4`), the
 pair stride `208` (`x29`) and the first height-one row source offset (`x31 = x28+168`). -/
-def Hi (s : MachineState) : Word × Word × Word × Word :=
-  (s.getReg .x29, s.getReg .x31, s.getReg .x30, s.getReg .x7)
+def Hi (s : MachineState) : Word × Word × Word × Word × Word × Word :=
+  (s.getReg .x4, s.getReg .x29, s.getReg .x31, s.getReg .x8, s.getReg .x30, s.getReg .x7)
 
 structure Stable (s t : MachineState) : Prop where
   frame : Protect s t
@@ -86,8 +86,8 @@ theorem pcSet (s : MachineState) (x : Word) : (s.setPC x).pc = x := rfl
 
 def writeFirst (r : Nat) : List Instr :=
   [.LD .x1 .x27 0, .SD .x15 .x1 0, .LD .x1 .x27 8, .SD .x15 .x1 8,
-   .LD .x1 .x27 16, .SD .x15 .x1 16, .ADDI .x15 .x15 24,
-   .LD .x1 .x27 24, .SLLI .x1 .x1 (BitVec.ofNat 6 (64-r)), .SRLI .x1 .x1 (BitVec.ofNat 6 (64-r)),
+   .LD .x1 .x27 24, .SD .x15 .x1 16, .ADDI .x15 .x15 24,
+   .LD .x1 .x27 16, .SLLI .x1 .x1 (BitVec.ofNat 6 (64-r)), .SRLI .x1 .x1 (BitVec.ofNat 6 (64-r)),
    .SLL .x2 .x1 .x23, .OR .x24 .x24 .x2, .ADDI .x2 .x23 (BitVec.ofNat 12 r), .ADDI .x3 .x0 64]
 
 def spill : List Instr :=

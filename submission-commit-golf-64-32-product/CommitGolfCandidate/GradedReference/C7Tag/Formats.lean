@@ -1,34 +1,77 @@
 import Mathlib.Tactic.FinCases
 import Mathlib.Data.Fintype.Card
 import Mathlib.Data.Fintype.BigOperators
-/-! C7 retagged copy of `GradedParent.C2LCore.Formats` (C3, verbatim except: module and namespace
-renamed under `C2.T.T`/`C3G.T.T`, and in `Formats` the tag constants set to the ones the frozen C4
-images write: first tag `h.val + 10`, continuation tag `h.val + 266` for parent height `h.val + 9`). -/
-/-! C2-L standalone `Formats`. Every declaration from `GradedParent.C2Formats` (C2 draft)
-is kept with its original statement and proof text; only `import Mathlib` was narrowed to built
-modules. Additions below the marker are new C2-L declarations. -/
-
-/-! UNCOMPILED C2 proof draft. No claim of kernel acceptance.
-The high bits of a BitVec append are on the left; LE64 serializes the low half first.
-A height index i : Fin 8 denotes actual parent output height i.val + 9. -/
+/-! C7 retagged `Formats` for the unified `drop22_23` (`swapW23`) projection:
+every 240-bit and `< 256`-bit truncation drops high bits of 64-bit word 2 (`W2[48..64)`,
+bytes `[22..24)` of a 32-byte digest), matching both `even` and `odd` leaf `PERM` windows
+and eliminating `mid240`. Hardened schedule: `(k, b) = (3,235), (3,235), (6,233), (6,233),
+(12,231), (17,230) × 3`, `sum k = 81`, `A = 16/9`, `c = 41/18`. -/
 namespace GradedParent.C2.T
 
 abbrev Key := BitVec 512
 abbrev State := BitVec 256
 abbrev H := Fin 8
 
-def k (h : H) : Nat := match h.val with | 0 => 3 | 1 => 5 | 2 => 7 | 3 => 10 | _ => 14
-def b (h : H) : Nat := match h.val with | 0 => 236 | 1 => 234 | 2 => 233 | 3 => 232 | _ => 231
+def k (h : H) : Nat := match h.val with
+  | 0 => 3 | 1 => 3 | 2 => 6 | 3 => 6 | 4 => 12 | _ => 17
+
+def b (h : H) : Nat := match h.val with
+  | 0 => 235 | 1 => 235 | 2 => 233 | 3 => 233 | 4 => 231 | _ => 230
+
+/-- Involution swapping 64-bit words 2 (`[128..192)`) and 3 (`[192..256)`) of a 256-bit state. -/
+def swapW23 (v : State) : State :=
+  v.extractLsb' 128 64 ++ (v.extractLsb' 192 64 ++ v.extractLsb' 0 128)
+
+theorem swapW23_getLsbD (v : State) (j : Nat) (hj : j < 256) :
+    (swapW23 v).getLsbD j =
+      if j < 128 then v.getLsbD j
+      else if j < 192 then v.getLsbD (j + 64)
+      else v.getLsbD (j - 64) := by
+  unfold swapW23
+  simp only [BitVec.getLsbD_append, BitVec.getLsbD_extractLsb']
+  by_cases h1 : j < 128
+  · simp only [show j < 192 by omega, h1, ↓reduceIte, decide_true, Bool.true_and, Nat.zero_add]
+  · by_cases h2 : j < 192
+    · simp only [h2, h1, ↓reduceIte, show j - 128 < 64 by omega, decide_true, Bool.true_and,
+        show 192 + (j - 128) = j + 64 by omega]
+    · simp only [h2, h1, ↓reduceIte, show j - 192 < 64 by omega, decide_true, Bool.true_and,
+        show 128 + (j - 192) = j - 64 by omega]
+
+theorem swapW23_involutive (v : State) : swapW23 (swapW23 v) = v := by
+  apply BitVec.eq_of_getLsbD_eq; intro j hj
+  rw [swapW23_getLsbD _ j hj]
+  by_cases h1 : j < 128
+  · simp only [h1, ↓reduceIte]; rw [swapW23_getLsbD _ j hj]; simp [h1]
+  · by_cases h2 : j < 192
+    · simp only [h1, h2, ↓reduceIte]
+      rw [swapW23_getLsbD _ (j + 64) (by omega)]
+      simp only [show ¬(j + 64 < 128) by omega, show ¬(j + 64 < 192) by omega, ↓reduceIte,
+        show j + 64 - 64 = j by omega]
+    · simp only [h1, h2, ↓reduceIte]
+      rw [swapW23_getLsbD _ (j - 64) (by omega)]
+      simp only [show ¬(j - 64 < 128) by omega, show j - 64 < 192 by omega, ↓reduceIte,
+        show j - 64 + 64 = j by omega]
+
+theorem swapW23_injective : Function.Injective swapW23 := fun a c h => by
+  have := congrArg swapW23 h
+  rwa [swapW23_involutive, swapW23_involutive] at this
+
+theorem swapW23_extract_hi16 (v : State) :
+    (swapW23 v).extractLsb' 240 16 = v.extractLsb' 176 16 := by
+  apply BitVec.eq_of_getLsbD_eq; intro j hj
+  rw [BitVec.getLsbD_extractLsb', BitVec.getLsbD_extractLsb', swapW23_getLsbD _ (240 + j) (by omega)]
+  simp only [hj, decide_true, Bool.true_and, show ¬(240 + j < 128) by omega,
+    show ¬(240 + j < 192) by omega, ↓reduceIte, show 240 + j - 64 = 176 + j by omega]
 
 def firstTag (h : H) : BitVec 16 := BitVec.ofNat 16 (h.val + 10)
 def contTag (h : H) : BitVec 16 := BitVec.ofNat 16 (h.val + 266)
 def leftHalf (x : Key) : State := x.extractLsb' 0 256
 def rightHalf (x : Key) : State := x.extractLsb' 256 256
-def tag (x : Key) : BitVec 16 := (rightHalf x).extractLsb' 240 16
+def tag (x : Key) : BitVec 16 := (swapW23 (rightHalf x)).extractLsb' 240 16
 
-def pad (h : H) : State := contTag h ++ (0 : BitVec 240)
-def first (h : H) (l r : BitVec 239) : Key :=
-  (firstTag h ++ ((0 : BitVec 1) ++ r)) ++ ((0 : BitVec 17) ++ l)
+def pad (h : H) : State := swapW23 (contTag h ++ (0 : BitVec 240))
+def first (h : H) (l r : BitVec 238) : Key :=
+  swapW23 (firstTag h ++ ((0 : BitVec 2) ++ r)) ++ swapW23 ((0 : BitVec 18) ++ l)
 def cont (h : H) (y : State) : Key := pad h ++ y
 
 def U (x : Key) : Prop := tag x = 0
@@ -90,7 +133,7 @@ theorem cont_injective (h : H) : Function.Injective (cont h) := by
 
 theorem continue_tag {h : H} {x : Key} (hx : Continue h x) : tag x = contTag h := by
   unfold tag
-  rw [show rightHalf x = pad h from hx]
+  rw [show rightHalf x = pad h from hx, pad, swapW23_involutive]
   exact BitVec.extractLsb'_append_eq_left
 
 theorem first_continue_disjoint {h g : H} {x : Key} (hf : First h x) (hc : Continue g x) : False :=
@@ -116,52 +159,45 @@ theorem class_coverage (x : Key) : U x ∨ (∃ h : H, InHeight h x) ∨ Other x
   · exact Or.inr (Or.inl hh)
   · exact Or.inr (Or.inr ⟨hu, fun h hc => hh ⟨h, hc⟩⟩)
 
-theorem first_class (h : H) (l r : BitVec 239) : First h (first h l r) := by
+theorem first_class (h : H) (l r : BitVec 238) : First h (first h l r) := by
   unfold First tag rightHalf first
-  rw [BitVec.extractLsb'_append_eq_left, BitVec.extractLsb'_append_eq_left]
+  rw [BitVec.extractLsb'_append_eq_left, swapW23_involutive, BitVec.extractLsb'_append_eq_left]
 
-theorem first_left (h : H) (l r : BitVec 239) :
-    leftHalf (first h l r) = (0 : BitVec 17) ++ l := by
+theorem first_left (h : H) (l r : BitVec 238) :
+    leftHalf (first h l r) = swapW23 ((0 : BitVec 18) ++ l) := by
   exact BitVec.extractLsb'_append_eq_right
 
-theorem first_right (h : H) (l r : BitVec 239) :
-    rightHalf (first h l r) = firstTag h ++ ((0 : BitVec 1) ++ r) := by
+theorem first_right (h : H) (l r : BitVec 238) :
+    rightHalf (first h l r) = swapW23 (firstTag h ++ ((0 : BitVec 2) ++ r)) := by
   exact BitVec.extractLsb'_append_eq_left
 
--- Canonical child round-trip; use the actual low-239 fields rather than overwrite arbitrary bits.
-theorem first_pair_inj {h : H} {l r l' r' : BitVec 239}
+theorem first_pair_inj {h : H} {l r l' r' : BitVec 238}
     (e : first h l r = first h l' r') : l = l' ∧ r = r' := by
-  have le := congrArg leftHalf e
-  have re := congrArg rightHalf e
-  simp only [first_left] at le
-  simp only [first_right] at re
+  have le := swapW23_injective (by simpa only [first_left] using congrArg leftHalf e)
+  have re := swapW23_injective (by simpa only [first_right] using congrArg rightHalf e)
   constructor
-  · have hit := congrArg (fun x : State => x.extractLsb' 0 239) le
+  · have hit := congrArg (fun x : State => x.extractLsb' 0 238) le
     simpa only [BitVec.extractLsb'_append_eq_right] using hit
   · have hit := congrArg (fun x : State => x.extractLsb' 0 240) re
     simp only [BitVec.extractLsb'_append_eq_right] at hit
-    have hit' := congrArg (fun x : BitVec 240 => x.extractLsb' 0 239) hit
+    have hit' := congrArg (fun x : BitVec 240 => x.extractLsb' 0 238) hit
     simpa only [BitVec.extractLsb'_append_eq_right] using hit'
 
--- Top 16 zero, NOT top 18 zero, for any right child of width 240 or less.
-theorem ordinary_U (l : State) (r : BitVec 240) : U (((0 : BitVec 16) ++ r) ++ l) := by
+theorem ordinary_U (l : State) (r : BitVec 240) : U (swapW23 ((0 : BitVec 16) ++ r) ++ l) := by
   unfold U tag rightHalf
-  rw [BitVec.extractLsb'_append_eq_left, BitVec.extractLsb'_append_eq_left]
+  rw [BitVec.extractLsb'_append_eq_left, swapW23_involutive, BitVec.extractLsb'_append_eq_left]
 
-
-/-! ### C2-L additions (new) -/
+/-! ### C2-L additions -/
 
 instance (x : Key) : Decidable (U x) := inferInstanceAs (Decidable (tag x = 0))
 instance (h : H) (x : Key) : Decidable (First h x) := inferInstanceAs (Decidable (tag x = firstTag h))
 instance (h : H) (x : Key) : Decidable (Continue h x) := inferInstanceAs (Decidable (rightHalf x = pad h))
 instance (h : H) (x : Key) : Decidable (InHeight h x) := inferInstanceAs (Decidable (First h x ∨ Continue h x))
 
-/-- Every key is the concatenation of its halves (high half on the left). -/
 theorem halves (x : Key) : x = rightHalf x ++ leftHalf x := by
   unfold rightHalf leftHalf
   exact (BitVec.extractLsb'_append_extractLsb' (w := 256) (len := 256)).symm
 
-/-- `Continue h` is exactly the image of `cont h` (open item A of C2). -/
 theorem continue_iff_cont (h : H) (x : Key) : Continue h x ↔ x = cont h (leftHalf x) := by
   constructor
   · intro hc
@@ -186,39 +222,52 @@ theorem U_inHeight_disjoint {h : H} {x : Key} (hu : U x) (hh : InHeight h x) : F
 
 theorem k_pos (h : H) : 0 < k h := by fin_cases h <;> decide
 theorem k_ge_three (h : H) : 3 ≤ k h := by fin_cases h <;> decide
-theorem b_ge (h : H) : 231 ≤ b h := by fin_cases h <;> decide
-theorem b_le (h : H) : b h ≤ 236 := by fin_cases h <;> decide
+theorem b_ge (h : H) : 230 ≤ b h := by fin_cases h <;> decide
+theorem b_le (h : H) : b h ≤ 235 := by fin_cases h <;> decide
 
-/-- Hardened heights 9..16 of the Win #2 schedule use
-(k,b) = (3,236),(5,234),(7,233),(10,232),(14,231)x4: sum k = 81 (CHECK_BUDGET 100 exact). -/
 theorem hardened_calls : (∑ h : H, k h) = 81 := by decide
 
-/-- Bit-level projection used by the official sources (`low240`, `low239`), and its Nat form. -/
-def low (n : Nat) (v : State) : Nat := v.toNat % 2^n
+/-- Unified `drop22_23` projection: low `n` bits after swapping words 2 and 3. -/
+def low (n : Nat) (v : State) : Nat := (swapW23 v).toNat % 2^n
 
-/-- Odd-leaf `q` projection dropping bits `[48..64)` (overwritten by `offset_odd`). -/
-def mid240 (v : State) : BitVec 240 := v.extractLsb' 64 192 ++ v.extractLsb' 0 48
+/-- 240-bit `drop22_23` projection (drops bytes `[22..24)` = `W2[48..64)`). -/
+def drop240 (v : State) : BitVec 240 := (swapW23 v).extractLsb' 0 240
 
-theorem low_eq_extract (n : Nat) (v : State) : low n v = (v.extractLsb' 0 n).toNat := by
+/-- Wide (240-bit) storage under `drop22_23`: zeroes bytes `[22..24)` (`W2[48..64)`). -/
+def wideStore (v : State) : State := swapW23 ((0 : BitVec 16) ++ drop240 v : BitVec 256)
+
+theorem drop240_wideStore (v : State) : drop240 (wideStore v) = drop240 v := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro j hj
+  simp only [drop240, wideStore, swapW23_involutive, BitVec.getLsbD_extractLsb',
+    BitVec.getLsbD_append, hj, decide_true, Bool.true_and, Nat.zero_add, ↓reduceIte]
+
+theorem ordinary_U_wide (l r : State) : U (wideStore r ++ l) :=
+  ordinary_U l (drop240 r)
+
+theorem low_eq_extract (n : Nat) (v : State) : low n v = ((swapW23 v).extractLsb' 0 n).toNat := by
   unfold low
   rw [BitVec.extractLsb'_toNat]
   simp
 
 theorem extract_eq_iff_low (n : Nat) (v w : State) :
-    v.extractLsb' 0 n = w.extractLsb' 0 n ↔ low n v = low n w := by
+    (swapW23 v).extractLsb' 0 n = (swapW23 w).extractLsb' 0 n ↔ low n v = low n w := by
   rw [low_eq_extract, low_eq_extract]
   exact ⟨fun e => by rw [e], fun e => BitVec.eq_of_toNat_eq e⟩
 
-/-- A low-240 agreement implies a low-238 agreement. -/
+theorem drop240_eq_iff_low (v w : State) : drop240 v = drop240 w ↔ low 240 v = low 240 w :=
+  extract_eq_iff_low 240 v w
+
 theorem low_mono {m n : Nat} (le : m ≤ n) {v w : State} (e : low n v = low n w) : low m v = low m w := by
   unfold low at *
   have hm : 2 ^ m ∣ 2 ^ n := Nat.pow_dvd_pow 2 le
-  rw [← Nat.mod_mod_of_dvd v.toNat hm, ← Nat.mod_mod_of_dvd w.toNat hm, e]
+  rw [← Nat.mod_mod_of_dvd (swapW23 v).toNat hm, ← Nat.mod_mod_of_dvd (swapW23 w).toNat hm, e]
 
 theorem low_full (v w : State) (e : low 256 v = low 256 w) : v = w := by
   unfold low at e
+  apply swapW23_injective
   apply BitVec.eq_of_toNat_eq
-  rwa [Nat.mod_eq_of_lt v.isLt, Nat.mod_eq_of_lt w.isLt] at e
+  rwa [Nat.mod_eq_of_lt (swapW23 v).isLt, Nat.mod_eq_of_lt (swapW23 w).isLt] at e
 
 #print axioms first_pair_inj
 #print axioms cont_injective

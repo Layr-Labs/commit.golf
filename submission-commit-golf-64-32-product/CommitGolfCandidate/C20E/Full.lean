@@ -47,8 +47,15 @@ theorem full1 {p : Nat} (code : covers p (pre1 ++ restF ++ tail1) = true) :
   have K := cin_oriented L1 H1
   rw [val,dec.full] at K
   have ans := ordinary o.compression d i 0 (by decide) (cin s1 0) K
-  rw [show levelWidth (0+1)=256 from rfl,Nat.mod_eq_of_lt (show (o.compression (cin s1 0)).toNat < 2^256 from (o.compression (cin s1 0)).isLt)] at ans
-  refine ⟨t,_,R1.trans R2,next_level g A2 (N2.trans ans.symm) x26 ?_ ?_ ?_ ⟨z0,z1,z2,by rw [z3];decide⟩ ⟨?_,?_⟩⟩
+  have hmask64 : maskW2 (o.compression (cin s1 0)).toNat (levelWidth (0+1) - 192) = (o.compression (cin s1 0)).toNat := by
+    rw [show levelWidth (0+1) - 192 = 64 from rfl]
+    unfold maskW2
+    have hx : (o.compression (cin s1 0)).toNat < 2^256 := (o.compression (cin s1 0)).isLt
+    have h1 : (o.compression (cin s1 0)).toNat / 2^192 % 2^64 = (o.compression (cin s1 0)).toNat / 2^192 :=
+      Nat.mod_eq_of_lt (by omega)
+    rw [h1]; omega
+  rw [hmask64] at ans
+  refine ⟨t,_,R1.trans R2,next_level g A2 (N2.trans ans.symm) x26 ?_ ?_ ?_ ⟨z0,z1,by rw [z2];decide,z3⟩ ⟨?_,?_⟩⟩
   · rw [G2 _ (by decide) (by decide) (by decide)]; exact x15
   · rw [G2 _ (by decide) (by decide) (by decide), G1 _ (by decide) (by decide) (by decide)]; exact g.x22
   · rw [G2 _ (by decide) (by decide) (by decide), G1 _ (by decide) (by decide) (by decide)]; exact g.x23

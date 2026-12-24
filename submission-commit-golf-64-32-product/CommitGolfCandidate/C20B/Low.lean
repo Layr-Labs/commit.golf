@@ -32,9 +32,9 @@ theorem node_emit (o : Oracle) (td : TD) (i : Index) :
   rw [← read]
   exact (read_digest_word _ _ _ al (by omega)).symm
 
-/-- Rebuilt nodes at heights two to five are trimmed to 240 bits. -/
+/-- Rebuilt nodes at heights two to five are trimmed to 240 bits under `swapW23`. -/
 theorem local_top (o : Oracle) (td : TD) (i : Index) {h : Nat} (lo : 2 ≤ h) (hi : h ≤ 5) :
-    (nodes (sparse td) o.compression (((LENGTH+i.val)/2^h) ^^^ 1)).toNat < 2^(192+48) := by
+    (GradedParent.C2.T.swapW23 (nodes (sparse td) o.compression (((LENGTH+i.val)/2^h) ^^^ 1))).toNat < 2^(192+48) := by
   have size : LENGTH = 16777216 := rfl
   have il : i.val < LENGTH := i.isLt
   have p2 : 4 ≤ 2^h := by
@@ -56,8 +56,8 @@ theorem local_top (o : Oracle) (td : TD) (i : Index) {h : Nat} (lo : 2 ≤ h) (h
       simpa [Nat.shiftRight_eq_div_pow] using this
     omega
   rw [rebuild_node o td _ xl (by omega), if_pos (by omega)]
-  simp only [projected, if_neg (by decide : (1:Nat) ≠ 0), GradedParent.ShortTree.padLow,
-    BitVec.toNat_append]
+  simp only [projected, if_neg (by decide : (1:Nat) ≠ 0), GradedParent.C2.T.wideStore,
+    GradedParent.C2.T.swapW23_involutive, BitVec.toNat_append]
   simp
   exact BitVec.isLt _
 

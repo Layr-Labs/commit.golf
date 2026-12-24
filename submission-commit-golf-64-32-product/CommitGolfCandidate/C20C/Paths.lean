@@ -94,12 +94,12 @@ structure FL (p Q : Nat) (w : MachineState) : Prop where
   x15 : w.getReg .x15 = bv (34359738368 + 392 * x.positions.card + 24 * p)
   x22 : w.getReg .x22 = bv (8 * (Q / 64))
   x23 : w.getReg .x23 = bv (Q % 64)
-  qlo : Q0 x f + 578 * x.positions.card ≤ Q
-  qhi : Q ≤ Q0 x f + 578 * x.positions.card + 47 * p
+  qlo : Q0 x f + 575 * x.positions.card ≤ Q
+  qhi : Q ≤ Q0 x f + 575 * x.positions.card + 46 * p
   regs : ∀ q, FKept q → w.getReg q = t.getReg q
   mem : ∀ c, c % 8 = 0 → c + 8 ≤ W64 → (c + 8 ≤ 16384 ∨ 49152 ≤ c) → w.getMem (bv c) = t.getMem (bv c)
   groups : ∀ i ∈ x.positions, nw w (capAddr (nodeAt i.val 15)) 4 = nw t (capAddr (nodeAt i.val 15)) 4
-  slots : ∀ n, n < 1024 → nw w (capAddr n) 4 < 2 ^ 239
+  slots : ∀ n, n < 1024 → w2Bound (nw w (capAddr n) 4) 46
 
 theorem fl_step (hf : f ≤ 1022) (hk : x.positions.card ≤ 16777216)
     (t9 : t.getReg .x9 = bv 16384) (t21 : t.getReg .x21 = bv (8192 + 2 * f))
@@ -117,7 +117,7 @@ theorem fl_step (hf : f ≤ 1022) (hk : x.positions.card ≤ 16777216)
     (by rw [h.regs _ (by unfold FKept FPKept; decide)]; exact t9) h.x15 h.x22 h.x23 rfl hn5
     (by omega) (by omega) (by omega) (by have := h.qlo; omega) (by have := h.qhi; omega)
   set n := (w.getHalfword (bv (8192 + 2 * p))).toNat with hn
-  have rb : remBits n ≤ 47 := by unfold remBits; split <;> omega
+  have rb : remBits n ≤ 46 := by unfold remBits; split <;> omega
   refine ⟨Q + remBits n, u, ⟨by simpa using h.reach.trans R, A, by rw [u20, show 8192 + 2 * p + 2 = 8192 + 2 * (p + 1) by ring],
     by rw [u15, show 34359738368 + 392 * x.positions.card + 24 * p + 24 =
       34359738368 + 392 * x.positions.card + 24 * (p + 1) by ring],
@@ -154,7 +154,7 @@ theorem fl_loop (hf : f ≤ 1022) (hk : x.positions.card ≤ 16777216)
     (t9 : t.getReg .x9 = bv 16384) (t21 : t.getReg .x21 = bv (8192 + 2 * f))
     (listed : ∀ p, p < f → (t.getHalfword (bv (8192 + 2 * p))).toNat < 1024 ∧
       ∀ i ∈ x.positions, (t.getHalfword (bv (8192 + 2 * p))).toNat ≠ nodeAt i.val 15)
-    (h0 : FL o x f t 0 (Q0 x f + 578 * x.positions.card) t) :
+    (h0 : FL o x f t 0 (Q0 x f + 575 * x.positions.card) t) :
     ∀ p, p ≤ f → ∃ Q w, FL o x f t p Q w := by
   intro p
   induction p with
@@ -201,7 +201,7 @@ theorem post_wp (cap : CapSpec) (o : Oracle) (x : CheckInput) {f : Nat} {s : Mac
     exact P.listed p hp
   have t9 : t.getReg .x9 = bv 16384 := by rw [treg _ (by unfold RK rkList; decide)]; exact P.x9
   have t21 : t.getReg .x21 = bv (8192 + 2 * f) := by rw [treg _ (by unfold RK rkList; decide)]; exact P.x21
-  have h0 : FL o x f t 0 (Q0 x f + 578 * x.positions.card) t :=
+  have h0 : FL o x f t 0 (Q0 x f + 575 * x.positions.card) t :=
     ⟨.refl _, tpc, by rw [treg _ (by unfold RK rkList; decide)]; exact P.x20, by rw [h.x15]; congr 1,
       h.x22, h.x23, le_rfl, by omega, fun _ _ => rfl, fun _ _ _ _ => rfl, fun _ _ => rfl,
       fun n hn => by unfold capAddr; exact h.slots n hn⟩

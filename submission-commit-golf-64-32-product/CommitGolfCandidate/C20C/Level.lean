@@ -18,8 +18,8 @@ def pre3 (sh : Nat) : List Instr :=
   [.SRLI .x27 .x19 (BitVec.ofNat 6 sh), .ANDI .x27 .x27 1, .SLLI .x27 .x27 5]
 
 def maskc (mk : Nat) : List Instr :=
-  [.LD .x1 .x0 152, .SLLI .x1 .x1 (BitVec.ofNat 6 mk), .SRLI .x1 .x1 (BitVec.ofNat 6 mk),
-   .SD .x0 .x1 152]
+  [.LD .x1 .x0 144, .SLLI .x1 .x1 (BitVec.ofNat 6 mk), .SRLI .x1 .x1 (BitVec.ofNat 6 mk),
+   .SD .x0 .x1 144]
 
 /-- Setup of a level whose sibling is a full 256-bit field. -/
 def setupF (sh : Nat) : List Instr :=

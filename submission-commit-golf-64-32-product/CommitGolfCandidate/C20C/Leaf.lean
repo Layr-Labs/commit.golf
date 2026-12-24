@@ -96,29 +96,23 @@ theorem input_toNat (c : Compression) (i : Index) (e : Entry) (salt : BitVec 128
   by_cases he : c3pEven i
   · have hpar : i.val % 2 = 0 := he
     rw [C18.input_even_of he]
-    unfold C18.inputEven
-    have hret : C18.retainedB false (c3pQ c (entryWords e)) =
-        (c3pQ c (entryWords e)).extractLsb' 64 176 := by
-      apply BitVec.eq_of_getLsbD_eq; intro j hj
-      simp [C18.retainedB, C18.hi, GradedParent.low240, BitVec.getLsbD_extractLsb',
-        show 64 + j < 240 by omega]
-    rw [hret]
-    unfold C18.tile C18.offset GradedParent.low240
-    unfold C18.qDig C18.rDig C18.qInput C18.rInput
-    simp only [he, ↓reduceIte, hpar, Bool.false_eq_true, pinN, pinEvenN, c3pQ, c3pR]
+    unfold C18.inputEven C18.embed240 C18.tile C18.offset C18.qDig C18.rDig C18.qInput C18.rInput
+    simp only [he, ↓reduceIte, hpar, pinN, pinEvenN, c3pQ, c3pR]
     erw [app_toNat]
-    rw [app_toNat, app_toNat, app_toNat, app_toNat, middle_toNat]
-    have hq_e := extract_toNat (c (c3pQInput (entryWords e))) 64 176
-    have hr_e := extract_toNat (c (c3pRInput (entryWords e))) 0 240
-    unfold CommitGolf.COMPRESSION_OUTPUT_LENGTH at hq_e hr_e
-    simp only [hq_e, hr_e, BitVec.toNat_ofNat,
+    rw [app_toNat, app_toNat, app_toNat, app_toNat, app_toNat, app_toNat, middle_toNat]
+    have hq1 := extract_toNat (c (c3pQInput (entryWords e))) 64 112
+    have hq3 := extract_toNat (c (c3pQInput (entryWords e))) 192 64
+    have hr0 := extract_toNat (c (c3pRInput (entryWords e))) 0 176
+    have hr3 := extract_toNat (c (c3pRInput (entryWords e))) 192 64
+    unfold CommitGolf.COMPRESSION_OUTPUT_LENGTH at hq1 hq3 hr0 hr3
+    simp only [hq1, hq3, hr0, hr3, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (show i.val / 4096 < 2 ^ 16 by omega),
       pow_zero, Nat.div_one, Nat.mul_zero, Nat.add_zero, Nat.reduceAdd]
     rw [show 416 * (i.val / 2) = i.val / 2 * 416 by ring]
-    ring
+    norm_num [Nat.add_assoc, Nat.mul_add, Nat.add_mul, Nat.mul_assoc]; ring
   · have hpar : i.val % 2 = 1 := by unfold c3pEven at he; omega
     rw [C18.input_odd_of he]
-    unfold C18.inputOdd C18.tile C18.offset GradedParent.low240
+    unfold C18.inputOdd C18.embed240 C18.tile C18.offset
     simp only [hpar, one_ne_zero, ↓reduceIte, pinN, pinOddN]
     erw [app_toNat]
     rw [app_toNat, app_toNat, app_toNat, app_toNat, app_toNat,
@@ -126,16 +120,15 @@ theorem input_toNat (c : Compression) (i : Index) (e : Entry) (salt : BitVec 128
       Nat.mod_eq_of_lt (show i.val / 4096 < 2 ^ 16 by omega)]
     simp only [pow_zero, Nat.div_one, Nat.mul_one, Nat.reduceAdd]
     rw [show 416 * (i.val / 2) = i.val / 2 * 416 by ring]
-    ring
+    norm_num [Nat.add_assoc, Nat.mul_add, Nat.add_mul, Nat.mul_assoc]; ring
 
 theorem maskB_toNat' (b : Bool) (u : BitVec 256) :
     (C18.maskB b u).toNat = if b then u.toNat / 2 ^ 192 % 2 ^ 64 else u.toNat % 2 ^ 64 := by
-  unfold C18.maskB C18.feedB C18.lo GradedParent.low240
+  unfold C18.maskB C18.feedB
   cases b
   · simp only [Bool.false_eq_true, ↓reduceIte]
-    rw [app_toNat, extract_toNat, extract_toNat, show (0 : BitVec 192).toNat = 0 from rfl]
-    simp only [pow_zero, Nat.div_one, Nat.mul_zero, Nat.add_zero, Nat.reduceAdd]
-    omega
+    rw [app_toNat, extract_toNat, show (0 : BitVec 192).toNat = 0 from rfl]
+    simp only [pow_zero, Nat.div_one, Nat.mul_zero, Nat.add_zero]
   · simp only [↓reduceIte]
     rw [app_toNat, extract_toNat, show (0 : BitVec 192).toNat = 0 from rfl]
     simp only [Nat.mul_zero, Nat.add_zero]

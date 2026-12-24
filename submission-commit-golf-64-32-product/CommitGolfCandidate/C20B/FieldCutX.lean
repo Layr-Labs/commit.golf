@@ -17,8 +17,8 @@ theorem write_first_valuesNX {s : MachineState} {e a b u y z c d r : Nat}
     (hi : a+24 < 2^64) (sep : y+32 ≤ a) (used : u < 64) :
     let t := seq s (writeFirstNX c d r)
     t.mem = (storeFast s a y).mem ∧
-    t.getReg .x1 = s.getMem (bv (y+24)) ∧
-    t.getReg .x24 = (s.getReg .x24 ||| (s.getMem (bv (y+24)) <<< u)) := by
+    t.getReg .x1 = s.getMem (bv (y+16)) ∧
+    t.getReg .x24 = (s.getReg .x24 ||| (s.getMem (bv (y+16)) <<< u)) := by
   have addOff (base : Nat) (off : Nat) (h : off < 2048) :
       bv base + signExtend12 (BitVec.ofNat 12 off) = bv (base+off) := by
     rw [smallOff h]
@@ -26,9 +26,9 @@ theorem write_first_valuesNX {s : MachineState} {e a b u y z c d r : Nat}
   have d8 : bv (y+8) ≠ bv a := address_ne (by omega) (by omega) (by omega)
   have d16 : bv (y+16) ≠ bv a := address_ne (by omega) (by omega) (by omega)
   have d16' : bv (y+16) ≠ bv (a+8) := address_ne (by omega) (by omega) (by omega)
+  have d16'' : bv (y+16) ≠ bv (a+16) := address_ne (by omega) (by omega) (by omega)
   have d24 : bv (y+24) ≠ bv a := address_ne (by omega) (by omega) (by omega)
   have d24' : bv (y+24) ≠ bv (a+8) := address_ne (by omega) (by omega) (by omega)
-  have d24'' : bv (y+24) ≠ bv (a+16) := address_ne (by omega) (by omega) (by omega)
   have shift : u % 18446744073709551616 % 64 = u := by omega
   have c0 : bv z + signExtend12 (BitVec.ofNat 12 c) = bv y := by
     rw [addOff z c (by omega),hy]
@@ -49,8 +49,8 @@ theorem write_first_valuesNX {s : MachineState} {e a b u y z c d r : Nat}
     getReg_setMem, MachineState.getMem_setPC, MachineState.getMem_setReg, memPC, memReg,
     cu.fast, cu.used, src, c0, c8, c16, c24, s0, s8, s16, shift, BitVec.toNat_ofNat,
     MachineState.getMem_setMem_ne d8, MachineState.getMem_setMem_ne d16,
-    MachineState.getMem_setMem_ne d16', MachineState.getMem_setMem_ne d24,
-    MachineState.getMem_setMem_ne d24', MachineState.getMem_setMem_ne d24'',
+    MachineState.getMem_setMem_ne d16', MachineState.getMem_setMem_ne d16'',
+    MachineState.getMem_setMem_ne d24, MachineState.getMem_setMem_ne d24',
     storeFast, Nat.reducePow, and_true]
   rfl
 
@@ -59,8 +59,8 @@ theorem write_first_valuesBX {s : MachineState} {e a b u y z c d r : Nat}
     (hi : a+24 < 2^64) (sep : y+32 ≤ a) (used : u < 64) :
     let t := seq s (writeFirstBX c d r)
     t.mem = (storeFast s a y).mem ∧
-    t.getReg .x1 = s.getMem (bv (y+24)) ∧
-    t.getReg .x24 = (s.getReg .x24 ||| (s.getMem (bv (y+24)) <<< u)) := by
+    t.getReg .x1 = s.getMem (bv (y+16)) ∧
+    t.getReg .x24 = (s.getReg .x24 ||| (s.getMem (bv (y+16)) <<< u)) := by
   have addOff (base : Nat) (off : Nat) (h : off < 2048) :
       bv base + signExtend12 (BitVec.ofNat 12 off) = bv (base+off) := by
     rw [smallOff h]
@@ -68,9 +68,9 @@ theorem write_first_valuesBX {s : MachineState} {e a b u y z c d r : Nat}
   have d8 : bv (y+8) ≠ bv a := address_ne (by omega) (by omega) (by omega)
   have d16 : bv (y+16) ≠ bv a := address_ne (by omega) (by omega) (by omega)
   have d16' : bv (y+16) ≠ bv (a+8) := address_ne (by omega) (by omega) (by omega)
+  have d16'' : bv (y+16) ≠ bv (a+16) := address_ne (by omega) (by omega) (by omega)
   have d24 : bv (y+24) ≠ bv a := address_ne (by omega) (by omega) (by omega)
   have d24' : bv (y+24) ≠ bv (a+8) := address_ne (by omega) (by omega) (by omega)
-  have d24'' : bv (y+24) ≠ bv (a+16) := address_ne (by omega) (by omega) (by omega)
   have shift : u % 18446744073709551616 % 64 = u := by omega
   have c0 : bv z + signExtend12 (BitVec.ofNat 12 c) = bv y := by
     rw [addOff z c (by omega),hy]
@@ -91,15 +91,15 @@ theorem write_first_valuesBX {s : MachineState} {e a b u y z c d r : Nat}
     getReg_setMem, MachineState.getMem_setPC, MachineState.getMem_setReg, memPC, memReg,
     cu.fast, cu.used, src, c0, c8, c16, c24, s0, s8, s16, shift, BitVec.toNat_ofNat,
     MachineState.getMem_setMem_ne d8, MachineState.getMem_setMem_ne d16,
-    MachineState.getMem_setMem_ne d16', MachineState.getMem_setMem_ne d24,
-    MachineState.getMem_setMem_ne d24', MachineState.getMem_setMem_ne d24'',
+    MachineState.getMem_setMem_ne d16', MachineState.getMem_setMem_ne d16'',
+    MachineState.getMem_setMem_ne d24, MachineState.getMem_setMem_ne d24',
     storeFast, Nat.reducePow, and_true]
   rfl
 
 theorem field_cutAX (o : Oracle) {p e d a b u y z c r : Nat} {s : MachineState}
     (pc : At p s) (cov : covers p (fieldAX c d r) = true) (bd : p+16 ≤ 4937)
     (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
-    (fit : maskRemainder (s.getMem (bv (y+24))) r = s.getMem (bv (y+24)))
+    (fit : maskRemainder (s.getMem (bv (y+16))) r = s.getMem (bv (y+16)))
     (cu : Cursor e b u s) (ha : e+d = a) (dal : d%8=0) (ds : d+24 < 2048)
     (hz : s.getReg .x26 = bv z) (hy : z+c = y) (hc : c+24 < 2048)
     (cal : c%8=0) (aw : Window a) (bw : Window b)
@@ -128,7 +128,7 @@ theorem field_cutAX (o : Oracle) {p e d a b u y z c r : Nat} {s : MachineState}
 theorem field_cutBX (o : Oracle) {p e d a b u y z c r : Nat} {s : MachineState}
     (pc : At p s) (cov : covers p (fieldBX c d r) = true) (bd : p+16 ≤ 4937)
     (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
-    (fit : maskRemainder (s.getMem (bv (y+24))) r = s.getMem (bv (y+24)))
+    (fit : maskRemainder (s.getMem (bv (y+16))) r = s.getMem (bv (y+16)))
     (cu : CursorX e b u s) (ha : e+d = a) (dal : d%8=0) (ds : d+24 < 2048)
     (hz : s.getReg .x26 = bv z) (hy : z+c = y) (hc : c+24 < 2048)
     (cal : c%8=0) (aw : Window a) (bw : Window b)
@@ -161,7 +161,7 @@ theorem emitAX (o : Oracle) {s : MachineState} {lag b p y z c r : Nat} {fs : Fie
     (room : Room b (fs++[(192+r,val)])) (hz : s.getReg .x26 = bv z) (hy : z+c = y)
     (hc : c+24 < 2048) (cal : c%8=0)
     (al : y%8=0) (sep : y+32 ≤ proofBase) (read : readBuffer s y 32 = val)
-    (top : val.toNat < 2^(192+r)) :
+    (top : (GradedParent.C2.T.swapW23 val).toNat < 2^(192+r)) :
     Reaches o s (fun t => At (p+16) t ∧ Stable s t ∧ StreamsL (lag+24) (shadow t) b (fs++[(192+r,val)]) ∧
       ∀ q : Word, q.toNat < proofBase → t.mem q = s.mem q) := by
   have aw := room.left.fast
@@ -187,7 +187,7 @@ theorem emitBX (o : Oracle) {s : MachineState} {lag b p y z c r : Nat} {fs : Fie
     (room : Room b (fs++[(192+r,val)])) (hz : s.getReg .x26 = bv z) (hy : z+c = y)
     (hc : c+24 < 2048) (cal : c%8=0)
     (al : y%8=0) (sep : y+32 ≤ proofBase) (read : readBuffer s y 32 = val)
-    (top : val.toNat < 2^(192+r)) :
+    (top : (GradedParent.C2.T.swapW23 val).toNat < 2^(192+r)) :
     Reaches o s (fun t => At (p+16) t ∧ Stable s t ∧ StreamsL (lag+24) t b (fs++[(192+r,val)]) ∧
       ∀ q : Word, q.toNat < proofBase → t.mem q = s.mem q) := by
   have aw := room.left.fast

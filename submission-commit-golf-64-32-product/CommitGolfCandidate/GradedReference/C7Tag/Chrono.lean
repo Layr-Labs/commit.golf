@@ -90,8 +90,7 @@ theorem noFull_cons {L : Cache} {x : Key} {y : State} (nc : noFullCollision L) (
   · exact nc _ _ _ h1 h2
 
 theorem noWitness_nil : ¬ GradedTreeWitness ([] : Cache) := by
-  rintro (⟨_, _, _, _, hx, _⟩ | ⟨_, _, _, _, hx, _⟩ | ⟨_, _, _, _, hx, _⟩ | ⟨h, _, _, _, _, ⟨_, f, cv, _⟩, _⟩)
-  · exact row_nil hx
+  rintro (⟨_, _, _, _, hx, _⟩ | ⟨_, _, _, _, hx, _⟩ | ⟨h, _, _, _, _, ⟨_, f, cv, _⟩, _⟩)
   · exact row_nil hx
   · exact row_nil hx
   · exact row_nil (cv 0 (k_pos h))
@@ -248,9 +247,8 @@ theorem completes_extend {L : Cache} {x : Key} (y : State) (co : consistent L) (
 /-- Replies that can make a safe cache unsafe, described from the old cache and the key only. -/
 def BadReply (L : Cache) (x : Key) (y : State) : Prop :=
   y ∈ outputs L ∨ y ∈ (x :: keys L).map leftHalf ∨
-  (U x ∧ ∃ z c, row L z c ∧ U z ∧ low 239 y = low 239 c) ∨
+  (U x ∧ ∃ z c, row L z c ∧ U z ∧ low 238 y = low 238 c) ∨
   (∃ z c, row L z c ∧ ¬ (U x ∧ U z) ∧ low 240 y = low 240 c) ∨
-  (∃ z c, row L z c ∧ mid240 y = mid240 c) ∨
   (∃ h, Completes L x h ∧ ∃ s c, CompleteChain L h s c ∧ low (b h) y = low (b h) c)
 
 theorem unsafe_bad {L : Cache} {x : Key} {y : State} (s : Safe L) (fresh : x ∉ keys L)
@@ -265,7 +263,7 @@ theorem unsafe_bad {L : Cache} {x : Key} {y : State} (s : Safe L) (fresh : x ∉
   have nwL := safe_noWitness s
   right; right
   rcases w with ⟨x1, x2, a, c, r1, r2, ne, u1, u2, eq⟩ | ⟨x1, x2, a, c, r1, r2, ne, eq⟩ |
-      ⟨x1, x2, a, c, r1, r2, ne, eq⟩ | ⟨h, r, s', a, c, cr, cs, ne, eq⟩
+      ⟨h, r, s', a, c, cr, cs, ne, eq⟩
   · rcases row_cons.mp r1 with ⟨e1, f1⟩ | r1 <;> rcases row_cons.mp r2 with ⟨e2, f2⟩ | r2
     · exact (ne (e1.trans e2.symm)).elim
     · rw [e1] at u1; rw [f1] at eq
@@ -284,20 +282,13 @@ theorem unsafe_bad {L : Cache} {x : Key} {y : State} (s : Safe L) (fresh : x ∉
       · exact Or.inl ⟨both.1, x1, a, r1, both.2, low_mono (by norm_num) eq.symm⟩
       · exact Or.inr (Or.inl ⟨x1, a, r1, both, eq.symm⟩)
     · exact (nwL (Or.inr (Or.inl ⟨x1, x2, a, c, r1, r2, ne, eq⟩))).elim
-  · rcases row_cons.mp r1 with ⟨e1, f1⟩ | r1 <;> rcases row_cons.mp r2 with ⟨e2, f2⟩ | r2
-    · exact (ne (e1.trans e2.symm)).elim
-    · rw [f1] at eq
-      exact Or.inr (Or.inr (Or.inl ⟨x2, c, r2, eq⟩))
-    · rw [f2] at eq
-      exact Or.inr (Or.inr (Or.inl ⟨x1, a, r1, eq.symm⟩))
-    · exact (nwL (Or.inr (Or.inr (Or.inl ⟨x1, x2, a, c, r1, r2, ne, eq⟩)))).elim
   · rcases chain_new_or_old fresh bk cr with cr' | ⟨ea, cxr, f, cvf, lf⟩ <;>
       rcases chain_new_or_old fresh bk cs with cs' | ⟨ec, cxs, g, cvg, lg⟩
-    · exact (nwL (Or.inr (Or.inr (Or.inr ⟨h, r, s', a, c, cr', cs', ne, eq⟩)))).elim
+    · exact (nwL (Or.inr (Or.inr ⟨h, r, s', a, c, cr', cs', ne, eq⟩))).elim
     · rw [ec] at eq
-      exact Or.inr (Or.inr (Or.inr ⟨h, cxs, r, a, cr', eq.symm⟩))
+      exact Or.inr (Or.inr ⟨h, cxs, r, a, cr', eq.symm⟩)
     · rw [ea] at eq
-      exact Or.inr (Or.inr (Or.inr ⟨h, cxr, s', c, cs', eq⟩))
+      exact Or.inr (Or.inr ⟨h, cxr, s', c, cs', eq⟩)
     · exfalso
       have nc : noFullCollision ((x, y) :: L) := noFull_cons (safe_noFull s) o
       have kp := k_pos h

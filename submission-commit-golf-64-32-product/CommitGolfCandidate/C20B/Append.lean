@@ -28,7 +28,7 @@ theorem Written.extend {s : MachineState} {a : Nat} {xs ys : List Bool}
 theorem fast_extend {s : MachineState} {fs : Fields} {v : Digest} {w : Nat}
     (h : Written s proofBase (fastBits fs))
     (stored : ∀ k, k < w/64 →
-      wordAt s (cursorAt proofBase (fastBits fs)+8*k) = v.extractLsb' (64*k) 64) :
+      wordAt s (cursorAt proofBase (fastBits fs)+8*k) = (encodeVal w v).extractLsb' (64*k) 64) :
     Written s proofBase (fastBits fs ++ wordPart w v) := by
   refine h.extend ?_
   intro k lo hi

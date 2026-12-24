@@ -11,7 +11,7 @@ attribute [local irreducible] rd put
 variable {b : Ctx} {msg : MessageAt} {tree : Tree} {t i : Nat}
 
 def normalized (m : Mem) (a h : Nat) :=
-  if h = 1 then m else if h = 6 then trunc238 m a else put m (a+30) (0 : BitVec 16)
+  if h = 1 then m else if h = 6 then trunc238 m a else put m (a+22) (0 : BitVec 16)
 
 theorem rowEval (b : Ctx) (ht : t ≤ 4095) (hi : i ≤ 63) (d : Data)
     {r : Row} {c : Cells} (ok : valid c r = true) :
@@ -30,11 +30,11 @@ theorem rowEval (b : Ctx) (ht : t ≤ 4095) (hi : i ≤ 63) (d : Data)
   · simp only [one,ite_true,normalized,List.foldl_nil,hashAt]; exact ⟨trivial,rfl⟩
   by_cases six : r.h=6
   · simp only [ite_eq_right one,ite_eq_left six,normalized,List.foldl_cons,List.foldl_nil,tick,
-      cellAddr ht hi _ 28 hd (by decide),hashAt,trunc238]
-    rw [val_con (n:=32767) (by decide)]
+      cellAddr ht hi _ 20 hd (by decide),hashAt,trunc238]
+    rw [val_con (n:=16383) (by decide)]
     exact ⟨trivial,rfl⟩
   · simp only [ite_eq_right one,ite_eq_right six,normalized,List.foldl_cons,List.foldl_nil,tick,
-      cellAddr ht hi _ 30 hd (by decide),hashAt]
+      cellAddr ht hi _ 22 hd (by decide),hashAt]
     rw [val_con (n:=0) (by decide)]
     exact ⟨trivial,rfl⟩
 

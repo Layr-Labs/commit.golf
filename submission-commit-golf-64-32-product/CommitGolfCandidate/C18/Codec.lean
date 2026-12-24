@@ -45,7 +45,7 @@ theorem pos_width (g : Nat → Nat) (heap : Nat → Digest) (i : Index) (s : Sal
 theorem widths_positions (p : Positions) (heap : Nat → Digest) (s : OpenedSalts120 p)
     (xs : List {i // i ∈ p}) :
     let fs := xs.flatMap (fun i => positionFields120 heap i.val (s i))
-    widths (· / 64) fs = 49 * xs.length ∧ widths (· % 64) fs = 578 * xs.length := by
+    widths (· / 64) fs = 49 * xs.length ∧ widths (· % 64) fs = 575 * xs.length := by
   induction xs with
   | nil => simp [widths]
   | cons i xs ih =>
@@ -57,7 +57,7 @@ theorem widths_positions (p : Positions) (heap : Nat → Digest) (s : OpenedSalt
 theorem widths_frontier (heap : Nat → Digest) (xs : List Nat) :
     let fs := xs.map (fun n => (capWidth n,heap n))
     widths (· / 64) fs = 3 * xs.length ∧
-      widths (· % 64) fs = (xs.map (nodeWidth 39 47)).sum := by
+      widths (· % 64) fs = (xs.map (nodeWidth 38 46)).sum := by
   induction xs with
   | nil => simp [widths]
   | cons i xs ih =>
@@ -79,7 +79,7 @@ theorem exact_bytes (heap : Nat → Digest) (p : Positions) (s : OpenedSalts120 
   rw [widths_append,widths_append,a.1,a.2,b.1,b.2,hx]
 
 theorem builder_size (c : Compression) (p : Positions) (s : OpenedSalts120 p)
-    (v : DigestTape) (h : p.card = BATCH) : (c4Builder120 c p s v).2.length ≤ 66816 := by
+    (v : DigestTape) (h : p.card = BATCH) : (c4Builder120 c p s v).2.length ≤ 66736 := by
   change (c4Proof120 (gradedHeap c v) p s).length ≤ _
   rw [exact_bytes _ _ _ (by rw [h]; decide), h]
   exact splitLength_le _
@@ -87,8 +87,8 @@ theorem builder_size (c : Compression) (p : Positions) (s : OpenedSalts120 p)
 section
 local instance {α : Type} : MeasurableSpace α := ⊤
 theorem length_event (s : Scheme) (o : Oracle) (m : Message) (p : Positions) :
-    (fun r : Scheme.HonestResult => r.proofBytes ≤ 66816) <$> s.honest o m p =
-      (fun v : Commitment × Proof => v.2.length ≤ 66816) <$>
+    (fun r : Scheme.HonestResult => r.proofBytes ≤ 66736) <$> s.honest o m p =
+      (fun v : Commitment × Proof => v.2.length ≤ 66736) <$>
         fixedOracleRun o (executableTranscript s m p) := by
   simp only [Scheme.honest, executableTranscript, fixed_oracle_run_bind,
     fixed_oracle_run_pure, map_bind, map_pure]
@@ -96,7 +96,7 @@ theorem length_event (s : Scheme) (o : Oracle) (m : Message) (p : Positions) :
 
 set_option linter.constructorNameAsVariable false in
 theorem proof_size_from_view (s : Scheme) (h : TranscriptRefinesView120 s (honestView c4Builder120)) :
-    s.ProofSize 66816 := by
+    s.ProofSize 66736 := by
   intro o m p k
   rw [length_event, (h o m p).prEvent_eq]
   apply (OracleComp.prEvent_eq_one_iff _ _).mpr
@@ -110,8 +110,8 @@ end
 def leaves16 (xs : List Nat) := (xs.filter (fun n => decide (256 ≤ n))).length
 
 theorem node_sums (xs : List Nat) :
-    (xs.map (nodeWidth 231 239)).sum + 8 * leaves16 xs = 239 * xs.length ∧
-    (xs.map (nodeWidth 39 47)).sum + 8 * leaves16 xs = 47 * xs.length ∧
+    (xs.map (nodeWidth 230 238)).sum + 8 * leaves16 xs = 238 * xs.length ∧
+    (xs.map (nodeWidth 38 46)).sum + 8 * leaves16 xs = 46 * xs.length ∧
     leaves16 xs ≤ xs.length := by
   induction xs with
   | nil => simp [leaves16]
@@ -121,7 +121,7 @@ theorem node_sums (xs : List Nat) :
 
 theorem open_cycle_envelope (groups : List Nat) :
     let fs := capFrontierNodes groups 1 9
-    CommitGolf.C18.openCycles 128 fs.length (leaves16 fs) ≤ 122932 := by
+    CommitGolf.C18.openCycles 128 fs.length (leaves16 fs) ≤ 123912 := by
   have hf := frontier_count_le groups
   have a := node_sums (capFrontierNodes groups 1 9)
   have w := frontier_bits_le groups

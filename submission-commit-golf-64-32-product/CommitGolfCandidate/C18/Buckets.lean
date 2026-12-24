@@ -79,15 +79,15 @@ theorem two_windows (i : Index) : ∃ b, win (side b) = win i := by
 variable {l : Log} {i : Index} {x y z w : Block} {u v : BitVec 256} {a b m n : Nat}
 
 theorem PairAt.times (h : PairAt l i x y z w u v a b m n) : a ≠ b := by
-  obtain ⟨ne,_,_,fx,_,fz,_⟩ := h
+  obtain ⟨ne,fx,_,fz,_⟩ := h
   intro e; subst b
   have eq := unique_at fx fz
   exact ne (by injection eq)
 
 theorem PairAt.flip (h : PairAt l i x y z w u v a b m n) :
     PairAt l i z w x y v u b a n m := by
-  obtain ⟨ne,ox,oz,fx,dx,fz,dz,cu,cv,pu,pv,top,eq⟩ := h
-  exact ⟨ne.symm,oz,ox,fz,dz,fx,dx,cv,cu,pv,pu,top.symm,eq.symm⟩
+  obtain ⟨ne,fx,dx,fz,dz,cu,cv,pu,pv,top,eq⟩ := h
+  exact ⟨ne.symm,fz,dz,fx,dx,cv,cu,pv,pu,top.symm,eq.symm⟩
 
 theorem forward_hit (P : Probe) (a : First l (.permutation x y) n) (e : l[n]? = some (.forward x y))
     (h : P.test ((clean l).take n) (.forward x y)) : Hit (clean l) (n,P) :=

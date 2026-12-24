@@ -75,9 +75,10 @@ def gradedHeap (compress : Compression) (leaves : DigestTape) (node : Nat) : Dig
     else
       if node < LENGTH / 2 then
         if node < 524288 then
-          ((0 : BitVec 17) ++ (combine compress (gradedHeap compress leaves (2 * node)) (gradedHeap compress leaves (2 * node + 1))).extractLsb' 0 239 : BitVec 256)
+          narrowStore
+            (combine compress (gradedHeap compress leaves (2 * node)) (gradedHeap compress leaves (2 * node + 1)))
         else
-          ShortTree.padLow
+          wideStore
             (combine compress (gradedHeap compress leaves (2 * node)) (gradedHeap compress leaves (2 * node + 1)))
       else
         combine compress (gradedHeap compress leaves (2 * node)) (gradedHeap compress leaves (2 * node + 1))
@@ -97,15 +98,19 @@ theorem gradedHeap_leaf (compress : Compression) (leaves : DigestTape) (i : Inde
 
 /-- Field width of the sibling at `level` (the sibling node has height `level`). -/
 def levelWidth (level : Nat) : Nat :=
-  if level ≤ 1 then 256 else if level ≤ 5 then 240 else if level ≤ 8 then 239
-  else if level = 9 then 236 else if level = 10 then 234 else if level = 11 then 233
-  else if level = 12 then 232 else 231
+  if level ≤ 1 then 256 else if level ≤ 5 then 240 else if level ≤ 8 then 238
+  else if level ≤ 10 then 235 else if level ≤ 12 then 233 else if level = 13 then 231 else 230
 
-/-- Field width of a cap-frontier node: height 16 nodes are `[256, 512)`. -/
-def capWidth (node : Nat) : Nat := if 256 ≤ node then 231 else 239
+/-- Field width of a cap-frontier node: height 15–16 nodes are `[256, 1024)`. -/
+def capWidth (node : Nat) : Nat := if 256 ≤ node then 230 else 238
 
-/-- The low `w` bits of a value, least significant first. -/
-def fieldBits (w : Nat) (value : Digest) : List Bool := (List.range w).map value.getLsbD
+/-- Serialization word order under `drop22_23`: for truncated fields (`192 ≤ w < 256`),
+words 2 and 3 are swapped so Section A carries `[W0, W1, W3]` and Section B carries `W2[0..w-192)`. -/
+def encodeVal (w : Nat) (value : Digest) : Digest :=
+  if 192 ≤ w ∧ w < 256 then swapW23 value else value
+
+/-- The `w` serialized bits of a value, least significant first. -/
+def fieldBits (w : Nat) (value : Digest) : List Bool := (List.range w).map (encodeVal w value).getLsbD
 
 /-- Section A part of a field: its `64 ⌊w/64⌋` aligned low bits. -/
 def wordPart (w : Nat) (value : Digest) : List Bool := (fieldBits w value).take (64 * (w / 64))
@@ -345,17 +350,17 @@ theorem honest_view_proof (compress : Compression) (p : BiPermutation Block) (me
 theorem hardIndex_frozen :
     [256, 511, 512, 1023, 1024, 2047, 2048, 4095, 4096, 8191, 8192, 16383, 16384, 32767, 32768, 65535].map
       (fun n => (k (hardIndex n), b (hardIndex n))) =
-    [(14,231), (14,231), (14,231), (14,231), (14,231), (14,231), (14,231), (14,231),
-     (10,232), (10,232), (7,233), (7,233), (5,234), (5,234), (3,236), (3,236)] := by decide
+    [(17,230), (17,230), (17,230), (17,230), (17,230), (17,230), (12,231), (12,231),
+     (6,233), (6,233), (6,233), (6,233), (3,235), (3,235), (3,235), (3,235)] := by decide
 
 theorem levelWidth_frozen :
-    (List.range 16).map levelWidth = [256, 256, 240, 240, 240, 240, 239, 239, 239, 236, 234, 233, 232, 231, 231, 231] := by
+    (List.range 16).map levelWidth = [256, 256, 240, 240, 240, 240, 238, 238, 238, 235, 235, 233, 233, 231, 230, 230] := by
   decide
 
-/-- The record of one position carries `52` aligned words and `617` remainder bits. -/
+/-- The record of one position carries `52` aligned words and `613` remainder bits. -/
 theorem position_field_split :
     ((128 :: (List.range 16).map levelWidth).map (fun w => w / 64)).sum = 52 ∧
-      ((128 :: (List.range 16).map levelWidth).map (fun w => w % 64)).sum = 617 := by decide
+      ((128 :: (List.range 16).map levelWidth).map (fun w => w % 64)).sum = 613 := by decide
 
 /-- The sixteen fields of one opened position with a 128-bit salt (historical name retained). -/
 def positionFields120 (heap : Nat → Digest) (index : Index) (salt : BitVec 128) : List (Nat × Digest) :=
@@ -390,10 +395,10 @@ def c4Builder120 : Compression → (positions : Positions) →
     let heap := gradedHeap compress leaves
     (heap 1, c4Proof120 heap positions salts)
 
-/-- The 128-bit salt record of one position carries `49` aligned words and `578` remainder bits. -/
+/-- The 128-bit salt record of one position carries `49` aligned words and `575` remainder bits. -/
 theorem position_field_split120 :
     ((128 :: (List.range 15).map levelWidth).map (fun w => w / 64)).sum = 49 ∧
-      ((128 :: (List.range 15).map levelWidth).map (fun w => w % 64)).sum = 578 := by decide
+      ((128 :: (List.range 15).map levelWidth).map (fun w => w % 64)).sum = 575 := by decide
 
 #print axioms c8_hiding_of_refines
 #print axioms tdProof_honest

@@ -23,6 +23,7 @@ theorem packed {p sh r mk : Nat}
   have dec : Decoder s A Q ((levelWidth sh,F (nodeAt i.val sh ^^^ 1))::fs) := g.decode
   obtain ⟨bound,boundS⟩ := width_path o.compression d i sh (by omega)
   rw [w] at dec boundS bound
+  rw [Nat.add_sub_cancel_left] at boundS bound
   have sib := dec.sibling (by omega) boundS
   have ds : slot i sh = 128 := ite_eq_right (by omega : sh ≠ 0)
   have x26a := g.x26
@@ -42,7 +43,7 @@ theorem packed {p sh r mk : Nat}
   have K := cin_oriented L1 H1
   rw [val,sib] at K
   have ans := ordinary o.compression d i sh hi (cin s1 0) K
-  rw [out] at ans
+  rw [show levelWidth (sh+1) - 192 = 64 - mk by omega] at ans
   refine ⟨t,_,R1.trans R2,next_level g (by rw [show p+41=p+34+7 by omega];exact A2)
     (N2.trans ans.symm) ?_ ?_ ?_ ?_ ?_ ⟨?_,?_⟩⟩
   · rw [G2 _ (by decide) (by decide) (by decide),

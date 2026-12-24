@@ -12,10 +12,10 @@ set_option maxHeartbeats 4000000
 structure FieldEnd (s t : MachineState) (B D u r : Nat) : Prop where
   x22 : t.getReg .x22 = bv (B+8*((u+r)/64))
   x23 : t.getReg .x23 = bv ((u+r)%64)
-  top : (t.getMem (bv (D+24))).toNat = window2 (s.getMem (bv B)) (s.getMem (bv (B+8))) u r
+  top : (t.getMem (bv (D+16))).toNat = window2 (s.getMem (bv B)) (s.getMem (bv (B+8))) u r
   regs : ∀ q, FPKept q → t.getReg q = s.getReg q
   x15 : t.getReg .x15 = s.getReg .x15
-  mem : ∀ a, a%8=0 → a+8 ≤ W64 → a ≠ D+24 → t.getMem (bv a) = s.getMem (bv a)
+  mem : ∀ a, a%8=0 → a+8 ≤ W64 → a ≠ D+16 → t.getMem (bv a) = s.getMem (bv a)
 
 theorem field_end (o : Oracle) {p B D u r : Nat} {s : MachineState} (pc : At p s)
     (code : covers p ([.BLTU .x2 .x3 28] ++ (fp2 ++ fp3 .x27 r)) = true)

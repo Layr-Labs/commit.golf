@@ -1,4 +1,5 @@
 import CommitGolfCandidate.C20A.Blocks
+import CommitGolfCandidate.GradedReference.C7Tag.Formats
 
 namespace C20A
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp C19B C19B.Prover
@@ -62,11 +63,16 @@ def lowWord (b : Ctx) (v : BitVec 2048) (n : Nat) : Word :=
   if n%2=0 then (qWord b v n).extractLsb' 0 64 else (qWord b v n).extractLsb' 192 64
 def wire (b : Ctx) (v : BitVec 2048) (n : Nat) : Reply :=
   if n%2=0 then
-    b.w n ++ (((BitVec.ofNat 16 (outAt n) ++ (rWord b v n).extractLsb' 0 240) ++
-      v.extractLsb' 512 1024) ++ (BitVec.ofNat 16 (n/4096) ++ (qWord b v n).extractLsb' 64 176))
+    b.w n ++ ((((rWord b v n).extractLsb' 192 64 ++
+      (BitVec.ofNat 16 (outAt n) ++ (rWord b v n).extractLsb' 0 176)) ++
+      v.extractLsb' 512 1024) ++
+      ((qWord b v n).extractLsb' 192 64 ++
+        (BitVec.ofNat 16 (n/4096) ++ (qWord b v n).extractLsb' 64 112)))
   else
-    ((((qWord b v n).extractLsb' 64 128 ++ BitVec.ofNat 16 (outAt n)) ++ (qWord b v n).extractLsb' 0 48) ++
-      ((BitVec.ofNat 16 (n/4096) ++ (rWord b v n).extractLsb' 0 240) ++ v.extractLsb' 0 1024)) ++ b.w n
+    ((BitVec.ofNat 16 (outAt n) ++ (qWord b v n).extractLsb' 0 176) ++
+      (((rWord b v n).extractLsb' 192 64 ++
+        (BitVec.ofNat 16 (n/4096) ++ (rWord b v n).extractLsb' 0 176)) ++
+        v.extractLsb' 0 1024)) ++ b.w n
 
 def twistWord (y : Reply) (u : Word) (off : Nat) : Reply :=
   y ^^^ (u.zeroExtend 1600 <<< (8*off))
@@ -80,22 +86,42 @@ def leafVal (b : Ctx) (v : BitVec 2048) (n : Nat) : Dg :=
   if n%2=0 then foldWord b v n ++ (reply b v n).extractLsb' (8*176) 192
   else (reply b v n).extractLsb' 0 192 ++ foldWord b v n
 
-def keepLow (w : Nat) (v : Dg) : Dg := BitVec.ofNat 256 (v.toNat % 2^w)
+def keepLow (w : Nat) (v : Dg) : Dg :=
+  GradedParent.C2.T.swapW23 (BitVec.ofNat 256 ((GradedParent.C2.T.swapW23 v).toNat % 2^w))
+
 theorem bit_keepLow (w j : Nat) (v : Dg) (hj : j < 256) :
-    (keepLow w v).getLsbD j = (decide (j < w) && v.getLsbD j) := by
-  simp only [keepLow,BitVec.getLsbD_ofNat,decide_eq_true hj,Bool.true_and,Nat.testBit_mod_two_pow,
-    BitVec.testBit_toNat]
+    (keepLow w v).getLsbD j =
+      ((if j < 128 then decide (j < w)
+        else if j < 192 then decide (j + 64 < w)
+        else decide (j - 64 < w)) && v.getLsbD j) := by
+  unfold keepLow
+  rw [GradedParent.C2.T.swapW23_getLsbD _ j hj]
+  by_cases h1 : j < 128
+  · simp only [h1, ↓reduceIte, BitVec.getLsbD_ofNat, decide_eq_true hj, Bool.true_and,
+      Nat.testBit_mod_two_pow, BitVec.testBit_toNat, GradedParent.C2.T.swapW23_getLsbD _ j hj]
+  · by_cases h2 : j < 192
+    · simp only [h1, h2, ↓reduceIte, BitVec.getLsbD_ofNat, show j + 64 < 256 by omega,
+        decide_true, Bool.true_and, Nat.testBit_mod_two_pow, BitVec.testBit_toNat,
+        GradedParent.C2.T.swapW23_getLsbD _ (j + 64) (by omega),
+        show ¬(j + 64 < 128) by omega, show ¬(j + 64 < 192) by omega, show j + 64 - 64 = j by omega]
+    · simp only [h1, h2, ↓reduceIte, BitVec.getLsbD_ofNat, show j - 64 < 256 by omega,
+        decide_true, Bool.true_and, Nat.testBit_mod_two_pow, BitVec.testBit_toNat,
+        GradedParent.C2.T.swapW23_getLsbD _ (j - 64) (by omega),
+        show ¬(j - 64 < 128) by omega, show j - 64 < 192 by omega, show j - 64 + 64 = j by omega]
 
 def pairHash (b : Ctx) (tree : Tree) (n : Nat) : Dg :=
   b.o.compression (tree (2*n+1) ++ tree (2*n))
 
+def embedTag (tag : BitVec 16) (v : Dg) : Dg :=
+  v.extractLsb' 192 64 ++ (tag ++ v.extractLsb' 0 176)
+
 def hardTail (b : Ctx) (tag : BitVec 16) : Nat → Dg → Dg
   | 0,v => v
-  | k+1,v => hardTail b tag k (b.o.compression ((tag ++ (0 : BitVec 240)) ++ v))
+  | k+1,v => hardTail b tag k (b.o.compression (GradedParent.C2.T.swapW23 (tag ++ (0 : BitVec 240)) ++ v))
 
 def hardValue (b : Ctx) (tree : Tree) (h k w n : Nat) :=
   keepLow w (hardTail b (BitVec.ofNat 16 (h+257)) (k-1)
-    (b.o.compression ((BitVec.ofNat 16 (h+1) ++ (tree (2*n+1)).extractLsb' 0 240) ++ tree (2*n))))
+    (b.o.compression (embedTag (BitVec.ofNat 16 (h+1)) (tree (2*n+1)) ++ tree (2*n))))
 
 def Saved (b : Ctx) (msg : MessageAt) (m : Mem) (n : Nat) : Prop :=
   rd m (outAt n) 1600 = reply b (msg n) n ∧ rd m (savedAt n) 64 = foldWord b (msg n) n

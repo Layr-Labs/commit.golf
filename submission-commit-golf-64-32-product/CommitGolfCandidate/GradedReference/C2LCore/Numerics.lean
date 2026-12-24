@@ -14,7 +14,7 @@ set_option maxRecDepth 8192
 set_option exponentiation.threshold 8192
 set_option maxHeartbeats 0
 
-def c : ℚ := 113 / 49
+def c : ℚ := 41 / 18
 
 def replayLinear : ℚ := 1 / 2^87 + 1 / 2^56
 
@@ -26,8 +26,8 @@ theorem residual_small : residual < 1 / 2^15 := by norm_num [residual, c, replay
 theorem small_interval : c * (3/8 : ℚ) ≤ 99/100 := by norm_num [c]
 
 theorem height_coefficients :
-    (2^3 : ℚ) / 3^2 ≤ 64/49 ∧ (2^5 : ℚ) / 5^2 ≤ 64/49 ∧
-    (2^6 : ℚ) / 7^2 ≤ 64/49 ∧ (2^7 : ℚ) / 10^2 ≤ 64/49 ∧ (2^8 : ℚ) / 14^2 ≤ 64/49 := by norm_num
+    (2^4 : ℚ) / 3^2 ≤ 16/9 ∧ (2^6 : ℚ) / 6^2 ≤ 16/9 ∧
+    (2^8 : ℚ) / 12^2 ≤ 16/9 ∧ (2^9 : ℚ) / 17^2 ≤ 16/9 := by norm_num
 
 theorem share_exact : (99/100 : ℚ) + 1/2^15 = 811033/819200 := by norm_num
 
@@ -37,12 +37,12 @@ theorem combined_share : (811033/819200 : ℚ) + 1/2^12 = 811233/819200 := by no
 
 theorem combined_margin : (811233/819200 : ℚ) < 1 := by norm_num
 
--- D=49*128^3. This is exactly (1-c*((j+1)/128)^2/128)^128
+-- D=18*128^3. This is exactly (1-c*((j+1)/128)^2/128)^128
 -- >= 1-(99/100)*(j/128), after multiplying both positive denominators.
 -- Each closed instance must be kernel checked, not imported from the Python JSON.
 theorem interval_integer_certificate (j : ℕ) (lo : 48 ≤ j) (hi : j < 128) :
-    (12800 - 99*j) * (49*128^3)^128 ≤
-      12800 * (49*128^3 - 113*(j+1)^2)^128 := by
+    (12800 - 99*j) * (18*128^3)^128 ≤
+      12800 * (18*128^3 - 41*(j+1)^2)^128 := by
   interval_cases j <;> norm_num
 
 -- Universal Nat inequality, source-derived argument with R=2^32.

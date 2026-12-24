@@ -15,7 +15,8 @@ variable {b : Ctx} {msg : MessageAt} {tree : Tree}
 
 theorem asBand (low : Bottom b msg tree) {m : Mem} {q : Nat}
     (h : start b msg tree 4096 m q) : Band b msg tree 262144 m q := by
-  refine ⟨h.1,h.2.pad,h.2.past,?_⟩
+  refine ⟨h.1,⟨by simpa using part h.2.pad 0 (l := 176) (by decide),
+    by simpa using part h.2.pad 24 (l := 64) (by decide)⟩,h.2.past,?_⟩
   intro j lo hi
   have node := h.2.level (j-262144) (by change j-262144 < 262144;omega)
   rw [show 262144+(j-262144)=j by omega] at node
@@ -25,7 +26,7 @@ theorem asBand (low : Bottom b msg tree) {m : Mem} {q : Nat}
 
 theorem runUpper {s : MachineState} {q : Nat} (low : Bottom b msg tree) (high : Upper b tree)
     (post : ∀ m j, Final b msg tree m j → b.post m)
-    (h : Ready header7 0 0 s) (p : start b msg tree 4096 (view s) q) : Runs b s 5741839 q := by
+    (h : Ready header7 0 0 s) (p : start b msg tree 4096 (view s) q) : Runs b s 5293325 q := by
   have way := (highBands high msg).join (check_rootPath b 0 le_rfl _ _ (rootMap b msg tree))
   apply way s h q (asBand low p) 1
   intro n r hn ok
@@ -57,7 +58,7 @@ theorem jump_view0 (s : MachineState) (k : BitVec 21) :
   (view_pc (s.setReg .x0 (s.pc+4)) (s.pc + signExtend21 k)).trans (view_reg s .x0 (s.pc+4))
 
 theorem jumpR {a z : Site} {t t' c q : Nat} {off : BitVec 21} {g : F → F} {s : MachineState}
-    (h : Ready a t 0 s) (lt : a.pc < 251533) (jl : read a.pc = .JAL .x0 off)
+    (h : Ready a t 0 s) (lt : a.pc < 249611) (jl : read a.pc = .JAL .x0 off)
     (tg : tgt a.pc (signExtend21 off).toNat = some z.pc)
     (edge : link a.env z.env id g = true) (sub : substF t 0 g t' 0)
     (next : ∀ n, Ready z t' 0 n → view n = view s → Runs b n c q) : Runs b s (1+c) q := by
@@ -67,7 +68,7 @@ theorem jumpR {a z : Site} {t t' c q : Nat} {off : BitVec 21} {g : F → F} {s :
     (link_ok edge (idF t 0) sub h.2).same (fun r => by simp [execInstrBr,MachineState.setReg])⟩
 
 theorem latchGoR {E L : Site} {t t' c q : Nat} {r1 r2 : Reg} {off : BitVec 21} {g : F → F}
-    {s : MachineState} (h : Ready E t 0 s) (lt : E.pc+1 < 251533)
+    {s : MachineState} (h : Ready E t 0 s) (lt : E.pc+1 < 249611)
     (br : read E.pc = .BEQ r1 r2 8) (jl : read (E.pc+1) = .JAL .x0 off)
     (tg : tgt (E.pc+1) (signExtend21 off).toNat = some L.pc)
     (ne : s.getReg r1 ≠ s.getReg r2)
@@ -80,7 +81,7 @@ theorem latchGoR {E L : Site} {t t' c q : Nat} {r1 r2 : Reg} {off : BitVec 21} {
     (fun n hn v => next n hn (v.trans (view_pc s _)))
 
 theorem latchOutR {E X : Site} {t c q : Nat} {r1 r2 : Reg} {s : MachineState}
-    (h : Ready E t 0 s) (lt : E.pc+2 < 251533)
+    (h : Ready E t 0 s) (lt : E.pc+2 < 249611)
     (br : read E.pc = .BEQ r1 r2 8) (tg : tgt E.pc (signExtend13 8).toNat = some X.pc)
     (eq : s.getReg r1 = s.getReg r2)
     (edge : link E.env X.env id fix00 = true)
@@ -289,8 +290,8 @@ theorem groupLoopR (low : Bottom b msg tree) (k u : Nat) (e : k+u = 2047) (s : M
 theorem machine (low : Bottom b msg tree) (high : Upper b tree)
     (post : ∀ m j, Final b msg tree m j → b.post m) (m : Message)
     (initial : start b msg tree 0 (view (Artifact.submission.initialState .commit m)) 0) :
-    Runs b (Artifact.submission.initialState .commit m) 1196421433 0 := by
-  rw [show (1196421433:Nat) = 31+((335548415)+(4+((50332671)+(5+((637542399)+(1+(4+(1+((167256063)+5741839))))))))) by rfl]
+    Runs b (Artifact.submission.initialState .commit m) 1195972919 0 := by
+  rw [show (1195972919:Nat) = 31+((335548415)+(4+((50332671)+(5+((637542399)+(1+(4+(1+((167256063)+5293325))))))))) by rfl]
   apply check_initPath b 0 le_rfl _ _ (skip b 0 0 (start b msg tree 0)) _ (boot m) 0 initial
   intro n0 r0 h0 p0
   have g1 := p1LoopR (b := b) (msg := msg) (tree := tree) 2047 0 rfl n0
@@ -309,11 +310,11 @@ theorem machine (low : Bottom b msg tree) (high : Upper b tree)
   rw [show (637542399:Nat) = 311300*2047 + 311299 by rfl]
   apply permLoopR 2047 0 rfl n4 h4 r4 p4
   intro n5 r5 h5 p5
-  apply jumpR (z := tailG) (off := 383328) h5 (by decide) rfl rfl (by decide +kernel) (idF 0 0)
+  apply jumpR (z := tailG) (off := 375640) h5 (by decide) rfl rfl (by decide +kernel) (idF 0 0)
   intro n6 h6 v6
   apply check_tail b 0 (by decide) _ _ (skip b 0 0 _) n6 h6 r5 (by rw [v6]; exact p5)
   intro n7 r7 h7 p7
-  apply jumpR (z := groupsA) (off := 1713812) h7 (by decide) rfl rfl (by decide +kernel) (fix00_ok 0 0)
+  apply jumpR (z := groupsA) (off := 1721500) h7 (by decide) rfl rfl (by decide +kernel) (fix00_ok 0 0)
   intro n8 h8 v8
   rw [show (167256063:Nat) = 81668*2047 + 81667 by rfl]
   apply groupLoopR low 2047 0 rfl n8 h8 r7 (by rw [v8]; exact p7)

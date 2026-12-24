@@ -115,14 +115,36 @@ noncomputable def hiddenInputs120 (positions : Positions) (compress : Compressio
     (messages : Index → Words 32) (salts : UnopenedSalts120 positions) : List Block :=
   (hiddenIndices positions).map fun j => input compress j.val (messages j.val) (salts j)
 
-theorem hidden_inputs120_nodup (positions : Positions) (compress : Compression)
-    (messages : Index → Words 32) (salts : UnopenedSalts120 positions) :
-    (hiddenInputs120 positions compress messages salts).Nodup := by
+def CrossHitMsg {positions : Positions} (compress : Compression) (msg : Message)
+    (salts : UnopenedSalts120 positions) : Prop :=
+  ∃ i j : HiddenIndex positions, i ≠ j ∧
+    input compress i.val (messageWords msg i.val) (salts i) =
+      input compress j.val (messageWords msg j.val) (salts j)
+
+def CrossHitHidden {positions : Positions} (compress : Compression) (msg₀ msg₁ : Message)
+    (salts : UnopenedSalts120 positions) : Prop :=
+  CrossHitMsg compress msg₀ salts ∨ CrossHitMsg compress msg₁ salts
+
+def CrossHitOpenedOne {positions : Positions} (compress : Compression) (msg₀ msg : Message)
+    (opened : OpenedSalts120 positions) (unopened : UnopenedSalts120 positions) : Prop :=
+  ∃ (i : {i : Index // i ∈ positions}) (j : HiddenIndex positions),
+    input compress i.val (messageWords msg₀ i.val) (opened i) =
+      input compress j.val (messageWords msg j.val) (unopened j)
+
+def CrossHitOpened {positions : Positions} (compress : Compression) (msg₀ msg₁ : Message)
+    (opened : OpenedSalts120 positions) (unopened : UnopenedSalts120 positions) : Prop :=
+  CrossHitOpenedOne compress msg₀ msg₀ opened unopened ∨
+    CrossHitOpenedOne compress msg₀ msg₁ opened unopened
+
+theorem hidden_inputs120_nodup_of_no_cross (positions : Positions) (compress : Compression)
+    (msg : Message) (salts : UnopenedSalts120 positions)
+    (noCross : ¬ CrossHitMsg compress msg salts) :
+    (hiddenInputs120 positions compress (messageWords msg) salts).Nodup := by
   unfold hiddenInputs120
   refine (Finset.nodup_toList _).map_on ?_
   intro a _ b _ eq
   by_contra ne
-  exact input_disjoint (fun h => ne (Subtype.ext h)) eq
+  exact noCross ⟨a, b, ne, eq⟩
 
 theorem unopened_plan120_inputs (positions : Positions) (compress : Compression)
     (messages : Index → Words 32) (salts : UnopenedSalts120 positions) (tape : List Block)
@@ -236,6 +258,231 @@ theorem expose_unopened_digests120 {α : Type} (compress : Compression) (msg : M
 
 /-! ### 2. Single-Query Hit Bounds (Exact Constant 1 on `1 / 2^120`) -/
 
+theorem two_coord_salt_le {ι : Type} [Fintype ι] [DecidableEq ι]
+    [SampleableType (ι → Salt120)]
+    {i j : ι} (hij : i ≠ j) (a b : Salt120) :
+    Pr{let f ← $ᵗ (ι → Salt120)}[f i = a ∧ f j = b] ≤ (1 : ENNReal) / 2 ^ 256 := by
+  let read : (ι → Salt120) ≃ Salt120 × ({k : ι // k ≠ i} → Salt120) :=
+    Equiv.piSplitAt i (fun _ => Salt120)
+  have h1 : (do let f ← $ᵗ (ι → Salt120); pure (f i, f j)) =ᵈ
+      (do let x ← $ᵗ Salt120; let y ← $ᵗ Salt120; pure (x, y)) := by
+    have sep := (uniform_transport_bind (transportOfEquiv read.symm)
+      (fun p : Salt120 × ({k : ι // k ≠ i} → Salt120) =>
+        (pure (p.1, p.2 ⟨j, hij.symm⟩) : ProbComp (Salt120 × Salt120)))).symm
+    have eq1 : (do let f ← $ᵗ (ι → Salt120); pure (f i, f j)) =
+        (do let f ← $ᵗ (ι → Salt120); pure ((read f).1, (read f).2 ⟨j, hij.symm⟩)) := rfl
+    rw [eq1]
+    apply sep.trans
+    rw [SampleableType.uniformSample_prod_eq_bind]
+    simp only [bind_assoc, pure_bind]
+    apply EvalDistEq.bind_right; intro x
+    exact uniform_tape_coordinate (ι := {k : ι // k ≠ i}) (α := Salt120)
+      ⟨j, hij.symm⟩ (fun y => pure (x, y))
+  have lhsEq : Pr{let f ← $ᵗ (ι → Salt120)}[f i = a ∧ f j = b] =
+      Pr{let pair ← (do let f ← $ᵗ (ι → Salt120); pure (f i, f j))}[pair = (a, b)] := by
+    rw [bind_pure_comp, prEvent_map]; simp only [Prod.mk.injEq]
+  rw [lhsEq, h1.prEvent_eq, prEvent_bind_eq_tsum]
+  have hsingle : ∀ x : Salt120, x ≠ a →
+      Pr{let u ← $ᵗ Salt120}[u = x] *
+        Pr{let pair ← (do let y ← $ᵗ Salt120; pure (x, y))}[pair = (a, b)] = 0 := by
+    intro x hxa
+    have h0 : Pr{let pair ← (do let y ← $ᵗ Salt120; pure (x, y))}[pair = (a, b)] = 0 := by
+      rw [bind_pure_comp, prEvent_map]
+      exact prEvent_eq_zero_of_forall_mem_support _ _ (fun _ _ h => hxa (congrArg Prod.fst h))
+    rw [h0, mul_zero]
+  rw [tsum_eq_single a hsingle]
+  have hy : Pr{let pair ← (do let y ← $ᵗ Salt120; pure (a, y))}[pair = (a, b)] ≤ (1 : ENNReal) / 2 ^ 128 := by
+    rw [bind_pure_comp, prEvent_map]
+    simp only [Prod.mk.injEq, true_and]
+    exact uniform_injective_guess id Function.injective_id b
+  have hx : Pr{let u ← $ᵗ Salt120}[u = a] ≤ (1 : ENNReal) / 2 ^ 128 :=
+    uniform_injective_guess id Function.injective_id a
+  refine (mul_le_mul' hx hy).trans_eq ?_
+  rw [one_div, one_div,
+    ← ENNReal.mul_inv (Or.inl (by positivity)) (Or.inl (by finiteness)), ← pow_add]
+
+theorem cross_hit_msg_le {positions : Positions} (compress : Compression) (msg : Message) :
+    Pr{let salts ← $ᵗ UnopenedSalts120 positions}[CrossHitMsg compress msg salts] ≤
+      (2 ^ 48 : ENNReal) * (1 / 2 ^ 256) := by
+  let sample : ProbComp (UnopenedSalts120 positions) := $ᵗ UnopenedSalts120 positions
+  have step : Pr{let salts ← sample}[CrossHitMsg compress msg salts] ≤
+      Pr{let salts ← sample}[∃ i ∈ (Finset.univ : Finset (HiddenIndex positions)),
+        ∃ j ∈ (Finset.univ : Finset (HiddenIndex positions)),
+          c3pEven i.val ∧ ¬ c3pEven j.val ∧
+          salts i = crossEvenTarget compress j.val (messageWords msg j.val) ∧
+          salts j = crossOddTarget compress i.val (messageWords msg i.val)] := by
+    apply prEvent_mono
+    rintro salts ⟨i, j, hij, heq⟩
+    by_cases hi : c3pEven i.val
+    · by_cases hj : c3pEven j.val
+      · exact (input_disjoint_same_parity (by simp only [hi, hj]) (fun h => hij (Subtype.ext h)) heq).elim
+      · obtain ⟨hs, ht⟩ := cross_parity_eq_salts hi hj heq
+        exact ⟨i, Finset.mem_univ i, j, Finset.mem_univ j, hi, hj, hs, ht⟩
+    · by_cases hj : c3pEven j.val
+      · obtain ⟨hs, ht⟩ := cross_parity_eq_salts hj hi heq.symm
+        exact ⟨j, Finset.mem_univ j, i, Finset.mem_univ i, hj, hi, hs, ht⟩
+      · exact (input_disjoint_same_parity (by simp only [hi, hj]) (fun h => hij (Subtype.ext h)) heq).elim
+  have cardBound : (Fintype.card (HiddenIndex positions) : ENNReal) ≤ 2 ^ 24 := by
+    have n : Fintype.card (HiddenIndex positions) ≤ 2 ^ 24 :=
+      (Fintype.card_le_of_injective (fun i : HiddenIndex positions => i.val) Subtype.val_injective).trans_eq
+        (Fintype.card_fin _)
+    simpa only [Nat.cast_pow, Nat.cast_ofNat] using (Nat.cast_le (α := ENNReal)).mpr n
+  have inner (i : HiddenIndex positions) :
+      Pr{let salts ← sample}[∃ j ∈ (Finset.univ : Finset (HiddenIndex positions)),
+        c3pEven i.val ∧ ¬ c3pEven j.val ∧
+        salts i = crossEvenTarget compress j.val (messageWords msg j.val) ∧
+        salts j = crossOddTarget compress i.val (messageWords msg i.val)] ≤
+      (2 ^ 24 : ENNReal) * (1 / 2 ^ 256) := by
+    refine (prEvent_exists_finset_le _ _ _).trans ?_
+    have each (j : HiddenIndex positions) :
+        Pr{let salts ← sample}[c3pEven i.val ∧ ¬ c3pEven j.val ∧
+          salts i = crossEvenTarget compress j.val (messageWords msg j.val) ∧
+          salts j = crossOddTarget compress i.val (messageWords msg i.val)] ≤
+        (1 : ENNReal) / 2 ^ 256 := by
+      by_cases hpar : c3pEven i.val ∧ ¬ c3pEven j.val
+      · have hne : i ≠ j := fun h => hpar.2 (h ▸ hpar.1)
+        refine (prEvent_mono sample _
+          (fun s => s i = crossEvenTarget compress j.val (messageWords msg j.val) ∧
+                    s j = crossOddTarget compress i.val (messageWords msg i.val))
+          (fun _ h => ⟨h.2.2.1, h.2.2.2⟩)).trans ?_
+        exact two_coord_salt_le hne _ _
+      · exact (prEvent_eq_zero_of_forall_mem_support _ _ (fun _ _ h => hpar ⟨h.1, h.2.1⟩)).le.trans zero_le
+    calc _ ≤ ∑ _j : HiddenIndex positions, (1 : ENNReal) / 2 ^ 256 :=
+          Finset.sum_le_sum (fun j _ => each j)
+      _ = (Fintype.card (HiddenIndex positions) : ENNReal) * (1 / 2 ^ 256) := by
+          rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
+      _ ≤ (2 ^ 24 : ENNReal) * (1 / 2 ^ 256) := mul_le_mul_of_nonneg_right cardBound zero_le
+  refine step.trans ((prEvent_exists_finset_le _ _ _).trans ?_)
+  calc _ ≤ ∑ _i : HiddenIndex positions, (2 ^ 24 : ENNReal) * (1 / 2 ^ 256) :=
+        Finset.sum_le_sum (fun i _ => inner i)
+    _ = (Fintype.card (HiddenIndex positions) : ENNReal) * ((2 ^ 24 : ENNReal) * (1 / 2 ^ 256)) := by
+        rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
+    _ ≤ (2 ^ 24 : ENNReal) * ((2 ^ 24 : ENNReal) * (1 / 2 ^ 256)) :=
+        mul_le_mul_of_nonneg_right cardBound zero_le
+    _ = (2 ^ 48 : ENNReal) * (1 / 2 ^ 256) := by
+        rw [← mul_assoc, ← pow_add]
+
+theorem cross_hit_hidden_le {positions : Positions} (compress : Compression) (msg₀ msg₁ : Message) :
+    Pr{let salts ← $ᵗ UnopenedSalts120 positions}[CrossHitHidden compress msg₀ msg₁ salts] ≤
+      (2 ^ 49 : ENNReal) * (1 / 2 ^ 256) := by
+  refine (prEvent_or_le _ _ _).trans ((add_le_add (cross_hit_msg_le compress msg₀)
+    (cross_hit_msg_le compress msg₁)).trans_eq ?_)
+  have h49 : (2 ^ 49 : ENNReal) = 2 ^ 48 + 2 ^ 48 := by rw [pow_succ', two_mul]
+  rw [h49, add_mul]
+
+theorem cross_hit_opened_one_le {positions : Positions} (compress : Compression)
+    (msg₀ msg : Message) :
+    Pr{let pair ← (do let opened ← $ᵗ OpenedSalts120 positions
+                      let unopened ← $ᵗ UnopenedSalts120 positions
+                      pure (opened, unopened))}[
+      CrossHitOpenedOne compress msg₀ msg pair.1 pair.2] ≤ (2 ^ 48 : ENNReal) * (1 / 2 ^ 256) := by
+  let : SampleableType CompleteSaltTape120 := completeSalt120Sampler
+  have eqSplit := (split_salt_tape120 positions (fun s : CompleteSaltTape120 =>
+    (pure (fun i : {i // i ∈ positions} => s i.val,
+           fun j : HiddenIndex positions => s j.val) :
+      ProbComp (OpenedSalts120 positions × UnopenedSalts120 positions)))).prEvent_eq
+      (fun pair => CrossHitOpenedOne compress msg₀ msg pair.1 pair.2)
+  have hcomb : ∀ (opened : OpenedSalts120 positions) (unopened : UnopenedSalts120 positions),
+      ((fun i : {i // i ∈ positions} => combineSaltTape120 positions opened unopened i.val),
+       (fun j : HiddenIndex positions => combineSaltTape120 positions opened unopened j.val)) =
+      (opened, unopened) := by
+    intro opened unopened
+    apply Prod.ext
+    · funext i; simp [combineSaltTape120, i.property]
+    · funext j; simp [combineSaltTape120, j.property]
+  have rhsClean : (do let opened ← $ᵗ OpenedSalts120 positions
+                      let unopened ← $ᵗ UnopenedSalts120 positions
+                      pure (fun i : {i // i ∈ positions} => combineSaltTape120 positions opened unopened i.val,
+                            fun j : HiddenIndex positions => combineSaltTape120 positions opened unopened j.val)) =
+      (do let opened ← $ᵗ OpenedSalts120 positions
+          let unopened ← $ᵗ UnopenedSalts120 positions
+          pure (opened, unopened)) := by
+    simp_rw [hcomb]
+  rw [rhsClean] at eqSplit
+  rw [← eqSplit, bind_pure_comp, prEvent_map]
+  let sample : ProbComp CompleteSaltTape120 := sampleCompleteSaltTape120
+  let pairType := {i : Index // i ∈ positions} × HiddenIndex positions
+  let U : Finset pairType := Finset.univ
+  have step : Pr{let s ← sample}[∃ i : {i // i ∈ positions}, ∃ j : HiddenIndex positions,
+      input compress i.val (messageWords msg₀ i.val) (s i.val) =
+        input compress j.val (messageWords msg j.val) (s j.val)] ≤
+      Pr{let s ← sample}[∃ p ∈ U,
+        (c3pEven p.1.val ∧ ¬ c3pEven p.2.val ∧
+          s p.1.val = crossEvenTarget compress p.2.val (messageWords msg p.2.val) ∧
+          s p.2.val = crossOddTarget compress p.1.val (messageWords msg₀ p.1.val)) ∨
+        (¬ c3pEven p.1.val ∧ c3pEven p.2.val ∧
+          s p.2.val = crossEvenTarget compress p.1.val (messageWords msg₀ p.1.val) ∧
+          s p.1.val = crossOddTarget compress p.2.val (messageWords msg p.2.val))] := by
+    apply prEvent_mono
+    rintro s ⟨i, j, heq⟩
+    have hne : i.val ≠ j.val := fun h => j.property (h ▸ i.property)
+    by_cases hi : c3pEven i.val
+    · by_cases hj : c3pEven j.val
+      · exact (input_disjoint_same_parity (by simp only [hi, hj]) hne heq).elim
+      · obtain ⟨hs, ht⟩ := cross_parity_eq_salts hi hj heq
+        exact ⟨(i, j), Finset.mem_univ (i, j), Or.inl ⟨hi, hj, hs, ht⟩⟩
+    · by_cases hj : c3pEven j.val
+      · obtain ⟨hs, ht⟩ := cross_parity_eq_salts hj hi heq.symm
+        exact ⟨(i, j), Finset.mem_univ (i, j), Or.inr ⟨hi, hj, hs, ht⟩⟩
+      · exact (input_disjoint_same_parity (by simp only [hi, hj]) hne heq).elim
+  refine step.trans ((prEvent_exists_finset_le _ _ _).trans ?_)
+  have each (p : pairType) :
+      Pr{let s ← sample}[
+        (c3pEven p.1.val ∧ ¬ c3pEven p.2.val ∧
+          s p.1.val = crossEvenTarget compress p.2.val (messageWords msg p.2.val) ∧
+          s p.2.val = crossOddTarget compress p.1.val (messageWords msg₀ p.1.val)) ∨
+        (¬ c3pEven p.1.val ∧ c3pEven p.2.val ∧
+          s p.2.val = crossEvenTarget compress p.1.val (messageWords msg₀ p.1.val) ∧
+          s p.1.val = crossOddTarget compress p.2.val (messageWords msg p.2.val))] ≤
+      (1 : ENNReal) / 2 ^ 256 := by
+    have hne : p.1.val ≠ p.2.val := fun h => p.2.property (h ▸ p.1.property)
+    by_cases h1 : c3pEven p.1.val
+    · by_cases h2 : c3pEven p.2.val
+      · exact (prEvent_eq_zero_of_forall_mem_support _ _ (fun _ _ h => by
+          rcases h with h | h
+          · exact h.2.1 h2
+          · exact h.1 h1)).le.trans zero_le
+      · refine (prEvent_mono sample _
+          (fun s => s p.1.val = crossEvenTarget compress p.2.val (messageWords msg p.2.val) ∧
+                    s p.2.val = crossOddTarget compress p.1.val (messageWords msg₀ p.1.val))
+          (fun _ h => by rcases h with h | h; exact ⟨h.2.2.1, h.2.2.2⟩; exact (h.1 h1).elim)).trans ?_
+        exact two_coord_salt_le hne _ _
+    · by_cases h2 : c3pEven p.2.val
+      · refine (prEvent_mono sample _
+          (fun s => s p.2.val = crossEvenTarget compress p.1.val (messageWords msg₀ p.1.val) ∧
+                    s p.1.val = crossOddTarget compress p.2.val (messageWords msg p.2.val))
+          (fun _ h => by rcases h with h | h; exact (h1 h.1).elim; exact ⟨h.2.2.1, h.2.2.2⟩)).trans ?_
+        exact two_coord_salt_le hne.symm _ _
+      · exact (prEvent_eq_zero_of_forall_mem_support _ _ (fun _ _ h => by
+          rcases h with h | h
+          · exact h1 h.1
+          · exact h2 h.2.1)).le.trans zero_le
+  have hcard : (U.card : ENNReal) ≤ 2 ^ 48 := by
+    have n1 : Fintype.card {i : Index // i ∈ positions} ≤ 2 ^ 24 :=
+      (Fintype.card_le_of_injective Subtype.val Subtype.val_injective).trans_eq (Fintype.card_fin _)
+    have n2 : Fintype.card (HiddenIndex positions) ≤ 2 ^ 24 :=
+      (Fintype.card_le_of_injective Subtype.val Subtype.val_injective).trans_eq (Fintype.card_fin _)
+    have n3 : U.card ≤ 2 ^ 48 := by
+      change Fintype.card pairType ≤ 2 ^ 48
+      rw [Fintype.card_prod]
+      calc _ ≤ 2 ^ 24 * 2 ^ 24 := Nat.mul_le_mul n1 n2
+        _ = 2 ^ 48 := by rw [← pow_add]
+    simpa only [Nat.cast_pow, Nat.cast_ofNat] using (Nat.cast_le (α := ENNReal)).mpr n3
+  calc _ ≤ ∑ _p ∈ U, (1 : ENNReal) / 2 ^ 256 := Finset.sum_le_sum (fun p _ => each p)
+    _ = (U.card : ENNReal) * (1 / 2 ^ 256) := by simp [nsmul_eq_mul]
+    _ ≤ (2 ^ 48 : ENNReal) * (1 / 2 ^ 256) := mul_le_mul_of_nonneg_right hcard zero_le
+
+theorem cross_hit_opened_le {positions : Positions} (compress : Compression)
+    (msg₀ msg₁ : Message) :
+    Pr{let pair ← (do let opened ← $ᵗ OpenedSalts120 positions
+                      let unopened ← $ᵗ UnopenedSalts120 positions
+                      pure (opened, unopened))}[
+      CrossHitOpened compress msg₀ msg₁ pair.1 pair.2] ≤ (2 ^ 49 : ENNReal) * (1 / 2 ^ 256) := by
+  refine (prEvent_or_le _ _ _).trans ((add_le_add (cross_hit_opened_one_le compress msg₀ msg₀)
+    (cross_hit_opened_one_le compress msg₀ msg₁)).trans_eq ?_)
+  have h49 : (2 ^ 49 : ENNReal) = 2 ^ 48 + 2 ^ 48 := by rw [pow_succ', two_mul]
+  rw [h49, add_mul]
+
 /-- Combined input hit for either message vector under a single salt tape. -/
 def HitsInputEither {positions : Positions} (compress : Compression)
     (msg₀ msg₁ : Message) (guess : Block) (salts : UnopenedSalts120 positions) : Prop :=
@@ -248,29 +495,50 @@ theorem salts_input_either_le {positions : Positions} (compress : Compression)
       HitsInputEither compress msg₀ msg₁ guess salts] ≤ (1 : ENNReal) / 2 ^ 120 := by
   classical
   let sample : ProbComp (UnopenedSalts120 positions) := $ᵗ UnopenedSalts120 positions
+  have half (b : Bool) : Pr{let salts ← sample}[∃ i : HiddenIndex positions,
+      tag i.val = tagFieldB b guess ∧ salts i = saltFieldB b guess] ≤ (1 : ENNReal) / 2 ^ 128 := by
+    apply tagged_event_le (tag := fun i : HiddenIndex positions => tag i.val = tagFieldB b guess)
+    · intro i j hi hj
+      exact Subtype.ext (index_eq i.val j.val (hi.trans hj.symm))
+    · rintro i _ ⟨ht, _⟩; exact ht
+    · intro i
+      refine (prEvent_mono _ _ _ (fun _ h => h.2)).trans ?_
+      have coord := (uniform_tape_coordinate (ι := HiddenIndex positions) (α := Salt120)
+        (β := Salt120) i (fun s => pure s)).prEvent_eq (fun s => s = saltFieldB b guess)
+      rw [bind_pure_comp, prEvent_map, bind_pure] at coord
+      rw [coord]
+      exact uniform_injective_guess id Function.injective_id (saltFieldB b guess)
   have step : Pr{let salts ← sample}[HitsInputEither compress msg₀ msg₁ guess salts] ≤
-      Pr{let salts ← sample}[∃ i : HiddenIndex positions,
-        tag i.val = tagField guess ∧ salts i = saltField guess] := by
+      Pr{let salts ← sample}[
+        (∃ i : HiddenIndex positions, tag i.val = tagFieldB false guess ∧ salts i = saltFieldB false guess) ∨
+        (∃ i : HiddenIndex positions, tag i.val = tagFieldB true guess ∧ salts i = saltFieldB true guess)] := by
     apply prEvent_mono
     rintro salts (⟨i, h⟩ | ⟨i, h⟩)
-    · exact ⟨i, by rw [← h, tag_input], by rw [← h, salt_input]⟩
-    · exact ⟨i, by rw [← h, tag_input], by rw [← h, salt_input]⟩
-  refine step.trans ?_
-  apply tagged_event_le (tag := fun i : HiddenIndex positions => tag i.val = tagField guess)
-  · intro i j hi hj
-    exact Subtype.ext (index_eq i.val j.val (hi.trans hj.symm))
-  · rintro i _ ⟨ht, _⟩; exact ht
-  · intro i
-    have proj : Pr{let salts ← sample}[tag i.val = tagField guess ∧ salts i = saltField guess] ≤
-        Pr{let salts ← sample}[salts i = saltField guess] :=
-      prEvent_mono _ _ _ (fun _ h => h.2)
-    refine proj.trans ?_
-    have coord := (uniform_tape_coordinate (ι := HiddenIndex positions) (α := Salt120)
-      (β := Salt120) i (fun s => pure s)).prEvent_eq (fun s => s = saltField guess)
-    rw [bind_pure_comp, prEvent_map, bind_pure] at coord
-    rw [coord]
-    exact (uniform_injective_guess id Function.injective_id (saltField guess)).trans (by
-      apply ENNReal.div_le_div_left; norm_num)
+    · by_cases he : c3pEven i.val
+      · have ht := tag_inputB compress i.val (messageWords msg₀ i.val) (salts i)
+        have hs := salt_inputB compress i.val (messageWords msg₀ i.val) (salts i)
+        simp only [he, decide_true, Bool.not_true] at ht hs
+        exact Or.inl ⟨i, ht.symm.trans (congrArg (tagFieldB false) h), hs.symm.trans (congrArg (saltFieldB false) h)⟩
+      · have ht := tag_inputB compress i.val (messageWords msg₀ i.val) (salts i)
+        have hs := salt_inputB compress i.val (messageWords msg₀ i.val) (salts i)
+        simp only [he, decide_false, Bool.not_false] at ht hs
+        exact Or.inr ⟨i, ht.symm.trans (congrArg (tagFieldB true) h), hs.symm.trans (congrArg (saltFieldB true) h)⟩
+    · by_cases he : c3pEven i.val
+      · have ht := tag_inputB compress i.val (messageWords msg₁ i.val) (salts i)
+        have hs := salt_inputB compress i.val (messageWords msg₁ i.val) (salts i)
+        simp only [he, decide_true, Bool.not_true] at ht hs
+        exact Or.inl ⟨i, ht.symm.trans (congrArg (tagFieldB false) h), hs.symm.trans (congrArg (saltFieldB false) h)⟩
+      · have ht := tag_inputB compress i.val (messageWords msg₁ i.val) (salts i)
+        have hs := salt_inputB compress i.val (messageWords msg₁ i.val) (salts i)
+        simp only [he, decide_false, Bool.not_false] at ht hs
+        exact Or.inr ⟨i, ht.symm.trans (congrArg (tagFieldB true) h), hs.symm.trans (congrArg (saltFieldB true) h)⟩
+  refine step.trans ((prEvent_or_le _ _ _).trans ((add_le_add (half false) (half true)).trans ?_))
+  have hsum : (1 : ENNReal) / 2 ^ 128 + 1 / 2 ^ 128 = 1 / 2 ^ 127 := by
+    rw [← ENNReal.add_div, one_add_one_eq_two, pow_succ']
+    simpa only [mul_one] using ENNReal.mul_div_mul_left (c := (2 : ENNReal)) 1 (2 ^ 127)
+      (by positivity) (by finiteness)
+  rw [hsum]
+  exact ENNReal.div_le_div_left (pow_le_pow_right₀ (by norm_num) (by decide : 120 ≤ 127)) 1
 
 def HitsEither120 {positions : Positions} (compress : Compression) (digests : DigestTape)
     (msg₀ msg₁ : Message) (query : Row) (hidden : KeyTape120 positions) : Prop :=
@@ -317,26 +585,51 @@ theorem fixed_reference_either_hit_le (positions : Positions) (compress : Compre
       (∃ i : HiddenIndex positions, (hiddenRow120 compress msg₀ digests i.val (hidden i)).1 = query.1) ∨
       (∃ i : HiddenIndex positions, (hiddenRow120 compress msg₁ digests i.val (hidden i)).1 = query.1)] ≤
       (1 : ENNReal) / 2 ^ 120 := by
+    have half (b : Bool) : Pr{let hidden ← sample}[∃ i : HiddenIndex positions,
+        tag i.val = tagFieldB b query.1 ∧ (hidden i).1 = saltFieldB b query.1] ≤ (1 : ENNReal) / 2 ^ 128 := by
+      apply tagged_event_le (tag := fun i : HiddenIndex positions => tag i.val = tagFieldB b query.1)
+      · intro i j hi hj; exact Subtype.ext (index_eq i.val j.val (hi.trans hj.symm))
+      · rintro i _ ⟨ht, _⟩; exact ht
+      · intro i
+        refine (prEvent_mono _ _ _ (fun _ h => h.2)).trans ?_
+        rw [coordinate_prob120 i (fun k => k.1 = saltFieldB b query.1),
+          SampleableType.uniformSample_prod_eq_bind]
+        have eq := (drop_independent_suffix ($ᵗ Salt120) ($ᵗ BitVec 1344)).prEvent_eq
+          (fun s => s = saltFieldB b query.1)
+        exact eq.le.trans (uniform_injective_guess id Function.injective_id (saltFieldB b query.1))
     have step : Pr{let hidden ← sample}[
         (∃ i : HiddenIndex positions, (hiddenRow120 compress msg₀ digests i.val (hidden i)).1 = query.1) ∨
         (∃ i : HiddenIndex positions, (hiddenRow120 compress msg₁ digests i.val (hidden i)).1 = query.1)] ≤
-        Pr{let hidden ← sample}[∃ i : HiddenIndex positions,
-          tag i.val = tagField query.1 ∧ (hidden i).1 = saltField query.1] := by
+        Pr{let hidden ← sample}[
+          (∃ i : HiddenIndex positions, tag i.val = tagFieldB false query.1 ∧ (hidden i).1 = saltFieldB false query.1) ∨
+          (∃ i : HiddenIndex positions, tag i.val = tagFieldB true query.1 ∧ (hidden i).1 = saltFieldB true query.1)] := by
       apply prEvent_mono
-      rintro hidden (⟨i, h⟩ | ⟨i, h⟩) <;>
-        exact ⟨i, by rw [← h, hiddenRow120, tag_input], by rw [← h, hiddenRow120, salt_input]⟩
-    refine step.trans ?_
-    apply tagged_event_le (tag := fun i : HiddenIndex positions => tag i.val = tagField query.1)
-    · intro i j hi hj; exact Subtype.ext (index_eq i.val j.val (hi.trans hj.symm))
-    · rintro i _ ⟨ht, _⟩; exact ht
-    · intro i
-      refine (prEvent_mono _ _ _ (fun _ h => h.2)).trans ?_
-      rw [coordinate_prob120 i (fun k => k.1 = saltField query.1),
-        SampleableType.uniformSample_prod_eq_bind]
-      have eq := (drop_independent_suffix ($ᵗ Salt120) ($ᵗ BitVec 1344)).prEvent_eq
-        (fun s => s = saltField query.1)
-      exact eq.le.trans ((uniform_injective_guess id Function.injective_id (saltField query.1)).trans (by
-        apply ENNReal.div_le_div_left; norm_num))
+      rintro hidden (⟨i, h⟩ | ⟨i, h⟩)
+      · by_cases he : c3pEven i.val
+        · have ht := tag_inputB compress i.val (messageWords msg₀ i.val) (hidden i).1
+          have hs := salt_inputB compress i.val (messageWords msg₀ i.val) (hidden i).1
+          simp only [he, decide_true, Bool.not_true] at ht hs
+          exact Or.inl ⟨i, ht.symm.trans (congrArg (tagFieldB false) h), hs.symm.trans (congrArg (saltFieldB false) h)⟩
+        · have ht := tag_inputB compress i.val (messageWords msg₀ i.val) (hidden i).1
+          have hs := salt_inputB compress i.val (messageWords msg₀ i.val) (hidden i).1
+          simp only [he, decide_false, Bool.not_false] at ht hs
+          exact Or.inr ⟨i, ht.symm.trans (congrArg (tagFieldB true) h), hs.symm.trans (congrArg (saltFieldB true) h)⟩
+      · by_cases he : c3pEven i.val
+        · have ht := tag_inputB compress i.val (messageWords msg₁ i.val) (hidden i).1
+          have hs := salt_inputB compress i.val (messageWords msg₁ i.val) (hidden i).1
+          simp only [he, decide_true, Bool.not_true] at ht hs
+          exact Or.inl ⟨i, ht.symm.trans (congrArg (tagFieldB false) h), hs.symm.trans (congrArg (saltFieldB false) h)⟩
+        · have ht := tag_inputB compress i.val (messageWords msg₁ i.val) (hidden i).1
+          have hs := salt_inputB compress i.val (messageWords msg₁ i.val) (hidden i).1
+          simp only [he, decide_false, Bool.not_false] at ht hs
+          exact Or.inr ⟨i, ht.symm.trans (congrArg (tagFieldB true) h), hs.symm.trans (congrArg (saltFieldB true) h)⟩
+    refine step.trans ((prEvent_or_le _ _ _).trans ((add_le_add (half false) (half true)).trans ?_))
+    have hsum : (1 : ENNReal) / 2 ^ 128 + 1 / 2 ^ 128 = 1 / 2 ^ 127 := by
+      rw [← ENNReal.add_div, one_add_one_eq_two, pow_succ']
+      simpa only [mul_one] using ENNReal.mul_div_mul_left (c := (2 : ENNReal)) 1 (2 ^ 127)
+        (by positivity) (by finiteness)
+    rw [hsum]
+    exact ENNReal.div_le_div_left (pow_le_pow_right₀ (by norm_num) (by decide : 120 ≤ 127)) 1
   have cardBound : (Fintype.card (HiddenIndex positions) : ENNReal) ≤ 2 ^ 24 := by
     have n : Fintype.card (HiddenIndex positions) ≤ 2 ^ 24 :=
       (Fintype.card_le_of_injective (fun i : HiddenIndex positions => i.val) Subtype.val_injective).trans_eq
@@ -784,26 +1077,18 @@ theorem distance_bind_le_bad_add {ι α : Type} (common : ProbComp ι) (left rig
     rw [← prEvent_bind_eq_tsum (common) (fun x => (pure x : ProbComp ι)) bad, bind_pure]
   rw [hbad]
 
-/-- Opened rows always carry tags of opened positions, so they never collide with hidden inputs. -/
-theorem opened_input_disjoint_hidden {positions : Positions} (compress : Compression)
-    (msg : Message) (openedRows : List Row)
-    (tagged : ∀ row ∈ openedRows, ∃ i ∈ positions, tagField row.1 = tag i)
-    (j : HiddenIndex positions) (s : Salt120) :
-    ∀ row ∈ openedRows, row.1 ≠ input compress j.val (messageWords msg j.val) s := by
-  intro row hr eq
-  obtain ⟨i, hi, htag⟩ := tagged row hr
-  rw [eq, tag_input] at htag
-  have hij : j.val = i := index_eq j.val i htag
-  exact j.property (hij ▸ hi)
-
-/-- Clean per-side proposal conflict bound when `salts` avoids `firstStage` inputs. -/
+/-- Clean per-side proposal conflict bound when `salts` avoids `firstStage` and cross-parity collisions. -/
 theorem clean_proposal_conflict_le {positions : Positions} (cache : Cache) (compress : Compression)
-    (msg : Message) (firstStage openedRows : List Row) (budget : Nat)
+    (msg₀ msg : Message) (openedSalts : OpenedSalts120 positions)
+    (firstStage openedRows : List Row) (budget : Nat)
     (seed : cache.entries = openedRows ++ firstStage)
     (firstCount : firstStage.length ≤ budget)
     (openedCount : openedRows.length ≤ positions.card)
-    (openedTagged : ∀ row ∈ openedRows, ∃ i ∈ positions, tagField row.1 = tag i)
+    (openedTagged : ∀ row ∈ openedRows, ∃ i : {i : Index // i ∈ positions},
+      row.1 = input compress i.val (messageWords msg₀ i.val) (openedSalts i))
     (salts : UnopenedSalts120 positions)
+    (noCrossHidden : ¬ CrossHitMsg compress msg salts)
+    (noCrossOpened : ¬ CrossHitOpenedOne compress msg₀ msg openedSalts salts)
     (noFirst : ∀ old ∈ firstStage, ∀ j : HiddenIndex positions,
       input compress j.val (messageWords msg j.val) (salts j) ≠ old.1) :
     Pr{let flag ← proposedConflict cache []
@@ -823,7 +1108,7 @@ theorem clean_proposal_conflict_le {positions : Positions} (cache : Cache) (comp
         hiddenInputs120 positions compress (messageWords msg) salts :=
     unopened_plan120_inputs positions compress (messageWords msg) salts tape
       ((sampleProposalTape_length possible).trans hlen)
-  have nodup := hidden_inputs120_nodup positions compress (messageWords msg) salts
+  have nodup := hidden_inputs120_nodup_of_no_cross positions compress msg salts noCrossHidden
   have proposed := proposal_conflict_decompose cache [] plan
     (fun tape possible => (inputs tape possible).symm ▸ nodup)
   have noHit : Pr{let tape ← sampleProposalTape plan.length}[
@@ -838,8 +1123,8 @@ theorem clean_proposal_conflict_le {positions : Positions} (cache : Cache) (comp
       simpa [UnusedInput, seed] using used
     obtain ⟨old, mem, heq⟩ := found
     rcases List.mem_append.mp mem with ho | hf
-    · exact opened_input_disjoint_hidden compress msg openedRows openedTagged j (salts j) old ho
-        (heq.trans equal.symm)
+    · obtain ⟨i, hi⟩ := openedTagged old ho
+      exact noCrossOpened ⟨i, j, hi.symm.trans (heq.trans equal.symm)⟩
     · exact noFirst old hf j (equal.trans heq.symm)
   rw [noHit, zero_add] at proposed
   refine proposed.trans ?_
@@ -852,36 +1137,42 @@ theorem clean_proposal_conflict_le {positions : Positions} (cache : Cache) (comp
   · exact zero_le
 
 /-- **Direct 2-game conditional distance**: charges `q₁ / 2^120` ONCE across both messages,
-`2 * outputAllowance budget`, and `q₂ * hiddenRate120Pair`. -/
+cross-parity collision bounds, `2 * outputAllowance budget`, and `q₂ * hiddenRate120Pair`. -/
 theorem conditional_direct_distance {α : Type} {positions : Positions} (cache : Cache)
-    (compress : Compression) (msg₀ msg₁ : Message) (opened : OpenedDigests positions)
+    (compress : Compression) (msg₀ msg₁ : Message) (openedSalts : OpenedSalts120 positions)
+    (opened : OpenedDigests positions)
     (observer : DigestTape → OracleComp World α) (firstStage openedRows : List Row)
     (q₁ q₂ budget : Nat)
     (seed : cache.entries = openedRows ++ firstStage)
     (firstCount : firstStage.length ≤ q₁)
     (q₁_le : q₁ ≤ budget)
     (openedCount : openedRows.length ≤ positions.card)
-    (openedTagged : ∀ row ∈ openedRows, ∃ i ∈ positions, tagField row.1 = tag i)
+    (openedTagged : ∀ row ∈ openedRows, ∃ i : {i : Index // i ∈ positions},
+      row.1 = input compress i.val (messageWords msg₀ i.val) (openedSalts i))
     (bounded : ∀ tape, QueryBounded (observer tape) q₂) :
     measureETVDist (conditionalGame120 cache compress msg₀ opened observer false)
       (conditionalGame120 cache compress msg₁ opened observer false) ≤
       (q₁ : ENNReal) * (1 / 2 ^ 120) +
+        (2 ^ 49 : ENNReal) * (1 / 2 ^ 256) +
+        Pr{let salts ← $ᵗ UnopenedSalts120 positions}[
+          CrossHitOpened compress msg₀ msg₁ openedSalts salts] +
         (outputAllowance budget + outputAllowance budget) +
         (q₂ : ENNReal) * hiddenRate120Pair := by
   classical
-  -- Step 1: Bound `conditionalGame120 msg_b false` vs `conditionalGame120 msg_b true` jointly
-  -- via a SINGLE outer `UnopenedSalts120` split on `badFirst`:
   let sample : ProbComp (UnopenedSalts120 positions) := $ᵗ UnopenedSalts120 positions
   let badFirst (salts : UnopenedSalts120 positions) : Prop :=
-    ∃ old ∈ firstStage, HitsInputEither compress msg₀ msg₁ old.1 salts
+    (∃ old ∈ firstStage, HitsInputEither compress msg₀ msg₁ old.1 salts) ∨
+      CrossHitHidden compress msg₀ msg₁ salts ∨
+      CrossHitOpened compress msg₀ msg₁ openedSalts salts
   let g (msg : Message) (proposed : Bool) (salts : UnopenedSalts120 positions) : ProbComp α := do
     let p ← cache.sample
     let next := fun reverse p => fixedOracleRun (fixedOracle compress p)
       (observer (fullDigestTape opened (unpackDigests120 compress msg positions reverse.reverse)))
     let plans := unopenedPlans120 positions compress (messageWords msg) (publicSaltTape120 salts)
     if proposed then runProposed next p.val [] plans else runPlanned next p.val [] plans
-  -- On `¬ badFirst salts`, each side's planned-vs-proposed distance is ≤ `outputAllowance budget`.
-  have sideClean (msg : Message) (salts : UnopenedSalts120 positions) (good : ¬ badFirst salts)
+  have sideClean (msg : Message) (salts : UnopenedSalts120 positions)
+      (noCrossHidden : ¬ CrossHitMsg compress msg salts)
+      (noCrossOpened : ¬ CrossHitOpenedOne compress msg₀ msg openedSalts salts)
       (hside : ∀ old ∈ firstStage, ∀ j : HiddenIndex positions,
         input compress j.val (messageWords msg j.val) (salts j) ≠ old.1) :
       measureETVDist (g msg false salts) (g msg true salts) ≤ outputAllowance budget := by
@@ -891,8 +1182,8 @@ theorem conditional_direct_distance {α : Type} {positions : Positions} (cache :
       cache []
       (unopenedPlans120 positions compress (messageWords msg) (publicSaltTape120 salts))
     refine dist.trans ?_
-    exact clean_proposal_conflict_le cache compress msg firstStage openedRows budget seed
-      (firstCount.trans q₁_le) openedCount openedTagged salts hside
+    exact clean_proposal_conflict_le cache compress msg₀ msg openedSalts firstStage openedRows budget seed
+      (firstCount.trans q₁_le) openedCount openedTagged salts noCrossHidden noCrossOpened hside
   -- Define a conditional "truncated" distribution agreeing with `g msg true` on `¬ badFirst` and
   -- equal on `badFirst` so the `badFirst` penalty is paid ONLY ONCE across `msg₀` and `msg₁`!
   -- Wait: even simpler! On `sample`, couple `g msg₀ false` and `g msg₁ false` to `g msg₀ true` and
@@ -1015,9 +1306,15 @@ theorem conditional_direct_distance {α : Type} {positions : Positions} (cache :
     (fun salts => (outputAllowance budget + outputAllowance budget) + hitProb salts) (by
       intro salts _ good
       have c₀ : measureETVDist (g msg₀ false salts) (g msg₀ true salts) ≤ outputAllowance budget :=
-        sideClean msg₀ salts good (fun old ho j heq => good ⟨old, ho, Or.inl ⟨j, heq⟩⟩)
+        sideClean msg₀ salts
+          (fun h => good (Or.inr (Or.inl (Or.inl h))))
+          (fun h => good (Or.inr (Or.inr (Or.inl h))))
+          (fun old ho j heq => good (Or.inl ⟨old, ho, Or.inl ⟨j, heq⟩⟩))
       have c₁ : measureETVDist (g msg₁ false salts) (g msg₁ true salts) ≤ outputAllowance budget :=
-        sideClean msg₁ salts good (fun old ho j heq => good ⟨old, ho, Or.inr ⟨j, heq⟩⟩)
+        sideClean msg₁ salts
+          (fun h => good (Or.inr (Or.inl (Or.inr h))))
+          (fun h => good (Or.inr (Or.inr (Or.inr h))))
+          (fun old ho j heq => good (Or.inl ⟨old, ho, Or.inr ⟨j, heq⟩⟩))
       have mid : measureETVDist (g msg₀ true salts) (g msg₁ true salts) ≤ hitProb salts := by
         unfold measureETVDist
         rw [(progAt_eq msg₀ salts).evalDist_eq, (progAt_eq msg₁ salts).evalDist_eq]
@@ -1028,13 +1325,21 @@ theorem conditional_direct_distance {α : Type} {positions : Positions} (cache :
         (add_le_add mid c₁))).trans_eq ?_
       ring)
   refine outerBound.trans ?_
-  -- Bound `Pr[badFirst] ≤ q₁ * (1 / 2^120)`:
-  have badBound : Pr{let salts ← sample}[badFirst salts] ≤ (q₁ : ENNReal) * (1 / 2 ^ 120) := by
-    have h := prEvent_list_le firstStage sample
-      (fun old salts => HitsInputEither compress msg₀ msg₁ old.1 salts)
-      ((1 : ENNReal) / 2 ^ 120)
-      (fun old _ => salts_input_either_le compress msg₀ msg₁ old.1)
-    exact h.trans (mul_le_mul_of_nonneg_right (by exact_mod_cast firstCount) zero_le)
+  -- Bound `Pr[badFirst]`:
+  have badBound : Pr{let salts ← sample}[badFirst salts] ≤
+      (q₁ : ENNReal) * (1 / 2 ^ 120) + (2 ^ 49 : ENNReal) * (1 / 2 ^ 256) +
+        Pr{let salts ← sample}[CrossHitOpened compress msg₀ msg₁ openedSalts salts] := by
+    have hfirst : Pr{let salts ← sample}[∃ old ∈ firstStage, HitsInputEither compress msg₀ msg₁ old.1 salts] ≤
+        (q₁ : ENNReal) * (1 / 2 ^ 120) := by
+      have h := prEvent_list_le firstStage sample
+        (fun old salts => HitsInputEither compress msg₀ msg₁ old.1 salts)
+        ((1 : ENNReal) / 2 ^ 120)
+        (fun old _ => salts_input_either_le compress msg₀ msg₁ old.1)
+      exact h.trans (mul_le_mul_of_nonneg_right (by exact_mod_cast firstCount) zero_le)
+    refine (prEvent_or_le sample _ _).trans ?_
+    refine (add_le_add hfirst ((prEvent_or_le sample _ _).trans
+      (add_le_add (cross_hit_hidden_le compress msg₀ msg₁) le_rfl))).trans_eq ?_
+    exact (add_assoc _ _ _).symm
   -- Split the `tsum` into constant `2 * outputAllowance budget` + averaged `hitProb`:
   have tsumSplit : (∑' salts : UnopenedSalts120 positions,
       Pr{let y ← sample}[y = salts] * ((outputAllowance budget + outputAllowance budget) + hitProb salts)) =
@@ -1113,15 +1418,17 @@ theorem conditional_direct_distance {α : Type} {positions : Positions} (cache :
       msg₀ msg₁ compress p.val (observer (fullDigestTape opened digests)) q₂ (bounded _)
   calc Pr{let salts ← sample}[badFirst salts] +
         ((outputAllowance budget + outputAllowance budget) + _)
-      ≤ (q₁ : ENNReal) * (1 / 2 ^ 120) +
+      ≤ ((q₁ : ENNReal) * (1 / 2 ^ 120) + (2 ^ 49 : ENNReal) * (1 / 2 ^ 256) +
+          Pr{let salts ← sample}[CrossHitOpened compress msg₀ msg₁ openedSalts salts]) +
         ((outputAllowance budget + outputAllowance budget) + (q₂ : ENNReal) * hiddenRate120Pair) :=
         add_le_add badBound (add_le_add le_rfl avgHit)
-    _ = _ := by ring
+    _ = _ := (add_assoc _ _ _).symm
 
 /-! ### 6. Two-Phase Reference, Eager Equivalence & Final Contract Hiding Bound -/
 
 noncomputable def directAllowance120 (budget : Nat) : ENNReal :=
-  (budget : ENNReal) * hiddenRate120Pair + (outputAllowance budget + outputAllowance budget)
+  (budget : ENNReal) * hiddenRate120Pair + (outputAllowance budget + outputAllowance budget) +
+    (2 ^ 50 : ENNReal) * (1 / 2 ^ 256)
 
 theorem direct_allowance120_ne_top (budget : Nat) : directAllowance120 budget ≠ ⊤ := by
   unfold directAllowance120 outputAllowance
@@ -1133,28 +1440,31 @@ theorem direct_allowance120_real_le (budget : Nat) (hsmall : budget < 2 ^ 120) :
   have hb : (budget : ℝ) < (2 : ℝ) ^ 120 := by exact_mod_cast hsmall
   have h1 : (directAllowance120 budget).toReal =
       (budget : ℝ) * (1 / (2 : ℝ) ^ 120 + (2 : ℝ) ^ 25 * (1 / (2 : ℝ) ^ 1344)) +
-      2 * ((2 : ℝ) ^ 24 * (((budget : ℝ) + (2 : ℝ) ^ 24) / (2 : ℝ) ^ 1600)) := by
+      2 * ((2 : ℝ) ^ 24 * (((budget : ℝ) + (2 : ℝ) ^ 24) / (2 : ℝ) ^ 1600)) +
+      (2 : ℝ) ^ 50 * (1 / (2 : ℝ) ^ 256) := by
     unfold directAllowance120 hiddenRate120Pair outputAllowance
     rw [ENNReal.toReal_add (by finiteness) (by finiteness),
       ENNReal.toReal_add (by finiteness) (by finiteness),
+      ENNReal.toReal_add (by finiteness) (by finiteness),
       ENNReal.toReal_mul, ENNReal.toReal_add (by finiteness) (by finiteness),
-      ENNReal.toReal_mul, ENNReal.toReal_mul,
-      ENNReal.toReal_div, ENNReal.toReal_div, ENNReal.toReal_div,
+      ENNReal.toReal_mul, ENNReal.toReal_mul, ENNReal.toReal_mul,
+      ENNReal.toReal_div, ENNReal.toReal_div, ENNReal.toReal_div, ENNReal.toReal_div,
       ENNReal.toReal_add (by finiteness) (by finiteness)]
     simp only [ENNReal.toReal_natCast, ENNReal.toReal_one, ENNReal.toReal_pow, ENNReal.toReal_ofNat]
     ring
   rw [h1]
-  have hterm1 : (budget : ℝ) * ((2 : ℝ) ^ 25 * (1 / (2 : ℝ) ^ 1344)) ≤ 1 / (2 : ℝ) ^ 121 := by
+  have hterm1 : (budget : ℝ) * ((2 : ℝ) ^ 25 * (1 / (2 : ℝ) ^ 1344)) ≤ 1 / (2 : ℝ) ^ 122 := by
     have hlt : (budget : ℝ) ≤ (2 : ℝ) ^ 120 := hb.le
     calc (budget : ℝ) * ((2 : ℝ) ^ 25 * (1 / (2 : ℝ) ^ 1344))
         ≤ (2 : ℝ) ^ 120 * ((2 : ℝ) ^ 25 * (1 / (2 : ℝ) ^ 1344)) := by gcongr
-      _ ≤ 1 / (2 : ℝ) ^ 121 := by norm_num
-  have hterm2 : 2 * ((2 : ℝ) ^ 24 * (((budget : ℝ) + (2 : ℝ) ^ 24) / (2 : ℝ) ^ 1600)) ≤ 1 / (2 : ℝ) ^ 121 := by
+      _ ≤ 1 / (2 : ℝ) ^ 122 := by norm_num
+  have hterm2 : 2 * ((2 : ℝ) ^ 24 * (((budget : ℝ) + (2 : ℝ) ^ 24) / (2 : ℝ) ^ 1600)) ≤ 1 / (2 : ℝ) ^ 122 := by
     have hlt : (budget : ℝ) + (2 : ℝ) ^ 24 ≤ (2 : ℝ) ^ 121 := by linarith [show (2 : ℝ) ^ 24 ≤ (2 : ℝ) ^ 120 by norm_num]
     calc 2 * ((2 : ℝ) ^ 24 * (((budget : ℝ) + (2 : ℝ) ^ 24) / (2 : ℝ) ^ 1600))
         ≤ 2 * ((2 : ℝ) ^ 24 * ((2 : ℝ) ^ 121 / (2 : ℝ) ^ 1600)) := by gcongr
-      _ ≤ 1 / (2 : ℝ) ^ 121 := by norm_num
-  linarith [show (1 : ℝ) / 2 ^ 121 + 1 / 2 ^ 121 = 1 / 2 ^ 120 by norm_num]
+      _ ≤ 1 / (2 : ℝ) ^ 122 := by norm_num
+  have hterm3 : (2 : ℝ) ^ 50 * (1 / (2 : ℝ) ^ 256) ≤ 1 / (2 : ℝ) ^ 121 := by norm_num
+  linarith [show (1 : ℝ) / 2 ^ 122 + 1 / 2 ^ 122 + 1 / 2 ^ 121 = 1 / 2 ^ 120 by norm_num]
 
 noncomputable def twoPhaseReference120 {State Output : Type} {openingSize : Nat}
     (adversary : Hiding.HidingAdversary State Output openingSize) (build : TranscriptBuilder120)
@@ -1184,46 +1494,137 @@ theorem two_phase_reference_distance120 {State Output : Type} {openingSize : Nat
   have calls_le : calls ≤ budget := (bounded (first.1, calls) inCounted).1
   have before : first.2.entries.length ≤ calls := by
     simpa only [PermutationCache.empty, List.length_nil, Nat.zero_add] using cacheLen
-  apply distance_bind_support_le
-  intro salts _
-  apply distance_bind_support_le
-  intro prepared inPrepared
-  have hprep := prepared_support_header
-    (tagged := fun x => ∃ i ∈ first.1.positions, tagField x = tag i)
-    first.2 [] (leafPlans120 compress (messageWords first.1.message₀)
-      (publicOpenedSalts120 salts) first.1.positions.toList)
-    (by
-      intro plan hplan _
-      simp only [leafPlans120, List.mem_map] at hplan
-      obtain ⟨i, hi, rfl⟩ := hplan
-      exact ⟨i, Finset.mem_toList.mp hi, tag_input _ _ _ _⟩)
-    prepared inPrepared
-  obtain ⟨rows, layout, count, tags⟩ := hprep
-  have countCard : rows.length ≤ first.1.positions.card := by
-    simpa [leaf_plans120_length] using count
-  simp only [Bool.false_eq_true, ite_false, ite_true, opened_read_agree120 compress first.1]
-  have dist := conditional_direct_distance prepared.2 compress first.1.message₀ first.1.message₁
-    (readOpenedDigests120 compress first.1.message₀ first.1.positions prepared.1.reverse)
-    (fun tape => adversary.observe first.1.aux
-      (build compress first.1.positions salts tape).1
-      (build compress first.1.positions salts tape).2)
-    first.2.entries rows calls (budget - calls) budget layout before calls_le countCard tags
-    (fun tape => hiding_observe_query_bound adversary bounded (first.1, calls) inCounted _ _)
-  refine dist.trans ?_
-  have hrate : (1 : ENNReal) / 2 ^ 120 ≤ hiddenRate120Pair := by
-    unfold hiddenRate120Pair; exact le_self_add
-  have hsum : (calls : ENNReal) + ((budget - calls : Nat) : ENNReal) = (budget : ENNReal) := by
-    rw [← Nat.cast_add, Nat.add_sub_of_le calls_le]
-  calc (calls : ENNReal) * (1 / 2 ^ 120) +
-        (outputAllowance budget + outputAllowance budget) +
-        ((budget - calls : Nat) : ENNReal) * hiddenRate120Pair
-      ≤ (calls : ENNReal) * hiddenRate120Pair +
-        (outputAllowance budget + outputAllowance budget) +
-        ((budget - calls : Nat) : ENNReal) * hiddenRate120Pair :=
-        add_le_add (add_le_add (mul_le_mul_of_nonneg_left hrate zero_le) le_rfl) le_rfl
-    _ = ((calls : ENNReal) + ((budget - calls : Nat) : ENNReal)) * hiddenRate120Pair +
-        (outputAllowance budget + outputAllowance budget) := by ring
-    _ = directAllowance120 budget := by rw [hsum]; rfl
+  let openSample : ProbComp (OpenedSalts120 first.1.positions) := $ᵗ OpenedSalts120 first.1.positions
+  let baseCost : ENNReal :=
+    (budget : ENNReal) * hiddenRate120Pair +
+      (outputAllowance budget + outputAllowance budget) +
+      (2 ^ 49 : ENNReal) * (1 / 2 ^ 256)
+  refine (measureETVDist_bind_left_le_tsum openSample _ _).trans ?_
+  have perSalt (salts : OpenedSalts120 first.1.positions) :
+      measureETVDist
+        (runPrepared first.2 []
+          (leafPlans120 compress (messageWords first.1.message₀) (publicOpenedSalts120 salts)
+            first.1.positions.toList) >>= fun prepared =>
+          conditionalGame120 prepared.2 compress first.1.message₀
+            (readOpenedDigests120 compress first.1.message₀ first.1.positions prepared.1.reverse)
+            (fun tape => adversary.observe first.1.aux
+              (build compress first.1.positions salts tape).1
+              (build compress first.1.positions salts tape).2) false)
+        (runPrepared first.2 []
+          (leafPlans120 compress (messageWords first.1.message₀) (publicOpenedSalts120 salts)
+            first.1.positions.toList) >>= fun prepared =>
+          conditionalGame120 prepared.2 compress first.1.message₁
+            (readOpenedDigests120 compress first.1.message₁ first.1.positions prepared.1.reverse)
+            (fun tape => adversary.observe first.1.aux
+              (build compress first.1.positions salts tape).1
+              (build compress first.1.positions salts tape).2) false) ≤
+        baseCost + Pr{let unopened ← $ᵗ UnopenedSalts120 first.1.positions}[
+          CrossHitOpened compress first.1.message₀ first.1.message₁ salts unopened] := by
+    apply distance_bind_support_le
+    intro prepared inPrepared
+    have hprep := prepared_support_header
+      (tagged := fun x => ∃ i : {i : Index // i ∈ first.1.positions},
+        x = input compress i.val (messageWords first.1.message₀ i.val) (salts i))
+      first.2 [] (leafPlans120 compress (messageWords first.1.message₀)
+        (publicOpenedSalts120 salts) first.1.positions.toList)
+      (by
+        intro plan hplan _
+        simp only [leafPlans120, List.mem_map] at hplan
+        obtain ⟨i, hi, rfl⟩ := hplan
+        have him : i ∈ first.1.positions := Finset.mem_toList.mp hi
+        exact ⟨⟨i, him⟩, by unfold publicOpenedSalts120; simp [him]⟩)
+      prepared inPrepared
+    obtain ⟨rows, layout, count, tags⟩ := hprep
+    have countCard : rows.length ≤ first.1.positions.card := by
+      simpa [leaf_plans120_length] using count
+    simp only [opened_read_agree120 compress first.1]
+    have dist := conditional_direct_distance prepared.2 compress first.1.message₀ first.1.message₁
+      salts
+      (readOpenedDigests120 compress first.1.message₀ first.1.positions prepared.1.reverse)
+      (fun tape => adversary.observe first.1.aux
+        (build compress first.1.positions salts tape).1
+        (build compress first.1.positions salts tape).2)
+      first.2.entries rows calls (budget - calls) budget layout before calls_le countCard tags
+      (fun tape => hiding_observe_query_bound adversary bounded (first.1, calls) inCounted _ _)
+    refine dist.trans ?_
+    have hrate : (1 : ENNReal) / 2 ^ 120 ≤ hiddenRate120Pair := by
+      unfold hiddenRate120Pair; exact le_self_add
+    have hsum : (calls : ENNReal) + ((budget - calls : Nat) : ENNReal) = (budget : ENNReal) := by
+      rw [← Nat.cast_add, Nat.add_sub_of_le calls_le]
+    calc (calls : ENNReal) * (1 / 2 ^ 120) +
+          (2 ^ 49 : ENNReal) * (1 / 2 ^ 256) +
+          Pr{let unopened ← $ᵗ UnopenedSalts120 first.1.positions}[
+            CrossHitOpened compress first.1.message₀ first.1.message₁ salts unopened] +
+          (outputAllowance budget + outputAllowance budget) +
+          ((budget - calls : Nat) : ENNReal) * hiddenRate120Pair
+        ≤ (calls : ENNReal) * hiddenRate120Pair +
+          (2 ^ 49 : ENNReal) * (1 / 2 ^ 256) +
+          Pr{let unopened ← $ᵗ UnopenedSalts120 first.1.positions}[
+            CrossHitOpened compress first.1.message₀ first.1.message₁ salts unopened] +
+          (outputAllowance budget + outputAllowance budget) +
+          ((budget - calls : Nat) : ENNReal) * hiddenRate120Pair :=
+          add_le_add (add_le_add (add_le_add (add_le_add
+            (mul_le_mul_of_nonneg_left hrate zero_le) le_rfl) le_rfl) le_rfl) le_rfl
+      _ = ((calls : ENNReal) + ((budget - calls : Nat) : ENNReal)) * hiddenRate120Pair +
+          (outputAllowance budget + outputAllowance budget) +
+          (2 ^ 49 : ENNReal) * (1 / 2 ^ 256) +
+          Pr{let unopened ← $ᵗ UnopenedSalts120 first.1.positions}[
+            CrossHitOpened compress first.1.message₀ first.1.message₁ salts unopened] := by
+          rw [add_mul]
+          generalize (calls : ENNReal) * hiddenRate120Pair = a
+          generalize (2 ^ 49 : ENNReal) * (1 / 2 ^ 256) = b
+          generalize Pr{let unopened ← $ᵗ UnopenedSalts120 first.1.positions}[
+            CrossHitOpened compress first.1.message₀ first.1.message₁ salts unopened] = c
+          generalize (outputAllowance budget + outputAllowance budget) = d
+          generalize ((budget - calls : Nat) : ENNReal) * hiddenRate120Pair = e
+          ac_rfl
+      _ = baseCost + Pr{let unopened ← $ᵗ UnopenedSalts120 first.1.positions}[
+            CrossHitOpened compress first.1.message₀ first.1.message₁ salts unopened] := by
+          rw [hsum]
+  have tsumBound :
+      (∑' salts : OpenedSalts120 first.1.positions,
+        Pr{let y ← openSample}[y = salts] *
+          (baseCost + Pr{let unopened ← $ᵗ UnopenedSalts120 first.1.positions}[
+            CrossHitOpened compress first.1.message₀ first.1.message₁ salts unopened])) ≤
+      directAllowance120 budget := by
+    have hmul : ∀ salts, Pr{let y ← openSample}[y = salts] *
+        (baseCost + Pr{let unopened ← $ᵗ UnopenedSalts120 first.1.positions}[
+          CrossHitOpened compress first.1.message₀ first.1.message₁ salts unopened]) =
+        Pr{let y ← openSample}[y = salts] * baseCost +
+        Pr{let y ← openSample}[y = salts] * Pr{let unopened ← $ᵗ UnopenedSalts120 first.1.positions}[
+          CrossHitOpened compress first.1.message₀ first.1.message₁ salts unopened] :=
+      fun _ => mul_add _ _ _
+    simp_rw [hmul]
+    rw [ENNReal.tsum_add, ENNReal.tsum_mul_right, tsum_prEvent_eq_one, one_mul]
+    have hbind : (∑' salts : OpenedSalts120 first.1.positions,
+        Pr{let y ← openSample}[y = salts] *
+          Pr{let pair ← (do let unopened ← $ᵗ UnopenedSalts120 first.1.positions
+                            pure (salts, unopened))}[
+            CrossHitOpened compress first.1.message₀ first.1.message₁ pair.1 pair.2]) =
+        Pr{let pair ← (do let opened ← openSample
+                          let unopened ← $ᵗ UnopenedSalts120 first.1.positions
+                          pure (opened, unopened))}[
+          CrossHitOpened compress first.1.message₀ first.1.message₁ pair.1 pair.2] := by
+      rw [← prEvent_bind_eq_tsum openSample
+        (fun salts => do let unopened ← $ᵗ UnopenedSalts120 first.1.positions; pure (salts, unopened))
+        (fun pair => CrossHitOpened compress first.1.message₀ first.1.message₁ pair.1 pair.2)]
+    have heqPair : ∀ salts : OpenedSalts120 first.1.positions,
+        Pr{let unopened ← $ᵗ UnopenedSalts120 first.1.positions}[
+          CrossHitOpened compress first.1.message₀ first.1.message₁ salts unopened] =
+        Pr{let pair ← (do let unopened ← $ᵗ UnopenedSalts120 first.1.positions
+                          pure (salts, unopened))}[
+          CrossHitOpened compress first.1.message₀ first.1.message₁ pair.1 pair.2] := by
+      intro salts; rw [bind_pure_comp, prEvent_map]
+    simp_rw [heqPair]
+    rw [hbind]
+    have hcross := @cross_hit_opened_le first.1.positions compress first.1.message₀ first.1.message₁
+    refine (add_le_add le_rfl hcross).trans_eq ?_
+    unfold baseCost directAllowance120
+    have h50 : (2 ^ 50 : ENNReal) = 2 ^ 49 + 2 ^ 49 := by rw [pow_succ', two_mul]
+    rw [h50, add_mul]
+    ac_rfl
+  refine (ENNReal.tsum_le_tsum fun salts => mul_le_mul_of_nonneg_left ?_ zero_le).trans tsumBound
+  simpa only [Bool.false_eq_true, ite_false, ite_true] using perSalt salts
 
 def observeTranscriptView120 {State Output : Type} {openingSize : Nat}
     (adversary : Hiding.HidingAdversary State Output openingSize) (view : TranscriptView120)

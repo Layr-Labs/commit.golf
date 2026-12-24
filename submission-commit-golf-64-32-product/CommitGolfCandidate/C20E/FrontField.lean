@@ -10,7 +10,7 @@ set_option exponentiation.threshold 2048
 
 set_option maxHeartbeats 2700000
 
-def remBits (n : Nat) := if n < 256 then 47 else 39
+def remBits (n : Nat) := if n < 256 then 46 else 38
 
 theorem width_rem (n : Nat) : capWidth n = 192+remBits n := by
   unfold capWidth remBits;split_ifs <;> omega
@@ -66,7 +66,8 @@ theorem fill (o : Oracle) {s : MachineState} {A Q a n : Nat} {ns : List Nat}
   have dec : Decoder u A Q ((capWidth n,f n)::border f ns) :=
     h.dec.move fun _ _ _ _ => congrFun m _
   have lt := cap_stored o.compression d n lo hn
-  rw [width_rem] at dec lt
+  rw [width_rem, Nat.add_sub_cancel_left] at lt
+  rw [width_rem] at dec
   have range : 1 ≤ remBits n ∧ remBits n < 64 := by unfold remBits;split <;> decide
   obtain ⟨v,rv,av,b⟩ := place o pc (frontier_code n) c x27 dec range.1 range.2 lt
     (by unfold addr;omega) (by unfold addr;omega)

@@ -7,32 +7,34 @@ set_option autoImplicit false
 set_option maxHeartbeats 1200000
 set_option maxRecDepth 8192
 
-/-! Stored heap nodes of an honest trapdoor already fit their field width:
-soft nodes below height nine are padded to 239 bits and hardened nodes keep
-only `b h` low bits. -/
+/-! Stored heap nodes of an honest trapdoor already fit their field width under `swapW23`:
+soft nodes below height nine are padded to 238 bits and hardened nodes keep
+only `b h` low bits of `swapW23`. -/
 
 theorem heap_soft (c : Compression) (t : DigestTape) {j : Nat} (lo : 65536 ≤ j) (hi : j < 524288) :
-    (gradedHeap c t j).toNat < 2^239 := by
+    (GradedParent.C2.T.swapW23 (gradedHeap c t j)).toNat < 2^238 := by
   have size : LENGTH = 16777216 := rfl
   rw [gradedHeap, dif_pos ⟨by omega, by omega⟩, if_neg (by omega),
     if_pos (by omega : j < LENGTH / 2), if_pos hi]
+  unfold GradedParent.C2.T.Rows.narrowStore
+  rw [GradedParent.C2.T.swapW23_involutive]
   simp only [BitVec.toNat_append, BitVec.extractLsb'_toNat, Nat.shiftRight_zero,
-    show (0 : BitVec 17).toNat = 0 from rfl, Nat.zero_shiftLeft, Nat.zero_or]
+    show (0 : BitVec 18).toNat = 0 from rfl, Nat.zero_shiftLeft, Nat.zero_or]
   exact Nat.mod_lt _ (by norm_num)
 
 theorem heap_hard (c : Compression) (t : DigestTape) {j : Nat} (lo : 256 ≤ j) (hi : j < 65536) :
-    (gradedHeap c t j).toNat < 2^(GradedParent.C2.T.b (hardIndex j)) := by
+    (GradedParent.C2.T.swapW23 (gradedHeap c t j)).toNat < 2^(GradedParent.C2.T.b (hardIndex j)) := by
   have size : LENGTH = 16777216 := rfl
   rw [gradedHeap, dif_pos ⟨by omega, by omega⟩, if_pos ⟨lo, hi⟩]
-  unfold hardParent GradedParent.C2.T.Rows.hardStore
-  rw [BitVec.toNat_ofNat]
-  exact lt_of_le_of_lt (Nat.mod_le _ _) (Nat.mod_lt _ (by positivity))
+  unfold hardParent
+  rw [GradedParent.C2.T.Rows.hardStore_swap_toNat, GradedParent.C2.T.low]
+  exact Nat.mod_lt _ (by positivity)
 
 /-- The sibling node at heights six and seven of an honest trapdoor fits its field
 (these siblings are never tagged by the commitment). -/
 theorem upper_top {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) (i : Index) {h : Nat} (ge : 6 ≤ h) (le : h ≤ 7) :
-    (nodes (sparse r.2) o.compression (((LENGTH+i.val)/2^h) ^^^ 1)).toNat < 2^(levelWidth h) := by
+    (GradedParent.C2.T.swapW23 (nodes (sparse r.2) o.compression (((LENGTH+i.val)/2^h) ^^^ 1))).toNat < 2^(levelWidth h) := by
   have size : LENGTH = 16777216 := rfl
   have il : i.val < LENGTH := i.isLt
   generalize hn : (LENGTH+i.val)/2^h = n
@@ -54,22 +56,24 @@ theorem upper_top {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : 
   have pos : 0 < n ^^^ 1 := by omega
   rw [read_node ok.2 _ pos (by unfold TagClass; omega)]
   generalize tape o.compression (BiPermutation.equiv GradedTwoPermutation.Sampling.Block o.permutation) m salts = T
-  have w : levelWidth h = 239 := by
+  have w : levelWidth h = 238 := by
     unfold levelWidth; split_ifs <;> omega
   rw [w]; exact heap_soft _ _ (by omega) small
 
 /-- A soft frontier (cap) node of an honest trapdoor fits its cap width. -/
 theorem cap_top {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) {n : Nat} (pos : 0 < n) (lt : n < 256) :
-    (nodes (sparse r.2) o.compression n).toNat < 2^(capWidth n) := by
+    (GradedParent.C2.T.swapW23 (nodes (sparse r.2) o.compression n)).toNat < 2^(capWidth n) := by
   have size : LENGTH = 16777216 := rfl
   rw [read_node ok.2 _ pos (by unfold TagClass; omega)]
   generalize tape o.compression (BiPermutation.equiv GradedTwoPermutation.Sampling.Block o.permutation) m salts = T
   rw [capWidth, ite_eq_right (by omega : ¬256 ≤ n)]
   rw [gradedHeap, dif_pos ⟨pos, by omega⟩, if_neg (by omega),
     if_pos (by omega : n < LENGTH / 2), if_pos (by omega : n < 524288)]
+  unfold GradedParent.C2.T.Rows.narrowStore
+  rw [GradedParent.C2.T.swapW23_involutive]
   simp only [BitVec.toNat_append, BitVec.extractLsb'_toNat, Nat.shiftRight_zero,
-    show (0 : BitVec 17).toNat = 0 from rfl, Nat.zero_shiftLeft, Nat.zero_or]
+    show (0 : BitVec 18).toNat = 0 from rfl, Nat.zero_shiftLeft, Nat.zero_or]
   exact Nat.mod_lt _ (by norm_num)
 
 end C20B

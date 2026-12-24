@@ -44,7 +44,7 @@ theorem border_loop (o : Oracle) (d : DigestTape) {p : Positions} (pos : 0 < p.c
     have tpad : PadOK t :=
       ⟨(u.mem 160 (by decide) (by decide) (by unfold addr; omega)).trans h.pad.1,
        (u.mem 168 (by decide) (by decide) (by unfold addr; omega)).trans h.pad.2.1,
-       (u.mem 176 (by decide) (by decide) (by unfold addr; omega)).trans h.pad.2.2.1,
+       by rw [u.mem 176 (by decide) (by decide) (by unfold addr; omega)]; exact h.pad.2.2.1,
        by rw [u.mem 184 (by decide) (by decide) (by unfold addr; omega)]; exact h.pad.2.2.2⟩
     have next : Bordered t (gradedHeap o.compression d) p (A+24) (Q+remBits n) (a+2) ns :=
       ⟨u.pc,u.regs,u.x20,u.x21,queue_frame q.2 (by omega) (by omega) (by omega)

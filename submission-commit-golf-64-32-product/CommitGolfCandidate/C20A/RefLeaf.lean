@@ -78,9 +78,6 @@ theorem refLow (b : Ctx) (m : Message) (i : Index) :
   rw [refQ' b m i]
   by_cases he : i.val % 2 = 0
   · rw [if_pos he, if_neg (by unfold c3pEven; simp [he])]
-    apply BitVec.eq_of_getLsbD_eq; intro j hj
-    simp only [lo,low240,BitVec.getLsbD_extractLsb',decide_eq_true hj,
-      decide_eq_true (show j<176+64 by omega),Bool.true_and,zero_add]
   · rw [if_neg he, if_pos (by unfold c3pEven; simp [he])]
 
 theorem refWire (b : Ctx) (m : Message) (i : Index) :
@@ -88,21 +85,17 @@ theorem refWire (b : Ctx) (m : Message) (i : Index) :
   have off : BitVec.ofNat 16 (outAt i.val) = offset i := by
     apply BitVec.eq_of_toNat_eq
     simp only [outAt,offset,BitVec.toNat_ofNat];omega
-  have rem (v : Dg) : v.extractLsb' 64 176 = retainedB false v := by
-    apply BitVec.eq_of_getLsbD_eq; intro j hj
-    simp only [retainedB,Bool.false_eq_true,↓reduceIte,hi,low240,BitVec.getLsbD_extractLsb',
-      decide_eq_true hj,decide_eq_true (show 64+j<240 by omega),Bool.true_and,zero_add]
   unfold wire input
   by_cases he : i.val % 2 = 0
   · rw [if_pos he, if_pos (by unfold c3pEven; omega)]
-    unfold inputEven
+    unfold inputEven embed240
     have hq : qWord b (m i) i.val = c3pQ b.o.compression (messageWords m i) := by
       rw [refQ']; unfold qDig qInput; rw [if_pos (by unfold c3pEven; omega)]; rfl
     have hr : rWord b (m i) i.val = c3pR b.o.compression (messageWords m i) := by
       rw [refR']; unfold rDig rInput; rw [if_pos (by unfold c3pEven; omega)]; rfl
-    rw [hq, hr, refMid m i, off, rem]; rfl
+    rw [hq, hr, refMid m i, off]; rfl
   · rw [if_neg he, if_neg (by unfold c3pEven; omega)]
-    unfold inputOdd
+    unfold inputOdd embed240
     rw [refQ' b m i, refR' b m i, refMidOdd m i, off]; rfl
 
 theorem leafForm_even (y : BitVec 1600) (u : BitVec 64) :

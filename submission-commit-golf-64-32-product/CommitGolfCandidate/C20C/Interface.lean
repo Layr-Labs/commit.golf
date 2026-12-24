@@ -50,8 +50,8 @@ structure PreRecord (x : CheckInput) (f : Nat) (s : MachineState) : Prop where
   /-- Listed frontier nodes are cap nodes and never a requested group node. -/
   listed : ∀ t, t < f → (s.getHalfword (bv (8192 + 2 * t))).toNat < 1024 ∧
     ∀ i ∈ x.positions, (s.getHalfword (bv (8192 + 2 * t))).toNat ≠ nodeAt i.val 15
-  /-- All cap slots are below `2^239` (they are zero initially). -/
-  slots : ∀ n, n < 1024 → nw s (16384 + 32 * n) 4 < 2 ^ 239
+  /-- All cap slots satisfy the 238-bit `drop22_23` bound (they are zero initially). -/
+  slots : ∀ n, n < 1024 → w2Bound (nw s (16384 + 32 * n) 4) 46
   /-- The commitment buffer. -/
   commitment : nw s 4294971392 4 = x.commitment.toNat
 

@@ -30,9 +30,9 @@ structure FieldStart (s t : MachineState) (A B D u r : Nat) : Prop where
   x27 : t.getReg .x27 = bv D
   mem0 : t.getMem (bv D) = s.getMem (bv A)
   mem1 : t.getMem (bv (D+8)) = s.getMem (bv (A+8))
-  mem2 : t.getMem (bv (D+16)) = s.getMem (bv (A+16))
+  mem2 : t.getMem (bv (D+24)) = s.getMem (bv (A+16))
   regs : ∀ q, FPKept q → t.getReg q = s.getReg q
-  mem : ∀ a, a%8=0 → a+8 ≤ W64 → (a+8 ≤ D ∨ D+24 ≤ a) → t.getMem (bv a) = s.getMem (bv a)
+  mem : ∀ a, a%8=0 → a+8 ≤ W64 → (a+8 ≤ D ∨ a = D+16 ∨ D+32 ≤ a) → t.getMem (bv a) = s.getMem (bv a)
 
 /-- Frontier nodes use the level bit reader with a variable destination
 in the cap array. -/
@@ -64,10 +64,10 @@ set_option maxHeartbeats 4000000
 structure FieldEnd (s t : MachineState) (B D u r : Nat) : Prop where
   x22 : t.getReg .x22 = bv (B+8*((u+r)/64))
   x23 : t.getReg .x23 = bv ((u+r)%64)
-  top : (t.getMem (bv (D+24))).toNat = window2 (s.getMem (bv B)) (s.getMem (bv (B+8))) u r
+  top : (t.getMem (bv (D+16))).toNat = window2 (s.getMem (bv B)) (s.getMem (bv (B+8))) u r
   regs : ∀ q, FPKept q → t.getReg q = s.getReg q
   x15 : t.getReg .x15 = s.getReg .x15
-  mem : ∀ a, a%8=0 → a+8 ≤ W64 → a ≠ D+24 → t.getMem (bv a) = s.getMem (bv a)
+  mem : ∀ a, a%8=0 → a+8 ≤ W64 → a ≠ D+16 → t.getMem (bv a) = s.getMem (bv a)
 
 theorem field_end (o : Oracle) {p B D u r : Nat} {s : MachineState} (pc : At p s)
     (code : covers p ([.BLTU .x2 .x3 28] ++ (fp2 ++ fp3 .x27 r)) = true)
@@ -230,7 +230,7 @@ theorem front_latch (o : Oracle) {s : MachineState} {a : Nat}
   · intro q ne; have h' := Ne.symm ne; rw [G]; sym [code, ne, h']
 
 /-- Remaining bits of a frontier field. -/
-def remBits (n : Nat) : Nat := if n < 256 then 47 else 39
+def remBits (n : Nat) : Nat := if n < 256 then 46 else 38
 
 theorem front_code (n : Nat) :
     covers (if n < 256 then 5250 else 5227) (fieldPart .x27 (remBits n)) = true := by
@@ -248,7 +248,7 @@ theorem front_step (o : Oracle) {s : MachineState} {a b A Q n : Nat} (pc : At 52
     (lQ : 49152 * 8 ≤ Q) (hQ : 8 * (Q / 64) + 16 ≤ 68719476736) :
     ∃ t, Reach o s t [] ∧ At 5221 t ∧ t.getReg .x20 = bv (a + 2) ∧ t.getReg .x15 = bv (A + 24) ∧
       t.getReg .x22 = bv (8 * ((Q + remBits n) / 64)) ∧ t.getReg .x23 = bv ((Q + remBits n) % 64) ∧
-      (∀ q, FKept q → t.getReg q = s.getReg q) ∧ nw t (16384 + 32 * n) 4 < 2 ^ 239 ∧
+      (∀ q, FKept q → t.getReg q = s.getReg q) ∧ w2Bound (nw t (16384 + 32 * n) 4) 46 ∧
       (∀ c, c % 8 = 0 → c + 8 ≤ W64 → (c + 8 ≤ 16384 + 32 * n ∨ 16384 + 32 * n + 32 ≤ c) →
         t.getMem (bv c) = s.getMem (bv c)) := by
   obtain ⟨u, R1, A1, y27, G1, M1⟩ := queue_run o pc r20 r21 lt (by omega) (by omega) al2 r9 hn hn5
@@ -281,24 +281,10 @@ theorem front_step (o : Oracle) {s : MachineState} {a b A Q n : Nat} (pc : At 52
   · rw [tr _ (by decide), y.x23]; congr 1; omega
   · rintro q ⟨k, h20, h26, h27⟩
     rw [tr q h20, y.regs q k, x.regs q k, G1 q (k.1) h26 h27]
-  · rw [nw_four, tw, tw, tw, tw]
-    have w0 : w.getMem (bv (16384 + 32 * n)) = v.getMem (bv (16384 + 32 * n)) :=
-      y.mem _ (by omega) (by omega) (by omega)
-    have w1 : w.getMem (bv (16384 + 32 * n + 8)) = v.getMem (bv (16384 + 32 * n + 8)) :=
-      y.mem _ (by omega) (by omega) (by omega)
-    have w2 : w.getMem (bv (16384 + 32 * n + 16)) = v.getMem (bv (16384 + 32 * n + 16)) :=
-      y.mem _ (by omega) (by omega) (by omega)
-    have tp := y.top
-    have a0 := (w.getMem (bv (16384 + 32 * n))).isLt
-    have a1 := (w.getMem (bv (16384 + 32 * n + 8))).isLt
-    have a2 := (w.getMem (bv (16384 + 32 * n + 16))).isLt
-    have a3 : (w.getMem (bv (16384 + 32 * n + 24))).toNat < 2 ^ 47 := by
-      rw [tp]; unfold window2
-      exact lt_of_lt_of_le (Nat.mod_lt _ (by positivity)) (Nat.pow_le_pow_right (by norm_num) (by
-        unfold remBits; split <;> omega))
-    simp only [BitVec.toNat] at a0 a1 a2
-    norm_num at a0 a1 a2 a3 ⊢
-    omega
+  · rw [w2Bound_nw4, tw, y.top]
+    unfold window2
+    exact lt_of_lt_of_le (Nat.mod_lt _ (by positivity)) (Nat.pow_le_pow_right (by norm_num) (by
+      unfold remBits; split <;> omega))
   · intro c al hc out
     rw [tw, y.mem c al hc (by omega), x.mem c al hc (by omega), M1]
 

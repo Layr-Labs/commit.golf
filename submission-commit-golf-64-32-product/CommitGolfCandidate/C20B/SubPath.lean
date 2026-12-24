@@ -79,7 +79,7 @@ theorem root2_at : Stage 80 80 o td (fun s => Lowered td o i 3776 (l5 i) s ∧ K
   root2_stageN o td i (by decide +kernel) (by simp [l5,l4,l3,l0]) (by decide)
 
 theorem pair23_stage : StageX 8 80 128 o td (PreRoot td o i 3776 (l5 i) (((LENGTH+i.val)/2^2) ^^^ 1))
-    (Lowered td o i 3776 (l5 i)) 3183 3210 [sibling td o i 2, sibling td o i 3] :=
+    (Lowered td o i 3776 (l5 i)) 3183 3214 [sibling td o i 2, sibling td o i 3] :=
   root_pair o td i (p := 3183) (d := 80) (c := 1024) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
@@ -87,12 +87,12 @@ theorem pair23_stage : StageX 8 80 128 o td (PreRoot td o i 3776 (l5 i) (((LENGT
     (by have := tgt2 i; have := len; omega) (by have := tgt3 i; have := len; omega) (by simp [l5,l4,l3,T])
 
 theorem root4_at : Stage 128 128 o td (Lowered td o i 3776 (l5 i))
-    (PreRoot td o i 3776 (l5 i) (((LENGTH+i.val)/2^4) ^^^ 1)) 3210 3211 [] :=
+    (PreRoot td o i 3776 (l5 i) (((LENGTH+i.val)/2^4) ^^^ 1)) 3214 3215 [] :=
   set_stage o td i (c := 1216) (by decide +kernel) (by decide) (by decide) (by decide) (by simp [l5,l4,T])
 
 theorem pair45_stage : StageX 8 128 176 o td (PreRoot td o i 3776 (l5 i) (((LENGTH+i.val)/2^4) ^^^ 1))
-    (Lowered td o i 3776 (l5 i)) 3211 3238 [sibling td o i 4, sibling td o i 5] :=
-  root_pair o td i (p := 3211) (d := 128) (c := 1664) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (Lowered td o i 3776 (l5 i)) 3215 3246 [sibling td o i 4, sibling td o i 5] :=
+  root_pair o td i (p := 3215) (d := 128) (c := 1664) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) (by decide)
@@ -108,7 +108,7 @@ theorem sibling_wide (td : TD) (o : Oracle) (i : Index) (hs : List Nat) (h : Nat
 /-- The four siblings. Root B of the second pair overhangs its field by eight bytes, which
 the first retained field covers (`StageX`). -/
 theorem lower_stage : StageX 8 80 176 o td (fun s => Layer td o i 2048 32 s ∧ KeyV i s)
-    (fun s => Chosen i s ∧ s.getReg .x11 = 64) 3091 3238
+    (fun s => Chosen i s ∧ s.getReg .x11 = 64) 3091 3246
     [sibling td o i 2, sibling td o i 3, sibling td o i 4, sibling td o i 5] :=
   StageX.mono (Stage.joinX (sub3_stage o td i) (Stage.joinX (sub4_stage o td i)
     (Stage.joinX (sub5_stage o td i) (Stage.joinX (root2_at o td i)

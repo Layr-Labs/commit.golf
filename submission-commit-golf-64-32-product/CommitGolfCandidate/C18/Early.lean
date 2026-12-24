@@ -26,7 +26,7 @@ def forecast (a : Nat) (i : Index) (b : Bool) (s : Selection) (h : Log) (z : Blo
   match s with
   | none => prev
   | some (j,k) =>
-    (prev ^^^ maskB b (pick b h (projP (inputAt h a)) j)) ^^^ maskB b (pick b h (projP z) k)
+    (prev ^^^ maskB b (pick b h (projP b (inputAt h a)) j)) ^^^ maskB b (pick b h (projP b z) k)
 
 def fullProbe (a : Nat) (i : Index) (b : Bool) (s : Selection) : Probe :=
   probeF 255 1344 rfl (fun h z w => win i w = forecast a i b s h z)
@@ -42,15 +42,13 @@ theorem early_ordered {T : Nat} {l : Log} (ok : Legal T l) (safe : ¬ Overflow l
     (pair : PairAt l i x y z w u v a b m n) (ab : a < b)
     (cond : win i y = win i w ∨ max m n < max a b) :
     ∃ t : EarlyIndex T, ticket (earlySchedule t) l := by
-  obtain ⟨_,ox,oz,fx,_,fz,dz,cu,cv,pu,pv,_,eq⟩ := pair
+  obtain ⟨_,fx,_,fz,dz,cu,cv,pu,pv,_,eq⟩ := pair
   obtain ⟨o,orientation,hb⟩ := two_windows' i
-  have hox : oddSide x = !o := ox.trans hb.symm
-  have hoz : oddSide z = !o := oz.trans hb.symm
   have target : ∃ s, win (side o) w = forecast a (side o) (!o) s ((clean l).take b) z := by
     rcases cond with raw | before
     · refine ⟨none,?_⟩
       simp only [forecast,readY fx ab,orientation,raw]
-    · rw [hox] at pu; rw [hoz] at pv; rw [hox, hoz] at eq
+    · rw [← hb] at pu pv eq
       obtain ⟨j,hj⟩ := column (n := b) ok safe cu (by omega) pu
       obtain ⟨k,hk⟩ := column (n := b) ok safe cv (by omega) pv
       refine ⟨some (j,k),?_⟩

@@ -15,9 +15,9 @@ def partialProbe (a : Nat) (i : Index) : Probe :=
 
 def lateProbe (last other : Nat) (i : Index) (b : Bool) (j : Fin 3) : Probe :=
   probeC 240 16 rfl (fun h u =>
-    retainedB b u = projP (inputAt h last) ∧
+    retainedB b u = projP b (inputAt h last) ∧
     win i (outputAt h last) ^^^ maskB b u =
-      win i (outputAt h other) ^^^ maskB b (pick b h (projP (inputAt h other)) j))
+      win i (outputAt h other) ^^^ maskB b (pick b h (projP b (inputAt h other)) j))
     (fun _ => late_fibre b _ _ _)
 
 abbrev LateIndex (T : Nat) := Fin T × Fin T × Fin T × Bool × Bool × Fin 3
@@ -35,15 +35,15 @@ theorem last_hit {T : Nat} {l : Log} (ok : Legal T l) (safe : ¬ Overflow l)
     {i : Index} {x y z w : Block} {u v : BitVec 256} {a b m n : Nat} {p : Bool}
     (ax : First l (.permutation x y) a) (bz : First l (.permutation z w) b)
     (cu : ∃ k, First l (.compression k u) m) (cv : ∃ k, First l (.compression k v) n)
-    (pu : retainedB p u = projP x) (pv : retainedB p v = projP z)
+    (pu : retainedB p u = projP p x) (pv : retainedB p v = projP p z)
     (eq : win i y ^^^ maskB p u = win i w ^^^ maskB p v) (am : a < m) (bm : b < m) (nm : n < m) :
     m < T ∧ ∃ j, Hit (clean l) (m,lateProbe a b i p j) := by
   obtain ⟨j,hj⟩ := column (n := m) ok safe cv nm pv
   obtain ⟨k,ck⟩ := cu
   refine ⟨first_lt ok ck,j,comp_hit _ ck ?_⟩
   let H := (clean l).take m
-  change retainedB p u = projP (inputAt H a) ∧ win i (outputAt H a) ^^^ maskB p u =
-      win i (outputAt H b) ^^^ maskB p (pick p H (projP (inputAt H b)) j)
+  change retainedB p u = projP p (inputAt H a) ∧ win i (outputAt H a) ^^^ maskB p u =
+      win i (outputAt H b) ^^^ maskB p (pick p H (projP p (inputAt H b)) j)
   unfold H
   rw [readX ax am,readY ax am,readX bz bm,readY bz bm,hj]
   exact ⟨pu,eq⟩
@@ -53,10 +53,8 @@ theorem late_ordered {T : Nat} {l : Log} (ok : Legal T l) (safe : ¬ Overflow l)
     (pair : PairAt l i x y z w u v a b m n) (ab : a < b)
     (ne : m ≠ n) (after : max a b < max m n) :
     ∃ t : LateIndex T, ticket (lateSchedule t) l := by
-  obtain ⟨_,ox,oz,fx,_,fz,dz,cu,cv,pu,pv,top,eq⟩ := pair
+  obtain ⟨_,fx,_,fz,dz,cu,cv,pu,pv,top,eq⟩ := pair
   obtain ⟨o,orientation,hb⟩ := two_windows' i
-  have hox : oddSide x = !o := ox.trans hb.symm
-  have hoz : oddSide z = !o := oz.trans hb.symm
   have first : Hit (clean l) (b,partialProbe a (side o)) := by
     refine forward_hit _ fz dz ?_
     change unchanged (side o) w = unchanged (side o) (outputAt ((clean l).take b) a)
@@ -64,8 +62,8 @@ theorem late_ordered {T : Nat} {l : Log} (ok : Legal T l) (safe : ¬ Overflow l)
     unfold unchanged
     rw [orientation]
     exact top.symm
-  rw [← orientation, hox, hoz] at eq
-  rw [hox] at pu; rw [hoz] at pv
+  rw [← orientation, ← hb] at eq
+  rw [← hb] at pu pv
   rcases lt_or_gt_of_ne ne with mn|nm
   · obtain ⟨nt,j,last⟩ := last_hit ok safe fz fx cv cu pv pu eq.symm (by omega) (by omega) mn
     let t : LateIndex T := (⟨a,first_lt ok fx⟩,⟨b,first_lt ok fz⟩,⟨n,nt⟩,o,false,j)

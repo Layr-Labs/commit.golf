@@ -22,7 +22,7 @@ structure Placed (s t : MachineState) (A Q D r : Nat) (w : Digest) : Prop where
 theorem place (o : Oracle) {p A Q D r : Nat} {s : MachineState} {w : Digest} {fs : Fields}
     (pc : At p s) (code : covers p (fieldPart .x27 r) = true)
     (c : Common s A Q) (dest : s.getReg .x27 = bv D)
-    (h : Decoder s A Q ((192+r,w)::fs)) (hr1 : 1 ≤ r) (hr : r < 64) (lt : w.toNat < 2^(192+r))
+    (h : Decoder s A Q ((192+r,w)::fs)) (hr1 : 1 ≤ r) (hr : r < 64) (lt : w2Bound w.toNat r)
     (ad : D%8=0) (hd : D+32 ≤ 49152) :
     ∃ t, Reach o s t [] ∧ At (p+22) t ∧ Placed s t A Q D r w := by
   let B := 8*(Q/64)
@@ -46,7 +46,7 @@ theorem place (o : Oracle) {p A Q D r : Nat} {s : MachineState} {w : Digest} {fs
   · have top := y.top
     rw [mb,mb'] at top
     rw [← h.sibling hr lt,nw_four,y.mem _ ad (by omega) (by omega),
-      y.mem (D+8) (by omega) (by omega) (by omega),y.mem (D+16) (by omega) (by omega) (by omega),
+      y.mem (D+8) (by omega) (by omega) (by omega),y.mem (D+24) (by omega) (by omega) (by omega),
       x.mem0,x.mem1,x.mem2,top]
     rfl
   · intro j al lo out

@@ -31,7 +31,7 @@ def nodes (t : Sparse) (c : Compression) (n : Nat) : Digest :=
 
 def raw (t : Sparse) (i : Index) := t.stored i
 def recoverSalt (t : Sparse) (p : BiPermutation Block) (i : Index) : Salt120 :=
-  saltField (p.inverse (raw t i))
+  saltFieldB (!decide (c3pEven i)) (p.inverse (raw t i))
 
 def tape (c : Compression) (p : BiPermutation Block) (m : Message) (s : CompleteSaltTape120) :
     DigestTape := fun i => digest c p.forward i (messageWords m i) (s i)
@@ -48,14 +48,15 @@ structure Fits (t : Sparse) (c : Compression) (p : BiPermutation Block) (m : Mes
   u : ∀ i, t.lowWord i = lo 192 64 (window i (t.stored i)) ^^^ feedB (!decide (c3pEven i)) (qDig c i (messageWords m i))
   high : ∀ n, 0 < n → n < 524288 → ¬ TagClass n → t.high n = gradedHeap c (tape c p m s) n
   low : ∀ n, 0 < n → n < 524288 →
-    (t.high n).extractLsb' 0 240 = (gradedHeap c (tape c p m s) n).extractLsb' 0 240
+    GradedParent.C2.T.drop240 (t.high n) =
+      GradedParent.C2.T.drop240 (gradedHeap c (tape c p m s) n)
 
 variable {t : Sparse} {c : Compression} {p : BiPermutation Block} {m : Message} {s : CompleteSaltTape120}
 
 theorem read_salt (h : Fits t c p m s) (i : Index) : recoverSalt t p i = s i := by
   unfold recoverSalt raw
   rw [h.z i,p.leftInverse]
-  exact salt_input _ _ _ _
+  exact salt_inputB _ _ _ _
 
 theorem read_leaves (h : Fits t c p m s) : leaves t = tape c p m s := by
   funext i
@@ -70,25 +71,31 @@ theorem read_node (h : Fits t c p m s) (n : Nat) (g : 0 < n) (nt : ¬ TagClass n
   · rw [read_leaves h]
 
 theorem read_low (h : Fits t c p m s) (n : Nat) (g : 0 < n) :
-    (nodes t c n).extractLsb' 0 240 = (gradedHeap c (tape c p m s) n).extractLsb' 0 240 := by
+    GradedParent.C2.T.drop240 (nodes t c n) =
+      GradedParent.C2.T.drop240 (gradedHeap c (tape c p m s) n) := by
   unfold nodes
   split
   · exact h.low n g (by assumption)
   · rw [read_leaves h]
 
-theorem fieldBits_low {w : Nat} (hw : w ≤ 240) {a b : Digest}
-    (e : a.extractLsb' 0 240 = b.extractLsb' 0 240) : fieldBits w a = fieldBits w b := by
-  unfold fieldBits
+theorem fieldBits_low {w : Nat} (h1 : 192 ≤ w) (h2 : w ≤ 240) {a b : Digest}
+    (e : GradedParent.C2.T.drop240 a = GradedParent.C2.T.drop240 b) :
+    fieldBits w a = fieldBits w b := by
+  unfold fieldBits encodeVal
+  have hlt : w < 256 := by omega
+  simp only [h1, hlt, and_self, ↓reduceIte]
   refine List.map_congr_left fun j hj => ?_
   have hj' := List.mem_range.mp hj
   have := congrArg (fun v : BitVec 240 => v.getLsbD j) e
-  simp only [BitVec.getLsbD_extractLsb', Nat.zero_add] at this
+  simp only [GradedParent.C2.T.drop240, BitVec.getLsbD_extractLsb', Nat.zero_add] at this
   simpa [show j < 240 by omega] using this
 
-theorem read_bits (h : Fits t c p m s) (n : Nat) (g : 0 < n) (w : Nat) (hw : w ≤ 240 ∨ ¬ TagClass n) :
+theorem read_bits (h : Fits t c p m s) (n : Nat) (g : 0 < n) (w : Nat)
+    (hw : (192 ≤ w ∧ w ≤ 240) ∨ ¬ TagClass n) :
     fieldBits w (nodes t c n) = fieldBits w (gradedHeap c (tape c p m s) n) := by
   by_cases tc : TagClass n
-  · exact fieldBits_low (hw.resolve_right (not_not.mpr tc)) (read_low h n g)
+  · have hpair := hw.resolve_right (not_not.mpr tc)
+    exact fieldBits_low hpair.1 hpair.2 (read_low h n g)
   · rw [read_node h n g tc]
 
 def fieldView (f : Nat × Digest) : Nat × List Bool := (f.1, fieldBits f.1 f.2)
@@ -126,7 +133,7 @@ theorem xor_one_ge (n : Nat) : n ≤ (n ^^^ 1) + 1 := by
   · rw [Nat.xor_one_of_odd (Nat.odd_iff.mpr (by omega))]; omega
 
 theorem level_ok (i : Index) (level : Nat) (h1 : 1 ≤ level) (h2 : level < 15) :
-    levelWidth level ≤ 240 ∨ ¬ TagClass (((LENGTH+i.val) / 2^level) ^^^ 1) := by
+    (192 ≤ levelWidth level ∧ levelWidth level ≤ 240) ∨ ¬ TagClass (((LENGTH+i.val) / 2^level) ^^^ 1) := by
   by_cases e : level = 1
   · right
     subst e
@@ -152,7 +159,7 @@ theorem read_record (h : Fits t c p m s) (i : Index) :
   unfold record positionFields120
   rw [read_salt h]
   simp only [List.map_cons, List.map_map]
-  congr 1
+  apply congrArg (List.cons _)
   refine List.map_congr_left fun level hl => ?_
   have hl' := List.mem_range.mp hl
   simp only [Function.comp, fieldView]
@@ -162,7 +169,7 @@ theorem read_record (h : Fits t c p m s) (i : Index) :
     rw [(gradedHeap_leaf c (tape c p m s) (mate i)).symm]
     rfl
   · rw [ite_eq_right z]
-    congr 1
+    apply congrArg (Prod.mk _)
     exact read_bits h _ (level_node_pos i.val i.isLt level (by omega) (by omega)).1 _
       (level_ok i level (by omega) hl')
 
@@ -182,14 +189,14 @@ theorem sparse_view (h : Fits t c p m s) (pos : Positions) :
   · rfl
   · apply encode_congr
     rw [List.map_append, List.map_append, List.map_flatMap, List.map_flatMap, List.map_map, List.map_map]
-    congr 1
-    · congr 1
+    apply congrArg₂ List.append
+    · refine congrArg (fun f => List.flatMap f _) ?_
       funext i
       exact read_record h i.val
     · refine List.map_congr_left fun n hn => ?_
       obtain ⟨a,b⟩ := frontier_range (sortedGroups pos) 9 1 le_rfl (by norm_num) n hn
       simp only [Function.comp, fieldView]
-      congr 1
+      apply congrArg (Prod.mk _)
       exact read_bits h n a _ (Or.inl (by unfold capWidth; split_ifs <;> omega))
 
 end GradedTwoPermutation.Sampling.C18

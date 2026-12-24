@@ -9,34 +9,34 @@ set_option autoImplicit false
 set_option maxHeartbeats 8000000
 
 def segA (hv : Nat) : List Instr :=
-  [.ADDI .x1 .x0 (BitVec.ofNat 12 (hv + 1)), .SH .x0 .x1 62, .ADDI .x10 .x0 0, .ADDI .x12 .x0 128]
+  [.ADDI .x1 .x0 (BitVec.ofNat 12 (hv + 1)), .SH .x0 .x1 54, .ADDI .x10 .x0 0, .ADDI .x12 .x0 128]
 
 def segC (hv : Nat) : List Instr :=
-  [.ADDI .x1 .x0 (BitVec.ofNat 12 (hv + 257)), .SH .x0 .x1 190, .ADDI .x10 .x0 128]
+  [.ADDI .x1 .x0 (BitVec.ofNat 12 (hv + 257)), .SH .x0 .x1 182, .ADDI .x10 .x0 128]
 
 def tailH (hv n mk : Nat) : List Instr :=
   segA hv ++ [.ECALL] ++ segC hv ++ List.replicate n .ECALL ++ maskc mk
 
-/-- The pad words `[160,192)`: zero apart from the top halfword. -/
+/-- The pad words `[160,192)`: zero apart from the top halfword of word 2 (`176`). -/
 def PadOK (s : MachineState) : Prop :=
-  s.getMem (bv 160) = 0 ∧ s.getMem (bv 168) = 0 ∧ s.getMem (bv 176) = 0 ∧
-    (s.getMem (bv 184)).toNat % 2 ^ 48 = 0
+  s.getMem (bv 160) = 0 ∧ s.getMem (bv 168) = 0 ∧
+    (s.getMem (bv 176)).toNat % 2 ^ 48 = 0 ∧ s.getMem (bv 184) = 0
 
 theorem segA_run {o : Oracle} {s : MachineState} {p hv : Nat} (pc : At p s)
     (code : covers p (segA hv) = true) (hh : hv < 32) :
     Reach o s (seq s (segA hv)) [] ∧ At (p + 4) (seq s (segA hv)) ∧
       ((seq s (segA hv)).getReg .x10 = bv 0 ∧ (seq s (segA hv)).getReg .x12 = bv 128 ∧
-        ((seq s (segA hv)).getMem (bv 56)).toNat = (s.getMem (bv 56)).toNat % 2 ^ 48 + (hv + 1) * 2 ^ 48) ∧
+        ((seq s (segA hv)).getMem (bv 48)).toNat = (s.getMem (bv 48)).toNat % 2 ^ 48 + (hv + 1) * 2 ^ 48) ∧
       (∀ q, q ≠ .x1 → q ≠ .x10 → q ≠ .x12 → (seq s (segA hv)).getReg q = s.getReg q) ∧
-      (∀ a, a % 8 = 0 → a + 8 ≤ W64 → a ≠ 56 → (seq s (segA hv)).getMem (bv a) = s.getMem (bv a)) := by
+      (∀ a, a % 8 = 0 → a + 8 ≤ W64 → a ≠ 48 → (seq s (segA hv)).getMem (bv a) = s.getMem (bv a)) := by
   have e1 : BitVec.signExtend 64 (BitVec.ofNat 12 (hv + 1)) = bv (hv + 1) := se12 _ (by omega)
   have ok : linearOK s (segA hv) := by sym [segA, getReg_x0', e1]
   obtain ⟨R, A⟩ := straight (o := o) pc code ok
   refine ⟨R, A, ⟨?_, ?_, ?_⟩, ?_, ?_⟩
   · sym [segA, getReg_x0', e1]
   · sym [segA, getReg_x0', e1]
-  · have m : (seq s (segA hv)).getMem (bv 56) =
-        replaceHalfword (s.getMem (bv 56)) 3 ((bv (hv + 1)).truncate 16) := by
+  · have m : (seq s (segA hv)).getMem (bv 48) =
+        replaceHalfword (s.getMem (bv 48)) 3 ((bv (hv + 1)).truncate 16) := by
       sym [segA, getReg_x0', e1, getMem_setHalfword6, eq_self_iff_true, ↓reduceIte, Nat.zero_add]
     rw [m, replaceHalfword_three, trunc16 _ (by omega)]
   · intro q h1 h10 h12
@@ -51,17 +51,17 @@ theorem segC_run {o : Oracle} {s : MachineState} {p hv : Nat} (pc : At p s)
     (code : covers p (segC hv) = true) (hh : hv < 32) :
     Reach o s (seq s (segC hv)) [] ∧ At (p + 3) (seq s (segC hv)) ∧
       ((seq s (segC hv)).getReg .x10 = bv 128 ∧
-        ((seq s (segC hv)).getMem (bv 184)).toNat =
-          (s.getMem (bv 184)).toNat % 2 ^ 48 + (hv + 257) * 2 ^ 48) ∧
+        ((seq s (segC hv)).getMem (bv 176)).toNat =
+          (s.getMem (bv 176)).toNat % 2 ^ 48 + (hv + 257) * 2 ^ 48) ∧
       (∀ q, q ≠ .x1 → q ≠ .x10 → (seq s (segC hv)).getReg q = s.getReg q) ∧
-      (∀ a, a % 8 = 0 → a + 8 ≤ W64 → a ≠ 184 → (seq s (segC hv)).getMem (bv a) = s.getMem (bv a)) := by
+      (∀ a, a % 8 = 0 → a + 8 ≤ W64 → a ≠ 176 → (seq s (segC hv)).getMem (bv a) = s.getMem (bv a)) := by
   have e1 : BitVec.signExtend 64 (BitVec.ofNat 12 (hv + 257)) = bv (hv + 257) := se12 _ (by omega)
   have ok : linearOK s (segC hv) := by sym [segC, getReg_x0', e1]
   obtain ⟨R, A⟩ := straight (o := o) pc code ok
   refine ⟨R, A, ⟨?_, ?_⟩, ?_, ?_⟩
   · sym [segC, getReg_x0', e1]
-  · have m : (seq s (segC hv)).getMem (bv 184) =
-        replaceHalfword (s.getMem (bv 184)) 3 ((bv (hv + 257)).truncate 16) := by
+  · have m : (seq s (segC hv)).getMem (bv 176) =
+        replaceHalfword (s.getMem (bv 176)) 3 ((bv (hv + 257)).truncate 16) := by
       sym [segC, getReg_x0', e1, getMem_setHalfword6, eq_self_iff_true, ↓reduceIte, Nat.zero_add]
     rw [m, replaceHalfword_three, trunc16 _ (by omega)]
   · intro q h1 h10
@@ -71,27 +71,22 @@ theorem segC_run {o : Oracle} {s : MachineState} {p hv : Nat} (pc : At p s)
   · intro a al ha ne
     sym [segC, getReg_x0', e1, getMem_setHalfword6, ne, ite_false, if_false]
 
-theorem top_small {s : MachineState} {a : Nat} (hY : nw s a 4 < 2 ^ 239) :
-    (s.getMem (bv (a + 24))).toNat < 2 ^ 47 := by
-  rw [nw_four] at hY
-  have : 2 ^ 192 * (s.getMem (bv (a + 24))).toNat < 2 ^ 192 * 2 ^ 47 := by
-    calc _ ≤ _ := Nat.le_add_left _ _
-      _ < 2 ^ 239 := hY
-      _ = 2 ^ 192 * 2 ^ 47 := by norm_num
-  exact Nat.lt_of_mul_lt_mul_left this
+theorem top_small {s : MachineState} {a : Nat} (hY : w2Bound (nw s a 4) 46) :
+    (s.getMem (bv (a + 16))).toNat < 2 ^ 46 :=
+  (w2Bound_nw4 s a 46).mp hY
 
 theorem tailH_run {o : Oracle} {s : MachineState} {p hv n mk : Nat} (pc : At p s)
     (code : covers p (tailH hv n mk) = true) (hh : hv < 32) (hmk : mk < 64)
     (r5 : s.getReg .x5 = 0) (r11 : s.getReg .x11 = 64) (r13 : s.getReg .x13 = 0)
-    (pad : PadOK s) (hY : nw s 32 4 < 2 ^ 239) :
+    (pad : PadOK s) (hY : w2Bound (nw s 32 4) 46) :
     ∃ (K : BitVec 512) (t : MachineState) (L : List PublicRow),
-      K.toNat = nw s 0 4 + 2 ^ 256 * (nw s 32 4 + 2 ^ 240 * (hv + 1)) ∧
+      K.toNat = nw s 0 4 + 2 ^ 256 * (nw s 32 4 + 2 ^ 176 * (hv + 1)) ∧
       Reach o s t L ∧
-      (∀ j < n + 1, PublicRow.compression (ck o.compression ((hv + 257) * 2 ^ 240) K j)
-          (o.compression (ck o.compression ((hv + 257) * 2 ^ 240) K j)) ∈ L) ∧
+      (∀ j < n + 1, PublicRow.compression (ck o.compression ((hv + 257) * 2 ^ 176) K j)
+          (o.compression (ck o.compression ((hv + 257) * 2 ^ 176) K j)) ∈ L) ∧
       At (p + 12 + n) t ∧
       nw t 128 4 =
-        (o.compression (ck o.compression ((hv + 257) * 2 ^ 240) K n)).toNat % 2 ^ (256 - mk) ∧
+        maskW2 (o.compression (ck o.compression ((hv + 257) * 2 ^ 176) K n)).toNat (64 - mk) ∧
       PadOK t ∧
       (∀ q, q ≠ .x1 → q ≠ .x10 → q ≠ .x12 → t.getReg q = s.getReg q) ∧
       (∀ a, a % 8 = 0 → a + 8 ≤ W64 → 192 ≤ a → t.getMem (bv a) = s.getMem (bv a)) := by
@@ -105,9 +100,9 @@ theorem tailH_run {o : Oracle} {s : MachineState} {p hv n mk : Nat} (pc : At p s
   simp only [List.length_append, lA, lC, List.length_replicate, List.length_singleton,
     Nat.reduceAdd] at c2 c3 c4 c5
   -- tag the first key
-  obtain ⟨R1, A1, ⟨x10a, x12a, m56⟩, G1, M1⟩ := segA_run (o := o) pc c1 hh
+  obtain ⟨R1, A1, ⟨x10a, x12a, m48⟩, G1, M1⟩ := segA_run (o := o) pc c1 hh
   obtain ⟨s1, hs1⟩ : ∃ s1, s1 = seq s (segA hv) := ⟨_, rfl⟩
-  rw [← hs1] at R1 A1 x10a x12a m56 G1 M1
+  rw [← hs1] at R1 A1 x10a x12a m48 G1 M1
   -- first compression
   obtain ⟨s2, R2, A2, G2, N2, M2⟩ := compress_run (o := o) A1 c2
     (by rw [G1 _ (by decide) (by decide) (by decide)]; exact r5)
@@ -115,34 +110,34 @@ theorem tailH_run {o : Oracle} {s : MachineState} {p hv n mk : Nat} (pc : At p s
     (by rw [G1 _ (by decide) (by decide) (by decide)]; exact r11) x10a x12a
     (by norm_num) (by norm_num) (by norm_num) (by norm_num)
   -- continuation pad
-  obtain ⟨R3, A3, ⟨x10c, m184⟩, G3, M3⟩ := segC_run (o := o) A2 c3 hh
+  obtain ⟨R3, A3, ⟨x10c, m176⟩, G3, M3⟩ := segC_run (o := o) A2 c3 hh
   obtain ⟨s3, hs3⟩ : ∃ s3, s3 = seq s2 (segC hv) := ⟨_, rfl⟩
-  rw [← hs3] at R3 A3 x10c m184 G3 M3
-  have back : ∀ a, a % 8 = 0 → a + 8 ≤ W64 → a ≠ 56 → (a + 8 ≤ 128 ∨ 160 ≤ a) → a ≠ 184 →
+  rw [← hs3] at R3 A3 x10c m176 G3 M3
+  have back : ∀ a, a % 8 = 0 → a + 8 ≤ W64 → a ≠ 48 → (a + 8 ≤ 128 ∨ 160 ≤ a) → a ≠ 176 →
       s3.getMem (bv a) = s.getMem (bv a) := by
-    intro a al ha n56 out n184
-    rw [M3 a al ha n184, M2 a al ha out, M1 a al ha n56]
+    intro a al ha n48 out n176
+    rw [M3 a al ha n176, M2 a al ha out, M1 a al ha n48]
   have w160 : (s3.getMem (bv 160)).toNat = 0 := by
     rw [back 160 (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num), pad.1]; rfl
   have w168 : (s3.getMem (bv 168)).toNat = 0 := by
     rw [back 168 (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num), pad.2.1]; rfl
-  have w176 : (s3.getMem (bv 176)).toNat = 0 := by
-    rw [back 176 (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num), pad.2.2.1]; rfl
-  have w184 : (s3.getMem (bv 184)).toNat = (hv + 257) * 2 ^ 48 := by
-    rw [m184, M2 184 (by norm_num) (by norm_num) (by norm_num), M1 184 (by norm_num) (by norm_num) (by norm_num),
-      pad.2.2.2, Nat.zero_add]
-  have P3 : nw s3 160 4 = (hv + 257) * 2 ^ 240 := by
+  have w176 : (s3.getMem (bv 176)).toNat = (hv + 257) * 2 ^ 48 := by
+    rw [m176, M2 176 (by norm_num) (by norm_num) (by norm_num), M1 176 (by norm_num) (by norm_num) (by norm_num),
+      pad.2.2.1, Nat.zero_add]
+  have w184 : (s3.getMem (bv 184)).toNat = 0 := by
+    rw [back 184 (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num), pad.2.2.2]; rfl
+  have P3 : nw s3 160 4 = (hv + 257) * 2 ^ 176 := by
     rw [nw_four]
     simp only [Nat.reduceAdd]
     rw [w160, w168, w176, w184]
     ring
-  have cur3 : nw s3 128 4 = (o.compression (ck o.compression ((hv + 257) * 2 ^ 240) (cin s1 0) 0)).toNat := by
+  have cur3 : nw s3 128 4 = (o.compression (ck o.compression ((hv + 257) * 2 ^ 176) (cin s1 0) 0)).toNat := by
     show nw s3 128 4 = (o.compression (cin s1 0)).toNat
     rw [← N2]
     apply nw_congr
     intro j hj
     exact M3 _ (by omega) (by omega) (by omega)
-  have hP : (hv + 257) * 2 ^ 240 < 2 ^ 256 := by omega
+  have hP : (hv + 257) * 2 ^ 176 < 2 ^ 256 := by omega
   obtain ⟨s4, R4, A4, N4, G4, M4⟩ := chain_run (o := o) (k0 := cin s1 0) hP n s3 (p + 8) 0 A3 c4
     (by rw [G3 _ (by decide) (by decide), G2, G1 _ (by decide) (by decide) (by decide)]; exact r5)
     (by rw [G3 _ (by decide) (by decide), G2, G1 _ (by decide) (by decide) (by decide)]; exact r11)
@@ -151,16 +146,16 @@ theorem tailH_run {o : Oracle} {s : MachineState} {p hv n mk : Nat} (pc : At p s
   rw [← Nat.add_assoc] at c5
   obtain ⟨R5, A5, N5, G5, M5⟩ := mask_run (o := o) A4 c5 hmk
   -- the first key value
-  have h56 := top_small (a := 32) hY
-  have K0 : (cin s1 0).toNat = nw s 0 4 + 2 ^ 256 * (nw s 32 4 + 2 ^ 240 * (hv + 1)) := by
+  have h48 := top_small (a := 32) hY
+  have K0 : (cin s1 0).toNat = nw s 0 4 + 2 ^ 256 * (nw s 32 4 + 2 ^ 176 * (hv + 1)) := by
     rw [cin_nw s1 0 (by norm_num) (by norm_num), nw_split]
     have lo : nw s1 0 4 = nw s 0 4 := by
       apply nw_congr; intro j hj; exact M1 _ (by omega) (by omega) (by omega)
-    have hi : nw s1 32 4 = nw s 32 4 + 2 ^ 240 * (hv + 1) := by
+    have hi : nw s1 32 4 = nw s 32 4 + 2 ^ 176 * (hv + 1) := by
       rw [nw_four, nw_four]
-      simp only [Nat.reduceAdd] at h56 ⊢
-      rw [m56, M1 32 (by norm_num) (by norm_num) (by norm_num), M1 40 (by norm_num) (by norm_num) (by norm_num),
-        M1 48 (by norm_num) (by norm_num) (by norm_num), Nat.mod_eq_of_lt (by omega)]
+      simp only [Nat.reduceAdd] at h48 ⊢
+      rw [m48, M1 32 (by norm_num) (by norm_num) (by norm_num), M1 40 (by norm_num) (by norm_num) (by norm_num),
+        M1 56 (by norm_num) (by norm_num) (by norm_num), Nat.mod_eq_of_lt (by omega)]
       ring
     rw [lo, show (0 : Nat) + 32 = 32 from rfl, hi]
   have R := ((R1.trans R2).trans R3).trans (R4.trans R5)
@@ -182,10 +177,10 @@ theorem tailH_run {o : Oracle} {s : MachineState} {p hv n mk : Nat} (pc : At p s
     · rw [M5 _ (by norm_num) (by norm_num) (by norm_num), M4 _ (by norm_num) (by norm_num) (by norm_num),
         back 168 (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)]; exact pad.2.1
     · rw [M5 _ (by norm_num) (by norm_num) (by norm_num), M4 _ (by norm_num) (by norm_num) (by norm_num),
-        back 176 (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)]; exact pad.2.2.1
-    · rw [M5 _ (by norm_num) (by norm_num) (by norm_num), M4 _ (by norm_num) (by norm_num) (by norm_num),
-        w184]
+        w176]
       omega
+    · rw [M5 _ (by norm_num) (by norm_num) (by norm_num), M4 _ (by norm_num) (by norm_num) (by norm_num),
+        back 184 (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)]; exact pad.2.2.2
   · intro q h1 h10 h12
     rw [G5 q h1, G4, G3 q h1 h10, G2, G1 q h1 h10 h12]
   · intro a al ha lo

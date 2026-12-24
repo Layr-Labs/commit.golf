@@ -18,9 +18,9 @@ structure RecordPost (s t : MachineState) (i : Index) (v A Q : Nat) (fs : Fields
   x19 : t.getReg .x19 = bv i.val
   x26 : t.getReg .x26 = bv 128
   x15 : t.getReg .x15 = bv (A+392)
-  x22 : t.getReg .x22 = bv (8*((Q+578)/64))
-  x23 : t.getReg .x23 = bv ((Q+578)%64)
-  dec : Decoder t (A+392) (Q+578) fs
+  x22 : t.getReg .x22 = bv (8*((Q+575)/64))
+  x23 : t.getReg .x23 = bv ((Q+575)%64)
+  dec : Decoder t (A+392) (Q+575) fs
   group : nw t 128 4 = (heap (c4Group i)).toNat
   pad : PadOK t
   regs : ∀ q, Unchanged q → t.getReg q = s.getReg q
@@ -28,7 +28,7 @@ structure RecordPost (s t : MachineState) (i : Index) (v A Q : Nat) (fs : Fields
     t.getMem (bv a) = s.getMem (bv a)
 
 theorem widths_path (f : Nat → Digest) (i : Index) :
-    widths (· / 64) (pathFields f i) = 47 ∧ widths (· % 64) (pathFields f i) = 578 := by
+    widths (· / 64) (pathFields f i) = 47 ∧ widths (· % 64) (pathFields f i) = 575 := by
   simp only [pathFields,widths,List.map_map,Function.comp_def,sibling]
   decide +kernel
 

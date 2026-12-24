@@ -71,22 +71,22 @@ theorem compressP {s : MachineState} {p x y : Nat} (pc : At p s) (op : atWord p 
     (by rw [regs,bytes];rfl) (X.symm ▸ xa) (Y.symm ▸ ya) (by rw [X];exact xb) (by rw [Y];simp;omega)
 
 /-- The trim of a root in the proof area. -/
-theorem trimP {s : MachineState} {p y : Nat} (pc : At p s) (op : atWord p = some (.SH .x12 .x0 30))
+theorem trimP {s : MachineState} {p y : Nat} (pc : At p s) (op : atWord p = some (.SH .x12 .x0 22))
     (dst : s.getReg .x12 = bv y) (ya : y%8=0) (ylo : 34359738368 ≤ y) (yb : y+40 ≤ 68719476736) :
     Seg s 1 0 (fun v => At (p+1) v ∧ SameRegs s v) := by
   have bound : p < 10819 := by by_contra h; simp [atWord,h] at op
-  have loc : (s.getReg .x12+signExtend12 30).toNat = y+30 := by
-    rw [dst,bv,show signExtend12 30=BitVec.ofNat 64 30 by rfl,BitVec.ofNat_add_ofNat,
+  have loc : (s.getReg .x12+signExtend12 22).toNat = y+22 := by
+    rw [dst,bv,show signExtend12 22=BitVec.ofNat 64 22 by rfl,BitVec.ofNat_add_ofNat,
       BitVec.toNat_ofNat,two_pow_64,Nat.mod_eq_of_lt (by omega)]
-  have ok : accessValid (s.getReg .x12+signExtend12 30) 2 = true := by
+  have ok : accessValid (s.getReg .x12+signExtend12 22) 2 = true := by
     simp only [accessValid,rangeValid,loc,MEMORY_BYTES,Bool.and_eq_true,decide_eq_true_eq];omega
-  apply ord pc op (by simp) (t := execInstrBr s (.SH .x12 .x0 30))
+  apply ord pc op (by simp) (t := execInstrBr s (.SH .x12 .x0 22))
     (by simp only [ordinaryStep,memoryArgumentsValid,memAccess,ok,↓reduceIte]) rfl (by decide)
   refine ⟨pc_next pc (by omega),?_,fun r => by cases r <;> rfl⟩
   intro a _ hi
-  have ne : a ≠ alignToDword (s.getReg .x12+signExtend12 30) := by
+  have ne : a ≠ alignToDword (s.getReg .x12+signExtend12 22) := by
     intro eq; rw [eq,align_toNat,loc] at hi;omega
-  change (s.setHalfword (s.getReg .x12 + signExtend12 30) _).mem a = _
+  change (s.setHalfword (s.getReg .x12 + signExtend12 22) _).mem a = _
   exact memFar _ _ ne
 
 def slotA (d : Nat) : List Instr := [.ADDI .x12 .x15 (BitVec.ofNat 12 d)]
@@ -94,9 +94,11 @@ def slotB (c d : Nat) : List Instr :=
   [.ADDI .x10 .x26 (BitVec.ofNat 12 c), .ADDI .x12 .x15 (BitVec.ofNat 12 d)]
 def setX (c : Nat) : List Instr := [.ADDI .x10 .x26 (BitVec.ofNat 12 c)]
 def topA (r : Nat) : List Instr :=
-  [.LD .x1 .x12 24, .SLL .x2 .x1 .x23, .OR .x24 .x24 .x2, .ADDI .x2 .x23 (BitVec.ofNat 12 r)]
+  [.LD .x1 .x12 16, .LD .x3 .x12 24, .SD .x12 .x3 16,
+   .SLL .x2 .x1 .x23, .OR .x24 .x24 .x2, .ADDI .x2 .x23 (BitVec.ofNat 12 r)]
 def topB (r : Nat) : List Instr :=
-  [.LD .x1 .x12 24, .SLL .x3 .x1 .x2, .OR .x24 .x24 .x3, .ADDI .x23 .x2 (BitVec.ofNat 12 r)]
+  [.LD .x1 .x12 16, .LD .x3 .x12 24, .SD .x12 .x3 16,
+   .SLL .x3 .x1 .x2, .OR .x24 .x24 .x3, .ADDI .x23 .x2 (BitVec.ofNat 12 r)]
 
 /-- Registers a root keeps: everything but the work registers, `x10` and `x12`. -/
 structure Keep (s v : MachineState) : Prop where
@@ -113,20 +115,42 @@ theorem SameRegs.keepR {s t : MachineState} (h : SameRegs s t) : Keep s t :=
 theorem topA_ok {s : MachineState} {y : Nat} (r : Nat) (dst : s.getReg .x12 = bv y)
     (yw : Window y) : linearOK s (topA r) := by
   obtain ⟨_,hi,al⟩ := yw
+  have r16 := offset8 (i := 16) (x := 16) dst rfl (by omega) al (by decide)
   have r24 := offset8 (i := 24) (x := 24) dst rfl (by omega) al (by decide)
   simp (disch := decide) only [topA,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
     execInstrBr,pcSet,instructionCycles,MachineState.getReg_setPC,MachineState.getReg_setReg_ne,
-    MachineState.getReg_setReg_eq,r24,↓reduceIte]
+    MachineState.getReg_setReg_eq,getReg_setMem,r16,r24,↓reduceIte]
   simp
 
 theorem topB_ok {s : MachineState} {y : Nat} (r : Nat) (dst : s.getReg .x12 = bv y)
     (yw : Window y) : linearOK s (topB r) := by
   obtain ⟨_,hi,al⟩ := yw
+  have r16 := offset8 (i := 16) (x := 16) dst rfl (by omega) al (by decide)
   have r24 := offset8 (i := 24) (x := 24) dst rfl (by omega) al (by decide)
   simp (disch := decide) only [topB,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
     execInstrBr,pcSet,instructionCycles,MachineState.getReg_setPC,MachineState.getReg_setReg_ne,
-    MachineState.getReg_setReg_eq,r24,↓reduceIte]
+    MachineState.getReg_setReg_eq,getReg_setMem,r16,r24,↓reduceIte]
   simp
+
+theorem topA_frame {s : MachineState} {y : Nat} (r : Nat) (dst : s.getReg .x12 = bv y)
+    (yw : Window y) : Protect s (seq s (topA r)) := by
+  obtain ⟨lo,hi,_⟩ := yw
+  have st : Protect s (s.setMem (s.getReg .x12 + signExtend12 16) (s.getMem (s.getReg .x12 + signExtend12 24))) :=
+    store8 (x := 16) dst rfl (by omega) (by omega) _
+  intro p l u
+  simp (disch := decide) only [seq,topA,List.foldl_cons,List.foldl_nil,execInstrBr,memPC,memReg,
+    MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,getReg_setMem]
+  exact st p l u
+
+theorem topB_frame {s : MachineState} {y : Nat} (r : Nat) (dst : s.getReg .x12 = bv y)
+    (yw : Window y) : Protect s (seq s (topB r)) := by
+  obtain ⟨lo,hi,_⟩ := yw
+  have st : Protect s (s.setMem (s.getReg .x12 + signExtend12 16) (s.getMem (s.getReg .x12 + signExtend12 24))) :=
+    store8 (x := 16) dst rfl (by omega) (by omega) _
+  intro p l u
+  simp (disch := decide) only [seq,topB,List.foldl_cons,List.foldl_nil,execInstrBr,memPC,memReg,
+    MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,getReg_setMem]
+  exact st p l u
 
 /-- Inputs of a root: the two children at `x`, the call registers set. -/
 structure RootIn (x : Nat) (s : MachineState) : Prop where
@@ -144,16 +168,16 @@ theorem slot_value {s : MachineState} {a d : Nat} (h : s.getReg .x15 = bv a) (ds
 /-- The compression, its trim and the top-word reader of a root (field A). -/
 theorem rootA_seg {s : MachineState} {p a b u d r x : Nat}
     (pc : At p s) (c1 : covers p (slotA d) = true) (op : atWord (p+1) = some .ECALL)
-    (tr : atWord (p+2) = some (.SH .x12 .x0 30)) (c2 : covers (p+3) (topA r) = true)
-    (c3 : covers (p+7) tailA = true) (bd : p+13 ≤ 4937)
+    (tr : atWord (p+2) = some (.SH .x12 .x0 22)) (c2 : covers (p+3) (topA r) = true)
+    (c3 : covers (p+9) tailA = true) (bd : p+15 ≤ 4937)
     (hu : u < 64) (small : r < 64) (cur : Cursor a b u s) (inp : RootIn x s)
     (aw : Window (a+d)) (ds : d < 2048) (bw : Window b) :
-    Seg s (15+5*((u+r)/64)) 1 (fun v => At (p+13) v ∧ Keep s v ∧
+    Seg s (17+5*((u+r)/64)) 1 (fun v => At (p+15) v ∧ Keep s v ∧
       CursorX a (b+8*((u+r)/64)) ((u+r)%64) v) := by
   have ok1 : linearOK s (slotA d) := by
     simp only [slotA,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
-  rw [show 15+5*((u+r)/64) = 1+(8+(1+(4+(1+5*((u+r)/64))))) by omega,
+  rw [show 17+5*((u+r)/64) = 1+(8+(1+(6+(1+5*((u+r)/64))))) by omega,
     show (1:Nat) = 0+(1+(0+(0+0))) from rfl]
   refine (straight pc c1 ok1).bind ?_
   rintro t ⟨pt,rfl⟩
@@ -173,9 +197,9 @@ theorem rootA_seg {s : MachineState} {p a b u d r x : Nat}
   have unused : t''.getReg .x23 + signExtend12 (BitVec.ofNat 12 r) = bv (u+r) := by
     rw [c'.used,smallOff (by omega)]; exact BitVec.ofNat_add_ofNat _ _
   have k3 : Stable t'' (seq t'' (topA r)) :=
-    ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+    ⟨topA_frame r y12'' ⟨wlo,whi,wal⟩,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   have cw : Cursor a b u (seq t'' (topA r)) := ⟨c'.fast,c'.slow,c'.used⟩
-  apply (tail_stepA (p := p+7) (by simpa [slotA,topA] using pw) c3 (by omega) hu small cw unused
+  apply (tail_stepA (p := p+9) (by simpa [slotA,topA] using pw) c3 (by omega) hu small cw unused
     (k3.x11.trans ((g.reg _).trans inp.bytes)) bw).imp
   rintro v ⟨pv,sv,cv⟩
   have k1 : Keep s (seq s (slotA d)) :=
@@ -186,18 +210,18 @@ theorem rootA_seg {s : MachineState} {p a b u d r x : Nat}
 top-word reader; the bit count comes in `x2` and returns to `x23`. -/
 theorem rootB_seg {s : MachineState} {p a b u c d r : Nat}
     (pc : At p s) (c1 : covers p (slotB c d) = true) (op : atWord (p+2) = some .ECALL)
-    (tr : atWord (p+3) = some (.SH .x12 .x0 30)) (c2 : covers (p+4) (topB r) = true)
-    (c3 : covers (p+8) tailB = true) (bd : p+14 ≤ 4937)
+    (tr : atWord (p+3) = some (.SH .x12 .x0 22)) (c2 : covers (p+4) (topB r) = true)
+    (c3 : covers (p+10) tailB = true) (bd : p+16 ≤ 4937)
     (hu : u < 64) (small : r < 64) (cur : CursorX a b u s)
     (tag : s.getReg .x5 = 0) (bytes : s.getReg .x11 = 64) (kind : s.getReg .x13 = 0)
     (base : s.getReg .x26 = bv 2048) (cs : c%8=0) (cb : 2048+c+64 ≤ 8192) (cl : c < 2048)
     (aw : Window (a+d)) (ds : d < 2048) (bw : Window b) :
-    Seg s (16+5*((u+r)/64)) 1 (fun v => At (p+14) v ∧ Keep s v ∧
+    Seg s (18+5*((u+r)/64)) 1 (fun v => At (p+16) v ∧ Keep s v ∧
       Cursor a (b+8*((u+r)/64)) ((u+r)%64) v) := by
   have ok1 : linearOK s (slotB c d) := by
     simp only [slotB,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
-  rw [show 16+5*((u+r)/64) = 2+(8+(1+(4+(1+5*((u+r)/64))))) by omega,
+  rw [show 18+5*((u+r)/64) = 2+(8+(1+(6+(1+5*((u+r)/64))))) by omega,
     show (1:Nat) = 0+(1+(0+(0+0))) from rfl]
   refine (straight pc c1 ok1).bind ?_
   rintro t ⟨pt,rfl⟩
@@ -220,9 +244,9 @@ theorem rootB_seg {s : MachineState} {p a b u c d r : Nat}
   have unused : t''.getReg .x2 + signExtend12 (BitVec.ofNat 12 r) = bv (u+r) := by
     rw [c'.used,smallOff (by omega)]; exact BitVec.ofNat_add_ofNat _ _
   have k3 : Stable t'' (seq t'' (topB r)) :=
-    ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+    ⟨topB_frame r y12'' ⟨wlo,whi,wal⟩,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   have cw : CursorX a b u (seq t'' (topB r)) := ⟨c'.fast,c'.slow,c'.used⟩
-  apply (tail_stepB (p := p+8) (by simpa [slotB,topB] using pw) c3 (by omega) hu small cw unused
+  apply (tail_stepB (p := p+10) (by simpa [slotB,topB] using pw) c3 (by omega) hu small cw unused
     (k3.x11.trans ((g.reg _).trans bytes)) bw).imp
   rintro v ⟨pv,sv,cv⟩
   have k1 : Keep s (seq s (slotB c d)) :=
@@ -250,19 +274,19 @@ theorem Ready.low {w : Nat} {s : MachineState} (h : Ready 2048 w s) : Low s :=
 the fixed scratch offset `c`. -/
 theorem rootPairP {p c d r1 r2 : Nat}
     (c1 : covers p (slotA d) = true) (op1 : atWord (p+1) = some .ECALL)
-    (tr1 : atWord (p+2) = some (.SH .x12 .x0 30)) (c2 : covers (p+3) (topA r1) = true)
-    (c3 : covers (p+7) tailA = true)
-    (c4 : covers (p+13) (slotB c (d+24)) = true) (op2 : atWord (p+15) = some .ECALL)
-    (tr2 : atWord (p+16) = some (.SH .x12 .x0 30)) (c5 : covers (p+17) (topB r2) = true)
-    (c6 : covers (p+21) tailB = true) (bd : p+27 ≤ 4937)
+    (tr1 : atWord (p+2) = some (.SH .x12 .x0 22)) (c2 : covers (p+3) (topA r1) = true)
+    (c3 : covers (p+9) tailA = true)
+    (c4 : covers (p+15) (slotB c (d+24)) = true) (op2 : atWord (p+17) = some .ECALL)
+    (tr2 : atWord (p+18) = some (.SH .x12 .x0 22)) (c5 : covers (p+19) (topB r2) = true)
+    (c6 : covers (p+25) tailB = true) (bd : p+31 ≤ 4937)
     (dd : d+48 ≤ 392) (dal : d%8=0) (s1 : r1 < 64) (s2 : r2 < 64)
     (cs : c%8=0) (cb : 2048+c+64 ≤ 8192) (cl : c < 2048) :
-    Piece (fun s => Low s ∧ ∃ x, RootIn x s) Low p (p+27) (r1+r2) 31 2 := by
+    Piece (fun s => Low s ∧ ∃ x, RootIn x s) Low p (p+31) (r1+r2) 35 2 := by
   intro s a b u pc g cur hu aw bw
   obtain ⟨lo,x,inp⟩ := g
   have sum : (u+r1)/64 + ((u+r1)%64+r2)/64 = (u+(r1+r2))/64 := by omega
   have rem : ((u+r1)%64+r2)%64 = (u+(r1+r2))%64 := by omega
-  rw [show 31+5*((u+(r1+r2))/64) = (15+5*((u+r1)/64))+(16+5*(((u+r1)%64+r2)/64)) by omega,
+  rw [show 35+5*((u+(r1+r2))/64) = (17+5*((u+r1)/64))+(18+5*(((u+r1)%64+r2)/64)) by omega,
     show (2:Nat) = 1+1 from rfl]
   have bw1 : Window (b+8*((u+r1)/64)) :=
     (bw.next (8*((u+r1)/64)) (8*(((u+r1)%64+r2)/64)) (by omega) (by omega)).front
@@ -270,10 +294,10 @@ theorem rootPairP {p c d r1 r2 : Nat}
     (by omega) bw.front).bind ?_
   rintro v ⟨pv,kv,cv⟩
   have lv := lo.keep kv
-  apply (rootB_seg (p := p+13) pv c4 op2 tr2 c5 c6 (by omega) (by omega) s2 cv lv.tag lv.bytes lv.kind
+  apply (rootB_seg (p := p+15) pv c4 op2 tr2 c5 c6 (by omega) (by omega) s2 cv lv.tag lv.bytes lv.kind
     lv.base cs cb cl (aw.field (by omega) (by omega)) (by omega) bw1).imp
   rintro w ⟨pw,kw,cw⟩
-  rw [show p+13+14 = p+27 by omega] at pw
+  rw [show p+15+16 = p+31 by omega] at pw
   have k := kv.trans kw
   refine ⟨pw,lo.keep k,k.save.rest,?_⟩
   rw [← rem,

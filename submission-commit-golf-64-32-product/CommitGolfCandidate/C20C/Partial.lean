@@ -53,7 +53,7 @@ theorem prefP_run {o : Oracle} {s : MachineState} {p A B D u c r : Nat} (pc : At
         s1.getMem (bv (32 * c + 24)) = s.getMem (bv (D + 24)) ∧
         s1.getMem (bv (32 * (1 - c))) = s.getMem (bv A) ∧
         s1.getMem (bv (32 * (1 - c) + 8)) = s.getMem (bv (A + 8)) ∧
-        s1.getMem (bv (32 * (1 - c) + 16)) = s.getMem (bv (A + 16))) ∧
+        s1.getMem (bv (32 * (1 - c) + 24)) = s.getMem (bv (A + 16))) ∧
       (∀ q, q ≠ .x1 → q ≠ .x2 → q ≠ .x3 → q ≠ .x15 → q ≠ .x27 → s1.getReg q = s.getReg q) ∧
       (∀ a, a % 8 = 0 → a + 8 ≤ W64 → 64 ≤ a → s1.getMem (bv a) = s.getMem (bv a)) := by
   have e_r : BitVec.signExtend 64 (BitVec.ofNat 12 r) = bv r := se12 r (by omega)
@@ -84,9 +84,9 @@ theorem fp3_run {o : Oracle} {s2 : MachineState} {p u c r : Nat} {w0 : Word} (pc
     (y27 : s2.getReg .x27 = bv (32 * (1 - c))) (small : u + r < 64) (w1 : Word) :
     Reach o s2 (seq s2 (fp3 .x27 r)) [] ∧ At (p + 4) (seq s2 (fp3 .x27 r)) ∧
       (seq s2 (fp3 .x27 r)).getReg .x23 = bv (u + r) ∧
-      ((seq s2 (fp3 .x27 r)).getMem (bv (32 * (1 - c) + 24))).toNat = window2 w0 w1 u r ∧
+      ((seq s2 (fp3 .x27 r)).getMem (bv (32 * (1 - c) + 16))).toNat = window2 w0 w1 u r ∧
       (∀ q, q ≠ .x1 → q ≠ .x23 → (seq s2 (fp3 .x27 r)).getReg q = s2.getReg q) ∧
-      (∀ a, a % 8 = 0 → a + 8 ≤ W64 → a ≠ 32 * (1 - c) + 24 →
+      (∀ a, a % 8 = 0 → a + 8 ≤ W64 → a ≠ 32 * (1 - c) + 16 →
         (seq s2 (fp3 .x27 r)).getMem (bv a) = s2.getMem (bv a)) := by
   have e_s : (BitVec.ofNat 6 (64 - r)).toNat = 64 - r := by rw [BitVec.toNat_ofNat]; omega
   have ok3 : linearOK s2 (fp3 .x27 r) := by sym [fp3, y2, y1, y27, e_s]
@@ -135,7 +135,7 @@ theorem fp23_x22 : (seq s2 (fp2 ++ fp3 .x27 r)).getReg .x22 = bv (B + 8) := by
   have e_x := e_x' hc hu hr1 hr big y1 y2 y3 y22 y23 y27 alB loB hiB
   symx [fp2, fp3, se_m64, se12, y1, y2, y3, y22, y23, y27, e_s, e_m, e_v, e_x]
 
-theorem fp23_win : ((seq s2 (fp2 ++ fp3 .x27 r)).getMem (bv (32 * (1 - c) + 24))).toNat =
+theorem fp23_win : ((seq s2 (fp2 ++ fp3 .x27 r)).getMem (bv (32 * (1 - c) + 16))).toNat =
     window2 (s2.getMem (bv B)) (s2.getMem (bv (B + 8))) u r := by
   have e_s : (BitVec.ofNat 6 (64 - r)).toNat = 64 - r := by rw [BitVec.toNat_ofNat]; omega
   have e_v : (bv (64 - u)).toNat % 64 = 64 - u := by rw [bv_toNat (by omega)]; omega
@@ -160,7 +160,7 @@ theorem fp23_regs : ∀ q, q ≠ .x1 → q ≠ .x2 → q ≠ .x3 → q ≠ .x4 �
   symx [fp2, fp3, se_m64, se12, y1, y2, y3, y22, y23, y27, e_s, e_m, e_v, e_x,
     h1, h2, h3, h4, h22, h23, h1', h2', h3', h4', h22', h23']
 
-theorem fp23_mem : ∀ a, a % 8 = 0 → a + 8 ≤ W64 → a ≠ 32 * (1 - c) + 24 →
+theorem fp23_mem : ∀ a, a % 8 = 0 → a + 8 ≤ W64 → a ≠ 32 * (1 - c) + 16 →
     (seq s2 (fp2 ++ fp3 .x27 r)).getMem (bv a) = s2.getMem (bv a) := by
   intro a al ha ne
   have e_s : (BitVec.ofNat 6 (64 - r)).toNat = 64 - r := by rw [BitVec.toNat_ofNat]; omega

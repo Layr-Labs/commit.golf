@@ -28,8 +28,8 @@ theorem write_first_valuesK {s : MachineState} {a b u y r : Nat}
     (sep : y+32 ≤ a) (used : u < 64) :
     let t := seq s (writeFirstK r)
     t.mem = (storeFast s a y).mem ∧
-    t.getReg .x1 = maskRemainder (s.getMem (bv (y+24))) r ∧
-    t.getReg .x24 = (s.getReg .x24 ||| (maskRemainder (s.getMem (bv (y+24))) r <<< u)) := by
+    t.getReg .x1 = maskRemainder (s.getMem (bv (y+16))) r ∧
+    t.getReg .x24 = (s.getReg .x24 ||| (maskRemainder (s.getMem (bv (y+16))) r <<< u)) := by
   have addOff (base : Nat) (off : Nat) (h : off < 2048) :
       bv base + signExtend12 (BitVec.ofNat 12 off) = bv (base+off) := by
     rw [smallOff h]
@@ -37,9 +37,9 @@ theorem write_first_valuesK {s : MachineState} {a b u y r : Nat}
   have d8 : bv (y+8) ≠ bv a := address_ne (by omega) (by omega) (by omega)
   have d16 : bv (y+16) ≠ bv a := address_ne (by omega) (by omega) (by omega)
   have d16' : bv (y+16) ≠ bv (a+8) := address_ne (by omega) (by omega) (by omega)
+  have d16'' : bv (y+16) ≠ bv (a+16) := address_ne (by omega) (by omega) (by omega)
   have d24 : bv (y+24) ≠ bv a := address_ne (by omega) (by omega) (by omega)
   have d24' : bv (y+24) ≠ bv (a+8) := address_ne (by omega) (by omega) (by omega)
-  have d24'' : bv (y+24) ≠ bv (a+16) := address_ne (by omega) (by omega) (by omega)
   have shift : u % 18446744073709551616 % 64 = u := by omega
   have add0 (base : Nat) : bv base + signExtend12 0 = bv base := by
     simpa using addOff base 0 (by decide)
@@ -51,8 +51,8 @@ theorem write_first_valuesK {s : MachineState} {a b u y r : Nat}
     getReg_setMem, MachineState.getMem_setPC, MachineState.getMem_setReg, memPC, memReg,
     c.fast, c.used, src, add0, add8, add16, add24, shift, BitVec.toNat_ofNat,
     MachineState.getMem_setMem_ne d8, MachineState.getMem_setMem_ne d16,
-    MachineState.getMem_setMem_ne d16', MachineState.getMem_setMem_ne d24,
-    MachineState.getMem_setMem_ne d24', MachineState.getMem_setMem_ne d24'',
+    MachineState.getMem_setMem_ne d16', MachineState.getMem_setMem_ne d16'',
+    MachineState.getMem_setMem_ne d24, MachineState.getMem_setMem_ne d24',
     storeFast, maskRemainder, Nat.reducePow, and_true]
   rfl
 
@@ -61,8 +61,8 @@ theorem write_first_valuesN {s : MachineState} {a b u y r : Nat}
     (sep : y+32 ≤ a) (used : u < 64) :
     let t := seq s (writeFirstN r)
     t.mem = (storeFast s a y).mem ∧
-    t.getReg .x1 = s.getMem (bv (y+24)) ∧
-    t.getReg .x24 = (s.getReg .x24 ||| (s.getMem (bv (y+24)) <<< u)) := by
+    t.getReg .x1 = s.getMem (bv (y+16)) ∧
+    t.getReg .x24 = (s.getReg .x24 ||| (s.getMem (bv (y+16)) <<< u)) := by
   have addOff (base : Nat) (off : Nat) (h : off < 2048) :
       bv base + signExtend12 (BitVec.ofNat 12 off) = bv (base+off) := by
     rw [smallOff h]
@@ -70,9 +70,9 @@ theorem write_first_valuesN {s : MachineState} {a b u y r : Nat}
   have d8 : bv (y+8) ≠ bv a := address_ne (by omega) (by omega) (by omega)
   have d16 : bv (y+16) ≠ bv a := address_ne (by omega) (by omega) (by omega)
   have d16' : bv (y+16) ≠ bv (a+8) := address_ne (by omega) (by omega) (by omega)
+  have d16'' : bv (y+16) ≠ bv (a+16) := address_ne (by omega) (by omega) (by omega)
   have d24 : bv (y+24) ≠ bv a := address_ne (by omega) (by omega) (by omega)
   have d24' : bv (y+24) ≠ bv (a+8) := address_ne (by omega) (by omega) (by omega)
-  have d24'' : bv (y+24) ≠ bv (a+16) := address_ne (by omega) (by omega) (by omega)
   have shift : u % 18446744073709551616 % 64 = u := by omega
   have add0 (base : Nat) : bv base + signExtend12 0 = bv base := by
     simpa using addOff base 0 (by decide)
@@ -84,8 +84,8 @@ theorem write_first_valuesN {s : MachineState} {a b u y r : Nat}
     getReg_setMem, MachineState.getMem_setPC, MachineState.getMem_setReg, memPC, memReg,
     c.fast, c.used, src, add0, add8, add16, add24, shift, BitVec.toNat_ofNat,
     MachineState.getMem_setMem_ne d8, MachineState.getMem_setMem_ne d16,
-    MachineState.getMem_setMem_ne d16', MachineState.getMem_setMem_ne d24,
-    MachineState.getMem_setMem_ne d24', MachineState.getMem_setMem_ne d24'',
+    MachineState.getMem_setMem_ne d16', MachineState.getMem_setMem_ne d16'',
+    MachineState.getMem_setMem_ne d24, MachineState.getMem_setMem_ne d24',
     storeFast, Nat.reducePow, and_true]
   rfl
 
@@ -140,8 +140,8 @@ theorem tail_cutK (o : Oracle) {p e a b u y r : Nat} {s t : MachineState}
     (stable : Stable s t) (cur : Cursor e b u t) (num : t.getReg .x2 = bv (u+r))
     (size : t.getReg .x11 = 64)
     (mem : t.mem = (storeFast s a y).mem)
-    (x1 : t.getReg .x1 = maskRemainder (s.getMem (bv (y+24))) r)
-    (x24 : t.getReg .x24 = s.getReg .x24 ||| (maskRemainder (s.getMem (bv (y+24))) r <<< u)) :
+    (x1 : t.getReg .x1 = maskRemainder (s.getMem (bv (y+16))) r)
+    (x24 : t.getReg .x24 = s.getReg .x24 ||| (maskRemainder (s.getMem (bv (y+16))) r <<< u)) :
     FixedCut o t (2+5*((u+r)/64)) (2+5*((u+r)/64)) 0
       (fun v => At (p+7) v ∧ Emitted e s v a b u y r) := by
   obtain ⟨br,code⟩ := covers_at code
@@ -188,7 +188,7 @@ theorem tail_cutK (o : Oracle) {p e a b u y r : Nat} {s t : MachineState}
       constructor
       · rw [mz,mv]
         have mem' : n.mem = (storeFast s a y).mem := mem
-        have carry : n.getReg .x24 = s.getReg .x24 ||| (maskRemainder (s.getMem (bv (y+24))) r <<< u) := x24
+        have carry : n.getReg .x24 = s.getReg .x24 ||| (maskRemainder (s.getMem (bv (y+16))) r <<< u) := x24
         simp only [MachineState.setMem,mem',carry]
       · rw [cz,cv]
         exact congrArg (fun x : Word => x >>> (64-u)) x1
@@ -223,7 +223,7 @@ theorem field_cutK (o : Oracle) {p a b u y r : Nat} {s : MachineState}
 theorem field_cutN (o : Oracle) {p a b u y r : Nat} {s : MachineState}
     (pc : At p s) (cov : covers p (fieldN r) = true) (bd : p+18 ≤ 4937)
     (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
-    (fit : maskRemainder (s.getMem (bv (y+24))) r = s.getMem (bv (y+24)))
+    (fit : maskRemainder (s.getMem (bv (y+16))) r = s.getMem (bv (y+16)))
     (c : Cursor a b u s) (hy : s.getReg .x27 = bv y) (aw : Window a) (bw : Window b)
     (yw : Readable y) (sep : y+32 ≤ a) :
     FixedCut o s (13+5*((u+r)/64)) (13+5*((u+r)/64)) 0

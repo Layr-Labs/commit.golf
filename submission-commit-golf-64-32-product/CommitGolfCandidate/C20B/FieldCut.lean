@@ -16,11 +16,11 @@ structure Emitted (e : Nat) (s v : MachineState) (a b u y r : Nat) : Prop where
   stable : Stable s v
   small : u+r < 64 →
     v.mem = (storeFast s a y).mem ∧
-    v.getReg .x24 = s.getReg .x24 ||| (maskRemainder (s.getMem (bv (y+24))) r <<< u)
+    v.getReg .x24 = s.getReg .x24 ||| (maskRemainder (s.getMem (bv (y+16))) r <<< u)
   full : 64 ≤ u+r →
     v.mem = ((storeFast s a y).setMem (bv b)
-      (s.getReg .x24 ||| (maskRemainder (s.getMem (bv (y+24))) r <<< u))).mem ∧
-    v.getReg .x24 = maskRemainder (s.getMem (bv (y+24))) r >>> (64-u)
+      (s.getReg .x24 ||| (maskRemainder (s.getMem (bv (y+16))) r <<< u))).mem ∧
+    v.getReg .x24 = maskRemainder (s.getMem (bv (y+16))) r >>> (64-u)
 
 theorem field_end {s : MachineState} {p : Nat} (o : Oracle)
     (pc : At p s) (op : atWord p = some (.ADDI .x23 .x2 0)) :
@@ -73,8 +73,8 @@ private theorem fixed_first (o : Oracle) {p a b u y r : Nat} {s : MachineState}
     FixedCut o s 14 14 0 (fun t => At (p+14) t ∧ Stable s t ∧ Cursor (a+24) b u t ∧
       t.getReg .x2 = bv (u+r) ∧ t.getReg .x3 = bv 64 ∧
       t.mem = (storeFast s a y).mem ∧
-      t.getReg .x1 = maskRemainder (s.getMem (bv (y+24))) r ∧
-      t.getReg .x24 = s.getReg .x24 ||| (maskRemainder (s.getMem (bv (y+24))) r <<< u)) := by
+      t.getReg .x1 = maskRemainder (s.getMem (bv (y+16))) r ∧
+      t.getReg .x24 = s.getReg .x24 ||| (maskRemainder (s.getMem (bv (y+16))) r <<< u)) := by
   let t := seq s (writeFirst r)
   have stable : Stable s t := ⟨first_frame r c.fast aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   have vals := write_first_values (r := r) c hy (by have := aw.2.1; omega) sep hu
@@ -147,7 +147,7 @@ theorem field_cut (o : Oracle) {p a b u y r : Nat} {s : MachineState}
       constructor
       · rw [mz,mv]
         have mem : n.mem = (storeFast s a y).mem := vals.1
-        have carry : n.getReg .x24 = s.getReg .x24 ||| (maskRemainder (s.getMem (bv (y+24))) r <<< u) := vals.2.2
+        have carry : n.getReg .x24 = s.getReg .x24 ||| (maskRemainder (s.getMem (bv (y+16))) r <<< u) := vals.2.2
         simp only [MachineState.setMem,mem,carry]
       · rw [cz,cv]
         exact congrArg (fun x : Word => x >>> (64-u)) vals.2.1

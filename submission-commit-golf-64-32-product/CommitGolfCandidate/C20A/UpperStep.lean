@@ -33,7 +33,7 @@ theorem produce {m z : Mem} {x j w : Nat} {v : Dg} (b : Ctx)
 
 theorem produceT {m z0 z : Mem} {x j w : Nat} {v : Dg} (b : Ctx)
     (lo : 192 ≤ w) (hi : w ≤ 240) (tc : TagC (2*j+1))
-    (f0 : Frame m z0 (nodeAt (2*j+1)+30) (nodeAt (2*j+1)+32)) (f : Frame z0 z 0 32)
+    (f0 : Frame m z0 (nodeAt (2*j+1)+22) (nodeAt (2*j+1)+24)) (f : Frame z0 z 0 32)
     (value : keepLow w (b.o.compression (rd z x 512)) = v) :
     Produced m (saveTop b z x (nodeAt j) w) j v := by
   subst v
@@ -42,18 +42,18 @@ theorem produceT {m z0 z : Mem} {x j w : Nat} {v : Dg} (b : Ctx)
 
 theorem softMap {n i : Nat} (b : Ctx) (msg : MessageAt) (tree : Tree)
     (bound : n ≤ 131072) (hi : i < n) (range : n+i < 256 ∨ 65536 ≤ n+i)
-    (value : tree (n+i) = keepLow 239 (pairHash b tree (n+i))) :
+    (value : tree (n+i) = keepLow 238 (pairHash b tree (n+i))) :
     Maps b 0 i (softOps n) (Layer b msg tree n 0 i) (Layer b msg tree n 0 (i+1)) := by
   intro d p
   obtain ⟨l,r,_⟩ := p.kidsExact bound hi (by unfold TagC;omega)
   have v := softHash b tree d.m (n+i) _ l r
-  have e : (play b 0 i d (softOps n)).m = saveTop b d.m (nodeAt (2*(n+i))) (nodeAt (n+i)) 239 := by
+  have e : (play b 0 i d (softOps n)).m = saveTop b d.m (nodeAt (2*(n+i))) (nodeAt (n+i)) 238 := by
     simp only [softOps,cutOps,play,List.foldl_cons,List.foldl_nil,tick,
-      childAddr bound hi 0 (by decide),highAddr bound hi 0 (by decide),highAddr bound hi 24 (by decide),
-      val_con (maskSmall (w:=239) (by decide)),add_zero]
+      childAddr bound hi 0 (by decide),highAddr bound hi 0 (by decide),highAddr bound hi 16 (by decide),
+      val_con (maskSmall (w:=238) (by decide)),add_zero]
     rfl
   rw [e]
-  exact p.update bound hi (produce b (w := 239) (x:=nodeAt (2*(n+i))) (by decide) (by decide)
+  exact p.update bound hi (produce b (w := 238) (x:=nodeAt (2*(n+i))) (by decide) (by decide)
     (fun _ _ => rfl) (by rw [v,←value]))
 
 theorem hardEval {n i h k w : Nat} (b : Ctx) (d : Data) (bound : n ≤ 131072) (hi : i < n)
@@ -62,11 +62,25 @@ theorem hardEval {n i h k w : Nat} (b : Ctx) (d : Data) (bound : n ≤ 131072) (
     let z := hardMid b i d (nodeAt (2*(n+i))) h k
     e.q = z.q ∧ e.m = saveTop b z.m 0 (nodeAt (n+i)) w := by
   simp only [hardOps,List.foldl_append,cutOps,play,List.foldl_cons,List.foldl_nil,tick,
-    childAddr bound hi 0 (by decide),childAddr bound hi 62 (by decide),
-    highAddr bound hi 0 (by decide),highAddr bound hi 24 (by decide),
+    childAddr bound hi 0 (by decide),childAddr bound hi 54 (by decide),
+    highAddr bound hi 0 (by decide),highAddr bound hi 16 (by decide),
     val_con (maskSmall hw),val_con (n:=h+1) (by unfold modulus;omega),
     val_con (n:=0) (by decide),add_zero]
   exact ⟨rfl,rfl⟩
+
+theorem swapW23_tagPad (tag : BitVec 16) :
+    ((0 : BitVec 64) ++ (tag ++ (0 : BitVec 176)) : Dg) =
+      GradedParent.C2.T.swapW23 (tag ++ (0 : BitVec 240)) := by
+  apply BitVec.eq_of_getLsbD_eq; intro j hj
+  rw [GradedParent.C2.T.swapW23_getLsbD _ j hj]
+  simp only [BitVec.getLsbD_append]
+  by_cases h1 : j < 128
+  · simp [h1, show j < 176 by omega, show j < 192 by omega, show j < 240 by omega]
+  · by_cases h2 : j < 176
+    · simp [h1, h2, show j < 192 by omega, show j + 64 < 240 by omega]
+    · by_cases h3 : j < 192
+      · simp [h1, h2, h3, show ¬(j + 64 < 240) by omega, show j + 64 - 240 = j - 176 by omega]
+      · simp [h1, h2, h3, show j - 64 < 240 by omega]
 
 theorem hardMap {n i h k w : Nat} (b : Ctx) (msg : MessageAt) (tree : Tree)
     (bound : n ≤ 131072) (hi : i < n) (h1 : 0 < h) (hh : h ≤ 16) (hk : 2 ≤ k)
@@ -74,16 +88,19 @@ theorem hardMap {n i h k w : Nat} (b : Ctx) (msg : MessageAt) (tree : Tree)
     (value : tree (n+i) = hardValue b tree h k w (n+i)) :
     Maps b 0 i (hardOps n h k w) (Layer b msg tree n h i) (Layer b msg tree n h (i+1)) := by
   intro d p
-  obtain ⟨l,r⟩ := p.kids bound hi
-  have tag := splitAt _ _ _ _ _ (by decide) (p.tag (by omega)) p.below.pad
-  obtain ⟨q,f0,f,key⟩ := midSpec b i d _ h k (by unfold nodeAt;omega) hk l r tag
+  obtain ⟨l,rLo,rHi⟩ := p.kids bound hi
+  have tagRaw := splitAt _ _ _ _ _ (by decide) p.below.pad.2
+    (splitAt _ _ _ _ _ (by decide) (p.tag (by omega)) p.below.pad.1)
+  have tag : rd d.m 32 256 = GradedParent.C2.T.swapW23 (BitVec.ofNat 16 (h+257) ++ (0 : BitVec 240)) :=
+    tagRaw.trans (swapW23_tagPad _)
+  obtain ⟨q,f0,f,key⟩ := midSpec b i d _ h k (by unfold nodeAt;omega) hk l rLo rHi tag
   obtain ⟨eq,em⟩ := hardEval (k:=k) b d bound hi hh hw
   rw [eq,q,em]
   apply p.update bound hi
   have f0' : Frame d.m (tagged d.m (nodeAt (2*(n+i))) h)
-      (nodeAt (2*(n+i)+1)+30) (nodeAt (2*(n+i)+1)+32) := by
-    rw [show nodeAt (2*(n+i)+1)+30 = nodeAt (2*(n+i))+62 by unfold nodeAt;omega,
-      show nodeAt (2*(n+i)+1)+32 = nodeAt (2*(n+i))+64 by unfold nodeAt;omega]
+      (nodeAt (2*(n+i)+1)+22) (nodeAt (2*(n+i)+1)+24) := by
+    rw [show nodeAt (2*(n+i)+1)+22 = nodeAt (2*(n+i))+54 by unfold nodeAt;omega,
+      show nodeAt (2*(n+i)+1)+24 = nodeAt (2*(n+i))+56 by unfold nodeAt;omega]
     exact f0
   apply produceT b lo hw (by unfold TagC;omega) f0' f
   rw [key,value];rfl

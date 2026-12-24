@@ -13,14 +13,14 @@ writers need no pointer setter. -/
 
 def writeFirstNX (c d r : Nat) : List Instr :=
   [.LD .x1 .x26 (BitVec.ofNat 12 c), .SD .x15 .x1 (BitVec.ofNat 12 d), .LD .x1 .x26 (BitVec.ofNat 12 (c+8)), .SD .x15 .x1 (BitVec.ofNat 12 (d+8)),
-   .LD .x1 .x26 (BitVec.ofNat 12 (c+16)), .SD .x15 .x1 (BitVec.ofNat 12 (d+16)),
-   .LD .x1 .x26 (BitVec.ofNat 12 (c+24)),
+   .LD .x1 .x26 (BitVec.ofNat 12 (c+24)), .SD .x15 .x1 (BitVec.ofNat 12 (d+16)),
+   .LD .x1 .x26 (BitVec.ofNat 12 (c+16)),
    .SLL .x2 .x1 .x23, .OR .x24 .x24 .x2, .ADDI .x2 .x23 (BitVec.ofNat 12 r)]
 
 def writeFirstBX (c d r : Nat) : List Instr :=
   [.LD .x1 .x26 (BitVec.ofNat 12 c), .SD .x15 .x1 (BitVec.ofNat 12 d), .LD .x1 .x26 (BitVec.ofNat 12 (c+8)), .SD .x15 .x1 (BitVec.ofNat 12 (d+8)),
-   .LD .x1 .x26 (BitVec.ofNat 12 (c+16)), .SD .x15 .x1 (BitVec.ofNat 12 (d+16)),
-   .LD .x1 .x26 (BitVec.ofNat 12 (c+24)),
+   .LD .x1 .x26 (BitVec.ofNat 12 (c+24)), .SD .x15 .x1 (BitVec.ofNat 12 (d+16)),
+   .LD .x1 .x26 (BitVec.ofNat 12 (c+16)),
    .SLL .x3 .x1 .x2, .OR .x24 .x24 .x3, .ADDI .x23 .x2 (BitVec.ofNat 12 r)]
 
 def fieldAX (c d r : Nat) : List Instr := writeFirstNX c d r ++ tailA

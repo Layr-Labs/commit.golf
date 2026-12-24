@@ -14,8 +14,8 @@ def pEven1 : List Instr :=
   [.ADDI .x10 .x14 0, .ADDI .x11 .x0 64, .ADDI .x12 .x14 32, .ADDI .x13 .x0 0]
 def pEven2 : List Instr := [.ADDI .x10 .x14 192, .ADDI .x12 .x10 0]
 def pEven3 : List Instr :=
-  [.SRLI .x1 .x19 12, .SH .x14 .x1 62, .SRLI .x1 .x19 1, .ADDI .x2 .x0 416,
-   .MUL .x1 .x1 .x2, .SH .x14 .x1 222,
+  [.SRLI .x1 .x19 12, .SH .x14 .x1 54, .SRLI .x1 .x19 1, .ADDI .x2 .x0 416,
+   .MUL .x1 .x1 .x2, .SH .x14 .x1 214,
    .LD .x1 .x15 0, .SD .x14 .x1 224, .LD .x1 .x15 8, .SD .x14 .x1 232, .ADDI .x15 .x15 16,
    .ADDI .x10 .x14 40, .ADDI .x11 .x0 200, .ADDI .x12 .x0 128, .ADDI .x13 .x0 1]
 def pEven4 : List Instr :=
@@ -39,8 +39,8 @@ def pOdd1 : List Instr :=
   [.ADDI .x10 .x14 128, .ADDI .x11 .x0 64, .ADDI .x12 .x4 144, .ADDI .x13 .x0 0]
 def pOdd2 : List Instr := [.ADDI .x10 .x14 192, .ADDI .x12 .x4 176]
 def pOdd3 : List Instr :=
-  [.SRLI .x1 .x19 12, .SH .x4 .x1 174, .SRLI .x1 .x19 1, .ADDI .x2 .x0 416,
-   .MUL .x1 .x1 .x2, .ADDI .x1 .x1 216, .SH .x4 .x1 182,
+  [.SRLI .x1 .x19 12, .SH .x4 .x1 166, .SRLI .x1 .x19 1, .ADDI .x2 .x0 416,
+   .MUL .x1 .x1 .x2, .ADDI .x1 .x1 216, .SH .x4 .x1 198,
    .ADDI .x10 .x4 0, .ADDI .x11 .x0 200, .ADDI .x12 .x0 128, .ADDI .x13 .x0 1]
 def pOdd4 : List Instr :=
   [.LD .x3 .x0 152, .LD .x1 .x4 200, .XOR .x3 .x3 .x1, .SD .x0 .x3 120,
@@ -122,15 +122,15 @@ theorem pEven3_run {o : Oracle} {s : MachineState} {p v A I : Nat} (pc : At p s)
       ((seq s pEven3).getReg .x15 = bv (A + 16) ∧
         (seq s pEven3).getReg .x10 = bv (v + 40) ∧ (seq s pEven3).getReg .x11 = bv 200 ∧
         (seq s pEven3).getReg .x12 = bv 128 ∧ (seq s pEven3).getReg .x13 = bv 1 ∧
-        (seq s pEven3).getMem (bv (v + 56)) =
-          replaceHalfword (s.getMem (bv (v + 56))) 3 ((bv (I / 4096)).truncate 16) ∧
-        (seq s pEven3).getMem (bv (v + 216)) =
-          replaceHalfword (s.getMem (bv (v + 216))) 3 ((bv (I / 2 * 416)).truncate 16) ∧
+        (seq s pEven3).getMem (bv (v + 48)) =
+          replaceHalfword (s.getMem (bv (v + 48))) 3 ((bv (I / 4096)).truncate 16) ∧
+        (seq s pEven3).getMem (bv (v + 208)) =
+          replaceHalfword (s.getMem (bv (v + 208))) 3 ((bv (I / 2 * 416)).truncate 16) ∧
         (seq s pEven3).getMem (bv (v + 224)) = s.getMem (bv A) ∧
         (seq s pEven3).getMem (bv (v + 232)) = s.getMem (bv (A + 8))) ∧
       (∀ q, q ≠ .x1 → q ≠ .x2 → q ≠ .x10 → q ≠ .x11 → q ≠ .x12 → q ≠ .x13 → q ≠ .x15 →
         (seq s pEven3).getReg q = s.getReg q) ∧
-      (∀ a, a % 8 = 0 → a + 8 ≤ W64 → a ≠ v + 56 → a ≠ v + 216 → a ≠ v + 224 → a ≠ v + 232 →
+      (∀ a, a % 8 = 0 → a + 8 ≤ W64 → a ≠ v + 48 → a ≠ v + 208 → a ≠ v + 224 → a ≠ v + 232 →
         (seq s pEven3).getMem (bv a) = s.getMem (bv a)) := by
   have ok : linearOK s pEven3 := by
     sym [pEven3, r14, r15, r19, getReg_x0', bv_shr, bv_mul]
@@ -314,13 +314,13 @@ theorem pOdd3_run {o : Oracle} {s : MachineState} {p I : Nat} (pc : At p s)
     Reach o s (seq s pOdd3) [] ∧ At (p + 11) (seq s pOdd3) ∧
       ((seq s pOdd3).getReg .x10 = bv 4096 ∧ (seq s pOdd3).getReg .x11 = bv 200 ∧
         (seq s pOdd3).getReg .x12 = bv 128 ∧ (seq s pOdd3).getReg .x13 = bv 1 ∧
-        (seq s pOdd3).getMem (bv 4264) =
-          replaceHalfword (s.getMem (bv 4264)) 3 ((bv (I / 4096)).truncate 16) ∧
-        (seq s pOdd3).getMem (bv 4272) =
-          replaceHalfword (s.getMem (bv 4272)) 3 ((bv (I / 2 * 416 + 216)).truncate 16)) ∧
+        (seq s pOdd3).getMem (bv 4256) =
+          replaceHalfword (s.getMem (bv 4256)) 3 ((bv (I / 4096)).truncate 16) ∧
+        (seq s pOdd3).getMem (bv 4288) =
+          replaceHalfword (s.getMem (bv 4288)) 3 ((bv (I / 2 * 416 + 216)).truncate 16)) ∧
       (∀ q, q ≠ .x1 → q ≠ .x2 → q ≠ .x10 → q ≠ .x11 → q ≠ .x12 → q ≠ .x13 →
         (seq s pOdd3).getReg q = s.getReg q) ∧
-      (∀ a, a % 8 = 0 → a + 8 ≤ W64 → a ≠ 4264 → a ≠ 4272 →
+      (∀ a, a % 8 = 0 → a + 8 ≤ W64 → a ≠ 4256 → a ≠ 4288 →
         (seq s pOdd3).getMem (bv a) = s.getMem (bv a)) := by
   have ok : linearOK s pOdd3 := by
     sym [pOdd3, r4, r19, getReg_x0', bv_shr, bv_mul]
@@ -383,15 +383,18 @@ def digN (n P M : Nat) : Nat :=
   if n = 0 then P / 2 ^ (64 * 22) % 2 ^ 192 + 2 ^ 192 * ((P / 2 ^ (64 * 21) % 2 ^ 64) ^^^ M)
   else ((P / 2 ^ (64 * 3) % 2 ^ 64) ^^^ M) + 2 ^ 64 * (P % 2 ^ 192)
 
-/-- Even 200-byte permutation input as a number. -/
+/-- Even 200-byte permutation input as a number (`drop22_23` layout). -/
 def pinEvenN (Qn Mn Rn Sn tileN offN : Nat) : Nat :=
-  (Qn / 2 ^ 64 % 2 ^ 176 + 2 ^ 176 * tileN) + 2 ^ 192 * Mn +
-    2 ^ 1216 * (Rn % 2 ^ 240 + 2 ^ 240 * offN) + 2 ^ 1472 * Sn
+  (Qn / 2 ^ 64 % 2 ^ 112 + 2 ^ 112 * tileN + 2 ^ 128 * (Qn / 2 ^ 192 % 2 ^ 64)) +
+    2 ^ 192 * Mn +
+    2 ^ 1216 * (Rn % 2 ^ 176 + 2 ^ 176 * offN + 2 ^ 192 * (Rn / 2 ^ 192 % 2 ^ 64)) +
+    2 ^ 1472 * Sn
 
-/-- Odd 200-byte permutation input as a number. -/
+/-- Odd 200-byte permutation input as a number (`drop22_23` layout). -/
 def pinOddN (Qn Mn Rn Sn tileN offN : Nat) : Nat :=
-  Sn + 2 ^ 128 * Mn + 2 ^ 1152 * (Rn % 2 ^ 240 + 2 ^ 240 * tileN) +
-    2 ^ 1408 * (Qn % 2 ^ 48 + 2 ^ 48 * offN + 2 ^ 64 * (Qn / 2 ^ 64 % 2 ^ 128))
+  Sn + 2 ^ 128 * Mn +
+    2 ^ 1152 * (Rn % 2 ^ 176 + 2 ^ 176 * tileN + 2 ^ 192 * (Rn / 2 ^ 192 % 2 ^ 64)) +
+    2 ^ 1408 * (Qn % 2 ^ 176 + 2 ^ 176 * offN)
 
 /-- Parity-aware 200-byte permutation input as a number. -/
 def pinN (par Qn Mn Rn Sn tileN offN : Nat) : Nat :=

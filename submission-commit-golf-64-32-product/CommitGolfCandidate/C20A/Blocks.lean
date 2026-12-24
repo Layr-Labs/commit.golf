@@ -18,11 +18,11 @@ def pairFirstOps : List Act := [
   .hash (pairF 384) (pairF 384), .hash (pairF 448) (pairF 416)]
 def coinOps : List Act := [.coin (pairF 224)]
 def lastOps (u v w z : Nat) : List Act := [
-  .sh (pairF (u+62)) ⟨0,1,0⟩,.sh (pairF (u+222)) (outF v),
+  .sh (pairF (u+54)) ⟨0,1,0⟩,.sh (pairF (u+214)) (outF v),
   .ld29 (pairF (u+32)),.perm (pairF (u+40)) (outF v),
   .ld30 (outF z),.xor,.sd30 (outF w)]
 def lastOpsOdd : List Act := [
-  .sh (pairF 414) ⟨0,1,0⟩,.sh (pairF 422) (outF 216),
+  .sh (pairF 406) ⟨0,1,0⟩,.sh (pairF 438) (outF 216),
   .ld29 (pairF 440),.perm (pairF 240) (outF 216),
   .ld30 (outF 240),.xor,.sd30 (outF 208)]
 def pairOps := lastOps 0 0 200 168 ++ lastOpsOdd
@@ -58,8 +58,8 @@ def rowOps (r : Row) : List Act :=
   let src := if r.h = 1 then evenF r.j else cellF (32*r.k)
   .hash src (cellF (32*r.d)) ::
    if r.h = 1 then [] else if r.h = 6 then
-     [.lh7 (cellF (32*r.d+28)),.mask (con 32767),.sw7 (cellF (32*r.d+28))]
-   else [.sh (cellF (32*r.d+30)) (con 0)]
+     [.lh7 (cellF (32*r.d+20)),.mask (con 16383),.sw7 (cellF (32*r.d+20))]
+   else [.sh (cellF (32*r.d+22)) (con 0)]
 def bottomOps := rows.flatMap rowOps
 
 attribute [local irreducible] rd put
@@ -118,13 +118,13 @@ theorem batchMap {b : Ctx} {t i u : Nat} {ops : List Act} {P : Nat → Inv}
 def highF (n d : Nat) : F := ⟨8589934592+32*n+d,0,32⟩
 def childF (n d : Nat) : F := ⟨8589934592+64*n+d,0,64⟩
 def cutOps (n width : Nat) : List Act :=
-  [.ld7 (highF n 24),.mask (con (2^(width-192)-1)),.sd7 (highF n 24)]
-def softOps (n : Nat) : List Act := .hash (childF n 0) (highF n 0) :: cutOps n 239
+  [.ld7 (highF n 16),.mask (con (2^(width-192)-1)),.sd7 (highF n 16)]
+def softOps (n : Nat) : List Act := .hash (childF n 0) (highF n 0) :: cutOps n 238
 def hardOps (n h k width : Nat) : List Act :=
-  [.sh (childF n 62) (con (h+1)), .hash (childF n 0) (con 0)] ++
+  [.sh (childF n 54) (con (h+1)), .hash (childF n 0) (con 0)] ++
   List.replicate (k-2) (.hash (con 0) (con 0)) ++
   [.hash (con 0) (highF n 0)] ++ cutOps n width
-def headerOps (h : Nat) : List Act := [.sh (con 62) (con (h+257))]
+def headerOps (h : Nat) : List Act := [.sh (con 54) (con (h+257))]
 def copyOps (j : Nat) : List Act := [.ld7 (con (8589934624+j)),.sd7 (con (4294971392+j))]
 def rootOps := copyOps 0 ++ copyOps 8 ++ copyOps 16 ++ copyOps 24
 

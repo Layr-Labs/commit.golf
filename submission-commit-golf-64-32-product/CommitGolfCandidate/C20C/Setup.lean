@@ -106,30 +106,38 @@ theorem setupF1_run {o : Oracle} {s : MachineState} {p A D I : Nat} (pc : At p s
   · intro q h1 h15 h27; rw [G2 q h1 h15 h27, G1 q h27]
   · intro a al ha lo; rw [M2 a al ha lo, M1]
 
-/-- The sibling value assembled from three stream-A words and one stream-B window. -/
+/-- The sibling value assembled from three stream-A words (`W0, W1, W3`) and one stream-B window (`W2`). -/
 def sibP (s : MachineState) (A T r : Nat) : Nat :=
   (s.getMem (bv A)).toNat + 2 ^ 64 * (s.getMem (bv (A + 8))).toNat +
-    2 ^ 128 * (s.getMem (bv (A + 16))).toNat +
-    2 ^ 192 * window2 (s.getMem (bv (8 * (T / 64)))) (s.getMem (bv (8 * (T / 64) + 8))) (T % 64) r
+    2 ^ 128 * window2 (s.getMem (bv (8 * (T / 64)))) (s.getMem (bv (8 * (T / 64) + 8))) (T % 64) r +
+    2 ^ 192 * (s.getMem (bv (A + 16))).toNat
 
-theorem sibP_lt (s : MachineState) (A T r : Nat) : sibP s A T r < 2 ^ (192 + r) := by
-  unfold sibP window2
+theorem sibP_bound (s : MachineState) (A T r : Nat) (hr : r ≤ 64) : w2Bound (sibP s A T r) r := by
+  unfold sibP w2Bound window2
   have a0 := (s.getMem (bv A)).isLt
   have a1 := (s.getMem (bv (A + 8))).isLt
-  have a2 := (s.getMem (bv (A + 16))).isLt
+  have a3 := (s.getMem (bv (A + 16))).isLt
   have w : (((s.getMem (bv (8 * (T / 64)))).toNat + 2 ^ 64 * (s.getMem (bv (8 * (T / 64) + 8))).toNat) /
       2 ^ (T % 64) % 2 ^ r) < 2 ^ r := Nat.mod_lt _ (by positivity)
-  have L : (s.getMem (bv A)).toNat + 2 ^ 64 * (s.getMem (bv (A + 8))).toNat +
-      2 ^ 128 * (s.getMem (bv (A + 16))).toNat < 2 ^ 192 := by
+  have w64 : (((s.getMem (bv (8 * (T / 64)))).toNat + 2 ^ 64 * (s.getMem (bv (8 * (T / 64) + 8))).toNat) /
+      2 ^ (T % 64) % 2 ^ r) < 2 ^ 64 := lt_of_lt_of_le w (Nat.pow_le_pow_right (by norm_num) hr)
+  have L128 : (s.getMem (bv A)).toNat + 2 ^ 64 * (s.getMem (bv (A + 8))).toNat < 2 ^ 128 := by
     have : 2 ^ 64 * (s.getMem (bv (A + 8))).toNat ≤ 2 ^ 64 * (2 ^ 64 - 1) := Nat.mul_le_mul_left _ (by omega)
-    have : 2 ^ 128 * (s.getMem (bv (A + 16))).toNat ≤ 2 ^ 128 * (2 ^ 64 - 1) := Nat.mul_le_mul_left _ (by omega)
     norm_num at *; omega
-  rw [Nat.pow_add]
-  calc _ < 2 ^ 192 + 2 ^ 192 * ((((s.getMem (bv (8 * (T / 64)))).toNat +
-        2 ^ 64 * (s.getMem (bv (8 * (T / 64) + 8))).toNat) / 2 ^ (T % 64) % 2 ^ r)) := by omega
-    _ = 2 ^ 192 * ((((s.getMem (bv (8 * (T / 64)))).toNat +
-        2 ^ 64 * (s.getMem (bv (8 * (T / 64) + 8))).toNat) / 2 ^ (T % 64) % 2 ^ r) + 1) := by ring
-    _ ≤ 2 ^ 192 * 2 ^ r := Nat.mul_le_mul_left _ w
+  constructor
+  · have h2 : 2 ^ 128 * (((s.getMem (bv (8 * (T / 64)))).toNat + 2 ^ 64 * (s.getMem (bv (8 * (T / 64) + 8))).toNat) /
+        2 ^ (T % 64) % 2 ^ r) ≤ 2 ^ 128 * (2 ^ 64 - 1) := Nat.mul_le_mul_left _ (by omega)
+    have h3 : 2 ^ 192 * (s.getMem (bv (A + 16))).toNat ≤ 2 ^ 192 * (2 ^ 64 - 1) := Nat.mul_le_mul_left _ (by omega)
+    norm_num at *; omega
+  · rw [show (s.getMem (bv A)).toNat + 2 ^ 64 * (s.getMem (bv (A + 8))).toNat +
+        2 ^ 128 * (((s.getMem (bv (8 * (T / 64)))).toNat + 2 ^ 64 * (s.getMem (bv (8 * (T / 64) + 8))).toNat) /
+          2 ^ (T % 64) % 2 ^ r) + 2 ^ 192 * (s.getMem (bv (A + 16))).toNat =
+      2 ^ 128 * ((((s.getMem (bv (8 * (T / 64)))).toNat + 2 ^ 64 * (s.getMem (bv (8 * (T / 64) + 8))).toNat) /
+          2 ^ (T % 64) % 2 ^ r) + 2 ^ 64 * (s.getMem (bv (A + 16))).toNat) +
+        ((s.getMem (bv A)).toNat + 2 ^ 64 * (s.getMem (bv (A + 8))).toNat) by ring,
+      Nat.mul_add_div (by positivity), Nat.div_eq_of_lt L128, Nat.add_zero,
+      Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt w64]
+    exact w
 
 theorem setupP_run {o : Oracle} {s : MachineState} {p A D I sh T r : Nat} (pc : At p s)
     (code : covers p (pre3 sh ++ restP r) = true)

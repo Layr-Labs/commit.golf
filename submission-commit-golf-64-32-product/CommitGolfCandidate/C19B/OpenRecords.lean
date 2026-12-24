@@ -17,9 +17,9 @@ theorem Loaded.protected {k : Nat} {s t : MachineState} (src : Loaded s k)
   exact src j lt
 
 def moveNext : List Instr := [.ADDI .x15 .x15 392, .ADDI .x18 .x18 8]
-theorem moveNext_code : covers 3417 moveNext = true := by decide +kernel
+theorem moveNext_code : covers 3425 moveNext = true := by decide +kernel
 
-def chargeRecords (j n : Nat) := 842*n + 1 + 5*(578*(j+n)/64 - 578*j/64)
+def chargeRecords (j n : Nat) := 850*n + 1 + 5*(575*(j+n)/64 - 575*j/64)
 
 /-- Bounded-cycle segment used for records whose salt copy cost depends on index parity. -/
 def SegLe (s : MachineState) (c q : Nat) (post : MachineState → Prop) : Prop :=
@@ -42,7 +42,7 @@ theorem SegLe.bind {s : MachineState} {c q a b : Nat} {P Q : MachineState → Pr
 
 theorem record_step {s : MachineState} {k f l j : Nat} (body : RecordBody)
     (pc : At 2943 s) (live : Live k f l j s) (consts : Consts s) (lt : j < k) (lim : k ≤ 16777216) (cap : Caps f l) :
-    SegLe s (841+5*((578*j%64+578)/64)) 59 (fun v => At 3419 v ∧ Live k f l (j+1) v ∧ Consts v) := by
+    SegLe s (849+5*((575*j%64+575)/64)) 59 (fun v => At 3427 v ∧ Live k f l (j+1) v ∧ Consts v) := by
   have readable : Readable (17179869184+8*j) := ⟨by omega,by omega⟩
   have src : (s.getMem (s.getReg .x18)).toNat < 16777216 := live.index.symm ▸ live.loaded j lt
   have hf := cap.count
@@ -64,18 +64,18 @@ theorem record_step {s : MachineState} {k f l j : Nat} (body : RecordBody)
   · exact (congrArg (· + signExtend12 8) (r.x18.trans live.index)).trans (addr8 j)
   · rw [show 34359738368+392*(j+1)=34359738368+392*j+392 by omega]
     exact (congrArg (· + signExtend12 392) c.fast).trans (BitVec.ofNat_add_ofNat _ 392)
-  · rw [show origin k f+8*(578*(j+1)/64) =
-        origin k f+8*(578*j/64)+8*((578*j%64+578)/64) by omega]; exact c.slow
-  · rw [show (578*(j+1))%64=(578*j%64+578)%64 by omega]; exact c.used
+  · rw [show origin k f+8*(575*(j+1)/64) =
+        origin k f+8*(575*j/64)+8*((575*j%64+575)/64) by omega]; exact c.slow
+  · rw [show (575*(j+1))%64=(575*j%64+575)%64 by omega]; exact c.used
 
 theorem LiveAt.pc {s : MachineState} {e k f l j : Nat} (h : LiveAt e k f l j s) (x : Word) :
     LiveAt e k f l j (s.setPC x) :=
   ⟨h.loaded,h.tag,h.trap,h.left,h.index,h.begin,h.endPtr,h.len,h.pairs,h.fast,h.slow,h.bit⟩
 
-theorem rec_more {s : MachineState} {k f l j : Nat} (pc : At 3419 s) (h : Live k f l j s)
+theorem rec_more {s : MachineState} {k f l j : Nat} (pc : At 3427 s) (h : Live k f l j s)
     (consts : Consts s) (lt : j < k) (lim : k ≤ 16777216) :
     Seg s 1 0 (fun t => At 2943 t ∧ Live k f l j t ∧ Consts t) := by
-  apply ord (i := .BNE .x18 .x16 6288) (t := execInstrBr s (.BNE .x18 .x16 6288))
+  apply ord (i := .BNE .x18 .x16 6256) (t := execInstrBr s (.BNE .x18 .x16 6256))
     pc rfl (by simp) rfl rfl (by decide)
   have ne : (s.getReg .x18 != s.getReg .x16) = true := by
     rw [h.left,h.index]
@@ -83,30 +83,30 @@ theorem rec_more {s : MachineState} {k f l j : Nat} (pc : At 3419 s) (h : Live k
     intro e; have he := congrArg BitVec.toNat e
     change (17179869184+8*j)%18446744073709551616 = (17179869184+8*k)%18446744073709551616 at he; omega
   simp only [execInstrBr,ne,↓reduceIte]
-  exact ⟨pc_branch pc (signExtend13 6288) rfl (by decide +kernel),h.pc _,consts.pc _⟩
+  exact ⟨pc_branch pc (signExtend13 6256) rfl (by decide +kernel),h.pc _,consts.pc _⟩
 
-theorem rec_last {s : MachineState} {k f l : Nat} (pc : At 3419 s) (h : Live k f l k s) :
+theorem rec_last {s : MachineState} {k f l : Nat} (pc : At 3427 s) (h : Live k f l k s) :
     Seg s 2 0 (fun t => At 4863 t ∧ Live k f l k t) := by
   have eq : (s.getReg .x18 != s.getReg .x16) = false := by
     rw [h.left,h.index]; simp
   let t := s.setPC (s.pc+4)
-  have br : Seg s 1 0 (fun v => v = t) := ord (i := .BNE .x18 .x16 6288) pc rfl (by simp) (t := t)
+  have br : Seg s 1 0 (fun v => v = t) := ord (i := .BNE .x18 .x16 6256) pc rfl (by simp) (t := t)
     (by simp only [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,eq,
       Bool.false_eq_true,↓reduceIte,t]) rfl (by decide) rfl
-  have pt : At 3420 t := pc_next pc (by decide)
+  have pt : At 3428 t := pc_next pc (by decide)
   refine br.bind (a := 1) (b := 0) ?_
   rintro _ rfl
-  apply (jump0 (q := 4863) (off := 5772) pt rfl rfl).imp
+  apply (jump0 (q := 4863) (off := 5740) pt rfl rfl).imp
   rintro _ ⟨p,rfl⟩
   exact ⟨p,(h.pc _).pc _⟩
 
 /-- The lengths block ends at 4396. The batch size in `x16` becomes the end of the
 index buffer, the two path constants are set, and one jump enters the record loop at 2943. -/
 def loopSetup : List Instr := [.SLLI .x16 .x16 3, .ADD .x16 .x16 .x18,
-  .ADDI .x17 .x9 32, .ADDI .x14 .x0 4095, .SRLI .x14 .x14 16,
-  .ADDI .x29 .x0 208, .ADDI .x31 .x28 176, .LUI .x30 4096,
-  .ADDI .x7 .x0 25]
-theorem loopSetup_code : covers 4398 loopSetup = true := by decide +kernel
+  .ADDI .x17 .x9 32, .ADDI .x14 .x0 4095, .SRLI .x4 .x14 8, .SRLI .x14 .x14 16,
+  .ADDI .x29 .x0 208, .ADDI .x31 .x28 176, .ADDI .x8 .x0 8, .LUI .x30 4096,
+  .ADDI .x7 .x0 26]
+theorem loopSetup_code : covers 4396 loopSetup = true := by decide +kernel
 
 /-- The constants computed by `loopSetup`. -/
 theorem loopSetup_consts {s : MachineState} (h : s.getReg .x9 = 8589934592)
@@ -116,9 +116,9 @@ theorem loopSetup_consts {s : MachineState} (h : s.getReg .x9 = 8589934592)
     rw [h]; decide
   · change (s.getReg .x0 + signExtend12 4095) >>> 16 = _
     rw [show s.getReg .x0 = 0#64 from rfl]; decide
-  · change (s.getReg .x0 + signExtend12 208,
-      s.getReg .x28 + signExtend12 176, bv 16777216,
-      s.getReg .x0 + signExtend12 25) = _
+  · change ((s.getReg .x0 + signExtend12 4095) >>> 8, s.getReg .x0 + signExtend12 208,
+      s.getReg .x28 + signExtend12 176, s.getReg .x0 + signExtend12 8, bv 16777216,
+      s.getReg .x0 + signExtend12 26) = _
     rw [show s.getReg .x0 = 0#64 from rfl,p]; decide
 
 theorem endIndex_value (k : Nat) : (w k <<< (3 : Nat)) + w (17179869184+8*0) = w (17179869184+8*k) := by
@@ -131,8 +131,8 @@ theorem endIndex_value (k : Nat) : (w k <<< (3 : Nat)) + w (17179869184+8*0) = w
   rw [BitVec.ofNat_add_ofNat]
   congr 1; exact Nat.add_comm _ _
 
-theorem enter_records {s : MachineState} {k f l : Nat} (pc : At 4398 s) (h : LiveAt k k f l 0 s) :
-    Seg s 10 0 (fun t => At 2943 t ∧ Live k f l 0 t ∧ Consts t) := by
+theorem enter_records {s : MachineState} {k f l : Nat} (pc : At 4396 s) (h : LiveAt k k f l 0 s) :
+    Seg s 12 0 (fun t => At 2943 t ∧ Live k f l 0 t ∧ Consts t) := by
   have ok : linearOK s loopSetup := by
     simp only [loopSetup,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcPut]; simp
@@ -149,12 +149,12 @@ theorem enter_records {s : MachineState} {k f l : Nat} (pc : At 4398 s) (h : Liv
 theorem to_loop {s : MachineState} {k : Nat} {gs : List Nat} (pc : At 144 s) (base : Base k s)
     (marks : WMarks s gs) (lim : k ≤ 16777216) :
     ∃ f l m, Caps f l ∧ m ≤ gs.length ∧
-      Seg s (1286 + 3*m + (3*f + l)) 0 (fun v => At 2943 v ∧ Live k f l 0 v ∧ Consts v) := by
+      Seg s (1292 + 3*m + (3*f + l)) 0 (fun v => At 2943 v ∧ Live k f l 0 v ∧ Consts v) := by
   obtain ⟨f,l,m,cap,le,run⟩ := to_record pc base marks lim
   refine ⟨f,l,m,cap,le,?_⟩
-  have e : ∀ y x, 1286 + y + x = 1276 + y + x + 10 := by intro y x; omega
+  have e : ∀ y x, 1292 + y + x = 1280 + y + x + 12 := by intro y x; omega
   rw [e]
-  refine run.bind (a := 10) (b := 0) ?_
+  refine run.bind (a := 12) (b := 0) ?_
   rintro n ⟨pn,h⟩
   exact enter_records pn h
 
@@ -164,7 +164,7 @@ theorem records (body : RecordBody) {k f l : Nat} (lim : k ≤ 16777216) (cap : 
     SegLe s (chargeRecords j (n+1)) (59*(n+1)) (fun v => At 4863 v ∧ Live k f l k v) := by
   induction n generalizing j s with
   | zero =>
-    have len : chargeRecords j (0+1) = 841+5*((578*j%64+578)/64)+2 := by
+    have len : chargeRecords j (0+1) = 849+5*((575*j%64+575)/64)+2 := by
       unfold chargeRecords; omega
     rw [len]
     refine (record_step body pc h consts (by omega) lim cap).bind (a := 2) (b := 0) ?_
@@ -173,11 +173,11 @@ theorem records (body : RecordBody) {k f l : Nat} (lim : k ≤ 16777216) (cap : 
     rw [last] at ht
     exact SegLe.ofSeg le_rfl (rec_last pt ht)
   | succ n ih =>
-    have len : chargeRecords j (n+1+1) = 841+5*((578*j%64+578)/64)+(1+chargeRecords (j+1) (n+1)) := by
+    have len : chargeRecords j (n+1+1) = 849+5*((575*j%64+575)/64)+(1+chargeRecords (j+1) (n+1)) := by
       unfold chargeRecords
-      rw [show j+1+(n+1)=j+(n+1+1) by omega,show 578*(j+1)/64=578*j/64+(578*j%64+578)/64 by omega]
-      have monotone : 578*(j+1)/64 ≤ 578*(j+(n+1+1))/64 := Nat.div_le_div_right (by omega)
-      rw [show 578*(j+1)/64=578*j/64+(578*j%64+578)/64 by omega] at monotone
+      rw [show j+1+(n+1)=j+(n+1+1) by omega,show 575*(j+1)/64=575*j/64+(575*j%64+575)/64 by omega]
+      have monotone : 575*(j+1)/64 ≤ 575*(j+(n+1+1))/64 := Nat.div_le_div_right (by omega)
+      rw [show 575*(j+1)/64=575*j/64+(575*j%64+575)/64 by omega] at monotone
       omega
     rw [len,show 59*(n+1+1)=59+(0+59*(n+1)) by omega]
     refine (record_step body pc h consts (by omega) lim cap).bind ?_

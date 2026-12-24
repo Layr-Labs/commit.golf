@@ -19,7 +19,8 @@ structure Copied (e : Nat) (s t : MachineState) (a b u y bytes : Nat) : Prop whe
 
 theorem Copied.streams {lag lag' e : Nat} {s t : MachineState} {fs : Fields} {b y bytes : Nat} {v : Digest}
     (h : Copied e s t (fastEnd fs) (slowEnd b fs) (fill fs) y bytes)
-    (prev : StreamsL lag s b fs) (he : e+lag' = fastEnd fs+bytes) (al : bytes%8=0)
+    (prev : StreamsL lag s b fs) (he : e+lag' = fastEnd fs+bytes)
+    (al : bytes%8=0 ∧ ¬(192 ≤ 8*bytes ∧ 8*bytes < 256))
     (room : Room b (fs++[(8*bytes,v)]))
     (src : ∀ k, 8*k < bytes → wordAt s (y+8*k) = v.extractLsb' (64*k) 64) :
     StreamsL lag' t b (fs++[(8*bytes,v)]) := by
@@ -45,7 +46,7 @@ theorem Copied.streams {lag lag' e : Nat} {s t : MachineState} {fs : Fields} {b 
       rw [bv,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by unfold slowEnd cursorAt at lim;unfold fastEnd at limit;omega : x < 2^64)]
       exact Or.inl hx
     intro k hk
-    rw [h.words _ (by omega),src _ (by omega)]
+    rw [h.words _ (by omega),src _ (by omega), encodeVal, ite_eq_right al.2]
   · rw [sl]
     apply prev.slow.move
     intro x lo hi

@@ -57,7 +57,7 @@ theorem compress_cut (o : Oracle) {s : MachineState} {p x y n : Nat}
   rw [row.dst]
   exact ⟨pc_next pc (by omega),write_row _ _ ya yb _⟩
 
-def projected (e : Nat) (d : Digest) := if e = 0 then d else padLow d
+def projected (e : Nat) (d : Digest) := if e = 0 then d else GradedParent.C2.T.wideStore d
 
 theorem trim_cut (o : Oracle) {s t : MachineState} {p e y : Nat} {d : Digest}
     (pc : At p t) (op : trimOp p e) (dst : t.getReg .x12 = bv y)
@@ -66,26 +66,26 @@ theorem trim_cut (o : Oracle) {s t : MachineState} {p e y : Nat} {d : Digest}
   rcases op with rfl|⟨rfl,op⟩
   · exact ⟨t,⟨pc,h⟩,fun _ => by simp [Execution.charge]⟩
   have bound : p < 10819 := by by_contra h; simp [atWord,h] at op
-  have loc : t.getReg .x12+signExtend12 30 = bv (y+30) := by
-    rw [dst]; exact BitVec.ofNat_add_ofNat y 30
-  have ok : accessValid (t.getReg .x12+signExtend12 30) 2 = true := by
+  have loc : t.getReg .x12+signExtend12 22 = bv (y+22) := by
+    rw [dst]; exact BitVec.ofNat_add_ofNat y 22
+  have ok : accessValid (t.getReg .x12+signExtend12 22) 2 = true := by
     rw [loc]
     simp only [accessValid, rangeValid, bv, BitVec.toNat_ofNat, MEMORY_BYTES,
-      Nat.mod_eq_of_lt (by omega : y+30 < 2^64), Bool.and_eq_true, decide_eq_true_eq];omega
-  apply (fixedOrd pc op (by simp) (t := execInstrBr t (.SH .x12 .x0 30))
+      Nat.mod_eq_of_lt (by omega : y+22 < 2^64), Bool.and_eq_true, decide_eq_true_eq];omega
+  apply (fixedOrd pc op (by simp) (t := execInstrBr t (.SH .x12 .x0 22))
     (by simp only [ordinaryStep,memoryArgumentsValid,memAccess,ok,↓reduceIte])).imp
   rintro _ rfl
   refine ⟨pc_next pc (by omega),?_,?_,?_⟩
-  · change readBuffer (t.setHalfword (t.getReg .x12+signExtend12 30) 0) y 32 = padLow d
+  · change readBuffer (t.setHalfword (t.getReg .x12+signExtend12 22) 0) y 32 = GradedParent.C2.T.wideStore d
     rw [loc, trim_read t y al hi, h.1]
   · intro r
     exact Eq.trans (by cases r <;> rfl) (h.2.1 r)
   · intro q sep
-    change (t.setHalfword (t.getReg .x12+signExtend12 30) 0).mem q = _
+    change (t.setHalfword (t.getReg .x12+signExtend12 22) 0).mem q = _
     rw [loc,MachineState.setHalfword,(last_half y al hi).1]
     refine (memFar _ _ ?_).trans (h.2.2 q sep)
     intro eq
-    rw [eq,bv,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega : y+24 < 2^64)] at sep
+    rw [eq,bv,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega : y+16 < 2^64)] at sep
     omega
 
 /-- All five rebuilt heights are in the non-hardened part of the heap. -/
