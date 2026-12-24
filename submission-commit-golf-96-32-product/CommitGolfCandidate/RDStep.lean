@@ -12,18 +12,20 @@ def imm5 (g off : Nat) : BitVec 12 := BitVec.ofNat 12 (96*g+off+2080)
 inductive Action
  | ptr (src : Bool) (p : Port)
  | ptr5 (src : Bool) (off : Nat)
+ | ptrRow (src : Bool) (off : Nat)
  | hash (q : Query) (src dst : Addr)
  | clear (useSrc : Bool) (base : Addr) (off : Nat)
  deriving DecidableEq,Repr
-def Action.ops (g : Nat) : Action→List Instr
+def Action.ops (j : Nat) : Action→List Instr
  | .ptr b p=>[.ADDI (if b then .x10 else .x12) p.reg p.imm]
- | .ptr5 b off=>[.ADDI (if b then .x10 else .x12) .x29 (imm5 g off)]
+ | .ptr5 b off=>[.ADDI (if b then .x10 else .x12) .x29 (imm5 (j%42) off)]
+ | .ptrRow b off=>[.ADDI (if b then .x10 else .x12) (rowPtrReg j off) (rowPtrImm j off)]
  | .hash q _ _=>hashOps q
  | .clear b _ off=>clears (if b then .x10 else .x0) off
 theorem Action.ops_length (a : Action) (g g' : Nat) : (a.ops g).length=(a.ops g').length := by
   cases a <;> rfl
 def Action.out : Action→Option Fact
- | .ptr ..=>none | .ptr5 ..=>none | .hash q _ a=>some ⟨a,q.output⟩ | .clear _ a off=>some ⟨a.next off,.zero32⟩
+ | .ptr ..=>none | .ptr5 ..=>none | .ptrRow ..=>none | .hash q _ a=>some ⟨a,q.output⟩ | .clear _ a off=>some ⟨a.next off,.zero32⟩
 def Action.costQ : Action→Nat | .hash ..=>1 | _=>0
 structure Frame where
   src : Option Addr
@@ -32,11 +34,13 @@ structure Frame where
 def Action.next (a : Action) (f : Frame) : Frame := match a with
  | .ptr true p=>{f with src:=some p.dest} | .ptr false p=>{f with dst:=some p.dest}
  | .ptr5 true off=>{f with src:=some ⟨.l5,off⟩} | .ptr5 false off=>{f with dst:=some ⟨.l5,off⟩}
+ | .ptrRow true off=>{f with src:=some ⟨.rows,off⟩} | .ptrRow false off=>{f with dst:=some ⟨.rows,off⟩}
  | .hash q _ d=>{f with src:=none,facts:=⟨d,q.output⟩::f.facts}
  | .clear _ base off=>{f with facts:=⟨base.next off,.zero32⟩::f.facts}
 def Action.ok (count : Nat) (f : Frame) : Action→Bool
  | .ptr _ p=>p.ok
  | .ptr5 _ off=>decide (off≤64)
+ | .ptrRow _ off=>decide (off≤8800)
  | .hash q a b=>decide (f.src=some a ∧ f.dst=some b ∧ Fits a 96 ∧ Fits b 32) && q.legal count && Good f.facts (q.needs count a)
  | .clear src a off=>decide (off+24<2048 ∧ Fits (a.next off) 32 ∧ (if src then f.src=some a else a=⟨.mem,0⟩))
 theorem five_resolve (t off : Nat) (bo : off≤64) :
@@ -54,6 +58,45 @@ theorem five_resolve (t off : Nat) (bo : off≤64) :
       apply BitVec.eq_of_toNat_eq;simp only [BitVec.toNat_ofNat];omega
     rw [e,add_signExtend12_neg' _ _ (by omega) (by omega) (by omega)]
     exact congrArg (BitVec.ofNat 64) (by omega)
+theorem row_resolve (t off : Nat) (bo : off≤8800) (s : MachineState) (fx : Fixed t s) :
+    s.getReg (rowPtrReg (t%126) off)+signExtend12 (rowPtrImm (t%126) off)=Z ((Addr.mk .rows off).atTile t) := by
+  have split:t=126*(t/126)+t%126:=(Nat.div_add_mod t 126).symm
+  let j:=t%126
+  have hj:j<126:=Nat.mod_lt t (by decide)
+  have hm:j%126=j:=Nat.mod_eq_of_lt hj
+  let pos:=8832*j+off
+  let k:=pos/4096
+  let rem:=pos%4096
+  let r:=k%4
+  have hr:r<4:=Nat.mod_lt _ (by decide)
+  have hwin:rowWin j≤k ∧ k≤rowWin j+3:=by
+    unfold rowWin
+    by_cases hcap:(8832*j)/4096≤268
+    · rw [Nat.min_eq_left hcap];dsimp [k,pos];omega
+    · rw [Nat.min_eq_right (by omega)];dsimp [k,pos];omega
+  have hslot:rowSlotIdx j r=k:=by
+    unfold rowSlotIdx;dsimp [r];omega
+  have hreg:s.getReg (rowPtrReg (t%126) off)=Z (5905584160+1112832*(t/126)+4096*k+2048):=by
+    unfold rowPtrReg;change s.getReg (rowRegOf (((8832*(j%126)+off)/4096)%4))=_
+    rw [hm]
+    change s.getReg (rowRegOf r)=_
+    rw [fx.rowReg_eq r hr];unfold rowRegAddr;change Z (5905584160+1112832*(t/126)+4096*rowSlotIdx j r+2048)=_
+    rw [hslot]
+  rw [hreg]
+  change Z (5905584160+1112832*(t/126)+4096*k+2048)+signExtend12 (BitVec.ofNat 12 (((8832*(j%126)+off)%4096)+2048))=Z (5905584160+8832*t+off)
+  rw [hm]
+  change Z (5905584160+1112832*(t/126)+4096*k+2048)+signExtend12 (BitVec.ofNat 12 (rem+2048))=Z (5905584160+8832*t+off)
+  have hpos:pos=4096*k+rem:=(Nat.div_add_mod pos 4096).symm
+  have hrem:rem<4096:=Nat.mod_lt _ (by decide)
+  by_cases big:2048≤rem
+  · have e:BitVec.ofNat 12 (rem+2048)=BitVec.ofNat 12 (rem-2048):=by
+      apply BitVec.eq_of_toNat_eq;simp only [BitVec.toNat_ofNat];omega
+    rw [e,add_signExtend12_ofNat_small _ _ (by omega)]
+    exact congrArg (BitVec.ofNat 64) (by dsimp [j,pos] at hpos ⊢;omega)
+  · have e:BitVec.ofNat 12 (rem+2048)=BitVec.ofNat 12 (4096-(2048-rem)):=by
+      apply BitVec.eq_of_toNat_eq;simp only [BitVec.toNat_ofNat];omega
+    rw [e,add_signExtend12_neg' _ _ (by omega) (by omega) (by omega)]
+    exact congrArg (BitVec.ofNat 64) (by dsimp [j,pos] at hpos ⊢;omega)
 def AtPort (v : Option Addr) (tile : Nat) (s : MachineState) (r : Reg) := ∀ a,v=some a → s.getReg r=Z (a.atTile tile)
 structure Sound (o : Oracle) (d : Inputs) (t : Nat) (f : Frame) (s : MachineState) : Prop where
   fixed : Fixed t s
@@ -64,8 +107,8 @@ def Protect (tile : Nat) (w : List Fact) (s u : MachineState) :=
   ∀ a n,a+n≤2^64 → (∀ f∈w,Apart a n (f.addr.atTile tile) f.value.width) → readBuffer u a n=readBuffer s a n
 
 theorem applyOne (o : Oracle) (d : Inputs) (t : Nat) (bt:t≤174762) (f : Frame) (s : MachineState)
-    (st : Sound o d t f s) (i : Action) (valid:i.ok d.count f=true) (p : Nat) (site:listed p (i.ops (t%42))) (pc:s.pc=pcAt p) :
-    ∃ u,MRun o s (i.ops (t%42)).length u ((i.ops (t%42)).length+7*i.costQ) i.costQ ∧ u.pc=pcAt (p+(i.ops (t%42)).length) ∧
+    (st : Sound o d t f s) (i : Action) (valid:i.ok d.count f=true) (p : Nat) (site:listed p (i.ops (t%126))) (pc:s.pc=pcAt p) :
+    ∃ u,MRun o s (i.ops (t%126)).length u ((i.ops (t%126)).length+7*i.costQ) i.costQ ∧ u.pc=pcAt (p+(i.ops (t%126)).length) ∧
       Sound o d t (i.next f) u ∧ Protect t i.out.toList s u := by
   cases i with
   | ptr src port=>
@@ -79,9 +122,20 @@ theorem applyOne (o : Oracle) (d : Inputs) (t : Nat) (bt:t≤174762) (f : Frame)
     | true=>exact ⟨st.fixed.stable stable,fun a v=>Option.some.inj v ▸ ok,fun a v=>(regs _ (by decide)).trans (st.dst a v),st.data.mem eqm⟩
   | ptr5 src off=>
     have small:off≤64:=of_decide_eq_true valid
-    have eqv:s.getReg .x29+signExtend12 (imm5 (t%42) off)=Z ((Addr.mk .l5 off).atTile t):=by
-      rw [st.fixed.five];exact five_resolve t off small
-    obtain ⟨u,go,ip,eqm,ok,regs⟩:=setPointer o s p (if src then .x10 else .x12) .x29 (imm5 (t%42) off) _ (by cases src <;> decide)
+    have m42:(t%126)%42=t%42:=by omega
+    have eqv:s.getReg .x29+signExtend12 (imm5 ((t%126)%42) off)=Z ((Addr.mk .l5 off).atTile t):=by
+      rw [m42,st.fixed.five];exact five_resolve t off small
+    obtain ⟨u,go,ip,eqm,ok,regs⟩:=setPointer o s p (if src then .x10 else .x12) .x29 (imm5 ((t%126)%42) off) _ (by cases src <;> decide)
+      (listHere site 0 (by simp [Action.ops])) pc eqv
+    have stable : Stable s u:=by intro q h;apply regs;cases src <;> simp [stableReg] at h ⊢ <;> tauto
+    refine ⟨u,go,ip,?_,fun a n _ _=>readBuffer_of_mem_eq eqm a n⟩
+    cases src with
+    | false=>exact ⟨st.fixed.stable stable,fun a v=>(regs _ (by decide)).trans (st.src a v),fun a v=>Option.some.inj v ▸ ok,st.data.mem eqm⟩
+    | true=>exact ⟨st.fixed.stable stable,fun a v=>Option.some.inj v ▸ ok,fun a v=>(regs _ (by decide)).trans (st.dst a v),st.data.mem eqm⟩
+  | ptrRow src off=>
+    have small:off≤8800:=of_decide_eq_true valid
+    have eqv:=row_resolve t off small s st.fixed
+    obtain ⟨u,go,ip,eqm,ok,regs⟩:=setPointer o s p (if src then .x10 else .x12) (rowPtrReg (t%126) off) (rowPtrImm (t%126) off) _ (by cases src <;> decide)
       (listHere site 0 (by simp [Action.ops])) pc eqv
     have stable : Stable s u:=by intro q h;apply regs;cases src <;> simp [stableReg] at h ⊢ <;> tauto
     refine ⟨u,go,ip,?_,fun a n _ _=>readBuffer_of_mem_eq eqm a n⟩
@@ -119,7 +173,7 @@ theorem applyOne (o : Oracle) (d : Inputs) (t : Nat) (bt:t≤174762) (f : Frame)
       rw [reach,add_signExtend12_ofNat_small _ _ (by omega)]
       exact congrArg Z (by dsimp [dest];rw [next_addr];omega)
     obtain ⟨u,go,ip,regs,fr,zero⟩:=clearDynamic o s p (dest.atTile t) off _ (inMemory _ 32 _ bt fit).2 (inMemory _ 32 _ bt fit).1 loc site pc
-    have len : ((Action.clear useSrc base off).ops (t%42)).length=4 := by simp [Action.ops,clears]
+    have len : ((Action.clear useSrc base off).ops (t%126)).length=4 := by simp [Action.ops,clears]
     rw [len]
     refine ⟨u,go,ip,⟨st.fixed.stable (fun q _=>regs q),fun a h=>(regs _).trans (st.src a h),
       fun a h=>(regs _).trans (st.dst a h),st.data.store bt _ fit rfl zero fr⟩,?_⟩

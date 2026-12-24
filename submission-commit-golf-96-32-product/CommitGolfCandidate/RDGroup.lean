@@ -52,14 +52,14 @@ private theorem keepsRetained : ∀ n:Fin 2,∀ g:Fin 42,(retained (if n.val=0 t
     (fun f=>decide f.fit && decide (Disjoint f.addr f.value.width (rootFact g).addr 32))=true := by decide +kernel
 theorem groupRun (o : Oracle) (d : Inputs) (t pc : Nat) (bt:t≤174762) (which:d.count=64 ∨ d.count=96)
     (s : MachineState) (fixed:Fixed t s) (ip:s.pc=Late.pcAt pc) (xs : List Action) (ok:CheckCore d.count xs)
-    (site:listed pc (instructions (t%42) xs)) (ed:listed (pc+(instructions (t%42) xs).length) (instructions (t%42) (finishOps (t%42))))
+    (site:listed pc (instructions (t%126) xs)) (ed:listed (pc+(instructions (t%126) xs).length) (instructions (t%126) (finishOps (t%42))))
     (init:Known o.compression d t s (initialFacts d.count)) :
     let n:=if d.count=64 then 701 else 1007
     let q:=if d.count=64 then 237 else 351
     ∃ u,MRun o s n u (n+7*q) q ∧ u.pc=Late.pcAt (pc+n) ∧ Fixed t u ∧
       Known o.compression d t u (finalFacts d.count (t%42)) ∧ Kept t s u := by
   obtain ⟨valid,good,area,src,len0,bill⟩:=ok
-  have len:=(instructions_length (t%42) 0 xs).trans len0
+  have len:=(instructions_length (t%126) 0 xs).trans len0
   let f:=initFrame d.count
   have initial:Sound o d t f s:=⟨fixed,(fun _ e=>by cases e),(fun _ e=>by cases e),live_initial init⟩
   obtain ⟨v,go,pos,fin,frame⟩:=run o d t bt f s initial xs valid pc ip site
@@ -94,9 +94,9 @@ theorem groupRun (o : Oracle) (d : Inputs) (t pc : Nat) (bt:t≤174762) (which:d
     · exact all x (List.mem_append_right _ h)
   refine ⟨u,?_,?_,st.fixed,?_,?_⟩
   · have path:=go.trans last
-    change MRun o s ((instructions (t%42) xs).length+5) u ((instructions (t%42) xs).length+7*queries xs+12) (queries xs+1) at path
+    change MRun o s ((instructions (t%126) xs).length+5) u ((instructions (t%126) xs).length+7*queries xs+12) (queries xs+1) at path
     rw [len,bill] at path;split_ifs at * <;> exact path
-  · change u.pc=Late.pcAt (pc+(instructions (t%42) xs).length+5) at atEnd
+  · change u.pc=Late.pcAt (pc+(instructions (t%126) xs).length+5) at atEnd
     rw [len] at atEnd;split_ifs at * <;> exact atEnd.trans (congrArg Late.pcAt (by omega))
   · intro x hx;rcases List.mem_append.mp hx with h|h
     · rcases List.mem_append.mp h with h|h

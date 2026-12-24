@@ -39,12 +39,16 @@ def regValues (t : Nat) (q : Reg) : Option Word :=
   match origin q with
   | some a=>some (Z (a.atTile t))
   | none=>match q with
-    | .x15=>some 24576 | .x16=>some 8832 | .x28=>some 16383 | .x20=>some (Z (5351936320+2016*4161))
+    | .x15=>some 24576 | .x16=>some 16384 | .x19=>some 15104
+    | .x24=>some (Z (rowRegAddr t 0)) | .x25=>some (Z (rowRegAddr t 1))
+    | .x27=>some (Z (rowRegAddr t 2)) | .x2=>some (Z (rowRegAddr t 3))
+    | .x28=>some 16383 | .x20=>some (Z (5351936320+2016*4161))
     | .x29=>some (Z (5335159072+4032*(t/42)+2016)) | .x30=>some 4032
     | _=>envRegs q
 theorem fixed_of_agrees {s t} (h : Agrees (regValues t) s) : Fixed t s :=
   ⟨⟨h _ _ rfl,h _ _ rfl,h _ _ rfl,h _ _ rfl⟩,
-    fun _ _ e=>h _ _ (by simp [regValues,e]),h _ _ rfl,h _ _ rfl,h _ _ rfl,h _ _ rfl,h _ _ rfl,h _ _ rfl⟩
+    fun _ _ e=>h _ _ (by simp [regValues,e]),
+    h _ _ rfl,h _ _ rfl,h _ _ rfl,h _ _ rfl,h _ _ rfl,h _ _ rfl,h _ _ rfl,h _ _ rfl,h _ _ rfl,h _ _ rfl,h _ _ rfl⟩
 theorem agrees_of_fixed {s t} (f : Fixed t s) : Agrees (regValues t) s := by
   intro q v e
   unfold regValues at e
@@ -52,7 +56,7 @@ theorem agrees_of_fixed {s t} (f : Fixed t s) : Agrees (regValues t) s := by
   next a ha=>exact Option.some.inj e ▸ f.origin _ _ ha
   next ha=>
     cases q <;> simp only [envRegs,Option.some.injEq,reduceCtorEq] at e
-    all_goals subst v;first | rfl | exact f.env.mode | exact f.env.width | exact f.env.kind | exact f.env.root | exact f.stepMsg | exact f.stepRow | exact f.mask | exact f.endPtr | exact f.five | exact f.fiveStep
+    all_goals subst v;first | rfl | exact f.env.mode | exact f.env.width | exact f.env.kind | exact f.env.root | exact f.stepMsg | exact f.stepRow | exact f.wrapRow | exact f.row24 | exact f.row25 | exact f.row27 | exact f.row2 | exact f.mask | exact f.endPtr | exact f.five | exact f.fiveStep
 def initA : List Instr := [
   .LUI .x22 319,
   .ADDI .x22 .x22 1,
@@ -72,8 +76,9 @@ def initB : List Instr := [
   .LUI .x28 4,
   .ADDI .x28 .x28 4095,
   .LUI .x15 6,
-  .LUI .x16 2,
-  .ADDI .x16 .x16 640,
+  .LUI .x16 4,
+  .LUI .x19 4,
+  .ADDI .x19 .x19 2816,
   .LUI .x3 1,
   .LUI .x21 2,
   .ADDI .x21 .x21 2048,
@@ -81,15 +86,14 @@ def initB : List Instr := [
   .ADD .x1 .x23 .x3,
   .ADDI .x4 .x15 2048,
   .ADD .x14 .x4 .x3,
-  .ADD .x3 .x1 .x3,
   .LUI .x24 352,
-  .ADDI .x24 .x24 1,
+  .ADDI .x24 .x24 2,
   .SLLI .x24 .x24 12,
-  .ADDI .x24 .x24 1504,
-  .ADDI .x25 .x24 1472,
-  .ADDI .x25 .x25 1472,
-  .ADDI .x27 .x25 1472,
-  .ADDI .x27 .x27 1472]
+  .ADDI .x24 .x24 2080,
+  .ADD .x25 .x24 .x3,
+  .ADD .x27 .x25 .x3,
+  .ADD .x2 .x27 .x3,
+  .ADD .x3 .x1 .x3]
 private theorem headerSites : initA.all setupOp=true ∧ listed 81952 initA=true ∧ initA.length=3 ∧
     appOps.all setupOp=true ∧ listed 210005 appOps=true ∧ appOps.length=6 ∧
     initB.all setupOp=true ∧ listed 81956 initB=true ∧ initB.length=25 ∧
