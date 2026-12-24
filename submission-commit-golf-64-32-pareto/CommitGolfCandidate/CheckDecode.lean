@@ -1,0 +1,666 @@
+import CommitGolfCandidate.LeafSubroutineProof
+
+/-! Decoded linear blocks and control instructions for `check` (`0..360`).
+Shared subroutines (`361..557`) are decoded in `SubroutineProofs` (`check_has_core_subroutines`)
+and `LeafSubroutineProof` (`check_has_leaf_subroutine`). -/
+
+namespace CommitGolfCandidate
+open CommitGolf CommitGolf.Riscv CommitGolf.ArtifactEncoding RiscvZkvm.Rv64
+
+private theorem check_block_matches (base : Nat) (blk : List Instr)
+    (h : base + blk.length ≤ 558)
+    (hall : ∀ i : Fin blk.length,
+      decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨base + i.val, by omega⟩) =
+        some (.base blk[i.val])) :
+    BlockMatches CommitGolf.Artifact.checkCode base blk := ⟨h, hall⟩
+
+def checkBlk_0_5 : List Instr := [
+  .ADDI .x26 .x11 0x000#12,
+  .ADDI .x24 .x13 0x000#12,
+  .ADDI .x18 .x14 0x000#12,
+  .ADDI .x25 .x15 0x000#12,
+  .ADDI .x27 .x16 0x000#12,
+  .ADDI .x23 .x17 0x000#12
+]
+
+def checkBlk_8_9 : List Instr := [
+  .ADDI .x5 .x0 0x001#12,
+  .ADDI .x10 .x0 0x000#12
+]
+
+def checkBlk_11_16 : List Instr := [
+  .ADDI .x19 .x0 0x002#12,
+  .SLLI .x19 .x19 0x0b#6,
+  .SLLI .x19 .x19 0x0b#6,
+  .ADDI .x19 .x19 0x002#12,
+  .SLLI .x19 .x19 0x0b#6,
+  .ADDI .x20 .x0 0x000#12
+]
+
+def checkBlk_17_22 : List Instr := [
+  .SLLI .x6 .x20 0x03#6,
+  .ADD .x7 .x24 .x6,
+  .LD .x10 .x7 0x000#12,
+  .ADD .x7 .x19 .x6,
+  .SD .x7 .x10 0x000#12,
+  .ADDI .x20 .x20 0x001#12
+]
+
+def checkBlk_24_27 : List Instr := [
+  .ADDI .x20 .x0 0x000#12,
+  .ADDI .x22 .x27 0x000#12,
+  .ADDI .x29 .x0 0x000#12,
+  .ADDI .x31 .x0 0x000#12
+]
+
+def checkBlk_30_31 : List Instr := [
+  .ADDI .x10 .x0 0x000#12,
+  .ADDI .x11 .x0 0x000#12
+]
+
+def checkBlk_33_36 : List Instr := [
+  .SLLI .x6 .x10 0x03#6,
+  .ADD .x6 .x19 .x6,
+  .LD .x12 .x6 0x000#12,
+  .ANDI .x7 .x12 0x001#12
+]
+
+def checkBlk_40_41 : List Instr := [
+  .LD .x14 .x6 0x008#12,
+  .ADDI .x15 .x12 0x001#12
+]
+
+def checkBlk_47_48 : List Instr := [
+  .ADDI .x29 .x29 0x001#12,
+  .ADDI .x10 .x10 0x001#12
+]
+
+def checkBlk_50_51 : List Instr := [
+  .ADDI .x31 .x31 0x001#12,
+  .ADDI .x10 .x10 0x001#12
+]
+
+def checkBlk_52_56 : List Instr := [
+  .SRLI .x12 .x12 0x01#6,
+  .SLLI .x6 .x11 0x03#6,
+  .ADD .x6 .x19 .x6,
+  .SD .x6 .x12 0x000#12,
+  .ADDI .x11 .x11 0x001#12
+]
+
+def checkBlk_58_59 : List Instr := [
+  .ADDI .x22 .x11 0x000#12,
+  .ADDI .x20 .x20 0x001#12
+]
+
+def checkBlk_61_82 : List Instr := [
+  .ADDI .x10 .x29 0x00a#12,
+  .ADDI .x6 .x0 0x00b#12,
+  .DIVU .x30 .x10 .x6,
+  .REMU .x11 .x10 .x6,
+  .SLTIU .x11 .x11 9#12,
+  .ADDI .x6 .x0 0x00f#12,
+  .MUL .x10 .x27 .x6,
+  .ADDI .x6 .x0 0x01c#12,
+  .MUL .x7 .x29 .x6,
+  .ADD .x10 .x10 .x7,
+  .ADDI .x6 .x0 0x005#12,
+  .MUL .x7 .x30 .x6,
+  .SUB .x7 .x7 .x11,
+  .ADD .x10 .x10 .x7,
+  .ADD .x11 .x29 .x30,
+  .MUL .x11 .x11 .x6,
+  .ADDI .x11 .x11 0x007#12,
+  .SRLI .x11 .x11 0x03#6,
+  .ADD .x10 .x10 .x11,
+  .ADDI .x6 .x0 0x01f#12,
+  .MUL .x6 .x31 .x6,
+  .ADD .x10 .x10 .x6
+]
+
+def checkBlk_84_100 : List Instr := [
+  .ADDI .x6 .x0 0x00f#12,
+  .MUL .x6 .x27 .x6,
+  .ADD .x9 .x25 .x6,
+  .ADDI .x6 .x0 0x01c#12,
+  .MUL .x6 .x29 .x6,
+  .ADD .x21 .x9 .x6,
+  .ADD .x22 .x21 .x7,
+  .ADDI .x23 .x0 0x002#12,
+  .SLLI .x23 .x23 0x0b#6,
+  .ADDI .x23 .x23 0x180#12,
+  .SLLI .x23 .x23 0x0b#6,
+  .SLLI .x23 .x23 0x0b#6,
+  .ADD .x12 .x29 .x30,
+  .ADDI .x10 .x0 0x000#12,
+  .ADDI .x11 .x0 0x000#12,
+  .ADDI .x20 .x0 0x000#12,
+  .ADDI .x13 .x0 0x005#12
+]
+
+def checkBlk_103_107 : List Instr := [
+  .LBU .x6 .x22 0x000#12,
+  .ADDI .x22 .x22 0x001#12,
+  .SLL .x6 .x6 .x11,
+  .OR .x10 .x10 .x6,
+  .ADDI .x11 .x11 0x008#12
+]
+
+def checkBlk_108_113 : List Instr := [
+  .ANDI .x6 .x10 0x01f#12,
+  .ADD .x7 .x23 .x20,
+  .SB .x7 .x6 0x000#12,
+  .SRLI .x10 .x10 0x05#6,
+  .ADDI .x11 .x11 0xffb#12,
+  .ADDI .x20 .x20 0x001#12
+]
+
+def checkBlk_116_121 : List Instr := [
+  .ADDI .x28 .x0 0x002#12,
+  .SLLI .x28 .x28 0x0b#6,
+  .ADDI .x28 .x28 0x100#12,
+  .SLLI .x28 .x28 0x0b#6,
+  .SLLI .x28 .x28 0x0b#6,
+  .ADDI .x20 .x0 0x000#12
+]
+
+def checkBlk_123_126 : List Instr := [
+  .SLLI .x6 .x20 0x05#6,
+  .ADD .x10 .x28 .x6,
+  .ADDI .x11 .x0 0x000#12,
+  .ADDI .x12 .x0 0x01c#12
+]
+
+def checkBlk_127_131 : List Instr := [
+  .LBU .x6 .x9 0x000#12,
+  .SB .x10 .x6 0x000#12,
+  .ADDI .x9 .x9 0x001#12,
+  .ADDI .x10 .x10 0x001#12,
+  .ADDI .x11 .x11 0x001#12
+]
+
+def checkBlk_133_139 : List Instr := [
+  .ADD .x7 .x23 .x20,
+  .LBU .x6 .x7 0x000#12,
+  .SB .x10 .x6 0x000#12,
+  .SB .x10 .x0 0x001#12,
+  .SB .x10 .x0 0x002#12,
+  .SB .x10 .x0 0x003#12,
+  .ADDI .x20 .x20 0x001#12
+]
+
+def checkBlk_141_142 : List Instr := [
+  .ADDI .x9 .x0 0x011#12,
+  .ADDI .x20 .x0 0x000#12
+]
+
+def checkBlk_144_159 : List Instr := [
+  .LBU .x10 .x21 0x000#12,
+  .LBU .x6 .x21 0x001#12,
+  .SLLI .x6 .x6 0x08#6,
+  .OR .x10 .x10 .x6,
+  .LBU .x6 .x21 0x002#12,
+  .SLLI .x6 .x6 0x10#6,
+  .OR .x10 .x10 .x6,
+  .LBU .x6 .x21 0x003#12,
+  .SLLI .x6 .x6 0x18#6,
+  .OR .x10 .x10 .x6,
+  .ADD .x7 .x29 .x20,
+  .ADD .x7 .x23 .x7,
+  .LBU .x6 .x7 0x000#12,
+  .ADDI .x13 .x0 11#12,
+  .MUL .x11 .x20 .x13,
+  .ADDI .x12 .x11 10#12
+]
+
+def checkBlk_161_163 : List Instr := [
+  .LBU .x7 .x21 4#12,
+  .SLLI .x6 .x6 8#6,
+  .OR .x6 .x6 .x7
+]
+
+def checkBlk_164_167 : List Instr := [
+  .SLLI .x6 .x6 32#6,
+  .OR .x10 .x10 .x6,
+  .ADDI .x21 .x21 5#12,
+  .ADDI .x12 .x0 0#12
+]
+
+def checkBlk_171_179 : List Instr := [
+  .REMU .x6 .x10 .x9,
+  .DIVU .x10 .x10 .x9,
+  .SLLI .x6 .x6 0x25#6,
+  .SLLI .x7 .x14 0x05#6,
+  .ADD .x7 .x28 .x7,
+  .LD .x15 .x7 0x018#12,
+  .OR .x15 .x15 .x6,
+  .SD .x7 .x15 0x018#12,
+  .ADDI .x12 .x12 0x001#12
+]
+
+def checkBlk_184_189 : List Instr := [
+  .ADDI .x30 .x0 0x002#12,
+  .SLLI .x30 .x30 0x0b#6,
+  .ADDI .x30 .x30 0x1c0#12,
+  .SLLI .x30 .x30 0x0b#6,
+  .SLLI .x30 .x30 0x0b#6,
+  .ADDI .x20 .x0 0x000#12
+]
+
+def checkBlk_191_194 : List Instr := [
+  .SLLI .x6 .x20 0x05#6,
+  .ADD .x10 .x30 .x6,
+  .ADDI .x11 .x0 0x000#12,
+  .ADDI .x12 .x0 0x01f#12
+]
+
+def checkBlk_195_199 : List Instr := [
+  .LBU .x6 .x22 0x000#12,
+  .SB .x10 .x6 0x000#12,
+  .ADDI .x22 .x22 0x001#12,
+  .ADDI .x10 .x10 0x001#12,
+  .ADDI .x11 .x11 0x001#12
+]
+
+def checkBlk_201_202 : List Instr := [
+  .SB .x10 .x0 0x000#12,
+  .ADDI .x20 .x20 0x001#12
+]
+
+def checkBlk_204_216 : List Instr := [
+  .ADDI .x21 .x0 0x002#12,
+  .SLLI .x21 .x21 0x0b#6,
+  .SLLI .x21 .x21 0x0b#6,
+  .SLLI .x21 .x21 0x0b#6,
+  .ADDI .x22 .x0 0x011#12,
+  .ADDI .x23 .x0 0x002#12,
+  .SLLI .x23 .x23 0x0b#6,
+  .ADDI .x23 .x23 0x040#12,
+  .SLLI .x23 .x23 0x0b#6,
+  .SLLI .x23 .x23 0x0b#6,
+  .ADDI .x8 .x18 0x000#12,
+  .ADDI .x9 .x25 0x000#12,
+  .ADDI .x20 .x0 0x000#12
+]
+
+def checkBlk_218_225 : List Instr := [
+  .SLLI .x6 .x20 0x03#6,
+  .ADD .x7 .x24 .x6,
+  .LD .x17 .x7 0x000#12,
+  .ADD .x7 .x19 .x6,
+  .SD .x7 .x17 0x000#12,
+  .ADDI .x15 .x0 0x000#12,
+  .ADDI .x10 .x0 0x000#12,
+  .ADDI .x11 .x0 0x008#12
+]
+
+def checkBlk_226_231 : List Instr := [
+  .LBU .x6 .x9 0x000#12,
+  .SLLI .x7 .x10 0x03#6,
+  .SLL .x6 .x6 .x7,
+  .OR .x15 .x15 .x6,
+  .ADDI .x9 .x9 0x001#12,
+  .ADDI .x10 .x10 0x001#12
+]
+
+def checkBlk_233_235 : List Instr := [
+  .ADDI .x16 .x0 0x000#12,
+  .ADDI .x10 .x0 0x000#12,
+  .ADDI .x11 .x0 0x007#12
+]
+
+def checkBlk_236_241 : List Instr := [
+  .LBU .x6 .x9 0x000#12,
+  .SLLI .x7 .x10 0x03#6,
+  .SLL .x6 .x6 .x7,
+  .OR .x16 .x16 .x6,
+  .ADDI .x9 .x9 0x001#12,
+  .ADDI .x10 .x10 0x001#12
+]
+
+def checkBlk_244_255 : List Instr := [
+  .SLLI .x6 .x20 0x05#6,
+  .ADD .x7 .x23 .x6,
+  .LD .x6 .x21 0x000#12,
+  .SD .x7 .x6 0x000#12,
+  .LD .x6 .x21 0x008#12,
+  .SD .x7 .x6 0x008#12,
+  .LD .x6 .x21 0x010#12,
+  .SD .x7 .x6 0x010#12,
+  .LD .x6 .x21 0x018#12,
+  .SD .x7 .x6 0x018#12,
+  .ADDI .x8 .x8 0x100#12,
+  .ADDI .x20 .x20 0x001#12
+]
+
+def checkBlk_257_267 : List Instr := [
+  .ADDI .x24 .x0 0x002#12,
+  .SLLI .x24 .x24 0x0b#6,
+  .ADDI .x24 .x24 0x100#12,
+  .SLLI .x24 .x24 0x0b#6,
+  .SLLI .x24 .x24 0x0b#6,
+  .ADDI .x25 .x0 0x002#12,
+  .SLLI .x25 .x25 0x0b#6,
+  .ADDI .x25 .x25 0x1c0#12,
+  .SLLI .x25 .x25 0x0b#6,
+  .SLLI .x25 .x25 0x0b#6,
+  .ADDI .x20 .x0 0x000#12
+]
+
+def checkBlk_270_271 : List Instr := [
+  .ADDI .x8 .x0 0x000#12,
+  .ADDI .x9 .x0 0x000#12
+]
+
+def checkBlk_273_279 : List Instr := [
+  .SLLI .x6 .x8 0x03#6,
+  .ADD .x6 .x19 .x6,
+  .LD .x12 .x6 0x000#12,
+  .SRLI .x18 .x12 0x01#6,
+  .SLLI .x7 .x8 0x05#6,
+  .ADD .x7 .x23 .x7,
+  .ANDI .x10 .x12 0x001#12
+]
+
+def checkBlk_283_284 : List Instr := [
+  .LD .x11 .x6 0x008#12,
+  .ADDI .x13 .x12 0x001#12
+]
+
+def checkBlk_286_288 : List Instr := [
+  .ADDI .x15 .x7 0x000#12,
+  .ADDI .x16 .x7 0x020#12,
+  .ADDI .x8 .x8 0x002#12
+]
+
+def checkBlk_292_293 : List Instr := [
+  .ADDI .x11 .x24 0x000#12,
+  .ADDI .x24 .x24 0x020#12
+]
+
+def checkBlk_295_296 : List Instr := [
+  .ADDI .x11 .x25 0x000#12,
+  .ADDI .x25 .x25 0x020#12
+]
+
+def checkBlk_299_301 : List Instr := [
+  .ADDI .x15 .x7 0x000#12,
+  .ADDI .x16 .x11 0x000#12,
+  .ADDI .x8 .x8 0x001#12
+]
+
+def checkBlk_303_305 : List Instr := [
+  .ADDI .x15 .x11 0x000#12,
+  .ADDI .x16 .x7 0x000#12,
+  .ADDI .x8 .x8 0x001#12
+]
+
+def checkBlk_306_307 : List Instr := [
+  .ADDI .x10 .x20 0x001#12,
+  .ADDI .x11 .x0 0x011#12
+]
+
+def checkBlk_311_313 : List Instr := [
+  .ADDI .x14 .x20 0x001#12,
+  .SLLI .x14 .x14 0x02#6,
+  .ADDI .x14 .x14 0x020#12
+]
+
+def checkBlk_318_319 : List Instr := [
+  .ADDI .x10 .x20 0x001#12,
+  .ADDI .x11 .x0 0x018#12
+]
+
+def checkBlk_321_324 : List Instr := [
+  .LD .x6 .x21 0x018#12,
+  .SLLI .x6 .x6 0x08#6,
+  .SRLI .x6 .x6 0x08#6,
+  .SD .x21 .x6 0x018#12
+]
+
+def checkBlk_325_338 : List Instr := [
+  .SLLI .x6 .x9 0x03#6,
+  .ADD .x6 .x19 .x6,
+  .SD .x6 .x18 0x000#12,
+  .SLLI .x6 .x9 0x05#6,
+  .ADD .x7 .x23 .x6,
+  .LD .x6 .x21 0x000#12,
+  .SD .x7 .x6 0x000#12,
+  .LD .x6 .x21 0x008#12,
+  .SD .x7 .x6 0x008#12,
+  .LD .x6 .x21 0x010#12,
+  .SD .x7 .x6 0x010#12,
+  .LD .x6 .x21 0x018#12,
+  .SD .x7 .x6 0x018#12,
+  .ADDI .x9 .x9 0x001#12
+]
+
+def checkBlk_340_341 : List Instr := [
+  .ADDI .x27 .x9 0x000#12,
+  .ADDI .x20 .x20 0x001#12
+]
+
+def checkBlk_343_344 : List Instr := [
+  .LD .x6 .x23 0x000#12,
+  .LD .x7 .x26 0x000#12
+]
+
+def checkBlk_346_347 : List Instr := [
+  .LD .x6 .x23 0x008#12,
+  .LD .x7 .x26 0x008#12
+]
+
+def checkBlk_349_350 : List Instr := [
+  .LD .x6 .x23 0x010#12,
+  .LD .x7 .x26 0x010#12
+]
+
+def checkBlk_352_353 : List Instr := [
+  .LD .x6 .x23 0x018#12,
+  .LD .x7 .x26 0x018#12
+]
+
+def checkBlk_355_356 : List Instr := [
+  .ADDI .x5 .x0 0x001#12,
+  .ADDI .x10 .x0 0x000#12
+]
+
+def checkBlk_358_359 : List Instr := [
+  .ADDI .x5 .x0 0x001#12,
+  .ADDI .x10 .x0 0x001#12
+]
+
+section CheckDecode
+set_option exponentiation.threshold 2048
+set_option maxRecDepth 8000
+
+theorem cbm_0_5 : BlockMatches CommitGolf.Artifact.checkCode 0 checkBlk_0_5 :=
+  check_block_matches 0 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_8_9 : BlockMatches CommitGolf.Artifact.checkCode 8 checkBlk_8_9 :=
+  check_block_matches 8 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_11_16 : BlockMatches CommitGolf.Artifact.checkCode 11 checkBlk_11_16 :=
+  check_block_matches 11 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_17_22 : BlockMatches CommitGolf.Artifact.checkCode 17 checkBlk_17_22 :=
+  check_block_matches 17 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_24_27 : BlockMatches CommitGolf.Artifact.checkCode 24 checkBlk_24_27 :=
+  check_block_matches 24 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_30_31 : BlockMatches CommitGolf.Artifact.checkCode 30 checkBlk_30_31 :=
+  check_block_matches 30 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_33_36 : BlockMatches CommitGolf.Artifact.checkCode 33 checkBlk_33_36 :=
+  check_block_matches 33 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_40_41 : BlockMatches CommitGolf.Artifact.checkCode 40 checkBlk_40_41 :=
+  check_block_matches 40 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_47_48 : BlockMatches CommitGolf.Artifact.checkCode 47 checkBlk_47_48 :=
+  check_block_matches 47 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_50_51 : BlockMatches CommitGolf.Artifact.checkCode 50 checkBlk_50_51 :=
+  check_block_matches 50 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_52_56 : BlockMatches CommitGolf.Artifact.checkCode 52 checkBlk_52_56 :=
+  check_block_matches 52 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_58_59 : BlockMatches CommitGolf.Artifact.checkCode 58 checkBlk_58_59 :=
+  check_block_matches 58 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_61_82 : BlockMatches CommitGolf.Artifact.checkCode 61 checkBlk_61_82 :=
+  check_block_matches 61 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_84_100 : BlockMatches CommitGolf.Artifact.checkCode 84 checkBlk_84_100 :=
+  check_block_matches 84 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_103_107 : BlockMatches CommitGolf.Artifact.checkCode 103 checkBlk_103_107 :=
+  check_block_matches 103 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_108_113 : BlockMatches CommitGolf.Artifact.checkCode 108 checkBlk_108_113 :=
+  check_block_matches 108 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_116_121 : BlockMatches CommitGolf.Artifact.checkCode 116 checkBlk_116_121 :=
+  check_block_matches 116 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_123_126 : BlockMatches CommitGolf.Artifact.checkCode 123 checkBlk_123_126 :=
+  check_block_matches 123 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_127_131 : BlockMatches CommitGolf.Artifact.checkCode 127 checkBlk_127_131 :=
+  check_block_matches 127 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_133_139 : BlockMatches CommitGolf.Artifact.checkCode 133 checkBlk_133_139 :=
+  check_block_matches 133 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_141_142 : BlockMatches CommitGolf.Artifact.checkCode 141 checkBlk_141_142 :=
+  check_block_matches 141 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_144_159 : BlockMatches CommitGolf.Artifact.checkCode 144 checkBlk_144_159 :=
+  check_block_matches 144 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_161_163 : BlockMatches CommitGolf.Artifact.checkCode 161 checkBlk_161_163 :=
+  check_block_matches 161 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_164_167 : BlockMatches CommitGolf.Artifact.checkCode 164 checkBlk_164_167 :=
+  check_block_matches 164 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cdm_160 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨160, by decide⟩) = some (.base (.BLTU .x29 .x12 16#13)) := rfl
+theorem cbm_171_179 : BlockMatches CommitGolf.Artifact.checkCode 171 checkBlk_171_179 :=
+  check_block_matches 171 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_184_189 : BlockMatches CommitGolf.Artifact.checkCode 184 checkBlk_184_189 :=
+  check_block_matches 184 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_191_194 : BlockMatches CommitGolf.Artifact.checkCode 191 checkBlk_191_194 :=
+  check_block_matches 191 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_195_199 : BlockMatches CommitGolf.Artifact.checkCode 195 checkBlk_195_199 :=
+  check_block_matches 195 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_201_202 : BlockMatches CommitGolf.Artifact.checkCode 201 checkBlk_201_202 :=
+  check_block_matches 201 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_204_216 : BlockMatches CommitGolf.Artifact.checkCode 204 checkBlk_204_216 :=
+  check_block_matches 204 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_218_225 : BlockMatches CommitGolf.Artifact.checkCode 218 checkBlk_218_225 :=
+  check_block_matches 218 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_226_231 : BlockMatches CommitGolf.Artifact.checkCode 226 checkBlk_226_231 :=
+  check_block_matches 226 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_233_235 : BlockMatches CommitGolf.Artifact.checkCode 233 checkBlk_233_235 :=
+  check_block_matches 233 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_236_241 : BlockMatches CommitGolf.Artifact.checkCode 236 checkBlk_236_241 :=
+  check_block_matches 236 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_244_255 : BlockMatches CommitGolf.Artifact.checkCode 244 checkBlk_244_255 :=
+  check_block_matches 244 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_257_267 : BlockMatches CommitGolf.Artifact.checkCode 257 checkBlk_257_267 :=
+  check_block_matches 257 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_270_271 : BlockMatches CommitGolf.Artifact.checkCode 270 checkBlk_270_271 :=
+  check_block_matches 270 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_273_279 : BlockMatches CommitGolf.Artifact.checkCode 273 checkBlk_273_279 :=
+  check_block_matches 273 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_283_284 : BlockMatches CommitGolf.Artifact.checkCode 283 checkBlk_283_284 :=
+  check_block_matches 283 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_286_288 : BlockMatches CommitGolf.Artifact.checkCode 286 checkBlk_286_288 :=
+  check_block_matches 286 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_292_293 : BlockMatches CommitGolf.Artifact.checkCode 292 checkBlk_292_293 :=
+  check_block_matches 292 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_295_296 : BlockMatches CommitGolf.Artifact.checkCode 295 checkBlk_295_296 :=
+  check_block_matches 295 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_299_301 : BlockMatches CommitGolf.Artifact.checkCode 299 checkBlk_299_301 :=
+  check_block_matches 299 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_303_305 : BlockMatches CommitGolf.Artifact.checkCode 303 checkBlk_303_305 :=
+  check_block_matches 303 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_306_307 : BlockMatches CommitGolf.Artifact.checkCode 306 checkBlk_306_307 :=
+  check_block_matches 306 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_311_313 : BlockMatches CommitGolf.Artifact.checkCode 311 checkBlk_311_313 :=
+  check_block_matches 311 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_318_319 : BlockMatches CommitGolf.Artifact.checkCode 318 checkBlk_318_319 :=
+  check_block_matches 318 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_321_324 : BlockMatches CommitGolf.Artifact.checkCode 321 checkBlk_321_324 :=
+  check_block_matches 321 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_325_338 : BlockMatches CommitGolf.Artifact.checkCode 325 checkBlk_325_338 :=
+  check_block_matches 325 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_340_341 : BlockMatches CommitGolf.Artifact.checkCode 340 checkBlk_340_341 :=
+  check_block_matches 340 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_343_344 : BlockMatches CommitGolf.Artifact.checkCode 343 checkBlk_343_344 :=
+  check_block_matches 343 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_346_347 : BlockMatches CommitGolf.Artifact.checkCode 346 checkBlk_346_347 :=
+  check_block_matches 346 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_349_350 : BlockMatches CommitGolf.Artifact.checkCode 349 checkBlk_349_350 :=
+  check_block_matches 349 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_352_353 : BlockMatches CommitGolf.Artifact.checkCode 352 checkBlk_352_353 :=
+  check_block_matches 352 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_355_356 : BlockMatches CommitGolf.Artifact.checkCode 355 checkBlk_355_356 :=
+  check_block_matches 355 _ (by decide) (fun i => by fin_cases i <;> rfl)
+theorem cbm_358_359 : BlockMatches CommitGolf.Artifact.checkCode 358 checkBlk_358_359 :=
+  check_block_matches 358 _ (by decide) (fun i => by fin_cases i <;> rfl)
+
+theorem cdm_6 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨6, by decide⟩) = some (.base (.BNE .x27 .x0 0x0014#13)) := rfl
+theorem cdm_7 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨7, by decide⟩) = some (.base (.BNE .x23 .x0 0x057c#13)) := rfl
+theorem cdm_10 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨10, by decide⟩) = some (.base (.ECALL)) := rfl
+theorem cdm_23 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨23, by decide⟩) = some (.base (.BLTU .x20 .x27 0x1fe8#13)) := rfl
+theorem cdm_28 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨28, by decide⟩) = some (.base (.ADDI .x6 .x0 0x018#12)) := rfl
+theorem cdm_29 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨29, by decide⟩) = some (.base (.BGEU .x20 .x6 0x0080#13)) := rfl
+theorem cdm_32 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨32, by decide⟩) = some (.base (.BGEU .x10 .x22 0x0068#13)) := rfl
+theorem cdm_37 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨37, by decide⟩) = some (.base (.BNE .x7 .x0 0x0020#13)) := rfl
+theorem cdm_38 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨38, by decide⟩) = some (.base (.ADDI .x13 .x10 0x001#12)) := rfl
+theorem cdm_39 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨39, by decide⟩) = some (.base (.BGEU .x13 .x22 0x0018#13)) := rfl
+theorem cdm_42 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨42, by decide⟩) = some (.base (.BNE .x14 .x15 0x000c#13)) := rfl
+theorem cdm_43 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨43, by decide⟩) = some (.base (.ADDI .x10 .x10 0x002#12)) := rfl
+theorem cdm_44 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨44, by decide⟩) = some (.base (.JAL .x0 0x000020#21)) := rfl
+theorem cdm_45 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨45, by decide⟩) = some (.base (.ADDI .x14 .x0 0x011#12)) := rfl
+theorem cdm_46 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨46, by decide⟩) = some (.base (.BGEU .x20 .x14 0x0010#13)) := rfl
+theorem cdm_49 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨49, by decide⟩) = some (.base (.JAL .x0 0x00000c#21)) := rfl
+theorem cdm_57 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨57, by decide⟩) = some (.base (.JAL .x0 0x1fff9c#21)) := rfl
+theorem cdm_60 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨60, by decide⟩) = some (.base (.JAL .x0 0x1fff80#21)) := rfl
+theorem cdm_83 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨83, by decide⟩) = some (.base (.BNE .x10 .x23 0x044c#13)) := rfl
+theorem cdm_101 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨101, by decide⟩) = some (.base (.BGEU .x20 .x12 0x0038#13)) := rfl
+theorem cdm_102 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨102, by decide⟩) = some (.base (.BGEU .x11 .x13 0x0018#13)) := rfl
+theorem cdm_114 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨114, by decide⟩) = some (.base (.JAL .x0 0x1fffcc#21)) := rfl
+theorem cdm_115 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨115, by decide⟩) = some (.base (.BNE .x10 .x0 0x03cc#13)) := rfl
+theorem cdm_122 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨122, by decide⟩) = some (.base (.BGEU .x20 .x29 0x004c#13)) := rfl
+theorem cdm_132 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨132, by decide⟩) = some (.base (.BLTU .x11 .x12 0x1fec#13)) := rfl
+theorem cdm_140 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨140, by decide⟩) = some (.base (.JAL .x0 0x1fffb8#21)) := rfl
+theorem cdm_143 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨143, by decide⟩) = some (.base (.BGEU .x20 .x30 0x00a4#13)) := rfl
+theorem cdm_168 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨168, by decide⟩) = some (.base (.BGEU .x12 .x13 0x0034#13)) := rfl
+theorem cdm_169 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨169, by decide⟩) = some (.base (.ADD .x14 .x11 .x12)) := rfl
+theorem cdm_170 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨170, by decide⟩) = some (.base (.BGEU .x14 .x29 0x002c#13)) := rfl
+theorem cdm_180 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨180, by decide⟩) = some (.base (.JAL .x0 0x1fffd0#21)) := rfl
+theorem cdm_181 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨181, by decide⟩) = some (.base (.BNE .x10 .x0 0x02c4#13)) := rfl
+theorem cdm_182 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨182, by decide⟩) = some (.base (.ADDI .x20 .x20 0x001#12)) := rfl
+theorem cdm_183 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨183, by decide⟩) = some (.base (.JAL .x0 0x1fff60#21)) := rfl
+theorem cdm_190 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨190, by decide⟩) = some (.base (.BGEU .x20 .x31 0x0038#13)) := rfl
+theorem cdm_200 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨200, by decide⟩) = some (.base (.BLTU .x11 .x12 0x1fec#13)) := rfl
+theorem cdm_203 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨203, by decide⟩) = some (.base (.JAL .x0 0x1fffcc#21)) := rfl
+theorem cdm_217 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨217, by decide⟩) = some (.base (.BGEU .x20 .x27 0x00a0#13)) := rfl
+theorem cdm_232 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨232, by decide⟩) = some (.base (.BLTU .x10 .x11 0x1fe8#13)) := rfl
+theorem cdm_242 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨242, by decide⟩) = some (.base (.BLTU .x10 .x11 0x1fe8#13)) := rfl
+theorem cdm_243 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨243, by decide⟩) = some (.base (.JAL .x1 0x0001d8#21)) := rfl
+theorem cdm_256 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨256, by decide⟩) = some (.base (.JAL .x0 0x1fff64#21)) := rfl
+theorem cdm_268 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨268, by decide⟩) = some (.base (.ADDI .x6 .x0 0x018#12)) := rfl
+theorem cdm_269 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨269, by decide⟩) = some (.base (.BGEU .x20 .x6 0x0128#13)) := rfl
+theorem cdm_272 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨272, by decide⟩) = some (.base (.BGEU .x8 .x27 0x0110#13)) := rfl
+theorem cdm_280 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨280, by decide⟩) = some (.base (.BNE .x10 .x0 0x0028#13)) := rfl
+theorem cdm_281 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨281, by decide⟩) = some (.base (.ADDI .x10 .x8 0x001#12)) := rfl
+theorem cdm_282 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨282, by decide⟩) = some (.base (.BGEU .x10 .x27 0x0020#13)) := rfl
+theorem cdm_285 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨285, by decide⟩) = some (.base (.BNE .x11 .x13 0x0014#13)) := rfl
+theorem cdm_289 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨289, by decide⟩) = some (.base (.JAL .x0 0x000044#21)) := rfl
+theorem cdm_290 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨290, by decide⟩) = some (.base (.ADDI .x10 .x0 0x011#12)) := rfl
+theorem cdm_291 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨291, by decide⟩) = some (.base (.BGEU .x20 .x10 0x0010#13)) := rfl
+theorem cdm_294 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨294, by decide⟩) = some (.base (.JAL .x0 0x00000c#21)) := rfl
+theorem cdm_297 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨297, by decide⟩) = some (.base (.ANDI .x10 .x12 0x001#12)) := rfl
+theorem cdm_298 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨298, by decide⟩) = some (.base (.BNE .x10 .x0 0x0014#13)) := rfl
+theorem cdm_302 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨302, by decide⟩) = some (.base (.JAL .x0 0x000010#21)) := rfl
+theorem cdm_308 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨308, by decide⟩) = some (.base (.BGEU .x10 .x11 0x0020#13)) := rfl
+theorem cdm_309 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨309, by decide⟩) = some (.base (.ADDI .x14 .x20 0x010#12)) := rfl
+theorem cdm_310 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨310, by decide⟩) = some (.base (.JAL .x1 0x00034c#21)) := rfl
+theorem cdm_314 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨314, by decide⟩) = some (.base (.JAL .x1 0x0002d0#21)) := rfl
+theorem cdm_315 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨315, by decide⟩) = some (.base (.JAL .x0 0x000028#21)) := rfl
+theorem cdm_316 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨316, by decide⟩) = some (.base (.ADDI .x14 .x20 0x060#12)) := rfl
+theorem cdm_317 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨317, by decide⟩) = some (.base (.JAL .x1 0x000330#21)) := rfl
+theorem cdm_320 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨320, by decide⟩) = some (.base (.BGEU .x10 .x11 0x0014#13)) := rfl
+theorem cdm_339 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨339, by decide⟩) = some (.base (.JAL .x0 0x1ffef4#21)) := rfl
+theorem cdm_342 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨342, by decide⟩) = some (.base (.JAL .x0 0x1ffed8#21)) := rfl
+theorem cdm_345 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨345, by decide⟩) = some (.base (.BNE .x6 .x7 0x0034#13)) := rfl
+theorem cdm_348 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨348, by decide⟩) = some (.base (.BNE .x6 .x7 0x0028#13)) := rfl
+theorem cdm_351 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨351, by decide⟩) = some (.base (.BNE .x6 .x7 0x001c#13)) := rfl
+theorem cdm_354 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨354, by decide⟩) = some (.base (.BNE .x6 .x7 0x0010#13)) := rfl
+theorem cdm_357 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨357, by decide⟩) = some (.base (.ECALL)) := rfl
+theorem cdm_360 : decodeInstruction (packedGetDiv 32 CommitGolf.Artifact.checkCode ⟨360, by decide⟩) = some (.base (.ECALL)) := rfl
+
+end CheckDecode
+
+end CommitGolfCandidate
