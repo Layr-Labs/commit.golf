@@ -31,15 +31,15 @@ theorem initialFlags (td : Trapdoor) (ps : Positions) : Marked ps 0 (initial td 
 
 theorem enter (td : Trapdoor) (ps : Positions) (batch : ps.card=128) (tree : Levels) (salt : SaltTape)
     (s0 : MachineState) (ready : S4.Open.ReadyAtOne td ps s0) :
-    ∃ s,Runs .opening s0 s 16 16 ∧ s.pc=pcAt 21019 ∧ Frame td ps tree salt 0 0 s := by
+    ∃ s,Runs .opening s0 s 16 16 ∧ s.pc=pcAt 21147 ∧ Frame td ps tree salt 0 0 s := by
   have count : s0.getReg .x16=W 128:=(ready.regs .x16 (by simp)).trans (congrArg W batch)
-  have at0 : s0.pc=pcAt 21003:=by
+  have at0 : s0.pc=pcAt 21131:=by
     have h:=ready.pc;rw [if_pos batch] at h;exact h.trans rfl
   have start : HAgree abiRegs s0:=by
     intro r w h
     cases r <;> simp only [abiRegs,Option.some.injEq,reduceCtorEq] at h
     all_goals subst w;first | exact count | rfl | exact ready.regs _ (by simp)
-  obtain ⟨z,r3,ip,v3,m3,_⟩:=runHeader 21003 16 s0 _ fastSetup at0 start fastSetupFacts (by decide)
+  obtain ⟨z,r3,ip,v3,m3,_⟩:=runHeader 21131 16 s0 _ fastSetup at0 start fastSetupFacts (by decide)
   have get (r : Reg) (v : Word) (h : expected r=some v) :=v3 r v (bootKnown r v h)
   have oldByte : ScratchOnly s0 z:=
     fun q h out=>m3 _ h out

@@ -29,10 +29,10 @@ theorem resumeMode (ps : Positions) (s : MachineState) (pc : s.pc=pcAt 1)
   · simpa only [resumeState,modePC,resumeSteps,if_neg b,decide_eq_false b,Bool.false_eq_true,ite_false] using test
 
 /-- The writers' handoff state. The rebuild prelude performs the mode test of word 1 itself and enters at the mode
-entry (39192: the S10 batch writer's register setup; 5275: the ordinary writer). The writers read only x12, x13, x15 and x16 of the
+entry (39320: the S10 batch writer's register setup; 5275: the ordinary writer). The writers read only x12, x13, x15 and x16 of the
 registers the prelude may change; the other registers are left as the prelude leaves them. -/
 structure ReadyAtOne (td : Trapdoor) (ps : Positions) (s : MachineState) : Prop where
-  pc : s.pc=pcAt (if ps.card=128 then 39192 else 5275)
+  pc : s.pc=pcAt (if ps.card=128 then 39320 else 5275)
   regs : ∀ r,r=.x12 ∨ r=.x13 ∨ r=.x15 ∨ r=.x16 → s.getReg r=(initial td ps).getReg r
   bytes : ∀ q,q<2^36 → Machine.byte s q=Machine.byte (initial td ps) q
 theorem ReadyAtOne.sources {td ps s} (r : ReadyAtOne td ps s) : Sources td ps s :=

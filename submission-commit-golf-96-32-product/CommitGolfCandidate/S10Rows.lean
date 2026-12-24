@@ -33,33 +33,24 @@ structure Frame (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTap
   cursor : Good tree salt ps → Cursor (tape tree salt ps) (4026*(64*t+l)) s
 
 set_option maxRecDepth 20000 in
-private theorem finalMark (s : MachineState) (i : Index) (ix : s.getReg .x28=W (i.val/3/128))
-    (fb : s.getReg .x24=512) (one : s.getReg .x25=1) :
+private theorem finalMark (s : MachineState) (i : Index) (ix : s.getReg .x28=W (i.val/3/128/128))
+    (one : s.getReg .x25=1) :
     let n:=nodeIndex i.val 15
-    ∃ z,Straight s [.SRLI .x8 .x28 7,.SB .x8 .x25 (imm12 512)] z ∧ Kept s z ∧ z.getReg .x20=s.getReg .x20 ∧
+    ∃ z,Straight s [.SB .x28 .x25 (imm12 512)] z ∧ Kept s z ∧ z.getReg .x20=s.getReg .x20 ∧
       Wrote s z (512+n) 1 (fun _=>1) := by
   let n:=nodeIndex i.val 15
-  let u:=alu s .x8 (W n)
-  have a:=shiftR s .x8 .x28 7 (by decide)
   have ixBound : i.val<16777216:=i.isLt
-  rw [ix,Machine.shr _ _ (by omega),show i.val/3/128/2^7=n by dsimp [n,nodeIndex,span];omega] at a
-  have addr : u.getReg .x8+signExtend12 (imm12 512)=W (512+n):=
-    (smallAddr u .x8 n 512 (aluGet _ _ _ (by decide)) (by decide)).trans (congrArg W (Nat.add_comm _ _))
-  have value : u.getReg .x25=1:=(aluKeep _ _ _ _ (by decide)).trans one
-  let w:=execInstrBr u (.SB .x8 .x25 (imm12 512))
+  have index : s.getReg .x28=W n:=ix.trans (congrArg W (by dsimp [n,nodeIndex,span];omega))
+  have addr : s.getReg .x28+signExtend12 (imm12 512)=W (512+n):=
+    (smallAddr s .x28 n 512 index (by decide)).trans (congrArg W (Nat.add_comm _ _))
+  let w:=execInstrBr s (.SB .x28 .x25 (imm12 512))
   have limit : n<342:=by dsimp [n,nodeIndex,span];omega
-  have valid : memoryArgumentsValid u (.SB .x8 .x25 (imm12 512))=true:=by
+  have valid : memoryArgumentsValid s (.SB .x28 .x25 (imm12 512))=true:=by
     change accessValid _ 1=true;rw [addr];apply Safe.valid;exact ⟨by change 512+n+1≤68719476736;omega,Nat.mod_one _⟩
-  have c : Straight u [.SB .x8 .x25 (imm12 512)] w:=.one (by simp only [ordinaryStep,if_pos valid];rfl) rfl
-  have kept (k : Reg) (a : k≠.x8) : w.getReg k=s.getReg k:=
-    (show w.getReg k=u.getReg k by cases k <;> rfl).trans (aluKeep s .x8 _ k a.symm)
-  refine ⟨w,a.append c,fun k h=>kept k (by intro e;subst k;contradiction),
-    kept _ (by decide),?_⟩
-  have store:=Machine.storedFlag u (512+n) (1 : Byte) (by omega)
-  have equal : w.mem=(u.setByte (W (512+n)) 1).mem:=by simp only [w,execInstrBr,addr,value];rfl
-  have eqv:=store.mem equal
-  intro q h
-  exact (eqv q h).trans (by rfl)
+  have c : Straight s [.SB .x28 .x25 (imm12 512)] w:=.one (by simp only [ordinaryStep,if_pos valid];rfl) rfl
+  refine ⟨w,c,fun k _=>by cases k <;> rfl,rfl,?_⟩
+  have equal : w.mem=(s.setByte (W (512+n)) 1).mem:=by simp only [w,execInstrBr,addr,one];rfl
+  exact (Machine.storedFlag s (512+n) (1 : Byte) (by omega)).mem equal
 
 theorem recordRun (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (stored : Storage td tree salt) (batch : ps.card=128) (t l : Nat) (bt : t<2) (bl : l<64)
     (s : MachineState) (f : Frame td ps tree salt t l s) :
@@ -68,8 +59,8 @@ theorem recordRun (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltT
   let i:=recordIndex ps r
   have inside : r<ps.card:=by dsimp [r];omega
   obtain ⟨u,body,frame,keep,loc,bytes⟩:=fieldsRun td ps tree salt stored batch t l bt bl s f.sources f.table f.consts f.out f.cursor 17 le_rfl
-  have carry : u.getReg .x28=W (i.val/3/128):=loc _ _ rfl
-  obtain ⟨z,mark,kept,carryWord,wr⟩:=finalMark u i carry ((keep _ rfl).trans f.flagBase) ((keep _ rfl).trans f.one)
+  have carry : u.getReg .x28=W (i.val/3/128/128):=loc _ _ rfl
+  obtain ⟨z,mark,kept,carryWord,wr⟩:=finalMark u i carry ((keep _ rfl).trans f.one)
   have pres:=keep.trans kept
   have nodeLim : nodeIndex i.val 15<342:=by have h:=i.isLt;change i.val<16777216 at h;change i.val/49152<342;omega
   have away (q : Nat) (above : 1024≤q) (h : q<2^64) : byte z q=byte u q:=(wr q h).trans (if_neg (by omega))

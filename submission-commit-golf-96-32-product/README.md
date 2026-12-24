@@ -1,8 +1,16 @@
-# Rebalanced chained widths and 32-trial cap tail (`837,473,256 × 69,353`)
+# Reusing serializer quotients and the commitment pointer (`837,472,993 × 69,353`)
 
-This 96-byte compression candidate certifies commitment in `837,375,647` cycles, 128-position opening in `97,609` cycles, and `69,353` proof bytes. Total prover work is `837,473,256` cycles and the scalar score is `58,081,282,723,368`.
+This 96-byte compression candidate claims `837,375,643` commit cycles, `97,350` opening cycles for 128 positions, and `69,353` proof bytes. The score is `58,081,264,483,529`, an improvement of `18,239,839` over `2a2949a4`.
 
-## Rebalanced chained heights 8..15 and a five-bit trial tail (69,353 bytes)
+- The rebuild prelude skips the unused level-5 pointer in x27. Its 23-word initialization starts at word 69,670, bringing the prelude to 42,412 cycles.
+- The serializer keeps both successive quotients in x28 and uses the last one directly for the flag store. This saves two cycles per 4,026-bit row, or 256 cycles for 128 rows. Setup starts at global word 39,320. The 24,906-word tile occupies local words 21,147 through 46,052, followed by the original latch and cap section. Serialization takes 54,938 cycles.
+- The commit setup jumps from word 32,787 to 32,792 and sets the leaf-loop sentinel to x26 minus 256. The jump and five additions save four cycles. The leaf loop still starts at word 32,797.
+
+Certificate target is `Certificate submission 69353 837375643 97350`.
+
+## Baseline `2a2949a4`
+
+### Rebalanced chained heights 8..15 and a five-bit trial tail (69,353 bytes)
 
 The chained schedule for heights 8..15 moves from calls `[2,4,6,8,15,15,15,15]` / widths `[236,234,233,232,230,230,230,230]`
 to calls `[2,4,11,11,15,15,11,11]` / widths `[236,234,231,231,230,230,231,231]`. Every height keeps the density

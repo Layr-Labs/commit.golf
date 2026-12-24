@@ -153,16 +153,16 @@ theorem commit_fetch_commitPrefixInstr (state : MachineState) (idx : Nat) (hlo :
 
 def commitMid0Instr : Nat → Instruction
   | 32786 => .base (.ADDI .x0 .x0 0)
-  | 32787 => .base (.ADDI .x5 .x0 (0#12))
-  | 32788 => .base (.ADDI .x11 .x0 (96#12))
-  | 32789 => .base (.ADDI .x13 .x0 (0#12))
-  | 32790 => .base (.ADDI .x10 .x8 (3840#12))
-  | 32791 => .base (.ADDI .x6 .x0 (1023#12))
-  | 32792 => .base (.SLLI .x6 .x6 (11#6))
-  | 32793 => .base (.ADDI .x6 .x6 (2047#12))
-  | 32794 => .base (.SLLI .x6 .x6 (11#6))
-  | 32795 => .base (.ADDI .x6 .x6 (1792#12))
-  | 32796 => .base (.ADD .x19 .x8 .x6)
+  | 32787 => .base (.JAL .x0 (20#21))
+  | 32788 => .base (.ADDI .x0 .x0 0)
+  | 32789 => .base (.ADDI .x0 .x0 0)
+  | 32790 => .base (.ADDI .x0 .x0 0)
+  | 32791 => .base (.ADDI .x0 .x0 0)
+  | 32792 => .base (.ADDI .x5 .x0 (0#12))
+  | 32793 => .base (.ADDI .x11 .x0 (96#12))
+  | 32794 => .base (.ADDI .x13 .x0 (0#12))
+  | 32795 => .base (.ADDI .x10 .x8 (3840#12))
+  | 32796 => .base (.ADDI .x19 .x26 (3840#12))
   | _ => .base .EBREAK
 
 private theorem decode_commitMid0Instr (i : Fin 11) :

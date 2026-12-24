@@ -38,9 +38,11 @@ def fixed (tile : Nat) : NRegs
   | .x16=>some (tableBase+56) | .x27=>some 3 | _=>none
 def high (i h : Nat) := (blockIndex i (group h)/128)*6144/2^(part h)
 def pointer (i h : Nat) := tableBase+8192*group h+64*(blockIndex i (group h)%128)
+/-- At field entry, x28 has discarded seven bits for each group already started. -/
+def rowQuotient (i q : Nat) := if q≤3 then i/3 else if q≤10 then i/3/128 else i/3/128/128
 def locals (i q : Nat) : NRegs
   | .x8=>if q=1 then some i else none
-  | .x28=>if 2≤q then some (if q≤10 then i/3 else i/3/128) else none
+  | .x28=>if 2≤q then some (rowQuotient i q) else none
   | .x21=>if q=1 ∨ q=2 then some (rowBase-440+92*i) else
       if 3≤q ∧ q<17 ∧ part (q-3)≠0 then some (high i (q-3)) else none
   | .x22=>if q=1 ∨ q=2 then some (tableBase+56+64*(i%6)) else none
@@ -55,9 +57,9 @@ def addressOps (lane q : Nat) : List Op :=
   else if q=2 then [.ld .x14 .x22 768 17,.add .x12 .x21 .x14]
   else
     let h:=q-3;let j:=part h;let g:=group h
-    (if j=0 then (if g=0 then [] else [Op.shr .x28 .x28 7])++
-      [.mask .x6 .x28 7,.shl .x6 .x6 6,.add .x14 (if g=0 then .x1 else .x2) .x6,
-       .shr .x21 .x28 7,.shl .x6 .x21 11,.shl .x21 .x21 12,.add .x21 .x21 .x6] else [])++
+    (if j=0 then
+      [Op.mask .x6 .x28 7,.shl .x6 .x6 6,.add .x14 (if g=0 then .x1 else .x2) .x6,
+       .shr .x28 .x28 7,.shl .x6 .x28 11,.shl .x21 .x28 12,.add .x21 .x21 .x6] else [])++
     [.ld .x12 .x14 (8*j) q,.add .x12 .x12 .x21]++(if j<6 then [.shr .x21 .x21 1] else [])
 
 def logicalSource (i q : Nat) :=
@@ -90,7 +92,7 @@ def rowOff (l : Nat) := 4026*l-64*((4026*lead l)/64)
 def fieldCode (l q : Nat) := (addressOps l q).map Op.code ++ emitCode (widthAt q) (rowOff l+offsetAt q)
 def rowBytes (l : Nat) := 8*((4026*(lead l+4))/64-(4026*lead l)/64)
 def markCode (l : Nat) : List Instr :=
-  [.SRLI .x8 .x28 7,.SB .x8 .x25 (imm12 512)]++(if l%4=3 then [.ADDI .x19 .x19 (imm12 (rowBytes l))] else [])
+  [.SB .x28 .x25 (imm12 512)]++(if l%4=3 then [.ADDI .x19 .x19 (imm12 (rowBytes l))] else [])
 def rowCode (l : Nat) := (List.range 17).flatMap (fieldCode l)++markCode l
 def tileCode := (List.range 64).flatMap rowCode
 end CommitGolfCandidate.S10
