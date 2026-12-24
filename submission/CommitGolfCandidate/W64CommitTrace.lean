@@ -21,7 +21,7 @@ def body (m : Message) (k : Key) : Trace := Outer.outer 0 1024 (start m k) >>= f
 def mid (o : Oracle) (m : Message) (k : Key) := Outer.fixedOuter o 0 1024 (start m k)
 def stage (o : Oracle) (m : Message) (k : Key) := Block.fixedLOuter o 0 1024 (seq (mid o m k) Block.initOps)
 def terminal (o : Oracle) (m : Message) (k : Key) := Upper.finalState o 16 (upperStart (stage o m k))
-def output (s : MachineState) : Execution := ⟨.success,rootPrefix s 10,502916231,43470847⟩
+def output (s : MachineState) : Execution := ⟨.success,rootPrefix s 10,502916229,43470847⟩
 
 theorem init_lat (s : MachineState) (r : Outer.At s 1024) : Block.LAt (seq s Block.initOps) 0 := by
   have ix : Tile.first 1024=Tile.boundary 1023 := by decide
