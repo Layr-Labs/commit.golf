@@ -300,6 +300,36 @@ theorem chainRootP {p w : Nat} (cov : covers p (chainH 4063 64) = true) :
     st.x13.trans r.kind,bd.2,by omega⟩⟩,st.rest,?_⟩
   exact ⟨(chain2.x15 s).trans cur.fast,(chain2.x22 s).trans cur.slow,(chain2.x23 s).trans cur.used⟩
 
+theorem levelPKN {p n w : Nat} (block : covers p (rowsUN 64 1 n) = true)
+    (wa : w%8=0) (lim : w+32*(n+1) ≤ 8192) :
+    Piece (SrcK w) (fun s => Low s ∧ Keyed s) p (p+4*n+2) 0 (11*n+9) (n+1) := by
+  intro s a b u pc g cur hu aw bw
+  rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu,Nat.mul_zero,Nat.add_zero]
+  obtain ⟨⟨r,x,hx,xa,xb⟩,c,hc,key⟩ := g
+  have built := rebuildUN (by decide) (by decide) (by decide) n block pc cur
+    (row_any x w r.tag hx r.bytes r.dst r.kind) xa wa (by omega) lim
+  rw [show (10+1)*n+(8+1) = 11*n+9 by ring,show p+(3+1)*n+(1+1) = p+4*n+2 by ring] at built
+  apply built.imp
+  rintro t ⟨pt,st,ct,-,kt⟩
+  have keep : Keep s t := ⟨st,st.rest.x5⟩
+  exact ⟨pt,⟨r.low.keep keep,c,hc,kt.trans key⟩,st.rest,ct⟩
+
+theorem chainRootPN {p : Nat} (cov : covers p (chainH 4063 64) = true) :
+    Piece (fun s => Low s ∧ Keyed s) (fun s => Low s ∧ ∃ x, RootIn x s) p (p+2) 0 2 0 := by
+  intro s a b u pc g cur hu aw bw
+  rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu,Nat.mul_zero,Nat.add_zero]
+  obtain ⟨r,c,hc,key⟩ := g
+  have run := straight pc cov (chain2.ok s)
+  rw [show price (chainH 4063 64) = 2 from rfl] at run
+  apply run.imp
+  rintro _ ⟨pt,rfl⟩
+  have st := chain2.stable s
+  have bd := chain2_bound ⟨c,hc⟩
+  dsimp only at bd
+  refine ⟨pt,⟨r.keep st.keepR,_,⟨st.x5.trans r.tag,chain2.val s c hc key,st.x11.trans r.bytes,
+    st.x13.trans r.kind,bd.2,by omega⟩⟩,st.rest,?_⟩
+  exact ⟨(chain2.x15 s).trans cur.fast,(chain2.x22 s).trans cur.slow,(chain2.x23 s).trans cur.used⟩
+
 /-- A sibling whose children sit at the fixed scratch offset `c` from the level-one base. -/
 theorem setRootP {p c : Nat} (cov : covers p (setX c) = true) (cs : c%8=0) (cb : 2048+c+64 ≤ 8192)
     (cl : c < 2048) :

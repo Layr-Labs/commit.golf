@@ -71,7 +71,7 @@ def RecordBody : Prop :=
    s.getReg .x5 = 0 → s.getReg .x9 = 8589934592 → s.getReg .x28 = 9126805504 →
    s.getReg .x18 = bv i → Readable i → (s.getMem (s.getReg .x18)).toNat < 16777216 →
    Consts s → u < 64 → Space a 384 → Space b 88 →
-   Seg s (844+5*((u+626)/64)) 59 (fun v => At 3418 v ∧ Rest s v ∧
+   Seg s (843+5*((u+626)/64)) 59 (fun v => At 3417 v ∧ Rest s v ∧
       Cursor a (b+8*((u+626)/64)) ((u+626)%64) v)
 
 end C19B.Op

@@ -154,4 +154,69 @@ theorem jump_stage {lag : Nat} (o : Oracle) (td : TD) {P : MachineState → Prop
 theorem jal_same (s : MachineState) (off : BitVec 21) :
     SameRegs s (execInstrBr s (.JAL .x0 off)) := ⟨Protect.refl _,fun _ => rfl⟩
 
+theorem row_lastUN (o : Oracle) (td : TD) {s : MachineState} {p e x y c a b u j : Nat}
+    (he : e ≤ 1) (cov : covers p (lastUN e) = true) (pc : At p s)
+    (cur : Cursor a b u s) (row : Row x y c s) (xa : x%8=0) (ya : y%8=0)
+    (xb : x+64 ≤ 68719476736) (yb : y ≤ 8192)
+    (lo : 524288 ≤ j) (hi : j < LENGTH) (trimmed : e = if j < LENGTH/2 then 1 else 0)
+    (left : readBuffer s x 32 = nodes (sparse td) o.compression (2*j))
+    (right : readBuffer s (x+32) 32 = nodes (sparse td) o.compression (2*j+1)) :
+    FixedCut o s (1+e) (8+e) 1 (fun v => At (p+(1+e)) v ∧ Save s v ∧
+      Cursor a b u v ∧ v.getReg .x24 = s.getReg .x24 ∧ Away s v y 32 ∧
+      readBuffer v y 32 = nodes (sparse td) o.compression j ∧
+      v.getReg .x10 = bv x ∧ v.getReg .x27 = s.getReg .x27) := by
+  obtain ⟨call,rest⟩ := covers_at cov
+  obtain ⟨cut,_⟩ := trim_of_covers (l := []) he (by simpa using rest)
+  refine (rebuild_cut o td pc call cut row xa ya xb yb lo hi trimmed left right).imp ?_
+  rintro t ⟨pt,val,rg,fr⟩
+  have mem : Away s t y 32 := fr
+  have g : SameRegs s t := ⟨mem.protect (by omega),rg⟩
+  have r := row.move g
+  rw [Nat.add_assoc] at pt
+  exact ⟨pt,g.stable.save,⟨(g.cursor cur).fast,(g.cursor cur).slow,(g.cursor cur).used⟩,
+    rg .x24,fr,val,r.source,rg .x27⟩
+
+theorem rebuild_rowsUN (o : Oracle) (td : TD) {p d e a b u c : Nat}
+    (he : e ≤ 1) (hd : d < 2048) (good : d%8=0) (lod : 64 ≤ d)
+    (n : Nat) {x y j : Nat} {s : MachineState} (cov : covers p (rowsUN d e n) = true)
+    (pc : At p s) (cur : Cursor a b u s) (row : Row x y c s)
+    (ya : y%8=0) (yb : y+32*(n+1) ≤ 8192)
+    (ins : Inputs td o s x y d j (n+1) e) :
+    FixedCut o s ((3+e)*n+(1+e)) ((10+e)*n+(8+e)) (n+1) (fun v =>
+      At (p+(3+e)*n+(1+e)) v ∧ Save s v ∧
+      Cursor a b u v ∧ v.getReg .x24 = s.getReg .x24 ∧ Away s v y (32*(n+1)) ∧
+      HeapRow td o v y j (n+1) ∧ v.getReg .x10 = bv (x+d*n) ∧ v.getReg .x27 = s.getReg .x27) := by
+  induction n generalizing s x y j p with
+  | zero =>
+    rw [rowsUN] at cov
+    obtain ⟨xa,xb,_,lo,hi,trimmed,l,r⟩ := ins 0 (by omega)
+    simp only [Nat.mul_zero,Nat.add_zero] at xa xb l r
+    simp only [Nat.mul_zero,Nat.zero_add,Nat.add_zero,Nat.mul_one]
+    apply (row_lastUN o td (j := j) he cov pc cur row xa ya xb (by omega) lo hi trimmed l r).imp
+    rintro v ⟨pv,sv,cv,cc,m,h,xv,kv⟩
+    refine ⟨pv,sv,cv,cc,m,?_,xv,kv⟩
+    intro i hi
+    rw [show i=0 by omega,Nat.mul_zero,Nat.add_zero,Nat.add_zero]; exact h
+  | succ n ih =>
+    rw [rowsUN,covers_append,rowU_len he] at cov
+    obtain ⟨xa,xb,_,lo,hi,trimmed,l,r⟩ := ins 0 (by omega)
+    simp only [Nat.mul_zero,Nat.add_zero] at xa xb l r
+    rw [show (3+e)*(n+1)+(1+e) = (3+e)+((3+e)*n+(1+e)) by ring,
+      show (10+e)*(n+1)+(8+e) = (10+e)+((10+e)*n+(8+e)) by ring,
+      show n+1+1 = 1+(n+1) by omega]
+    have step := row_stepU o td (j := j) he hd cov.1 pc cur row xa ya xb (by omega) lo hi trimmed l r
+    refine step.bind (r := n+1) (m := (3+e)*n+(1+e)) (d := (10+e)*n+(8+e)) ?_
+    rintro v ⟨pv,sv,rv,cv,cc,m,h,kv⟩
+    apply (ih cov.2 pv cv rv (by omega) (by omega) (ins.tail m)).imp
+    rintro t ⟨pt,st,ct,carry,keep,out,xt,kt⟩
+    refine ⟨by rw [show p+(3+e)*(n+1)+(1+e) = p+(3+e)+(3+e)*n+(1+e) by ring]; exact pt,
+      sv.trans st,ct,carry.trans cc,?_,?_,by rw [xt]; congr 1; ring,kt.trans kv⟩
+    · rw [show 32*(1+(n+1)) = 32+32*(n+1) by omega]
+      exact m.join keep
+    · rintro (_|i) hi
+      · simp only [Nat.mul_zero,Nat.add_zero]
+        exact (keep.digest ya (by omega) (Or.inl le_rfl)).trans h
+      · rw [show y+32*(i+1)=y+32+32*i by omega,show j+(i+1)=j+1+i by omega]
+        exact out i (by omega)
+
 end C20B

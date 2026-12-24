@@ -22,7 +22,7 @@ theorem commit_ledger : commitSteps = 338973244 ∧ commitSteps ≤ 2^31 ∧
 
 def tailBits (k f l : Nat) := 626*k + 46*f - 7*l
 def wire (k f l : Nat) := 384*k + 24*f + (tailBits k f l + 7)/8
-def openSteps (k f l : Nat) := 1428 + 385*k + 22*f + l + 5*(tailBits k f l/64)
+def openSteps (k f l : Nat) := 1428 + 384*k + 22*f + l + 5*(tailBits k f l/64)
 def openCycles (k f l : Nat) := openSteps k f l + 7*(62*k) + 29*k + 3*(5+3*k)
 def checkSteps (k f l u a : Nat) :=
   14415 + 763*k + 3*(k-u) + 24*f + l + 6*(tailBits k f l/64) + 8*a
@@ -46,14 +46,14 @@ theorem frontier_bounds {k f l u r s t : Nat} (c : Counts k f l u r s t) :
   omega
 
 theorem batch_bound {f l u r s t : Nat} (c : Counts BATCH f l u r s t) :
-    wire BATCH f l ≤ 66560 ∧ openCycles BATCH f l ≤ 124067 := by
+    wire BATCH f l ≤ 66560 ∧ openCycles BATCH f l ≤ 123939 := by
   obtain ⟨hf,hl,hw⟩ := frontier_bounds c
   unfold wire openCycles openSteps tailBits BATCH
   omega
 
 theorem attainable_counts :
     Counts 128 256 256 128 128 128 126 ∧
-    wire 128 256 256 = 66560 ∧ openCycles 128 256 256 ≤ 124067 := by
+    wire 128 256 256 = 66560 ∧ openCycles 128 256 256 ≤ 123939 := by
   refine ⟨?_,by decide,by decide⟩
   constructor <;> decide
 

@@ -131,4 +131,50 @@ theorem rebuildU {p d e a b u c : Nat} (he : e ≤ 1) (hd : d < 2048) (good : d%
     · rw [dt]; congr 1; omega
     · rw [xt]; congr 1; ring
 
+def lastUN (e : Nat) : List Instr := .ECALL :: trimL e
+def rowsUN (d e : Nat) : Nat → List Instr
+  | 0 => lastUN e
+  | n+1 => rowU d e ++ rowsUN d e n
+
+theorem lastRowUN {p e x y c a b u : Nat} {s : MachineState} (he : e ≤ 1)
+    (cov : covers p (lastUN e) = true) (pc : At p s) (cur : Cursor a b u s)
+    (row : Row x y c s) (xa : x%8=0) (ya : y%8=0) (xb : x+64 ≤ 68719476736) (yb : y ≤ 8192) :
+    Seg s (8+e) 1 (fun v => At (p+(1+e)) v ∧ Save s v ∧
+      Cursor a b u v ∧ v.getReg .x10 = bv x ∧ v.getReg .x27 = s.getReg .x27) := by
+  obtain ⟨call,rest⟩ := covers_at cov
+  obtain ⟨cut,_⟩ := trim_of_covers (l := []) he (by simpa using rest)
+  refine (compress pc call row xa ya xb yb).bind (a := e) (b := 0) ?_
+  rintro t ⟨pt,g⟩
+  apply (trim pt cut (row.move g).dst ya yb).imp
+  rintro z ⟨pz,j⟩
+  have h := g.trans j
+  have r := row.move h
+  rw [show p+1+e = p+(1+e) by omega] at pz
+  exact ⟨pz,h.stable.save,⟨(h.cursor cur).fast,(h.cursor cur).slow,(h.cursor cur).used⟩,
+    r.source,h.reg .x27⟩
+
+theorem rebuildUN {p d e a b u c : Nat} (he : e ≤ 1) (hd : d < 2048) (good : d%8=0)
+    (n : Nat) {x y : Nat} {s : MachineState} (cov : covers p (rowsUN d e n) = true)
+    (pc : At p s) (cur : Cursor a b u s) (row : Row x y c s) (xa : x%8=0) (ya : y%8=0)
+    (xb : x+d*n+64 ≤ 68719476736) (yb : y+32*(n+1) ≤ 8192) :
+    Seg s ((10+e)*n+(8+e)) (n+1) (fun v => At (p+(3+e)*n+(1+e)) v ∧ Save s v ∧
+      Cursor a b u v ∧ v.getReg .x10 = bv (x+d*n) ∧ v.getReg .x27 = s.getReg .x27) := by
+  induction n generalizing s x y p with
+  | zero =>
+    rw [rowsUN] at cov
+    simp only [Nat.mul_zero,Nat.zero_add,Nat.add_zero] at xb ⊢
+    exact lastRowUN he cov pc cur row xa ya xb (by omega)
+  | succ n ih =>
+    rw [rowsUN,covers_append,rowU_len he] at cov
+    rw [show (10+e)*(n+1)+(8+e) = (10+e)+((10+e)*n+(8+e)) by ring,
+      show n+1+1 = 1+(n+1) by omega]
+    refine (cycleU he hd cov.1 pc cur row xa ya (by rw [Nat.mul_succ] at xb; omega) (by omega)).bind ?_
+    rintro v ⟨pv,sv,rv,cv,kv⟩
+    apply (ih cov.2 pv cv rv (by omega) (by omega) (by rw [Nat.mul_succ] at xb; omega)
+      (by omega)).imp
+    rintro t ⟨pt,st,ct,xt,kt⟩
+    refine ⟨by rw [show p+(3+e)*(n+1)+(1+e) = p+(3+e)+(3+e)*n+(1+e) by ring]; exact pt,
+      sv.trans st,ct,?_,kt.trans kv⟩
+    rw [xt]; congr 1; ring
+
 end C19B.Op

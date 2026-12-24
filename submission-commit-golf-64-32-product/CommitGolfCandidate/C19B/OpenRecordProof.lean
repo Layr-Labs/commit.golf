@@ -29,7 +29,7 @@ theorem first_bytes : Piece (fun s => Start s ∧ Consts s) (fun s => WithIndex 
   have r := rt.trans (rz.trans keep.rest)
   exact ⟨pw,⟨gz.idx.stable keep,k.move r⟩,r,cw⟩
 
-theorem whole_record : Piece (fun s => Start s ∧ Consts s) TallK 2943 3418 626 844 59 :=
+theorem whole_record : Piece (fun s => Start s ∧ Consts s) TallK 2943 3417 626 843 59 :=
   Piece.join (first_bytes.join (first_level.join (Piece.keep lowerPath))) upperPath
 
 theorem record_body : RecordBody := by
