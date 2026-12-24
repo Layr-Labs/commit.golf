@@ -113,24 +113,24 @@ theorem salt_stage {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r :
   have sv := stream.move room.left (fun z hz => mem z (by unfold proofBase at hz;omega)) cur carry
   have aw := room.left.fast
   have bw := room.left.slow
-  have hy_eq : (if (v.getReg .x19).toNat % 2 = 0 then 312 else 128) =
-      if i.val % 2 = 0 then 312 else 128 := by
-    rw [idx, bv, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_trans i.isLt (by decide))]
-  apply (saltWords_cut o pv cur aw).reaches.imp
-  rintro t ⟨pt,ct,kt⟩
+  have rs : recoverSalt (sparse r.2) (perm o) i = salts i := read_salt ok.2 i
   have fr : Frame s v := ⟨rest,fun z lo _ => mem z (by omega)⟩
   have hiA : fastEnd fs + 8 < 2^64 := by have := aw.2.1; omega
   have hiB : slowEnd b fs < 2^64 := by have := bw.2.1; omega
-  refine ⟨pt,⟨⟨⟨wi.stable ct.stable,ct.stable.x19.trans idx⟩,kt.trans bud⟩,kv.move ct.stable.rest⟩,
-    fr.trans (ct.frame aw.1 bw.1 hiB hiA),?_⟩
-  rw [hy_eq] at ct
-  have rs : recoverSalt (sparse r.2) (perm o) i = salts i := read_salt ok.2 i
   unfold SaltAt at salt
   by_cases he : i.val % 2 = 0
-  · simp only [he, ↓reduceIte] at ct salt
+  · simp only [he, ↓reduceIte] at pv salt
+    apply (saltEvenTail_cut o pv cur aw).reaches.imp
+    rintro t ⟨pt,ct,kt⟩
+    refine ⟨pt,⟨⟨⟨wi.stable ct.stable,ct.stable.x19.trans idx⟩,kt.trans bud⟩,kv.move ct.stable.rest⟩,
+      fr.trans (ct.frame aw.1 bw.1 hiB hiA),?_⟩
     exact ct.streams sv room (by rw [salt_extract0, rs]; exact salt.1)
       (by rw [salt_extract1, rs]; exact salt.2)
-  · simp only [he, ↓reduceIte] at ct salt
+  · simp only [he, ↓reduceIte] at pv salt
+    apply (saltOddTail_cut o pv cur aw).reaches.imp
+    rintro t ⟨pt,ct,kt⟩
+    refine ⟨pt,⟨⟨⟨wi.stable ct.stable,ct.stable.x19.trans idx⟩,kt.trans bud⟩,kv.move ct.stable.rest⟩,
+      fr.trans (ct.frame aw.1 bw.1 hiB hiA),?_⟩
     exact ct.streams sv room (by rw [salt_extract0, rs]; exact salt.1)
       (by rw [salt_extract1, rs]; exact salt.2)
 

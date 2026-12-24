@@ -8,59 +8,47 @@ set_option maxHeartbeats 1200000
 set_option maxRecDepth 8192
 set_option exponentiation.threshold 2048
 
-/-- The shared argument block and the inverse: the salt words land in scratch and memory at or
-above 328 is unchanged. -/
-theorem perm_cut (o : Oracle) {s : MachineState} {d : TD} {i : Index}
-    (pc : At 2952 s) (sel : Armed s d i)
+/-- The argument block and the inverse at code address `p` (`2949` even, `2961` odd):
+the salt words land in scratch and memory at or above 328 is unchanged. -/
+theorem perm_cut (o : Oracle) {s : MachineState} {p : Nat} {d : TD} {i : Index}
+    (pc : At p s) (hcode : covers p permArgs = true) (hecall : atWord (p+3) = some .ECALL)
+    (hp : 4096 + 4 * (p + 3) + 4 < 18446744073709551616)
+    (sel : Armed s d i)
     (hon : oddSide (o.permutation.symm (raw (sparse d) i)) = !decide (i.val % 2 = 0)) :
-    FixedCut o s 4 33 1 (fun v => At 2956 v ∧
+    FixedCut o s 4 33 1 (fun v => At (p+4) v ∧
       SaltAt i v (recoverSalt (sparse d) (perm o) i) ∧
       (∀ x : Word, 328 ≤ x.toNat → v.mem x = s.mem x) ∧
       ∀ r : Reg, r ∉ [Reg.x11, .x12, .x13] → v.getReg r = s.getReg r) := by
   have valid : linearOK s permArgs := by
     simp only [permArgs,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet];simp
-  refine (fixedStraight (o := o) pc permArgs_code valid).bind (m := 1) (d := 30) (r := 1) ?_
+  refine (fixedStraight (o := o) pc hcode valid).bind (m := 1) (d := 30) (r := 1) ?_
   rintro _ ⟨pt,rfl⟩
-  apply (fixedOracleCall (o := o) (show At 2955 (seq s permArgs) from pt) (by decide +kernel)
+  apply (fixedOracleCall (o := o) (show At (p+3) (seq s permArgs) from pt) hecall
     (show (seq s permArgs).getReg .x5 = 0 from sel.tag) (inverse_args sel)).imp
   intro u hu
   rw [show (seq s permArgs).getReg .x12 = bv 128 from rfl] at hu
   let ans : BitVec 1600 := o.permutation.symm (raw (sparse d) i)
   change u = writeBits (seq s permArgs) (bv 128) ans at hu
   subst hu
-  refine ⟨pc_next pt (by decide), inverse_salt _ o d i hon, perm_frame ans, ?_⟩
+  refine ⟨pc_next pt hp, inverse_salt _ o d i hon, perm_frame ans, ?_⟩
   intro r hr
   rw [writeBits_register]
   cases r <;> first | (simp at hr; done) | rfl
 
-theorem fixedJal (o : Oracle) {s : MachineState} {p q : Nat} {off : BitVec 21}
-    (pc : At p s) (op : atWord p = some (.JAL .x0 off))
-    (dest : (bv (4096 + 4*p) + signExtend21 off).toNat = 4096 + 4*q) :
-    FixedCut o s 1 1 0 (fun t => At q t ∧ t = s.setPC (s.pc + signExtend21 off)) := by
-  apply (fixedOrd (o := o) pc op (by simp) (t := s.setPC (s.pc + signExtend21 off)) (by
-    simp [ordinaryStep, memoryArgumentsValid, memAccess, execInstrBr, MachineState.setReg])).imp
-  rintro _ rfl
-  refine ⟨?_, rfl⟩
-  unfold At at pc ⊢
-  have hpc : s.pc = bv (4096 + 4*p) := by
-    apply BitVec.eq_of_toNat_eq
-    rw [pc, bv, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-  change (s.pc + signExtend21 off).toNat = 4096 + 4*q
-  rw [hpc, dest]
-
-/-- From the parity branch through either arm to the salt copy at 2956. -/
+/-- From the parity branch through either specialized arm to its salt copy (`2953` even, `2965` odd). -/
 theorem arms_cut (o : Oracle) {h : MachineState} {d : TD} {i : Index} (ph : At 2947 h)
     (stored : Stored d h) (tag : h.getReg .x5 = 0) (side : h.getReg .x1 = bv (i.val%2))
     (ptr : h.getReg .x27 = bv (8589934592+pairAt i+208*(i.val%2)))
     (hon : oddSide (o.permutation.symm (raw (sparse d) i)) = !decide (i.val % 2 = 0)) :
-    Reaches o h (fun v => At 2956 v ∧ SaltAt i v (recoverSalt (sparse d) (perm o) i) ∧
+    Reaches o h (fun v => At (if i.val % 2 = 0 then 2953 else 2965) v ∧
+      SaltAt i v (recoverSalt (sparse d) (perm o) i) ∧
       (∀ x : Word, 328 ≤ x.toNat → v.mem x = h.mem x) ∧
       (∀ q : Reg, q ∉ [Reg.x6, .x10, .x11, .x12, .x13, .x27] → v.getReg q = h.getReg q) ∧
       v.getReg .x27 = bv (8589934592+pairAt i-32*(i.val%2))) := by
-  let n := execInstrBr h (.BNE .x1 .x0 12)
+  let n := execInstrBr h (.BNE .x1 .x0 48)
   have step : FixedCut o h 1 1 0 (· = n) :=
-    fixedOrd ph (i := .BNE .x1 .x0 12) (by decide +kernel) (by simp) (t := n) rfl
+    fixedOrd ph (i := .BNE .x1 .x0 48) (by decide +kernel) (by simp) (t := n) rfl
   refine step.reaches.bind ?_
   rintro _ rfl
   rcases Nat.mod_two_eq_zero_or_one i.val with e | e
@@ -75,26 +63,20 @@ theorem arms_cut (o : Oracle) {h : MachineState} {d : TD} {i : Index} (ph : At 2
       rw [nregs, ptr, e, Nat.mul_zero, Nat.add_zero]
     refine (prefE_cut o pn e ptrn).reaches.bind ?_
     rintro w ⟨pw, mw, sw, rw⟩
-    refine (fixedJal o (p := 2949) (q := 2952) (off := 12) pw (by decide +kernel)
-      (by decide +kernel)).reaches.bind ?_
-    rintro _ ⟨pz, rfl⟩
-    have fz (x : Word) : (w.setPC (w.pc + signExtend21 12)).mem x = h.mem x :=
-      (congrFun mw x).trans (congrFun nmem x)
-    have arm : Armed (w.setPC (w.pc + signExtend21 12)) d i :=
-      ⟨stored.frame (fun x _ _ => fz x),
-        by rw [MachineState.getReg_setPC, rw _ (by decide), nregs, tag],
-        by rw [MachineState.getReg_setPC, sw]⟩
-    apply (perm_cut o pz arm hon).reaches.imp
+    have fw (x : Word) : w.mem x = h.mem x := (congrFun mw x).trans (congrFun nmem x)
+    have arm : Armed w d i :=
+      ⟨stored.frame (fun x _ _ => fw x), by rw [rw _ (by decide), nregs, tag], sw⟩
+    apply (perm_cut o (p := 2949) pw permArgsE_code (by decide +kernel) (by decide) arm hon).reaches.imp
     rintro v ⟨pv, sv, fv, rv⟩
-    refine ⟨pv, sv, fun x hx => (fv x hx).trans (fz x), ?_, ?_⟩
+    refine ⟨by simp only [e, ↓reduceIte]; exact pv, sv, fun x hx => (fv x hx).trans (fw x), ?_, ?_⟩
     · intro q hq
       cases q <;> first | (simp at hq; done) |
-        (rw [rv _ (by decide), MachineState.getReg_setPC, rw _ (by decide), nregs])
-    · rw [rv _ (by decide), MachineState.getReg_setPC, rw _ (by decide), ptrn, e, Nat.mul_zero, Nat.sub_zero]
+        (rw [rv _ (by decide), rw _ (by decide), nregs])
+    · rw [rv _ (by decide), rw _ (by decide), ptrn, e, Nat.mul_zero, Nat.sub_zero]
   · have eq : (h.getReg .x1 != h.getReg .x0) = true := by rw [side, e]; rfl
-    have pn : At 2950 n := by
+    have pn : At 2959 n := by
       simp only [n, execInstrBr, eq, ↓reduceIte]
-      exact pc_branch ph (signExtend13 12) rfl (by decide +kernel)
+      exact pc_branch ph (signExtend13 48) rfl (by decide +kernel)
     have nregs (q : Reg) : n.getReg q = h.getReg q := by
       simp only [n, execInstrBr, eq, ↓reduceIte, MachineState.getReg_setPC]
     have nmem : n.mem = h.mem := by
@@ -106,9 +88,10 @@ theorem arms_cut (o : Oracle) {h : MachineState} {d : TD} {i : Index} (ph : At 2
     have fw (x : Word) : w.mem x = h.mem x := (congrFun mw x).trans (congrFun nmem x)
     have arm : Armed w d i :=
       ⟨stored.frame (fun x _ _ => fw x), by rw [rw _ (by decide), nregs, tag], sw⟩
-    apply (perm_cut o pw arm hon).reaches.imp
+    apply (perm_cut o (p := 2961) pw permArgsO_code (by decide +kernel) (by decide) arm hon).reaches.imp
     rintro v ⟨pv, sv, fv, rv⟩
-    refine ⟨pv, sv, fun x hx => (fv x hx).trans (fw x), ?_, ?_⟩
+    refine ⟨by simp only [e, show (1 : Nat) ≠ 0 by decide, ↓reduceIte]; exact pv,
+      sv, fun x hx => (fv x hx).trans (fw x), ?_, ?_⟩
     · intro q hq
       cases q <;> first | (simp at hq; done) |
         (rw [rv _ (by decide), rw _ (by decide), nregs])
@@ -125,7 +108,8 @@ theorem recover_record (o : Oracle) {s : MachineState} {r : Published} {i : Inde
     (pairs : s.getReg .x28 = 9126805504)
     (source : s.getReg .x18 = bv idx) (valid : Readable idx)
     (load : wordAt s idx = bv i.val) (cur : Cursor a b u s) (k : Consts s) :
-    Reaches o s (fun v => At 2956 v ∧ SaltAt i v (salts i) ∧ Stored r.2 v ∧
+    Reaches o s (fun v => At (if i.val % 2 = 0 then 2953 else 2965) v ∧
+      SaltAt i v (salts i) ∧ Stored r.2 v ∧
       (∀ x : Word, 328 ≤ x.toNat → v.mem x = s.mem x) ∧
       Rest s v ∧ Cursor a b u v ∧ v.getReg .x24 = s.getReg .x24 ∧
       v.getReg .x19 = bv i.val ∧ WithIndex v ∧

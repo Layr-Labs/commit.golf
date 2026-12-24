@@ -19,7 +19,7 @@ theorem Loaded.protected {k : Nat} {s t : MachineState} (src : Loaded s k)
 def moveNext : List Instr := [.ADDI .x15 .x15 392, .ADDI .x18 .x18 8]
 theorem moveNext_code : covers 3417 moveNext = true := by decide +kernel
 
-def chargeRecords (j n : Nat) := 847*n + 1 + 5*(578*(j+n)/64 - 578*j/64)
+def chargeRecords (j n : Nat) := 842*n + 1 + 5*(578*(j+n)/64 - 578*j/64)
 
 /-- Bounded-cycle segment used for records whose salt copy cost depends on index parity. -/
 def SegLe (s : MachineState) (c q : Nat) (post : MachineState → Prop) : Prop :=
@@ -42,7 +42,7 @@ theorem SegLe.bind {s : MachineState} {c q a b : Nat} {P Q : MachineState → Pr
 
 theorem record_step {s : MachineState} {k f l j : Nat} (body : RecordBody)
     (pc : At 2943 s) (live : Live k f l j s) (consts : Consts s) (lt : j < k) (lim : k ≤ 16777216) (cap : Caps f l) :
-    SegLe s (846+5*((578*j%64+578)/64)) 59 (fun v => At 3419 v ∧ Live k f l (j+1) v ∧ Consts v) := by
+    SegLe s (841+5*((578*j%64+578)/64)) 59 (fun v => At 3419 v ∧ Live k f l (j+1) v ∧ Consts v) := by
   have readable : Readable (17179869184+8*j) := ⟨by omega,by omega⟩
   have src : (s.getMem (s.getReg .x18)).toNat < 16777216 := live.index.symm ▸ live.loaded j lt
   have hf := cap.count
@@ -149,10 +149,10 @@ theorem enter_records {s : MachineState} {k f l : Nat} (pc : At 4396 s) (h : Liv
 theorem to_loop {s : MachineState} {k : Nat} {gs : List Nat} (pc : At 144 s) (base : Base k s)
     (marks : WMarks s gs) (lim : k ≤ 16777216) :
     ∃ f l m, Caps f l ∧ m ≤ gs.length ∧
-      Seg s (1301 + 3*m + (3*f + l)) 0 (fun v => At 2943 v ∧ Live k f l 0 v ∧ Consts v) := by
+      Seg s (1292 + 3*m + (3*f + l)) 0 (fun v => At 2943 v ∧ Live k f l 0 v ∧ Consts v) := by
   obtain ⟨f,l,m,cap,le,run⟩ := to_record pc base marks lim
   refine ⟨f,l,m,cap,le,?_⟩
-  have e : ∀ y x, 1301 + y + x = 1289 + y + x + 12 := by intro y x; omega
+  have e : ∀ y x, 1292 + y + x = 1280 + y + x + 12 := by intro y x; omega
   rw [e]
   refine run.bind (a := 12) (b := 0) ?_
   rintro n ⟨pn,h⟩
@@ -164,7 +164,7 @@ theorem records (body : RecordBody) {k f l : Nat} (lim : k ≤ 16777216) (cap : 
     SegLe s (chargeRecords j (n+1)) (59*(n+1)) (fun v => At 4863 v ∧ Live k f l k v) := by
   induction n generalizing j s with
   | zero =>
-    have len : chargeRecords j (0+1) = 846+5*((578*j%64+578)/64)+2 := by
+    have len : chargeRecords j (0+1) = 841+5*((578*j%64+578)/64)+2 := by
       unfold chargeRecords; omega
     rw [len]
     refine (record_step body pc h consts (by omega) lim cap).bind (a := 2) (b := 0) ?_
@@ -173,7 +173,7 @@ theorem records (body : RecordBody) {k f l : Nat} (lim : k ≤ 16777216) (cap : 
     rw [last] at ht
     exact SegLe.ofSeg le_rfl (rec_last pt ht)
   | succ n ih =>
-    have len : chargeRecords j (n+1+1) = 846+5*((578*j%64+578)/64)+(1+chargeRecords (j+1) (n+1)) := by
+    have len : chargeRecords j (n+1+1) = 841+5*((578*j%64+578)/64)+(1+chargeRecords (j+1) (n+1)) := by
       unfold chargeRecords
       rw [show j+1+(n+1)=j+(n+1+1) by omega,show 578*(j+1)/64=578*j/64+(578*j%64+578)/64 by omega]
       have monotone : 578*(j+1)/64 ≤ 578*(j+(n+1+1))/64 := Nat.div_le_div_right (by omega)

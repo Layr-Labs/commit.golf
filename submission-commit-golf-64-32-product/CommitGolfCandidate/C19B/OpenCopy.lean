@@ -16,15 +16,14 @@ theorem apart {p r : Word} {i : BitVec 12} {a d : Nat}
   rw [eq,BitVec.toNat_ofNat,two_pow_64] at u
   obtain ⟨lo,hi,_⟩ := aw;omega
 
-def saltHead : List Instr := [.ANDI .x1 .x19 1]
-def saltEven : List Instr := [.ADDI .x1 .x0 312]
-def saltOdd : List Instr := [.ADDI .x1 .x0 128]
-def saltCopy : List Instr :=
-  [.LD .x2 .x1 0, .SD .x15 .x2 0, .LD .x2 .x1 8, .SD .x15 .x2 8]
-theorem saltHead_code : covers 2956 saltHead = true := by decide +kernel
-theorem saltEven_code : covers 2958 saltEven = true := by decide +kernel
-theorem saltOdd_code : covers 2960 saltOdd = true := by decide +kernel
-theorem saltCopy_code : covers 2961 saltCopy = true := by decide +kernel
+def saltEvenHead : List Instr :=
+  [.LD .x2 .x0 312, .SD .x15 .x2 0, .LD .x2 .x0 320]
+def saltLast : List Instr := [.SD .x15 .x2 8]
+def saltOddAll : List Instr :=
+  [.LD .x2 .x0 128, .SD .x15 .x2 0, .LD .x2 .x0 136, .SD .x15 .x2 8]
+theorem saltEvenHead_code : covers 2953 saltEvenHead = true := by decide +kernel
+theorem saltLast_code : covers 2968 saltLast = true := by decide +kernel
+theorem saltOddAll_code : covers 2965 saltOddAll = true := by decide +kernel
 
 private theorem setPC_stable (s : MachineState) (z : Word) : Stable s (s.setPC z) :=
   ⟨Protect.refl _, MachineState.getReg_setPC, MachineState.getReg_setPC, MachineState.getReg_setPC,
@@ -33,123 +32,79 @@ private theorem setPC_stable (s : MachineState) (z : Word) : Stable s (s.setPC z
    MachineState.getReg_setPC, MachineState.getReg_setPC, MachineState.getReg_setPC, MachineState.getReg_setPC,
    by simp only [Hi,MachineState.getReg_setPC]⟩
 
-private theorem saltCopy_run {s : MachineState} {a b u y : Nat} (pc : At 2961 s) (c : Cursor a b u s)
-    (src : s.getReg .x1 = bv y) (lim : y+16 ≤ 68719476736) (al : y%8=0) (aw : Space a 392) :
+theorem saltEvenTail_run {s : MachineState} {a b u : Nat} (pc : At 2953 s) (c : Cursor a b u s)
+    (aw : Space a 392) :
     Seg s 5 0 (fun v => At 2969 v ∧ Stable s v ∧ Cursor a b u v ∧ v.getReg .x27 = s.getReg .x27) := by
   have big := aw.2.1
-  have rd0 := offset8 (i := 0) (x := 0) src rfl (by omega) al (by decide)
+  have rd0 := offset8 (i := 312) (x := 312) (show s.getReg .x0 = bv 0 from rfl) (by decide) (by decide) (by decide) (by decide)
   have wr0 := offset8 (i := 0) (x := 0) c.fast rfl (by omega) aw.2.2 (by decide)
-  have rd8 := offset8 (i := 8) (x := 8) src rfl (by omega) al (by decide)
+  have rd8 := offset8 (i := 320) (x := 320) (show s.getReg .x0 = bv 0 from rfl) (by decide) (by decide) (by decide) (by decide)
+  have ok1 : linearOK s saltEvenHead := by
+    simp (disch := decide) only [saltEvenHead,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
+      execInstrBr,pcSet,instructionCycles,MachineState.getReg_setPC,MachineState.getReg_setReg_ne,
+      MachineState.getReg_setReg_eq,getReg_setMem,rd0,wr0,rd8,↓reduceIte]
+    simp
+  have frame1 : Protect s (seq s saltEvenHead) := by
+    intro p _ hi
+    have ne0 := apart (i := 0) (d := 0) c.fast rfl aw (by decide) hi
+    simp (disch := decide) only [seq,saltEvenHead,List.foldl_cons,List.foldl_nil,execInstrBr,memPC,
+      MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,getReg_setMem]
+    simp only [memPC,memReg,memFar _ _ ne0]
+  refine (straight pc saltEvenHead_code ok1).bind (a := 2) (b := 0) ?_
+  rintro _ ⟨pt,rfl⟩
+  let t := seq s saltEvenHead
+  have st1 : Stable s t := ⟨frame1,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  refine (ord (i := .JAL .x0 48) pt (by decide +kernel) (by simp)
+    (t := execInstrBr t (.JAL .x0 48)) rfl rfl (by decide) rfl).bind (a := 1) (b := 0) ?_
+  rintro _ rfl
+  let w := execInstrBr t (.JAL .x0 48)
+  have pw : At 2968 w := pc_branch pt (signExtend21 48) rfl (by decide +kernel)
+  have sw : Stable s w := st1.trans (setPC_stable t _)
+  have w15 : w.getReg .x15 = bv a := MachineState.getReg_setPC.trans c.fast
+  have wr8 := offset8 (i := 8) (x := 8) w15 rfl (by omega) aw.2.2 (by decide)
+  have ok2 : linearOK w saltLast := by
+    simp (disch := decide) only [saltLast,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
+      execInstrBr,pcSet,instructionCycles,MachineState.getReg_setPC,MachineState.getReg_setReg_ne,
+      MachineState.getReg_setReg_eq,getReg_setMem,wr8,↓reduceIte]
+    simp
+  have frame2 : Protect w (seq w saltLast) := by
+    intro p _ hi
+    have ne8 := apart (i := 8) (d := 8) w15 rfl aw (by decide) hi
+    simp (disch := decide) only [seq,saltLast,List.foldl_cons,List.foldl_nil,execInstrBr,memPC,
+      MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,getReg_setMem]
+    simp only [memPC,memReg,memFar _ _ ne8]
+  apply (straight pw saltLast_code ok2).imp
+  rintro _ ⟨pq,rfl⟩
+  exact ⟨pq,
+    sw.trans ⟨frame2,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+    ⟨w15, MachineState.getReg_setPC.trans c.slow, MachineState.getReg_setPC.trans c.used⟩,
+    MachineState.getReg_setPC⟩
+
+theorem saltOddTail_run {s : MachineState} {a b u : Nat} (pc : At 2965 s) (c : Cursor a b u s)
+    (aw : Space a 392) :
+    Seg s 4 0 (fun v => At 2969 v ∧ Stable s v ∧ Cursor a b u v ∧ v.getReg .x27 = s.getReg .x27) := by
+  have big := aw.2.1
+  have rd0 := offset8 (i := 128) (x := 128) (show s.getReg .x0 = bv 0 from rfl) (by decide) (by decide) (by decide) (by decide)
+  have wr0 := offset8 (i := 0) (x := 0) c.fast rfl (by omega) aw.2.2 (by decide)
+  have rd8 := offset8 (i := 136) (x := 136) (show s.getReg .x0 = bv 0 from rfl) (by decide) (by decide) (by decide) (by decide)
   have wr8 := offset8 (i := 8) (x := 8) c.fast rfl (by omega) aw.2.2 (by decide)
-  have ok : linearOK s saltCopy := by
-    simp (disch := decide) only [saltCopy,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
+  have ok : linearOK s saltOddAll := by
+    simp (disch := decide) only [saltOddAll,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
       execInstrBr,pcSet,instructionCycles,MachineState.getReg_setPC,MachineState.getReg_setReg_ne,
       MachineState.getReg_setReg_eq,getReg_setMem,rd0,wr0,rd8,wr8,↓reduceIte]
     simp
-  have frame : Protect s (seq s saltCopy) := by
+  have frame : Protect s (seq s saltOddAll) := by
     intro p _ hi
     have ne0 := apart (i := 0) (d := 0) c.fast rfl aw (by decide) hi
     have ne8 := apart (i := 8) (d := 8) c.fast rfl aw (by decide) hi
-    simp (disch := decide) only [seq,saltCopy,List.foldl_cons,List.foldl_nil,execInstrBr,memPC,
+    simp (disch := decide) only [seq,saltOddAll,List.foldl_cons,List.foldl_nil,execInstrBr,memPC,
       MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,getReg_setMem]
     simp only [memPC,memReg,memFar _ _ ne0,memFar _ _ ne8]
-  refine (straight pc saltCopy_code ok).bind (a := 1) (b := 0) ?_
-  rintro _ ⟨pt,rfl⟩
-  let t := seq s saltCopy
-  have st : Stable s t := ⟨frame,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
-  have ct : Cursor a b u t := ⟨c.fast,c.slow,c.used⟩
-  apply (ord (i := .JAL .x0 16) pt (by decide +kernel) (by simp)
-    (t := execInstrBr t (.JAL .x0 16)) rfl rfl (by decide) rfl).imp
-  rintro _ rfl
-  exact ⟨pc_branch pt (signExtend21 16) rfl (by decide +kernel),
-    st.trans (setPC_stable t _),
-    ⟨MachineState.getReg_setPC.trans ct.fast, MachineState.getReg_setPC.trans ct.slow,
-     MachineState.getReg_setPC.trans ct.used⟩,
-    MachineState.getReg_setPC⟩
-
-def saltCost (s : MachineState) : Nat := if (s.getReg .x19).toNat % 2 = 0 then 9 else 8
-
-theorem saltWords_run {s : MachineState} {a b u : Nat} (pc : At 2956 s) (c : Cursor a b u s)
-    (aw : Space a 392) :
-    Seg s (saltCost s) 0 (fun v => At 2969 v ∧ Stable s v ∧ Cursor a b u v ∧
-      v.getReg .x27 = s.getReg .x27) := by
-  have ok0 : linearOK s saltHead := by
-    simp only [saltHead,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
-      instructionCycles,↓reduceIte,pcSet]; simp
-  by_cases he : (s.getReg .x19).toNat % 2 = 0
-  · rw [show saltCost s = 1+(1+(1+(1+5))) by simp [saltCost,he]]
-    refine (straight pc saltHead_code ok0).bind (a := 8) (b := 0) ?_
-    rintro _ ⟨pt,rfl⟩
-    let t := seq s saltHead
-    have hx1 : t.getReg .x1 = 0#64 := by
-      change s.getReg .x19 &&& signExtend12 1 = 0#64
-      apply BitVec.eq_of_toNat_eq
-      rw [BitVec.toNat_and,show (signExtend12 1).toNat = 1 by decide,Nat.and_one_is_mod,he]; rfl
-    have st0 : Stable s t := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
-    have br : Seg t 1 0 (fun v => v = t.setPC (t.pc + 4)) :=
-      ord (i := .BNE .x1 .x0 12) pt (by decide +kernel) (by simp)
-        (by simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,hx1,show t.getReg .x0 = 0#64 from rfl]) rfl (by decide) rfl
-    refine br.bind (a := 7) (b := 0) ?_
-    rintro _ rfl
-    let n := t.setPC (t.pc + 4)
-    have pn : At 2958 n := pc_next pt (by decide)
-    have okE : linearOK n saltEven := by
-      simp only [saltEven,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
-        instructionCycles,↓reduceIte,pcSet]; simp
-    refine (straight pn saltEven_code okE).bind (a := 6) (b := 0) ?_
-    rintro _ ⟨pe,rfl⟩
-    let v := seq n saltEven
-    have hv1 : v.getReg .x1 = bv 312 := by
-      change n.getReg .x0 + signExtend12 312 = bv 312
-      rw [show n.getReg .x0 = 0#64 from rfl]; decide
-    have st1 : Stable s v := (st0.trans (setPC_stable t (t.pc + 4))).trans
-      ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
-    refine (ord (i := .JAL .x0 8) pe (by decide +kernel) (by simp)
-      (t := execInstrBr v (.JAL .x0 8)) rfl rfl (by decide) rfl).bind (a := 5) (b := 0) ?_
-    rintro _ rfl
-    let w := execInstrBr v (.JAL .x0 8)
-    have pw : At 2961 w := pc_branch pe (signExtend21 8) rfl (by decide +kernel)
-    have sw : Stable s w := st1.trans ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
-    have cw : Cursor a b u w := ⟨MachineState.getReg_setPC.trans c.fast,
-      MachineState.getReg_setPC.trans c.slow, MachineState.getReg_setPC.trans c.used⟩
-    apply (saltCopy_run pw cw (MachineState.getReg_setPC.trans hv1) (by decide) (by decide) aw).imp
-    rintro q ⟨pq,sq,cq,kq⟩
-    exact ⟨pq,sw.trans sq,cq,kq.trans (MachineState.getReg_setPC)⟩
-  · rw [show saltCost s = 1+(1+(1+5)) by simp [saltCost,he]]
-    refine (straight pc saltHead_code ok0).bind (a := 7) (b := 0) ?_
-    rintro _ ⟨pt,rfl⟩
-    let t := seq s saltHead
-    have hx1 : t.getReg .x1 ≠ 0#64 := by
-      change s.getReg .x19 &&& signExtend12 1 ≠ 0#64
-      intro eq
-      have := congrArg BitVec.toNat eq
-      rw [BitVec.toNat_and,show (signExtend12 1).toNat = 1 by decide,Nat.and_one_is_mod] at this
-      change _ = 0 at this; omega
-    have st0 : Stable s t := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
-    have br : Seg t 1 0 (fun v => v = t.setPC (t.pc + signExtend13 12)) :=
-      ord (i := .BNE .x1 .x0 12) pt (by decide +kernel) (by simp)
-        (by
-          simp only [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
-            show t.getReg .x0 = 0#64 from rfl,bne_iff_ne,ne_eq,hx1,not_false_eq_true,↓reduceIte]) rfl (by decide) rfl
-    refine br.bind (a := 6) (b := 0) ?_
-    rintro _ rfl
-    let n := t.setPC (t.pc + signExtend13 12)
-    have pn : At 2960 n := pc_branch pt (signExtend13 12) rfl (by decide +kernel)
-    have okO : linearOK n saltOdd := by
-      simp only [saltOdd,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
-        instructionCycles,↓reduceIte,pcSet]; simp
-    refine (straight pn saltOdd_code okO).bind (a := 5) (b := 0) ?_
-    rintro _ ⟨po,rfl⟩
-    let v := seq n saltOdd
-    have hv1 : v.getReg .x1 = bv 128 := by
-      change n.getReg .x0 + signExtend12 128 = bv 128
-      rw [show n.getReg .x0 = 0#64 from rfl]; decide
-    have st1 : Stable s v := (st0.trans (setPC_stable t (t.pc + signExtend13 12))).trans
-      ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
-    have cv : Cursor a b u v := ⟨c.fast,c.slow,c.used⟩
-    apply (saltCopy_run po cv hv1 (by decide) (by decide) aw).imp
-    rintro q ⟨pq,sq,cq,kq⟩
-    exact ⟨pq,st1.trans sq,cq,kq⟩
+  apply (straight pc saltOddAll_code ok).imp
+  rintro _ ⟨pq,rfl⟩
+  exact ⟨pq,
+    ⟨frame,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+    ⟨c.fast,c.slow,c.used⟩, rfl⟩
 
 def pairWords : List Instr := [
   .LD .x1 .x27 208, .SD .x15 .x1 16, .LD .x1 .x27 216,
