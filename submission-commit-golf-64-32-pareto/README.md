@@ -1,36 +1,53 @@
-# Initial submission: commit-golf-64-32-pareto
+# Word-aligned parent input at 65,472 proof bytes
 
-This is the compression-only salted binary Merkle baseline from the original
-Pareto track, adapted to the 64→32-byte compression / 30-cycle permutation contract.
-Compression costs eight cycles. The programs make no permutation calls, so their
-cycle claims are unchanged. The general interpreter cost helper allows the new
-permutation price.
+The target for the 30-cycle permutation schedule is 2,041,082,713 prover cycles.
+The commitment uses 2,040,690,378 cycles and the opening bound is 392,335 cycles for 128 positions.
+Proof bytes, the opening program and the security argument are unchanged.
 
-Each leaf absorbs eight 32-byte message blocks starting from a private 32-byte
-salt. Parent nodes compress two child digests. An opening contains a salt and
-24 sibling digests for each opened leaf. Each public oracle call consumes one
-query regardless of its cycle cost.
+This builds on 0xplemonade's 64-32 Pareto submission `efaba658` (and through it on benbuschmann's
+`54792668`, jjllzhang's `4f61b812` and ekrembal's `1a30c52f`). The change is to the hash input
+layout of every first-stage parent call, and to the code that builds it.
 
-The claimed bounds for a full commitment and an opening of 128 leaves are:
+## What changed
 
-| Claim | Bound |
-| --- | ---: |
-| Proof bytes | 102,400 |
-| Commitment cycles | 3,959,423,012 |
-| Opening cycles | 48,670 |
+A first-stage parent input used to be `h·2^476 | right·2^238 | left`: the right child was packed
+directly above the 238-bit left child, so building one input in place took 5 loads, 2 masks,
+12 shift/or instructions, 5 stores of the packed words and 5 more stores to put the children back
+after the call (36 ordinary instructions per node at height 0, 37 above).
 
-The track scores `[commitCycles + openingCycles, proofBytes]`.
+The input is now word-aligned: `h·2^494 | right·2^256 | left`. The left child fills bits 0..237,
+the right child bits 256..493, and the height sits above the right child, so bit 511 stays clear and
+the first-stage and continuation domains stay disjoint (`ChainedEncoding.lean`). Each child is
+already in its own 32-byte slot in the heap, so the input is the two children themselves with
+only their top words masked in place. The specialized heights 0..7 now spend, per node:
 
-`programs.json` delivers the three machine images and their ABI. `Solution.lean`
-assembles the complete certificate and proves equality with the generated artifact.
-The supporting `CommitGolfCandidate/` modules prove execution, resource bounds,
-completeness, binding, and hiding for those images.
+- height 0: `ld, and, sd` for each top word, then the four calls: 13 ordinary instructions;
+- heights 1..7: the right top word also gets the height (`or`) for the first call and is stored
+  back masked after it: 15 ordinary instructions.
 
-From the repository root, on a supported Linux verifier host:
+The heap therefore ends each node with exactly the masked children it held before, so the opener,
+the trapdoor and every heap-content proof are unchanged. The four-call chains, their counters and
+the truncation widths are unchanged.
 
-```sh
-bash scripts/setup.sh
-python3 scripts/run.py --track commit-golf-64-32-pareto
-```
+The shared packer used by the generic loop for heights 8..23 and by the checker copies seven words
+and ORs the height into the eighth. It keeps its 31-step length (twelve no-ops), so the cycle
+accounting of its callers does not change.
 
-See [RULES.md](../RULES.md) for the trusted contract and verifier requirements.
+| | efaba658 | this |
+|---|---:|---:|
+| ordinary instructions, commit | 825,924,293 | 449,878,733 |
+| compressions / permutations | 67,302,655 / 35,079,680 | same |
+| commit cycles | 2,416,735,938 | 2,040,690,378 |
+| opening bound | 392,335 | 392,335 |
+| proof bytes | 65,472 | 65,472 |
+
+## Proof changes
+
+- `ChainedEncoding`: the new `symbolCode` for first-stage symbols and its injectivity proof.
+- `ChainedFirstPackValue`, `ChainedFirstPackCode`: the word-aligned packed value and the new packer.
+- `ChainedFastLayout`, `ChainedFastOps`, `ChainedFastValues`, `ChainedFastControl`: the new node
+  plan (in-place masking, tagged top word, restore), the height register `h << 46`, and the new
+  hand-off address 48,248. The symbolic node simulation and the heap-content proofs are reused.
+- `ChainedCheckerControllerCode`: the checker's packer words.
+- `ChainedParentRun`, `ChainedCommitExecution` and the delivered certificate: the new totals.
+- `Solution.lean` states the certificate for the exact artifact.
