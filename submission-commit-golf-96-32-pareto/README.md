@@ -1,40 +1,150 @@
-# Initial submission: commit-golf-96-32-pareto
+# Four 6 KiB message windows for the 96-byte compression tracks
 
-This is a salted binary Merkle baseline over the track's 96→32-byte compression
-oracle. Compression costs eight cycles; forward and inverse permutation calls
-cost 30. The programs use compression only.
+`Certificate submission 69353 836879097 97349` targets **836,976,446 cycles**
+and **69,353 proof bytes** (product **58,046,827,459,438**). The base is
+`a081ef94-92a4-4c8e-a6f5-0cd15aaef003`. This version keeps its digest
+construction, 4 KiB row windows, wire format, checker and query counts.
 
-Each leaf absorbs eight 32-byte message blocks starting from a private 32-byte
-salt. Parent nodes combine two child digests. Each 64-byte binary encoding is
-padded with 32 zero bytes before calling the actual 96-byte oracle. The padding
-is injective, so the collision reduction retains both input digests.
+* In the 96-leaf loop only two message addresses per 256 bytes are needed.
+  Center each 24-leaf block at byte 3056, the midpoint of 64 and 6048.
+  The middle 16 leaves use `ADDI`; the eight outside leaves use `ADD` or
+  `SUB` with one of eight loop-invariant magnitudes. Four centers now span
+  all 24,576 bytes with no extra instruction on any access. See `RDPorts`,
+  `RDStep.indexStep`, `D2CoreFull` and `D2CoreRagged`.
+* The contiguous 36-step header at word 81952 establishes the new `Fixed`
+  invariant at 81988. `D2BumpSites` advances four rather than six message
+  registers, saving 349,524 cycles over 174,762 tiles. `D2Latch` branches
+  at 209652 to the unchanged tail address 210064. `RDLoop.cacheLoop` costs
+  606,465,371 cycles including the header and tail.
+* Opening reuses ABI register x10 = 4096 for x28 = 4416. `RDOpenFast`
+  enters the 22-word initializer at 69671; downstream PCs do not move.
+  The 42,411-cycle rebuild bound plus 54,938 writer cycles saves one more
+  cycle. The batch proof and cap remain byte-for-byte in the same format.
 
-The assembly adapter saves the third 32-byte block, zeroes it for the query, and
-restores it afterward. Its call and return add 16 ordinary instructions per
-compression compared with the original baseline. Those instructions are included
-in the cycle claims. Every public oracle call still consumes one query.
+From the repository root use `python3 verifier/check_submission.py` with
+this directory as its argument for admission. Use `python3 scripts/run.py
+--track commit-golf-96-32-product` or `--track commit-golf-96-32-pareto`
+on a supported verifier host for the respective track. A plain repository
+Lake build uses the original 64-byte model, not the required 96-byte model.
 
-The claimed bounds for a full commitment and an opening of 128 leaves are:
+## Earlier construction notes (historical metrics)
 
-| Claim | Bound |
-| --- | ---: |
-| Proof bytes | 102,400 |
-| Commitment cycles | 6,375,342,100 |
-| Opening cycles | 48,670 |
+## Baseline `2a2949a4`
 
-The Pareto objectives are `[commitCycles + openingCycles, proofBytes]`.
+### Rebalanced chained heights 8..15 and a five-bit trial tail (69,353 bytes)
 
-`programs.json` delivers the three machine images and their ABI. `Solution.lean`
-assembles the complete certificate and proves equality with the generated artifact.
-The supporting `CommitGolfCandidate/` modules prove execution, resource bounds,
-completeness, binding, and hiding for those images. `Padding96*.lean` covers the
-wider input encoding, temporary memory changes, actual instruction trace, and costs.
+The chained schedule for heights 8..15 moves from calls `[2,4,6,8,15,15,15,15]` / widths `[236,234,233,232,230,230,230,230]`
+to calls `[2,4,11,11,15,15,11,11]` / widths `[236,234,231,231,230,230,231,231]`. Every height keeps the density
+`225·2^230 ≤ calls²·2^width` (`Chained.density`), and the opening-path work is unchanged (`normal_work = 100`, `batch_work = 12,031`).
+Heights 10 and 11 shrink by 2 and 1 bits, so a batch record is `4,026` bits instead of `4,029`. Heights 14 and 15 grow to 231 bits, so each of the
+171 cap slots is 231 bits. The batch wire is `128·4026 + 171·231 = 554,829 = 8·69,353 + 5` bits: the proof drops 27 bytes, and the last
+5 bits of cap slot 170 are completed by the checker's trials. There are now 32 trials instead of 4: `x20 = 32`, and bits 34..38 of the slot's word 3 are patched (`SLLI x6,x19,34`).
 
-From the repository root, on a supported Linux verifier host:
+- **Commit:** the D2 stream for heights 10, 11, 14 and 15 is regenerated with the new tags and 231-bit masks. Layers 2 and 3 now use the two-word loop gate, because their loop bodies exceed the short branch range.
+  - The image is `261,754` words; every later PC moves by `−44`.
+  - Commit cycles go from `837,074,395` to `837,375,647` (`+301,252`).
+  - Oracle calls go from `78,430,596` to `78,464,047`.
+- **Opening:** the S10 serializer is regenerated from its Lean definitions for the new widths.
+  - The tile is `25,034` words and the cap is `3,944`; the cap section moves to S10 word 47,048 so the latch `BEQ` stays in range. Exit is `x11 = 69353` (`LUI 17; ADDI -279`).
+  - The serializer takes `55,194` cycles (was `55,518`), and the opening total is `97,609`.
+- **Check:** 24 immediates change: the length gate, the per-height call/width loads, the slot width, the trial limit and the patch shift.
+  - The batch query bound now charges only touched cap pairs. `S5CapPairs.pair_queries` shows that at most 128 of the 171 pairs (those holding a record's bucket) are hashed. That gives `10,368 + 1,408 + upper + 31·24` within the 12,800 budget.
 
-```sh
-bash scripts/setup.sh
-python3 scripts/run.py --track commit-golf-96-32-pareto
-```
+Certificate: `Certificate submission 69353 837375647 97609`.
 
-See [RULES.md](../RULES.md) for the trusted contract and verifier requirements.
+
+## Check-free rebuild loop (97,933)
+
+The rebuild loop tests every opened index against the ragged last group (`BLTU x6,x4`, one cycle per index). The index
+table is sorted, so one test of the largest index decides it for all of them. After `fastInit` (moved to word 69,667) the
+opener loads the last index (`LD x6,-8(x18)`) and compares it with `16,777,200`. If it is smaller, a copy of the loop
+without the edge test runs (words 69,698..69,812: load, 7-word head, the four interior levels, pointer update, `BNE`), at
+`331` cycles per index instead of `332`, and then jumps to the old loop's mode test at 69,572. Otherwise the opener
+jumps to the old loop at 69,455, whose last iteration is then the short ragged one, so that path is cheaper still.
+Cost: 5 cycles once, 128 saved. Opening `98,056 -> 97,933` (`-123`).
+
+Proof: `RDOpenFast.lastMax` (sortedness of `indices ps`), `lastIndexLoad`, `interiorRunF`, `fastBodyF`,
+`fastIterationF`, and the two-way split in `fastLoopRun`. The old-loop path carries the invariant
+`18·cycles <= 396·r + 186·calls`, which prices an interior index at 332 and a ragged one at 146; with the last index
+ragged this stays under the check-free bound for a 128-position batch. Rebuild prelude `42,538 -> 42,415`.
+
+## Glue trims (98,056)
+
+Built on `5c42ef9a` (yukonautominer), whose description follows unchanged below. The commit image, the check image, the
+proof bytes and every tile and cap word of the opening image are identical; only once-run glue changed. No word moves:
+freed words become padding in front of a block whose entry jump is retargeted. Opening `98,074 -> 98,056` (`-18`).
+
+| change | cycles | where |
+|---|---:|---|
+| `fastSetup` 22 -> 16 words. `x1 = tableBase = 2^36 - 16432` is `SLLI x1,x16,29` (the batch count `x16 = 128` is known) plus one `LUI -8192` reused for `x2 = tableBase + 8192`; `x3 = rowBase - 440` is `LUI 0x60000; ADDI -440; ADD x12` (`x12 = tdBase`). Now at local word 21,003. | -6 | `S10BootCode.fastSetup`, `S10Entry.enter` |
+| Exit: `x11 = 69380` as `LUI 17; ADDI -252`. The final `ECALL` is local word 51,000. | -1 | `S10BootCode.exitRegs`, `S10Finish.finish` |
+| The rebuild prelude's batch exit (word 37,956) jumps straight to `fastSetup` (global 39,192) instead of through word 18,197. | -1 | `S4.Open.ReadyAtOne.pc`, `RDPrelude.restore`, `S10Entry.enter` |
+| The six register clears after the rebuild loop are gone (word 69,574 is now the `JAL` back to 37,951). The writers read only `x12, x13, x15, x16`, and `restoreOps` reads `x8, x9, x16`; `RungA.finishRegs` now lists just `x0, x8, x9, x15, x16`. | -6 | `RungAProgram.finishRegs`, `RDOpenFast.fastFinish/ordFinish/fastLoopRun` |
+| `fastInit` 28 -> 26 words (now at 69,429): `x24 = rowBase = tdAddress + 0x60000000` is `LUI x24,0x60000; ADD x24,x8,x24`. | -2 | `RDOpenFast.fastInitOps` |
+| Tile latch: `x9` holds the end pointer `indexBase + 1024` instead of a counter, so the latch is `ADDI x13,x13,512; BEQ x13,x9,cap; JAL tile` (3 + 2 cycles for the two tiles instead of 4 + 3). | -2 | `S10Rows.Frame.count`, `S10Loop.latch`, `S10BootCode.expected` |
+
+Totals: rebuild prelude `42,546 -> 42,538`, serializer `55,528 -> 55,518` (16 entry + 2·25,793 + 5 latch + 3 + 3,902 cap + 6 exit).
+Certificate (with the check-free loop above): `Certificate submission 69380 837074395 97933`.
+
+## Idea
+
+The commit already leaves every leaf digest in its row cache (`RungD.cache j = rowBase + 552 (j/6) + 120 + 216 ((j/3) mod 2) + 32 (j mod 3)`, part of `Cached`). Until now the opener copied the 96-byte leaf triple of every opened index from that cache into the trapdoor leaf area (35 instructions / 41 cycles per index) only so that the S10 batch serializer could find the two leaf siblings at `S4.Open.siblingAddress i 0 n`. This candidate lets the batch serializer read the leaf siblings (and the salt) straight from the row cache, and drops the copy from the main opener loop. Ordinary (non-128) openings still copy, in a separate loop after the main loop, so the ordinary serializer is unchanged.
+
+## S10 batch serializer (`-395` cycles)
+
+* New address ops `div6`/`mod6` (`DIVU/REMU` by `x4 = 6`) in `S10AddressVM`.
+* Fields `q = 0, 1, 2` (salt, two leaf siblings) of every row now use one shared row base `x21 = rowBase + 72 + 552 (i/6)` and a per-`i mod 6` table pointer `x22 = tableBase + 56 + 64 (i mod 6)`; the three offsets are stored in previously unused (`j = 7`) words of the S10 table (`holeWord`). Each row is 3 instructions shorter (`14` instead of `17` address ops for `q <= 2`), `-192` words per tile, `-384` cycles for the two tiles.
+* `fastSetup` shrinks from 41 to 30 words (`x4 = 6`, `x10 = 552`, `x16 = x1 + 56`).
+* The tile is placed at local word `20,021` so all later PCs are unchanged; `S10Geometry.sourceEq`, `S10Content.targetBounds`, `S10FieldFacts` re-proved; `S10.Storage.nodes` now describes leaves at `storeAddr 0 j = leafAddr j` (the cache) and interior nodes at `S4.nodeAddr`.
+
+## Row flag mark with an immediate (`-128` cycles)
+
+Each row marked its cap flag with `SRLI x8,x28,7; ADD x6,x24,x8; SB x25,0(x6)`. `x24` is the constant flag base 512, so `SB x25,512(x8)` stores to the same byte: one instruction less per row, −64 per tile. Rows shrink by one word; the tile now starts at local word 19,893 (setup at 19,866) and still ends at 46,236. Lean: `S10Schedule.markCode`, `S10Rows.finalMark` (address from `smallAddr`).
+
+`fastSetup` also built `x2 = tableBase + 8192` with seven `ADDI/SLLI` words although `x1 = tableBase` is already set; it is now `LUI x2,2; ADD x2,x1,x2` (−5 cycles, setup 22 words at 19,871).
+
+## Cap pointers bumped once per 35 slots (`-333` cycles)
+
+Every cap slot ended with `ADDI x19,x19,capBytes p` and `ADDI x28,x28,48`. Slots are now grouped by 35: within a group `x19` stays at `proofBase + capOut p` (the byte containing the group's first bit) and the slot's bit offset `capOff p = (230·35⌊p/35⌋ mod 64) + 230·(p mod 35)` (≤ 8,113 bits, inside `emit`'s 8,192-bit window) rides in the `SD` immediates; the pointer-table load becomes `LD x12, 48·(p mod 35)(x6)` with `x28 = capBase + 1680·⌊p/35⌋`. Only slots 34, 69, 104, 139 bump (`x19 += 1000/1008`, `x28 += 1680`) and slot 170 moves `x19` to the final flush word (`+888`): 9 `ADDI`s instead of 342. The cap code shrinks to 4,138 words and now starts at 47,093 (`capInit` at 47,086, still reached directly by the tile loop's exit branch). Lean: `S10CapCode` (`capOut`, `capOff`, `capBump`), `S10Cap.capBumpRun`, `CapFrame.out/lookup` restated with the group base; `emit` was already general in the in-window offset.
+
+## Upper-group base without `MUL` (`-259` cycles)
+
+Each row computes the upper-level base `(⌊i/3⌋ >> 7)·6144` (and the same for the second 7-bit group) with `SRLI x21,x28,7; MUL x21,x21,x11` (5 cycles). Since `6144 = 4096 + 2048`, this is now `SRLI x21,x28,7; SLLI x6,x21,11; SLLI x21,x21,12; ADD x21,x21,x6` (4 cycles, `x6` is free at that point because it only fed the pointer `x14`). Two groups per row: −2 cycles per row, −128 per tile, −256 for both tiles. `x11 = 6144` is no longer needed, so `fastSetup` drops its three `x11` words (−3 cycles, 27 words). The rows grow by 4 words, so the tile moves to start at local word 19,829 (setup at 19,802) and still ends at 46,236; word 8 jumps to 19,802 and the latch `JAL` returns to 19,829. Per-row extra (non-unit) cycles drop from 15 to 9 (`REMU`, `MUL` 92·i, `DIVU` by 3). Lean: `S10Schedule.addressOps` (j=0 branch), `fixed` without `x11`; `S10FieldFacts` needs `maxRecDepth 40000` for the two affected fields (`facts3`, `facts10`).
+
+## Cap flags with one `LHU` (`-513` cycles)
+
+Each of the 171 cap slots used to load its two mark bytes with two `LBU`s and form `8*(l+2r)` (`LBU, LBU, SLLI, ADD, SLLI, ADD`). The two bytes are adjacent and 2-aligned (`512+2p`), so one `LHU` yields `l + 256 r`; `SLLI 3; ADD x28` then gives the pointer-table entry at `x28 + 8 l + 2048 r`. To keep that collision-free the pointer table gets stride 48 bytes per slot (`x28 += 48`): entry `(p,l,r)` is data word `6p + l + 256r`, injective because `6` divides none of 255, 256, 257 (`S10Table.capWord`; `S10Cap.capWordAt` checks the four cases). The table grows from 684 to 1,278 words and sits in front of the unchanged slot table, so `tableBase` (and every row constant) is unchanged; only `capBase`/`dataBase` move down by 4,752 bytes (`68,719,450,080`). Per slot: 4 words instead of 7. The cap code now lives at 46,760..51,231 with `capInit` at 46,753; the tile loop's exit `BEQ` jumps there directly (`S10Core.alternateFar`), so no cycle is spent on the move. `S10Cap.loadFlags` proves the halfword load from `R4.getHalfword_bytes`.
+
+## 92·i row addressing (`-512` cycles on top of `97844de7`)
+
+Instead of `x21 = rowBase + 72 + 552·(i/6)` (one `DIVU` by 6 and one `MUL`), field `q = 0` computes `x21 = (rowBase - 440) + 92·i` with a single `MUL x21, x8, x10` (`x10 = 92`); the table hole words absorb the difference (`holeWord m = old(m) + 512 - 92·(m mod 6)`, always non-negative). One instruction and 4 cycles less per row, `-256` cycles per tile; tile moved to local word `20,085`, `fastSetup` to `20,055`.
+
+## Dead legacy entry removed (`-115` cycles)
+
+The 128-position entry still ran the 13-word legacy register setup and the 101-word legacy pointer table (plus two jumps) before `fastSetup`; nothing after the S10 `Frame` depends on those registers or bytes (the slot table is read from the input bytes, `fastSetup` only reads `x15`). Local word 8 is now `JAL 20055` directly: entry is `1 + 30 = 31` cycles instead of `146`. `S10BootCode.bootRegs` is `hFinal abiRegs fastSetup`; `bootKnown` re-checks every frame register.
+
+## Opener (`-4,862` cycles)
+
+* Main loop head is now `LD x19; DIVU x6, x19, x3` (`x3 = 48`) followed by the old 6-op half-group setup; the 35-word copy and the `SRLI` are gone. Body `148/367 -> 113/329` steps/cycles (ragged `88/181 -> 53/143`).
+* After the loop: `ADDI x6, x0, 128; BNE x16, x6, copy` (2 cycles in batch mode). Ordinary mode runs the old copy block in its own loop (`ordIteration`), then joins the cleanup.
+* Covers: `seen` now only contains rebuilt nodes at levels `1..4`; `full = seen ∪ leaves` is what the ordinary reads need (`copiedStep`, `noLeaves`). `RungD.BatchReads` (new) takes leaf siblings from `cache`; `batchReads` proves it from `Cached.leaves` (the row cache lies above the untouched `5,335,159,072` boundary). `RebuildRun` returns `BatchReads` for batch and `Reads` for ordinary openings.
+
+Opening cycles: `107,688 -> 102,431 -> 101,804 -> 101,291 -> 101,032 -> 100,699 -> 100,566 -> 98,174 -> 98,074`.
+
+## Memory
+
+Every module stays far below the 24 GiB verifier cgroup (largest ~7.6 GB, `D2CoreFull`); the 42-tile ROM exemplar check is split into 42 `decide +kernel` theorems.
+
+## Masked tail chunks (98,174)
+
+The last partial 64-bit word of every serialized field and cap slot no longer clears its high bits: stored nodes at
+levels ≥ 2 are `storeReply` outputs (reduced mod `2^wireWidth`), so the bits above the field width are already zero.
+`S10Chunk.chunkOps` uses `LD x20` (r = 0), `LD; SLLI; OR x20` (r+n < 64) or a single `SRLI x20,x6,64−r` (r+n > 64).
+The mask fact (`S10.Good = Masked ∧ CapMasked`) guards only the cursor/output-byte half of the opener invariant and is
+discharged for honest trapdoors in `RDBatch` (`levelsMasked`, `treeMasked`, `rawMasked`, `rawCapMasked`).
+Rows −1,078 words per tile (×2), cap −236 words; the exit sequence moved to local word 50,995.
+
+## Grouped row bumps and x1-based cap init (98,074)
+
+`x19` is bumped once per 4 rows (`S10Schedule.lead`, `rowOff`; the emit window is now 16384 bits), −48 words per tile
+(×2). The cap pointer `x28 = tableBase − 10224` is built as `LUI −2; ADDI −2032; ADD x1` (3 words instead of 7).
