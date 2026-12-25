@@ -17,7 +17,7 @@ theorem PublicQueryBound.mono {α : Type} {computation : OracleComp World α} {b
     (bounded : PublicQueryBound computation budget) (increase : budget ≤ larger) :
     PublicQueryBound computation larger := by
   induction computation using OracleComp.inductionOn generalizing budget larger with
-  | pure value => trivial
+  | pure _ => trivial
   | query_bind query next ih =>
     change Oracle.callCost query ≤ budget ∧
       (∀ answer, PublicQueryBound (next answer) (budget - Oracle.callCost query)) at bounded
@@ -28,7 +28,7 @@ theorem PublicQueryBound.mono {α : Type} {computation : OracleComp World α} {b
 theorem public_query_bound_of_total {α : Type} {computation : OracleComp World α} {budget : Nat}
     (bounded : IsTotalQueryBound computation budget) : PublicQueryBound computation budget := by
   induction computation using OracleComp.inductionOn generalizing budget with
-  | pure value => trivial
+  | pure _ => trivial
   | query_bind query next ih =>
     rw [isTotalQueryBound_query_bind_iff] at bounded
     have cost : Oracle.callCost query ≤ 1 := by cases query <;> simp [Oracle.callCost]
@@ -41,10 +41,33 @@ theorem public_query_bound_bind {α β : Type} {computation : OracleComp World �
     (firstBound : PublicQueryBound computation first) (secondBound : ∀ value, PublicQueryBound (next value) second) :
     PublicQueryBound (computation >>= next) (first + second) := by
   apply isQueryBound_bind (combine := fun left right => left + right) ?_ ?_ firstBound secondBound
-  · intro query left right budget allowed
+  · intro _ _ _ _ _
     constructor <;> omega
-  · intro query left right budget allowed
+  · intro _ _ _ _ _
     constructor <;> omega
+
+/-- Sequential composition where the continuation bound only needs to hold on reachable outputs. -/
+theorem public_query_bound_bind_of_support {α β : Type} {computation : OracleComp World α}
+    {next : α → OracleComp World β} {first second : Nat}
+    (firstBound : PublicQueryBound computation first)
+    (secondBound : ∀ value ∈ support computation, PublicQueryBound (next value) second) :
+    PublicQueryBound (computation >>= next) (first + second) := by
+  induction computation using OracleComp.inductionOn generalizing first with
+  | pure value =>
+    rw [pure_bind]
+    exact (secondBound value (by simp)).mono (Nat.le_add_left _ _)
+  | query_bind query cont ih =>
+    change Oracle.callCost query ≤ first ∧
+      (∀ answer, PublicQueryBound (cont answer) (first - Oracle.callCost query)) at firstBound
+    rw [bind_assoc]
+    change Oracle.callCost query ≤ first + second ∧
+      (∀ answer, PublicQueryBound (cont answer >>= next) (first + second - Oracle.callCost query))
+    refine ⟨firstBound.1.trans (Nat.le_add_right _ _), fun answer => ?_⟩
+    have hsub : first + second - Oracle.callCost query = (first - Oracle.callCost query) + second := by
+      have := firstBound.1; omega
+    rw [hsub]
+    exact ih answer (firstBound.2 answer) fun value hmem =>
+      secondBound value ((mem_support_bind_iff _ _ _).mpr ⟨answer, mem_support_query query answer, hmem⟩)
 
 /-- Stop immediately before a public query would exceed the supplied budget.
 The original result is returned only when the entire computation fits. -/
@@ -71,7 +94,7 @@ theorem limit_public_query_bind {α : Type} (query : World.Domain)
 theorem limit_public_bound {α : Type} (computation : OracleComp World α) (budget : Nat) :
     PublicQueryBound (limitPublicQueries computation budget) budget := by
   induction computation using OracleComp.inductionOn generalizing budget with
-  | pure value => trivial
+  | pure _ => trivial
   | query_bind query next ih =>
     rw [limit_public_query_bind]
     split
@@ -95,7 +118,7 @@ theorem limit_public_probability {α : Type} (oracle : Oracle) (computation : Or
   | query_bind query next ih =>
     rcases query with coins | publicQuery
     · rw [limit_public_query_bind]
-      simp only [Oracle.callCost, Nat.zero_le, if_true, Nat.sub_zero]
+      simp only [Oracle.callCost, Nat.zero_le, ite_true, Nat.sub_zero]
       change (prEvent ((_) <$> (oracle.run ((liftM (liftM (unifSpec.query coins) : ProbComp _) : OracleComp World _) >>= _)))) =
         (prEvent ((_) <$> (oracle.run ((liftM (liftM (unifSpec.query coins) : ProbComp _) : OracleComp World _) >>= _))))
       rw [oracle_run_coins_bind, oracle_run_coins_bind]
@@ -106,8 +129,9 @@ theorem limit_public_probability {α : Type} (oracle : Oracle) (computation : Or
     · rw [limit_public_query_bind]
       simp only [Oracle.callCost]
       by_cases allowed : 1 ≤ budget
-      · erw [if_pos allowed, oracle_run_public_bind, oracle_run_public_bind]
-        simp only [bind_pure_comp, prEvent_map, Function.comp_def]
+      · simp only [allowed, ↓reduceIte]
+        erw [oracle_run_public_bind, oracle_run_public_bind]
+        simp only [bind_pure_comp, prEvent_map]
         have shifted : (fun result : α × Nat => event result.1 ∧ 1 + result.2 ≤ budget) =
             (fun result => event result.1 ∧ result.2 ≤ budget - 1) := by
           funext result
@@ -115,10 +139,11 @@ theorem limit_public_probability {α : Type} (oracle : Oracle) (computation : Or
           constructor <;> rintro ⟨holds, count⟩ <;> exact ⟨holds, by omega⟩
         rw [shifted]
         exact ih _ _
-      · erw [if_neg allowed, oracle_run_pure, oracle_run_public_bind]
+      · simp only [allowed, ↓reduceIte]
+        erw [oracle_run_pure, oracle_run_public_bind]
         erw [prEvent_pure]
         simp only [reduceCtorEq, false_and, exists_false, ite_false,
-          bind_pure_comp, prEvent_map, Function.comp_def]
+          bind_pure_comp, prEvent_map]
         symm
         apply prEvent_eq_zero_of_forall_mem_support
         intro result _ winning
