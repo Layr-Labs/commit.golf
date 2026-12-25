@@ -61,7 +61,7 @@ theorem maskNarrow (o : Oracle) (s : MachineState) (n a : Nat) (w : Digest)
 theorem maskWide (o : Oracle) (s : MachineState) (n a : Nat) (w : Digest)
     (pc : (writeBits s (Z a) w).pc=pcAt n) (ptr : s.getReg .x12=Z a)
     (al : a%8=0) (bound : a+32≤MEMORY_BYTES) (store : Site n (.SH .x12 .x0 30)) :
-    ∃ t, Masked o s t a n 1 w (Trunc.padLow w) := by
+    ∃ t, Masked o s t a n 1 w (Trunc.padLow w) ∧ (∀ r, t.getReg r = s.getReg r) := by
   let raw:=writeBits s (Z a) w
   let t:=execInstrBr raw (.SH .x12 .x0 30)
   have rptr : raw.getReg .x12=Z a:=(writeBits_register ..).trans ptr
@@ -70,9 +70,9 @@ theorem maskWide (o : Oracle) (s : MachineState) (n a : Nat) (w : Digest)
   have safe : memoryArgumentsValid raw (.SH .x12 .x0 30)=true:=by
     change accessValid _ 2=true
     rw [pa];exact c_accessValid_ofNat _ _ (by omega) (by omega)
-  refine ⟨t,⟨DetRun.step1 (store raw pc) (ordinaryStep_SH raw .x12 .x0 30 safe),?_,(congrArg (·+4) pc).trans (pc_succ _).symm,?_⟩⟩
+  refine ⟨t,⟨DetRun.step1 (store raw pc) (ordinaryStep_SH raw .x12 .x0 30 safe),?_,(congrArg (·+4) pc).trans (pc_succ _).symm,?_⟩,?_⟩
   · change (raw.setHalfword (raw.getReg .x12+signExtend12 30) 0).mem=_
     rw [pa];exact congrArg MachineState.mem (Trunc.clearedReply s a w al fits)
-  · intro r hr
-    exact (reg_exec_SH raw _ _ _ r).trans (writeBits_register ..)
+  · intro r _; exact (reg_exec_SH raw _ _ _ r).trans (writeBits_register ..)
+  · intro r; exact (reg_exec_SH raw _ _ _ r).trans (writeBits_register ..)
 end CommitGolfCandidate.R4

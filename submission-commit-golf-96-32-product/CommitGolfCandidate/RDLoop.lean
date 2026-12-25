@@ -8,8 +8,8 @@ set_option maxHeartbeats 900000
 namespace CommitGolfCandidate.RungD.Tile
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 R4
 attribute [local irreducible] R4.DetRun readBuffer Late.treeNode
-def bulkSteps (k : Nat) := 1013 * k + 272 * (k / 126) + rowWin (k % 126) + 2 * (k / 42) + 2 * (k / 126) - (if 174762 ≤ k then 1 else 0)
-def bulkCycles (k : Nat) := 3470 * k + 272 * (k / 126) + rowWin (k % 126) + 2 * (k / 42) + 2 * (k / 126) - (if 174762 ≤ k then 1 else 0)
+def bulkSteps (k : Nat) := 1011 * k + 272 * (k / 126) + rowWin (k % 126) + 2 * (k / 42) + 2 * (k / 126) - (if 174762 ≤ k then 1 else 0)
+def bulkCycles (k : Nat) := 3468 * k + 272 * (k / 126) + rowWin (k % 126) + 2 * (k / 42) + 2 * (k / 126) - (if 174762 ≤ k then 1 else 0)
 private theorem rowWin_le_next (j : Nat) (hj : j < 125) : rowWin j ≤ rowWin (j + 1) := by
   unfold rowWin
   by_cases h1 : (8832 * j) / 4096 ≤ 268 <;> by_cases h2 : (8832 * (j + 1)) / 4096 ≤ 268
@@ -42,7 +42,7 @@ private theorem here (t : Nat) (b : t < 174762) :
   have mod_ : j.val % 42 = t % 42 := by dsimp [j]; omega
   rw [len, ← matchPC, ← mod_]
   exact ⟨bulkListed j, finishListed j⟩
-theorem tiles (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip : s.pc = Late.pcAt 81981) (fx : Fixed 0 s)
+theorem tiles (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip : s.pc = Late.pcAt 81988) (fx : Fixed 0 s)
     (st : State o m r 0 s) (k : Nat) (bk : k ≤ 174762) :
     ∃ u, MRun o s (bulkSteps k) u (bulkCycles k) (351 * k) ∧ u.pc = Late.pcAt (tilePC k) ∧ Fixed k u ∧ State o m r k u := by
   induction k with
@@ -63,7 +63,7 @@ theorem tiles (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip : s.p
     rw [steps, cycles] at run
     exact ⟨v, by simpa only [Nat.mul_succ] using run, vp, vf, next.same mem⟩
 theorem cacheLoop (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip : s.pc = Late.pcAt 81952) (e : Env s)
-    (st : State o m r 0 s) : ∃ u, MRun o s 177423002 u 606814895 61341699 ∧ u.pc = Late.pcAt 210765 ∧ Env u ∧
+    (st : State o m r 0 s) : ∃ u, MRun o s 177073478 u 606465371 61341699 ∧ u.pc = Late.pcAt 210765 ∧ Env u ∧
       u.getReg .x28 = 16383 ∧ State o m r 174763 u := by
   obtain ⟨v, head, pc, mem, fx⟩ := setup o s ip e
   obtain ⟨a, bulk, pa, fa, sa⟩ := tiles o m r v pc fx (st.same mem) 174762 le_rfl

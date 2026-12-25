@@ -46,12 +46,12 @@ theorem hash (o : Oracle) (s u : MachineState) (n k src dst : Nat) (e : Env s) (
     · change w.pc=pcAt (n+(k+1));simpa only [Nat.add_assoc] using ip
     · intro q h;exact (writeBits_register u (Z dst) raw q).trans (p.stay q h.1 h.2.1)
   | true=>
-    obtain ⟨t,m⟩:=maskWide o u (n+k+1) dst raw ip p.dst da db (sh rfl)
+    obtain ⟨t,m,keep⟩:=maskWide o u (n+k+1) dst raw ip p.dst da db (sh rfl)
     refine ⟨t,?_,?_,(readBuffer_of_mem_eq m.mem _ _).trans (store_read u dst (Trunc.padLow raw)),same t _ m.mem,
       (m.keep _ (by decide)).trans p.dst,?_⟩
     · have f:=(p.run.trans go).trans m.run
       change MRun o s (k+1+1) t (k+1+1+7) 1
       simpa only [show k+8+1=k+1+1+7 by omega] using f
     · change t.pc=pcAt (n+(k+1+1));simpa only [Nat.add_assoc] using m.pc
-    · intro q h;exact (m.keep q h.2.2).trans (p.stay q h.1 h.2.1)
+    · intro q h;exact (keep q).trans (p.stay q h.1 h.2.1)
 end CommitGolfCandidate.RungA.Kernel

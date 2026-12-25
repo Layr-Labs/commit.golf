@@ -21,7 +21,9 @@ theorem callAndMask (o : Oracle) (s : MachineState) (n p : Nat) (d : Width)
     rw [retFor d w]
     rcases extras d with e|e|e
     · rw [e];exact ⟨raw,⟨DetRun.refl ..,rfl,ip,fun _ _=>writeBits_register ..⟩⟩
-    · rw [e];exact maskWide o s (n+1) a w ip f.dst alg ba (code.short e)
+    · rw [e]
+      obtain ⟨v, masked, _⟩ := maskWide o s (n+1) a w ip f.dst alg ba (code.short e)
+      exact ⟨v, masked⟩
     · rw [e];exact maskNarrow o s (n+1) a w ip f.dst f.mask alg ba (code.load e) (code.cut e) (code.store e)
   obtain ⟨v,h⟩:=masked
   exact ⟨v,h,call⟩

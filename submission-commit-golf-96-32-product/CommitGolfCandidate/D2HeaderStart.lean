@@ -57,74 +57,53 @@ theorem agrees_of_fixed {s t} (f : Fixed t s) : Agrees (regValues t) s := by
   next ha=>
     cases q <;> simp only [envRegs,Option.some.injEq,reduceCtorEq] at e
     all_goals subst v;first | rfl | exact f.env.mode | exact f.env.width | exact f.env.kind | exact f.env.root | exact f.stepMsg | exact f.stepRow | exact f.wrapRow | exact f.row24 | exact f.row25 | exact f.row27 | exact f.row2 | exact f.mask | exact f.endPtr | exact f.five | exact f.fiveStep
-def initA : List Instr := [
-  .LUI .x22 319,
-  .ADDI .x22 .x22 1,
-  .SLLI .x22 .x22 12]
-def appOps : List Instr := [
+/-- Straight-line setup now fits before the shorter super-period. x3 starts
+    as a page stride, then becomes the fourth message center. -/
+def setupOps : List Instr := [
+  .LUI .x22 258048,
   .ADDI .x22 .x22 320,
-  .LUI .x29 1044480,
-  .ADDI .x29 .x29 1984,
-  .ADD .x29 .x29 .x22,
-  .LUI .x30 1,
-  .ADDI .x30 .x30 4032]
-def initB : List Instr := [
-  .LUI .x20 320,
-  .ADDI .x20 .x20 2049,
-  .SLLI .x20 .x20 12,
+  .ADD .x22 .x22 .x26,
+  .LUI .x20 260096,
   .ADDI .x20 .x20 288,
-  .LUI .x28 4,
-  .ADDI .x28 .x28 4095,
+  .ADD .x20 .x20 .x26,
+  .LUI .x29 253953,
+  .ADDI .x29 .x29 2304,
+  .ADD .x29 .x29 .x26,
+  .LUI .x24 393217,
+  .ADDI .x24 .x24 2080,
+  .ADD .x24 .x24 .x26,
   .LUI .x15 6,
   .LUI .x16 4,
-  .LUI .x19 4,
-  .ADDI .x19 .x19 2816,
+  .ADDI .x19 .x16 2816,
+  .ADDI .x28 .x16 4095,
   .LUI .x3 1,
-  .LUI .x21 2,
-  .ADDI .x21 .x21 2048,
-  .ADD .x23 .x21 .x3,
-  .ADD .x1 .x23 .x3,
-  .ADDI .x4 .x15 2048,
-  .ADD .x14 .x4 .x3,
-  .LUI .x24 352,
-  .ADDI .x24 .x24 2,
-  .SLLI .x24 .x24 12,
-  .ADDI .x24 .x24 2080,
+  .ADDI .x30 .x3 4032,
   .ADD .x25 .x24 .x3,
   .ADD .x27 .x25 .x3,
   .ADD .x2 .x27 .x3,
-  .ADD .x3 .x1 .x3]
-private theorem headerSites : initA.all setupOp=true ∧ listed 81952 initA=true ∧ initA.length=3 ∧
-    appOps.all setupOp=true ∧ listed 210005 appOps=true ∧ appOps.length=6 ∧
-    initB.all setupOp=true ∧ listed 81956 initB=true ∧ initB.length=25 ∧
-    hasOp 81955 (.JAL .x0 (BitVec.ofInt 21 (4*(210005-81955 : Int)))) ∧
-    hasOp 210011 (.JAL .x0 (BitVec.ofInt 21 (4*(81956-210011 : Int)))) ∧
-    (∀ q:Reg,initB.foldl knownStep (appOps.foldl knownStep (initA.foldl knownStep envRegs)) q=regValues 0 q) := by
-  refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩ <;> first | decide +kernel | (intro q;cases q <;> decide +kernel)
-private theorem agreesPC {q x} (p : Word) (a:Agrees q x) : Agrees q (x.setPC p) := fun r v h=>a r v h
+  .ADDI .x4 .x3 2128,
+  .ADDI .x14 .x3 2224,
+  .ADDI .x6 .x3 2384,
+  .ADDI .x7 .x3 2480,
+  .ADDI .x8 .x3 2640,
+  .ADDI .x9 .x3 2736,
+  .ADDI .x17 .x3 2896,
+  .ADDI .x18 .x3 2992,
+  .LUI .x21 2,
+  .ADDI .x21 .x21 3056,
+  .LUI .x23 3,
+  .ADDI .x23 .x23 1008,
+  .LUI .x1 5,
+  .ADDI .x1 .x1 3056,
+  .ADDI .x3 .x15 1008]
+private theorem headerSites : setupOps.all setupOp = true ∧ listed 81952 setupOps = true ∧
+    setupOps.length = 36 ∧ (∀ q : Reg, setupOps.foldl knownStep envRegs q = regValues 0 q) := by
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> first | decide +kernel | (intro q; cases q <;> decide +kernel)
 theorem setup (o : Oracle) (s : MachineState) (pc:s.pc=pcAt 81952) (env:Env s) :
-    ∃ u,MRun o s 36 u 36 0 ∧ u.pc=pcAt 81981 ∧ u.mem=s.mem ∧ Fixed 0 u := by
-  obtain ⟨la,sa,lena,lp,sp,lenp,lb,sb,lenb,j1,j2,values⟩:=headerSites
-  obtain ⟨runA,memA,posA⟩:=runSetup 81952 initA o s pc la sa
-  rw [lena] at runA posA
-  let a:=initA.foldl execInstrBr s
-  have agA:=known_header _ _ _ (List.all_eq_true.mp la) (envOk env)
-  let a':=a.setPC (pcAt 210005)
-  have jumpA:MRun o a 1 a' 1 0:=by
-    apply DetRun.step1 (hasOp_sound j1 a posA)
-    change some (a.setPC (a.pc+_))=some a';rw [posA];rfl
-  obtain ⟨runP,memP,posP⟩:=runSetup 210005 appOps o a' rfl lp sp
-  rw [lenp] at runP posP
-  let b:=appOps.foldl execInstrBr a'
-  have agP:=known_header _ _ _ (List.all_eq_true.mp lp) (agreesPC (pcAt 210005) agA)
-  let b':=b.setPC (pcAt 81956)
-  have jumpB:MRun o b 1 b' 1 0:=by
-    apply DetRun.step1 (hasOp_sound j2 b posP)
-    change some (b.setPC (b.pc+_))=some b';rw [posP];rfl
-  obtain ⟨runB,memB,posB⟩:=runSetup 81956 initB o b' rfl lb sb
-  rw [lenb] at runB posB
-  have agB:=known_header _ _ _ (List.all_eq_true.mp lb) (agreesPC (pcAt 81956) agP)
-  refine ⟨_,(((runA.trans jumpA).trans runP).trans jumpB).trans runB,posB,?_,fixed_of_agrees (fun q v h=>agB q v ((values q).trans h))⟩
-  change (initB.foldl execInstrBr b').mem=s.mem
-  rw [memB];change b.mem=s.mem;rw [memP];change a.mem=s.mem;exact memA
+    ∃ u,MRun o s 36 u 36 0 ∧ u.pc=pcAt 81988 ∧ u.mem=s.mem ∧ Fixed 0 u := by
+  obtain ⟨legal, code, len, values⟩ := headerSites
+  obtain ⟨go, mem, ip⟩ := runSetup 81952 setupOps o s pc legal code
+  rw [len] at go ip
+  have ag := known_header setupOps envRegs s (List.all_eq_true.mp legal) (envOk env)
+  exact ⟨_, go, ip, mem, fixed_of_agrees (fun q v h => ag q v ((values q).trans h))⟩
 end CommitGolfCandidate.RungD.Tile

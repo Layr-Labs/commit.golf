@@ -9,8 +9,20 @@ open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 R4 Late
 open RungA.Kernel (Write Assigned Stable stableReg setPointer)
 attribute [local irreducible] execute readBuffer writeBits R4.DetRun
 def imm5 (g off : Nat) : BitVec 12 := BitVec.ofNat 12 (96*g+off+2080)
+/-- Only message centers and invariant offsets may use the indexed form.
+    Check the displacement modulo 2^64, just as for immediate ports. -/
+def indexOK (base delta : Reg) (neg : Bool) (off : Nat) : Bool :=
+  match origin base, origin delta with
+  | some a, some b => decide (a.space = .msg ∧ b.space = .mem ∧
+      Z a.off + (if neg then -Z b.off else Z b.off) = Z off)
+  | _, _ => false
+
+def indexOp (base delta : Reg) (neg : Bool) : Instr :=
+  if neg then .SUB .x10 base delta else .ADD .x10 base delta
+
 inductive Action
  | ptr (src : Bool) (p : Port)
+ | index (base delta : Reg) (neg : Bool) (off : Nat)
  | ptr5 (src : Bool) (off : Nat)
  | ptrRow (src : Bool) (off : Nat)
  | hash (q : Query) (src dst : Addr)
@@ -18,6 +30,7 @@ inductive Action
  deriving DecidableEq,Repr
 def Action.ops (j : Nat) : Action→List Instr
  | .ptr b p=>[.ADDI (if b then .x10 else .x12) p.reg p.imm]
+ | .index a b neg _=>[indexOp a b neg]
  | .ptr5 b off=>[.ADDI (if b then .x10 else .x12) .x29 (imm5 (j%42) off)]
  | .ptrRow b off=>[.ADDI (if b then .x10 else .x12) (rowPtrReg j off) (rowPtrImm j off)]
  | .hash q _ _=>hashOps q
@@ -25,7 +38,7 @@ def Action.ops (j : Nat) : Action→List Instr
 theorem Action.ops_length (a : Action) (g g' : Nat) : (a.ops g).length=(a.ops g').length := by
   cases a <;> rfl
 def Action.out : Action→Option Fact
- | .ptr ..=>none | .ptr5 ..=>none | .ptrRow ..=>none | .hash q _ a=>some ⟨a,q.output⟩ | .clear _ a off=>some ⟨a.next off,.zero32⟩
+ | .ptr ..=>none | .index ..=>none | .ptr5 ..=>none | .ptrRow ..=>none | .hash q _ a=>some ⟨a,q.output⟩ | .clear _ a off=>some ⟨a.next off,.zero32⟩
 def Action.costQ : Action→Nat | .hash ..=>1 | _=>0
 structure Frame where
   src : Option Addr
@@ -33,12 +46,14 @@ structure Frame where
   facts : List Fact
 def Action.next (a : Action) (f : Frame) : Frame := match a with
  | .ptr true p=>{f with src:=some p.dest} | .ptr false p=>{f with dst:=some p.dest}
+ | .index _ _ _ off=>{f with src:=some ⟨.msg,off⟩}
  | .ptr5 true off=>{f with src:=some ⟨.l5,off⟩} | .ptr5 false off=>{f with dst:=some ⟨.l5,off⟩}
  | .ptrRow true off=>{f with src:=some ⟨.rows,off⟩} | .ptrRow false off=>{f with dst:=some ⟨.rows,off⟩}
  | .hash q _ d=>{f with src:=none,facts:=⟨d,q.output⟩::f.facts}
  | .clear _ base off=>{f with facts:=⟨base.next off,.zero32⟩::f.facts}
 def Action.ok (count : Nat) (f : Frame) : Action→Bool
  | .ptr _ p=>p.ok
+ | .index a b neg off=>indexOK a b neg off
  | .ptr5 _ off=>decide (off≤64)
  | .ptrRow _ off=>decide (off≤8800)
  | .hash q a b=>decide (f.src=some a ∧ f.dst=some b ∧ Fits a 96 ∧ Fits b 32) && q.legal count && Good f.facts (q.needs count a)
@@ -106,6 +121,35 @@ structure Sound (o : Oracle) (d : Inputs) (t : Nat) (f : Frame) (s : MachineStat
 def Protect (tile : Nat) (w : List Fact) (s u : MachineState) :=
   ∀ a n,a+n≤2^64 → (∀ f∈w,Apart a n (f.addr.atTile tile) f.value.width) → readBuffer u a n=readBuffer s a n
 
+/-- Both register forms assign the same symbolic message port as ADDI and
+    preserve x12 and every other register. No extra load or oracle call. -/
+private theorem indexStep (o : Oracle) (s : MachineState) (t p : Nat) (base delta : Reg)
+    (neg : Bool) (off : Nat) (fx : Fixed t s) (ok : indexOK base delta neg off = true)
+    (site : Site p (indexOp base delta neg)) (pc : s.pc = pcAt p) :
+    ∃ u, MRun o s 1 u 1 0 ∧ u.pc = pcAt (p+1) ∧ u.mem = s.mem ∧
+      u.getReg .x10 = Z ((Addr.mk .msg off).atTile t) ∧
+      ∀ r, Reg.x10 ≠ r → u.getReg r = s.getReg r := by
+  unfold indexOK at ok
+  split at ok
+  next a b ha hb =>
+    obtain ⟨space, fixed, value⟩ := of_decide_eq_true ok
+    have eqn : s.getReg base + (if neg then -s.getReg delta else s.getReg delta) =
+        Z ((Addr.mk .msg off).atTile t) := by
+      rw [fx.origin _ _ ha, fx.origin _ _ hb]
+      simp only [Addr.atTile, space, fixed, Nat.zero_add, Z, BitVec.ofNat_add, BitVec.add_assoc] at value ⊢
+      rw [value]
+    refine ⟨execInstrBr s (indexOp base delta neg), ?_, ?_, ?_, ?_, ?_⟩
+    · cases neg <;> exact DetRun.step1 (site s pc) rfl rfl
+    · cases neg <;> exact pc_step_idx s p pc
+    · cases neg <;> rfl
+    · cases neg with
+      | false => exact eqn
+      | true =>
+        change s.getReg base - s.getReg delta = _
+        rw [BitVec.sub_eq_add_neg]; exact eqn
+    · intro r ne; cases neg <;> exact MachineState.getReg_setReg_ne _ _ _ _ ne
+  next => contradiction
+
 theorem applyOne (o : Oracle) (d : Inputs) (t : Nat) (bt:t≤174762) (f : Frame) (s : MachineState)
     (st : Sound o d t f s) (i : Action) (valid:i.ok d.count f=true) (p : Nat) (site:listed p (i.ops (t%126))) (pc:s.pc=pcAt p) :
     ∃ u,MRun o s (i.ops (t%126)).length u ((i.ops (t%126)).length+7*i.costQ) i.costQ ∧ u.pc=pcAt (p+(i.ops (t%126)).length) ∧
@@ -120,6 +164,13 @@ theorem applyOne (o : Oracle) (d : Inputs) (t : Nat) (bt:t≤174762) (f : Frame)
     cases src with
     | false=>exact ⟨st.fixed.stable stable,fun a v=>(regs _ (by decide)).trans (st.src a v),fun a v=>Option.some.inj v ▸ ok,st.data.mem eqm⟩
     | true=>exact ⟨st.fixed.stable stable,fun a v=>Option.some.inj v ▸ ok,fun a v=>(regs _ (by decide)).trans (st.dst a v),st.data.mem eqm⟩
+  | index a b neg off=>
+    obtain ⟨u,go,ip,eqm,ok,regs⟩ := indexStep o s t p a b neg off st.fixed valid
+      (listHere site 0 (by simp [Action.ops])) pc
+    have stable : Stable s u := fun q h => regs q h.1.symm
+    exact ⟨u,go,ip,⟨st.fixed.stable stable,fun _ e=>Option.some.inj e ▸ ok,
+      fun x e=>(regs _ (by decide)).trans (st.dst x e),st.data.mem eqm⟩,
+      fun x n _ _=>readBuffer_of_mem_eq eqm x n⟩
   | ptr5 src off=>
     have small:off≤64:=of_decide_eq_true valid
     have m42:(t%126)%42=t%42:=by omega

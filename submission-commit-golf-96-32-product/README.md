@@ -1,12 +1,33 @@
-# Reusing serializer quotients and the commitment pointer (`837,472,993 × 69,353`)
+# Four 6 KiB message windows for the 96-byte compression tracks
 
-This 96-byte compression candidate claims `837,375,643` commit cycles, `97,350` opening cycles for 128 positions, and `69,353` proof bytes. The score is `58,081,264,483,529`, an improvement of `18,239,839` over `2a2949a4`.
+`Certificate submission 69353 836879097 97349` targets **836,976,446 cycles**
+and **69,353 proof bytes** (product **58,046,827,459,438**). The base is
+`a081ef94-92a4-4c8e-a6f5-0cd15aaef003`. This version keeps its digest
+construction, 4 KiB row windows, wire format, checker and query counts.
 
-- The rebuild prelude skips the unused level-5 pointer in x27. Its 23-word initialization starts at word 69,670, bringing the prelude to 42,412 cycles.
-- The serializer keeps both successive quotients in x28 and uses the last one directly for the flag store. This saves two cycles per 4,026-bit row, or 256 cycles for 128 rows. Setup starts at global word 39,320. The 24,906-word tile occupies local words 21,147 through 46,052, followed by the original latch and cap section. Serialization takes 54,938 cycles.
-- The commit setup jumps from word 32,787 to 32,792 and sets the leaf-loop sentinel to x26 minus 256. The jump and five additions save four cycles. The leaf loop still starts at word 32,797.
+* In the 96-leaf loop only two message addresses per 256 bytes are needed.
+  Center each 24-leaf block at byte 3056, the midpoint of 64 and 6048.
+  The middle 16 leaves use `ADDI`; the eight outside leaves use `ADD` or
+  `SUB` with one of eight loop-invariant magnitudes. Four centers now span
+  all 24,576 bytes with no extra instruction on any access. See `RDPorts`,
+  `RDStep.indexStep`, `D2CoreFull` and `D2CoreRagged`.
+* The contiguous 36-step header at word 81952 establishes the new `Fixed`
+  invariant at 81988. `D2BumpSites` advances four rather than six message
+  registers, saving 349,524 cycles over 174,762 tiles. `D2Latch` branches
+  at 209652 to the unchanged tail address 210064. `RDLoop.cacheLoop` costs
+  606,465,371 cycles including the header and tail.
+* Opening reuses ABI register x10 = 4096 for x28 = 4416. `RDOpenFast`
+  enters the 22-word initializer at 69671; downstream PCs do not move.
+  The 42,411-cycle rebuild bound plus 54,938 writer cycles saves one more
+  cycle. The batch proof and cap remain byte-for-byte in the same format.
 
-Certificate target is `Certificate submission 69353 837228621 97350`.
+From the repository root use `python3 verifier/check_submission.py` with
+this directory as its argument for admission. Use `python3 scripts/run.py
+--track commit-golf-96-32-product` or `--track commit-golf-96-32-pareto`
+on a supported verifier host for the respective track. A plain repository
+Lake build uses the original 64-byte model, not the required 96-byte model.
+
+## Earlier construction notes (historical metrics)
 
 ## Baseline `2a2949a4`
 

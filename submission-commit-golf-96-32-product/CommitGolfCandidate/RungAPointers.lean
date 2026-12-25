@@ -6,7 +6,8 @@ set_option Elab.async false
 set_option maxRecDepth 1500
 set_option maxHeartbeats 180000
 attribute [local irreducible] DetRun execute readBuffer writeBits R4.submission
-def stableReg (q : Reg) := q≠.x10 ∧ q≠.x12 ∧ q≠.x6
+/-- The tile mask uses x31. Shortening with SH preserves all registers, including x6. -/
+def stableReg (q : Reg) := q≠.x10 ∧ q≠.x12 ∧ q≠.x31
 def Stable (s t : MachineState) := ∀ q,stableReg q → t.getReg q=s.getReg q
 theorem Stable.trans {s t u} (a : Stable s t) (b : Stable t u) : Stable s u :=
   fun q h=>(b q h).trans (a q h)

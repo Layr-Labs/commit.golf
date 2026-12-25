@@ -55,17 +55,15 @@ private theorem rowRegsProps : ∀ j : Fin 125,
 private theorem msgBump_apply (t : Nat) (q : Reg) :
     msgBump.foldl knownStep (regValues t) q =
       match q with
-      | .x21 | .x23 | .x1 | .x3 | .x4 | .x14 => regValues (t + 1) q
+      | .x21 | .x23 | .x1 | .x3 => regValues (t + 1) q
       | _ => regValues t q := by
   have moved (base stride off : Nat) : some (Z (base + stride * t + off) + Z stride) = some (Z (base + stride * (t + 1) + off)) := by
     congr 1; exact (BitVec.ofNat_add ..).symm.trans (congrArg Z (by ring))
   cases q
-  case x21 => exact moved 4096 24576 2048
-  case x23 => exact moved 4096 24576 6144
-  case x1  => exact moved 4096 24576 10240
-  case x3  => exact moved 4096 24576 14336
-  case x4  => exact moved 4096 24576 18432
-  case x14 => exact moved 4096 24576 22528
+  case x21 => exact moved 4096 24576 3056
+  case x23 => exact moved 4096 24576 9200
+  case x1  => exact moved 4096 24576 15344
+  case x3  => exact moved 4096 24576 21488
   all_goals rfl
 
 private theorem wrap42_apply (t : Nat) (st : KnownRegs) (q : Reg)
