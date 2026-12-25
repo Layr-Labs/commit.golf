@@ -87,7 +87,7 @@ private theorem tail_branch (p : Nat) (hp : p<3) :
 private theorem beq_branch : address 5167+signExtend13 (branchTo 5167 5169)=address (fexitWord 3) ∧
     address 5167+4=address 5168 := by decide
 
-private theorem jal_back : address 5168+signExtend21 (jumpTo 5168 4099)=address (fphaseWord 0) := by decide
+private theorem jal_back : address 5168+signExtend21 (jumpTo 5168 4100)=address (fphaseWord 0) := by decide
 
 private theorem one_byte : (1#64 : Word).truncate 8=1#8 := by decide
 @[local simp] private theorem reg_byte8 (t : MachineState) (q : Word) (v : Byte) (r : Reg) :
@@ -165,7 +165,7 @@ theorem tail_step (p : Nat) (hp : p<4) (st : MachineState) (B pos j k : Nat) (pc
   by_cases p3 : p=3
   · subst p3
     have latchT : latchRows 3 true=[(5167,.BEQ .x8 .x17 (branchTo 5167 5169))] := rfl
-    have latchF : latchRows 3 false=[(5167,.BEQ .x8 .x17 (branchTo 5167 5169)),(5168,.JAL .x0 (jumpTo 5168 4099))] := rfl
+    have latchF : latchRows 3 false=[(5167,.BEQ .x8 .x17 (branchTo 5167 5169)),(5168,.JAL .x0 (jumpTo 5168 4100))] := rfl
     have tw : ftailWord 3+5=5167 := by decide
     rw [tw] at s5pc
     by_cases e : j+1=k
@@ -189,7 +189,7 @@ theorem tail_step (p : Nat) (hp : p<4) (st : MachineState) (B pos j k : Nat) (pc
       have miss : s6=s5.setPC (address 5168) := by
         show execInstrBr s5 _=_
         simp only [execInstrBr, s5x8, s5x17, beq_iff_eq, ne, ite_false, s5pc]; rw [beq_branch.2]
-      have uEq : u=execInstrBr s6 (.JAL .x0 (jumpTo 5168 4099)) := by
+      have uEq : u=execInstrBr s6 (.JAL .x0 (jumpTo 5168 4100)) := by
         rw [whole, dt, latchF]; rfl
       have s6pc : s6.pc=address 5168 := by rw [miss]; rfl
       refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩

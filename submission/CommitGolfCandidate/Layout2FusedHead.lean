@@ -54,7 +54,7 @@ theorem regs_of_saved {s t : MachineState} {ord left : Nat} (r : Regs s ord left
 
 /-- Entry of position `i` at ordinal `ord` (`left` to go). -/
 structure Entry (s : MachineState) (i : Index) (ord left : Nat) extends Regs s ord left where
-  pc : s.pc=address (4099+272*(ord%4))
+  pc : s.pc=address (4100+272*(ord%4))
   cursor : s.getReg .x21=BitVec.ofNat 64 (destOf ord)
   loaded : s.getMem (indexAt ord)=BitVec.ofNat 64 i.val
   access : accessValid (indexAt ord) 8=true
@@ -64,14 +64,59 @@ private theorem load_ok (s : MachineState) (i : Index) (ord left : Nat) (r : Ent
     memoryArgumentsValid s (.LD .x6 .x8 0)=true := by
   simpa [memoryArgumentsValid,memAccess,r.index,show signExtend12 0#12=0#64 by decide] using r.access
 
-/-! ### Head: rows `4099+272ph .. 4110+272ph` -/
+/-! ### Head: rows `4100+272ph .. 4110+272ph` -/
 
-private def headA (ph : Nat) : List Row := [(4099+272*ph,.LD .x6 .x8 0),(4100+272*ph,.SLLI .x3 .x6 8),
-  (4101+272*ph,.SLLI .x30 .x6 4),(4102+272*ph,.AND .x30 .x30 .x1),(4103+272*ph,.ADD .x30 .x30 .x2)]
+private def headA (ph : Nat) : List Row := [(4100+272*ph,.LD .x6 .x8 0),(4101+272*ph,.SLLI .x3 .x6 8),
+  (4102+272*ph,.SLLI .x30 .x6 4),(4103+272*ph,.OR .x30 .x30 .x2)]
 private def headB (ph : Nat) : List Row := [(4104+272*ph,.ADD .x7 .x3 .x24),(4105+272*ph,.ADDI .x12 .x21 0)]
 private def headC (ph : Nat) : List Row := [(4106+272*ph,.LH .x10 .x30 4),(4107+272*ph,.ADD .x10 .x10 .x7),
   (4108+272*ph,.LH .x18 .x30 6),(4109+272*ph,.ADD .x18 .x18 .x7),(4110+272*ph,.ADDI .x13 .x0 2)]
 private theorem head_split (ph : Nat) : headRows ph=headA ph++headB ph++headC ph := rfl
+
+private theorem or_table_aux (n : Nat) (hn : n < 16777216) :
+    (BitVec.ofNat 64 n <<< (4:Nat)) ||| BitVec.ofNat 64 68719411200 =
+      BitVec.ofNat 64 (16*(n%4096)) + BitVec.ofNat 64 68719411200 := by
+  have lo : 16*(n%4096) < 2^16 := by omega
+  have eT : (68719411200:Nat) = 2^16*(2^20-1)+0 := by decide
+  have eL : 16*(n%4096) = 2^16*0+16*(n%4096) := by omega
+  have eN : n*2^4 = 2^16*(n/4096)+16*(n%4096) := by omega
+  have hq : n/4096 < 2^12 := by omega
+  have hand : BitVec.ofNat 64 (16*(n%4096)) &&& BitVec.ofNat 64 68719411200 = 0#64 := by
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_and, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt (by omega : 16*(n%4096) < 2^64), Nat.mod_eq_of_lt (by decide : 68719411200 < 2^64)]
+    apply Nat.eq_of_testBit_eq; intro j
+    rw [Nat.testBit_and, eT, eL, Nat.testBit_two_pow_mul_add _ (by decide : 0 < 2^16),
+      Nat.testBit_two_pow_mul_add _ lo]
+    by_cases hj : j < 16 <;> simp [hj]
+  rw [BitVec.add_eq_or_of_and_eq_zero _ _ hand]
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_or, BitVec.toNat_or, BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
+    BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : n < 2^64), Nat.mod_eq_of_lt (by decide : 68719411200 < 2^64),
+    Nat.mod_eq_of_lt (by omega : 16*(n%4096) < 2^64), Nat.shiftLeft_eq, Nat.mod_eq_of_lt (by omega : n*2^4 < 2^64)]
+  apply Nat.eq_of_testBit_eq; intro j
+  have bN : (n*2^4).testBit j = if j < 16 then (16*(n%4096)).testBit j else (n/4096).testBit (j-16) := by
+    rw [eN, Nat.testBit_two_pow_mul_add _ lo]
+  have bT : (68719411200:Nat).testBit j = if j < 16 then false else (2^20-1).testBit (j-16) := by
+    rw [eT, Nat.testBit_two_pow_mul_add _ (by decide : 0 < 2^16), Nat.zero_testBit]
+  have bL : (16*(n%4096)).testBit j = if j < 16 then (16*(n%4096)).testBit j else false := by
+    conv => lhs; rw [eL]
+    rw [Nat.testBit_two_pow_mul_add _ lo, Nat.zero_testBit]
+  rw [Nat.testBit_or, Nat.testBit_or, bN, bT, bL]
+  by_cases hj : j < 16
+  · simp [hj]
+  · simp only [hj, ite_false, Bool.false_or, Nat.testBit_two_pow_sub_one]
+    by_cases hk : j-16 < 12
+    · simp [show j-16 < 20 by omega]
+    · have z : (n/4096).testBit (j-16) = false :=
+        Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hq (Nat.pow_le_pow_right (by decide) (by omega)))
+      simp [z]
+
+/-- The table entry's address as `(pos <<< 4) ||| sp`: `sp = tableBase = 2^36 - 2^16` has bits 16..35 set and
+`pos <<< 4 < 2^28`, so the `or` adds the low 16 bits `16 (pos mod 4096)` to the base. -/
+private theorem or_table (i : Index) :
+    (BitVec.ofNat 64 i.val <<< (4:Nat)) ||| BitVec.ofNat 64 tableBase=wordAddress (tableWord (i.val%4096)) := by
+  rw [show tableBase=68719411200 from rfl, or_table_aux i.val i.isLt, ← entry_address']
 
 private theorem head_a (s : MachineState) (i : Index) (ord left ph : Nat) (hph : ord%4=ph) (hp : ph<4)
     (r : Entry s i ord left) :
@@ -89,9 +134,9 @@ private theorem head_a (s : MachineState) (i : Index) (ord left ph : Nat) (hph :
     simp [headA,walkRows,execInstrBr,r.index,r.loaded,show signExtend12 0#12=0#64 by decide]
   have x30 : (walkRows s (headA ph)).getReg .x30=wordAddress (tableWord (i.val%4096)) := by
     simp only [headA,walkRows,List.foldl_cons,List.foldl_nil,execInstrBr,MachineState.getReg_setPC,
-      Opening.getReg_setReg,r.mask,r.sp]
+      Opening.getReg_setReg,r.sp]
     simp [r.index,r.loaded,show signExtend12 0#12=0#64 by decide]
-    rw [tile16' i, entry_address']
+    exact or_table i
   have mem : (walkRows s (headA ph)).mem=s.mem := by simp [headA,walkRows,execInstrBr]
   have keep : ∀ k, k≠.x6 → k≠.x3 → k≠.x30 → (walkRows s (headA ph)).getReg k=s.getReg k := by
     intro k a c d; simp [headA,walkRows,execInstrBr,Ne.symm a,Ne.symm c,Ne.symm d]

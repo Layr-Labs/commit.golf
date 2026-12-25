@@ -17,18 +17,18 @@ def constOps : List Cmd := [
   .lui .x30 13, .lui .x4 14, .lui .x7 15, .lui .x6 16,
   .addi .x1 .x19 4095, .lui .x16 32, .addi .x11 .x0 64, .addi .x13 .x0 0]
 
-/-- Run once after the leaf loop: keep the final message cursor in `x31`, derive the
-first tile's reply/arena cursors from it, load the lane constants, and prepare
-the arena step (`x24`) and the arena cursor bound (`x28`). -/
+/-- Run once after the leaf loop: derive the first tile's reply cursor from the final
+message cursor `x10`, put `x12` one root below the first arena from the bound `x15`,
+and load the lane constants. -/
 def initOps : List Cmd := [
-  .addi .x31 .x10 0, .lui .x14 131089, .addi .x14 .x14 2160, .add .x14 .x14 .x10,
-  .lui .x17 512, .addi .x17 .x17 1994, .add .x17 .x17 .x10] ++ constOps ++ [
-  .srli .x24 .x16 6, .slli .x28 .x24 10, .add .x28 .x28 .x17]
+  .lui .x14 131089, .addi .x14 .x14 2160, .add .x14 .x14 .x10,
+  .lui .x12 513, .add .x12 .x12 .x15] ++ constOps
 
-/-- After the 64 lanes of a tile: advance the reply and arena cursors to the next tile. -/
-def tailOps : List Cmd := [.add .x14 .x14 .x16, .add .x17 .x17 .x24]
+/-- After the 64 lanes of a tile: advance the reply cursor to the next tile. The arena
+cursor `x12` already sits one root below the next tile's first arena. -/
+def tailOps : List Cmd := [.add .x14 .x14 .x16]
 
-def upInit : List Cmd := [.addi .x8 .x31 4040, .addi .x9 .x31 4072]
+def upInit : List Cmd := [.add .x8 .x15 .x8, .addi .x9 .x8 32]
 
 private def raw (n : Nat) := if h : n<261375 then Artifact.commitCode.get 32 ⟨n,h⟩ else 0
 private def checked (ip : Nat) (cs : List Cmd) := (List.range cs.length).all fun j =>
@@ -53,7 +53,7 @@ private theorem listed_of (ip : Nat) (cs : List Cmd) (end_ : ip+cs.length≤2613
   exact (W64.fetched (Artifact.submission.image .commit) Artifact.commitCode rfl s _ inside (by omega) pc).trans
     (decode_sound _ _ eq)
 
-theorem init_site : Listed (Artifact.submission.image .commit) (wordPC 181042) (ops initOps) :=
+theorem init_site : Listed (Artifact.submission.image .commit) (wordPC 181047) (ops initOps) :=
   listed_of _ _ (by decide) (by decide +kernel)
 theorem tail_site : Listed (Artifact.submission.image .commit) (wordPC 193647) (ops tailOps) :=
   listed_of _ _ (by decide) (by decide +kernel)

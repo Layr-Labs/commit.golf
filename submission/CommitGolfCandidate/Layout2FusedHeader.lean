@@ -1,22 +1,22 @@
 import CommitGolfCandidate.GroupOpenHeaderCore
 import CommitGolfCandidate.Layout2FusedLoop
 
-/-! Fused opener, the header: today's rows 0..2 and 713..738, the jump at 739 to 4095 and the four rows
-4095..4098 (the loop constants, set once before the loop); `Ready` for ordinal 0 at word 4099, 34 cycles. -/
+/-! Fused opener, the header: today's rows 0..2 and 713..738, the jump at 739 to 4096 and the four rows
+4096..4099 (the loop constants, set once before the loop); `Ready` for ordinal 0 at word 4100, 34 cycles. -/
 namespace TwoPermutationPrototype.GroupedOpening.Layout2F
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp CommitGolfCandidate TwoPermutationPrototype.RV64
 open TwoPermutationPrototype.GroupedOpening TwoPermutationPrototype.GroupedOpening.Layout2
 set_option maxRecDepth 22000
 set_option maxHeartbeats 2000000
 
-/-- Words 4095..4098, the loop constants: `x19 = 2^21 + 132` (the biased level-1 node base), `x25 = x9` (the cap
+/-- Words 4096..4099, the loop constants: `x19 = 2^21 + 132` (the biased level-1 node base), `x25 = x9` (the cap
 stage's heap base) and `x9 = 2^32 + 32` (the writers' sibling mask, `trapdoorBase - 4096`). -/
 def cursorRows : List Row :=
-  [(4095,.SRLI .x19 .x19 1),(4096,.ADDI .x19 .x19 132),(4097,.ADDI .x25 .x9 0),(4098,.SUB .x9 .x9 .x26)]
+  [(4096,.SRLI .x19 .x19 1),(4097,.ADDI .x19 .x19 132),(4098,.ADDI .x25 .x9 0),(4099,.SUB .x9 .x9 .x26)]
 
 theorem cursor_fetch : presentRows cursorRows := by apply rows_present; decide +kernel
 
-/-- The fused header: today's header rows, then rows 4095..4098. -/
+/-- The fused header: today's header rows, then rows 4096..4099. -/
 def header2 (s : MachineState) := walkRows (header s) cursorRows
 
 attribute [local irreducible] setupPrefix walkRows keyCopy header
@@ -30,15 +30,15 @@ private theorem key_cell (s : MachineState) (j : Fin 3) : memoryView (keyCopy s)
   fin_cases j <;> unfold memoryView keyCopy <;> rfl
 
 attribute [local semireducible] walkRows
-private theorem cursor_step (t : MachineState) (pc : t.pc=address 4095) :
-    legal cursorRows t ∧ (walkRows t cursorRows).pc=address 4099 ∧ (walkRows t cursorRows).mem=t.mem ∧
+private theorem cursor_step (t : MachineState) (pc : t.pc=address 4096) :
+    legal cursorRows t ∧ (walkRows t cursorRows).pc=address 4100 ∧ (walkRows t cursorRows).mem=t.mem ∧
       (walkRows t cursorRows).getReg .x25=t.getReg .x9 ∧
       (walkRows t cursorRows).getReg .x9=t.getReg .x9-t.getReg .x26 ∧
       (walkRows t cursorRows).getReg .x19=t.getReg .x19 >>> (1:Nat)+132#64 ∧
       (∀ k, k≠.x25 → k≠.x9 → k≠.x19 → (walkRows t cursorRows).getReg k=t.getReg k) := by
-  have p1 : t.pc+4=address 4096 := by rw [pc]; decide
-  have p2 : t.pc+4+4=address 4097 := by rw [pc]; decide
-  have p3 : t.pc+4+4+4=address 4098 := by rw [pc]; decide
+  have p1 : t.pc+4=address 4097 := by rw [pc]; decide
+  have p2 : t.pc+4+4=address 4098 := by rw [pc]; decide
+  have p3 : t.pc+4+4+4=address 4099 := by rw [pc]; decide
   refine ⟨⟨pc,rfl,p1,rfl,p2,rfl,p3,rfl,trivial⟩,?_,?_,?_,?_,?_,?_⟩
   · simp [cursorRows,walkRows,execInstrBr,pc,address,pc_of_set]
   · simp [cursorRows,walkRows,execInstrBr,mem_of_set,mem_of_reg]
@@ -84,7 +84,7 @@ theorem header_valid (td : BitVec (8*actual.sizes.trapdoor)) (p : Positions) (nz
     ?_,?_,fun h => absurd rfl h,?_,?_,?_,?_,fun _ h => (Nat.not_lt_zero _ h).elim⟩⟩
   · have th : t=walkRows init headerRows := by show header init=_; unfold header; rfl
     exact legal_append _ _ _ valid (th ▸ cl)
-  · rw [show loopPC p 0=address 4099 by simp [loopPC,Nat.ne_of_lt nz,fphaseWord]]; exact cpc
+  · rw [show loopPC p 0=address 4100 by simp [loopPC,Nat.ne_of_lt nz,fphaseWord]]; exact cpc
   · rw [hk .x21, bb.dest]; rfl
   · intro a lo hi al
     have tb : trapdoorBase=4294971424 := rfl

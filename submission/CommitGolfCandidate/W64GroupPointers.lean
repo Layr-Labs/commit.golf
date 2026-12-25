@@ -32,10 +32,12 @@ def replyBias (lane : Nat) : Nat :=
   -- The terminal state keeps the last pair's address, 63488 bytes behind the next lane.
   if lane=64 then 2^64-63488 else if lane%2=0 then 67584 else 2048
 
+/-- Before a lane's first output `x12` sits one root below the lane's arena. -/
+def lead : Word := BitVec.ofNat 64 (2^64-32)
+
 def table (lane : Nat) (prev : Option Op) : Reg → Option Ptr
   | .x10 => prev.bind afterInput
-  | .x12 => prev.map output
-  | .x17 => some ⟨.arena,2018-BitVec.ofNat 64 (32*lane)⟩
+  | .x12 => some (match prev with | none => ⟨.arena,lead⟩ | some op => output op)
   | .x14 => some ⟨.reply,BitVec.ofNat 64 (replyBias lane)⟩
   | .x8 => some ⟨.num,4096⟩ | .x9 => some ⟨.num,8192⟩
   | .x18 => some ⟨.num,12288⟩ | .x19 => some ⟨.num,16384⟩
@@ -96,10 +98,16 @@ def far (n : Nat) : Reg := match n with
   | 14 => .x22 | 16 => .x23 | 18 => .x25 | 20 => .x26 | 22 => .x27
   | 24 => .x29 | 26 => .x30 | 28 => .x4 | 30 => .x7 | _ => .x6
 
-def cell (lane slot : Nat) := Move.imm .x17 (BitVec.ofNat 12 (32*(lane+slot)+2078))
+/-- One past the slot `x12` addresses after `prev` (zero before a lane's first output). -/
+def cur1 : Option Op → Nat
+  | none => 0
+  | some p => dst p+1
 
-def src (lane : Nat) (_prev : Option Op) : Op → Move
-  | .parent _ r _ => cell lane r
+/-- Arena addresses are relative to the previous output in `x12`. -/
+def cell (prev : Option Op) (slot : Nat) := Move.imm .x12 (BitVec.ofNat 12 (32*(slot+1)+4096-32*cur1 prev))
+
+def src (lane : Nat) (prev : Option Op) : Op → Move
+  | .parent _ r _ => cell prev r
   | .pair n _ =>
     let q := n-32+32*(lane%2)
     if n%2=0 then .imm .x10 2048
@@ -111,7 +119,7 @@ def setDst (prev : Option Op) (op : Op) := prev.map dst != some (dst op)
 def valid (lane : Nat) (prev : Option Op) (op : Op) : Bool :=
   let tab := table lane prev
   eval tab (src lane prev op) == some (input op) &&
-    (if setDst prev op then eval tab (cell lane (dst op)) else tab .x12) == some (output op)
+    (if setDst prev op then eval tab (cell prev (dst op)) else tab .x12) == some (output op)
 
 def block (lane : Nat) (prev : Option Op) : List Op → Bool
   | [] => true
@@ -122,7 +130,7 @@ theorem live_addresses (lane : Fin 64) : block lane.val none schedule=true := by
   exact checked lane
 
 def emitted (lane : Nat) (prev : Option Op) (op : Op) : List Instr :=
-  let d := if setDst prev op then [(cell lane (dst op)).instr .x12] else []
+  let d := if setDst prev op then [(cell prev (dst op)).instr .x12] else []
   let mask := match op with
     | .pair .. => []
     | .parent 1 .. => [.LHU .x10 .x12 28,.AND .x10 .x10 .x1,.SW .x12 .x10 28]

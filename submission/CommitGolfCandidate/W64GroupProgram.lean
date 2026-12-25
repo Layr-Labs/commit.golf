@@ -68,6 +68,10 @@ structure Post (g lane : Nat) (s t : MachineState) : Prop where
   reply : t.getReg .x14=s.getReg .x14+(if GroupCode.bump lane=0 then 0 else s.getReg .x16)
   outside : ∀ a n, a+n≤2^64 → (a+n≤8*treeWord g ∨ 8*(treeWord g+72)≤a) →
     readBuffer t a n=readBuffer s a n
+  /-- The lane ends with `x12` at its root, slot 0. -/
+  root : t.getReg .x12=wordAddress (treeWord g)
+
+theorem last_op : lastOr none schedule=some (.parent 1 0 0) := by decide
 
 theorem group_post (g : Nat) (l : Fin 64) (s t : MachineState) (hi : g<131072) (r : Entry s g l.val none)
     (hit : t∈support (groupTrace g l.val s)) : Post g l.val s t := by
@@ -93,6 +97,17 @@ theorem group_post (g : Nat) (l : Fin 64) (s t : MachineState) (hi : g<131072) (
       rw [e.regs .x14 (by decide) (by decide),e.regs .x16 (by decide) (by decide)]
   · intro a n bound away
     exact (read_buffer_memory_congr (advance l.val u) u (advance_mem l.val u) a n).trans (e.outside a n bound away)
+  · have ent := walk_entry g l.val none schedule s u r (live_addresses l) h
+    rw [last_op] at ent
+    have x12 := ent.pointers .x12 (output (.parent 1 0 0)) rfl
+    have keep12 : (advance l.val u).getReg .x12=u.getReg .x12 := by
+      unfold advance
+      split
+      · rfl
+      · exact move_keep u (.regs .x14 .x16 false) .x14 .x12 (by decide)
+    rw [keep12,x12]
+    show wordAddress (treeWord g)+BitVec.ofNat 64 (32*0)=wordAddress (treeWord g)
+    simp
 
 theorem group_root (o : Oracle) (msg : Message) (salts : CompleteSaltTape)
     (g : Nat) (l : Fin 64) (s : MachineState) (lo : 65536≤g) (hi : g<131072) (r : Entry s g l.val none)

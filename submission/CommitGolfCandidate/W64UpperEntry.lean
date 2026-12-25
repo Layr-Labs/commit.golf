@@ -18,19 +18,19 @@ theorem unchanged (s : MachineState) : (upperStart s).mem=s.mem :=
   noStore s Block.upInit (by intro r j;simp [Block.upInit])
 
 theorem upper_regs (s : MachineState) (r : Block.LAt s 1024) : Upper.BaseRegs (upperStart s) := by
-  have a : s.getReg .x31=4294971448 := r.saved
-  have z (q : Reg) (v : Word) (chk : (Sym.sym Block.upInit).reg q=.val v) : (upperStart s).getReg q=v :=
-    Sym.reg s _ q (.val v) chk
+  have limit : s.getReg .x15=4294967296 := r.limit
+  have base : s.getReg .x8=4096 :=
+    (r.entry.pointers .x8 ⟨.num,4096⟩ rfl).trans (by simp [Pointers.Ptr.value])
   have same (q : Reg) (chk : (Sym.sym Block.upInit).reg q=.reg q) : (upperStart s).getReg q=s.getReg q :=
     Sym.reg s _ q (.reg q) chk
-  have out := Sym.reg s Block.upInit .x8 (.plus (.reg .x31) (.val (signExtend12 4040))) (by decide +kernel)
-  have heap := Sym.reg s Block.upInit .x9 (.plus (.reg .x31) (.val (signExtend12 4072))) (by decide +kernel)
-  change (upperStart s).getReg .x8=s.getReg .x31+signExtend12 4040 at out
-  change (upperStart s).getReg .x9=s.getReg .x31+signExtend12 4072 at heap
-  rw [a] at out heap
+  have out := Sym.reg s Block.upInit .x8 (.plus (.reg .x15) (.reg .x8)) (by decide +kernel)
+  have heap := Sym.reg s Block.upInit .x9 (.plus (.plus (.reg .x15) (.reg .x8)) (.val (signExtend12 32))) (by decide +kernel)
+  change (upperStart s).getReg .x8=s.getReg .x15+s.getReg .x8 at out
+  change (upperStart s).getReg .x9=s.getReg .x15+s.getReg .x8+signExtend12 32 at heap
+  rw [limit,base] at out heap
   exact ⟨(same .x5 (by decide +kernel)).trans r.entry.sel,
     (same .x11 (by decide +kernel)).trans r.entry.width,(same .x13 (by decide +kernel)).trans r.entry.kind,
-    heap,out,(same .x1 (by decide +kernel)).trans r.entry.mask⟩
+    heap.trans (by decide +kernel),out.trans (by decide +kernel),(same .x1 (by decide +kernel)).trans r.entry.mask⟩
 
 theorem upper_pc (s : MachineState) (r : Block.LAt s 1024) : (upperStart s).pc=wordPC 193655 := by
   rw [upperStart,seq_pc,r.pc];rfl

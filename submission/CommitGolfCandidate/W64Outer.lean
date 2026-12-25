@@ -11,7 +11,7 @@ set_option maxHeartbeats 850000
 set_option maxRecDepth 6500
 attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.decode Grouped.plan Tile.leaves Tile.fixedLeaves QuartetCommit.physicalHeap
 
-def destPC (b : Nat) := if b=1024 then wordPC 181042 else wordPC 38
+def destPC (b : Nat) := if b=1024 then wordPC 181047 else wordPC 38
 def price (b : Nat) := if b=1023 then 1 else 2
 def atNext (s : MachineState) (b : Nat) := s.setPC (destPC (b+1))
 structure At (s : MachineState) (b : Nat) extends PacketRegs s (Tile.first b) where

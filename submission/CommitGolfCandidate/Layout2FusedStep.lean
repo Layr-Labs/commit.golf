@@ -26,8 +26,8 @@ def perTrace (s : MachineState) (i : Index) (ord left : Nat) : OracleComp World 
   let t ← chainTrace (headed s ord y) i (ord%4)
   return finish t ord left
 
-def perSteps (i : Index) (ord left : Nat) := 16+(chainSteps i+recLen (ord%4) (decide (left=1)))
-def perCycles (i : Index) (ord left : Nat) := 23+(chainCycles i+recLen (ord%4) (decide (left=1)))
+def perSteps (i : Index) (ord left : Nat) := 15+(chainSteps i+recLen (ord%4) (decide (left=1)))
+def perCycles (i : Index) (ord left : Nat) := 22+(chainCycles i+recLen (ord%4) (decide (left=1)))
 def perCalls (i : Index) := 1+chainCalls i
 
 theorem present_append {a b : List Row} (ha : presentRows a) (hb : presentRows b) : presentRows (a++b) :=

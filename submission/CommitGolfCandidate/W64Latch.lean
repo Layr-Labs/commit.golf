@@ -18,8 +18,8 @@ private theorem decodeBaseOf (w : BitVec 32) (op : Instr) (h : Manifest.decodeBa
   | some v => cases v <;> simp_all
 
 theorem branch_fetch (s : MachineState) (pc : s.pc=wordPC 181038) :
-    fetch ci s=some (.base (.BGEU .x10 .x15 16)) := by
-  have word : Manifest.decodeBase (Artifact.commitCode.get 32 ⟨181038,by decide⟩) = some (.BGEU .x10 .x15 16) := by decide +kernel
+    fetch ci s=some (.base (.BGEU .x10 .x15 36)) := by
+  have word : Manifest.decodeBase (Artifact.commitCode.get 32 ⟨181038,by decide⟩) = some (.BGEU .x10 .x15 36) := by decide +kernel
   exact (W64.fetched ci Artifact.commitCode rfl s 181038 (by decide) (by decide) pc).trans (decodeBaseOf _ _ word)
 
 theorem back_fetch (s : MachineState) (pc : s.pc=wordPC 181039) :
@@ -43,8 +43,8 @@ private theorem block_guard (b : Nat) (hb : b<1024) :
     simp [q,h]
 
 private theorem branch_next (s : MachineState) (pc : s.pc=wordPC 181038) :
-    ordinaryStep s (.base (.BGEU .x10 .x15 16)) =
-      some (s.setPC (if (s.getReg .x10).ult (s.getReg .x15)=false then wordPC 181042 else wordPC 181039)) := by
+    ordinaryStep s (.base (.BGEU .x10 .x15 36)) =
+      some (s.setPC (if (s.getReg .x10).ult (s.getReg .x15)=false then wordPC 181047 else wordPC 181039)) := by
   cases g : (s.getReg .x10).ult (s.getReg .x15) <;>
     simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,g,pc,wordPC,signExtend13]
 
@@ -52,8 +52,8 @@ private theorem branch_next (s : MachineState) (pc : s.pc=wordPC 181038) :
 theorem latch (s : MachineState) (b : Nat) (bound : b<1024) (pc : s.pc=wordPC 181038)
     (msg : s.getReg .x10=BitVec.ofNat 64 (4152+4194304*(b+1)))
     (limit : s.getReg .x15=4294967296) :
-    ordinaryStep s (.base (.BGEU .x10 .x15 16)) =
-      some (s.setPC (if b=1023 then wordPC 181042 else wordPC 181039)) := by
+    ordinaryStep s (.base (.BGEU .x10 .x15 36)) =
+      some (s.setPC (if b=1023 then wordPC 181047 else wordPC 181039)) := by
   rw [branch_next s pc,msg,limit,block_guard b bound]
   by_cases finalBlock : b=1023 <;> simp [finalBlock]
 
@@ -61,26 +61,43 @@ theorem back_step (s : MachineState) (pc : s.pc=wordPC 181039) :
     ordinaryStep s (.base (.JAL .x0 1373148))=some (s.setPC (wordPC 38)) := by
   simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,MachineState.setReg,pc];rfl
 
-theorem lane_branch_fetch (s : MachineState) (pc : s.pc=wordPC 193649) :
-    fetch ci s=some (.base (.BEQ .x17 .x28 16)) := by
-  have word : Manifest.decodeBase (Artifact.commitCode.get 32 ⟨193649,by decide⟩) = some (.BEQ .x17 .x28 16) := by decide +kernel
+theorem lane_branch_fetch (s : MachineState) (pc : s.pc=wordPC 193648) :
+    fetch ci s=some (.base (.BGEU .x14 .x24 20)) := by
+  have word : Manifest.decodeBase (Artifact.commitCode.get 32 ⟨193648,by decide⟩) = some (.BGEU .x14 .x24 20) := by decide +kernel
+  exact (W64.fetched ci Artifact.commitCode rfl s 193648 (by decide) (by decide) pc).trans (decodeBaseOf _ _ word)
+
+theorem lane_back_fetch (s : MachineState) (pc : s.pc=wordPC 193649) :
+    fetch ci s=some (.base (.JAL .x0 2046844)) := by
+  have word : Manifest.decodeBase (Artifact.commitCode.get 32 ⟨193649,by decide⟩) = some (.JAL .x0 2046844) := by decide +kernel
   exact (W64.fetched ci Artifact.commitCode rfl s 193649 (by decide) (by decide) pc).trans (decodeBaseOf _ _ word)
 
-theorem lane_back_fetch (s : MachineState) (pc : s.pc=wordPC 193650) :
-    fetch ci s=some (.base (.JAL .x0 2046840)) := by
-  have word : Manifest.decodeBase (Artifact.commitCode.get 32 ⟨193650,by decide⟩) = some (.JAL .x0 2046840) := by decide +kernel
-  exact (W64.fetched ci Artifact.commitCode rfl s 193650 (by decide) (by decide) pc).trans (decodeBaseOf _ _ word)
-
-theorem lane_back_step (s : MachineState) (pc : s.pc=wordPC 193650) :
-    ordinaryStep s (.base (.JAL .x0 2046840))=some (s.setPC (wordPC 181072)) := by
+theorem lane_back_step (s : MachineState) (pc : s.pc=wordPC 193649) :
+    ordinaryStep s (.base (.JAL .x0 2046844))=some (s.setPC (wordPC 181072)) := by
   simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,MachineState.setReg,pc];rfl
 
-theorem lane_branch_taken (s : MachineState) (pc : s.pc=wordPC 193649) (eq : s.getReg .x17=s.getReg .x28) :
-    ordinaryStep s (.base (.BEQ .x17 .x28 16))=some (s.setPC (wordPC 193653)) := by
-  simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,eq,pc,wordPC,signExtend13]
+/-- The reply cursor of the next tile passes the salt base `x24` only after the last tile. -/
+private theorem lane_guard (b : Nat) (hb : b<1024) :
+    (BitVec.ofNat 64 (4831910056+4194304*(b+1))).ult (BitVec.ofNat 64 9126809632) = decide (b≠1023) := by
+  have fit : 4831910056+4194304*(b+1)<2^64 := by omega
+  rw [ultNat _ _ fit (by decide)]
+  by_cases q : b=1023
+  · subst b;decide
+  · have h : 4831910056+4194304*(b+1)<9126809632 := by omega
+    simp [q,h]
 
-theorem lane_branch_next (s : MachineState) (pc : s.pc=wordPC 193649) (ne : s.getReg .x17≠s.getReg .x28) :
-    ordinaryStep s (.base (.BEQ .x17 .x28 16))=some (s.setPC (wordPC 193650)) := by
-  simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,ne,pc,wordPC]
+private theorem lane_branch_next (s : MachineState) (pc : s.pc=wordPC 193648) :
+    ordinaryStep s (.base (.BGEU .x14 .x24 20)) =
+      some (s.setPC (if (s.getReg .x14).ult (s.getReg .x24)=false then wordPC 193653 else wordPC 193649)) := by
+  cases g : (s.getReg .x14).ult (s.getReg .x24) <;>
+    simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,g,pc,wordPC,signExtend13]
+
+/-- The last tile leaves the lane loop. Every earlier tile falls through to the back jump. -/
+theorem lane_latch (s : MachineState) (b : Nat) (bound : b<1024) (pc : s.pc=wordPC 193648)
+    (reply : s.getReg .x14=BitVec.ofNat 64 (4831910056+4194304*(b+1)))
+    (counter : s.getReg .x24=BitVec.ofNat 64 9126809632) :
+    ordinaryStep s (.base (.BGEU .x14 .x24 20)) =
+      some (s.setPC (if b=1023 then wordPC 193653 else wordPC 193649)) := by
+  rw [lane_branch_next s pc,reply,counter,lane_guard b bound]
+  by_cases finalBlock : b=1023 <;> simp [finalBlock]
 
 end CommitGolfCandidate.W64

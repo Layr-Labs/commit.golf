@@ -199,13 +199,13 @@ theorem chain_calls_le (i : Index) : chainCalls i≤34 := by
   have := links_lt i; unfold chainCalls; omega
 
 /-- The cycle bound of ordinal `j` of `k` positions (the chain at its 279-cycle maximum). -/
-def fcost (k j : Nat) : Nat := 306+(Layout2Writer3.writerLen (j%4)+tailCost (j%4) (decide (k-j=1)))
+def fcost (k j : Nat) : Nat := 305+(Layout2Writer3.writerLen (j%4)+tailCost (j%4) (decide (k-j=1)))
 
 def costSum (k : Nat) : Nat → Nat → Nat
   | 0,_ => 0
   | n+1,j => fcost k j+costSum k n (j+1)
 
-theorem cost_128 : costSum 128 128 0=63743 := by decide
+theorem cost_128 : costSum 128 128 0=63615 := by decide
 
 theorem loop_cycles_bound (p : Positions) (n j : Nat) : loopCycles p n j≤costSum p.card n j := by
   induction n generalizing j with

@@ -12,19 +12,11 @@ attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.deco
 
 abbrev W64word (n : Nat) : Word := BitVec.ofNat 64 n
 
-private theorem arena_rebase (g l : Nat) :
-    wordAddress (treeWord (g+1))+(2018- W64word (32*(l+1))) =
-      wordAddress (treeWord g)+(2018-W64word (32*l)) := by
-  unfold W64word wordAddress
-  rw [show 8*treeWord (g+1)=8*treeWord g+32 by unfold treeWord;omega,
-    show 32*(l+1)=32*l+32 by omega]
-  simp only [BitVec.ofNat_add]
-  generalize BitVec.ofNat 64 (8*treeWord g)=a
-  generalize BitVec.ofNat 64 (32*l)=b
-  simp only [BitVec.sub_eq_add_neg, BitVec.neg_add]
-  calc
-    _ = (a + (2018 + -b)) + (32#64 + -(32#64)) := by ac_rfl
-    _ = _ := by rw [BitVec.add_right_neg, BitVec.add_zero]
+private theorem lead_rebase (g : Nat) :
+    wordAddress (treeWord (g+1))+lead=wordAddress (treeWord g) := by
+  unfold wordAddress lead
+  rw [show 8*treeWord (g+1)=8*treeWord g+32 by unfold treeWord;omega,BitVec.ofNat_add,BitVec.add_assoc]
+  rw [show BitVec.ofNat 64 32+BitVec.ofNat 64 (2^64-32)=0#64 by decide,BitVec.add_zero]
 
 private theorem reply_move (g l : Nat) (lo : 65536≤g) (valid : l<64) :
     wordAddress (replyStart g)+W64word (replyBias l)+(if GroupCode.bump l=0 then 0 else 131072) =
@@ -54,13 +46,12 @@ theorem next_entry (g l : Nat) (s t : MachineState) (lo : 65536≤g) (r : Entry 
     p.regs q x y z
   constructor
   · intro q v hv
-    by_cases ptr : q=.x17
+    by_cases ptr : q=.x12
     · subst q
       simp only [table,Option.some.injEq] at hv
       subst v
-      change t.getReg .x17=wordAddress (treeWord (g+1))+(2018-W64word (32*(l+1)))
-      rw [keep .x17,arena_rebase]
-      exact r.pointers .x17 ⟨.arena,2018-W64word (32*l)⟩ rfl
+      change t.getReg .x12=wordAddress (treeWord (g+1))+lead
+      rw [p.root,lead_rebase]
     by_cases rep : q=.x14
     · subst q
       simp only [table,Option.some.injEq] at hv
@@ -73,8 +64,7 @@ theorem next_entry (g l : Nat) (s t : MachineState) (lo : 65536≤g) (r : Entry 
       cases q <;> first | contradiction | (simp only [table,Option.bind_none,Option.map_none,Option.some.injEq,reduceCtorEq] at hv;subst v;rfl)
     have prev : table l none q=some v := by cases q <;> first | contradiction | exact hv
     have a : Reg.x10≠q := by intro e;subst q;simp [table] at hv
-    have b : Reg.x12≠q := by intro e;subst q;simp [table] at hv
-    exact (p.regs q a b (Ne.symm rep)).trans ((r.pointers q v prev).trans (by simp [Ptr.value,num]))
+    exact (p.regs q a (Ne.symm ptr) (Ne.symm rep)).trans ((r.pointers q v prev).trans (by simp [Ptr.value,num]))
   · exact (keep .x5).trans r.sel
   · exact (keep .x11).trans r.width
   · exact (keep .x13).trans r.kind

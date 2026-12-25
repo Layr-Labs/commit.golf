@@ -89,7 +89,7 @@ theorem final_cursor (s : MachineState) (j : Nat) (st : LoopAt j 0 s) : s.getReg
 theorem relation (td : TD) (p : Positions) (nz : 0< p.card) (s : MachineState) (heap : Heap)
     (m : MemoryAt (beginAt td p) s heap) (keep : ∀ q, q∉positionWrites → s.getReg q=(beginAt td p).getReg q)
     (fin : s.getReg .x17=GroupedOpening.indexAt (0+p.card)) :
-    WriterFrame.RelOn WriterFrame.dirty ((returned s).setReg .x19 4194304) (WriterFrame.pre6 (orig (virtualTd (returned s)) p)) := by
+    WriterFrame.RelOn WriterFrame.dirty (returned s) (WriterFrame.pre6 (orig (virtualTd (returned s)) p)) := by
   let vt:=virtualTd (returned s)
   have mem := m.congr (return_mem s)
   have matchWords:=Snapshot.memory (returned s) td p (by
@@ -110,10 +110,6 @@ theorem relation (td : TD) (p : Positions) (nz : 0< p.card) (s : MachineState) (
   · intro q out
     have n18 : q≠.x18 := fun e => out (e ▸ List.mem_cons_self ..)
     rw [WriterFrame.pre6_regs _ q n18]
-    by_cases h19 : q=.x19
-    · subst q;simp [WriterFrame.at732,Opening.getReg_setReg]
-    rw [show (((returned s).setReg .x19 4194304).getReg q)=(returned s).getReg q from
-      MachineState.getReg_setReg_ne _ _ _ _ (Ne.symm h19)]
     have same : ∀ x, (orig td p).getReg x=(orig vt p).getReg x := initial_regs K1Artifact.submission td vt p
     by_cases sp : q=.x24 ∨ q=.x22
     · have kq : (returned s).getReg q=(entered td p).getReg q := by
@@ -148,11 +144,9 @@ theorem relation (td : TD) (p : Positions) (nz : 0< p.card) (s : MachineState) (
         | (exfalso; exact out (by decide))
         | (exfalso; exact sp (by decide))
         | (exfalso; exact h17 rfl)
-        | (exfalso; exact h19 rfl)
         | (simp only [atRow732, WriterFrame.at732, reduceCtorEq, or_self, or_false, false_or, ite_true, ite_false, same]; try rfl)
   · rw [show (WriterFrame.pre6 (orig vt p)).getMem a=(orig vt p).getMem a from
       congrFun (WriterFrame.pre6_mem (orig vt p)) a]
-    change (returned s).getMem a = _
     exact matchWords a h
 
 private theorem beginHeap (td : TD) (p : Positions) (nz : 0< p.card) (o : Oracle) :

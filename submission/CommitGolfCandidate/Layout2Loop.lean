@@ -23,7 +23,7 @@ theorem word_address (i : Nat) : Layout2Phase.wordAddress i=address i := rfl
 /-- Fused loop geometry (Layout 2 V2 Increment 4b): phase `p` of the loop starts at `fphaseWord p`; its writer
 (`Layout2Writer3`, `writerLen p` words) at `fwriterWord p`; its tail (stride, byte mark, index advance, latch) at
 `ftailWord p`; its exit stub at `fexitWord p`. -/
-def fphaseWord (p : Nat) : Nat := 4099+272*p
+def fphaseWord (p : Nat) : Nat := 4100+272*p
 def fwriterWord (p : Nat) : Nat := 4160+272*p
 def ftailWord (p : Nat) : Nat := fwriterWord p+(bodyLen p-10)
 def fexitWord (p : Nat) : Nat := if p=3 then 5169 else ftailWord p+6
@@ -43,9 +43,9 @@ def tailBodyRows (p : Nat) : List Row :=
   [(ftailWord p,.ADDI .x21 .x21 (BitVec.ofNat 12 (stride p))),(ftailWord p+1,.SRLI .x6 .x6 1),
    (ftailWord p+2,.ADD .x7 .x26 .x6),(ftailWord p+3,.SB .x7 .x23 4030),(ftailWord p+4,.ADDI .x8 .x8 8)]
 /-- The latch: `bne s0,a7,<next phase>` (phases 0..2, falling through to the exit stub), or for phase 3
-`beq s0,a7,<5169>` and, unless it was the last record, `jal <4099>`. -/
+`beq s0,a7,<5169>` and, unless it was the last record, `jal <4100>`. -/
 def latchRows (p : Nat) (last : Bool) : List Row :=
-  if p=3 then (5167,.BEQ .x8 .x17 (branchTo 5167 5169)) :: (if last then [] else [(5168,.JAL .x0 (jumpTo 5168 4099))])
+  if p=3 then (5167,.BEQ .x8 .x17 (branchTo 5167 5169)) :: (if last then [] else [(5168,.JAL .x0 (jumpTo 5168 4100))])
   else [(ftailWord p+5,.BNE .x8 .x17 (branchTo (ftailWord p+5) (fphaseWord (p+1))))]
 def ftailRows (p : Nat) (last : Bool) : List Row := tailBodyRows p ++ latchRows p last
 /-- Cycles of a fused tail. -/

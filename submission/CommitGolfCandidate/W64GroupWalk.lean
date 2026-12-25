@@ -94,6 +94,25 @@ theorem walk_effect (g l : Nat) (prev : Option Op) (ops : List Op) (s t : Machin
     exact (row_effect s g l prev op y bound (shape op (by simp)) r one).trans
       (ih (some op) _ (fun a h => shape a (by simp [h])) (response_entry _ _ _ _ _ _ r one) tail rest)
 
+/-- The last op of a walk, or `prev` if it is empty. -/
+def lastOr (prev : Option Op) : List Op → Option Op
+  | [] => prev
+  | op::more => lastOr (some op) more
+
+theorem walk_entry (g l : Nat) (prev : Option Op) (ops : List Op) (s t : MachineState)
+    (r : Entry s g l prev) (ok : block l prev ops=true) (hit : t∈support (walk g l prev ops s)) :
+    Entry t g l (lastOr prev ops) := by
+  induction ops generalizing prev s with
+  | nil =>
+    simp only [walk,support_pure,Set.mem_singleton_iff] at hit
+    subst t;exact r
+  | cons op more ih =>
+    rw [walk,mem_support_bind_iff] at hit
+    obtain ⟨u,hu,rest⟩ := hit
+    obtain ⟨y,rfl⟩ := witness hu
+    simp only [block,Bool.and_eq_true] at ok
+    exact ih (some op) _ (response_entry _ _ _ _ _ _ r ok.1) ok.2 rest
+
 theorem walk_run (im : Image) (g l : Nat) (prev : Option Op) (ops : List Op) (s : MachineState)
     (bound : g<131072) (shape : ∀ op∈ops,inRange op) (r : Entry s g l prev)
     (ok : block l prev ops=true) (listed : Listed im s.pc (body l prev ops)) :

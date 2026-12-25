@@ -8,11 +8,11 @@ import CommitGolfCandidate.Layout2Writer3Run
 import CommitGolfCandidate.Layout2Records
 import CommitGolfCandidate.Layout2Seen
 
-/-! Fused opener (Layout 2 V2 Increment 4b): the rows of one position (phase `ph`, words `4097 + 272 ph ..`) and their
+/-! Fused opener (Layout 2 V2 Increment 4b): the rows of one position (phase `ph`, words `4100 + 272 ph ..`) and their
 presence in the image; block geometry. The position proofs are `Layout2FusedHead` (head, inverse call, chain),
 `Layout2FusedRec` (salt, writer, tail) and `Layout2FusedStep` (one position). Code of phase `ph`:
 ```
-ld x6,0(x8) ; srli x28,x6,2 ; slli x3,x6,4 ; and x30,x3,x1 ; add x30,x30,x2        -- index, quartet, entry
+ld x6,0(x8) ; slli x3,x6,8 ; slli x30,x6,4 ; or x30,x30,x2                        -- index, block, entry
 slli x7,x28,10 ; add x7,x7,x24 ; addi x12,x21,0 ; lh x10,4(x30) ; add x10,x10,x7   -- reply address, output B
 lh x18,6(x30) ; add x18,x18,x7 ; addi x13,x0,2 ; ecall                              -- L22 node in s2; inverse
 addi x13,x0,1 ; addi x12,x0,1536 ; addi x10,x0,1024                                 -- generator input
@@ -41,8 +41,8 @@ theorem view_of_mem {a b : MachineState} (h : a.mem=b.mem) (w : Nat) : memoryVie
 /-! ### Rows -/
 
 def headRows (ph : Nat) : List Row :=
-  [(4099+272*ph,.LD .x6 .x8 0),(4100+272*ph,.SLLI .x3 .x6 8),
-  (4101+272*ph,.SLLI .x30 .x6 4),(4102+272*ph,.AND .x30 .x30 .x1),(4103+272*ph,.ADD .x30 .x30 .x2),
+  [(4100+272*ph,.LD .x6 .x8 0),(4101+272*ph,.SLLI .x3 .x6 8),
+  (4102+272*ph,.SLLI .x30 .x6 4),(4103+272*ph,.OR .x30 .x30 .x2),
   (4104+272*ph,.ADD .x7 .x3 .x24),(4105+272*ph,.ADDI .x12 .x21 0),
   (4106+272*ph,.LH .x10 .x30 4),(4107+272*ph,.ADD .x10 .x10 .x7),
   (4108+272*ph,.LH .x18 .x30 6),(4109+272*ph,.ADD .x18 .x18 .x7),(4110+272*ph,.ADDI .x13 .x0 2)]
@@ -126,7 +126,7 @@ theorem rec_cost (ph : Nat) (hp : ph<4) (last : Bool) :
   rw [List.length_append, List.length_append, price_append, price_append, w.1, w.2, t.1, t.2, sp, sl]
   exact ⟨by omega, by omega⟩
 
-theorem row_lengths (ph : Nat) : (headRows ph).length=12 ∧ price (headRows ph)=12 ∧ (postRows ph).length=3 ∧
+theorem row_lengths (ph : Nat) : (headRows ph).length=11 ∧ price (headRows ph)=11 ∧ (postRows ph).length=3 ∧
     price (postRows ph)=3 :=
   ⟨rfl,rfl,rfl,rfl⟩
 
