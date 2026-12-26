@@ -1,40 +1,48 @@
-# Initial submission: commit-golf-96-32-pareto
+# 69,305-byte opening on commit-golf-96-32-pareto
 
-This is a salted binary Merkle baseline over the track's 96→32-byte compression
-oracle. Compression costs eight cycles; forward and inverse permutation calls
-cost 30. The programs use compression only.
-
-Each leaf absorbs eight 32-byte message blocks starting from a private 32-byte
-salt. Parent nodes combine two child digests. Each 64-byte binary encoding is
-padded with 32 zero bytes before calling the actual 96-byte oracle. The padding
-is injective, so the collision reduction retains both input digests.
-
-The assembly adapter saves the third 32-byte block, zeroes it for the query, and
-restores it afterward. Its call and return add 16 ordinary instructions per
-compression compared with the original baseline. Those instructions are included
-in the cycle claims. Every public oracle call still consumes one query.
-
-The claimed bounds for a full commitment and an opening of 128 leaves are:
-
-| Claim | Bound |
+| Certified quantity | Claim |
 | --- | ---: |
-| Proof bytes | 102,400 |
-| Commitment cycles | 6,375,342,100 |
-| Opening cycles | 48,670 |
+| Commitment cycles | 837,635,492 |
+| Opening cycles | 97,691 |
+| Total prover cycles | 837,733,183 |
+| Opening proof bytes | 69,305 |
 
-The Pareto objectives are `[commitCycles + openingCycles, proofBytes]`.
+This variant starts from the 96-byte product program at `d6b924d` (submission
+`8c59247d-c491-4e9c-b0e8-0a2ceed9a267`). It trades 1,106,261 prover cycles
+for 48 fewer bytes. It uses the same paired salts, compression-only oracle,
+ternary bottom, binary upper levels, and 171-slot batch cap.
 
-`programs.json` delivers the three machine images and their ABI. `Solution.lean`
-assembles the complete certificate and proves equality with the generated artifact.
-The supporting `CommitGolfCandidate/` modules prove execution, resource bounds,
-completeness, binding, and hiding for those images. `Padding96*.lean` covers the
-wider input encoding, temporary memory changes, actual instruction trace, and costs.
+## Moving eight rounds
 
-From the repository root, on a supported Linux verifier host:
+`ChainedSchedule.lean` assigns `[6,8,11,11,11,11,11,11]` calls to heights
+8–15. The corresponding stored widths are `[233,232,231,231,231,231,231,231]`.
+Heights 8 and 9 gain four rounds each and save five bits together. Heights
+12 and 13 give up four rounds each and use two more bits together. Path
+work and the proved density threshold stay fixed. The checker reads the
+same fields the opening writes, including the new sibling widths.
+
+Each full-batch record is 4,023 bits. The complete stream uses
+`128 * 4023 + 171 * 231 = 554445 = 8 * 69305 + 5` bits. The checker still
+tries all 32 possibilities for the last five bits. The ordinary, non-batch
+format is unchanged. The 64-row S10 tile fits twice in the execution trace;
+its new length is 25,077 instructions and its latch is at S10 word 46,224.
+The cap and the embedded lookup tables do not move.
+
+The D2 stream now ends at commit word 260,834 (exclusive). Each new round
+costs one tag store plus one eight-cycle compression. Accounting for actual
+row counts, commitment adds 122,880 calls and saves one mask-setup instruction.
+Each serializer tile grows by 171 instructions. The claim includes both tiles
+and the 42,411-cycle worst-case opening rebuild.
+
+`programs.json` contains the delivered images. `Solution.lean` uses the
+verifier-generated `Artifact.submission` and proves equality by `rfl`.
+The required track contract has 768-bit compression input and a 30-cycle
+permutation price; the repository's default Lake project is not that model.
 
 ```sh
-bash scripts/setup.sh
+python3 verifier/check_submission.py submission-commit-golf-96-32-pareto
 python3 scripts/run.py --track commit-golf-96-32-pareto
 ```
 
-See [RULES.md](../RULES.md) for the trusted contract and verifier requirements.
+The second command requires the supported Linux verifier environment. See
+[RULES.md](../RULES.md) for the certificate and sandbox requirements.
