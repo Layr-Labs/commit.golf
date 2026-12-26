@@ -8,7 +8,7 @@ open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp
 open Chained (Height Output calls)
 open S5Machine (pcAt srcAddr dstAddr count TreeState)
 open S4.Machine (W)
-theorem rows (o : Oracle) (l : Layer) (tail : Bool) (b k : Nat) (len:k≤validLanes l tail) (room:42*b+k≤count (height l))
+theorem rows (o : Oracle) (l : Layer) (nz:l.val≠0) (tail : Bool) (b k : Nat) (len:k≤validLanes l tail) (room:42*b+k≤count (height l))
     (s salt : MachineState) (base : Nat→Output) (ip:s.pc=pcAt (origin l tail)) (regs:LaneRegs (height l) b s)
     (st:State o base salt (height l) (42*b) s) :
     let d:=height l;let n:=span d k
@@ -20,7 +20,7 @@ theorem rows (o : Oracle) (l : Layer) (tail : Bool) (b k : Nat) (len:k≤validLa
     simpa only [span,Nat.mul_zero,Nat.zero_div,Nat.add_zero,Nat.zero_mul] using S5Machine.runs_id .commit true o s
   | succ k ih=>
     obtain ⟨a,head,pa,ra,sa,_⟩:=ih (by omega) (by omega)
-    obtain ⟨t,run,pt,rt,ss,ptr⟩:=node o l tail b k (by omega) a salt base (by omega) ra pa sa
+    obtain ⟨t,run,pt,rt,ss,ptr⟩:=node o l nz tail b k (by omega) a salt base (by omega) ra pa sa
     let d:=height l
     have total:=S5Machine.runs_comp head run
     have amt:span d (k+1)=span d k+(6+2*calls d+k%2):=by unfold span;rw [Nat.mul_succ];omega
@@ -29,7 +29,7 @@ theorem rows (o : Oracle) (l : Layer) (tail : Bool) (b k : Nat) (len:k≤validLa
     rw [amt];convert total using 1 <;> dsimp only [d] at * <;> simp only [Nat.succ_mul,Nat.add_mul,Nat.one_mul] at * <;> omega
 def loopSteps (l : Layer) (k : Nat) :=
   (span (height l) 42+(closeOps l).length+gateWidth l)*k-(if 2≤l.val ∧ k=count (height l)/42 then 1 else 0)
-theorem bulk (o : Oracle) (l : Layer) (k : Nat) (bk:k≤count (height l)/42)
+theorem bulk (o : Oracle) (l : Layer) (nz:l.val≠0) (k : Nat) (bk:k≤count (height l)/42)
     (s salt : MachineState) (base : Nat→Output) (pc:s.pc=pcAt (loop l)) (r:LaneRegs (height l) 0 s)
     (init:State o base salt (height l) 0 s) :
     let d:=height l;let n:=loopSteps l k;let full:=count (height l)/42
@@ -46,10 +46,10 @@ theorem bulk (o : Oracle) (l : Layer) (k : Nat) (bk:k≤count (height l)/42)
     have more:k<count (height l)/42:=by omega
     obtain ⟨a,pre,pa,ra,sa⟩:=ih more.le
     rw [if_pos more] at pa
-    obtain ⟨b,bank,pb,rb,sb,_⟩:=rows o l false k 42 le_rfl (by omega) a salt base pa ra sa
-    rw [(allSites l).2.2.2.1] at pb
-    obtain ⟨c,inc,pc',mc,rc⟩:=bump o l k b more pb rb
-    obtain ⟨t,edge,pt,mt,rt⟩:=branch o l (k+1) c bk pc' rc
+    obtain ⟨b,bank,pb,rb,sb,_⟩:=rows o l nz false k 42 le_rfl (by omega) a salt base pa ra sa
+    rw [(allSites l nz).2.2.2.1] at pb
+    obtain ⟨c,inc,pc',mc,rc,_⟩:=bump o l k b more pb rb
+    obtain ⟨t,edge,pt,mt,rt,_⟩:=branch o l (k+1) c bk pc' rc
     have total:=S5Machine.runs_comp (S5Machine.runs_comp (S5Machine.runs_comp pre bank) inc) edge
     have gw:gateWidth l=(if l.val<2 then 1 else 2):=rfl
     have cpos:0<(closeOps l).length:=by unfold closeOps; decide
@@ -71,7 +71,7 @@ private theorem moveTree {o : Oracle} {base salt d g u} (old:TreeState o.compres
     obtain ⟨hi,lo⟩:=old.pads h p k pad
     refine ⟨(same _ _ (by change _+32≤5905584160 at lim;omega)).trans hi,fun b=>(same _ _ (by change _+32≤5905584160 at lim;omega)).trans (lo b)⟩
 def stageSteps (l : Layer) := let d:=height l;(header l).length+loopSteps l (count d/42)+span d (count d%42)+1
-theorem stage (o : Oracle) (l : Layer) (s salt : MachineState) (base : Nat→Output) (ip:s.pc=pcAt (entry l)) (mode:Mode s)
+theorem stage (o : Oracle) (l : Layer) (nz:l.val≠0) (s salt : MachineState) (base : Nat→Output) (ip:s.pc=pcAt (entry l)) (mode:Mode s)
     (known:TreeState o.compression base salt (height l).val s) (blank:Fresh (words s) (floorAt (height l) 0)) :
     let d:=height l;let steps:=stageSteps l;let q:=count d*calls d
     ∃ t,Run o s t steps (steps+7*q) q ∧ t.pc=pcAt (ending l) ∧ Mode t ∧ TreeState o.compression base salt (d.val+1) t ∧
@@ -80,13 +80,15 @@ theorem stage (o : Oracle) (l : Layer) (s salt : MachineState) (base : Nat→Out
   let full:=count d/42;let tail:=count d%42
   have sum:42*full+tail=count d:=Nat.div_add_mod (count d) 42
   have non:0<tail:=(shape l).2.1
-  obtain ⟨a,head,p0,m0,r0⟩:=enter o l s ip mode
+  obtain ⟨a,head,p0,m0,r0,_⟩:=enter o l s ip mode
+  rw [show entry l+(header l).length=loop l from by
+    have e:=(headers l).2.2.1;rw [show prelude l=0 from if_neg nz,Nat.add_zero] at e;exact e] at p0
   have init:State o base salt d 0 s:=⟨⟨s,0,known,fun _ bad=>by omega,blank,Models.start s⟩⟩
-  obtain ⟨b,blocks,p1,r1,s1⟩:=bulk o l full le_rfl a salt base p0 r0 (init.same m0)
+  obtain ⟨b,blocks,p1,r1,s1⟩:=bulk o l nz full le_rfl a salt base p0 r0 (init.same m0)
   rw [if_neg (by dsimp [full];omega : ¬full<count d/42)] at p1
-  obtain ⟨c,body,cp,rc,sc,pointer⟩:=rows o l true full tail le_rfl sum.le b salt base p1 r1 s1
+  obtain ⟨c,body,cp,rc,sc,pointer⟩:=rows o l nz true full tail le_rfl sum.le b salt base p1 r1 s1
   change c.pc=pcAt (lanePC l true (validLanes l true)) at cp
-  rw [(allSites l).2.2.2.2.1] at cp
+  rw [(allSites l nz).2.2.2.2.1] at cp
   change State o base salt d (42*full+tail) c at sc
   rw [sum] at sc
   obtain ⟨g,tag,prev,out,fresh,view⟩:=sc.witness
@@ -95,7 +97,7 @@ theorem stage (o : Oracle) (l : Layer) (s salt : MachineState) (base : Nat→Out
   let addr:=floorAt d j+64
   have lim:=range d j (chained l) (by dsimp [j];omega)
   have dst:c.getReg .x12=W (floorAt d j):=by have val:=pointer non;rw [dst_floor] at val;exact val.trans (congrArg (fun i=>W (floorAt d i)) (by dsimp [j];omega))
-  obtain ⟨done_,pc',regs,mem⟩:=singleStore o c (ending l-1) addr .x12 .x0 64 0 cp (R4.hasOp_sound (allSites l).2.2.1)
+  obtain ⟨done_,pc',regs,mem⟩:=singleStore o c (ending l-1) addr .x12 .x0 64 0 cp (R4.hasOp_sound (allSites l nz).2.2.1)
     (by rw [dst];exact (BitVec.ofNat_add ..).symm) rfl (by dsimp [addr];omega) (by change _≤2^36;dsimp [addr];unfold Ceiling at lim;omega)
   let t:=(c.setMem (W addr) 0).setPC (c.pc+4)
   have zero:Models t (words g):=by

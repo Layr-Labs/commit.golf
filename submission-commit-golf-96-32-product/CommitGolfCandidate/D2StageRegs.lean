@@ -19,21 +19,25 @@ theorem linear (o : Oracle) (s : MachineState) (p : Nat) (ops : List Instr) (ip:
     (fun op h=>S5Machine.header_straight _ (legal op h)) (fun i hi=>R4.listHere enc _ hi)),?_,m⟩
   rw [pc,ip,pcAt,pcAt,←BitVec.ofNat_add];apply congrArg (BitVec.ofNat 64);omega
 theorem enter (o : Oracle) (l : Layer) (s : MachineState) (ip:s.pc=pcAt (entry l)) (mode:Mode s) :
-    ∃ u,Run o s u (header l).length (header l).length 0 ∧ u.pc=pcAt (loop l) ∧ u.mem=s.mem ∧ LaneRegs (height l) 0 u := by
+    ∃ u,Run o s u (header l).length (header l).length 0 ∧ u.pc=pcAt (entry l+(header l).length) ∧ u.mem=s.mem ∧
+      LaneRegs (height l) 0 u ∧
+      ∀ q : KnownRegs,S5Machine.Agrees q s → S5Machine.Agrees ((header l).foldl S5Machine.knownStep q) u := by
   obtain ⟨legal,enc,pc,mode',len,kind,src,dst,mask,lim,str,tags⟩:=headers l
   obtain ⟨go,ip',mem⟩:=linear o s _ _ ip legal enc
   have initial:S5Machine.Agrees inputRegs s:=by intro q x e;cases q <;> simp only [inputRegs,Option.some.injEq,reduceCtorEq] at e <;> subst x <;> first | rfl | exact mode.compress | exact mode.length | exact mode.kind
   have reg:=S5Machine.known_header (header l) inputRegs s (List.all_eq_true.mp legal) initial
-  exact ⟨_,go,ip'.trans (congrArg pcAt pc),mem,⟨⟨reg _ _ mode',reg _ _ len,reg _ _ kind⟩,reg _ _ src,reg _ _ dst,
-    reg _ _ mask,fun j c=>reg _ _ (tags j c),reg _ _ lim,reg _ _ str⟩⟩
+  exact ⟨_,go,ip',mem,⟨⟨reg _ _ mode',reg _ _ len,reg _ _ kind⟩,reg _ _ src,reg _ _ dst,
+    reg _ _ mask,fun j c=>reg _ _ (tags j c),reg _ _ lim,reg _ _ str⟩,
+    fun q agree=>S5Machine.known_header (header l) q s (List.all_eq_true.mp legal) agree⟩
 theorem State.same {o base salt d p s t} (z:State o base salt d p s) (eqm:t.mem=s.mem) : State o base salt d p t := by
   obtain ⟨g,tag,v,done_,fresh,f⟩:=z.witness;exact ⟨⟨g,tag,v,done_,fresh,f.mem eqm⟩⟩
 private theorem tagDifferent : ∀ j:Fin 16,tagReg j≠.x20 ∧ tagReg j≠.x21 ∧ tagReg j≠.x22 := by decide
 theorem bump (o : Oracle) (l : Layer) (b : Nat) (s : MachineState) (more:b<count (height l)/42)
     (pc:s.pc=pcAt (latch l-(closeOps l).length)) (z:LaneRegs (height l) b s) :
-    ∃ u,Run o s u (closeOps l).length (closeOps l).length 0 ∧ u.pc=pcAt (latch l) ∧ u.mem=s.mem ∧ LaneRegs (height l) (b+1) u := by
+    ∃ u,Run o s u (closeOps l).length (closeOps l).length 0 ∧ u.pc=pcAt (latch l) ∧ u.mem=s.mem ∧ LaneRegs (height l) (b+1) u ∧
+      ∀ q,q≠.x21 → q≠.x22 → u.getReg q=s.getReg q := by
   let d:=height l
-  obtain ⟨go,atEnd,mem⟩:=linear o s _ (closeOps l) pc (by unfold closeOps; decide) (allSites l).1
+  obtain ⟨go,atEnd,mem⟩:=linear o s _ (closeOps l) pc (by unfold closeOps; decide) (gates l).1
   let t:=(closeOps l).foldl execInstrBr s
   have bnd:(closeOps l).length≤latch l:=(show ∀ k:Layer,(closeOps k).length≤latch k by decide) l
   have keep (q : Reg) (j:q≠.x21) (k:q≠.x22) : t.getReg q=s.getReg q:=by
@@ -42,7 +46,7 @@ theorem bump (o : Oracle) (l : Layer) (b : Nat) (s : MachineState) (more:b<count
   refine ⟨t,go,atEnd.trans (congrArg pcAt (by omega)),mem,
     ⟨⟨(keep _ (by decide) (by decide)).trans z.compress,(keep _ (by decide) (by decide)).trans z.length,
       (keep _ (by decide) (by decide)).trans z.kind⟩,?_,?_,(keep _ (by decide) (by decide)).trans z.mask,?_,
-      (keep _ (by decide) (by decide)).trans z.limit,(keep _ (by decide) (by decide)).trans z.stride⟩⟩
+      (keep _ (by decide) (by decide)).trans z.limit,(keep _ (by decide) (by decide)).trans z.stride⟩,keep⟩
   · simp only [t,closeOps,List.foldl_cons,List.foldl_nil,execInstrBr,MachineState.getReg_setPC,
       MachineState.getReg_setReg_ne _ _ _ _ (by decide : Reg.x22≠.x21),MachineState.getReg_setReg_eq (by decide : Reg.x21≠.x0)]
     rw [z.src,z.stride,show (4032:Word)=W 4032 from rfl,←BitVec.ofNat_add]
@@ -57,7 +61,8 @@ theorem branch (o : Oracle) (l : Layer) (b : Nat) (s : MachineState) (limit:b≤
     (pc:s.pc=pcAt (latch l)) (z:LaneRegs (height l) b s) :
     let more:=decide (b<count (height l)/42)
     let k:=if l.val<2 then 1 else (if more then 2 else 1)
-    ∃ u,Run o s u k k 0 ∧ u.pc=pcAt (if more then loop l else origin l true) ∧ u.mem=s.mem ∧ LaneRegs (height l) b u := by
+    ∃ u,Run o s u k k 0 ∧ u.pc=pcAt (if more then loop l else origin l true) ∧ u.mem=s.mem ∧ LaneRegs (height l) b u ∧
+      ∀ q,u.getReg q=s.getReg q := by
   intro more k
   have c2:42*(count (height l)/42)<count (height l):=by
     have rem:0<count (height l)%42:=by have h:=(shape l).2.1;simpa [validLanes] using h
@@ -77,7 +82,7 @@ theorem branch (o : Oracle) (l : Layer) (b : Nat) (s : MachineState) (limit:b≤
   have ptrEq : ¬b<count (height l)/42 → s.getReg .x21=s.getReg .x20 := by
     intro ge;have eqb:b=count (height l)/42:=by omega
     rw [z.src,z.limit,eqb]
-  have pg:=(allSites l).2.1;unfold PtrGate at pg
+  have pg:=(gates l).2;unfold PtrGate at pg
   by_cases sh:l.val<2
   · rw [if_pos sh] at pg;obtain ⟨small,word,back⟩:=pg
     have found:=S5Machine.decoded_site small word s pc
@@ -87,14 +92,14 @@ theorem branch (o : Oracle) (l : Layer) (b : Nat) (s : MachineState) (limit:b≤
         change some (if s.getReg .x21 != s.getReg .x20 then s.setPC (s.pc+signExtend13 _) else _)=_
         rw [ne,if_pos (rfl : true=true),pc,back]
       simp only [more,e,decide_true,k,if_pos sh,ite_true]
-      exact ⟨_,S5Machine.runs_step found step,rfl,rfl,z.stable (fun _ _ _ _=>rfl)⟩
+      exact ⟨_,S5Machine.runs_step found step,rfl,rfl,z.stable (fun _ _ _ _=>rfl),fun _=>rfl⟩
     · have eq:s.getReg .x21=s.getReg .x20:=ptrEq e
       have nne:(s.getReg .x21 != s.getReg .x20)=false:=bne_eq_false_iff_eq.mpr eq
       have step:ordinaryStep s (.base (.BNE .x21 .x20 (S5Machine.disp13 (latch l) (loop l))))=some (s.setPC (pcAt (latch l+1))):=by
         change some (if s.getReg .x21 != s.getReg .x20 then _ else s.setPC (s.pc+4))=_
         rw [nne,if_neg (by decide : ¬false=true),pc,S5Machine.pc_succ]
       simp only [more,e,decide_false,k,if_pos sh,Bool.false_eq_true,ite_false,origin,gateWidth]
-      exact ⟨_,S5Machine.runs_step found step,rfl,rfl,z.stable (fun _ _ _ _=>rfl)⟩
+      exact ⟨_,S5Machine.runs_step found step,rfl,rfl,z.stable (fun _ _ _ _=>rfl),fun _=>rfl⟩
   · rw [if_neg sh] at pg;obtain ⟨small,beq,jal,back⟩:=pg
     have found:=S5Machine.decoded_site (by omega : latch l<261754) beq s pc
     by_cases e:b<count (height l)/42
@@ -108,7 +113,7 @@ theorem branch (o : Oracle) (l : Layer) (b : Nat) (s : MachineState) (limit:b≤
       have st2:ordinaryStep t (.base (.JAL .x0 (S5Machine.disp21 (latch l+1) (loop l))))=some (s.setPC (pcAt (loop l))):=by
         change some (s.setPC (pcAt (latch l+1)+signExtend21 _))=_;rw [back]
       simp only [more,e,decide_true,k,if_neg sh,ite_true]
-      exact ⟨_,S5Machine.runs_comp (S5Machine.runs_step found st1) (S5Machine.runs_step f2 st2),rfl,rfl,z.stable (fun _ _ _ _=>rfl)⟩
+      exact ⟨_,S5Machine.runs_comp (S5Machine.runs_step found st1) (S5Machine.runs_step f2 st2),rfl,rfl,z.stable (fun _ _ _ _=>rfl),fun _=>rfl⟩
     · have eq:s.getReg .x21=s.getReg .x20:=ptrEq e
       have beqT:(s.getReg .x21==s.getReg .x20)=true:=beq_iff_eq.mpr eq
       have st1:ordinaryStep s (.base (.BEQ .x21 .x20 8))=some (s.setPC (pcAt (latch l+2))):=by
@@ -121,5 +126,5 @@ theorem branch (o : Oracle) (l : Layer) (b : Nat) (s : MachineState) (limit:b≤
         apply congrArg (BitVec.ofNat 64)
         omega
       simp only [more,e,decide_false,k,if_neg sh,Bool.false_eq_true,ite_false,origin,gateWidth]
-      exact ⟨_,S5Machine.runs_step found st1,rfl,rfl,z.stable (fun _ _ _ _=>rfl)⟩
+      exact ⟨_,S5Machine.runs_step found st1,rfl,rfl,z.stable (fun _ _ _ _=>rfl),fun _=>rfl⟩
 end CommitGolfCandidate.RungD.Stream

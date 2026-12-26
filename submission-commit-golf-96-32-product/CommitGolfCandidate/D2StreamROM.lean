@@ -24,9 +24,9 @@ def laneOps (d : Height) (j : Nat) := headOps d j++((List.range (calls d-1)).fla
 def closeOps (_l : Layer) : List Instr :=
   [.ADD .x21 .x21 .x27,.ADDI .x22 .x22 2016]
 def gateWidth (l : Layer) := if l.val<2 then 1 else 2
-def entry (l : Layer) : Nat := ([250210, 250739, 251417, 252705, 253964, 256338, 258310, 259712] : List Nat)[l.val]?.getD 0
-def loop (l : Layer) : Nat := ([250231, 250761, 251446, 252734, 253997, 256371, 258339, 259740] : List Nat)[l.val]?.getD 0
-def latch (l : Layer) : Nat := ([250674, 251372, 252645, 253933, 255532, 257906, 259538, 260939] : List Nat)[l.val]?.getD 0
+def entry (l : Layer) : Nat := ([250234, 250739, 251417, 252705, 253964, 256338, 258310, 259712] : List Nat)[l.val]?.getD 0
+def loop (l : Layer) : Nat := ([250256, 250761, 251446, 252734, 253997, 256371, 258339, 259740] : List Nat)[l.val]?.getD 0
+def latch (l : Layer) : Nat := ([250678, 251372, 252645, 253933, 255532, 257906, 259538, 260939] : List Nat)[l.val]?.getD 0
 def ending (l : Layer) : Nat := ([250739, 251417, 252705, 253964, 256338, 258310, 259712, 261027] : List Nat)[l.val]?.getD 0
 def header (l : Layer) : List Instr := ([
 [.ADDI .x29 .x0 1,.SLLI .x29 .x29 63,.LUI .x6 1,.ADDI .x6 .x6 2304,.OR .x29 .x29 .x6,.ADDI .x1 .x29 1,.LUI .x30 1,.ADDI .x30 .x30 4095,.LUI .x21 320,.ADDI .x21 .x21 3074,.SLLI .x21 .x21 12,.ADDI .x21 .x21 2464,.LUI .x22 320,.ADDI .x22 .x22 3585,.SLLI .x22 .x22 12,.ADDI .x22 .x22 480,.LUI .x10 512,.ADDI .x10 .x10 3584,.ADD .x20 .x21 .x10,.LUI .x27 1,.ADDI .x27 .x27 4032],
@@ -44,9 +44,11 @@ def lanePC (l : Layer) (tail : Bool) (j : Nat) := origin l tail+span (height l) 
 def validLanes (l : Layer) (tail : Bool) := if tail then S5Machine.count (height l)%42 else 42
 def inputRegs : KnownRegs | .x0 | .x5 | .x13=>some 0 | .x11=>some 96 | _=>none
 def headerRegs (l : Layer) := (header l).foldl S5Machine.knownStep inputRegs
+-- Layer 0 has one store (the scratch window's constant tag) between its header and its loop.
+def prelude (l : Layer) : Nat := if l.val=0 then 1 else 0
 def HeaderCheck (l : Layer) : Prop :=
     let d:=height l;let q:=headerRegs l
-    (header l).all S5Machine.setupOp=true ∧ R4.listed (entry l) (header l)=true ∧ entry l+(header l).length=loop l ∧
+    (header l).all S5Machine.setupOp=true ∧ R4.listed (entry l) (header l)=true ∧ entry l+(header l).length+prelude l=loop l ∧
     q .x5=some 0 ∧ q .x11=some 96 ∧ q .x13=some 0 ∧ q .x21=some (W (S5Machine.srcAddr d 0+2048)) ∧
     q .x22=some (W (S5Machine.dstAddr d 0)) ∧ q .x30=some (S5Machine.heldMask d) ∧
     q .x20=some (W (S5Machine.srcAddr d (42*(S5Machine.count d/42))+2048)) ∧
@@ -63,6 +65,12 @@ def PtrGate (l : Layer) : Prop :=
     S5Machine.decoded (n+1)=some (.base (.JAL .x0 (S5Machine.disp21 (n+1) target))) ∧
     pcAt (n+1)+signExtend21 (S5Machine.disp21 (n+1) target)=pcAt target
 instance (l : Layer) : Decidable (PtrGate l) := by unfold PtrGate;infer_instance
+-- The loop-control words exist in every layer, including the scratch-window layer 0.
+def GateSites (l : Layer) : Prop :=
+  R4.listed (latch l-(closeOps l).length) (closeOps l)=true ∧ PtrGate l
+instance (l : Layer): Decidable (GateSites l):=inferInstanceAs (Decidable (_∧_))
+theorem gates : ∀ l,GateSites l := by decide +kernel
+-- The lane words below describe the tagged-lane layers 1..7; layer 0 is described in D2Layer0.
 def Sites (l : Layer) : Prop :=
   R4.listed (latch l-(closeOps l).length) (closeOps l)=true ∧
   PtrGate l ∧
@@ -71,7 +79,6 @@ def Sites (l : Layer) : Prop :=
   ∀ tail : Bool,∀ j:Fin 42,j.val<validLanes l tail →
     R4.listed (lanePC l tail j) (laneOps (height l) j)=true
 instance (l : Layer): Decidable (Sites l):=inferInstanceAs (Decidable (_∧_∧_∧_∧_∧_))
-private theorem site0 : Sites 0 :=by decide +kernel
 private theorem site1 : Sites 1 :=by decide +kernel
 private theorem site2 : Sites 2 :=by decide +kernel
 private theorem site3 : Sites 3 :=by decide +kernel
@@ -79,16 +86,17 @@ private theorem site4 : Sites 4 :=by decide +kernel
 private theorem site5 : Sites 5 :=by decide +kernel
 private theorem site6 : Sites 6 :=by decide +kernel
 private theorem site7 : Sites 7 :=by decide +kernel
-theorem allSites (l : Layer) : Sites l := by
+theorem allSites (l : Layer) (nz:l.val≠0) : Sites l := by
+  revert nz
   fin_cases l
-  · exact site0
-  · exact site1
-  · exact site2
-  · exact site3
-  · exact site4
-  · exact site5
-  · exact site6
-  · exact site7
+  · intro nz;exact (nz rfl).elim
+  · intro _;exact site1
+  · intro _;exact site2
+  · intro _;exact site3
+  · intro _;exact site4
+  · intro _;exact site5
+  · intro _;exact site6
+  · intro _;exact site7
 theorem shape : ∀ l:Layer,1<S5Machine.count (height l)/42 ∧ 0<validLanes l true ∧
     validLanes l true<42 ∧ 2≤calls (height l) ∧ calls (height l)≤16 := by decide
 end CommitGolfCandidate.RungD.Stream

@@ -1,4 +1,44 @@
-# Two 12 KiB message windows with a chained second pointer for the 96-byte compression tracks
+# Scratch-window chaining in the first tree layer, on top of two 12 KiB message windows (96-byte compression tracks)
+
+`Certificate submission 69353 836518650 97349` targets **836,615,999 cycles**
+and **69,353 proof bytes** (product **58,021,829,378,647**). The base is
+`8c59247d` (`Certificate submission 69353 836529573 97349`, below). Only the
+first layer of the D2 tree stream (height 8, 21,846 nodes of 2 calls each)
+changes; the digest, wire format, opening and checker images are unchanged.
+
+* A height-8 node used to write its first-call output to the destination row,
+  store the second tag at `dst+64`, and run the second call there, with an
+  extra `SD x10,x0,32` on odd lanes and an `SD x12,x0,64` at the end of the
+  stage to clear the stray tags. Now the first call writes to a fixed 96-byte
+  scratch window at `scratchBase = 7650410528` (inside the trapdoor region),
+  laid out as `[out1 | 0 | tag1 | 0]`, and the second call reads it from
+  there. Every lane is the same 10 instructions
+  (`SD tag0; ADDI x10; ADDI x12,x24,0; ECALL; ADDI x10,x12,0; ADDI x12,x22,gap;
+  ECALL; LHU; AND; SW`), with `x24` holding the scratch pointer.
+* `D2Init` now clears only scratch words +32..+56 and +72..+88 (7 stores) and
+  jumps to the layer-0 header. A one-word prelude `SD x24,x1,64` after the
+  header stores the constant second tag once for the whole layer.
+* `D2Layer0` proves the layer: `Inv0` carries the tree state, the done rows,
+  the fresh floor and the three scratch facts (zero/tag/zero) across lanes.
+  `lane0` reuses `ghostEffect`/`node_frame` from the generic stage, with the
+  scratch window as the ghost's chained 96-byte area. Layers 1..7 keep the
+  generic `stage`, now indexed by `l.val ≠ 0`.
+* The layer-0 stage costs 220,042 steps (was 230,965): 10,923 fewer commit
+  cycles, `D2Stream.high` goes from 714,274 to 703,351 steps.
+  `RCHigh`, `RDCommit`, `RDAssembly` and `Solution` carry the new totals.
+* The trapdoor digest changes (the scratch window lives in the unconstrained
+  trapdoor region); the commitment, all opening proofs and the opening cycle
+  counts are unchanged.
+
+From the repository root use `python3 verifier/check_submission.py` with
+this directory as its argument for admission. Use `python3 scripts/run.py
+--track commit-golf-96-32-product` or `--track commit-golf-96-32-pareto`
+on a supported verifier host for the respective track. A plain repository
+Lake build uses the original 64-byte model, not the required 96-byte model.
+
+## Earlier construction notes (historical metrics)
+
+### Two 12 KiB message windows with a chained second pointer (836,626,922 cycles, base of this version)
 
 `Certificate submission 69353 836529573 97349` targets **836,626,922 cycles**
 and **69,353 proof bytes** (product **58,022,586,921,466**). The base is
@@ -27,14 +67,6 @@ query counts; only the 96-leaf cacheLoop changes.
 * `D2CoreFull` / `D2CoreRagged` are regenerated (`decide +kernel` on
   `CheckCore`), and the ROM sites (`D2ROMSites*`) are re-checked against the
   new image.
-
-From the repository root use `python3 verifier/check_submission.py` with
-this directory as its argument for admission. Use `python3 scripts/run.py
---track commit-golf-96-32-product` or `--track commit-golf-96-32-pareto`
-on a supported verifier host for the respective track. A plain repository
-Lake build uses the original 64-byte model, not the required 96-byte model.
-
-## Earlier construction notes (historical metrics)
 
 ### Four 6 KiB message windows (836,976,446 cycles, base of this version)
 
