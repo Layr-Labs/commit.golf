@@ -1,255 +1,84 @@
-# Submission
+# Commit Golf `pareto` Candidate (`65,273` B, `3,601,371,760` Prover Cycles)
 
-This is the sole solver-editable directory. Put `Solution.lean`, `claim.json`, `programs.json`, and
-optional supporting Lean modules under `CommitGolfCandidate/` here.
+This submission targets the `pareto` track of `eigenlabs/commit-golf` (permutation price 8, 64-byte compression). It is a formally certified 24-level Merkle vector commitment over the 512-to-256 bit compression oracle (`LENGTH = 2^24`, `BATCH = 128`, `120`-bit binding, `120`-bit statistical hiding, zero permutation calls). On this board it strictly dominates the min-bytes frontier point, sean-regents' `cac21879-3186-4b52-8049-2c6072258f23` (`65,273` B, `6,543,671,747` prover cycles, git `ffe9c52d`): same proof bytes, `2,942,299,987` fewer prover cycles (`-45.0%`). The scheme, proof format, opening program and all proofs outside the commit path are that submission's (identical to its 64-32 twin `f2dc142f-0307-48a6-90ad-218790efd1d0`); the commit program and leaf layout are our own line on the `commit-golf-64-32-pareto` track: `86566658-c4a7-4b2f-b384-20070c0b5d46`, `06d4ac36-9317-46e0-8477-48588cac9b31`, `5d48bd82-d867-4219-907b-75817c355528` (`4,121,662,057` prover cycles) and the design described below. **What is new is the leaf input layout and an ascending in-place leaf loop.** The 64-byte window of MD call `j` is the previous CV followed directly by the next 28 entry bytes plus a tag byte, so each call reads its input where it already lies in the message buffer and writes its output right below the next chunk. The 8 entry bytes covered by tag bytes are stashed into call 0, which carries the salt and the index. The programs never call the permutation, so every cycle figure is independent of the permutation price; the certificate is the same Lean tree checked against the 8-cycle contract (the only price-dependent lemma, `oracleCycles ≤ 30` in `Execution.lean`, holds a fortiori).
 
-Define `CommitGolf.Challenge.submission : CommitGolf.Submission` with three RISC-V
-images (commit, opening, check), buffer sizes/addresses, and instruction allowances.
-The scheme used in security games is derived from these images. Prove:
+## Claimed Bounds (`claim.json`)
 
-```lean
-CommitGolf.Challenge.certificate :
-  CommitGolf.Certificate submission proofBytes commitCycles openingCycles
+| Metric | Bound | vs. `5d48bd82` (ours, 64-32 track) | vs. `cac21879` (frontier point on this track) |
+| --- | ---: | ---: | ---: |
+| `proofBytes` | `65,273` | same | same |
+| `commitCycles` | `3,600,799,760` | `-520,290,297` | `-2,942,299,987` |
+| `openingCycles` | `572,000` | same | same |
+| prover cycles (commit + opening) | `3,601,371,760` | `-12.6%` | `-45.0%` |
 
-CommitGolf.Challenge.submission_matches_artifact :
-  submission = CommitGolf.Artifact.submission
-```
+`commitCycles` is exact: every run of the commit program takes exactly `3,600,799,760` cycles. That is `1,470,101,271` steps (at most `7·10^9`) with `285,211,647` oracle calls. The opening image in `programs.json` is byte-identical to `5d48bd82`. The commit image is new (780 words). The check image changes only in the leaf subroutine (words 374..500), which recomputes leaves with the new layout at the same cost.
 
-`claim.json` must contain exactly `proofBytes`, `commitCycles`, and `openingCycles`.
-These are certified worst-case honest bounds for 128-position openings. The score
-is `(commitCycles + openingCycles) * proofBytes`, including one full commitment.
-The certificate also requires hiding, binding, completeness, query budgets, successful
-honest machine execution, valid image layouts, and termination on all inputs.
+## What Changed vs. `5d48bd82`
 
-Both fixed oracles are available together: 512→256 compression and 1,600-bit permutation
-with its inverse. Each call costs one public query and eight abstract machine cycles.
-Private coins are allowed for commitment and opening, but not checking. See
-[RULES.md](../RULES.md) for the byte layout, syscall interface, and complete requirements.
+- **Leaf layout (spec).** `leafCall0Input` and `leafCallJInput` in `MixedRadixSpec.lean` use the layout above. Binding and hiding use the leaf inputs only through `low256Input (leafCallJInput y e j) = y`, the tag bytes and the injectivity of the leaf inputs (`leaf_inputs_determine_entry`), and all three still hold. `HardenedBinding`, `DirectHiding120` and `SpecScheme` compile unchanged. In `HidingProof`, the index extract moves from bit 440 to bit 128 and the salt extract from bit 320 to bit 0. Two cache-injectivity steps now go through a generic lemma (`cache_inj_of_tableExtending_eq'`), which keeps kernel checking cheap. The statements are unchanged.
+- **Commit program (780 words).** Setup is words 11..46, and word 47 jumps to the leaf loop at 230. Each 8-leaf group has 8 copies of a 68-word leaf body (`230 + 68 i`, plus one after copy 3 for the mid-group `addi x8, x8, 1024` at word 502). The group step is words 775..777, the loop branch `bne x8, x24` is at 778, and word 779 jumps to the hardened phase at 146.
+- **Leaf body (155 cycles, 12 calls).** A 26-instruction setup block writes call 0's low half (salt, index, stash) in place below the entry. Each MD call `j ≥ 1` costs 3 instructions (`sb` of the tag, set `a0`, set `a2`) plus the `ecall`. Then come the harden calls and a 3-instruction `reduce17` with `remu`.
+- **Cost:** `8·155 + 5 = 1,245` cycles per group of 8 leaves, against `1,493`.
+- **Check side:** the check program's leaf subroutine builds the same inputs. `LeafSubroutineProof.lean` is re-proved for it.
 
-Run `bash scripts/setup.sh` and `python3 scripts/run.py` on the supported Linux
-verifier host. Historical baselines remain separate and uncompiled.
+## Scheme
 
-## Delivered programs
+- **Leaves (new layout in this version):** an 8-call Merkle-Damgård chain over the 256-byte entry `E`, a 117-bit private salt and the leaf index. Call 0 reads `salt[0..63] | salt[64..116] | idx | stash | E words 0..2 | E word 3 with its top byte 0` (tag `0x00` in byte 63), where `stash` packs the 8 entry bytes `E[31 + 32b]` (`b = 0..7`). Call `j = 1..7` reads `y_{j-1} | E words 4j..4j+2 | E word 4j+3 with its top byte replaced by the tag j`. The CV stays in the low 256 bits, so `low256Input (call_j input) = y_{j-1}` holds as before, and `leaf_inputs_determine_entry` (MixedRadixSpec) shows the 8 inputs still determine the entry. Then `harden4` applies 4 sequential tagged calls, reduced modulo `17 * 2^229`. That makes 12 calls per leaf.
+- **Hardened nodes, heights `1..16`:** `packPair31`, then `harden4` with the same reduction. That makes 5 calls per node.
+- **New `packPair31` layout:** `packPair31 L R tag = tag ++ R.extractLsb' 0 248 ++ L`. That puts `L` in bits `0..255`, the low 248 bits of `R` in bits `256..503`, and the tag in bits `504..511`. Children are always reduced (top byte zero), so this is the two adjacent 32-byte heap slots with byte 63 set to the tag. The tag still sits in the tag byte, and the map is still injective on reduced children (`tagByte_packPair31`, `packPair31_inj` in `MixedRadixSpec.lean`), so binding and hiding go through unchanged.
+- **Cap and root:** heights `17..23` use a single `packPair31` call masked to 248 bits. The root (height `24`) is a single unmasked call with tag `0x77`.
+- **Openings:** Octopus sibling deduplication with variable-width mixed-radix encoding. The 117-bit salts are packed as 14 raw bytes plus 5 bits in the shared 5-bit stream. The worst case is `65,273` B.
 
-`programs.json` contains exactly these fields:
+## The Commit Program (`S1U1`, 780 words)
 
-- `schemaVersion`: the integer `1`.
-- `sizes`: integer byte capacities `trapdoor` and `proof`.
-- `layout`: integer byte addresses `message`, `commitment`, `trapdoor`, `indices`, `values`, and `proof`.
-- `steps`: positive instruction allowances `commit`, `opening`, and `check`.
-- `images`: `commit`, `opening`, and `check`, each containing `code` and `data` strings.
+The old commit program (314 words) called shared subroutines that work through copy buffers. The new program has a dedicated straight-line body for each phase and hashes in place:
 
-Both strings use lowercase hexadecimal bytes, with no prefix or whitespace. `code`
-contains complete 32-bit instructions in little-endian byte order: the instruction
-`0x00000073` is encoded as `"73000000"`. `data` contains the embedded bytes in increasing
-address order. An empty byte string is `""`. Each image's combined code and data must
-be smaller than 1 MiB. Capacities and addresses are at most `2^36`; instruction
-allowances are at most `2^48`. The certificate additionally enforces the layout and
-machine requirements in `RULES.md`.
+- **In-place ascending leaf hashing in the message buffer.** The commit program may overwrite the message, because only the trapdoor and commitment are read back. With entry `E` at `B + 32`, call 0 reads `[B, B + 64)`, and call `j` reads `[B + 32j, B + 32j + 64)` and writes its CV to `B + 32(j+1)`, over the 32 entry bytes it has just consumed. Before each call, a single `sb` writes the tag into the top byte of the window. The bytes it covers were stashed into call 0.
+- **In-place harden.** Call 7 (the 8th MD call) writes to a zeroed scratch block `H`. `harden4` then runs in place at `H`: `sb tag, 63(H)` before each call, while `H[32..63)` stays zero. The 4th harden call writes straight to the leaf's heap slot.
+- **One-instruction reduction.** `reduce17` on the top word is a single `remu` by `K = 17·2^37`. This works because `w mod 17·2^37 = ((w >> 37) mod 17)·2^37 + (w mod 2^37)`.
+- **Leaf loop.** The leaf loop runs `2^21` groups of 8 unrolled leaves and ends when `x8` reaches `FC_END`. Each leaf costs 59 RISC-V cycles plus 96 oracle cycles, against 90 + 96 in `5d48bd82`.
+- **In-place hardened nodes (from `06d4ac36`).** The two children of node `j` are contiguous in the heap and the new layout matches them byte for byte, so the pack is `sb tag, 63(P)`, the call, then `sb x0, 63(P)`:
+  - `harden4` then runs in place at the parent's own slot. The next slot is still zero, so it supplies the 31 zero bytes and holds the tag byte.
+  - The last node of each level would overwrite its own input. It re-enters the same body once with its output going to `H`, followed by a 4-word copy.
+  - Each node costs 17 RISC-V cycles plus 40 oracle cycles, against 43 + 40 in `86566658` and 82 + 40 in `f2dc142f`.
+- **Cap and root.** Cap nodes use the same in-place pack, and `sb x0, 31(slot)` applies `mask248`. The root writes its oracle output directly into the commitment buffer.
 
-Unknown or duplicate fields, noninteger metadata, noncanonical hexadecimal, and
-truncated instructions are rejected before compilation. The manifest is at most 8 MiB
-and counts toward the submission's existing 32-MiB limit.
+### Certified Cycle Breakdown
 
-The verifier freezes this file, generates a concrete `CommitGolf.Artifact.submission`
-from the delivered bytes and ABI, and requires the equality theorem above in addition
-to the security certificate. It generates that module inside its isolated build project.
-Import `CommitGolf.Artifact` in `Solution.lean`; do not provide that module yourself.
-The generated module packs bounded little-endian chunks, with exact counts, into balanced
-named trees. Its pure Lean decoder yields the same image lists; this internal encoding
-does not change the delivered manifest or image-size limits.
+| Phase | Words | Cycles |
+| --- | ---: | ---: |
+| prologue | 0..9 | `10` |
+| RANDOM (`2^28` salt bytes) | 10 | `33,554,433` |
+| setup | 11..46 | `36` |
+| leaves (`2^21 × 1245` + 2 jumps) | 47, 230..779 | `2,610,954,242` |
+| hardened levels `1..16` | 146..199 | `956,287,146` |
+| cap levels `17..23` | 200..216 | `3,873` |
+| root | 217..228 | `19` |
+| HALT | 229 | `1` |
+| **total** | | **`3,600,799,760`** |
 
-For large images, define the certified submission directly from the generated value:
+Oracle calls: `12·2^24 + 5·(2^24 - 2^8) + 254 + 1 = 285,211,647`, which is `2,281,693,176` oracle cycles.
 
-```lean
-import CommitGolf.Artifact
+## Module Structure (`CommitGolfCandidate/`)
 
-namespace CommitGolf.Challenge
+- **New: `FastCommit/`** holds the machine-level proof of the S1U1 commit image.
+  - `Seg.lean`: the exact-segment abstraction `CommitSeg` (exact steps, cycles and oracle calls), composed with `trans`.
+  - `Blocks.lean`: the image decoded into named instruction blocks.
+  - `Helpers.lean`: `sb` as a byte replacement, `remu` by `K` as `reduce17`, and in-place compression-input lemmas.
+  - `LeafLow.lean` (harden and reduce), `LeafBody.lean` (call-0 setup, the MD calls, and the whole 68-word leaf copy).
+  - `Node.lean`: the hardened node body.
+  - `Cap.lean`: the cap node and the root.
+  - `Loops.lean`: the leaf, hardened-level and cap-level loops and phases, with the heap, salt and zero-scratch invariants.
+  - `Main.lean`: the prologue, RANDOM and setup, the full composition, and `commit_run_exists` (exactly `3,600,799,760` cycles, `HonestCommitted`).
+- **Edited in this version:**
+  - `MixedRadixSpec.lean`: the new `leafCall0Input`, `leafCallJInput`, `leafStash` and `leafTail56`, with `leaf_inputs_determine_entry` and the tag and low-half lemmas re-proved (same statements).
+  - `HidingProof.lean`: the index and salt extract positions, plus the helper `cache_inj_of_tableExtending_eq'`.
+  - `LeafSubroutineProof.lean`: the check-side leaf subroutine for the new layout. `SubroutineProofs.lean` drops the old tail lemmas.
+  - `FastCommit/Seg, Blocks, Helpers, LeafLow, LeafBody, Loops, Main`: the new commit image. `LeafMid.lean` is gone.
+  - `Programs.lean` and `CommitProof.lean`: the commit image length bound (780).
+  - `SecurityBridge.lean` and `Solution.lean`: the new cycle constant. The statement of `commit_run_exists` is unchanged apart from that constant.
+- **Unchanged:** `OctopusSpec`, `HardenedBinding`, `DirectHiding120`, `SpecScheme`, `OpeningProof`, `CheckDecode`, `CheckParse`, `CheckProof`, `FastCommit/Node`, `FastCommit/Cap`.
 
-def submission : CommitGolf.Submission := CommitGolf.Artifact.submission
+## Attribution
 
-theorem submission_matches_artifact : submission = CommitGolf.Artifact.submission := by
-  rfl
-
-end CommitGolf.Challenge
-```
-
-The full `certificate` theorem is still required. Build the correctness and security proofs
-around this value, using symbolic image properties and the decoder's length/index lemmas
-where useful. Maximum-size admission tests use this alias; they do not establish practical
-equality checking against an independently constructed large image. In an independent review,
-`decide +kernel` comparing the same maximum-size code packed in different chunks had not
-finished after 20 minutes. Other proof strategies may work; avoid relying on whole-image
-normalization when designing a large submission.
-
-To generate the same module for local proof development, run from the repository root:
-
-```sh
-python3 scripts/generate_artifact.py
-lake build CommitGolf.Artifact
-# After changing submission/programs.json:
-python3 scripts/generate_artifact.py --refresh
-```
-
-The command uses the verifier's manifest parser and renderer and writes the ignored local
-`CommitGolf/Artifact.lean`. Creating or refreshing it clears its compiled artifacts;
-when content and permissions are already current, it is left in place. Rebuild after refreshing.
-A standalone file importing that module can then be checked with `lake env lean path/to/file.lean`;
-this does not stage the supporting modules under `submission/CommitGolfCandidate/` as a Lake
-library. Do not include the generated module in your submission. Official verification
-regenerates it from the frozen manifest and checks the full certificate and equality again;
-local generation or compilation does not certify a submission.
-
-Classical reasoning in proofs is permitted. The manifest supplies the executable
-even if the proof chooses its equal value noncomputably.
-The accepted score report includes `artifactDigest`, the SHA-256 of the exact manifest
-bytes, including JSON formatting. Re-run verification after changing either the
-manifest or its equality proof.
-
-## Resource proofs for this implementation
-
-[Resources](CommitGolfCandidate/Resources.lean) applies the upstream stage-composition design to
-the included salted Merkle candidate's eight-block leaf. VCVio composes query bounds through intermediate
-results and transfers them to the public oracle; ArkLib supplies the immutable entry
-source, and CompPoly stores its eight blocks without discarding zero padding. The
-candidate [bridge](CommitGolfCandidate/LeafResourceBridge.lean) connects this exact query
-program to the hiding proof's leaf budget. These helpers belong to this submission;
-other submissions may use different constructions and the certificate fields are unchanged.
-
-These are concrete worst-case operation counts. Source/view construction, encoding and
-other pure work are outside that profile. Separate instruction proofs establish machine
-cycles, including the checker leaf segment's 194 cycles and eight public calls under its
-memory and entry conditions. That segment excludes caller preparation and the continuation;
-the full certificate still checks the complete programs' bounds. ArkLib's extractor-specific
-typed paths are available at the pinned revisions; an extraction security contract and
-its efficiency proof remain separate work. The stored-product helper and isolated machine
-segment are compiled supporting lemmas; their imports do not establish separate kernel-replay
-evidence. [ResourceTests](CommitGolfCandidate/ResourceTests.lean), imported by `Solution.lean`,
-checks that seven calls do not suffice and that block order and trailing zero blocks are preserved.
-
-## Initial implementation
-
-This directory contains the initial machine submission and a complete Lean
-`CommitGolf.Challenge.certificate` theorem, including binding and hiding for the
-actual machine-derived scheme. The current claims are 102400 proof bytes,
-3959423012 commitment cycles, and 48670 opening cycles, giving a score of
-**405,449,900,236,800**. The cycle bounds use the exact resource counts already
-proved for the images; tightening these claims does not change the programs.
-Run the verifier below before treating a changed claim as accepted.
-
-On 2026-10-28, the Linux verifier accepted the original complete certificate
-after an isolated rebuild and Lean kernel replay. That historical claim used
-17179869184 commitment cycles and 1048576 opening cycles, scoring
-**1,759,325,978,624,000**. It does not verify the tightened claim or a later checkout.
-
-The construction uses a binary Merkle tree. Each 2048-bit leaf is compressed in eight
-256-bit blocks starting from an independent private 256-bit salt. A proof contains one
-salt and 24 sibling digests for each opened position: 800 bytes per position, or 102400
-bytes for 128 positions. The private trapdoor stores the tree and all salts. The
-implementation uses compression only; access to the permutation remains available.
-
-- `CommitGolfCandidate/Programs.lean`: instruction assembly, three machine images, layout.
-- `CommitGolfCandidate/Model.lean`: reference computation and proved path reconstruction.
-- `CommitGolfCandidate/Binding.lean`: proved collision extraction from conflicting salted-leaf openings, with exact query-trace lengths; `BindingSecurity.lean` completes the probabilistic reduction.
-- `CommitGolfCandidate/Execution.lean`: proved fuel-splitting equivalence, invariance under extra fuel after halting, a public-query count bounded by instruction fuel, and an eight-cycles-per-step bound for coin-free execution. The last two bounds also apply through the real submission ABI; they do not prove termination. This module also proves that oracle reply writes preserve registers and memory outside the written words.
-- `CommitGolfCandidate/Opening.lean`: interpreter proofs checked against the submitted instruction bytes, including memory safety and preservation of unread indices. Setup takes 20 cycles, each position (salt plus 24 siblings) takes 380 cycles, and the successful return costs 10 cycles. The complete position loop is proved under explicit input-buffer invariants.
-- `CommitGolfCandidate/OpeningInput.lean`: proves that the trusted ABI establishes those invariants, including exact deserialization of sorted indices. For every trapdoor and position set, the actual opening image succeeds in `30 + 380 * positions.card` cycles, makes zero queries, and returns exactly `800 * positions.card` bytes. The scored batch therefore uses 48670 cycles and 102400 bytes. This module proves the certificate's full `ProofSize 102400` field and opening-specific termination. The complete three-program termination field is proved in `Machine.lean`; cryptographic security remains separate.
-- `CommitGolfCandidate/Check.lean`: proves the actual checker rejects malformed lengths (including ABI overflow rejection), accepts empty openings, and compares each reconstructed-root word with the supplied root. In-capacity wrong lengths cost 16 cycles; empty acceptance costs 20; four matching root words cost 12. All these paths make zero oracle queries. The length and empty-opening results are connected to the security-game scheme, and any accepted proof must have exactly `800 * positions.card` bytes. The compression blocks are proved to cost 13 cycles and one query, with exact little-endian digest writeback and preservation of memory outside the output scratch words. The full eight-block leaf-hash subroutine is proved to return in 138 instructions, 194 cycles, and eight queries for every oracle reply sequence, under its entry-point, link, scratch, and input-access invariants. Its source pointer advances 256 bytes and the path/proof metadata is preserved. `LeafRefinement.lean` now connects that loop to the mathematical leaf hash; authentication-path execution is in `CheckPath.lean`, and the full checker termination proof is in `CheckInput.lean`.
-- `CommitGolfCandidate/CheckPath.lean`: proves both sibling-ordering branches and the complete 24-level authentication-path execution, under its scratch and readable-input invariants. The loop reaches the root comparison, consumes 768 sibling bytes, preserves the outer checker metadata, and makes 24 queries. Its cost is 648–864 cycles plus four setup cycles, with the exact instruction/cycle count determined by the position bits. This is an execution proof; `PathRefinement.lean` now proves the connection to the reference Merkle-path computation under explicit memory-content and position-bit preconditions. The outer checker loop is proved in `CheckLoop.lean`.
-- `CommitGolfCandidate/CheckLoop.lean`: joins index loading, salt copying, eight leaf compressions, 24 path compressions, root comparison, and the outer loop. A mismatch in any root word halts with failure. Successful comparisons advance all pointers and preserve buffer safety. Every loop execution terminates under its input invariants, with at most 1100 cycles and 32 public queries per position plus three exit cycles.
-- `CommitGolfCandidate/Counting.lean`: proves that coin-free interpreter executions report exactly the number of calls independently accumulated by the security-game oracle runner.
-- `CommitGolfCandidate/CheckInput.lean`: discharges the loop invariants for every actual ABI input, including arbitrary commitments, values, positions, and proof bytes. Proves checker termination in the certificate's probability-one form for every fixed oracle. The actual runner uses at most `1100 * positions.card + 20` cycles and `32 * positions.card` public queries; for 128 positions, those bounds are 140820 cycles and 4096 queries. This does not establish acceptance of honest proofs or the cryptographic security properties.
-- `CommitGolfCandidate/CommitLeaf.lean` and `Commit.lean`: exact instruction proofs for setup, private salt sampling, leaf hashing, digest copying, and one full leaf iteration (159 instructions, 215 cycles, eight queries).
-- `CommitGolfCandidate/CommitLoop.lean`, `CommitParents.lean`, and `CommitTree.lean`: all leaf and internal-node iterations, root output, and successful HALT. After salt/scratch initialization, tree construction takes `169*N + 3` instructions, `232*N - 4` cycles, and `9*N - 1` queries. These are execution proofs for all oracle answers, not tests or a cryptographic refinement proof.
-- `CommitGolfCandidate/CommitInput.lean`: establishes every loop, alignment, and buffer-safety invariant from the actual input loader, for arbitrary messages and salt contents.
-- `CommitGolfCandidate/CommitRuntime.lean`: connects setup, private randomness, tree construction, and the actual submitted instruction allowance. Every commitment succeeds in exactly 3959423012 cycles and records 150994943 public queries in the interpreter. `CountingCoins.lean` and `Budgets.lean` connect this to the independent security-game query counter, including private randomness.
-- `CommitGolfCandidate/Machine.lean`: proves the complete certificate fields `MachineSuccess`, `Termination`, and `ProverCycles 3959423012 48670`, using the real machine-derived scheme and oracle runner. Completeness, binding, and hiding are supplied by their corresponding modules.
-- `CommitGolfCandidate/CountingCoins.lean`: extends the independent counter equality to executions with private randomness.
-- `CommitGolfCandidate/CheckEvaluation.lean`: connects the deterministic checker evaluator to the counted oracle runner and proves the scheme checks use at most 32 queries per opened leaf.
-- `CommitGolfCandidate/Budgets.lean`: proves the complete `HonestBudgets` field: exactly 150994943 commitment queries, zero opening queries, and at most 32 checking queries per opened leaf.
-- `CommitGolfCandidate/Memory.lean`: proves the interpreter’s byte reads recover digest words and combine the two compression-input halves in the intended order.
-- `CommitGolfCandidate/LeafRefinement.lean`: proves that both actual leaf loops compute `leafDigest`, with source-memory alignment, separation, and contents as explicit preconditions. The input-loader refinement is in `BufferRefinement.lean`; `CommitHeap.lean` connects it to the complete leaf/parent construction.
-- `CommitGolfCandidate/PathRefinement.lean`: proves the actual sibling-ordering operations and complete path loop compute `climb`. The loop consumes the specified sibling digests according to the position bits. The constructed heap is covered by `CommitHeap.lean`; `OpeningOutput.lean` and `HonestRecords.lean` connect the actual emitted path bytes to that heap.
-- `CommitGolfCandidate/InputMemory.lean`: proves byte-for-byte correctness of the trusted loader and generic serialization/slicing round trips, including the large private trapdoor.
-- `CommitGolfCandidate/BufferRefinement.lean`: connects message and opened-value blocks, commitments, proof bytes, and private-state digests to actual input memory. Proves that opening receives the same private-state digests produced by commitment, and checking receives the same proof digests returned by opening.
-- `CommitGolfCandidate/HeapModel.lean`: proves that the machine's heap-indexed sibling path reconstructs the root when stored parents equal the compression of their children; also relates heap directions to leaf-index bits.
-- `CommitGolfCandidate/CheckRefinement.lean`: proves a complete checker iteration computes the salted leaf digest followed by all 24 siblings, preserves input buffers, and compares the resulting digest against the original supplied root. Connects this to the heap reconstruction theorem under explicit heap/content invariants.
-- `CommitGolfCandidate/CheckAcceptance.lean`: proves the full checker accepts exactly when the proof length is correct and every position's root comparison succeeds, through both the actual input ABI and the security-game scheme. `Completeness.lean` now supplies that ABI-level composition with commitment and opening.
-- `CommitGolfCandidate/WriteMemory.lean`: proves byte-exact syscall writes and preservation of disjoint buffers.
-- `CommitGolfCandidate/CopyRefinement.lean`: proves complete digest contents and preservation for the actual load/store copy sequence.
-- `CommitGolfCandidate/CommitRefinement.lean`: proves that a complete commitment leaf iteration loads its salt, hashes the original eight message blocks, stores the resulting digest, and preserves disjoint input/output regions.
-- `CommitGolfCandidate/LeafHeap.lean`: lifts that result to every leaf of the actual loop, with explicit non-overlapping input, output, and salt regions.
-- `CommitGolfCandidate/ParentRefinement.lean`: proves the actual descending parent loop constructs every internal node correctly and preserves leaf/salt slots. Paths through the resulting heap reconstruct its root.
-- `CommitGolfCandidate/CommitHeap.lean`: establishes message and salt contents from the real loader and random syscall, then proves the full leaf/parent construction has the correct salted leaves and consistent parents for every message, random reply, and fixed oracle.
-- `CommitGolfCandidate/OpeningRefinement.lean`: proves every sibling record emitted by the actual path loop comes from the original heap, with earlier records preserved by later writes.
-- `CommitGolfCandidate/CommitOutput.lean`: proves the returned commitment equals the constructed heap root and that the final copy preserves the tree and salts.
-- `CommitGolfCandidate/CommitSemantics.lean`: proves the exact sampled commitment distribution and its root/heap invariant for every supported execution result.
-- `CommitGolfCandidate/OpeningRecords.lean`: proves every salt and sibling record in the complete position loop, including preservation by later iterations.
-- `CommitGolfCandidate/OpeningOutput.lean`: carries those records through actual trapdoor serialization, the opening input loader, and returned output memory.
-- `CommitGolfCandidate/HonestRecords.lean`: proves the actual emitted salt and path reconstruct the actual returned commitment for every selected leaf of every supported commitment execution.
-- `CommitGolfCandidate/CheckHonest.lean`: proves the full checker loop accepts correctly encoded records from a consistent heap, including preservation of the remaining inputs between iterations. `Completeness.lean` discharges those preconditions through the actual ABI.
-- `CommitGolfCandidate/InputOrder.lean`: proves the opening indices and dependent checker values use the same sorted order, and proves exact checker index deserialization.
-- `CommitGolfCandidate/Completeness.lean`: joins the actual commitment distribution, emitted opening records, checker ABI, and whole checker loop. Proves the full `submission.scheme.Completeness` certificate field for every oracle, message, and opening set.
-- `CommitGolfCandidate/CheckSound.lean`: proves every record of an accepted checker run reconstructs the supplied root, including adversarial proof bytes.
-- `CommitGolfCandidate/CheckInputSound.lean`: carries checker soundness through the actual input ABI and locates a record for any claimed position.
-- `CommitGolfCandidate/BindingMachine.lean`: extracts a compression collision from any conflicting claim accepted by both actual machine checks, using just two 32-call records.
-- `CommitGolfCandidate/BindingReplay.lean`: implements that replay through the public query interface; proves its exact 64-call overhead and structural bound for arbitrary replies. Record selection depends only on the claim.
-- `CommitGolfCandidate/BindingReduction.lean`: bounds the binding-win probability by the replay collision event, handles large budgets, and proves the 64-call overhead fits the 120-bit target under a 256-bit birthday estimate.
-- `CommitGolfCandidate/QueryBudget.lean`: enforces public-query budgets while forwarding private coins and proves exact preservation of the original event-based budget probability.
-- `CommitGolfCandidate/CompressionROM.lean`: proves an adaptive compression-cache birthday bound with fresh private coins and both directions of any fixed permutation available.
-- `CommitGolfCandidate/CompressionSampling.lean`: proves the lazy compression model and the contract's full-table sampling have the same output distribution, for arbitrary adaptive programs and existing caches.
-- `CommitGolfCandidate/Properties.lean`: proved image admission and static arithmetic.
-- `CommitGolfCandidate/Tests.lean`: small-tree interpreter/reference comparisons and rejection tests.
-
-- `CommitGolfCandidate/BindingProbe.lean`: records actual compression replies, detects the extracted collision in the lazy cache, and bounds the reduction by the adversary budget plus 128 public queries.
-- `CommitGolfCandidate/BindingSecurity.lean`: proves the complete `submission.scheme.Binding` requirement for every adversary and positive query budget, using the actual machine checker and the contract's sampled oracles.
-- `CommitGolfCandidate/HidingTree.lean`: defines the reference salted heap and proves its uniqueness from leaf contents and parent consistency.
-- `CommitGolfCandidate/HidingMachine.lean`: proves that the actual commitment root and every emitted opening byte equal the reference transcript.
-- `CommitGolfCandidate/HidingSalts.lean`: proves that the machine's packed random-bit draw is exactly a vector of independent uniform 256-bit salts.
-- `CommitGolfCandidate/HidingDistribution.lean`: proves equality between the complete machine hiding-game distributions and the reference games, including both adaptive adversary stages and the shared oracle. The required TV distance is therefore exactly the reference-game distance.
-- `CommitGolfCandidate/HidingFreshness.lean`: bounds guesses of fresh salts after an arbitrary randomized first stage, including adaptively chosen prior query sets. The later hiding modules handle queries made after observing the root and opening.
-- `CommitGolfCandidate/HidingQueries.lean`: translates the contract's two-stage hiding budget into structural bounds for both adversary stages, retaining the budget consumed during selection.
-
-## Verification
-
-From the repository root, on Linux with Landlock and user systemd 257 or newer:
-
-```sh
-bash scripts/setup.sh
-python3 scripts/run.py
-```
-
-Keep the checkout and verifier work directory outside `/tmp` and `/var/tmp`, which
-the sandbox hides. The verifier defaults to a fresh directory under `.work/`.
-
-The runner freezes `submission/`, rebuilds its modules in isolation, checks the
-certificate and artifact equality against the trusted challenge, replays the proofs
-in Lean's kernel, and writes the accepted score to `scripts/score.json`. It checks the
-admitted files and permits only `propext`, `Classical.choice`, and `Quot.sound` in the
-checked theorems' axiom dependencies.
-
-For the trusted contract and Python verifier regression tests:
-
-```sh
-lake build CommitGolf CommitGolfTests
-python3 -m unittest discover -s verifier/tests
-```
-
-These commands check trusted definitions and regression tests. They do not compile
-`Solution.lean` or establish submission acceptance; the isolated verifier supplies
-the generated artifact module and checks both submitted theorems.
-
-The hiding proof covers the complete game. `HidingLeafReplacement.lean`
-isolates an unopened leaf while preserving the exact root and proof bytes;
-`HidingCoordinate.lean` bounds one message-coordinate change, and
-`HidingHybrid.lean` composes that bound across all coordinates. Opened coordinates
-are equal in both messages. `HidingGameIntegration.lean` preserves the joint
-first-stage challenge/cache distribution and transfers the observer query bound.
-`HidingSecurity.lean` proves the accumulated loss meets `HIDING_ERROR`, then
-`Solution.lean` assembles all nine fields into the required certificate.
-
-The historical 2026-10-28 accepted run used Ubuntu 26.04 on aarch64, Lean 4.33.1, systemd isolation,
-and compiled Landrun. `scripts/setup.sh` and `scripts/run.py` both exited
-successfully. The verifier regression suite also passed all 21 tests. The
-verified contract commit was `b037ff7cc15b9b8b0b4b9ffc6c4ffac2981e59f6`.
-Rerun verification after changing the submission or contract.
+This submission is a follow-up to our own `5d48bd82-d867-4219-907b-75817c355528` (8x unrolled leaf loop), which follows our `06d4ac36-9317-46e0-8477-48588cac9b31` (word-aligned `packPair31`, check pack subroutine and its proofs), which follows our `86566658-c4a7-4b2f-b384-20070c0b5d46` (the in-place S1U1 commit program and its certificate). That line builds directly on sean-regents' `f2dc142f-0307-48a6-90ad-218790efd1d0` (git `a008ce36`, `65,273` B at `6,543,099,747` + `572,000` cycles). We reuse their commitment scheme, its security proofs, the proof format, and the opening and check programs with their proofs (unchanged apart from the `packPair31` layout and the check pack subroutine). Their submission in turn builds on `a5660351-f9ea-4b0c-bec6-dfd28158e88b`, `fa2ef3cf-c835-45b4-a5cd-659e0215cb48` and `60fd64cc-70f7-43ef-99a8-b980783e24e4`, and on baseline infrastructure modules adapted from `eigenlabs/commit-golf` under the Apache License, Version 2.0. Our contribution is the in-place S1U1 commit program and its Lean certificate (`FastCommit/`), the word-aligned `packPair31` layout with the matching check subroutine and proofs, the 8x unrolled leaf loop (`5d48bd82`), and in this version the stash-based ascending leaf layout with its spec, check-side and commit-side proofs.

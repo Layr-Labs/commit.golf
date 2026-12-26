@@ -1,4 +1,4 @@
-import CommitGolfCandidate.Programs
+import CommitGolf.Programs
 
 /-! Execution composition for the actual challenge interpreter. Splitting a run at
 an instruction boundary preserves its output, randomness, oracle calls, and cycles.
@@ -124,14 +124,14 @@ private theorem instructionCycles_le_four (instruction : Instruction) :
   | word op rd rs1 rs2 => cases op <;> simp [instructionCycles]
   | sraiw rd rs shift => simp [instructionCycles]
 
-private theorem oracleCycles_eq_eight (input : PublicSpec.Domain) : oracleCycles input = 8 := by
-  cases input <;> rfl
+private theorem oracleCycles_le_thirty (input : PublicSpec.Domain) : oracleCycles input ≤ 30 := by
+  cases input <;> simp [oracleCycles, COMPRESSION_CYCLES, PERMUTATION_CYCLES]
 
 /-- Without private randomness, each step costs at most eight abstract cycles.
 This applies to the checker, including malformed inputs and early failure paths. -/
 theorem execute_cycles_le_steps (image : Image) (steps : Nat) (state : MachineState)
     (result : Execution) (h : result ∈ support (execute image steps state false)) :
-    result.cycles ≤ 8 * steps := by
+    result.cycles ≤ 30 * steps := by
   induction steps generalizing state result with
   | zero =>
     simp only [execute, support_pure, Set.mem_singleton_iff] at h
@@ -147,26 +147,27 @@ theorem execute_cycles_le_steps (image : Image) (steps : Nat) (state : MachineSt
       · split at h
         · simp only [support_pure, Set.mem_singleton_iff] at h
           subst result
-          change 1 ≤ 8 * (steps + 1)
+          change 1 ≤ 30 * (steps + 1)
           omega
         · simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at h
           obtain ⟨answer, _, next, hnext, rfl⟩ := h
           have := ih _ _ hnext
-          simp only [Execution.charge, oracleCycles_eq_eight]
+          have := oracleCycles_le_thirty (by assumption)
+          simp only [Execution.charge]
           omega
       · split at h
         · simp only [support_pure, Set.mem_singleton_iff] at h
           subst result
-          change 1 ≤ 8 * (steps + 1)
+          change 1 ≤ 30 * (steps + 1)
           omega
         · simp only [support_pure, Set.mem_singleton_iff] at h
           subst result
-          change 1 ≤ 8 * (steps + 1)
+          change 1 ≤ 30 * (steps + 1)
           omega
     · split at h
       · simp only [support_pure, Set.mem_singleton_iff] at h
         subst result
-        change 1 ≤ 8 * (steps + 1)
+        change 1 ≤ 30 * (steps + 1)
         omega
       · simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at h
         obtain ⟨next, hnext, rfl⟩ := h
@@ -194,7 +195,7 @@ theorem run_calls_le_steps (s : Submission) (program : Program)
 It bounds charged cycles; termination still needs a separate proof. -/
 theorem run_check_cycles_le_steps (s : Submission) (input : Input s.sizes .check)
     (result : Execution) (h : result ∈ support (s.run .check input)) :
-    result.cycles ≤ 8 * s.steps .check := by
+    result.cycles ≤ 30 * s.steps .check := by
   simp only [Submission.run] at h
   split at h
   · exact execute_cycles_le_steps _ _ _ _ h
