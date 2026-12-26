@@ -226,4 +226,20 @@ theorem Frame.salted {m m' : Mem} {a z n : Nat} {b : Ctx} {msg : MessageAt}
       · simp only [he, ↓reduceIte] at dis ⊢; omega)]
     exact h.2
 
+/-- The last height-four pair and the other height-five root survive the last
+compression. No extra stores: these are cells of the original lower schedule. -/
+def cellBase (g : Nat) := blockAt (g/2) + 45488 + 576*(g%2)
+def cell (g i : Nat) := cellBase g + 32*i
+def siblingIndex (g : Nat) := 2*(262144+g) + (1-g%2)
+def Cached (tree : Tree) (m : Mem) (g : Nat) : Prop :=
+  rd m (cell g 8) 256 = tree (2*siblingIndex g) ∧
+  rd m (cell g 9) 256 = tree (2*siblingIndex g+1) ∧
+  rd m (cell g (16-15*(g%2))) 256 = tree (2*(262144+g)+g%2)
+
+theorem Cached.move {g a z : Nat} {tree : Tree} {m m' : Mem} (c : Cached tree m g)
+    (fr : Frame m m' a z) (h : cellBase g+576 ≤ a ∨ z ≤ cellBase g) : Cached tree m' g := by
+  unfold Cached
+  rw [fr.read (by unfold cell; omega),fr.read (by unfold cell; omega),fr.read (by unfold cell; omega)]
+  exact c
+
 end C20A

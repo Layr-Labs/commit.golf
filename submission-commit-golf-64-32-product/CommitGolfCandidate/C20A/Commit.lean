@@ -31,6 +31,11 @@ theorem heapSlot (m : Mem) (n : Nat) (hn : n < 524288) :
   rw [show nodeAt n = 4311744512 + nodeOff n by unfold nodeAt nodeOff; omega]
   exact slice m 4311744512 (nodeOff n) (w:=8*12616466432) (l:=256) (by unfold nodeOff; omega)
 
+theorem cacheSlot (m : Mem) (g i : Nat) (hg : g < 262144) (hi : i < 18) :
+    (sparse (publish m).2).cell g i = rd m (cell g i) 256 := by
+  rw [show cell g i = 4311744512 + cacheOff g i by unfold cell cellBase blockAt cacheOff;omega]
+  exact slice m 4311744512 (cacheOff g i) (w:=8*12616466432) (l:=256) (by unfold cacheOff;omega)
+
 theorem storedSlot (m : Mem) (i : Index) :
     (sparse (publish m).2).stored i = rd m (outAt i.val) 1600 := by
   obtain ⟨_,l,_,h⟩ := C19B.Op.layout i
@@ -50,7 +55,7 @@ theorem outputMatches (b : Ctx) (m : Message) {v : Mem} {q : Nat}
     Matches b.o m (tableOf b) (publish v) := by
   have saved (i : Index) : Saved b (messages m) v i.val := fin.1.saved _ i.isLt
   have msg (i : Index) : messages m i.val = m i := congrArg m (index i)
-  refine ⟨fin.2.trans (heapSlot v 1 (by decide)).symm,⟨?_,?_,?_,?_⟩⟩
+  refine ⟨fin.2.trans (heapSlot v 1 (by decide)).symm,⟨?_,?_,?_,?_,?_⟩⟩
   · intro i
     rw [storedSlot,(saved i).1,msg]
     exact refReply b m i
@@ -58,15 +63,15 @@ theorem outputMatches (b : Ctx) (m : Message) {v : Mem} {q : Nat}
     rw [savedSlot,storedSlot,(saved i).2,(saved i).1,msg]
     exact refFold b m i
   · intro n hn hi nt
-    have k := (fin.1.heap n hn hi).1
+    have k := (fin.1.heap n hn hi.1 hi.2).1
     have nt' : ¬ TagC n := by unfold TagC; unfold TagClass at nt; exact nt
     simp only [nt',if_false] at k
-    rw [heapSlot v n hi];exact k
+    rw [heapSlot v n hi.1];exact k
   · intro n hn hi
-    have k := (fin.1.heap n hn hi).1
+    have k := (fin.1.heap n hn hi.1 hi.2).1
     have href : refTree b m n = gradedHeap b.o.compression
         (tape b.o.compression ((BiPermutation.equiv Sampling.Block) b.o.permutation) m (tableOf b)) n := rfl
-    rw [heapSlot v n hi, ← href]
+    rw [heapSlot v n hi.1, ← href]
     by_cases t : TagC n
     · simp only [t, ite_true] at k
       obtain ⟨kLo, kHi⟩ := k
@@ -95,6 +100,10 @@ theorem outputMatches (b : Ctx) (m : Message) {v : Mem} {q : Nat}
           simpa [BitVec.getLsbD_extractLsb', show j - 64 < 176 by omega] using hbit
     · simp only [t, ite_false] at k
       rw [k]
+  · intro g hg
+    dsimp only
+    rw [cacheSlot v _ _ hg (by decide),cacheSlot v _ _ hg (by decide),cacheSlot v _ _ hg (by omega)]
+    exact fin.1.cache g hg
 
 theorem initial (b : Ctx) (m : Message) :
     start b (messages m) (refTree b m) 0 (bootMem m) 0 := by

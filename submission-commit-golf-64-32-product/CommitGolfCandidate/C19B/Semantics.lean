@@ -101,10 +101,13 @@ theorem nodeOff_low {n : Nat} (h : n < 262144) : nodeOff n = 32*n := by unfold n
 theorem nodeOff_six (g : Nat) :
     nodeOff (262144+g) = 536870912 + 92160*(g/2) + 46032 + 32*(g%2) := by unfold nodeOff; omega
 
+def cacheOff (g i : Nat) := 536870912+92160*(g/2)+45488+576*(g%2)+32*i
+
 def sparse (d : BitVec (8*candidate.sizes.trapdoor)) : Sparse where
   stored i := d.extractLsb' (8*replyAt i) 1600
   lowWord i := d.extractLsb' (8*extraAt i) 64
   high n := d.extractLsb' (8*nodeOff n) 256
+  cell g i := d.extractLsb' (8*cacheOff g i) 256
 
 theorem layout (i : Index) :
     536870912 ≤ replyAt i ∧ replyAt i+200 ≤ pairAt i+416 ∧ extraAt i+8 ≤ pairAt i+416 ∧

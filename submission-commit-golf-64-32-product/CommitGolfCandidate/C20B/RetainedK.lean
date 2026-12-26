@@ -1,3 +1,4 @@
+import CommitGolfCandidate.C20B.CachedPath
 import CommitGolfCandidate.C20B.Retained
 import CommitGolfCandidate.C20B.HeapTop
 import CommitGolfCandidate.C20B.EmitK
@@ -29,10 +30,11 @@ theorem Stable.taggedK {i : Index} {s t : MachineState} (st : Stable s t) (g : T
 
 /-- Entry of the height-6 locator: the index and the two block constants are still live. -/
 def TaggedS (i : Index) (s : MachineState) : Prop :=
-  TaggedK i s ∧ s.getReg .x19 = bv i.val ∧ s.getReg .x4 = 92160#64 ∧ s.getReg .x8 = 4848661488#64
+  TaggedK i s ∧ s.getReg .x19 = bv i.val ∧ s.getReg .x4 = 92160#64 ∧ s.getReg .x8 = 4848661488#64 ∧
+    s.getReg .x5 = 0 ∧ s.getReg .x13 = 0
 
 theorem tag_stageK {lag : Nat} (o : Oracle) (td : TD) (i : Index) :
-    Stage lag lag o td (fun s => (Chosen i s ∧ s.getReg .x11 = 64) ∧ Consts s) (TaggedS i) 3246 3247 [] := by
+    Stage lag lag o td (fun s => (Chosen i s ∧ s.getReg .x11 = 64 ∧ s.getReg .x13 = 0) ∧ Consts s) (TaggedS i) 3246 3247 [] := by
   intro s b fs pc pre _ stream _
   have ok : linearOK s tagPathC := by
     simp only [tagPathC,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
@@ -43,14 +45,14 @@ theorem tag_stageK {lag : Nat} (o : Oracle) (td : TD) (i : Index) :
   rw [List.append_nil]
   have c := stream.cursor
   obtain ⟨pre,k⟩ := pre
-  refine ⟨p,⟨⟨⟨pre.1.env.trap,?_⟩,pre.2,k.1,k.2.1,k.x7⟩,pre.1.idx,k.x4,k.x8⟩,⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,fun _ _ _ => rfl⟩,
+  refine ⟨p,⟨⟨⟨pre.1.env.trap,?_⟩,pre.2.1,k.1,k.2.1,k.x7⟩,pre.1.idx,k.x4,k.x8,pre.1.env.tag,pre.2.2⟩,⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,fun _ _ _ => rfl⟩,
     stream.fast,stream.slow,stream.carry,c.fast,c.slow,c.used⟩
   change s.getReg .x30 + s.getReg .x19 = _
   rw [k.x30, pre.1.idx]; exact BitVec.ofNat_add_ofNat _ _
 
 /-- The heap pointer computed by a retained-height locator. -/
-theorem high_ptr {i : Index} {h : BitVec 6} {s : MachineState} (pre : TaggedK i s) (ge : 7 ≤ h.toNat) :
-    ((LENGTH+i.val)/2^h.toNat) ^^^ 1 < 262144 ∧
+theorem high_ptr {i : Index} {h : BitVec 6} {s : MachineState} (pre : TaggedK i s) (ge : 8 ≤ h.toNat) :
+    ((LENGTH+i.val)/2^h.toNat) ^^^ 1 < 131072 ∧
     (seq s (highX h)).getReg .x27 = bv (4311744512+32*(((LENGTH+i.val)/2^h.toNat) ^^^ 1)) := by
   let x := s.getReg .x26 >>> h.toNat
   have size : LENGTH = 16777216 := rfl
@@ -59,10 +61,10 @@ theorem high_ptr {i : Index} {h : BitVec 6} {s : MachineState} (pre : TaggedK i 
     unfold x
     rw [BitVec.toNat_ushiftRight,pre.1.idx,bv,BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (by omega : LENGTH+i.val < 2^64),Nat.shiftRight_eq_div_pow]
-  have bound : (LENGTH+i.val)/2^h.toNat < 262144 :=
+  have bound : (LENGTH+i.val)/2^h.toNat < 131072 :=
     lt_of_le_of_lt (Nat.div_le_div_left (Nat.pow_le_pow_right (by decide : 0 < 2) ge)
-      (by decide : 0 < 2^7)) (by omega)
-  refine ⟨Nat.xor_lt_two_pow (n := 18) bound (by decide),?_⟩
+      (by decide : 0 < 2^8)) (by omega)
+  refine ⟨Nat.xor_lt_two_pow (n := 17) bound (by decide),?_⟩
   change (x <<< (5 : Nat)) ^^^ s.getReg .x17 = _
   have eq : x = bv x.toNat := by unfold bv; simp
   rw [pre.2.2.1,← val]; conv_lhs => rw [eq]
@@ -135,20 +137,9 @@ theorem sibling_mask {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r
   exact mask48_fit hr sm al read (read_low ok.2 _ pos)
     (width ▸ sibling_fits o.compression _ i ge le)
 
-theorem xor_one_parts (n : Nat) : (n ^^^ 1) / 2 = n / 2 ∧ (n ^^^ 1) % 2 = 1 - n % 2 := by
-  have half : (n ^^^ 1) / 2 = n / 2 := by
-    have := Nat.shiftRight_xor_distrib (a := n) (b := 1) (i := 1)
-    simpa [Nat.shiftRight_eq_div_pow] using this
-  have md : (n ^^^ 1) % 2^1 = (n % 2^1) ^^^ (1 % 2^1) := Nat.xor_mod_two_pow
-  rw [Nat.pow_one] at md
-  refine ⟨half,?_⟩
-  rcases Nat.mod_two_eq_zero_or_one n with h | h
-  · rw [md,h]; rfl
-  · rw [md,h]; rfl
-
 /-- The height-6 sibling of leaf `i` is the other root in the hole of its 128-leaf block. -/
 theorem six_sibling (i : Index) {h : Nat} (e : h = 6) :
-    ((LENGTH+i.val)/2^h) ^^^ 1 < 524288 ∧
+    ((LENGTH+i.val)/2^h) ^^^ 1 < 524288 ∧ 262144 ≤ ((LENGTH+i.val)/2^h) ^^^ 1 ∧
     4848661488 + 92160*(i.val/128) - 32*(i.val/64%2) =
       4311744512 + nodeOff (((LENGTH+i.val)/2^h) ^^^ 1) := by
   subst e
@@ -157,17 +148,17 @@ theorem six_sibling (i : Index) {h : Nat} (e : h = 6) :
   have hn : (LENGTH+i.val)/2^6 = 262144 + i.val/64 := by
     change (16777216+i.val)/64 = _; omega
   rw [hn]
-  obtain ⟨half,md⟩ := xor_one_parts (262144 + i.val/64)
+  obtain ⟨half,md⟩ := xor_parts (262144 + i.val/64)
   generalize (262144 + i.val/64) ^^^ 1 = m at half md
   unfold nodeOff
-  constructor <;> omega
+  refine ⟨by omega,by omega,by omega⟩
 
 /-- Heights six and seven, written by the paired writers. The height-6 sibling is located in
-the block hole by the patch block at 3441; height seven is an ordinary heap slot. -/
+the block hole by the patch block at 3441; height seven comes from the neighboring pair. -/
 theorem pair_stageN {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) (i : Index) {d w1 w2 : Nat} {h1 h2 : BitVec 6}
     (code1 : covers (3247+3) (fieldA d w1) = true)
-    (loc2 : covers (3247+19) (highX h2) = true) (code2 : covers (3247+22) (fieldB (d+24) w2) = true)
+    (code2 : covers (3247+22) (fieldB (d+24) w2) = true)
     (dal : d%8=0) (ds : d+48 < 2048) (e1 : h1.toNat = 6)
     (ge2 : 7 ≤ h2.toNat) (le2 : h2.toNat ≤ 7)
     (width1 : levelWidth h1.toNat = 192+w1) (width2 : levelWidth h2.toNat = 192+w2)
@@ -175,19 +166,19 @@ theorem pair_stageN {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r 
     Stage d (d+48) o r.2 (TaggedS i) (TaggedK i) 3247 (3247+38)
       [sibling r.2 o i h1.toNat, sibling r.2 o i h2.toNat] := by
   intro s b fs pc pre stored stream room
-  obtain ⟨pre,x19,x4,x8⟩ := pre
+  obtain ⟨pre,x19,x4,x8,tag,kind⟩ := pre
   have il : i.val < 16777216 := i.isLt
   have iz : (s.getReg .x19).toNat = i.val := by
     rw [x19,bv,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega)]
-  obtain ⟨small1,addr⟩ := six_sibling i e1
+  obtain ⟨small1,live,addr⟩ := six_sibling i e1
   have ok1 : linearOK (s.setPC (s.pc + signExtend21 776)) sixLoc := by
     simp only [sixLoc,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
   let t0 := seq (s.setPC (s.pc + signExtend21 776)) sixLoc
-  let t := t0.setPC (t0.pc + signExtend21 2096360)
+  let t := t0.setPC (t0.pc + signExtend21 2096364)
   have ptr1 : t.getReg .x27 = bv (4311744512 + nodeOff (((LENGTH+i.val)/2^h1.toNat) ^^^ 1)) := by
     change ((s.getReg .x19 >>> (7 : Nat)) * s.getReg .x4 + s.getReg .x8) -
-      (((s.getReg .x19 >>> (6 : Nat)) &&& signExtend12 1) <<< (5 : Nat)) = _
+      ((s.getReg .x19 >>> (1 : Nat)) &&& signExtend12 32) = _
     rw [x4,x8,six_addr (by omega),iz,addr]
   have st : Stable s t :=
     ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
@@ -207,32 +198,32 @@ theorem pair_stageN {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r 
     rintro _ ⟨p1,rfl⟩
     refine (fixedStraight p1 sixLoc_code ok1).bind ?_
     rintro _ ⟨p2,rfl⟩
-    exact fixedJumpB o (q := 3247+3) (off := 2096360) p2 (by decide +kernel) (by decide +kernel)
+    exact fixedJumpB o (q := 3247+3) (off := 2096364) p2 (by decide +kernel) (by decide +kernel)
   refine cut.reaches.bind ?_
   rintro _ ⟨pt,rfl⟩
   refine (emitA o pt code1 (by omega) dal (by omega) hr1 sm1 (st.x11.trans pre.2.1) ts room.left ptr1
     (by unfold nodeOff; omega) (by unfold proofBase nodeOff;omega)
-    ((fr.stored stored).heapAt o.compression _ small1) top1).bind ?_
+    ((fr.stored stored).heapAt o.compression _ small1 (Or.inr live)) top1).bind ?_
   rintro v ⟨pv,sv,wv,keep1⟩
   rw [show 3247+3+16 = 3247+19 by omega] at pv
   have sv' := st.trans sv
   have prev : TaggedK i v := Stable.taggedK sv' pre
   have frv : Frame s v := fr.trans ⟨sv.rest,fun z _ hi => keep1 z hi⟩
-  have ok2 : linearOK v (highX h2) := highX_ok v h2
-  obtain ⟨small2,ptr2⟩ := high_ptr (s := v) prev ge2
-  let t2 := seq v (highX h2)
-  have st2 : Stable v t2 := highX_stable v h2
-  have fr2 : Frame s t2 := frv.trans ⟨st2.rest,fun _ _ _ => rfl⟩
-  refine (fixedStraight pv loc2 ok2).reaches.bind ?_
-  rintro _ ⟨pt2,rfl⟩
-  replace pt2 : At (3247+19+3) t2 := pt2
-  apply (emitB o pt2 code2 (by omega) (by omega) (by omega) hr2 sm2 (st2.x11.trans prev.2.1) (shadow_locate wv) room ptr2
-    (by omega) (by unfold proofBase;omega) ((fr2.stored stored).heap o.compression _ small2) top2).imp
+  have h7 : h2.toNat = 7 := by omega
+  have x4v := (congrArg (fun w : Word × Word × Word × Word × Word × Word => w.1) sv'.hi).trans x4
+  have x8v := (congrArg (fun w : Word × Word × Word × Word × Word × Word => w.2.2.2.1) sv'.hi).trans x8
+  refine (reload_seven ok i pv (frv.stored stored) (sv'.x5.trans tag) prev.2.1
+    (sv'.x13.trans kind) x4v x8v (sv'.x19.trans x19)).bind ?_
+  rintro w ⟨pw,kw,ptr2,read⟩
+  rw [← h7] at read
+  have st2 := kw.keep.save
+  have gw : TaggedK i w := ⟨⟨st2.rest.x9.trans prev.1.trap,st2.x26.trans prev.1.idx⟩,
+    st2.x11.trans prev.2.1,st2.rest.x17.trans prev.2.2.1,st2.rest.x14.trans prev.2.2.2.1,
+    (congrArg (fun h : Word × Word × Word × Word × Word × Word => h.2.2.2.2.2) st2.rest.hi).trans prev.2.2.2.2⟩
+  apply (emitB o pw code2 (by omega) (by omega) (by omega) hr2 sm2 gw.2.1 (kw.stream wv room.left)
+    room ptr2 (by decide) (by unfold proofBase;omega) read top2).imp
   rintro z ⟨pz,sz,wz,keep2⟩
-  rw [show 3247+19+3+16 = 3247+38 by omega] at pz
-  have sz' := (sv'.trans st2).trans sz
-  exact ⟨pz,Stable.taggedK sz' pre,
-    fr2.trans ⟨sz.rest,fun y _ hi => keep2 y hi⟩,wz⟩
+  exact ⟨pz,Stable.taggedK sz gw,(frv.trans kw.frame).trans ⟨sz.rest,fun y _ hi => keep2 y hi⟩,wz⟩
 
 /-- Two retained heights whose stored nodes may carry the tag. -/
 theorem pair_stageM {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
@@ -346,7 +337,7 @@ theorem retainedP6 {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r :
     (ok : Matches o m salts r) (i : Index) :
     Stage 176 224 o r.2 (TaggedS i) (TaggedK i) 3247 3285 [sibling r.2 o i 6, sibling r.2 o i 7] :=
   pair_stageN ok i (h1 := 6) (h2 := 7) (w1 := 46) (w2 := 46) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
+    (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
     rfl rfl (by decide) (by decide) (by decide) (by decide)
 theorem retainedM8 {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) (i : Index) :
@@ -374,7 +365,7 @@ theorem retainedM14 {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r 
 
 theorem retained_pathK {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) (i : Index) :
-    Stage 176 392 o r.2 (fun s => (Chosen i s ∧ s.getReg .x11 = 64) ∧ Consts s) (TaggedK i) 3246 3425
+    Stage 176 392 o r.2 (fun s => (Chosen i s ∧ s.getReg .x11 = 64 ∧ s.getReg .x13 = 0) ∧ Consts s) (TaggedK i) 3246 3425
       ([6,7,8,9,10,11,12,13,14].map (sibling r.2 o i)) :=
   Stage.join (l := []) (tag_stageK o r.2 i) (Stage.join (retainedP6 ok i) (Stage.join (retainedM8 ok i)
   (Stage.join (retainedM10 ok i) (Stage.join (retainedM12 ok i) (retainedM14 ok i)))))

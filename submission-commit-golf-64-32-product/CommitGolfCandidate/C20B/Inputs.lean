@@ -18,7 +18,7 @@ theorem Stored.leaf_node {s : MachineState} {td : TD} (h : Stored td s) (o : Ora
     readBuffer s (4311744512+digestAt i) 32 =
       nodes (sparse td) o.compression (LENGTH+i.val) := by
   have len : LENGTH = 16777216 := rfl
-  rw [h.digest,nodes,ite_eq_right (by omega : ¬ LENGTH+i.val < 524288),gradedHeap_leaf]
+  rw [h.digest,nodes,ite_eq_right (by omega : ¬ (LENGTH+i.val < 524288 ∧ (LENGTH+i.val < 131072 ∨ 262144 ≤ LENGTH+i.val))),gradedHeap_leaf]
 
 theorem Stored.first_inputs {s : MachineState} {td : TD} (h : Stored td s)
     (o : Oracle) (i : Index) :

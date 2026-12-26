@@ -24,10 +24,11 @@ structure Sparse where
   stored : Index → Block
   lowWord : Index → BitVec 64
   high : Nat → Digest
+  cell : Nat → Nat → Digest
 
 def leaves (t : Sparse) : DigestTape := fun i => rot i (hi 192 64 (window i (t.stored i)) ++ t.lowWord i)
 def nodes (t : Sparse) (c : Compression) (n : Nat) : Digest :=
-  if n < 524288 then t.high n else gradedHeap c (leaves t) n
+  if n < 524288 ∧ (n < 131072 ∨ 262144 ≤ n) then t.high n else gradedHeap c (leaves t) n
 
 def raw (t : Sparse) (i : Index) := t.stored i
 def recoverSalt (t : Sparse) (p : BiPermutation Block) (i : Index) : Salt120 :=
@@ -46,10 +47,16 @@ structure Fits (t : Sparse) (c : Compression) (p : BiPermutation Block) (m : Mes
     (s : CompleteSaltTape120) : Prop where
   z : ∀ i, t.stored i = p.forward (input c i (messageWords m i) (s i))
   u : ∀ i, t.lowWord i = lo 192 64 (window i (t.stored i)) ^^^ feedB (!decide (c3pEven i)) (qDig c i (messageWords m i))
-  high : ∀ n, 0 < n → n < 524288 → ¬ TagClass n → t.high n = gradedHeap c (tape c p m s) n
-  low : ∀ n, 0 < n → n < 524288 →
+  high : ∀ n, 0 < n → n < 524288 ∧ (n < 131072 ∨ 262144 ≤ n) → ¬ TagClass n → t.high n = gradedHeap c (tape c p m s) n
+  low : ∀ n, 0 < n → n < 524288 ∧ (n < 131072 ∨ 262144 ≤ n) →
     GradedParent.C2.T.drop240 (t.high n) =
       GradedParent.C2.T.drop240 (gradedHeap c (tape c p m s) n)
+
+  cache : ∀ g, g < 262144 →
+    let v := gradedHeap c (tape c p m s)
+    let j := 2*(262144+g)+(1-g%2)
+    t.cell g 8 = v (2*j) ∧ t.cell g 9 = v (2*j+1) ∧
+      t.cell g (16-15*(g%2)) = v (2*(262144+g)+g%2)
 
 variable {t : Sparse} {c : Compression} {p : BiPermutation Block} {m : Message} {s : CompleteSaltTape120}
 

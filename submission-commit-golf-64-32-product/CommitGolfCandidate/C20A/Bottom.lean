@@ -69,14 +69,24 @@ theorem runRows (law : Bottom b msg tree) {cf ef : Nat → F} {g : Nat} (ad : Ad
     (rs : List Row) (d : Data) {c : Cells} (ok : schedule (rootIx g) rs c = true)
     (p : Pairs g tree d.m) (l : Labels g tree d.m c) :
     let e := play b t i d (rs.flatMap (rowOps cf ef))
-    e.q = d.q ∧ Node tree e.m (262144+g) ∧
+    e.q = d.q ∧ (Node tree e.m (262144+g) ∧ Cached tree e.m g) ∧
       Frame d.m e.m (cellBase g) (cellBase g+576) := by
   induction rs generalizing c d with
   | nil =>
-    have u := l (rootIx g) 1 0 (of_decide_eq_true ok)
+    simp only [schedule,decide_eq_true_eq] at ok
+    obtain ⟨root,c8,c9,c5⟩ := ok
+    have u := l (rootIx g) 1 0 root
     simp only [labelAt,one_mul,add_zero] at u
     rw [rootCell] at u
-    exact ⟨rfl,u,fun _ _ => rfl⟩
+    refine ⟨rfl,⟨u,?_⟩,fun _ _ => rfl⟩
+    have x := l _ _ _ c8
+    have y := l _ _ _ c9
+    have z := l _ _ _ c5
+    unfold Cached siblingIndex
+    rcases (show g%2=0 ∨ g%2=1 by omega) with h|h <;>
+      simp [labelAt,rootIx,h] at x y z ⊢ <;>
+      exact ⟨x.trans (congrArg tree (by omega)),y.trans (congrArg tree (by omega)),
+        z.trans (congrArg tree (by omega))⟩
   | cons r rs ih =>
     obtain ⟨hr,rest⟩ := Bool.and_eq_true_iff.mp ok
     have hd := (of_decide_eq_true hr).2.2.1
@@ -128,11 +138,12 @@ theorem groupStep (law : Bottom b msg tree) (L : Nat) {cf ef : Nat → F} {g : N
     by_cases eq : j=g
     · subst j;exact hn
     have ns := nodeSix j
-    exact fr.node (rec.level j (by omega)) (by
+    obtain ⟨v,c⟩ := rec.level j (by omega)
+    refine ⟨fr.node v (by
       rcases Nat.lt_trichotomy (j/2) (g/2) with c|c|c
       · unfold blockAt at *; omega
       · rw [c] at ns; unfold cellBase; omega
-      · omega)
+      · omega),c.move fr (by unfold cellBase blockAt;omega)⟩
 
 theorem groupMapO (law : Bottom b msg tree) (L : Nat) (ht : t ≤ 4095) (hi : i ≤ 31)
     (hL : 4096*t+4096 ≤ L) (hL2 : L ≤ 16777216) :

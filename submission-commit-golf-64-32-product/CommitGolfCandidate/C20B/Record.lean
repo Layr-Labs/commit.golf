@@ -14,7 +14,7 @@ set_option exponentiation.threshold 2048
 
 theorem tag_after_last {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) (i : Index) :
-    Stage 176 392 o r.2 (fun s => (Chosen i s ∧ s.getReg .x11 = 64) ∧ Consts s) (TaggedK i) 3246 3425
+    Stage 176 392 o r.2 (fun s => (Chosen i s ∧ s.getReg .x11 = 64 ∧ s.getReg .x13 = 0) ∧ Consts s) (TaggedK i) 3246 3425
       ([6,7,8,9,10,11,12,13,14].map (sibling r.2 o i)) :=
   retained_pathK ok i
 
@@ -25,8 +25,8 @@ theorem record_stage {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r
     Stage 0 392 o r.2 (fun s => Incoming i addr s ∧ Consts s) (TaggedK i) 2939 3425
       (record (sparse r.2) o.compression (perm o) i) :=
   Stage.join (salt_stage ok i addr) (Stage.join (Stage.keep (buddy_stage o r.2 i))
-    (Stage.join (height1 o r.2 i) (StageX.join (StageX.keep (lower_stage o r.2 i))
-    (tag_after_last ok i) (sibling_wide r.2 o i [7,8,9,10,11,12,13,14] 6))))
+    (Stage.join (height1 o r.2 i) (Stage.join (lower_stage ok i)
+    (tag_after_last ok i))))
 
 def order (p : Positions) := p.sort (· ≤ ·)
 theorem attached_order (p : Positions) :

@@ -22,7 +22,9 @@ def valid (c : Cells) (r : Row) : Bool :=
       c (r.k+1) = some (2*factor r.h,2*r.j+1)))
 
 def schedule (ρ : Nat) : List Row → Cells → Bool
-  | [],c => decide (c ρ = some (1,0))
+  | [],c => decide (c ρ = some (1,0) ∧
+      c 8 = some (4,if ρ=17 then 2 else 0) ∧ c 9 = some (4,if ρ=17 then 3 else 1) ∧
+      c (if ρ=17 then 16 else 1) = some (2,if ρ=17 then 0 else 1))
   | r::rs,c => valid c r && schedule ρ rs (next c r)
 
 theorem verifiedSchedule : schedule 0 rows (fun _ => none) = true := by decide +kernel
@@ -30,9 +32,7 @@ theorem verifiedScheduleE : schedule 17 rowsE (fun _ => none) = true := by decid
 
 /-- Scratch cells of group `g`: an odd group grows upward from its root, an even group
 ends at its root (cell 17), so both roots are adjacent in the middle of the block hole. -/
-def cellBase (g : Nat) := blockAt (g/2) + 45488 + 576*(g%2)
 def rootIx (g : Nat) := if g%2=0 then 17 else 0
-def cell (g i : Nat) := cellBase g + 32*i
 def dig (g j : Nat) := blockAt (g/2) + 78848*(g%2) + 176 + 416*j
 theorem rootCell (g : Nat) : cell g (rootIx g) = nodeAt (262144+g) := by
   rw [nodeSix]; unfold cell cellBase rootIx; split <;> omega

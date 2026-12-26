@@ -94,8 +94,8 @@ theorem rebuild_node (o : Oracle) (d : TD) (n : Nat) (lo : 524288 ≤ n) (hi : n
       projected (if n < LENGTH/2 then 1 else 0)
         (combine o.compression (nodes (sparse d) o.compression (2*n))
           (nodes (sparse d) o.compression (2*n+1))) := by
-  simp only [nodes,ite_eq_right (by omega : ¬ n < 524288),
-    ite_eq_right (by omega : ¬ 2*n < 524288), ite_eq_right (by omega : ¬ 2*n+1 < 524288)]
+  simp only [nodes,ite_eq_right (by omega : ¬ (n < 524288 ∧ (n < 131072 ∨ 262144 ≤ n))),
+    ite_eq_right (by omega : ¬ (2*n < 524288 ∧ (2*n < 131072 ∨ 262144 ≤ 2*n))), ite_eq_right (by omega : ¬ (2*n+1 < 524288 ∧ (2*n+1 < 131072 ∨ 262144 ≤ 2*n+1)))]
   rw [gradedHeap,dite_eq_left (show 0 < n ∧ n < LENGTH by omega),
     ite_eq_right (by omega : ¬ (256 ≤ n ∧ n < 65536))]
   split <;> simp [projected, show ¬ n < 524288 by omega]

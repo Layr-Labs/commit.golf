@@ -29,11 +29,11 @@ theorem record_body : RecordBody := by
   have pre : Start s ∧ Consts s := ⟨⟨tag,trap,pairs,⟨i,src,idx⟩,small⟩,consts⟩
   have space : Space b (8*((u+575)/64)) :=
     ⟨bw.1,by have := bw.2.1;omega,bw.2.2⟩
-  have tail : Piece (fun s => WithIndex s ∧ Consts s) TallK 2977 3425 575 807 58 :=
-    Piece.join (Piece.join first_level (Piece.keep lowerPath)) upperPath
-  refine ⟨807 + 59 + 5*((u+575)/64), by omega, ?_⟩
-  rw [show 807 + 59 + 5*((u+575)/64) = 59 + (807 + 5*((u+575)/64)) by omega,
-    show (59:Nat) = 1 + 58 from rfl]
+  have tail : Piece (fun s => WithIndex s ∧ Consts s) TallK 2977 3425 575 699 45 :=
+    Piece.join (Piece.join first_level lowerPath) upperPath
+  refine ⟨699 + 59 + 5*((u+575)/64), by omega, ?_⟩
+  rw [show 699 + 59 + 5*((u+575)/64) = 59 + (699 + 5*((u+575)/64)) by omega,
+    show (46:Nat) = 1 + 45 from rfl]
   refine (first_bytes pc pre cur aw).bind ?_
   rintro t ⟨pt,gt,rt,ct⟩
   apply (tail pt gt ct hu aw space).imp

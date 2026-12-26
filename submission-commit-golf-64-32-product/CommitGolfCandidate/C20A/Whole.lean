@@ -16,9 +16,9 @@ variable {b : Ctx} {msg : MessageAt} {tree : Tree}
 theorem asBand (low : Bottom b msg tree) {m : Mem} {q : Nat}
     (h : start b msg tree 4096 m q) : Band b msg tree 262144 m q := by
   refine ⟨h.1,⟨by simpa using part h.2.pad 0 (l := 176) (by decide),
-    by simpa using part h.2.pad 24 (l := 64) (by decide)⟩,h.2.past,?_⟩
-  intro j lo hi
-  have node := h.2.level (j-262144) (by change j-262144 < 262144;omega)
+    by simpa using part h.2.pad 24 (l := 64) (by decide)⟩,h.2.past,fun g hg => (h.2.level g hg).2,?_⟩
+  intro j lo hi _
+  have node := (h.2.level (j-262144) (by change j-262144 < 262144;omega)).1
   rw [show 262144+(j-262144)=j by omega] at node
   refine Known.ofNode node ?_
   rw [low.six _ lo hi]
@@ -26,7 +26,7 @@ theorem asBand (low : Bottom b msg tree) {m : Mem} {q : Nat}
 
 theorem runUpper {s : MachineState} {q : Nat} (low : Bottom b msg tree) (high : Upper b tree)
     (post : ∀ m j, Final b msg tree m j → b.post m)
-    (h : Ready header7 0 0 s) (p : start b msg tree 4096 (view s) q) : Runs b s 5293539 q := by
+    (h : Ready header7 0 0 s) (p : start b msg tree 4096 (view s) q) : Runs b s 5229934 q := by
   have way := (highBands high msg).join (check_rootPath b 0 le_rfl _ _ (rootMap b msg tree))
   apply way s h q (asBand low p) 1
   intro n r hn ok
@@ -303,8 +303,8 @@ theorem groupLoopR (low : Bottom b msg tree) (k u : Nat) (e : k+u = 1023) (s : M
 theorem machine (low : Bottom b msg tree) (high : Upper b tree)
     (post : ∀ m j, Final b msg tree m j → b.post m) (m : Message)
     (initial : start b msg tree 0 (view (Artifact.submission.initialState .commit m)) 0) :
-    Runs b (Artifact.submission.initialState .commit m) 1195704872 0 := by
-  rw [show (1195704872:Nat) = 31+((335548415)+(4+((50332671)+(5+((637542399)+(1+(31+(1+((166987775)+5293539))))))))) by rfl]
+    Runs b (Artifact.submission.initialState .commit m) 1195641267 0 := by
+  rw [show (1195641267:Nat) = 31+((335548415)+(4+((50332671)+(5+((637542399)+(1+(31+(1+((166987775)+5229934))))))))) by rfl]
   apply check_initPath b 0 le_rfl _ _ (skip b 0 0 (start b msg tree 0)) _ (boot m) 0 initial
   intro n0 r0 h0 p0
   have g1 := p1LoopR (b := b) (msg := msg) (tree := tree) 2047 0 rfl n0

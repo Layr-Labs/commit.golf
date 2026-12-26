@@ -3,13 +3,13 @@ import CommitGolfCandidate.C19B.OpenUpper
 import CommitGolfCandidate.C19B.OpenFieldK
 import CommitGolfCandidate.C19B.OpenFieldM
 import CommitGolfCandidate.C19B.OpenRoot
-import CommitGolfCandidate.C19B.OpenPair
+import CommitGolfCandidate.C19B.OpenCache
 
 namespace C19B.Op
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp
 set_option autoImplicit false
 set_option maxRecDepth 16384
-set_option maxHeartbeats 2400000
+set_option maxHeartbeats 1500000
 
 /-! The remaining four rebuild levels and all fourteen split fields, laid out
 straight-line in opening words 3091..3419 and followed by the record loop tail
@@ -112,9 +112,9 @@ theorem high_locate {s : MachineState} {p : Nat} {i : BitVec 6} (pc : At p s) (g
 
 /-- The height-6 sibling is not a heap slot: both height-6 roots of a 128-leaf block sit in the
 block's hole, the even group's root 32 bytes below the odd group's. The locator lives in a
-patch block (`3247: jal 3441`, seven instructions, `3448: jal 3250`). -/
+patch block (`3247: jal 3441`, six instructions, `3447: jal 3250`). -/
 def sixLoc : List Instr := [.SRLI .x1 .x19 7, .MUL .x1 .x1 .x4, .ADD .x1 .x1 .x8,
-  .SRLI .x3 .x19 6, .ANDI .x3 .x3 1, .SLLI .x3 .x3 5, .SUB .x27 .x1 .x3]
+  .SRLI .x3 .x19 1, .ANDI .x3 .x3 32, .SUB .x27 .x1 .x3]
 theorem sixLoc_code : covers 3441 sixLoc = true := by decide +kernel
 
 def Six (s : MachineState) : Prop :=
@@ -124,10 +124,22 @@ theorem shift5p (x : Word) : x <<< (5 : Nat) = bv (32*x.toNat) := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_shiftLeft,Nat.shiftLeft_eq,bv,BitVec.toNat_ofNat,Nat.mul_comm]
 
+/-- Bit six of the index is needed at bit five, not at bit zero. -/
+theorem six_bit (z : Word) :
+    ((z >>> (1 : Nat)) &&& signExtend12 32) =
+      (((z >>> (6 : Nat)) &&& signExtend12 1) <<< (5 : Nat)) := by
+  rw [show signExtend12 32 = 32#64 by decide,show signExtend12 1 = 1#64 by decide]
+  apply BitVec.eq_of_getLsbD_eq
+  intro j hj
+  simp only [BitVec.getLsbD_and,BitVec.getLsbD_shiftLeft,BitVec.getLsbD_ushiftRight,
+    BitVec.getLsbD_ofNat]
+  interval_cases j <;> simp [Nat.testBit]
+
 theorem six_addr {z : Word} (iz : z.toNat < 16777216) :
     ((z >>> (7 : Nat)) * 92160#64 + 4848661488#64) -
-        (((z >>> (6 : Nat)) &&& signExtend12 1) <<< (5 : Nat)) =
+        ((z >>> (1 : Nat)) &&& signExtend12 32) =
       bv (4848661488 + 92160*(z.toNat/128) - 32*(z.toNat/64%2)) := by
+  rw [six_bit]
   obtain ⟨n,hn,lt⟩ := bit1 (z >>> (6 : Nat))
   have nz := and1 hn lt
   have e7 : (z >>> (7 : Nat)).toNat = z.toNat/128 := by
@@ -143,33 +155,33 @@ theorem six_addr {z : Word} (iz : z.toNat < 16777216) :
   omega
 
 theorem six_locate {s : MachineState} (pc : At 3247 s) (x : Six s) :
-    Seg s 12 0 (fun v => At 3250 v ∧ Stable s v ∧ v.getReg .x2 = s.getReg .x2 ∧
+    Seg s 11 0 (fun v => At 3250 v ∧ Stable s v ∧ v.getReg .x2 = s.getReg .x2 ∧
       v.getReg .x15 = s.getReg .x15 ∧ v.getReg .x22 = s.getReg .x22 ∧
       v.getReg .x23 = s.getReg .x23 ∧ ∃ y, v.getReg .x27 = bv y ∧ Readable y) := by
   obtain ⟨iz,x4,x8⟩ := x
   refine (jump0 (q := 3441) (off := 776) pc (by decide +kernel) (by decide +kernel)).bind
-    (a := 11) (b := 0) ?_
+    (a := 10) (b := 0) ?_
   rintro _ ⟨p1,rfl⟩
   have ok : linearOK (s.setPC (s.pc + signExtend21 776)) sixLoc := by
     simp only [sixLoc,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
   have val : ((seq (s.setPC (s.pc + signExtend21 776)) sixLoc).setPC
-      ((seq (s.setPC (s.pc + signExtend21 776)) sixLoc).pc + signExtend21 2096360)).getReg .x27 =
+      ((seq (s.setPC (s.pc + signExtend21 776)) sixLoc).pc + signExtend21 2096364)).getReg .x27 =
       bv (4848661488 + 92160*((s.getReg .x19).toNat/128) - 32*((s.getReg .x19).toNat/64%2)) := by
     change ((s.getReg .x19 >>> (7 : Nat)) * s.getReg .x4 + s.getReg .x8) -
-      (((s.getReg .x19 >>> (6 : Nat)) &&& signExtend12 1) <<< (5 : Nat)) = _
+      ((s.getReg .x19 >>> (1 : Nat)) &&& signExtend12 32) = _
     rw [x4,x8]; exact six_addr iz
   have run := straight p1 sixLoc_code ok
-  rw [show price sixLoc = 10 from rfl] at run
+  rw [show price sixLoc = 9 from rfl] at run
   refine run.bind (a := 1) (b := 0) ?_
   rintro _ ⟨p2,rfl⟩
-  apply (jump0 (q := 3250) (off := 2096360) p2 (by decide +kernel) (by decide +kernel)).imp
+  apply (jump0 (q := 3250) (off := 2096364) p2 (by decide +kernel) (by decide +kernel)).imp
   rintro _ ⟨pt,rfl⟩
   exact ⟨pt,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl,
     _,val,by omega,by omega⟩
 
 theorem start_pathK :
-    Piece (fun s => Low s ∧ Consts s) (fun s => TallK s ∧ Six s) 3246 3247 0 1 0 := by
+    Piece (fun s => Low s ∧ Consts s) (fun s => TallK s ∧ Six s ∧ s.getReg .x5 = 0 ∧ s.getReg .x13 = 0) 3246 3247 0 1 0 := by
   intro s a b u pc g cur hu _ _
   rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu]
   have ok : linearOK s tagPathC := by
@@ -179,7 +191,7 @@ theorem start_pathK :
   apply (straight pc code ok).imp
   rintro _ ⟨p,rfl⟩
   obtain ⟨g,k⟩ := g
-  refine ⟨p,⟨⟨⟨g.trap,?_⟩,g.bytes,k.1,k.2.1,k.x7⟩,g.idx,k.x4,k.x8⟩,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,cur.fast,cur.slow,cur.used⟩
+  refine ⟨p,⟨⟨⟨g.trap,?_⟩,g.bytes,k.1,k.2.1,k.x7⟩,⟨g.idx,k.x4,k.x8⟩,g.tag,g.kind⟩,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,cur.fast,cur.slow,cur.used⟩
   change (s.getReg .x30 + s.getReg .x19).toNat < _
   rw [BitVec.toNat_add,k.x30,BitVec.toNat_ofNat,two_pow_64]
   have := g.idx;omega
@@ -277,19 +289,48 @@ theorem pair_pieceM {p d r1 r2 : Nat} {i j : BitVec 6} (loc1 : covers p (highX i
     show b+8*((u+(r1+r2))/64) = b+8*((u+r1)/64)+8*(((u+r1)%64+r2)/64) by omega]
   exact cz
 
-/-- Heights 6 and 7: the first sibling comes from the block hole, the second from the heap. -/
-theorem pathP6 : Piece (fun s => TallK s ∧ Six s) TallK 3247 3285 (46+46) 37 0 := by
+theorem afterJump (s : MachineState) (x : Word) : SameRegs s (s.setPC x) :=
+  ⟨Protect.refl _,fun _ => rfl⟩
+
+theorem seven_run {s : MachineState} (pc : At 3266 s) (g : TallK s) (ix : Six s)
+    (tag : s.getReg .x5 = 0) (kind : s.getReg .x13 = 0) :
+    Seg s 24 1 (fun t => At 3269 t ∧ TallK t ∧ Rest s t ∧ t.getReg .x27 = bv 0 ∧
+      t.getReg .x2 = s.getReg .x2 ∧ t.getReg .x15 = s.getReg .x15 ∧ t.getReg .x22 = s.getReg .x22) := by
+  refine (jump0 (q:=3590) (off:=1296) pc (by decide +kernel) (by decide +kernel)).bind (a:=23) (b:=1) ?_
+  rintro _ ⟨p,rfl⟩
+  let j := s.setPC (s.pc+signExtend21 1296)
+  refine (straight p seven_code (seven_ok _)).bind (a:=13) (b:=1) ?_
+  rintro _ ⟨pt,rfl⟩
+  have rr := seven_row (s:=j) tag g.2.1 kind ix.2.1 ix.2.2
+  have lt : (j.getReg .x19).toNat < 16777216 := ix.1
+  have half := (xor_parts ((j.getReg .x19).toNat/128)).1
+  refine (compress pt (by decide +kernel) rr (by unfold sevenX;omega) (by decide)
+    (by unfold sevenX;omega) (by decide)).bind (a:=5) (b:=0) ?_
+  rintro v ⟨pv,keep⟩
+  have dst := (keep.reg _).trans rr.dst
+  refine (straight pv seven_mask (seven_mask_ok dst)).bind (a:=1) (b:=0) ?_
+  rintro _ ⟨pw,rfl⟩
+  refine (jump0 (q:=3269) (off:=2095820) pw (by decide +kernel) (by decide +kernel)).imp ?_
+  rintro z ⟨pz,ez⟩
+  have tail : SameRegs (seq v sevenMask) z := by rw [ez];exact afterJump _ _
+  have h := (keep.stable.trans (sevenMaskStable dst)).trans tail.stable
+  have g0 : TallK (seq j sevenCode) := ⟨⟨g.1.trap,g.1.idx⟩,g.2.1,g.2.2.1,g.2.2.2.1,g.2.2.2.2⟩
+  have r0 : Rest s (seq j sevenCode) := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  exact ⟨pz,h.tallK g0,r0.trans h.rest,(tail.reg _).trans (keep.reg .x27),
+    (tail.reg _).trans (keep.reg .x2),(tail.reg _).trans (keep.reg .x15),(tail.reg _).trans (keep.reg .x22)⟩
+
+/-- Height six is retained; height seven is reconstructed from the opposite block. -/
+theorem pathP6 : Piece (fun s => TallK s ∧ Six s ∧ s.getReg .x5 = 0 ∧ s.getReg .x13 = 0) TallK 3247 3285 (46+46) 57 1 := by
   have code1 : covers 3250 (fieldA 176 46) = true := by decide +kernel
-  have loc2 : covers 3266 (highX 7) = true := by decide +kernel
   have code2 : covers 3269 (fieldB (176+24) 46) = true := by decide +kernel
   intro s a b u pc gx cur hu aw bw
-  obtain ⟨g,six⟩ := gx
+  obtain ⟨g,six,tag,kind⟩ := gx
   have sum : (u+46)/64 + ((u+46)%64+46)/64 = (u+(46+46))/64 := by omega
   have rem : ((u+46)%64+46)%64 = (u+(46+46))%64 := by omega
-  rw [show 37+5*((u+(46+46))/64) =
-    12+((11+5*((u+46)/64))+(3+(11+5*(((u+46)%64+46)/64)))) by omega]
-  refine (six_locate pc six).bind (a := (11+5*((u+46)/64))+(3+(11+5*(((u+46)%64+46)/64))))
-    (b := 0) ?_
+  rw [show 57+5*((u+(46+46))/64) =
+    11+((11+5*((u+46)/64))+(24+(11+5*(((u+46)%64+46)/64)))) by omega]
+  refine (six_locate pc six).bind (a := (11+5*((u+46)/64))+(24+(11+5*(((u+46)%64+46)/64))))
+    (b := 1) ?_
   rintro t ⟨pt,st,_,f1,l1,u1,y,hy,yr⟩
   have ct : Cursor a b u t := ⟨f1.trans cur.fast,l1.trans cur.slow,u1.trans cur.used⟩
   have gt : TallK t := st.tallK g
@@ -297,21 +338,25 @@ theorem pathP6 : Piece (fun s => TallK s ∧ Six s) TallK 3247 3285 (46+46) 37 0
     (bw.next (8*((u+46)/64)) (8*(((u+46)%64+46)/64)) (by omega) (by omega)).front
   refine (field_stepA (p := 3250) (d := 176) pt code1 (by omega) hu (by decide) gt.2.1 ct hy
     (aw.field (by omega) (by decide)) (by decide) (by omega) bw.front yr).bind
-    (a := 3+(11+5*(((u+46)%64+46)/64))) (b := 0) ?_
+    (a := 24+(11+5*(((u+46)%64+46)/64))) (b := 1) ?_
   rintro v ⟨pv,sv,cv⟩
   have pv : At 3266 v := pv
   have gv : TallK v := sv.tallK gt
-  refine (high_locate pv gv loc2).bind (a := 11+5*(((u+46)%64+46)/64)) (b := 0) ?_
-  rintro w ⟨pw,sw,x2w,f2,l2,_,y2,hy2,yr2⟩
+  have both := st.trans sv
+  have ix : Six v := ⟨by rw [both.x19]; exact six.1,
+    (congrArg (fun w : Word × Word × Word × Word × Word × Word => w.1) both.hi).trans six.2.1,
+    (congrArg (fun w : Word × Word × Word × Word × Word × Word => w.2.2.2.1) both.hi).trans six.2.2⟩
+  refine (seven_run pv gv ix (both.x5.trans tag) (both.x13.trans kind)).bind
+    (a:=11+5*(((u+46)%64+46)/64)) (b:=0) ?_
+  rintro w ⟨pw,gw,rw',hy2,x2w,f2,l2⟩
+  have yr2 : Readable 0 := by constructor <;> decide
   have cw : CursorX a (b+8*((u+46)/64)) ((u+46)%64) w :=
     ⟨f2.trans cv.fast,l2.trans cv.slow,x2w.trans cv.used⟩
-  have gw : TallK w := sw.tallK gv
   apply (field_stepB (p := 3266+3) (d := 176+24) pw code2 (by omega) (by omega) (by decide) gw.2.1 cw hy2
     (aw.field (by omega) (by omega)) (by omega) (by omega) bw1 yr2).imp
   rintro z ⟨pz,sz,cz⟩
   have pz : At 3285 z := pz
-  have stz := st.trans (sv.trans (sw.trans sz))
-  refine ⟨pz,stz.tallK g,stz.rest,?_⟩
+  refine ⟨pz,sz.tallK gw,both.rest.trans (rw'.trans sz.rest),?_⟩
   rw [← rem,
     show b+8*((u+(46+46))/64) = b+8*((u+46)/64)+8*(((u+46)%64+46)/64) by omega]
   exact cz
@@ -344,7 +389,7 @@ theorem high_pieceMZ {p d : Nat} {i : BitVec 6} (loc : covers p (highX i) = true
 theorem pathM14 : Piece TallK TallK 3405 3425 38 15 0 :=
   high_pieceMZ (d := 368) (i := 14) (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide)
 
-theorem path_tailN : Piece (fun s => TallK s ∧ Six s) TallK 3247 3425 383 142 0 :=
+theorem path_tailN : Piece (fun s => TallK s ∧ Six s ∧ s.getReg .x5 = 0 ∧ s.getReg .x13 = 0) TallK 3247 3425 383 162 1 :=
   pathP6.join (pathM8.join (pathM10.join (pathM12.join pathM14)))
 
 section sub
@@ -369,20 +414,14 @@ theorem s4d : Piece (SrcK 3264) (ReadyK 3328) 3118 3125 0 21 2 :=
   levelPK (p := 3118) (n := 1) (w := 3264) (by decide +kernel) (by decide) (by decide)
 theorem sub4 : Piece (ReadyK 3136) (ReadyK 3328) 3100 3125 0 67 6 :=
   s4a.join (s4b.join (s4c.join s4d))
-theorem s5a : Piece (ReadyK 3328) (SrcK 3328) 3125 3127 0 2 0 :=
-  chainP (p := 3125) chain5 rfl rfl (by decide +kernel) (by decide) (by decide)
-theorem s5b : Piece (SrcK 3328) (ReadyK 3584) 3127 3158 0 87 8 :=
-  levelPK (p := 3127) (n := 7) (w := 3328) (by decide +kernel) (by decide) (by decide)
-theorem s5c : Piece (ReadyK 3584) (SrcK 3584) 3158 3159 0 1 0 :=
-  contPK (p := 3158) (w := 3584) (k := 256) (by decide +kernel) n256 (by decide) (by decide) (by decide) (by decide)
-theorem s5d : Piece (SrcK 3584) (ReadyK 3712) 3159 3174 0 43 4 :=
-  levelPK (p := 3159) (n := 3) (w := 3584) (by decide +kernel) (by decide) (by decide)
-theorem s5e : Piece (ReadyK 3712) (SrcK 3712) 3174 3175 0 1 0 :=
-  contPK (p := 3174) (w := 3712) (k := 128) (by decide +kernel) n128 (by decide) (by decide) (by decide) (by decide)
-theorem s5f : Piece (SrcK 3712) (fun s => Low s ∧ Keyed s) 3175 3181 0 20 2 :=
-  levelPKN (p := 3175) (n := 1) (w := 3712) (by decide +kernel) (by decide) (by decide)
-theorem sub5 : Piece (ReadyK 3328) (fun s => Low s ∧ Keyed s) 3125 3181 0 154 14 :=
-  s5a.join (s5b.join (s5c.join (s5d.join (s5e.join s5f))))
+theorem sub5 : Piece (ReadyK 3328) (fun s => Low s ∧ Keyed s) 3125 3181 0 1 0 := by
+  intro s a b u pc g cur hu aw bw
+  rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu]
+  apply (jump0 (q:=3181) (off:=224) pc (by decide +kernel) (by decide +kernel)).imp
+  rintro _ ⟨p,rfl⟩
+  obtain ⟨h,j,hj,key⟩ := g
+  exact ⟨p,⟨⟨h.tag,h.trap,h.idx,h.bytes,h.kind,h.base⟩,j,hj,key⟩,
+    ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,cur.fast,cur.slow,cur.used⟩
 theorem root2 : Piece (fun s => Low s ∧ Keyed s) (fun s => Low s ∧ ∃ x, RootIn x s) 3181 3183 0 2 0 :=
   chainRootPN (by decide +kernel)
 theorem pair23 : Piece (fun s => Low s ∧ ∃ x, RootIn x s) Low 3183 3214 (48+48) 35 2 :=
@@ -392,19 +431,63 @@ theorem pair23 : Piece (fun s => Low s ∧ ∃ x, RootIn x s) Low 3183 3214 (48+
     (by decide) (by decide) (by decide)
 theorem root4 : Piece Low (fun s => Low s ∧ ∃ x, RootIn x s) 3214 3215 0 1 0 :=
   setRootP (c := 1216) (by decide +kernel) (by decide) (by decide) (by decide)
-theorem pair45 : Piece (fun s => Low s ∧ ∃ x, RootIn x s) Low 3215 3246 (48+48) 35 2 :=
-  rootPairP (d := 128) (c := 1664) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide)
+theorem five_run {s : MachineState} (pc : At 3230 s) (lo : Low s) (k : Consts s) :
+    Seg s 31 1 (fun t => At 3570 t ∧ Keep s t ∧ t.getReg .x27 = bv (fiveY (s.getReg .x19).toNat) ∧
+      t.getReg .x2 = s.getReg .x2 ∧ t.getReg .x15 = s.getReg .x15 ∧ t.getReg .x22 = s.getReg .x22) := by
+  refine (jump0 (q:=3550) (off:=1280) pc (by decide +kernel) (by decide +kernel)).bind (a:=30) (b:=1) ?_
+  rintro _ ⟨p,rfl⟩
+  let j := s.setPC (s.pc+signExtend21 1280)
+  refine (straight p five_code (five_ok _)).bind (a:=9) (b:=1) ?_
+  rintro _ ⟨pt,rfl⟩
+  have rr := five_row (s:=j) ⟨lo.tag,lo.trap,lo.idx,lo.bytes,lo.kind,lo.base⟩ (k.pc _)
+  have lt : (j.getReg .x19).toNat < 16777216 := lo.idx
+  refine (compress pt (by decide +kernel) rr (by unfold fiveX;omega) (by decide)
+    (by unfold fiveX;omega) (by decide)).bind (a:=1) (b:=0) ?_
+  rintro v ⟨pv,keep⟩
+  apply (trim (extra:=1) pv (Or.inr ⟨rfl,by decide +kernel⟩) ((keep.reg _).trans rr.dst) (by decide) (by decide)).imp
+  rintro w ⟨pw,h⟩
+  have r0 : Keep s (seq j fiveCode) := ⟨⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+    rfl,rfl,rfl,rfl⟩,rfl⟩
+  have f := keep.trans h
+  exact ⟨pw,r0.trans f.keepR,(f.reg _).trans (y_five (s:=j) k.x4 k.x8),f.reg _,f.reg _,f.reg _⟩
+
+theorem pair45 : Piece (fun s => (Low s ∧ ∃ x, RootIn x s) ∧ Consts s)
+    (fun s => Low s ∧ Consts s) 3215 3246 (48+48) 60 2 := by
+  intro s a b u pc pre cur hu aw bw
+  obtain ⟨⟨lo,x,inp⟩,k⟩ := pre
+  rw [show 60+5*((u+(48+48))/64) = (17+5*((u+48)/64))+(31+((11+5*(((u+48)%64+48)/64))+1)) by omega,
+    show (2:Nat) = 1+(1+(0+0)) from rfl]
+  have bw1 : Window (b+8*((u+48)/64)) :=
+    (bw.next (8*((u+48)/64)) (8*(((u+48)%64+48)/64)) (by omega) (by omega)).front
+  refine (rootA_seg (d:=128) (r:=48) pc (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide) hu (by decide) cur inp
+    (aw.field (by decide) (by decide)) (by decide) bw.front).bind ?_
+  rintro t ⟨pt,kt,ct⟩
+  have lt := lo.keep kt
+  refine (five_run pt lt (k.move kt.save.rest)).bind ?_
+  rintro v ⟨pv,kv,vy,v2,v15,v22⟩
+  have yw : Readable (fiveY (t.getReg .x19).toNat) := by
+    have := lt.idx;unfold fiveY Readable;split <;> constructor <;> omega
+  have cv : CursorX a (b+8*((u+48)/64)) ((u+48)%64) v :=
+    ⟨v15.trans ct.fast,v22.trans ct.slow,v2.trans ct.used⟩
+  refine (field_stepB (d:=152) (r:=48) pv (by decide +kernel) (by decide) (by omega) (by decide)
+    (kv.save.x11.trans lt.bytes) cv vy (aw.field (by decide) (by decide)) (by decide) (by decide) bw1 yw).bind ?_
+  rintro w ⟨pw,sw,cw⟩
+  refine (jump0 (q:=3246) (off:=2095792) pw (by decide +kernel) (by decide +kernel)).imp ?_
+  rintro z ⟨pz,ez⟩
+  have tail : SameRegs w z := by rw [ez]; exact afterJump _ _
+  have h := ((kt.trans kv).trans sw.keepR).trans tail.keepR
+  rw [show b+8*((u+(48+48))/64) = b+8*((u+48)/64)+8*(((u+48)%64+48)/64) by omega,
+    show (u+(48+48))%64=((u+48)%64+48)%64 by omega]
+  exact ⟨pz,⟨lo.keep h,k.move h.save.rest⟩,h.save.rest,tail.cursor cw⟩
 end sub
 
-/-- The rebuilt levels and their fields, up to the entry of the retained path. -/
-theorem lowerPath : Piece (ReadyK 3072) Low 3091 3246 192 317 26 :=
-  sub3.join (sub4.join (sub5.join (root2.join (pair23.join (root4.join pair45)))))
+/-- Retain the first three sibling root stages; skip the 14 interior calls of the last one. -/
+theorem lowerPath : Piece (fun s => ReadyK 3072 s ∧ Consts s) (fun s => Low s ∧ Consts s) 3091 3246 192 189 12 :=
+  Piece.join (Piece.keep (sub3.join (sub4.join (sub5.join (root2.join (pair23.join root4)))))) pair45
 
 /-- The retained path. -/
-theorem upperPath : Piece (fun s => Low s ∧ Consts s) TallK 3246 3425 383 143 0 :=
+theorem upperPath : Piece (fun s => Low s ∧ Consts s) TallK 3246 3425 383 163 1 :=
   Piece.join start_pathK path_tailN
 
 end C19B.Op

@@ -59,16 +59,16 @@ theorem Stored.digest {d : TD} {s : MachineState} (h : Stored d s) (i : Index) :
   exact h.read _ _ (by unfold digestAt pairAt; omega) (by unfold digestAt pairAt; omega)
 
 theorem Stored.heapAt {d : TD} {s : MachineState} (h : Stored d s) (c : Compression)
-    (n : Nat) (small : n < 524288) :
+    (n : Nat) (small : n < 524288) (live : n < 131072 ∨ 262144 ≤ n) :
     readBuffer s (4311744512+nodeOff n) 32 = nodes (sparse d) c n := by
-  rw [nodes, ite_eq_left small]
+  rw [nodes, ite_eq_left ⟨small,live⟩]
   exact h.read _ _ (by unfold nodeOff; omega) (by unfold nodeOff; omega)
 
 theorem Stored.heap {d : TD} {s : MachineState} (h : Stored d s) (c : Compression)
-    (n : Nat) (small : n < 262144) :
+    (n : Nat) (small : n < 131072) :
     readBuffer s (4311744512+32*n) 32 = nodes (sparse d) c n := by
-  rw [← nodeOff_low small]
-  exact h.heapAt c n (by omega)
+  rw [← nodeOff_low (show n < 262144 by omega)]
+  exact h.heapAt c n (by omega) (by omega)
 
 theorem Stored.feed {d : TD} {s : MachineState} (h : Stored d s) (i : Index) :
     wordAt s (4311744512+extraAt i) = (sparse d).lowWord i := by

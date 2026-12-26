@@ -78,7 +78,7 @@ theorem bandEnd {msg : MessageAt} {P : Inv} {n h : Nat}
   fun s hs q pre c' tail => v s hs q pre c' (fun m j hm post => tail m j hm post.close)
 
 theorem softBand (law : Upper b tree) (msg : MessageAt) (u m tot : Nat)
-    (hm : u * (m + 1) = tot) (hn : tot ≤ 65536) (ok : 2*tot ≤ 256 ∨ 65536 ≤ tot)
+    (hm : u * (m + 1) = tot) (hn : tot ≤ 65536) (ok : 2*tot ≤ 256)
     (enter' : Connects 0 a e u_c []) (loop : Repeats 0 m e z c (batchOps u (softOps tot) u)) :
     Way b 0 a z (u_c+(m+1)*c) (Band b msg tree (2*tot)) (Band b msg tree tot) := by
   apply bandEnd (h:=0)
@@ -93,50 +93,93 @@ theorem softBand (law : Upper b tree) (msg : MessageAt) (u m tot : Nat)
   have hlt : u * i + k < tot := by rw [← hm, Nat.mul_succ]; omega
   exact softMap b msg tree (by omega) hlt (by omega) (by omega) (law.soft _ (by omega) (by omega) (by omega))
 
-theorem softBandJ (law : Upper b tree) (msg : MessageAt) (m m_in u_t tot : Nat)
-    (hut : m_in + 1 = u_t)
-    (hm : (m + 1) * u_t = tot) (hn : tot ≤ 65536) (ok : 2*tot ≤ 256 ∨ 65536 ≤ tot)
-    (enter' : Connects 0 a e u_c [])
-    (loop : OuterRepeats m m_in e z c ((softOps tot).map (subActT u_t))) :
-    Way b 0 a z (u_c+((m+1)*(u_t*c)+2*m+1)) (Band b msg tree (2*tot)) (Band b msg tree tot) := by
-  subst hut
-  apply bandEnd (h:=0)
-  apply (enter' b 0 le_rfl _ _ (simpleStart b msg tree tot)).join
-  have eq : Layer b msg tree tot 0 tot = Layer b msg tree tot 0 ((m + 1) * (m_in + 1)) := by rw [hm]
-  rw [eq]
-  apply loop b (fun idx => Layer b msg tree tot 0 idx)
-  intro t ht i hi
-  apply map_subActT
-  have hlt : (m_in + 1) * t + i < tot := by
-    have ut := Nat.mul_le_mul_left (m_in + 1) ht
-    have hm' : (m + 1) * (m_in + 1) = (m_in + 1) * m + (m_in + 1) := by
-      rw [Nat.mul_comm (m + 1) (m_in + 1), Nat.mul_add, Nat.mul_one]
-    omega
-  exact maps_zeroActT (softOps_zero tot)
-    (softMap b msg tree (by omega) hlt (by omega) (by omega) (law.soft _ (by omega) (by omega) (by omega)))
+/-- Between the two soft bands there is no addressable height-seven layer.
+The two temporary outputs occupy the next two height-eight slots. -/
+structure Fusion (b : Ctx) (msg : MessageAt) (tree : Tree) (i : Nat) (m : Mem) (q : Nat) : Prop where
+  below : Band b msg tree 262144 m q
+  done : ∀ j, 65536 ≤ j → j < 65536+i → Known tree m j
 
-/-- Height 7: the children are the height-6 roots stored in the block holes. -/
-theorem softBandJ7 (law : Upper b tree) (msg : MessageAt) (m m_in u_t : Nat)
-    (hut : m_in + 1 = u_t) (hm : (m + 1) * u_t = 131072)
-    (enter' : Connects 0 a e u_c [])
-    (loop : OuterRepeats m m_in e z c (soft7Ops.map (subActT u_t))) :
-    Way b 0 a z (u_c+((m+1)*(u_t*c)+2*m+1)) (Band b msg tree 262144) (Band b msg tree 131072) := by
-  subst hut
-  apply bandEnd (h:=0)
-  apply (enter' b 0 le_rfl _ _ (simpleStart b msg tree 131072)).join
-  have eq : Layer b msg tree 131072 0 131072 =
-      Layer b msg tree 131072 0 ((m + 1) * (m_in + 1)) := by rw [hm]
-  rw [eq]
-  apply loop b (fun idx => Layer b msg tree 131072 0 idx)
-  intro t ht i hi
-  apply map_subActT
-  have hlt : (m_in + 1) * t + i < 131072 := by
-    have ut := Nat.mul_le_mul_left (m_in + 1) ht
-    have hm' : (m + 1) * (m_in + 1) = (m_in + 1) * m + (m_in + 1) := by
-      rw [Nat.mul_comm (m + 1) (m_in + 1), Nat.mul_add, Nat.mul_one]
-    omega
-  exact maps_zeroActT soft7Ops_zero
-    (softMap7 b msg tree hlt (law.soft _ (by omega) (by omega) (by omega)))
+private theorem fusionHash (law : Upper b tree) {m : Mem} {x y j : Nat}
+    (lo : 65536 ≤ j) (hi : j < 262144)
+    (l : rd m x 256 = tree (2*j)) (r : rd m (x+32) 256 = tree (2*j+1)) :
+    rd (saveTop b m x y 238) y 256 = tree j ∧ Frame m (saveTop b m x y 238) y (y+32) := by
+  constructor
+  · rw [law.soft _ (by omega) hi (by omega),← softHash b tree m j x l r]
+    exact cutTop (by decide) (hashRead b m x y)
+  · exact (hashFrame b m x y).chain (highCutFrame _ _ _)
+
+private def fx (i : Nat) := 4848661456+184320*i
+private def fy (i : Nat) := 4313841664+32*i
+private theorem fusionMap (law : Upper b tree) (msg : MessageAt) (i : Nat) (hi : i < 65536) :
+    Maps b 0 i fusionRow (Fusion b msg tree i) (Fusion b msg tree (i+1)) := by
+  intro d p
+  let m := saveTop b d.m (fx i+92160) (fy i+32) 238
+  let v := saveTop b m (fx i) (fy i) 238
+  let w := saveTop b v (fy i) (fy i) 238
+  have inp (n : Nat) (lo : 262144 ≤ n) (hi : n < 524288) : rd d.m (nodeAt n) 256 = tree n := by
+    have k := (p.below.heap n lo hi (by omega)).1
+    simpa only [if_neg (show ¬ TagC n by unfold TagC;omega),Node] using k
+  have src (x n : Nat) (lo : 262144 ≤ n) (hn : n < 524288) (eq : x = nodeAt n) :
+      rd d.m x 256 = tree n := by rw [eq];exact inp n lo hn
+  obtain ⟨r,fr⟩ := fusionHash (y:=fy i+32) (x:=fx i+92160) (j:=2*(65536+i)+1) law
+    (by omega) (by omega) (m:=d.m)
+    (by exact src _ _ (by omega) (by omega) (by unfold nodeAt fx;omega))
+    (by exact src _ _ (by omega) (by omega) (by unfold nodeAt fx;omega))
+  change rd m _ _ = _ at r
+  change Frame d.m m _ _ at fr
+  obtain ⟨l,fl⟩ := fusionHash (y:=fy i) (x:=fx i) (j:=2*(65536+i)) law (by omega) (by omega) (m:=m)
+    (by rw [fr.read (by unfold fy fx;omega)];exact src _ _ (by omega) (by omega) (by unfold nodeAt fx;omega))
+    (by rw [fr.read (by unfold fy fx;omega)];exact src _ _ (by omega) (by omega) (by unfold nodeAt fx;omega))
+  change rd v _ _ = _ at l
+  change Frame m v _ _ at fl
+  obtain ⟨res,fo⟩ := fusionHash (y:=fy i) (x:=fy i) (j:=65536+i) law (by omega) (by omega) l
+    (by rw [fl.read (by omega),r])
+  have frame : Frame d.m w (fy i) (fy i+64) :=
+    (fr.grow (by omega) (by omega)).chain ((fl.chain fo).grow le_rfl (by omega))
+  have eq (j : Nat) (hj : j ≤ 48) : (highF 65536 j).val 0 i = fy i+j := by
+    unfold highF F.val F.raw fy modulus;dsimp;omega
+  have x0 : (f7 0).val 0 i = fx i := by simp only [f7,F.val,F.raw,fx,modulus];omega
+  have x1 : (f7 1).val 0 i = fx i+92160 := by simp only [f7,F.val,F.raw,fx,modulus];omega
+  have ev : (play b 0 i d fusionRow).m = w := by
+    simp only [fusionRow,play,List.foldl_cons,List.foldl_nil,tick,x0,x1,
+      eq 0 (by decide),eq 16 (by decide),eq 32 (by decide),eq 48 (by decide),
+      val_con (n:=70368744177663) (by decide),add_zero]
+    rfl
+  have q : (play b 0 i d fusionRow).q = d.q := rfl
+  rw [ev,q]
+  refine ⟨⟨p.below.endTape,⟨(frame.read (by unfold fy;omega)).trans p.below.pad.1,
+    (frame.read (by unfold fy;omega)).trans p.below.pad.2⟩,?_,?_,?_⟩,?_⟩
+  · intro j hj; exact frame.saved (p.below.saved j hj) (by unfold spanAt fy;omega)
+  · intro g hg;exact (p.below.cache g hg).move frame (by unfold cellBase blockAt fy;omega)
+  · intro j lo hi' keep;exact (p.below.heap j lo hi' keep).frame frame (by unfold nodeAt fy;omega)
+  · intro j lo lt
+    by_cases e : j=65536+i
+    · subst j
+      apply Known.ofNode
+      · unfold Node;rw [show nodeAt (65536+i) = fy i by unfold nodeAt fy;omega];exact res
+      · rw [law.soft _ (by omega) (by omega) (by omega)];exact cleanKeep _ (by decide)
+    exact (p.done _ lo (by omega)).frame frame (by unfold nodeAt fy;omega)
+
+theorem fusedBands (law : Upper b tree) (msg : MessageAt) :
+    Way b 0 header7 header9 2492699 (Band b msg tree 262144) (Band b msg tree 65536) := by
+  have h := check_fusionLoop b (fun j => Fusion b msg tree (32*j)) (by
+    intro t ht i hi
+    rw [Nat.mul_succ]
+    unfold fusionOps
+    refine map_subActT (u:=16) (ops:=batchOps 32 fusionRow 32) ?_
+    refine batchMap (u:=32) (ops:=fusionRow) (P:=Fusion b msg tree) 32 (fun k hk => ?_)
+    exact maps_zeroActT (ops:=fusionRow) rfl (fusionMap law msg _ (by omega)))
+  have e := check_fusionEntry b 0 le_rfl (Band b msg tree 262144) (Fusion b msg tree (32*0))
+    (fun _ p => ⟨p,by intro j lo hi;omega⟩)
+  intro s hs q pre c' tail
+  apply (e.join h) s hs q pre c'
+  intro u r hu p
+  apply tail u r hu
+  refine ⟨p.below.endTape,p.below.pad,p.below.saved,p.below.cache,?_⟩
+  intro j lo hi keep
+  rcases keep with h|h
+  · exact p.done j lo h
+  · exact p.below.heap j h hi (Or.inr h)
 
 theorem hardBandJ (law : Upper b tree) (msg : MessageAt) (j : Fin 8)
     (u h rep w m m_in u_t tot : Nat)
@@ -178,9 +221,8 @@ private theorem way_cast {t c' : Nat} {P Q : Inv}
 
 set_option maxHeartbeats 5000000 in
 theorem highBands (law : Upper b tree) (msg : MessageAt) :
-    Way b 0 header7 exitBlock 5293528 (Band b msg tree 262144) (Band b msg tree 1) := by
-  have h7 := softBandJ7 law msg 127 1023 1024 rfl rfl check_entry7 check_loop7
-  have h8 := softBandJ law msg 63 1023 1024 65536 rfl rfl (by decide) (by decide) check_entry8 check_loop8
+    Way b 0 header7 exitBlock 5229923 (Band b msg tree 262144) (Band b msg tree 1) := by
+  have h8 := fusedBands law msg
   have h9 := hardBandJ law msg 0 128 9 3 235 31 7 8 32768 rfl rfl rfl rfl rfl (by decide) rfl check_entry9 check_loop9
   have h10 := hardBandJ law msg 1 128 10 3 235 31 3 4 16384 rfl rfl rfl rfl rfl (by decide) rfl check_entry10 check_loop10
   have h11 := hardBandJ law msg 2 128 11 6 233 15 3 4 8192 rfl rfl rfl rfl rfl (by decide) rfl check_entry11 check_loop11
@@ -197,6 +239,6 @@ theorem highBands (law : Upper b tree) (msg : MessageAt) :
   have h22 := softBand law msg 4 0 4 rfl (by decide) (by decide) check_entry22 check_loop22
   have h23 := softBand law msg 2 0 2 rfl (by decide) (by decide) check_entry23 check_loop23
   have h24 := softBand law msg 1 0 1 rfl (by decide) (by decide) check_entry24 check_loop24
-  exact way_cast ((((h7.join h8).join (h9.join h10)).join ((h11.join h12).join (h13.join (h14.join h15)))).join (((h16.join h17).join (h18.join h19)).join ((h20.join h21).join (h22.join (h23.join h24))))) rfl
+  exact way_cast (((h8.join (h9.join h10)).join ((h11.join h12).join (h13.join (h14.join h15)))).join (((h16.join h17).join (h18.join h19)).join ((h20.join h21).join (h22.join (h23.join h24))))) rfl
 
 end C20A

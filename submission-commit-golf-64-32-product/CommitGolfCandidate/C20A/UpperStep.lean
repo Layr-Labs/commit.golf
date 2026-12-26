@@ -46,11 +46,11 @@ theorem produceT {m z0 z : Mem} {x j w : Nat} {v : Dg} (b : Ctx)
     z0,z,Or.inr ⟨tc,f0⟩,f,(hashFrame b z x (nodeAt j)).chain (highCutFrame _ _ _)⟩
 
 theorem softMap {n i : Nat} (b : Ctx) (msg : MessageAt) (tree : Tree)
-    (bound : n ≤ 131072) (hi : i < n) (small : n+i < 131072) (range : n+i < 256 ∨ 65536 ≤ n+i)
+    (bound : n ≤ 131072) (hi : i < n) (small : n+i < 131072) (range : n+i < 256)
     (value : tree (n+i) = keepLow 238 (pairHash b tree (n+i))) :
     Maps b 0 i (softOps n) (Layer b msg tree n 0 i) (Layer b msg tree n 0 (i+1)) := by
   intro d p
-  obtain ⟨l,r,_⟩ := p.kidsExact bound hi (by unfold TagC;omega)
+  obtain ⟨l,r,_⟩ := p.kidsExact bound hi (by omega) (by unfold TagC;omega)
   have v := softHash b tree d.m (n+i) _ l r
   have e : (play b 0 i d (softOps n)).m = saveTop b d.m (nodeAt (2*(n+i))) (nodeAt (n+i)) 238 := by
     simp only [softOps,cutOps,play,List.foldl_cons,List.foldl_nil,tick,
@@ -65,7 +65,7 @@ theorem softMap7 {i : Nat} (b : Ctx) (msg : MessageAt) (tree : Tree) (hi : i < 1
     (value : tree (131072+i) = keepLow 238 (pairHash b tree (131072+i))) :
     Maps b 0 i soft7Ops (Layer b msg tree 131072 0 i) (Layer b msg tree 131072 0 (i+1)) := by
   intro d p
-  obtain ⟨l,r,_⟩ := p.kidsExact le_rfl hi (by unfold TagC;omega)
+  obtain ⟨l,r,_⟩ := p.kidsExact le_rfl hi (by omega) (by unfold TagC;omega)
   have v := softHash b tree d.m (131072+i) _ l r
   have e : (play b 0 i d soft7Ops).m =
       saveTop b d.m (nodeAt (2*(131072+i))) (nodeAt (131072+i)) 238 := by
@@ -109,7 +109,7 @@ theorem hardMap {n i h k w : Nat} (b : Ctx) (msg : MessageAt) (tree : Tree)
     (value : tree (n+i) = hardValue b tree h k w (n+i)) :
     Maps b 0 i (hardOps n h k w) (Layer b msg tree n h i) (Layer b msg tree n h (i+1)) := by
   intro d p
-  obtain ⟨l,rLo,rHi⟩ := p.kids bound hi
+  obtain ⟨l,rLo,rHi⟩ := p.kids bound hi (by omega)
   have tagRaw := splitAt _ _ _ _ _ (by decide) p.below.pad.2
     (splitAt _ _ _ _ _ (by decide) (p.tag (by omega)) p.below.pad.1)
   have tag : rd d.m 32 256 = GradedParent.C2.T.swapW23 (BitVec.ofNat 16 (h+257) ++ (0 : BitVec 240)) :=

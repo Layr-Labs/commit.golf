@@ -1,4 +1,4 @@
-import CommitGolfCandidate.C19B.Tile
+import CommitGolfCandidate.C19B.Global
 
 namespace C19B.Prover
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
@@ -6,66 +6,74 @@ set_option autoImplicit false
 set_option maxRecDepth 65536
 set_option maxHeartbeats 10000000
 
-def height7 : Site := ⟨205888,
-  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some (con 4848661456)), (.x11,some (con 64)), (.x12,some (con 4315938816)), (.x13,some (con 0)), (.x18,some (con 16928256976)), (.x21,some (con 4311744512)), (.x27,some (con 70368744177663)), (.x28,some (con 92160))]⟩
-
-def loop7Body : Site := ⟨205888,
-  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some ⟨4848661456,94371840,92160⟩), (.x11,some (con 64)), (.x12,some ⟨4315938816,32768,32⟩), (.x13,some (con 0)), (.x18,some (con 16928256976)), (.x21,some (con 4311744512)), (.x27,some (con 70368744177663)), (.x28,some (con 92160))]⟩
-
-def loop7Step : Env :=
-  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some ⟨4848753616,94371840,92160⟩), (.x11,some (con 64)), (.x12,some ⟨4315938848,32768,32⟩), (.x13,some (con 0)), (.x18,some (con 16928256976)), (.x21,some (con 4311744512)), (.x27,some (con 70368744177663)), (.x28,some (con 92160))]
-
-def loop7Latch : Site := ⟨212032,
-  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some ⟨4943033296,94371840,0⟩), (.x11,some (con 64)), (.x12,some ⟨4315971584,32768,0⟩), (.x13,some (con 0)), (.x18,some (con 16928256976)), (.x21,some (con 4311744512)), (.x27,some (con 70368744177663)), (.x28,some (con 92160))]⟩
-
-def header8 : Site := ⟨212034,
-  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x11,some (con 64)), (.x13,some (con 0)), (.x21,some (con 4311744512)), (.x27,some (con 70368744177663))]⟩
-
-theorem entry7 : Path 0 header7 height7 13 0 :=
-  plain 13 rfl (by decide) (by decide +kernel)
-
-theorem loop7Inner : Path 127 loop7Body loop7Latch 13312 1024 :=
-  unroll (c := 13) (q := 1) 1023 6 loop7Step rfl (by decide) loop7Period
-    (by decide +kernel) (by decide +kernel) (by decide +kernel)
-
-theorem loop7 : Path 0 height7 header8 1704191 131072 :=
-  outerJ (a₀ := height7) (a := loop7Body) (latch := loop7Latch) (b := header8) 127 .x10 .x18 2072572 rfl (by decide +kernel) loop7Inner rfl (by decide)
-    rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by
-      intro t ht state h
-      have hr := h .x10 ⟨4943033296,94371840,0⟩ rfl
-      have hz := h .x18 (con 16928256976) rfl
-      rw [hr,hz]; simp only [F.val,F.raw,con,modulus]; omega)
-
-def height8 : Site := ⟨212039,
-  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some (con 4315938816)), (.x11,some (con 64)), (.x12,some (con 4313841664)), (.x13,some (con 0)), (.x18,some (con 4320133120)), (.x21,some (con 4311744512)), (.x27,some (con 70368744177663))]⟩
-
-def loop8Body : Site := ⟨212039,
-  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some ⟨4315938816,65536,64⟩), (.x11,some (con 64)), (.x12,some ⟨4313841664,32768,32⟩), (.x13,some (con 0)), (.x18,some (con 4320133120)), (.x21,some (con 4311744512)), (.x27,some (con 70368744177663))]⟩
-
-def loop8Step : Env :=
-  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some ⟨4315938880,65536,64⟩), (.x11,some (con 64)), (.x12,some ⟨4313841696,32768,32⟩), (.x13,some (con 0)), (.x18,some (con 4320133120)), (.x21,some (con 4311744512)), (.x27,some (con 70368744177663))]
-
-def loop8Latch : Site := ⟨218183,
-  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x10,some ⟨4316004352,65536,0⟩), (.x11,some (con 64)), (.x12,some ⟨4313874432,32768,0⟩), (.x13,some (con 0)), (.x18,some (con 4320133120)), (.x21,some (con 4311744512)), (.x27,some (con 70368744177663))]⟩
-
 def header9 : Site := ⟨218185,
   [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x11,some (con 64)), (.x13,some (con 0)), (.x21,some (con 4311744512)), (.x27,some (con 70368744177663))]⟩
 
-theorem entry8 : Path 0 header8 height8 5 0 :=
-  plain 5 rfl (by decide) (by decide +kernel)
+/-- A block produces 32 height-eight parents. x9 bisects the odd inputs,
+x12 always points one output before the next row. -/
+def fusionHead : Site := ⟨209436,header7.env⟩
+def fusionStart : Site := ⟨209463,[
+    (.x5, some (con 0)), (.x8, some (con 4294971392)), (.x11, some (con 64)),
+    (.x13, some (con 0)), (.x21, some (con 4311744512)), (.x28, some (con 92160)),
+    (.x27, some (con 70368744177663)), (.x18, some (con 4315938784)), (.x20, some (con 5898240)),
+    (.x1, some (con 184320)), (.x2, some (con 368640)), (.x3, some (con 552960)),
+    (.x4, some (con 737280)), (.x6, some (con 921600)), (.x14, some (con 1105920)),
+    (.x15, some (con 1290240)), (.x16, some (con 1474560)), (.x17, some (con 1658880)),
+    (.x19, some (con 1843200)), (.x22, some (con 2027520)), (.x23, some (con 2211840)),
+    (.x24, some (con 2396160)), (.x25, some (con 2580480)), (.x26, some (con 2764800)),
+    (.x31, some (con 2949120)), (.x9, some ⟨4851702736,0,0⟩), (.x12, some ⟨4313841632,0,0⟩)]⟩
+def fusionBody : Site := ⟨209463,[
+    (.x5, some (con 0)), (.x8, some (con 4294971392)), (.x11, some (con 64)),
+    (.x13, some (con 0)), (.x21, some (con 4311744512)), (.x28, some (con 92160)),
+    (.x27, some (con 70368744177663)), (.x18, some (con 4315938784)), (.x20, some (con 5898240)),
+    (.x1, some (con 184320)), (.x2, some (con 368640)), (.x3, some (con 552960)),
+    (.x4, some (con 737280)), (.x6, some (con 921600)), (.x14, some (con 1105920)),
+    (.x15, some (con 1290240)), (.x16, some (con 1474560)), (.x17, some (con 1658880)),
+    (.x19, some (con 1843200)), (.x22, some (con 2027520)), (.x23, some (con 2211840)),
+    (.x24, some (con 2396160)), (.x25, some (con 2580480)), (.x26, some (con 2764800)),
+    (.x31, some (con 2949120)), (.x9, some ⟨4851702736,94371840,5898240⟩), (.x12, some ⟨4313841632,16384,1024⟩)]⟩
+def fusionStep : Env := [
+    (.x5, some (con 0)), (.x8, some (con 4294971392)), (.x11, some (con 64)),
+    (.x13, some (con 0)), (.x21, some (con 4311744512)), (.x28, some (con 92160)),
+    (.x27, some (con 70368744177663)), (.x18, some (con 4315938784)), (.x20, some (con 5898240)),
+    (.x1, some (con 184320)), (.x2, some (con 368640)), (.x3, some (con 552960)),
+    (.x4, some (con 737280)), (.x6, some (con 921600)), (.x14, some (con 1105920)),
+    (.x15, some (con 1290240)), (.x16, some (con 1474560)), (.x17, some (con 1658880)),
+    (.x19, some (con 1843200)), (.x22, some (con 2027520)), (.x23, some (con 2211840)),
+    (.x24, some (con 2396160)), (.x25, some (con 2580480)), (.x26, some (con 2764800)),
+    (.x31, some (con 2949120)), (.x9, some ⟨4857600976,94371840,5898240⟩), (.x12, some ⟨4313842656,16384,1024⟩)]
+def fusionLatch : Site := ⟨218183,[
+    (.x5, some (con 0)), (.x8, some (con 4294971392)), (.x11, some (con 64)),
+    (.x13, some (con 0)), (.x21, some (con 4311744512)), (.x28, some (con 92160)),
+    (.x27, some (con 70368744177663)), (.x18, some (con 4315938784)), (.x20, some (con 5898240)),
+    (.x1, some (con 184320)), (.x2, some (con 368640)), (.x3, some (con 552960)),
+    (.x4, some (con 737280)), (.x6, some (con 921600)), (.x14, some (con 1105920)),
+    (.x15, some (con 1290240)), (.x16, some (con 1474560)), (.x17, some (con 1658880)),
+    (.x19, some (con 1843200)), (.x22, some (con 2027520)), (.x23, some (con 2211840)),
+    (.x24, some (con 2396160)), (.x25, some (con 2580480)), (.x26, some (con 2764800)),
+    (.x31, some (con 2949120)), (.x9, some ⟨4946074576,94371840,0⟩), (.x12, some ⟨4313858016,16384,0⟩)]⟩
 
-theorem loop8Inner : Path 63 loop8Body loop8Latch 13312 1024 :=
-  unroll (c := 13) (q := 1) 1023 6 loop8Step rfl (by decide) loop8Period
+theorem fusionTest (t : Nat) (ht : t ≤ 127) (state : MachineState) (h : Fit fusionLatch.env t 0 state) :
+    regs state .x12 = regs state .x18 ↔ t = 127 := by
+  have hr := h .x12 ⟨4313858016,16384,0⟩ rfl
+  have hz := h .x18 (con 4315938784) rfl
+  rw [hr,hz]; simp only [F.val,F.raw,con,modulus]; omega
+
+theorem fusionEntry : Path 0 header7 fusionStart 28 0 := by
+  intro t ht s hs c q next
+  rw [show 28+c = 1+(27+c) by omega]
+  apply jumpTo (b := fusionHead) (off := 14244) hs (by decide) rfl rfl (by decide +kernel) (idF t 0)
+  intro u hu
+  exact (show Path 0 fusionHead fusionStart 27 0 from plain 27 rfl (by decide) (by decide +kernel)) t ht u hu c q next
+
+theorem fusionInner : Path 127 fusionBody fusionLatch 19472 1536 :=
+  unroll (c := 1217) (q := 96) 15 545 fusionStep rfl (by decide) fusionPeriod
     (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
-theorem loop8 : Path 0 height8 header9 852095 65536 :=
-  outerJ (a₀ := height8) (a := loop8Body) (latch := loop8Latch) (b := header9) 63 .x10 .x18 2072572 rfl (by decide +kernel) loop8Inner rfl (by decide)
-    rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by
-      intro t ht state h
-      have hr := h .x10 ⟨4316004352,65536,0⟩ rfl
-      have hz := h .x18 (con 4320133120) rfl
-      rw [hr,hz]; simp only [F.val,F.raw,con,modulus]; omega)
-
+theorem fusionLoop : Path 0 fusionStart header9 2492671 196608 :=
+  outerJ (a₀ := fusionStart) (a := fusionBody) (latch := fusionLatch) (b := header9) 127 .x12 .x18 2062268
+    rfl (by decide +kernel) fusionInner rfl (by decide) rfl rfl rfl rfl
+    (by decide +kernel) (by decide +kernel) fusionTest
 
 def height9 : Site := ⟨218201,
   [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x9,some (con 4313843712)), (.x11,some (con 64)), (.x13,some (con 0)), (.x14,some (con 4096)), (.x15,some (con 2048)), (.x17,some (con 4312795136)), (.x18,some (con 4315940864)), (.x19,some (con 10)), (.x21,some (con 4311744512)), (.x22,some (con 4313847808)), (.x23,some (con 8192)), (.x27,some (con 8796093022207))]⟩
@@ -513,7 +521,7 @@ def haltSite : Site := ⟨259718,
 theorem rootPath : Path 0 exitBlock haltSite 10 0 :=
   plain 10 rfl (by decide) (by decide +kernel)
 
-theorem upperPath : Path 0 header7 haltSite 5293538 473087 :=
-  (((((entry7.join loop7).join (entry8.join loop8)).join ((entry9.join loop9).join (entry10.join (loop10.join entry11)))).join (((loop11.join entry12).join (loop12.join entry13)).join ((loop13.join entry14).join (loop14.join (entry15.join loop15))))).join ((((entry16.join loop16).join (entry17.join loop17)).join ((entry18.join loop18).join (entry19.join (loop19.join entry20)))).join (((loop20.join entry21).join (loop21.join (entry22.join loop22))).join ((entry23.join loop23).join (entry24.join (loop24.join rootPath))))))
+theorem upperPath : Path 0 header7 haltSite 5229933 473087 :=
+  ((((fusionEntry.join fusionLoop).join ((entry9.join loop9).join (entry10.join (loop10.join entry11)))).join (((loop11.join entry12).join (loop12.join entry13)).join ((loop13.join entry14).join (loop14.join (entry15.join loop15))))).join ((((entry16.join loop16).join (entry17.join loop17)).join ((entry18.join loop18).join (entry19.join (loop19.join entry20)))).join (((loop20.join entry21).join (loop21.join (entry22.join loop22))).join ((entry23.join loop23).join (entry24.join (loop24.join rootPath))))))
 
 end C19B.Prover

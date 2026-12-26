@@ -14,38 +14,34 @@ theorem once {x : Nat} {a z : Site} {c : Nat} {ops : List Act} (k : Nat)
   have w := straight (b := b) ht k len bound ok (tr 0 le_rfl)
   simpa using w
 
-theorem check_entry7 : Connects 0 header7 height7 13 [] := by
-  intro b t ht P Q tr
-  exact straight (ops := []) ht 13 rfl (by decide) (by decide +kernel) tr
+/-- Both transient height-seven nodes share storage with the result and next result. -/
+def f7 (j : Nat) : F := ⟨4848661456+92160*j,0,184320⟩
+def fusionRow : List Act :=
+  [.hash (f7 1) (highF 65536 32), .ld7 (highF 65536 48), .mask (con 70368744177663), .sd7 (highF 65536 48),
+   .hash (f7 0) (highF 65536 0), .ld7 (highF 65536 16), .mask (con 70368744177663), .sd7 (highF 65536 16),
+   .hash (highF 65536 0) (highF 65536 0), .ld7 (highF 65536 16), .mask (con 70368744177663), .sd7 (highF 65536 16)]
+def fusionOps := (batchOps 32 fusionRow 32).map (subActT 16)
 
-theorem check_loop7Inner : Repeats 127 1023 loop7Body loop7Latch 13 (soft7Ops.map (subActT 1024)) :=
-  unrolled (c := 13) 1023 6 loop7Step rfl (by decide) loop7Period
+theorem check_fusionEntry : Connects 0 header7 fusionStart 28 [] := by
+  intro b t ht P Q tr s hs q pre c next
+  have way : Way b t fusionHead fusionStart 27 P Q :=
+    straight (ops := []) ht 27 rfl (by decide) (by decide +kernel) tr
+  rw [show 28+c=1+(27+c) by omega]
+  apply ordinary (direct hs.1 (by decide) (show read header7.pc = .JAL .x0 14244 from rfl) (by simp))
+    (by simp) (n := execInstrBr s (.JAL .x0 14244)) rfl
+  refine way (execInstrBr s (.JAL .x0 14244)) ⟨pc_branch (t:=fusionHead.pc) hs.1 (signExtend21 14244) rfl rfl,
+    hs.2.same (fun r => by simp [execInstrBr,MachineState.setReg])⟩ q ?_ c next
+  change P (view ((s.setReg .x0 (s.pc+4)).setPC (s.pc+signExtend21 14244))) q
+  rw [view_pc,view_reg]; exact pre
+
+theorem check_fusionInner : Repeats 127 15 fusionBody fusionLatch 1217 fusionOps :=
+  unrolled (c := 1217) 15 545 fusionStep rfl (by decide) fusionPeriod
     (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
-theorem check_loop7 : OuterRepeats 127 1023 height7 header8 13 (soft7Ops.map (subActT 1024)) :=
-  outerWayJ (a₀ := height7) (a := loop7Body) (latch := loop7Latch) (z := header8) 127 1023 .x10 .x18 2072572 rfl (by decide +kernel) check_loop7Inner rfl (by decide)
-    rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by
-      intro t ht state h
-      have hr := h .x10 ⟨4943033296,94371840,0⟩ rfl
-      have hz := h .x18 (con 16928256976) rfl
-      rw [hr,hz]; simp only [F.val,F.raw,con,modulus]; omega)
-
-theorem check_entry8 : Connects 0 header8 height8 5 [] := by
-  intro b t ht P Q tr
-  exact straight (ops := []) ht 5 rfl (by decide) (by decide +kernel) tr
-
-theorem check_loop8Inner : Repeats 63 1023 loop8Body loop8Latch 13 ((softOps 65536).map (subActT 1024)) :=
-  unrolled (c := 13) 1023 6 loop8Step rfl (by decide) loop8Period
-    (by decide +kernel) (by decide +kernel) (by decide +kernel)
-
-theorem check_loop8 : OuterRepeats 63 1023 height8 header9 13 ((softOps 65536).map (subActT 1024)) :=
-  outerWayJ (a₀ := height8) (a := loop8Body) (latch := loop8Latch) (z := header9) 63 1023 .x10 .x18 2072572 rfl (by decide +kernel) check_loop8Inner rfl (by decide)
-    rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by
-      intro t ht state h
-      have hr := h .x10 ⟨4316004352,65536,0⟩ rfl
-      have hz := h .x18 (con 4320133120) rfl
-      rw [hr,hz]; simp only [F.val,F.raw,con,modulus]; omega)
-
+theorem check_fusionLoop : OuterRepeats 127 15 fusionStart header9 1217 fusionOps :=
+  outerWayJ (a₀ := fusionStart) (a := fusionBody) (latch := fusionLatch) (z := header9) 127 15 .x12 .x18 2062268
+    rfl (by decide +kernel) check_fusionInner rfl (by decide) rfl rfl rfl rfl
+    (by decide +kernel) (by decide +kernel) fusionTest
 
 theorem check_entry9 : Connects 0 header9 height9 16 (headerOps 9) := by
   intro b t ht P Q tr

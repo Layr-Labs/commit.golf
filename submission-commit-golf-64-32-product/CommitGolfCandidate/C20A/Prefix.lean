@@ -14,7 +14,7 @@ structure Record (b : Ctx) (msg : MessageAt) (tree : Tree) (m : Mem)
   pad : rd m 32 256 = 0
   raw : ∀ i, future ≤ i → i < 16777216 → Literal msg m i
   past : ∀ i, i < done → Saved b msg m i
-  level : ∀ i, i < groups → Node tree m (262144+i)
+  level : ∀ i, i < groups → Node tree m (262144+i) ∧ Cached tree m i
 
 variable {b : Ctx} {msg : MessageAt} {tree : Tree} {m y : Mem} {s l g : Nat}
 
@@ -31,7 +31,9 @@ theorem Record.entry (p : Record b msg tree m s l g) {a z : Nat}
   · intro i hi'
     exact e.saved (p.past i hi') (by unfold spanAt;omega)
   · intro i hi'
-    exact e.node (p.level i hi') (by have := nodeSix i; unfold blockAt at this; omega)
+    obtain ⟨v,c⟩ := p.level i hi'
+    exact ⟨e.node v (by have := nodeSix i; unfold blockAt at this; omega),
+      c.move e (by unfold cellBase blockAt;omega)⟩
 
 def start (b : Ctx) (msg : MessageAt) (tree : Tree) (t : Nat) : Inv :=
   fun m q => q = 4096*t ∧ Record b msg tree m (4096*t) (4096*t) (64*t)
