@@ -25,7 +25,7 @@ theorem hash (o : Oracle) (s u : MachineState) (n k src dst : Nat) (e : Env s) (
     (raw : Late.Digest) (input : o.compression (readBuffer s src 96)=raw) (short : Bool)
     (sa : src%8=0) (da : dst%8=0) (sb : src+96≤MEMORY_BYTES) (db : dst+32≤MEMORY_BYTES)
     (op : Site (n+k) .ECALL) (sh : short=true → Site (n+k+1) (.SH .x12 .x0 30)) :
-    ∃ t, Write o s t n (k+1+(if short then 1 else 0)) dst (mask short raw) := by
+    ∃ t, Write o s t n (k+1+(if short then 1 else 0)) dst (mask short raw) ∧ t.getReg .x10=u.getReg .x10 := by
   let w:=writeBits u (Z dst) raw
   have u5 : u.getReg .x5=0 := (p.stay .x5 (by decide) (by decide)).trans e.mode
   have u11 : u.getReg .x11=96 := (p.stay .x11 (by decide) (by decide)).trans e.width
@@ -41,14 +41,14 @@ theorem hash (o : Oracle) (s u : MachineState) (n k src dst : Nat) (e : Env s) (
     exact (getByte_of_mem_eq mem _).trans ((memPreserved_writeBits u dst v (db.trans (by decide)) i fit apart).trans (getByte_of_mem_eq p.mem _))
   cases short with
   | false=>
-    refine ⟨w,?_,?_,store_read u dst raw,same w raw rfl,(writeBits_register u (Z dst) raw .x12).trans p.dst,?_⟩
+    refine ⟨w,⟨?_,?_,store_read u dst raw,same w raw rfl,(writeBits_register u (Z dst) raw .x12).trans p.dst,?_⟩,writeBits_register u (Z dst) raw .x10⟩
     · simpa only [Bool.false_eq_true,ite_false,Nat.add_zero, Nat.add_assoc] using p.run.trans go
     · change w.pc=pcAt (n+(k+1));simpa only [Nat.add_assoc] using ip
     · intro q h;exact (writeBits_register u (Z dst) raw q).trans (p.stay q h.1 h.2.1)
   | true=>
     obtain ⟨t,m,keep⟩:=maskWide o u (n+k+1) dst raw ip p.dst da db (sh rfl)
-    refine ⟨t,?_,?_,(readBuffer_of_mem_eq m.mem _ _).trans (store_read u dst (Trunc.padLow raw)),same t _ m.mem,
-      (m.keep _ (by decide)).trans p.dst,?_⟩
+    refine ⟨t,⟨?_,?_,(readBuffer_of_mem_eq m.mem _ _).trans (store_read u dst (Trunc.padLow raw)),same t _ m.mem,
+      (m.keep _ (by decide)).trans p.dst,?_⟩,keep .x10⟩
     · have f:=(p.run.trans go).trans m.run
       change MRun o s (k+1+1) t (k+1+1+7) 1
       simpa only [show k+8+1=k+1+1+7 by omega] using f

@@ -61,7 +61,8 @@ theorem runHash (o : Oracle) (s : MachineState) (t p a b : Nat) (q : Query) (f:F
     (code:listed p (hashOps q)) :
     let v:=q.project (o.compression (readBuffer s a 96))
     let n:=(hashOps q).length
-    ∃ u,MRun o s n u (n+7) 1 ∧ u.pc=pcAt (p+n) ∧ Fixed t u ∧ u.getReg .x12=Z b ∧ readBuffer u b 32=v ∧ MemPreservedOutside s u b (b+32) := by
+    ∃ u,MRun o s n u (n+7) 1 ∧ u.pc=pcAt (p+n) ∧ Fixed t u ∧ u.getReg .x12=Z b ∧ readBuffer u b 32=v ∧ MemPreservedOutside s u b (b+32) ∧
+      u.getReg .x10=s.getReg .x10 := by
   intro v n
   let w:=o.compression (readBuffer s a 96)
   have fetch:Site p .ECALL:=by have z:=listHere code 0 (by simp [hashOps]);simpa [hashOps,Site,Here] using z
@@ -76,12 +77,13 @@ theorem runHash (o : Oracle) (s : MachineState) (t p a b : Nat) (q : Query) (f:F
     have val:v=Trunc.pad238 w:=if_pos high
     rw [len,val]
     refine ⟨u,raw.trans m.run,m.pc,f.masked m.keep,(m.keep _ (by decide)).trans dst,
-      (readBuffer_of_mem_eq m.mem _ _).trans (store_read ..),?_⟩
-    intro x fit away;exact (getByte_of_mem_eq m.mem _).trans (memPreserved_writeBits s b _ (bf.trans (by decide)) x fit away)
+      (readBuffer_of_mem_eq m.mem _ _).trans (store_read ..),?_,?_⟩
+    · intro x fit away;exact (getByte_of_mem_eq m.mem _).trans (memPreserved_writeBits s b _ (bf.trans (by decide)) x fit away)
+    · exact m.keep _ (by decide)
   · have pre : Assigned o s s p 0 b a:=⟨R4.DetRun.refl o _ s,ip,rfl,src,dst,fun _ _ _=>rfl⟩
-    obtain ⟨u,m⟩:=RungA.Kernel.hash o s s p 0 a b f.env pre w rfl q.short aa ba af bf fetch
+    obtain ⟨u,m,k10⟩:=RungA.Kernel.hash o s s p 0 a b f.env pre w rfl q.short aa ba af bf fetch
       (by intro sh;have z:=listHere code 1 (by simp [hashOps,high,sh]);simpa [hashOps,high,sh,Site,Here] using z)
     have len:n=1+(if q.short then 1 else 0):=by cases e:q.short <;> simp [n,hashOps,high,e]
     rw [len,show v=RungA.Kernel.mask q.short w from if_neg high]
-    exact ⟨u,m.run,m.pc,f.stable m.stable,m.ptr,m.result,m.away⟩
+    exact ⟨u,m.run,m.pc,f.stable m.stable,m.ptr,m.result,m.away,k10⟩
 end CommitGolfCandidate.RungD.Tile

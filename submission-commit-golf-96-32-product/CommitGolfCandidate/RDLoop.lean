@@ -8,8 +8,8 @@ set_option maxHeartbeats 900000
 namespace CommitGolfCandidate.RungD.Tile
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 R4
 attribute [local irreducible] R4.DetRun readBuffer Late.treeNode
-def bulkSteps (k : Nat) := 1011 * k + 272 * (k / 126) + rowWin (k % 126) + 2 * (k / 42) + 2 * (k / 126) - (if 174762 ≤ k then 1 else 0)
-def bulkCycles (k : Nat) := 3468 * k + 272 * (k / 126) + rowWin (k % 126) + 2 * (k / 42) + 2 * (k / 126) - (if 174762 ≤ k then 1 else 0)
+def bulkSteps (k : Nat) := 1009 * k + 272 * (k / 126) + rowWin (k % 126) + 2 * (k / 42) + 2 * (k / 126) - (if 174762 ≤ k then 1 else 0)
+def bulkCycles (k : Nat) := 3466 * k + 272 * (k / 126) + rowWin (k % 126) + 2 * (k / 42) + 2 * (k / 126) - (if 174762 ≤ k then 1 else 0)
 private theorem rowWin_le_next (j : Nat) (hj : j < 125) : rowWin j ≤ rowWin (j + 1) := by
   unfold rowWin
   by_cases h1 : (8832 * j) / 4096 ≤ 268 <;> by_cases h2 : (8832 * (j + 1)) / 4096 ≤ 268
@@ -42,7 +42,7 @@ private theorem here (t : Nat) (b : t < 174762) :
   have mod_ : j.val % 42 = t % 42 := by dsimp [j]; omega
   rw [len, ← matchPC, ← mod_]
   exact ⟨bulkListed j, finishListed j⟩
-theorem tiles (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip : s.pc = Late.pcAt 81988) (fx : Fixed 0 s)
+theorem tiles (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip : s.pc = Late.pcAt 81987) (fx : Fixed 0 s)
     (st : State o m r 0 s) (k : Nat) (bk : k ≤ 174762) :
     ∃ u, MRun o s (bulkSteps k) u (bulkCycles k) (351 * k) ∧ u.pc = Late.pcAt (tilePC k) ∧ Fixed k u ∧ State o m r k u := by
   induction k with
@@ -63,14 +63,14 @@ theorem tiles (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip : s.p
     rw [steps, cycles] at run
     exact ⟨v, by simpa only [Nat.mul_succ] using run, vp, vf, next.same mem⟩
 theorem cacheLoop (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip : s.pc = Late.pcAt 81952) (e : Env s)
-    (st : State o m r 0 s) : ∃ u, MRun o s 177073478 u 606465371 61341699 ∧ u.pc = Late.pcAt 210765 ∧ Env u ∧
+    (st : State o m r 0 s) : ∃ u, MRun o s 176723954 u 606115847 61341699 ∧ u.pc = Late.pcAt 210765 ∧ Env u ∧
       u.getReg .x28 = 16383 ∧ State o m r 174763 u := by
   obtain ⟨v, head, pc, mem, fx⟩ := setup o s ip e
   obtain ⟨a, bulk, pa, fa, sa⟩ := tiles o m r v pc fx (st.same mem) 174762 le_rfl
   obtain ⟨site, tail⟩ := raggedListed
-  have len : (instructions (174762 % 126) raggedCore).length = 696 := (instructions_length _ 0 _).trans raggedFacts.2.2.2.2.1
-  have end_ : listed (210064 + (instructions (174762 % 126) raggedCore).length) (instructions (174762 % 126) (finishOps (174762 % 42))) := by rw [len]; exact tail
-  obtain ⟨b, body, pb, fb, data, out⟩ := groupRun o (inputs o m r 174762) 174762 210064 le_rfl (Or.inl rfl) a fa pa raggedCore raggedFacts site end_ (startGroup le_rfl sa)
+  have len : (instructions (174762 % 126) raggedCore).length = 697 := (instructions_length _ 0 _).trans raggedFacts.2.2.2.2.1
+  have end_ : listed (210063 + (instructions (174762 % 126) raggedCore).length) (instructions (174762 % 126) (finishOps (174762 % 42))) := by rw [len]; exact tail
+  obtain ⟨b, body, pb, fb, data, out⟩ := groupRun o (inputs o m r 174762) 174762 210063 le_rfl (Or.inl rfl) a fa pa raggedCore raggedFacts site end_ (startGroup le_rfl sa)
   exact ⟨b, (head.trans bulk).trans body, pb, fb.env, fb.mask, finishGroup le_rfl sa out data⟩
 theorem lowPhase : RungD.LowPhase := by
   intro o m r s draw

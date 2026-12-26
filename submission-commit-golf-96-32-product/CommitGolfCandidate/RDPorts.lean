@@ -17,16 +17,16 @@ def rowRegAddr (t r : Nat) : Nat :=
   5905584160 + 1112832 * (t / 126) + 4096 * rowSlotIdx (t % 126) r + 2048
 def rowPtrReg (j off : Nat) : Reg := rowRegOf (((8832 * (j % 126) + off) / 4096) % 4)
 def rowPtrImm (j off : Nat) : BitVec 12 := BitVec.ofNat 12 (((8832 * (j % 126) + off) % 4096) + 2048)
-/-- Four message centers spaced 6 KiB apart. The eight constant displacements
+/-- Two message centers spaced 12 KiB apart. The ten constant displacements
     are represented as absolute offsets (the origin of `.mem` is zero). -/
 def origin : Reg→Option Addr
  | .x0=>some ⟨.mem,0⟩ | .x22=>some ⟨.roots,0⟩
- | .x21=>some ⟨.msg,3056⟩ | .x23=>some ⟨.msg,9200⟩
- | .x1=>some ⟨.msg,15344⟩ | .x3=>some ⟨.msg,21488⟩
- | .x4=>some ⟨.mem,2128⟩ | .x14=>some ⟨.mem,2224⟩
- | .x6=>some ⟨.mem,2384⟩ | .x7=>some ⟨.mem,2480⟩
- | .x8=>some ⟨.mem,2640⟩ | .x9=>some ⟨.mem,2736⟩
- | .x17=>some ⟨.mem,2896⟩ | .x18=>some ⟨.mem,2992⟩
+ | .x21=>some ⟨.msg,6128⟩ | .x23=>some ⟨.msg,18416⟩
+ | .x1=>some ⟨.mem,6064⟩ | .x3=>some ⟨.mem,5808⟩
+ | .x4=>some ⟨.mem,5296⟩ | .x14=>some ⟨.mem,4784⟩
+ | .x6=>some ⟨.mem,4528⟩ | .x7=>some ⟨.mem,4272⟩
+ | .x8=>some ⟨.mem,3760⟩ | .x9=>some ⟨.mem,3248⟩
+ | .x17=>some ⟨.mem,2992⟩ | .x18=>some ⟨.mem,2736⟩
  | _=>none
 structure Port where
   reg : Reg

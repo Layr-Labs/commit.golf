@@ -27,6 +27,7 @@ inductive Action
  | ptrRow (src : Bool) (off : Nat)
  | hash (q : Query) (src dst : Addr)
  | clear (useSrc : Bool) (base : Addr) (off : Nat)
+ | chain (prev next : Nat)
  deriving DecidableEq,Repr
 def Action.ops (j : Nat) : Action→List Instr
  | .ptr b p=>[.ADDI (if b then .x10 else .x12) p.reg p.imm]
@@ -35,10 +36,11 @@ def Action.ops (j : Nat) : Action→List Instr
  | .ptrRow b off=>[.ADDI (if b then .x10 else .x12) (rowPtrReg j off) (rowPtrImm j off)]
  | .hash q _ _=>hashOps q
  | .clear b _ off=>clears (if b then .x10 else .x0) off
+ | .chain a b=>[.ADDI .x10 .x10 (BitVec.ofNat 12 (b+4096-a))]
 theorem Action.ops_length (a : Action) (g g' : Nat) : (a.ops g).length=(a.ops g').length := by
   cases a <;> rfl
 def Action.out : Action→Option Fact
- | .ptr ..=>none | .index ..=>none | .ptr5 ..=>none | .ptrRow ..=>none | .hash q _ a=>some ⟨a,q.output⟩ | .clear _ a off=>some ⟨a.next off,.zero32⟩
+ | .ptr ..=>none | .index ..=>none | .ptr5 ..=>none | .ptrRow ..=>none | .hash q _ a=>some ⟨a,q.output⟩ | .clear _ a off=>some ⟨a.next off,.zero32⟩ | .chain ..=>none
 def Action.costQ : Action→Nat | .hash ..=>1 | _=>0
 structure Frame where
   src : Option Addr
@@ -49,8 +51,9 @@ def Action.next (a : Action) (f : Frame) : Frame := match a with
  | .index _ _ _ off=>{f with src:=some ⟨.msg,off⟩}
  | .ptr5 true off=>{f with src:=some ⟨.l5,off⟩} | .ptr5 false off=>{f with dst:=some ⟨.l5,off⟩}
  | .ptrRow true off=>{f with src:=some ⟨.rows,off⟩} | .ptrRow false off=>{f with dst:=some ⟨.rows,off⟩}
- | .hash q _ d=>{f with src:=none,facts:=⟨d,q.output⟩::f.facts}
+ | .hash q _ d=>{f with facts:=⟨d,q.output⟩::f.facts}
  | .clear _ base off=>{f with facts:=⟨base.next off,.zero32⟩::f.facts}
+ | .chain _ b=>{f with src:=some ⟨.msg,b⟩}
 def Action.ok (count : Nat) (f : Frame) : Action→Bool
  | .ptr _ p=>p.ok
  | .index a b neg off=>indexOK a b neg off
@@ -58,6 +61,7 @@ def Action.ok (count : Nat) (f : Frame) : Action→Bool
  | .ptrRow _ off=>decide (off≤8800)
  | .hash q a b=>decide (f.src=some a ∧ f.dst=some b ∧ Fits a 96 ∧ Fits b 32) && q.legal count && Good f.facts (q.needs count a)
  | .clear src a off=>decide (off+24<2048 ∧ Fits (a.next off) 32 ∧ (if src then f.src=some a else a=⟨.mem,0⟩))
+ | .chain a b=>decide (f.src=some ⟨.msg,a⟩ ∧ b<a+2048 ∧ a≤b+2048)
 theorem five_resolve (t off : Nat) (bo : off≤64) :
     Z (5335159072+4032*(t/42)+2016)+signExtend12 (imm5 (t%42) off)=Z ((Addr.mk .l5 off).atTile t) := by
   have split:t=42*(t/42)+t%42:=(Nat.div_add_mod t 42).symm
@@ -112,6 +116,19 @@ theorem row_resolve (t off : Nat) (bo : off≤8800) (s : MachineState) (fx : Fix
       apply BitVec.eq_of_toNat_eq;simp only [BitVec.toNat_ofNat];omega
     rw [e,add_signExtend12_neg' _ _ (by omega) (by omega) (by omega)]
     exact congrArg (BitVec.ofNat 64) (by dsimp [j,pos] at hpos ⊢;omega)
+/-- A chained message pointer: `x10` moves by `b-a` inside the tile's message area. -/
+theorem chain_resolve (t a b : Nat) (up:b<a+2048) (down:a≤b+2048) :
+    Z ((Addr.mk .msg a).atTile t)+signExtend12 (BitVec.ofNat 12 (b+4096-a))=Z ((Addr.mk .msg b).atTile t) := by
+  change Z (4096+24576*t+a)+_=Z (4096+24576*t+b)
+  by_cases big:a≤b
+  · have e:BitVec.ofNat 12 (b+4096-a)=BitVec.ofNat 12 (b-a):=by
+      apply BitVec.eq_of_toNat_eq;simp only [BitVec.toNat_ofNat];omega
+    rw [e,add_signExtend12_ofNat_small _ _ (by omega)]
+    exact congrArg (BitVec.ofNat 64) (by omega)
+  · have e:BitVec.ofNat 12 (b+4096-a)=BitVec.ofNat 12 (4096-(a-b)):=by
+      apply BitVec.eq_of_toNat_eq;simp only [BitVec.toNat_ofNat];omega
+    rw [e,add_signExtend12_neg' _ _ (by omega) (by omega) (by omega)]
+    exact congrArg (BitVec.ofNat 64) (by omega)
 def AtPort (v : Option Addr) (tile : Nat) (s : MachineState) (r : Reg) := ∀ a,v=some a → s.getReg r=Z (a.atTile tile)
 structure Sound (o : Oracle) (d : Inputs) (t : Nat) (f : Frame) (s : MachineState) : Prop where
   fixed : Fixed t s
@@ -197,14 +214,14 @@ theorem applyOne (o : Oracle) (d : Inputs) (t : Nat) (bt:t≤174762) (f : Frame)
     obtain ⟨prior,needs⟩:=Bool.and_eq_true_iff.mp valid
     obtain ⟨checks,legal⟩:=Bool.and_eq_true_iff.mp prior
     obtain ⟨src,dst,af,bf⟩:=of_decide_eq_true checks
-    obtain ⟨u,go,ip,fx,ptr,val,away⟩:=runHash o s t p (a.atTile t) (b.atTile t) q st.fixed pc
+    obtain ⟨u,go,ip,fx,ptr,val,away,k10⟩:=runHash o s t p (a.atTile t) (b.atTile t) q st.fixed pc
       (st.src _ src) (st.dst _ dst) (inMemory a 96 t bt af).1 (inMemory _ _ _ bt af).2
       (inMemory b 32 t bt bf).1 (inMemory _ _ _ bt bf).2 site
     have actual : (Fact.mk b q.output).trueAt o.compression d t u:=by
       have v:=queryRead o.compression d t s a q legal (st.data.needs _ needs)
       cases q <;> apply BitVec.eq_of_toNat_eq <;> exact (congrArg BitVec.toNat val).trans v.symm
     have fit : (Fact.mk b q.output).fit:=by cases q <;> exact bf
-    have unset : AtPort none t u .x10 := by intro a e;cases e
+    have unset : AtPort f.src t u .x10 := fun a e=>k10.trans (st.src a e)
     have keep : AtPort f.dst t u .x12 := by
       intro a e;rw [dst] at e;exact Option.some.inj e ▸ ptr
     have fr : MemPreservedOutside s u (b.atTile t) (b.atTile t+q.output.width) := by cases q <;> exact away
@@ -230,4 +247,13 @@ theorem applyOne (o : Oracle) (d : Inputs) (t : Nat) (bt:t≤174762) (f : Frame)
       fun a h=>(regs _).trans (st.dst a h),st.data.store bt _ fit rfl zero fr⟩,?_⟩
     intro a n fits dis
     exact fr.readBuffer_eq fits (dis ⟨dest,.zero32⟩ (by simp [dest,Action.out]))
+  | chain a b=>
+    obtain ⟨src,up,down⟩:=of_decide_eq_true valid
+    have eqv:s.getReg .x10+signExtend12 (BitVec.ofNat 12 (b+4096-a))=Z ((Addr.mk .msg b).atTile t):=by
+      rw [st.src _ src];exact chain_resolve t a b up down
+    obtain ⟨u,go,ip,eqm,ok,regs⟩:=setPointer o s p .x10 .x10 _ _ (by decide)
+      (listHere site 0 (by simp [Action.ops])) pc eqv
+    have stable : Stable s u:=by intro q h;apply regs;simp [stableReg] at h ⊢;tauto
+    exact ⟨u,go,ip,⟨st.fixed.stable stable,fun a v=>Option.some.inj v ▸ ok,fun a v=>(regs _ (by decide)).trans (st.dst a v),
+      st.data.mem eqm⟩,fun a n _ _=>readBuffer_of_mem_eq eqm a n⟩
 end CommitGolfCandidate.RungD.Tile

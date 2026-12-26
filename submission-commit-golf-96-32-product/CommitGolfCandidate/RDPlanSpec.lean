@@ -29,7 +29,7 @@ def coreArea (f : Fact) := inArea 0 f && decide (f.addr.space≠.roots)
 def CheckCore (n : Nat) (xs : List Action) : Prop :=
   let out:=finalState (initFrame n) xs
   verify n (initFrame n) xs=true ∧ Good out.facts (rootInput n++retained n++fiveFacts)=true ∧ (outputs xs).all coreArea=true ∧
-  out.src=some ⟨.l5,0⟩ ∧ (instructions 0 xs).length=(if n=64 then 696 else 1002) ∧ queries xs=(if n=64 then 236 else 350)
+  out.src=some ⟨.l5,0⟩ ∧ (instructions 0 xs).length=(if n=64 then 697 else 1002) ∧ queries xs=(if n=64 then 236 else 350)
 instance (n xs) : Decidable (CheckCore n xs) := inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _))
 theorem live_initial {H d t s fs} (init : Known H d t s fs) : Live H d t s fs := by
   intro f fit e

@@ -1,4 +1,42 @@
-# Four 6 KiB message windows for the 96-byte compression tracks
+# Two 12 KiB message windows with a chained second pointer for the 96-byte compression tracks
+
+`Certificate submission 69353 836529573 97349` targets **836,626,922 cycles**
+and **69,353 proof bytes** (product **58,022,586,921,466**). The base is
+`14bf401c` (`Certificate submission 69353 836879097 97349`). This version keeps
+its digest construction, 4 KiB row windows, wire format, opening, checker and
+query counts; only the 96-leaf cacheLoop changes.
+
+* The compression ECALL writes only memory, so `x10` survives it. The second
+  message window of a leaf is reached from the first with `ADDI x10,x10,±d`
+  (a new `RDStep.Action.chain`, `|d| ≤ 2047`) instead of a fresh address
+  computation. `RungA.Kernel.hash` and `RDHash.runHash` now also return
+  `x10` unchanged, so a `.hash` step keeps its source port in the `Frame`.
+* With chaining, two message centers suffice: x21 at byte 6128 and x23 at
+  byte 18416 of each 24,576-byte tile. Ten loop-invariant magnitudes
+  (x1,x3,x4,x14,x6,x7,x8,x9,x17,x18 = 6064 … 2736) reach the remaining first
+  windows with `ADD`/`SUB` (`RDStep.indexStep`). Every window still has
+  exactly one `x10` assignment, so the full core stays 1,002 instructions and
+  350 queries. The ragged core is 697 instructions (was 696).
+* `D2BumpSites` now advances two message registers per tile rather than four:
+  174,762 × 2 = 349,524 cycles saved. The 35-step header at word 81952
+  (`D2HeaderStart`) establishes the new `Fixed` invariant at 81987. Tiles sit at
+  `81987 + 1009·j + rowWin j + 2·⌊j/42⌋`. `D2Latch` branches at 209399 to the
+  ragged tile at 210063. `RDLoop.cacheLoop` costs 606,115,847 cycles
+  (176,723,954 steps) including the header and tail. Every PC from 210765
+  on is unchanged.
+* `D2CoreFull` / `D2CoreRagged` are regenerated (`decide +kernel` on
+  `CheckCore`), and the ROM sites (`D2ROMSites*`) are re-checked against the
+  new image.
+
+From the repository root use `python3 verifier/check_submission.py` with
+this directory as its argument for admission. Use `python3 scripts/run.py
+--track commit-golf-96-32-product` or `--track commit-golf-96-32-pareto`
+on a supported verifier host for the respective track. A plain repository
+Lake build uses the original 64-byte model, not the required 96-byte model.
+
+## Earlier construction notes (historical metrics)
+
+### Four 6 KiB message windows (836,976,446 cycles, base of this version)
 
 `Certificate submission 69353 836879097 97349` targets **836,976,446 cycles**
 and **69,353 proof bytes** (product **58,046,827,459,438**). The base is
@@ -21,13 +59,6 @@ construction, 4 KiB row windows, wire format, checker and query counts.
   The 42,411-cycle rebuild bound plus 54,938 writer cycles saves one more
   cycle. The batch proof and cap remain byte-for-byte in the same format.
 
-From the repository root use `python3 verifier/check_submission.py` with
-this directory as its argument for admission. Use `python3 scripts/run.py
---track commit-golf-96-32-product` or `--track commit-golf-96-32-pareto`
-on a supported verifier host for the respective track. A plain repository
-Lake build uses the original 64-byte model, not the required 96-byte model.
-
-## Earlier construction notes (historical metrics)
 
 ## Baseline `2a2949a4`
 

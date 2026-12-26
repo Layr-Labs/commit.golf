@@ -9,7 +9,7 @@ set_option Elab.async false
 set_option maxRecDepth 14000
 set_option maxHeartbeats 2000000
 attribute [local irreducible] execute readBuffer
-abbrev issued (s : MachineState) : Execution := ⟨.success,s,836879097,78464047⟩
+abbrev issued (s : MachineState) : Execution := ⟨.success,s,836529573,78464047⟩
 def Final (o : Oracle) (m : Message) (r : Tape) (t : MachineState) :=
   readBuffer t 4294971392 32=Late.node (RungC.tree o m r) 24 0 ∧
   Cached 5 o m r (readBuffer t tdAddress 3355443200)
@@ -72,41 +72,41 @@ private theorem extend {o : Oracle} {img : Image} {s w : MachineState} {n c q ta
   exact (pre tail).trans ((congrArg (fun z : ProbComp (Execution×Nat) =>
     (fun x : Execution×Nat=>(x.1.charge c q,q+x.2)) <$> z) post).trans (by rw [map_pure]))
 private theorem charge_draw (t : MachineState) :
-    ((⟨.success,t,778157795,78464047⟩ : Execution).charge 58721302 0,0+78464047)=(issued t,78464047) := by
+    ((⟨.success,t,777808271,78464047⟩ : Execution).charge 58721302 0,0+78464047)=(issued t,78464047) := by
   unfold Execution.charge issued
-  simp only [show 58721302+778157795=836879097 by decide,Nat.zero_add]
+  simp only [show 58721302+777808271=836529573 by decide,Nat.zero_add]
 private theorem charge_high (t : MachineState) :
-    ((⟨.success,t,2214166,214059⟩ : Execution).charge 775943629 78249988,78249988+214059)=
-    ((⟨.success,t,778157795,78464047⟩ : Execution),78464047) := by
+    ((⟨.success,t,2214166,214059⟩ : Execution).charge 775594105 78249988,78249988+214059)=
+    ((⟨.success,t,777808271,78464047⟩ : Execution),78464047) := by
   unfold Execution.charge
-  simp only [show 775943629+2214166=778157795 by decide,show 78249988+214059=78464047 by decide]
+  simp only [show 775594105+2214166=777808271 by decide,show 78249988+214059=78464047 by decide]
 private theorem uniform {o : Oracle} {image : Image} {init : MachineState} {fuel : Nat}
     (seed end_ : Tape→MachineState)
     (draw : o.run (execute image (16778262+fuel) init true) =ᵈ
       (($ᵗ Tape) >>= fun r=>(fun x : Execution×Nat=>(x.1.charge 58721302 0,x.2)) <$>
         o.run (execute image fuel (seed r) true)))
     (done_ : ∀ r,o.run (execute image fuel (seed r) true)=
-      pure ((⟨.success,end_ r,778157795,78464047⟩ : Execution),78464047)) :
+      pure ((⟨.success,end_ r,777808271,78464047⟩ : Execution),78464047)) :
     o.run (execute image (16778262+fuel) init true) =ᵈ (($ᵗ Tape) >>= fun r=>pure (issued (end_ r),78464047)) := by
   refine draw.trans ?_
   apply EvalDistEq.bind_right
   intro r
   rw [done_ r,map_pure,charge_draw]
 private theorem joined (o : Oracle) (s w z : MachineState)
-    (low : MRun o s 228193713 w 775943629 78249988)
+    (low : MRun o s 227844189 w 775594105 78249988)
     (high : ∀ k,o.run (execute (R4.submission.image .commit) (715753+k) w true)=
       pure ((⟨.success,z,2214166,214059⟩ : Execution),214059)) :
     o.run (execute (R4.submission.image .commit) (2^40-16778262) s true)=
-      pure ((⟨.success,z,778157795,78464047⟩ : Execution),78464047) := by
-  let fuel:=2^40-16778262-228193713-715753
-  have split0 : 2^40-16778262=228193713+(715753+fuel):=by decide
+      pure ((⟨.success,z,777808271,78464047⟩ : Execution),78464047) := by
+  let fuel:=2^40-16778262-227844189-715753
+  have split0 : 2^40-16778262=227844189+(715753+fuel):=by decide
   have run:=extend low (high fuel) split0
   rw [charge_high] at run
   exact run
 
 private theorem suffix (law : LowPhase) (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (seed:AfterDraw m r s) :
     ∃ t,Final o m r t ∧ o.run (execute (R4.submission.image .commit) (2^40-16778262) s true)=
-      pure ((⟨.success,t,778157795,78464047⟩ : Execution),78464047) := by
+      pure ((⟨.success,t,777808271,78464047⟩ : Execution),78464047) := by
   obtain ⟨w,low,pc,ground,st,blank⟩:=throughEight law o m r s seed
   obtain ⟨z,ctx,full,path,root⟩:=RungC.High.computed o _ w pc st blank
   exact ⟨S5Machine.exited z,contents o m r w z ground ctx full root,joined o s w _ low path⟩
