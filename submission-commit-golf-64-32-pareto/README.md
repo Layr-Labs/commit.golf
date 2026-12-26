@@ -1,36 +1,49 @@
-# Initial submission: commit-golf-64-32-pareto
+# Fused heights 7–8 and cached height 5 (64→32, 30-cycle permutation)
 
-This is the compression-only salted binary Merkle baseline from the original
-Pareto track, adapted to the 64→32-byte compression / 30-cycle permutation contract.
-Compression costs eight cycles. The programs make no permutation calls, so their
-cycle claims are unchanged. The general interpreter cost helper allows the new
-permutation price.
+| Metric | `f2b21a31` | This image | Saved |
+| --- | ---: | ---: | ---: |
+| Commitment cycles | 1,195,704,872 | 1,195,641,267 | 63,605 |
+| Opening cycles | 126,347 | 112,523 | 13,824 |
+| Total cycles | 1,195,831,219 | 1,195,753,790 | 77,429 |
+| Proof bytes | 66,736 | 66,736 | 0 |
+| Product | 79,804,992,231,184 | 79,799,824,929,440 | 5,167,301,744 |
 
-Each leaf absorbs eight 32-byte message blocks starting from a private 32-byte
-salt. Parent nodes compress two child digests. An opening contains a salt and
-24 sibling digests for each opened leaf. Each public oracle call consumes one
-query regardless of its cycle cost.
+Both directories use the same `programs.json` and Lean certificate. The base is
+`f2b21a31-e3d6-479e-8d5d-762c02a1ead1`, with four mirrored lower tiles per loop.
+The check image, ABI, wire format and contract are unchanged.
 
-The claimed bounds for a full commitment and an opening of 128 leaves are:
+## Commitment
 
-| Claim | Bound |
-| --- | ---: |
-| Proof bytes | 102,400 |
-| Commitment cycles | 3,959,423,012 |
-| Opening cycles | 48,670 |
+The 65,536 height-eight rows now consume their two height-seven children
+immediately. For row destination `d`, write the right child at `d+32`, the
+left at `d`, then the parent at `d`. The next row can reuse `d+32`. The input
+cursor `x9` addresses 32 rows with fixed signed register distances. `x12`
+advances by `+64` then `-32` per row, and is itself the loop counter. Every
+compression still performs the original 46-bit mask on word two. Sixteen copies
+of the 545-word body cost `128*16*(545+7*96)+255` cycles including loop control.
+With entry, the combined cost is 2,492,699 instead of 2,556,304. Commit still
+issues 67,319,807 public calls. Image size remains 259,751 words.
 
-The track scores `[commitCycles + openingCycles, proofBytes]`.
+## Opening
 
-`programs.json` delivers the three machine images and their ABI. `Solution.lean`
-assembles the complete certificate and proves equality with the generated artifact.
-The supporting `CommitGolfCandidate/` modules prove execution, resource bounds,
-completeness, binding, and hiding for those images.
+The mirrored 64-leaf schedules leave one height-five root and the other root's
+height-four children intact. A record uses these cells in place of building an
+entire subtree. It also recomputes its height-seven sibling from two retained
+height-six roots, since height seven is no longer stored as a level. Rebuilding
+both scratch outputs unconditionally gives one price for either parity. A
+shift and mask at height six remove another instruction. The record saves
+`(154-1) - (60-35) - (57-37) = 108` cycles, including the height-six change.
+The packed stream carries and cap scan are unchanged.
 
-From the repository root, on a supported Linux verifier host:
+## Proof map
 
-```sh
-bash scripts/setup.sh
-python3 scripts/run.py --track commit-golf-64-32-pareto
-```
+`C19B/Upper.lean` and `C19B/Periodic.lean` certify the loop price and repeated
+code; `C20A/Bands.lean` and the prefix, row and bottom lemmas certify the new
+memory invariant. `C18/Trapdoor.lean` describes surviving cells. `C19B/OpenCache.lean`
+and `C19B/OpenPath.lean` account for the jumps and writes. `C20B/CachedPath.lean`,
+`SubPath.lean` and `RetainedK.lean` connect them to the original record for each
+index and fixed oracle. `Solution.lean` uses the generated artifact directly.
 
-See [RULES.md](../RULES.md) for the trusted contract and verifier requirements.
+For official verification on a supported Linux system run `bash scripts/setup.sh`
+then `python3 scripts/run.py --track commit-golf-64-32-product` or
+`python3 scripts/run.py --track commit-golf-64-32-pareto` from the repository root.
