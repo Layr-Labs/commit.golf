@@ -8,32 +8,12 @@ set_option maxHeartbeats 900000
 namespace CommitGolfCandidate.RungD.Tile
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 R4
 attribute [local irreducible] R4.DetRun readBuffer Late.treeNode
-def bulkSteps (k : Nat) := 1009 * k + 272 * (k / 126) + rowWin (k % 126) + 2 * (k / 42) + 2 * (k / 126) - (if 174762 ≤ k then 1 else 0)
-def bulkCycles (k : Nat) := 3466 * k + 272 * (k / 126) + rowWin (k % 126) + 2 * (k / 42) + 2 * (k / 126) - (if 174762 ≤ k then 1 else 0)
-private theorem rowWin_le_next (j : Nat) (hj : j < 125) : rowWin j ≤ rowWin (j + 1) := by
-  unfold rowWin
-  by_cases h1 : (8832 * j) / 4096 ≤ 268 <;> by_cases h2 : (8832 * (j + 1)) / 4096 ≤ 268
-  · rw [Nat.min_eq_left h1, Nat.min_eq_left h2]; omega
-  · rw [Nat.min_eq_left h1, Nat.min_eq_right (by omega)]; omega
-  · rw [Nat.min_eq_right (by omega), Nat.min_eq_left h2]; omega
-  · rw [Nat.min_eq_right (by omega), Nat.min_eq_right (by omega)]
+def bulkSteps (k : Nat) := 1010 * k + 2 * (k / 42) + 2 * (k / 126) - (if 174762 ≤ k then 1 else 0)
+def bulkCycles (k : Nat) := 3467 * k + 2 * (k / 42) + 2 * (k / 126) - (if 174762 ≤ k then 1 else 0)
 private theorem clocks (t : Nat) (b : t < 174762) :
     bulkSteps t + (1007 + backCost t) = bulkSteps (t + 1) ∧ bulkCycles t + (3464 + backCost t) = bulkCycles (t + 1) := by
   unfold bulkSteps bulkCycles backCost incrLength
-  by_cases edge126 : t % 126 = 125
-  · have hdiv : (t + 1) / 126 = t / 126 + 1 := by omega
-    have hmod : (t + 1) % 126 = 0 := by omega
-    have h42 : t % 42 = 41 := by omega
-    have hw125 : rowWin 125 = 268 := by decide
-    have hw0 : rowWin 0 = 0 := by decide
-    simp only [edge126, hdiv, hmod, h42, hw125, hw0, ↓reduceIte]
-    split_ifs <;> omega
-  · have hj : t % 126 < 125 := by have := Nat.mod_lt t (by decide : 0 < 126); omega
-    have hdiv : (t + 1) / 126 = t / 126 := by omega
-    have hmod : (t + 1) % 126 = t % 126 + 1 := by omega
-    have hmono := rowWin_le_next (t % 126) hj
-    simp only [edge126, hdiv, hmod, ↓reduceIte]
-    split_ifs <;> omega
+  split_ifs <;> omega
 private theorem here (t : Nat) (b : t < 174762) :
     listed (tilePC t) (instructions (t % 126) fullCore) ∧ listed (tilePC t + (instructions (t % 126) fullCore).length) (instructions (t % 126) (finishOps (t % 42))) := by
   have len : (instructions (t % 126) fullCore).length = 1002 := (instructions_length _ 0 _).trans fullFacts.2.2.2.2.1
@@ -63,7 +43,7 @@ theorem tiles (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip : s.p
     rw [steps, cycles] at run
     exact ⟨v, by simpa only [Nat.mul_succ] using run, vp, vf, next.same mem⟩
 theorem cacheLoop (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip : s.pc = Late.pcAt 81952) (e : Env s)
-    (st : State o m r 0 s) : ∃ u, MRun o s 176723954 u 606115847 61341699 ∧ u.pc = Late.pcAt 210765 ∧ Env u ∧
+    (st : State o m r 0 s) : ∃ u, MRun o s 176521452 u 605913345 61341699 ∧ u.pc = Late.pcAt 210765 ∧ Env u ∧
       u.getReg .x28 = 16383 ∧ State o m r 174763 u := by
   obtain ⟨v, head, pc, mem, fx⟩ := setup o s ip e
   obtain ⟨a, bulk, pa, fa, sa⟩ := tiles o m r v pc fx (st.same mem) 174762 le_rfl

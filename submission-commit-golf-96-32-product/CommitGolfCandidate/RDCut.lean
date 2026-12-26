@@ -14,11 +14,11 @@ structure Ground (o : Oracle) (m : Message) (r : Tape) (s : MachineState) : Prop
   omitted : ∀ h,h<5 → ∀ i,i<Late.levelCount h → readBuffer s (Late.nodeAddress h i) 32=0
   gaps : Late.Gaps s
 def LowPhase := ∀ (o : Oracle) (m : Message) (r : Tape) (s : MachineState),AfterDraw m r s →
-  ∃ v,MRun o s 227057650 v 773890055 78118915 ∧ v.pc=Late.pcAt (nextPC 6) ∧ Env v ∧ v.getReg .x28=16383 ∧
+  ∃ v,MRun o s 226855148 v 773687553 78118915 ∧ v.pc=Late.pcAt (nextPC 6) ∧ Env v ∧ v.getReg .x28=16383 ∧
     Ground o m r v ∧ Upper.Levels o.compression (leafAt o m r) 6 v ∧ (∀ a n,5360324992≤a → a+n≤5905584160 → readBuffer v a n=0)
 private theorem schedule : Upper.bill layerSteps 2=786539 ∧ Upper.bill layerCycles 2=1704050 ∧ Upper.bill nodes 2=131073 := by decide +kernel
 theorem throughEight (law : LowPhase) (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (seed:AfterDraw m r s) :
-    ∃ w,MRun o s 227844189 w 775594105 78249988 ∧ w.pc=S5Machine.pcAt 250196 ∧ Ground o m r w ∧
+    ∃ w,MRun o s 227641687 w 775391603 78249988 ∧ w.pc=S5Machine.pcAt 250196 ∧ Ground o m r w ∧
       S5Machine.TreeState o.compression (leafAt o m r) w 8 w ∧ (∀ a n,5366616544≤a → a+n≤5905584160 → readBuffer w a n=0) := by
   obtain ⟨v,pre,ip,env,mask,g,lev,blank⟩:=law o m r s seed
   obtain ⟨w,upper,wp,_,_,_,known,gaps,frame⟩:=Upper.suffixChain o (leafAt o m r) v env ip mask lev g.gaps 2 le_rfl

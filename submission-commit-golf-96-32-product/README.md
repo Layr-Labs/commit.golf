@@ -1,3 +1,39 @@
+# One row cursor for the 96-leaf cache loop
+
+`Certificate submission 69353 836316148 97349` gives **836,413,497 prover
+cycles** and **69,353 proof bytes**, or **58,007,785,257,441** on product.
+This changes only addressing in the commitment image of `5b2399f1`. The
+opening and checker images, the row layout, and all hash inputs are retained.
+
+* Set `x24` to row byte 4552 of each 8832-byte tile. Chain nearby addresses
+  directly from the live compression ports. `Action.rowVia` checks the old
+  port and the sign-extended immediate, then changes just the chosen port.
+  In nine places in a full tile, set the next destination before replacing
+  the source of a just-finished compression.
+* Fifteen of the full tile's remaining row pointers use ADDI from x24. The
+  eight far ones use ADD/SUB with five constants: 4248, 3696, 3144, 2960,
+  2592. `Action.rowIndex` checks these offsets. The destination slots in the
+  existing layout already have enough symmetry; no holes need to be added.
+* The fifth distance reuses x20. Instead of a separate sentinel, compare
+  the advancing second message center x23 against x26 with BGEU. The first
+  crossing occurs at tile 174762. The prelude is still 35 instructions.
+* `D2BumpRegs` advances just three registers per tile plus two every 42
+  tiles. A 126-tile period needs 126 row advances rather than 272. The
+  1387 periods save 202,502 cycles. The branch and jump are at 209253
+  and 209254; the 64-leaf suffix still starts at 210063. The 350-query
+  and 236-query core schedules are checked by `D2CoreFull` and
+  `D2CoreRagged`. `RDLoop` accounts for 176,521,452 steps, 605,913,345
+  cycles and 61,341,699 queries including the final root calls and tail.
+
+Run `python3 verifier/check_submission.py submission-commit-golf-96-32-product`
+for product admission, or use `submission-commit-golf-96-32-pareto` for
+Pareto. For the full verifier run `python3 scripts/run.py --track
+commit-golf-96-32-product` or `python3 scripts/run.py --track
+commit-golf-96-32-pareto` on a supported host after setup. Both use
+96-byte compression and the 30-cycle permutation setting.
+
+## Previous version
+
 # Scratch-window chaining in the first tree layer, on top of two 12 KiB message windows (96-byte compression tracks)
 
 `Certificate submission 69353 836518650 97349` targets **836,615,999 cycles**

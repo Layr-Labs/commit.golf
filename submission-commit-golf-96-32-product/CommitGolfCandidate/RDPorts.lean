@@ -5,22 +5,14 @@ open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 R4
 open RungA.Kernel (Stable stableReg)
 local instance (r : Reg) : Decidable (stableReg r) := inferInstanceAs (Decidable (_ ∧ _ ∧ _))
 instance (f : Fact) : Decidable f.fit := inferInstanceAs (Decidable (Fits _ _))
-def rowWin (j : Nat) : Nat := min ((8832 * j) / 4096) 268
-def rowRegOf (r : Nat) : Reg :=
-  match r % 4 with
-  | 0 => .x24
-  | 1 => .x25
-  | 2 => .x27
-  | _ => .x2
-def rowSlotIdx (j r : Nat) : Nat := 4 * ((rowWin j + 3 - r) / 4) + r
-def rowRegAddr (t r : Nat) : Nat :=
-  5905584160 + 1112832 * (t / 126) + 4096 * rowSlotIdx (t % 126) r + 2048
-def rowPtrReg (j off : Nat) : Reg := rowRegOf (((8832 * (j % 126) + off) / 4096) % 4)
-def rowPtrImm (j off : Nat) : BitVec 12 := BitVec.ofNat 12 (((8832 * (j % 126) + off) % 4096) + 2048)
-/-- Two message centers spaced 12 KiB apart. The ten constant displacements
-    are represented as absolute offsets (the origin of `.mem` is zero). -/
+/-- Tile-local row center and the five distances to outlying entry points.
+    Distances are absolute constants, not tile addresses. Most row pointers
+    instead reuse the live x10 or x12 port from the preceding call. -/
 def origin : Reg→Option Addr
  | .x0=>some ⟨.mem,0⟩ | .x22=>some ⟨.roots,0⟩
+ | .x24=>some ⟨.rows,4552⟩
+ | .x25=>some ⟨.mem,4248⟩ | .x27=>some ⟨.mem,3696⟩
+ | .x2=>some ⟨.mem,3144⟩ | .x19=>some ⟨.mem,2960⟩ | .x20=>some ⟨.mem,2592⟩
  | .x21=>some ⟨.msg,6128⟩ | .x23=>some ⟨.msg,18416⟩
  | .x1=>some ⟨.mem,6064⟩ | .x3=>some ⟨.mem,5808⟩
  | .x4=>some ⟨.mem,5296⟩ | .x14=>some ⟨.mem,4784⟩
@@ -40,33 +32,25 @@ structure Fixed (g : Nat) (s : MachineState) : Prop where
   env : Env s
   origin : ∀ r a,Tile.origin r=some a → s.getReg r=Z (a.atTile g)
   stepMsg : s.getReg .x15=24576
-  stepRow : s.getReg .x16=16384
-  wrapRow : s.getReg .x19=15104
-  row24 : s.getReg .x24=Z (rowRegAddr g 0)
-  row25 : s.getReg .x25=Z (rowRegAddr g 1)
-  row27 : s.getReg .x27=Z (rowRegAddr g 2)
-  row2 : s.getReg .x2=Z (rowRegAddr g 3)
+  stepRow : s.getReg .x16=8832
   mask : s.getReg .x28=16383
-  endPtr : s.getReg .x20=Z (5351936320+2016*4161)
   five : s.getReg .x29=Z (5335159072+4032*(g/42)+2016)
   fiveStep : s.getReg .x30=4032
 theorem Fixed.stable {t s u} (f:Fixed t s) (h:Stable s u) : Fixed t u := by
   refine ⟨⟨(h _ (by decide)).trans f.env.mode,(h _ (by decide)).trans f.env.kind,
     (h _ (by decide)).trans f.env.width,(h _ (by decide)).trans f.env.root⟩,?_,
-    (h _ (by decide)).trans f.stepMsg,(h _ (by decide)).trans f.stepRow,(h _ (by decide)).trans f.wrapRow,
-    (h _ (by decide)).trans f.row24,(h _ (by decide)).trans f.row25,(h _ (by decide)).trans f.row27,
-    (h _ (by decide)).trans f.row2,(h _ (by decide)).trans f.mask,
-    (h _ (by decide)).trans f.endPtr,(h _ (by decide)).trans f.five,(h _ (by decide)).trans f.fiveStep⟩
+    (h _ (by decide)).trans f.stepMsg,(h _ (by decide)).trans f.stepRow,
+    (h _ (by decide)).trans f.mask,
+    (h _ (by decide)).trans f.five,(h _ (by decide)).trans f.fiveStep⟩
   intro r a v
   have ok : stableReg r:=by cases r <;> first | decide | simp [Tile.origin] at v
   exact (h _ ok).trans (f.origin _ _ v)
 theorem Fixed.masked {t s u} (f:Fixed t s) (h:∀ q : Reg,q≠.x31 → u.getReg q=s.getReg q) : Fixed t u := by
   refine ⟨⟨(h _ (by decide)).trans f.env.mode,(h _ (by decide)).trans f.env.kind,
     (h _ (by decide)).trans f.env.width,(h _ (by decide)).trans f.env.root⟩,?_,
-    (h _ (by decide)).trans f.stepMsg,(h _ (by decide)).trans f.stepRow,(h _ (by decide)).trans f.wrapRow,
-    (h _ (by decide)).trans f.row24,(h _ (by decide)).trans f.row25,(h _ (by decide)).trans f.row27,
-    (h _ (by decide)).trans f.row2,(h _ (by decide)).trans f.mask,
-    (h _ (by decide)).trans f.endPtr,(h _ (by decide)).trans f.five,(h _ (by decide)).trans f.fiveStep⟩
+    (h _ (by decide)).trans f.stepMsg,(h _ (by decide)).trans f.stepRow,
+    (h _ (by decide)).trans f.mask,
+    (h _ (by decide)).trans f.five,(h _ (by decide)).trans f.fiveStep⟩
   intro r a e
   have ne:r≠.x31:=by rintro rfl;cases e
   exact (h _ ne).trans (f.origin _ _ e)
@@ -83,15 +67,6 @@ theorem Fixed.resolve {t s} (f : Fixed t s) (p : Port) (ok : p.ok=true) :
     simp only [Z,BitVec.ofNat_add,BitVec.add_assoc] at *
     rw [v]
   next=>contradiction
-theorem Fixed.rowReg_eq {t s} (f : Fixed t s) (r : Nat) (hr : r < 4) :
-    s.getReg (rowRegOf r) = Z (rowRegAddr t r) := by
-  have h : r = 0 ∨ r = 1 ∨ r = 2 ∨ r = 3 := by omega
-  rcases h with rfl | rfl | rfl | rfl
-  · exact f.row24
-  · exact f.row25
-  · exact f.row27
-  · exact f.row2
-
 def snapshot : Value → Bool | .salt _ => true | _ => false
 def tracks : List Fact→Fact→Bool
   | [],_=>false

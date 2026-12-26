@@ -6,27 +6,22 @@ open RungA.Setup
 set_option Elab.async false
 set_option maxRecDepth 16000
 set_option maxHeartbeats 4000000
-def msgBump : List Instr := [.ADD .x21 .x21 .x15, .ADD .x23 .x23 .x15]
-def rowRegs (j : Nat) : List Reg :=
-  if j = 125 then [.x24, .x25, .x27, .x2]
-  else (List.range (rowWin (j + 1) - rowWin j)).map fun i => rowRegOf ((rowWin j + i) % 4)
-def rowStepReg (j : Nat) : Reg := if j = 125 then .x19 else .x16
-def rowBumps (j : Nat) : List Instr := (rowRegs j).map fun r => .ADD r r (rowStepReg j)
+def advance : List Instr := [.ADD .x21 .x21 .x15, .ADD .x23 .x23 .x15, .ADD .x24 .x24 .x16]
 def wrap42Ops (j : Nat) : List Instr :=
   if j % 42 = 41 then [.ADDI .x22 .x22 2016, .ADD .x29 .x29 .x30] else []
-def rotate (j : Nat) : List Instr := msgBump ++ rowBumps j ++ wrap42Ops j
-def refPC (j : Fin 126) : Nat := 81987 + 1009 * j.val + rowWin j.val + 2 * (j.val / 42)
+def rotate (j : Nat) : List Instr := advance ++ wrap42Ops j
+def refPC (j : Fin 126) : Nat := 81987 + 1010 * j.val + 2 * (j.val / 42)
 def tilePC (t : Nat) : Nat :=
-  if t < 174762 then 81987 + 1009 * (t % 126) + rowWin (t % 126) + 2 * ((t % 126) / 42) else 210063
+  if t < 174762 then 81987 + 1010 * (t % 126) + 2 * ((t % 126) / 42) else 210063
 def incrLength (t : Nat) : Nat :=
-  2 + (if t % 126 = 125 then 4 else rowWin (t % 126 + 1) - rowWin (t % 126)) + (if t % 42 = 41 then 2 else 0)
+  3 + (if t % 42 = 41 then 2 else 0)
 private theorem bumpSite : ∀ j : Fin 126,
     let p := refPC j + 1007
     (rotate j.val).all setupOp = true ∧ listed p (rotate j.val) = true ∧
-    (rotate j.val).length = 2 + (if j.val = 125 then 4 else rowWin (j.val + 1) - rowWin j.val) + (if j.val % 42 = 41 then 2 else 0) := by
+    (rotate j.val).length = 3 + (if j.val % 42 = 41 then 2 else 0) := by
   decide +kernel
-theorem loopSite : hasOp 209399 (.BEQ .x22 .x20 2656) ∧
-    hasOp 209400 (.JAL .x0 (BitVec.ofInt 21 (4 * (81987 - 209400 : Int)))) := by decide +kernel
+theorem loopSite : hasOp 209253 (.BGEU .x23 .x26 3240) ∧
+    hasOp 209254 (.JAL .x0 (BitVec.ofInt 21 (4 * (81987 - 209254 : Int)))) := by decide +kernel
 attribute [local irreducible] R4.getOp R4.listed rotate
 theorem bumps (t : Nat) (bt : t < 174762) :
     (rotate (t % 126)).all setupOp = true ∧ listed (tilePC t + 1007) (rotate (t % 126)) = true ∧

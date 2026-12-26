@@ -39,16 +39,14 @@ def regValues (t : Nat) (q : Reg) : Option Word :=
   match origin q with
   | some a=>some (Z (a.atTile t))
   | none=>match q with
-    | .x15=>some 24576 | .x16=>some 16384 | .x19=>some 15104
-    | .x24=>some (Z (rowRegAddr t 0)) | .x25=>some (Z (rowRegAddr t 1))
-    | .x27=>some (Z (rowRegAddr t 2)) | .x2=>some (Z (rowRegAddr t 3))
-    | .x28=>some 16383 | .x20=>some (Z (5351936320+2016*4161))
+    | .x15=>some 24576 | .x16=>some 8832
+    | .x28=>some 16383
     | .x29=>some (Z (5335159072+4032*(t/42)+2016)) | .x30=>some 4032
     | _=>envRegs q
 theorem fixed_of_agrees {s t} (h : Agrees (regValues t) s) : Fixed t s :=
   ⟨⟨h _ _ rfl,h _ _ rfl,h _ _ rfl,h _ _ rfl⟩,
     fun _ _ e=>h _ _ (by simp [regValues,e]),
-    h _ _ rfl,h _ _ rfl,h _ _ rfl,h _ _ rfl,h _ _ rfl,h _ _ rfl,h _ _ rfl,h _ _ rfl,h _ _ rfl,h _ _ rfl,h _ _ rfl⟩
+    h _ _ rfl,h _ _ rfl,h _ _ rfl,h _ _ rfl,h _ _ rfl⟩
 theorem agrees_of_fixed {s t} (f : Fixed t s) : Agrees (regValues t) s := by
   intro q v e
   unfold regValues at e
@@ -56,31 +54,31 @@ theorem agrees_of_fixed {s t} (f : Fixed t s) : Agrees (regValues t) s := by
   next a ha=>exact Option.some.inj e ▸ f.origin _ _ ha
   next ha=>
     cases q <;> simp only [envRegs,Option.some.injEq,reduceCtorEq] at e
-    all_goals subst v;first | rfl | exact f.env.mode | exact f.env.width | exact f.env.kind | exact f.env.root | exact f.stepMsg | exact f.stepRow | exact f.wrapRow | exact f.row24 | exact f.row25 | exact f.row27 | exact f.row2 | exact f.mask | exact f.endPtr | exact f.five | exact f.fiveStep
-/-- Straight-line setup for two message centers. x3 starts as a page stride,
-    then becomes the last of ten constant displacements. -/
+    all_goals subst v;first | rfl | exact f.env.mode | exact f.env.width | exact f.env.kind | exact f.env.root | exact f.stepMsg | exact f.stepRow | exact f.mask | exact f.five | exact f.fiveStep
+/-- Two message centers, one row center. x3 seeds the five row distances
+    and the message offsets before becoming a message displacement itself. -/
 def setupOps : List Instr := [
   .LUI .x22 258048,
   .ADDI .x22 .x22 320,
   .ADD .x22 .x22 .x26,
-  .LUI .x20 260096,
-  .ADDI .x20 .x20 288,
-  .ADD .x20 .x20 .x26,
   .LUI .x29 253953,
   .ADDI .x29 .x29 2304,
   .ADD .x29 .x29 .x26,
   .LUI .x24 393217,
-  .ADDI .x24 .x24 2080,
+  .ADDI .x24 .x24 488,
   .ADD .x24 .x24 .x26,
   .LUI .x15 6,
-  .LUI .x16 4,
-  .ADDI .x19 .x16 2816,
-  .ADDI .x28 .x16 4095,
+  .LUI .x16 2,
+  .ADDI .x16 .x16 640,
+  .LUI .x28 4,
+  .ADDI .x28 .x28 4095,
   .LUI .x3 1,
   .ADDI .x30 .x3 4032,
-  .ADD .x25 .x24 .x3,
-  .ADD .x27 .x25 .x3,
-  .ADD .x2 .x27 .x3,
+  .ADDI .x25 .x3 152,
+  .ADDI .x27 .x3 3696,
+  .ADDI .x2 .x3 3144,
+  .ADDI .x19 .x3 2960,
+  .ADDI .x20 .x3 2592,
   .ADDI .x1 .x3 1968,
   .ADDI .x4 .x3 1200,
   .ADDI .x14 .x3 688,
