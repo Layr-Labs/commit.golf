@@ -44,7 +44,7 @@ theorem assigned_keep (s : MachineState) (l : Nat) (prev : Option Op) (op : Op) 
   unfold assigned;split <;> simp only [move_keep _ _ _ _ a,move_keep _ _ _ _ b]
 
 theorem assigned_addr (s : MachineState) (l : Nat) (prev : Option Op) (op : Op) (a p : Word)
-    (r : Realizes s a p (table l prev)) (low : p.toNat%65536=0x10a8) (ok : valid l prev op=true) :
+    (r : Realizes s a p (table l prev)) (low : (s.getReg .x14).toNat%131072=0x108a8) (ok : valid l prev op=true) :
     (assigned s l prev op).getReg .x10=Ptr.value a p (input op) ∧
     (assigned s l prev op).getReg .x12=Ptr.value a p (output op) := by
   simp only [valid,Bool.and_eq_true,beq_iff_eq] at ok

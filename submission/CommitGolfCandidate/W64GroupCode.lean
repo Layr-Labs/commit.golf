@@ -9,14 +9,14 @@ set_option autoImplicit false
 set_option maxRecDepth 6000
 set_option maxHeartbeats 600000
 
-/-- One advance after each complete triple. The final singleton uses the tile tail. -/
-def bump (lane : Nat) : Nat := if lane%3=2 then 1 else 0
+/-- Advance between lanes 2 and 3 modulo four. The window spans the tile boundary. -/
+def bump (lane : Nat) : Nat := if lane%4=2 then 1 else 0
 
 theorem bump_one (l : Nat) (nz : bump l ≠ 0) : bump l=1 := by
   unfold bump at *;split <;> simp_all
 
 def width (lane : Nat) := 196+bump lane
-def startWord (lane : Nat) := 181075+196*lane+lane/3
+def startWord (lane : Nat) := 181074+196*lane+(lane+1)/4
 
 def delivered (lane j : Nat) : BitVec 32 :=
   let n := startWord lane+j

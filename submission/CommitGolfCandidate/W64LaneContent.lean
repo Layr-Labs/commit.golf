@@ -18,7 +18,7 @@ theorem lane_supported (o : Oracle) (g l k : Nat) (s : MachineState) :
 
 theorem lane_content (o : Oracle) (msg : Message) (salts : CompleteSaltTape) (g l k : Nat) (s : MachineState)
     (lo : 65536≤g) (hi : g+k≤131072) (limit : l+k≤64)
-    (r : Entry s g l none) (stride : s.getReg .x16=196608)
+    (r : Entry s g l none) (stride : s.getReg .x16=262144)
     (inputs : ∀ j<k, ∀ n, 32≤n → n<64 → readBuffer s (unitAddr (g+j) n) 64 =
       Replay.children (QuartetCommit.physicalHeap o msg salts) (indexAt (g+j) n)) :
     ∀ j<k, nodeDigest (laneEnd o g l k s) (g+j)=QuartetCommit.physicalHeap o msg salts (g+j) := by

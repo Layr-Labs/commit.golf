@@ -26,10 +26,11 @@ def output (op : Op) : Ptr := ⟨.arena,BitVec.ofNat 64 (32*dst op)⟩
 def afterInput (op : Op) : Option Ptr :=
   if node op = 1 then none else some (input op)
 
-/-- The same absolute x14 covers 48 right inputs: offsets −23 through +24
-in units of 4096. Phase 2 uses a negative bias in the RV64 word ring. -/
+/-- Place the cursor at the last right input of lane 0 modulo four. Each window
+covers lanes 3,0,1,2 (in that order), so its low 17 bits are always 0x108a8. -/
 def replyBias (lane : Nat) : Nat :=
-  if lane%3=0 then 96256 else if lane%3=1 then 30720 else 2^64-34816
+  if lane%4=0 then 63488 else if lane%4=1 then 2^64-2048
+  else if lane%4=2 then 2^64-67584 else 129024
 
 /-- Before a lane's first output `x12` sits one root below the lane's arena. -/
 def lead : Word := BitVec.ofNat 64 (2^64-32)
@@ -38,16 +39,7 @@ def table (lane : Nat) (prev : Option Op) : Reg → Option Ptr
   | .x10 => prev.bind afterInput
   | .x12 => some (match prev with | none => ⟨.arena,lead⟩ | some op => output op)
   | .x14 => some ⟨.reply,BitVec.ofNat 64 (replyBias lane)⟩
-  | .x8 => some ⟨.num,4096⟩
   | .x19 => some ⟨.num,16384⟩
-  | .x23 => some ⟨.num,32768⟩
-  | .x25 => some ⟨.num,36864⟩
-  | .x26 => some ⟨.num,40960⟩
-  | .x27 => some ⟨.num,45056⟩
-  | .x29 => some ⟨.num,49152⟩
-  | .x30 => some ⟨.num,53248⟩
-  | .x4 => some ⟨.num,57344⟩
-  | .x7 => some ⟨.num,61440⟩
   | .x6 => some ⟨.num,65536⟩
   | .x9 => some ⟨.num,69632⟩
   | .x18 => some ⟨.num,73728⟩
@@ -57,6 +49,14 @@ def table (lane : Nat) (prev : Option Op) : Reg → Option Ptr
   | .x2 => some ⟨.num,90112⟩
   | .x3 => some ⟨.num,94208⟩
   | .x17 => some ⟨.num,98304⟩
+  | .x23 => some ⟨.num,102400⟩
+  | .x25 => some ⟨.num,106496⟩
+  | .x26 => some ⟨.num,110592⟩
+  | .x27 => some ⟨.num,114688⟩
+  | .x29 => some ⟨.num,118784⟩
+  | .x30 => some ⟨.num,122880⟩
+  | .x4 => some ⟨.num,126976⟩
+  | .x7 => some ⟨.num,131072⟩
   | _ => none
 
 inductive Move where | imm (r : Reg) (k : BitVec 12) | regs (a b : Reg) (subtract : Bool)
@@ -69,36 +69,36 @@ def Move.instr (rd : Reg) : Move → Instr
 
 def bits (up : Bool) (x y : Word) : Word := if up then x ||| y else x ^^^ y
 
-private theorem join_nat (h : BitVec 48) (l : BitVec 16) :
-    (h ++ l : Word).toNat=h.toNat*65536+l.toNat := by
+private theorem join_nat (h : BitVec 47) (l : BitVec 17) :
+    (h ++ l : Word).toNat=h.toNat*131072+l.toNat := by
   rw [BitVec.toNat_append,←Nat.shiftLeft_add_eq_or_of_lt l.isLt,Nat.shiftLeft_eq]
 
-/-- Only the low 16 bits change. The upper 48 bits of the cursor are arbitrary. -/
-private theorem bits_shift (up : Bool) (x y : Word) (hx : x.toNat%65536=0x88a8)
-    (hy : y.toNat<65536) : bits up x y=x+(bits up 0x88a8 y-0x88a8) := by
-  let hi := BitVec.ofNat 48 (x.toNat/65536)
-  let lo := BitVec.ofNat 16 y.toNat
-  have ex : x=(hi ++ 0x88a8#16) := by
+/-- Only the low 17 bits change. The upper 47 bits of the cursor are arbitrary. -/
+private theorem bits_shift (up : Bool) (x y : Word) (hx : x.toNat%131072=0x108a8)
+    (hy : y.toNat<131072) : bits up x y=x+(bits up 0x108a8 y-0x108a8) := by
+  let hi := BitVec.ofNat 47 (x.toNat/131072)
+  let lo := BitVec.ofNat 17 y.toNat
+  have ex : x=(hi ++ 0x108a8#17) := by
     apply BitVec.eq_of_toNat_eq
-    rw [join_nat,show (0x88a8#16).toNat=34984 from rfl]
+    rw [join_nat,show (0x108a8#17).toNat=67752 from rfl]
     unfold hi;rw [BitVec.toNat_ofNat];have := x.isLt;omega
-  have ey : y=(0#48 ++ lo) := by
+  have ey : y=(0#47 ++ lo) := by
     apply BitVec.eq_of_toNat_eq
     rw [join_nat,BitVec.toNat_zero];unfold lo;rw [BitVec.toNat_ofNat];omega
-  have c : (0x88a8 : Word)=(0#48 ++ 0x88a8#16) := by decide
+  have c : (0x108a8 : Word)=(0#47 ++ 0x108a8#17) := by decide
   rw [ex,ey,c]
-  have shift (l : BitVec 16) : (hi ++ l : Word) =
-      (hi ++ 0x88a8#16 : Word)+((0#48 ++ l : Word)-(0#48 ++ 0x88a8#16 : Word)) := by
+  have shift (l : BitVec 17) : (hi ++ l : Word) =
+      (hi ++ 0x108a8#17 : Word)+((0#47 ++ l : Word)-(0#47 ++ 0x108a8#17 : Word)) := by
     apply BitVec.eq_of_toNat_eq
     rw [BitVec.toNat_add,BitVec.toNat_sub,join_nat,join_nat,join_nat,join_nat,
-      BitVec.toNat_zero,show (0x88a8#16).toNat=34984 from rfl]
+      BitVec.toNat_zero,show (0x108a8#17).toNat=67752 from rfl]
     have := hi.isLt;have := l.isLt;omega
-  have split (a : BitVec 48) : bits up (a ++ 0x88a8#16) (0#48 ++ lo) =
-      (a ++ (if up then 0x88a8#16 ||| lo else 0x88a8#16 ^^^ lo)) := by
+  have split (a : BitVec 47) : bits up (a ++ 0x108a8#17) (0#47 ++ lo) =
+      (a ++ (if up then 0x108a8#17 ||| lo else 0x108a8#17 ^^^ lo)) := by
     cases up
-    · exact (BitVec.xor_append (x₁:=a) (x₂:=0#48) (y₁:=0x88a8#16) (y₂:=lo)).trans
+    · exact (BitVec.xor_append (x₁:=a) (x₂:=0#47) (y₁:=0x108a8#17) (y₂:=lo)).trans
         (by rw [BitVec.xor_zero];rfl)
-    · exact (BitVec.or_append (x₁:=a) (x₂:=0#48) (y₁:=0x88a8#16) (y₂:=lo)).trans
+    · exact (BitVec.or_append (x₁:=a) (x₂:=0#47) (y₁:=0x108a8#17) (y₂:=lo)).trans
         (by rw [BitVec.or_zero];rfl)
   rw [split,split];exact shift _
 
@@ -112,15 +112,15 @@ def eval (tab : Reg → Option Ptr) : Move → Option Ptr
   | .logic b up => do
       let x ← tab .x14
       let y ← tab b
-      if x.base=.reply ∧ y.base=.num ∧ x.off.toNat%65536=30720 ∧ y.off.toNat<65536 then
-        return shift x (bits up 0x88a8 y.off-0x88a8)
+      if x.base=.reply ∧ y.base=.num ∧ y.off.toNat<131072 then
+        return shift x (bits up 0x108a8 y.off-0x108a8)
       else none
 
 def Realizes (s : MachineState) (a p : Word) (tab : Reg → Option Ptr) :=
   ∀ r x, tab r=some x → s.getReg r=Ptr.value a p x
 
 theorem value_sound (s : MachineState) (a p : Word) (tab : Reg → Option Ptr) (h : Realizes s a p tab)
-    (low : p.toNat%65536=0x10a8)
+    (low : (s.getReg .x14).toNat%131072=0x108a8)
     (m : Move) (rd : Reg) (nz : rd ≠ .x0) (v : Ptr) (ok : eval tab m=some v) :
     (execInstrBr s (m.instr rd)).getReg rd=Ptr.value a p v := by
   cases m with
@@ -153,11 +153,12 @@ theorem value_sound (s : MachineState) (a p : Word) (tab : Reg → Option Ptr) (
       cases right : tab b with
       | none => simp [eval,left,right] at ok
       | some y =>
-        by_cases test : x.base=.reply ∧ y.base=.num ∧ x.off.toNat%65536=30720 ∧ y.off.toNat<65536
-        · have eq : shift x (bits up 0x88a8 y.off-0x88a8)=v := by simpa [eval,left,right,test] using ok
+        by_cases test : x.base=.reply ∧ y.base=.num ∧ y.off.toNat<131072
+        · have eq : shift x (bits up 0x108a8 y.off-0x108a8)=v := by simpa [eval,left,right,test] using ok
           subst v
-          obtain ⟨bx,by_,ox,oy⟩ := test
-          have aligned : (p+x.off).toNat%65536=0x88a8 := by rw [BitVec.toNat_add];omega
+          obtain ⟨bx,by_,oy⟩ := test
+          have aligned : (p+x.off).toNat%131072=0x108a8 := by
+            simpa only [h _ _ left,Ptr.value,bx] using low
           have result := bits_shift up (p+x.off) y.off aligned oy
           cases up <;> simpa [Move.instr,execInstrBr,MachineState.getReg_setPC,
             MachineState.getReg_setReg_eq nz,h _ _ left,h _ _ right,Ptr.value,shift,bx,by_,bits,
@@ -165,16 +166,6 @@ theorem value_sound (s : MachineState) (a p : Word) (tab : Reg → Option Ptr) (
         · simp [eval,left,right,test] at ok
 
 def far (pages : Nat) : Reg := match pages with
-  | 1 => .x8
-  | 4 => .x19
-  | 8 => .x23
-  | 9 => .x25
-  | 10 => .x26
-  | 11 => .x27
-  | 12 => .x29
-  | 13 => .x30
-  | 14 => .x4
-  | 15 => .x7
   | 16 => .x6
   | 17 => .x9
   | 18 => .x18
@@ -184,6 +175,14 @@ def far (pages : Nat) : Reg := match pages with
   | 22 => .x2
   | 23 => .x3
   | 24 => .x17
+  | 25 => .x23
+  | 26 => .x25
+  | 27 => .x26
+  | 28 => .x27
+  | 29 => .x29
+  | 30 => .x30
+  | 31 => .x4
+  | 32 => .x7
   | _ => .x0
 
 /-- One past the slot `x12` addresses after `prev` (zero before a lane's first output). -/
@@ -197,15 +196,15 @@ def cell (prev : Option Op) (slot : Nat) := Move.imm .x12 (BitVec.ofNat 12 (32*(
 def src (lane : Nat) (prev : Option Op) : Op → Move
   | .parent _ r _ => cell prev r
   | .pair n _ =>
-    let q := (n-33)/2+16*(lane%3)
-    let d := (q-23)+(23-q)
+    let q := (n-33)/2+16*((lane+1)%4)
+    let d := (q-31)+(31-q)
     if n%2=0 then .imm .x10 2048
     else if d=0 then .imm .x14 0
-    -- x14 ends in 0x88a8. OR sets page bits 0..2, XOR clears bit 3
-    -- and sets the smaller three. This saves five constant registers.
-    else if d<8 ∧ d≠1 ∧ d≠4 then
-      if q<23 then .logic (far (16-d)) false else .logic (far (8+d)) true
-    else .regs .x14 (far d) (q<23)
+    -- OR keeps page bit 4 and sets the low four bits; XOR clears bit 4.
+    -- Reuse the far constants for displacements of 1..15 in either direction.
+    else if d<16 then
+      if q<31 then .logic (far (32-d)) false else .logic (far (16+d)) true
+    else .regs .x14 (far d) (q<31)
 
 def setDst (prev : Option Op) (op : Op) := prev.map dst != some (dst op)
 

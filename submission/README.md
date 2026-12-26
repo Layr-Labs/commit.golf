@@ -1,3 +1,28 @@
+# W64: four lanes per reply cursor, across tile boundaries
+
+The claim is **502,898,817 commit cycles, 144,879 opening cycles, 72,159 proof bytes**.
+That gives 36,299,130,059,664 on product and [503,043,696, 72,159] on Pareto.
+The base is `718261f2-ec44-4c27-b854-6b7489393f91`. Only commitment code changes in the manifest.
+
+A 64-lane tile starts *inside* a four-lane window. The shared cursor x14 is on the last
+right input of lane 0 modulo four. It serves lanes 3, 0, 1 and 2 in that order. An advance
+of 262,144 bytes after lane 2 preserves `x14 mod 131072 = 0x108a8`. In particular, lane 63
+already uses the next tile's cursor. No tail instruction advances it again.
+
+The 64 right inputs have offsets −31 through +32 pages of 4,096 bytes. ADD/SUB use
+page constants 16..32. For `1 ≤ d ≤ 15`, OR with `(16+d)` pages gives `+d`, and XOR
+with `(32-d)` pages gives `−d`, since just page bit 4 of the low five is set. An ADDI
+copies the central address. Each left input is still −2,048 bytes from its right sibling.
+`W64GroupPointers` proves the instruction semantics and checks the emitted rows against
+the delivered image. `W64GroupRow`, `W64LaneLoop` and `W64BlockRun` carry the cursor
+invariant through rows, advances and the now instruction-free tile rebase.
+
+Setup loses one constant load. The lane phase loses six moves per tile (16 instead of
+21+1), saving `1 + 1024 × 6 = 6145` cycles overall. The opening, checker, layout, query
+counts and proof encoding are unchanged. The old PC and score references below are history.
+
+---
+
 # W64: upper-tree entry from the lane cursor
 
 `Solution.lean` claims **502,904,962 commit cycles, 144,879 opening cycles and 72,159 proof bytes**.

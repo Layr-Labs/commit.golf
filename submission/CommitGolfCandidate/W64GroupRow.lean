@@ -13,10 +13,6 @@ attribute [local irreducible] execute readBuffer writeBits
 
 def replyStart (g : Nat) := unitBase (32*(g-65536))
 
-theorem reply_low (g : Nat) : (wordAddress (replyStart g)).toNat%65536=0x10a8 := by
-  unfold wordAddress replyStart unitBase unitStride unitFirst cellFirst
-  rw [BitVec.toNat_ofNat];omega
-
 def sourceWord (g : Nat) : Op → Nat
   | .pair n _ => replyStart g+256*(n-32)
   | .parent _ r _ => treeWord (g+r)
@@ -34,6 +30,7 @@ structure Entry (s : MachineState) (g lane : Nat) (prev : Option Op) : Prop wher
   width : s.getReg .x11=64
   kind : s.getReg .x13=0
   mask : s.getReg .x1=16383
+  aligned : (s.getReg .x14).toNat%131072=0x108a8
 
 private theorem inWord (g : Nat) (op : Op) :
     (input op).value (wordAddress (treeWord g)) (wordAddress (replyStart g)) = wordAddress (sourceWord g op) := by
@@ -55,7 +52,7 @@ theorem dst_lt (op : Op) (h : inRange op) : dst op<18 := by cases op <;> simp_al
 theorem inputs (s : MachineState) (g l : Nat) (prev : Option Op) (op : Op)
     (bound : g<131072) (shape : inRange op) (r : Entry s g l prev) (ok : valid l prev op=true) :
     Hash.Inputs (assigned s l prev op) (sourceWord g op) (treeWord (g+dst op)) := by
-  obtain ⟨src,d⟩ := assigned_addr s l prev op _ _ r.pointers (reply_low g) ok
+  obtain ⟨src,d⟩ := assigned_addr s l prev op _ _ r.pointers r.aligned ok
   refine ⟨src.trans (inWord ..),d.trans (outWord ..),?_,?_,?_,?_,?_⟩
   · cases op with
     | pair n d =>
@@ -106,11 +103,12 @@ theorem response_keep (s : MachineState) (g l : Nat) (prev : Option Op) (op : Op
 
 theorem response_entry (s : MachineState) (g l : Nat) (prev : Option Op) (op : Op) (y : BitVec 256)
     (r : Entry s g l prev) (ok : valid l prev op=true) : Entry (respond s g l prev op y) g l (some op) := by
-  obtain ⟨src,dd⟩ := assigned_addr s l prev op _ _ r.pointers (reply_low g) ok
+  obtain ⟨src,dd⟩ := assigned_addr s l prev op _ _ r.pointers r.aligned ok
   refine ⟨?_,(response_keep _ _ _ _ _ _ _ (by decide) (by decide)).trans r.sel,
     (response_keep _ _ _ _ _ _ _ (by decide) (by decide)).trans r.width,
     (response_keep _ _ _ _ _ _ _ (by decide) (by decide)).trans r.kind,
-    (response_keep _ _ _ _ _ _ _ (by decide) (by decide)).trans r.mask⟩
+    (response_keep _ _ _ _ _ _ _ (by decide) (by decide)).trans r.mask,by
+      rw [response_keep _ _ _ _ _ _ .x14 (by decide) (by decide)]; exact r.aligned⟩
   intro reg v hv
   by_cases a : reg=.x10
   · subst reg
