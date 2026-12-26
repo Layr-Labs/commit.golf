@@ -58,7 +58,7 @@ theorem jump_view0 (s : MachineState) (k : BitVec 21) :
   (view_pc (s.setReg .x0 (s.pc+4)) (s.pc + signExtend21 k)).trans (view_reg s .x0 (s.pc+4))
 
 theorem jumpR {a z : Site} {t t' c q : Nat} {off : BitVec 21} {g : F → F} {s : MachineState}
-    (h : Ready a t 0 s) (lt : a.pc < 249611) (jl : read a.pc = .JAL .x0 off)
+    (h : Ready a t 0 s) (lt : a.pc < 249606) (jl : read a.pc = .JAL .x0 off)
     (tg : tgt a.pc (signExtend21 off).toNat = some z.pc)
     (edge : link a.env z.env id g = true) (sub : substF t 0 g t' 0)
     (next : ∀ n, Ready z t' 0 n → view n = view s → Runs b n c q) : Runs b s (1+c) q := by
@@ -67,9 +67,9 @@ theorem jumpR {a z : Site} {t t' c q : Nat} {off : BitVec 21} {g : F → F} {s :
   exact ⟨pc_branch h.1 (signExtend21 off) rfl tg,
     (link_ok edge (idF t 0) sub h.2).same (fun r => by simp [execInstrBr,MachineState.setReg])⟩
 
-theorem latchGoR {E L : Site} {t t' c q : Nat} {r1 r2 : Reg} {off : BitVec 21} {g : F → F}
-    {s : MachineState} (h : Ready E t 0 s) (lt : E.pc+1 < 249611)
-    (br : read E.pc = .BEQ r1 r2 8) (jl : read (E.pc+1) = .JAL .x0 off)
+theorem latchGoR {disp : BitVec 13} {E L : Site} {t t' c q : Nat} {r1 r2 : Reg} {off : BitVec 21} {g : F → F}
+    {s : MachineState} (h : Ready E t 0 s) (lt : E.pc+1 < 249606)
+    (br : read E.pc = .BEQ r1 r2 disp) (jl : read (E.pc+1) = .JAL .x0 off)
     (tg : tgt (E.pc+1) (signExtend21 off).toNat = some L.pc)
     (ne : s.getReg r1 ≠ s.getReg r2)
     (edge : link E.env L.env id g = true) (sub : substF t 0 g t' 0)
@@ -80,15 +80,15 @@ theorem latchGoR {E L : Site} {t t' c q : Nat} {r1 r2 : Reg} {off : BitVec 21} {
   exact jumpR (a := ⟨E.pc+1,E.env⟩) ⟨jumpPC,h.2.same (fun r => by simp)⟩ lt jl tg edge sub
     (fun n hn v => next n hn (v.trans (view_pc s _)))
 
-theorem latchOutR {E X : Site} {t c q : Nat} {r1 r2 : Reg} {s : MachineState}
-    (h : Ready E t 0 s) (lt : E.pc+2 < 249611)
-    (br : read E.pc = .BEQ r1 r2 8) (tg : tgt E.pc (signExtend13 8).toNat = some X.pc)
+theorem latchOutR {disp : BitVec 13} {E X : Site} {t c q : Nat} {r1 r2 : Reg} {s : MachineState}
+    (h : Ready E t 0 s) (lt : E.pc+2 < 249606)
+    (br : read E.pc = .BEQ r1 r2 disp) (tg : tgt E.pc (signExtend13 disp).toNat = some X.pc)
     (eq : s.getReg r1 = s.getReg r2)
     (edge : link E.env X.env id fix00 = true)
     (next : ∀ n, Ready X 0 0 n → view n = view s → Runs b n c q) : Runs b s (1+c) q := by
-  apply ordinary (direct h.1 (by omega) br (by simp)) (by simp) (n := s.setPC (s.pc + signExtend13 8))
+  apply ordinary (direct h.1 (by omega) br (by simp)) (by simp) (n := s.setPC (s.pc + signExtend13 disp))
     (by simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,eq])
-  exact next _ ⟨pc_branch h.1 (signExtend13 8) rfl tg,
+  exact next _ ⟨pc_branch h.1 (signExtend13 disp) rfl tg,
     (link_ok edge (idF t 0) (fix00_ok t 0) h.2).same (fun r => by simp)⟩ (view_pc s _)
 
 /-! Loop bodies. -/
@@ -119,8 +119,8 @@ theorem permBodyR (t : Nat) (ht : t ≤ 4094) (s : MachineState) (h : Ready perm
 theorem groupBodyR (low : Bottom b msg tree) (t : Nat) (ht : t ≤ 4094) (s : MachineState)
     (h : Ready groupsA t 0 s) (q : Nat) (p : pass4D b msg tree 16777216 t 0 (view s) q) (c' : Nat)
     (tail : ∀ n r, Ready gLatch (t+1) 0 n → pass4D b msg tree 16777216 (t+1) 64 (view n) r →
-      Runs b n c' r) : Runs b s (81666+c') q := by
-  rw [show 81666+c' = 40833+(40833+c') by omega]
+      Runs b n c' r) : Runs b s (81602+c') q := by
+  rw [show 81602+c' = 40801+(40801+c') by omega]
   apply check_groupPathA b t (by omega) (fun i => pass4D b msg tree 16777216 t (64*i)) (fun i hi => by
     rw [Nat.mul_succ]
     exact batchMap (P := pass4D b msg tree 16777216 t) 64
@@ -178,7 +178,7 @@ theorem p1LoopR (k u : Nat) (e : k+u = 2047) (s : MachineState) (h : Ready p1 (2
     have y := hn.2.fixed (r := .x8) (v := 4294971392) rfl (by decide)
     simp only [F.val,F.raw,modulus] at x
     have eq : n.getReg .x10 = n.getReg .x8 := BitVec.eq_of_toNat_eq (by unfold regs at x y; omega)
-    exact latchOutR (r1 := .x10) (r2 := .x8) (X := dPrep) hn (by decide) rfl rfl eq (by decide +kernel)
+    exact latchOutR (disp := 8) (r1 := .x10) (r2 := .x8) (X := dPrep) hn (by decide) rfl rfl eq (by decide +kernel)
       (fun m hm vm => tail m r hm (by rw [vm]; exact p1Done pn))
   | succ k ih =>
     rw [show 163842*(k+1) + 163841 + c' = 163840+(1+(1+(163842*k + 163841 + c'))) by omega]
@@ -189,7 +189,7 @@ theorem p1LoopR (k u : Nat) (e : k+u = 2047) (s : MachineState) (h : Ready p1 (2
     simp only [F.val,F.raw,modulus] at x
     have ne : n.getReg .x10 ≠ n.getReg .x8 := by
       intro e'; have z := congrArg BitVec.toNat e'; unfold regs at x y; omega
-    exact latchGoR (r1 := .x10) (r2 := .x8) (L := p1) (off := 1900540) hn (by decide) rfl rfl rfl ne
+    exact latchGoR (disp := 8) (r1 := .x10) (r2 := .x8) (L := p1) (off := 1900540) hn (by decide) rfl rfl rfl ne
       (by decide +kernel) (lift2_ok (2*u))
       (fun m hm vm => ih (u+1) (by omega) m (by simpa [Nat.mul_add] using hm) r
         (by rw [vm]; exact p1Next u pn))
@@ -209,7 +209,7 @@ theorem drawLoopR (k u : Nat) (e : k+u = 511) (s : MachineState) (h : Ready draw
     have y := hn.2.fixed (r := .x20) (v := 4294971616) rfl (by decide)
     simp only [F.val,F.raw,modulus] at x
     have eq : n.getReg .x10 = n.getReg .x20 := BitVec.eq_of_toNat_eq (by unfold regs at x y; omega)
-    exact latchOutR (r1 := .x10) (r2 := .x20) (X := pPrep) hn (by decide) rfl rfl eq (by decide +kernel)
+    exact latchOutR (disp := 8) (r1 := .x10) (r2 := .x20) (X := pPrep) hn (by decide) rfl rfl eq (by decide +kernel)
       (fun m hm vm => tail m r hm (by rw [vm]; exact drawDone pn))
   | succ k ih =>
     rw [show 98306*(k+1) + 98305 + c' = 98304+(1+(1+(98306*k + 98305 + c'))) by omega]
@@ -220,14 +220,14 @@ theorem drawLoopR (k u : Nat) (e : k+u = 511) (s : MachineState) (h : Ready draw
     simp only [F.val,F.raw,modulus] at x
     have ne : n.getReg .x10 ≠ n.getReg .x20 := by
       intro e'; have z := congrArg BitVec.toNat e'; unfold regs at x y; omega
-    exact latchGoR (r1 := .x10) (r2 := .x20) (L := draws) (off := 1966076) hn (by decide) rfl rfl rfl ne
+    exact latchGoR (disp := 8) (r1 := .x10) (r2 := .x20) (L := draws) (off := 1966076) hn (by decide) rfl rfl rfl ne
       (by decide +kernel) (lift8_ok (8*u))
       (fun m hm vm => ih (u+1) (by omega) m (by simpa [Nat.mul_add] using hm) r
         (by rw [vm]; exact drawNext u pn))
 
 theorem permLoopR (k u : Nat) (e : k+u = 2047) (s : MachineState) (h : Ready perms (2*u) 0 s)
     (q : Nat) (p : pass3D b msg tree 16777216 0 (2*u) 0 (view s) q) (c' : Nat)
-    (tail : ∀ n r, Ready jumpG 0 0 n → pass4D b msg tree 16777216 0 0 (view n) r → Runs b n c' r) :
+    (tail : ∀ n r, Ready tailG 0 0 n → pass4D b msg tree 16777216 0 0 (view n) r → Runs b n c' r) :
     Runs b s (311300*k + 311299 + c') q := by
   induction k generalizing u s q with
   | zero =>
@@ -240,7 +240,7 @@ theorem permLoopR (k u : Nat) (e : k+u = 2047) (s : MachineState) (h : Ready per
     have y := hn.2.fixed (r := .x18) (v := 4096) rfl (by decide)
     simp only [F.val,F.raw,modulus] at x
     have eq : n.getReg .x16 = n.getReg .x18 := BitVec.eq_of_toNat_eq (by unfold regs at x y; omega)
-    exact latchOutR (r1 := .x16) (r2 := .x18) (X := jumpG) hn (by decide) rfl rfl eq (by decide +kernel)
+    exact latchOutR (disp := 244) (r1 := .x16) (r2 := .x18) (X := tailG) hn (by decide) rfl rfl eq (by decide +kernel)
       (fun m hm vm => tail m r hm (by rw [vm]; exact permDone pn))
   | succ k ih =>
     rw [show 311300*(k+1) + 311299 + c' = 311298+(1+(1+(311300*k + 311299 + c'))) by omega]
@@ -251,7 +251,7 @@ theorem permLoopR (k u : Nat) (e : k+u = 2047) (s : MachineState) (h : Ready per
     simp only [F.val,F.raw,modulus] at x
     have ne : n.getReg .x16 ≠ n.getReg .x18 := by
       intro e'; have z := congrArg BitVec.toNat e'; unfold regs at x y; omega
-    exact latchGoR (r1 := .x16) (r2 := .x18) (L := perms) (off := 1802228) hn (by decide) rfl rfl rfl ne
+    exact latchGoR (disp := 244) (r1 := .x16) (r2 := .x18) (L := perms) (off := 1802228) hn (by decide) rfl rfl rfl ne
       (by decide +kernel) (lift_ok (2*u+1))
       (fun m hm vm => ih (u+1) (by omega) m (by simpa [Nat.mul_add] using hm) r
         (by rw [vm]; exact permNext u pn))
@@ -259,22 +259,22 @@ theorem permLoopR (k u : Nat) (e : k+u = 2047) (s : MachineState) (h : Ready per
 theorem groupLoopR (low : Bottom b msg tree) (k u : Nat) (e : k+u = 2047) (s : MachineState) (h : Ready groupsA (2*u) 0 s)
     (q : Nat) (p : pass4D b msg tree 16777216 (2*u) 0 (view s) q) (c' : Nat)
     (tail : ∀ n r, Ready header7 0 0 n → start b msg tree 4096 (view n) r → Runs b n c' r) :
-    Runs b s (81668*k + 81667 + c') q := by
+    Runs b s (81604*k + 81603 + c') q := by
   induction k generalizing u s q with
   | zero =>
     have hu : u = 2047 := by omega
     subst u
-    rw [show 81668*0 + 81667 + c' = 81666+(1+c') by omega]
+    rw [show 81604*0 + 81603 + c' = 81602+(1+c') by omega]
     apply groupBodyR low (2*2047) (by omega) s h q p
     intro n r hn pn
     have x := hn.2 .x22 ⟨8598326272,2048,0⟩ rfl
     have y := hn.2.fixed (r := .x20) (v := 8606712832) rfl (by decide)
     simp only [F.val,F.raw,modulus] at x
     have eq : n.getReg .x22 = n.getReg .x20 := BitVec.eq_of_toNat_eq (by unfold regs at x y; omega)
-    exact latchOutR (r1 := .x22) (r2 := .x20) (X := header7) hn (by decide) rfl rfl eq (by decide +kernel)
+    exact latchOutR (disp := 8) (r1 := .x22) (r2 := .x20) (X := header7) hn (by decide) rfl rfl eq (by decide +kernel)
       (fun m hm vm => tail m r hm (by rw [vm]; exact groupDone pn))
   | succ k ih =>
-    rw [show 81668*(k+1) + 81667 + c' = 81666+(1+(1+(81668*k + 81667 + c'))) by omega]
+    rw [show 81604*(k+1) + 81603 + c' = 81602+(1+(1+(81604*k + 81603 + c'))) by omega]
     apply groupBodyR low (2*u) (by omega) s h q p
     intro n r hn pn
     have x := hn.2 .x22 ⟨8598326272,2048,0⟩ rfl
@@ -282,7 +282,7 @@ theorem groupLoopR (low : Bottom b msg tree) (k u : Nat) (e : k+u = 2047) (s : M
     simp only [F.val,F.raw,modulus] at x
     have ne : n.getReg .x22 ≠ n.getReg .x20 := by
       intro e'; have z := congrArg BitVec.toNat e'; unfold regs at x y; omega
-    exact latchGoR (r1 := .x22) (r2 := .x20) (L := groupsA) (off := 1996276) hn (by decide) rfl rfl rfl ne
+    exact latchGoR (disp := 8) (r1 := .x22) (r2 := .x20) (L := groupsA) (off := 1996532) hn (by decide) rfl rfl rfl ne
       (by decide +kernel) (lift_ok (2*u+1))
       (fun m hm vm => ih (u+1) (by omega) m (by simpa [Nat.mul_add] using hm) r
         (by rw [vm]; exact groupNext u pn))
@@ -290,8 +290,8 @@ theorem groupLoopR (low : Bottom b msg tree) (k u : Nat) (e : k+u = 2047) (s : M
 theorem machine (low : Bottom b msg tree) (high : Upper b tree)
     (post : ∀ m j, Final b msg tree m j → b.post m) (m : Message)
     (initial : start b msg tree 0 (view (Artifact.submission.initialState .commit m)) 0) :
-    Runs b (Artifact.submission.initialState .commit m) 1195972919 0 := by
-  rw [show (1195972919:Nat) = 31+((335548415)+(4+((50332671)+(5+((637542399)+(1+(4+(1+((167256063)+5293325))))))))) by rfl]
+    Runs b (Artifact.submission.initialState .commit m) 1195841847 0 := by
+  rw [show (1195841847:Nat) = 31+((335548415)+(4+((50332671)+(5+((637542399)+(6+((167124991)+5293325))))))) by rfl]
   apply check_initPath b 0 le_rfl _ _ (skip b 0 0 (start b msg tree 0)) _ (boot m) 0 initial
   intro n0 r0 h0 p0
   have g1 := p1LoopR (b := b) (msg := msg) (tree := tree) 2047 0 rfl n0
@@ -310,14 +310,12 @@ theorem machine (low : Bottom b msg tree) (high : Upper b tree)
   rw [show (637542399:Nat) = 311300*2047 + 311299 by rfl]
   apply permLoopR 2047 0 rfl n4 h4 r4 p4
   intro n5 r5 h5 p5
-  apply jumpR (z := tailG) (off := 375640) h5 (by decide) rfl rfl (by decide +kernel) (idF 0 0)
-  intro n6 h6 v6
-  apply check_tail b 0 (by decide) _ _ (skip b 0 0 _) n6 h6 r5 (by rw [v6]; exact p5)
+  apply check_tail b 0 (by decide) _ _ (skip b 0 0 _) n5 h5 r5 p5
   intro n7 r7 h7 p7
-  apply jumpR (z := groupsA) (off := 1721500) h7 (by decide) rfl rfl (by decide +kernel) (fix00_ok 0 0)
-  intro n8 h8 v8
-  rw [show (167256063:Nat) = 81668*2047 + 81667 by rfl]
-  apply groupLoopR low 2047 0 rfl n8 h8 r7 (by rw [v8]; exact p7)
+  rw [show (167124991:Nat) = 81604*2047 + 81603 by rfl]
+  apply groupLoopR low 2047 0 rfl n7
+    ⟨h7.1,link_ok (by decide +kernel : link tailEnd.env groupsA.env id fix00 = true)
+      (idF 0 0) (fix00_ok 0 0) h7.2⟩ r7 p7
   intro n9 r9 h9 p9
   exact runUpper low high post h9 p9
 

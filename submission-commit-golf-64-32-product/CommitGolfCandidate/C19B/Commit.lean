@@ -31,7 +31,7 @@ theorem p1Loop (k u : Nat) (e : k+u = 2047) (s : MachineState) (h : Ready p1 (2*
     have y := hn.2.fixed (r := .x8) (v := 4294971392) rfl (by decide)
     simp only [F.val,F.raw,modulus] at x
     have eq : n.getReg .x10 = n.getReg .x8 := BitVec.eq_of_toNat_eq (by unfold regs at x y; omega)
-    exact latchOut (r1 := .x10) (r2 := .x8) (X := dPrep) hn (by decide) rfl rfl eq (by decide +kernel) tail
+    exact latchOut (disp := 8) (r1 := .x10) (r2 := .x8) (X := dPrep) hn (by decide) rfl rfl eq (by decide +kernel) tail
   | succ k ih =>
     rw [show 163842*(k+1) + 163841 + c' = 163840+(1+(1+(163842*k + 163841 + c'))) by omega,
         show 16384*(k+1) + 16384 + q' = 16384+(16384*k + 16384 + q') by omega]
@@ -42,7 +42,7 @@ theorem p1Loop (k u : Nat) (e : k+u = 2047) (s : MachineState) (h : Ready p1 (2*
     simp only [F.val,F.raw,modulus] at x
     have ne : n.getReg .x10 ≠ n.getReg .x8 := by
       intro e'; have z := congrArg BitVec.toNat e'; unfold regs at x y; omega
-    exact latchGo (r1 := .x10) (r2 := .x8) (L := p1) (off := 1900540) hn (by decide) rfl rfl rfl ne
+    exact latchGo (disp := 8) (r1 := .x10) (r2 := .x8) (L := p1) (off := 1900540) hn (by decide) rfl rfl rfl ne
       (by decide +kernel) (lift2_ok (2*u))
       (fun m hm => ih (u+1) (by omega) m (by simpa [Nat.mul_add] using hm))
 
@@ -60,7 +60,7 @@ theorem drawLoop (k u : Nat) (e : k+u = 511) (s : MachineState) (h : Ready draws
     have y := hn.2.fixed (r := .x20) (v := 4294971616) rfl (by decide)
     simp only [F.val,F.raw,modulus] at x
     have eq : n.getReg .x10 = n.getReg .x20 := BitVec.eq_of_toNat_eq (by unfold regs at x y; omega)
-    exact latchOut (r1 := .x10) (r2 := .x20) (X := pPrep) hn (by decide) rfl rfl eq (by decide +kernel) tail
+    exact latchOut (disp := 8) (r1 := .x10) (r2 := .x20) (X := pPrep) hn (by decide) rfl rfl eq (by decide +kernel) tail
   | succ k ih =>
     rw [show 98306*(k+1) + 98305 + c' = 98304+(1+(1+(98306*k + 98305 + c'))) by omega,
         show 0*(k+1) + 0 + q' = 0+(0*k + 0 + q') by omega]
@@ -71,12 +71,12 @@ theorem drawLoop (k u : Nat) (e : k+u = 511) (s : MachineState) (h : Ready draws
     simp only [F.val,F.raw,modulus] at x
     have ne : n.getReg .x10 ≠ n.getReg .x20 := by
       intro e'; have z := congrArg BitVec.toNat e'; unfold regs at x y; omega
-    exact latchGo (r1 := .x10) (r2 := .x20) (L := draws) (off := 1966076) hn (by decide) rfl rfl rfl ne
+    exact latchGo (disp := 8) (r1 := .x10) (r2 := .x20) (L := draws) (off := 1966076) hn (by decide) rfl rfl rfl ne
       (by decide +kernel) (lift8_ok (8*u))
       (fun m hm => ih (u+1) (by omega) m (by simpa [Nat.mul_add] using hm))
 
 theorem permLoop (k u : Nat) (e : k+u = 2047) (s : MachineState) (h : Ready perms (2*u) 0 s)
-    (c' q' : Nat) (tail : ∀ n, Ready jumpG 0 0 n → Good n c' q') :
+    (c' q' : Nat) (tail : ∀ n, Ready tailG 0 0 n → Good n c' q') :
     Good s (311300*k + 311299 + c') (8192*k + 8192 + q') := by
   induction k generalizing u s with
   | zero =>
@@ -89,7 +89,7 @@ theorem permLoop (k u : Nat) (e : k+u = 2047) (s : MachineState) (h : Ready perm
     have y := hn.2.fixed (r := .x18) (v := 4096) rfl (by decide)
     simp only [F.val,F.raw,modulus] at x
     have eq : n.getReg .x16 = n.getReg .x18 := BitVec.eq_of_toNat_eq (by unfold regs at x y; omega)
-    exact latchOut (r1 := .x16) (r2 := .x18) (X := jumpG) hn (by decide) rfl rfl eq (by decide +kernel) tail
+    exact latchOut (disp := 244) (r1 := .x16) (r2 := .x18) (X := tailG) hn (by decide) rfl rfl eq (by decide +kernel) tail
   | succ k ih =>
     rw [show 311300*(k+1) + 311299 + c' = 311298+(1+(1+(311300*k + 311299 + c'))) by omega,
         show 8192*(k+1) + 8192 + q' = 8192+(8192*k + 8192 + q') by omega]
@@ -100,27 +100,27 @@ theorem permLoop (k u : Nat) (e : k+u = 2047) (s : MachineState) (h : Ready perm
     simp only [F.val,F.raw,modulus] at x
     have ne : n.getReg .x16 ≠ n.getReg .x18 := by
       intro e'; have z := congrArg BitVec.toNat e'; unfold regs at x y; omega
-    exact latchGo (r1 := .x16) (r2 := .x18) (L := perms) (off := 1802228) hn (by decide) rfl rfl rfl ne
+    exact latchGo (disp := 244) (r1 := .x16) (r2 := .x18) (L := perms) (off := 1802228) hn (by decide) rfl rfl rfl ne
       (by decide +kernel) (lift_ok (2*u+1))
       (fun m hm => ih (u+1) (by omega) m (by simpa [Nat.mul_add] using hm))
 
 theorem groupLoop (k u : Nat) (e : k+u = 2047) (s : MachineState) (h : Ready groupsA (2*u) 0 s)
     (c' q' : Nat) (tail : ∀ n, Ready header7 0 0 n → Good n c' q') :
-    Good s (81668*k + 81667 + c') (8064*k + 8064 + q') := by
+    Good s (81604*k + 81603 + c') (8064*k + 8064 + q') := by
   induction k generalizing u s with
   | zero =>
     have hu : u = 2047 := by omega
     subst u
-    rw [show 81668*0 + 81667 + c' = 81666+(1+c') by omega, show 8064*0 + 8064 + q' = 8064+q' by omega]
+    rw [show 81604*0 + 81603 + c' = 81602+(1+c') by omega, show 8064*0 + 8064 + q' = 8064+q' by omega]
     apply groupBody (2*2047) (by omega) s h
     intro n hn
     have x := hn.2 .x22 ⟨8598326272,2048,0⟩ rfl
     have y := hn.2.fixed (r := .x20) (v := 8606712832) rfl (by decide)
     simp only [F.val,F.raw,modulus] at x
     have eq : n.getReg .x22 = n.getReg .x20 := BitVec.eq_of_toNat_eq (by unfold regs at x y; omega)
-    exact latchOut (r1 := .x22) (r2 := .x20) (X := header7) hn (by decide) rfl rfl eq (by decide +kernel) tail
+    exact latchOut (disp := 8) (r1 := .x22) (r2 := .x20) (X := header7) hn (by decide) rfl rfl eq (by decide +kernel) tail
   | succ k ih =>
-    rw [show 81668*(k+1) + 81667 + c' = 81666+(1+(1+(81668*k + 81667 + c'))) by omega,
+    rw [show 81604*(k+1) + 81603 + c' = 81602+(1+(1+(81604*k + 81603 + c'))) by omega,
         show 8064*(k+1) + 8064 + q' = 8064+(8064*k + 8064 + q') by omega]
     apply groupBody (2*u) (by omega) s h
     intro n hn
@@ -129,7 +129,7 @@ theorem groupLoop (k u : Nat) (e : k+u = 2047) (s : MachineState) (h : Ready gro
     simp only [F.val,F.raw,modulus] at x
     have ne : n.getReg .x22 ≠ n.getReg .x20 := by
       intro e'; have z := congrArg BitVec.toNat e'; unfold regs at x y; omega
-    exact latchGo (r1 := .x22) (r2 := .x20) (L := groupsA) (off := 1996276) hn (by decide) rfl rfl rfl ne
+    exact latchGo (disp := 8) (r1 := .x22) (r2 := .x20) (L := groupsA) (off := 1996532) hn (by decide) rfl rfl rfl ne
       (by decide +kernel) (lift_ok (2*u+1))
       (fun m hm => ih (u+1) (by omega) m (by simpa [Nat.mul_add] using hm))
 
@@ -142,19 +142,18 @@ theorem drawAll (s : MachineState) (h : Ready draws 0 0 s) (c' q' : Nat)
   simpa using drawLoop 511 0 rfl s h c' q' tail
 
 theorem permAll (s : MachineState) (h : Ready perms 0 0 s) (c' q' : Nat)
-    (tail : ∀ n, Ready jumpG 0 0 n → Good n c' q') : Good s (637542399+c') (16777216+q') := by
+    (tail : ∀ n, Ready tailG 0 0 n → Good n c' q') : Good s (637542399+c') (16777216+q') := by
   simpa using permLoop 2047 0 rfl s h c' q' tail
 
 theorem groupAll (s : MachineState) (h : Ready groupsA 0 0 s) (c' q' : Nat)
-    (tail : ∀ n, Ready header7 0 0 n → Good n c' q') : Good s (167256063+c') (16515072+q') := by
+    (tail : ∀ n, Ready header7 0 0 n → Good n c' q') : Good s (167124991+c') (16515072+q') := by
   simpa using groupLoop 2047 0 rfl s h c' q' tail
 
-theorem jumpLink : link jumpG.env tailG.env id id = true := by decide +kernel
 theorem tailLink : link tailEnd.env groupsA.env id fix00 = true := by decide +kernel
 
 theorem commit_exact (m : Message) : Good (Artifact.submission.initialState .commit m)
-    1195972919 67319807 := by
-  rw [show (1195972919:Nat) = 31+(335548415+(4+(50332671+(5+(637542399+(1+(4+(1+(167256063+5293325))))))))) by rfl,
+    1195841847 67319807 := by
+  rw [show (1195841847:Nat) = 31+(335548415+(4+(50332671+(5+(637542399+(6+(167124991+5293325))))))) by rfl,
       show (67319807:Nat) = 0+(33554432+(0+(0+(0+(16777216+(0+(16515072+473087))))))) by rfl]
   apply initPath 0 le_rfl _ (boot m)
   intro n0 h0
@@ -168,13 +167,9 @@ theorem commit_exact (m : Message) : Good (Artifact.submission.initialState .com
   intro n4 h4
   apply permAll n4 h4
   intro n5 h5
-  apply jumpTo (b := tailG) (off := 375640) h5 (by decide) rfl rfl jumpLink (idF 0 0)
-  intro n6 h6
-  apply tailPath 0 (by decide) n6 h6
+  apply tailPath 0 (by decide) n5 h5
   intro n7 h7
-  apply jumpTo (b := groupsA) (off := 1721500) h7 (by decide) rfl rfl tailLink (fix00_ok 0 0)
-  intro n8 h8
-  apply groupAll n8 h8
+  apply groupAll n7 ⟨h7.1,link_ok tailLink (idF 0 0) (fix00_ok 0 0) h7.2⟩
   intro n9 h9
   exact upper h9
 

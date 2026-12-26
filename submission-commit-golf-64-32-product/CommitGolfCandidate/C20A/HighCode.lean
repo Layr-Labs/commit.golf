@@ -8,7 +8,7 @@ set_option maxRecDepth 65536
 set_option maxHeartbeats 10000000
 
 theorem once {x : Nat} {a z : Site} {c : Nat} {ops : List Act} (k : Nat)
-    (len : z.pc = a.pc+k) (bound : z.pc ≤ 249611)
+    (len : z.pc = a.pc+k) (bound : z.pc ≤ 249606)
     (ok : cert x 0 a.pc k a.env z.env c ops = true) : Repeats x 0 a z c ops := by
   intro b t ht P tr
   have w := straight (b := b) ht k len bound ok (tr 0 le_rfl)

@@ -39,6 +39,16 @@ theorem transfer {a : Env} {s : MachineState} {x y t i c q : Nat} {z : Result} {
     rw [BitVec.toNat_add,val_sum,← h _ _ hl,← h _ _ hr',two_pow_64]
     rfl
     exact seeFree _ _ _ _ _ ex
+  | SUB d r j =>
+    simp only [effect,Option.some.injEq] at ok; subst z
+    apply ordinary hf (by simp) (n := execInstrBr s (.SUB d r j)) rfl
+    apply tail _ q rfl
+    apply h.set
+    intro f e
+    simp only [Option.bind_eq_some_iff] at e
+    obtain ⟨l,hl,r',hr',hd⟩ := e
+    exact val_diff (h _ _ hl) (h _ _ hr') hd
+    exact seeFree _ _ _ _ _ ex
   | ADDI d r u =>
     simp only [effect,Option.some.injEq] at ok; subst z
     apply ordinary hf (by simp) (n := execInstrBr s (.ADDI d r u)) rfl

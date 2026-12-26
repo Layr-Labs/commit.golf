@@ -63,14 +63,14 @@ theorem verify_tree {p w stop : Nat} {lib : Nat → Nat} (hw : 0 < w) (tpl : tem
       exact j
 
 theorem from_chunks {p w m : Nat} {lib : Nat → Nat}
-    (hw : 0 < w) (bd : p+w*(m+1) ≤ 249611) (tpl : templateOK p w lib)
+    (hw : 0 < w) (bd : p+w*(m+1) ≤ 249606) (tpl : templateOK p w lib)
     (v : verifyTree p w (p+w*(m+1)) lib Artifact.commitCode 0 = true) :
     Periodic p w m := by
   intro j hj i hi
   have le : p+w*j+i < p+w*(m+1) := by
     have := Nat.mul_le_mul_left w hj
     rw [Nat.mul_succ]; omega
-  have lt : p+w*j+i < 249611 := lt_of_lt_of_le le bd
+  have lt : p+w*j+i < 249606 := lt_of_lt_of_le le bd
   have r := verify_tree hw tpl _ _ v ⟨_,lt⟩ (by dsimp; omega) (by simpa using le)
   simp only [zero_add] at r
   rw [show p+w*j+i-p=i+w*j by omega,Nat.add_mul_mod_self_left,Nat.mod_eq_of_lt hi] at r
@@ -116,11 +116,11 @@ theorem verify_slice {p1 p2 stop : Nat} {n : Nat} (a : Packed n) (base : Nat)
       rw [show base+l+(i.val-l)=base+i.val by omega] at j
       exact j
 
-theorem from_slice {p1 p2 len : Nat} (bd : p2+len ≤ 249611)
+theorem from_slice {p1 p2 len : Nat} (bd : p2+len ≤ 249606)
     (v : verifySlice p1 p2 (p2+len) Artifact.commitCode 0 = true) :
     ∀ i, i < len → read (p2+i) = read (p1+i) := by
   intro i hi
-  have lt2 : p2+i < 249611 := by omega
+  have lt2 : p2+i < 249606 := by omega
   have r := verify_slice _ 0 v ⟨p2+i,lt2⟩ (by dsimp; omega) (by dsimp; omega)
   dsimp only at r
   rw [show 0+(p2+i)-p2 = i by omega] at r

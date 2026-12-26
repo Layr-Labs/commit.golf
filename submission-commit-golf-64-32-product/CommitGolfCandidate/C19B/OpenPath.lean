@@ -2,7 +2,7 @@ import CommitGolfCandidate.C19B.OpenLower
 import CommitGolfCandidate.C19B.OpenUpper
 import CommitGolfCandidate.C19B.OpenFieldK
 import CommitGolfCandidate.C19B.OpenFieldM
-import CommitGolfCandidate.C19B.OpenRoot
+import CommitGolfCandidate.C19B.OpenPack
 
 namespace C19B.Op
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp
@@ -262,23 +262,11 @@ theorem sub5 : Piece (ReadyK 3328) (fun s => Low s ∧ Keyed s) 3125 3181 0 154 
   s5a.join (s5b.join (s5c.join (s5d.join (s5e.join s5f))))
 theorem root2 : Piece (fun s => Low s ∧ Keyed s) (fun s => Low s ∧ ∃ x, RootIn x s) 3181 3183 0 2 0 :=
   chainRootPN (by decide +kernel)
-theorem pair23 : Piece (fun s => Low s ∧ ∃ x, RootIn x s) Low 3183 3214 (48+48) 35 2 :=
-  rootPairP (d := 80) (c := 1024) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide)
-theorem root4 : Piece Low (fun s => Low s ∧ ∃ x, RootIn x s) 3214 3215 0 1 0 :=
-  setRootP (c := 1216) (by decide +kernel) (by decide) (by decide) (by decide)
-theorem pair45 : Piece (fun s => Low s ∧ ∃ x, RootIn x s) Low 3215 3246 (48+48) 35 2 :=
-  rootPairP (d := 128) (c := 1664) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide)
 end sub
 
 /-- The rebuilt levels and their fields, up to the entry of the retained path. -/
-theorem lowerPath : Piece (ReadyK 3072) Low 3091 3246 192 317 26 :=
-  sub3.join (sub4.join (sub5.join (root2.join (pair23.join (root4.join pair45)))))
+theorem lowerPath : Piece (ReadyK 3072) Low 3091 3246 192 309 26 :=
+  sub3.join (sub4.join (sub5.join (root2.join fourPack)))
 
 /-- The retained path. -/
 theorem upperPath : Piece (fun s => Low s ∧ Consts s) TallK 3246 3425 383 134 0 :=

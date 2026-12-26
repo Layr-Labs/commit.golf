@@ -39,6 +39,25 @@ theorem val_sum (a d : F) (t i : Nat) :
   rw [Nat.add_assoc ((a.b+d.b)%modulus),Nat.mod_add_mod]
   ac_rfl
 
+/-- Subtract a fixed displacement from a moving center. The slopes stay unchanged;
+    subtracting another moving value is not part of this instruction certificate. -/
+def F.diff (a d : F) : Option F :=
+  if d.x = 0 ∧ d.y = 0 then some (a.sum (con (modulus - d.b % modulus))) else none
+
+theorem val_diff {s : MachineState} {a d f : F} {r j : Reg} {t i : Nat}
+    (ha : regs s r = a.val t i) (hd : regs s j = d.val t i) (ok : a.diff d = some f) :
+    (s.getReg r - s.getReg j).toNat = f.val t i := by
+  unfold F.diff at ok
+  split at ok
+  · rename_i hc
+    cases ok
+    have hv : d.val t i = d.b % modulus := by simp [F.val,F.raw,hc.1,hc.2]
+    unfold regs at ha hd
+    rw [BitVec.toNat_sub,two_pow_64,ha,hd,hv,val_sum]
+    simp only [con,F.val,F.raw,Nat.zero_mul,Nat.add_zero,Nat.add_mod_mod,Nat.mod_add_mod]
+    rw [Nat.add_comm (modulus - d.b % modulus)]
+  · contradiction
+
 theorem val_off {s : MachineState} {a : F} {r : Reg} {t i : Nat}
     (e : regs s r = a.val t i) (u : BitVec 12) :
     (s.getReg r + signExtend12 u).toNat = (a.off u).val t i := by

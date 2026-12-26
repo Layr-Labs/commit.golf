@@ -91,7 +91,7 @@ private theorem permBOK : templateOK 118829 18 permBTemplate := by
 theorem permBPeriod : Periodic 118829 18 2047 :=
   from_chunks (by decide) (by decide) permBOK (by decide +kernel)
 
-theorem groupPeriodA : Periodic 155697 12609 0 := periodic_zero 155697 12609
-theorem groupPeriodB : Periodic 168306 12609 0 := periodic_zero 168306 12609
+theorem groupPeriodA : Periodic 155761 12577 0 := periodic_zero 155761 12577
+theorem groupPeriodB : Periodic 168338 12577 0 := periodic_zero 168338 12577
 
 end C19B.Prover

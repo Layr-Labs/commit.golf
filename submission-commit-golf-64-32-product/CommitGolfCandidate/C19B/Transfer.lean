@@ -36,6 +36,7 @@ def addr (x y w : Nat) (a : Env) (r : Reg) (u : BitVec 12) :=
 def effect (x y : Nat) (a : Env) : Instr → Option Result
   | .ECALL => syscall x y a
   | .ADD d r j => some ⟨(d,(get a r).bind (fun f => (get a j).map f.sum))::a,1,0⟩
+  | .SUB d r j => some ⟨(d,(get a r).bind (fun f => (get a j).bind f.diff))::a,1,0⟩
   | .ADDI d r u => some ⟨(d,(get a r).map (fun f => f.off u))::a,1,0⟩
   | .LUI d u => some ⟨(d,some (con (luiWord u).toNat))::a,1,0⟩
   | .SRLI d r u => some ⟨(d,(get a r).bind (fun f => f.shr u.toNat))::a,1,0⟩
@@ -115,6 +116,16 @@ theorem eff_sound {a : Env} {s : MachineState} {x y t i c q : Nat} {b : Result} 
     obtain ⟨l,hl,r',hr',rfl⟩ := e
     rw [BitVec.toNat_add,val_sum,← h _ _ hl,← h _ _ hr',two_pow_64]
     rfl
+  | SUB d r j =>
+    simp only [effect,Option.some.injEq] at ok; subst b
+    simp only [Nat.zero_add]
+    apply basic hf (by simp) rfl (n := execInstrBr s (.SUB d r j)) rfl
+    apply tail _ rfl
+    apply h.set
+    intro f e
+    simp only [Option.bind_eq_some_iff] at e
+    obtain ⟨l,hl,r',hr',hd⟩ := e
+    exact val_diff (h _ _ hl) (h _ _ hr') hd
   | ADDI d r u =>
     simp only [effect,Option.some.injEq] at ok; subst b
     simp only [Nat.zero_add]

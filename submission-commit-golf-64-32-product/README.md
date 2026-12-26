@@ -1,3 +1,23 @@
+# 64-byte compression: paired digest windows and four-root packing
+
+`claim.json` and the machine certificate in `Solution.lean` give the current bounds:
+1,195,841,847 commit cycles, 122,888 opening cycles and 66,736 proof bytes.
+That is 1,195,964,735 combined cycles and a product of 79,813,902,554,960.
+
+* In the group pass, the 63-row postorder in `C20A/Blocks.lean` uses 13 shared
+  displacement registers and one x23 advance per two groups. `C19B/Global.lean`
+  checks the new paths and `C20A/TileCode.lean` checks their memory actions.
+* In opening words 3183–3245, the roots at heights 2 through 5 write W0, W1 and
+  W3 to the full-word stream while deferring their four 48-bit W2 remainders.
+  `C19B/OpenPack.lean` proves the machine cost. `C20B/Collect.lean`, `PackBits.lean`,
+  `PackOut.lean`, `Pack.lean` and `SubPath.lean` prove the same two streams are
+  produced, including with zero incoming carry length.
+
+The material below is retained as historical design notes. Its earlier cycle and
+size figures do not apply to the current images.
+
+---
+
 # Four global commit passes on the no-save fold (commitment 1,213,662,517)
 
 The commit loop makes four passes over all 2^24 leaves (first compressions, salt draws, pair permutations, heap

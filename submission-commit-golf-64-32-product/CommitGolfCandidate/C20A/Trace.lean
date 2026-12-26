@@ -13,7 +13,7 @@ def ptr (a : Env) (r : Reg) : F := (get a r).getD (con 0)
 
 def freeReg (d : Reg) := decide (d ≠ .x29 ∧ d ≠ .x30 ∧ d ≠ .x7)
 def extra (a : Env) : Instr → Bool
-  | .ADD d _ _ | .LUI d _ | .SRLI d _ _ => freeReg d
+  | .ADD d _ _ | .SUB d _ _ | .LUI d _ | .SRLI d _ _ => freeReg d
   | .ADDI d r _ => if d = .x29 then (get a r).isSome else freeReg d
   | .LD d _ _ | .SD _ d _ => decide (d = .x7 ∨ d = .x29 ∨ d = .x30)
   | .LHU d _ _ | .SW _ d _ => decide (d = .x7)

@@ -7,7 +7,7 @@ open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 set_option autoImplicit false
 
 def SegC (x y e k : Nat) (a b : Env) (c q : Nat) : Prop :=
-  ∀ (t i p c' q' : Nat) (s : MachineState), t ≤ x → i ≤ y → At p s → p+k ≤ 249611 →
+  ∀ (t i p c' q' : Nat) (s : MachineState), t ≤ x → i ≤ y → At p s → p+k ≤ 249606 →
     (∀ j, j < k → read (p+j) = read (e+j)) → Fit a t i s →
     (∀ n, At (p+k) n → Fit b t i n → Good n c' q') → Good s (c+c') (q+q')
 
@@ -29,14 +29,14 @@ theorem SegC.join {x y e k1 k2 : Nat} {a m b : Env} {c1 q1 c2 q2 : Nat}
 
 theorem unrollS {x : Nat} {a b : Site} {c q : Nat}
     (m k : Nat) (out : Env)
-    (len : b.pc = a.pc+k*(m+1)) (bound : b.pc ≤ 249611) (period : Periodic a.pc k m)
+    (len : b.pc = a.pc+k*(m+1)) (bound : b.pc ≤ 249606) (period : Periodic a.pc k m)
     (ok : SegC x m a.pc k a.env out c q)
     (again : link out a.env id bumpI = true)
     (done : link out b.env (fixI m) id = true) :
     Path x a b ((m+1)*c) ((m+1)*q) := by
   apply repeatPath m k
   intro t ht j hj s hp fit c' q' tail
-  have le : a.pc+k*j+k ≤ 249611 := by
+  have le : a.pc+k*j+k ≤ 249606 := by
     have u := Nat.mul_le_mul_left k hj
     rw [len,Nat.mul_succ] at bound; omega
   apply ok t j _ _ _ s ht hj hp le (period j hj) fit
@@ -53,14 +53,14 @@ theorem unrollS {x : Nat} {a b : Site} {c q : Nat}
 def Site.sh (d : Nat) (a : Site) : Site := ⟨a.pc + d, a.env⟩
 
 theorem plainSh {x d : Nat} {a b : Site} {c q : Nat} (k : Nat) (len : b.pc = a.pc+k)
-    (bound : b.pc+d ≤ 249611) (same : ∀ j, j < k → read (a.pc+d+j) = read (a.pc+j))
+    (bound : b.pc+d ≤ 249606) (same : ∀ j, j < k → read (a.pc+d+j) = read (a.pc+j))
     (ok : claims x 0 a.pc k a.env b.env c q = true) : Path x (a.sh d) (b.sh d) c q := by
   intro t ht s hs c' q' tail
   exact linear (e := a.pc) ht le_rfl hs.1 (by dsimp [Site.sh]; omega) same hs.2 ok
     (fun n hn f => tail n ⟨by dsimp [Site.sh]; rw [len, show a.pc+k+d = a.pc+d+k by omega]; exact hn, f⟩)
 
 theorem enterSh {x d : Nat} {a b : Site} {c q : Nat} (k : Nat) (out : Env)
-    (len : b.pc = a.pc+k) (bound : b.pc+d ≤ 249611)
+    (len : b.pc = a.pc+k) (bound : b.pc+d ≤ 249606)
     (same : ∀ j, j < k → read (a.pc+d+j) = read (a.pc+j))
     (ok : claims x 0 a.pc k a.env out c q = true)
     (init : link out b.env id (fixI 0) = true) : Path x (a.sh d) (b.sh d) c q := by
@@ -71,7 +71,7 @@ theorem enterSh {x d : Nat} {a b : Site} {c q : Nat} (k : Nat) (out : Env)
 
 theorem unrollSh {x d : Nat} {a b : Site} {c q : Nat}
     (m k : Nat) (out : Env)
-    (len : b.pc = a.pc+k*(m+1)) (bound : b.pc+d ≤ 249611)
+    (len : b.pc = a.pc+k*(m+1)) (bound : b.pc+d ≤ 249606)
     (same : ∀ j, j < k*(m+1) → read (a.pc+d+j) = read (a.pc+j))
     (period : Periodic a.pc k m)
     (ok : claims x m a.pc k a.env out c q = true)
@@ -80,7 +80,7 @@ theorem unrollSh {x d : Nat} {a b : Site} {c q : Nat}
     Path x (a.sh d) (b.sh d) ((m+1)*c) ((m+1)*q) := by
   apply repeatPath m k
   intro t ht j hj s hp fit c' q' tail
-  have le : a.pc+d+k*j+k ≤ 249611 := by
+  have le : a.pc+d+k*j+k ≤ 249606 := by
     have u := Nat.mul_le_mul_left k hj
     rw [len,Nat.mul_succ] at bound; omega
   have sm : ∀ i, i < k → read (a.pc+d+k*j+i) = read (a.pc+i) := by
@@ -103,7 +103,7 @@ theorem unrollSh {x d : Nat} {a b : Site} {c q : Nat}
 
 theorem unrollSSh {x d : Nat} {a b : Site} {c q : Nat}
     (m k : Nat) (out : Env)
-    (len : b.pc = a.pc+k*(m+1)) (bound : b.pc+d ≤ 249611)
+    (len : b.pc = a.pc+k*(m+1)) (bound : b.pc+d ≤ 249606)
     (same : ∀ j, j < k*(m+1) → read (a.pc+d+j) = read (a.pc+j))
     (period : Periodic a.pc k m)
     (ok : SegC x m a.pc k a.env out c q)
@@ -112,7 +112,7 @@ theorem unrollSSh {x d : Nat} {a b : Site} {c q : Nat}
     Path x (a.sh d) (b.sh d) ((m+1)*c) ((m+1)*q) := by
   apply repeatPath m k
   intro t ht j hj s hp fit c' q' tail
-  have le : a.pc+d+k*j+k ≤ 249611 := by
+  have le : a.pc+d+k*j+k ≤ 249606 := by
     have u := Nat.mul_le_mul_left k hj
     rw [len,Nat.mul_succ] at bound; omega
   have sm : ∀ i, i < k → read (a.pc+d+k*j+i) = read (a.pc+i) := by
@@ -137,7 +137,7 @@ theorem outerJ {a₀ a latch b : Site} {C Q : Nat}
     (m : Nat) (r d : Reg) (off : BitVec 21)
     (hpc : a₀.pc = a.pc) (init : link a₀.env a.env id (fun f => fixI 0 (fixT 0 f)) = true)
     (inner : Path m a latch C Q)
-    (len : b.pc = latch.pc + 2) (bound : b.pc ≤ 249611)
+    (len : b.pc = latch.pc + 2) (bound : b.pc ≤ 249606)
     (br : read latch.pc = .BEQ r d 8)
     (btgt : tgt latch.pc (signExtend13 8).toNat = some b.pc)
     (jmp : read (latch.pc + 1) = .JAL .x0 off)
