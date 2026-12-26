@@ -79,7 +79,7 @@ private theorem batchRecordEq {o m r after ps} (f : BatchReads o m r after ps) (
     rw [rawLeaf,f.leaves _ (by change _<16777218;omega)]
     change _=node (tree o m r) 0 (radix 0*nodeIndex i.val 1+(childPos i.val 0+n+1)%radix 0)
     congr 1;simp only [radix,nodeIndex,childPos,S4.span,ite_true];omega
-  · exact (rawSibling after i h n bh z).trans (f.sibling i hi h n (by omega) (by omega))
+  · exact (rawSibling after i h n bh z).trans (f.sibling i hi h n (by omega) (by omega) (List.mem_range.mp hn))
 
 theorem batchBytes {o m r after ps} (f : BatchReads o m r after ps)
     (batch:ps.card=BATCH) : S5.opening (S10.rawTree after) (S10.rawSalts after) ps=S5.opening (tree o m r) (R4.pairSalts r) ps := by

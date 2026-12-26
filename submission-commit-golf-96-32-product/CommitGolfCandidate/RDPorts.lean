@@ -5,18 +5,18 @@ open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 R4
 open RungA.Kernel (Stable stableReg)
 local instance (r : Reg) : Decidable (stableReg r) := inferInstanceAs (Decidable (_ ∧ _ ∧ _))
 instance (f : Fact) : Decidable f.fit := inferInstanceAs (Decidable (Fits _ _))
-/-- x24 is a three-tile cursor, recorded separately in `Fixed`.
-    Six signed distances handle the two outer stripes. -/
+/-- One message origin; seventeen distances serve starts, hops, and row entries. -/
 def origin : Reg→Option Addr
- | .x0=>some ⟨.mem,0⟩ | .x22=>some ⟨.roots,0⟩
- | .x25=>some ⟨.mem,7100⟩ | .x27=>some ⟨.mem,7252⟩ | .x2=>some ⟨.mem,8204⟩
- | .x19=>some ⟨.mem,10564⟩ | .x20=>some ⟨.mem,10412⟩ | .x30=>some ⟨.mem,9460⟩
- | .x21=>some ⟨.msg,6128⟩ | .x23=>some ⟨.msg,18416⟩
- | .x1=>some ⟨.mem,6064⟩ | .x3=>some ⟨.mem,5808⟩
- | .x4=>some ⟨.mem,5296⟩ | .x14=>some ⟨.mem,4784⟩
- | .x6=>some ⟨.mem,4528⟩ | .x7=>some ⟨.mem,4272⟩
- | .x8=>some ⟨.mem,3760⟩ | .x9=>some ⟨.mem,3248⟩
- | .x17=>some ⟨.mem,2992⟩ | .x18=>some ⟨.mem,2736⟩
+ | .x0=>some ⟨.mem,0⟩ | .x22=>some ⟨.roots,0⟩ | .x23=>some ⟨.msg,12352⟩
+ | .x1=>some ⟨.mem,4608⟩ | .x2=>some ⟨.mem,6144⟩
+ | .x3=>some ⟨.mem,6400⟩ | .x4=>some ⟨.mem,6912⟩
+ | .x6=>some ⟨.mem,7424⟩ | .x7=>some ⟨.mem,7680⟩
+ | .x8=>some ⟨.mem,7936⟩ | .x9=>some ⟨.mem,8448⟩
+ | .x14=>some ⟨.mem,8960⟩ | .x17=>some ⟨.mem,9216⟩
+ | .x18=>some ⟨.mem,9472⟩ | .x19=>some ⟨.mem,9984⟩
+ | .x20=>some ⟨.mem,10496⟩ | .x21=>some ⟨.mem,10752⟩
+ | .x25=>some ⟨.mem,11008⟩ | .x27=>some ⟨.mem,11520⟩
+ | .x30=>some ⟨.mem,12032⟩
  | _=>none
 structure Port where
   reg : Reg
@@ -33,7 +33,7 @@ structure Fixed (g : Nat) (s : MachineState) : Prop where
   stepRow : s.getReg .x16=26496
   mask : s.getReg .x28=16383
   five : s.getReg .x29=Z (5335159072+4032*(g/42)+1936)
-  cursor : s.getReg .x24=Z (5905584160+26496*(g/3)+13292)
+  cursor : s.getReg .x24=Z (5905584160+26496*(g/3)+13200)
 theorem Fixed.stable {t s u} (f:Fixed t s) (h:Stable s u) : Fixed t u := by
   refine ⟨⟨(h _ (by decide)).trans f.env.mode,(h _ (by decide)).trans f.env.kind,
     (h _ (by decide)).trans f.env.width,(h _ (by decide)).trans f.env.root⟩,?_,

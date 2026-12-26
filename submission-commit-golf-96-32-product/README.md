@@ -1,3 +1,35 @@
+# One message cursor and path-selective rebuilding
+
+`Certificate submission 69353 836026297 94786` gives **836,121,083 cycles**
+and **69,353 proof bytes**: product **57,987,505,469,299**. Both 96-to-32
+tracks use the same files. Relative to `cb751ea0-1fe1-401d-91fc-a49d0d13360e`,
+this removes **175,920 cycles**, without changing the check image or wire.
+
+* `D2CoreFull` orders the 350 core calls so a single message cursor at
+  12352 suffices. `RDStep` allows a checked signed hop from the live input
+  port, and either port may enter a row. The row entry points 3216, 3984,
+  4752 and 5520 pair about 4368 in the middle tile of three. Deferred merges
+  use row scratch at 2696 and 6376, with third lanes 2760 and 6440.
+* Each full tile drops one cursor update. `D2Latch` adds a 4608-byte bias
+  once per 126 tiles for the boundary test. The last partial tile needs 18
+  extra instructions. `RDLoop.cacheLoop` therefore saves 174762−1387−18 =
+  173357 cycles, reaching 176,231,601 steps and 605,623,494 cycles for
+  61,341,699 calls. The continuation still begins at word 210765.
+* `RDOpenFast` uses `(i/6)%8` to dispatch to eight schedules in existing
+  padding. Complete groups omit the opened path's nodes at heights 2, 3
+  and 4. They now cost 311 cycles and 27 queries per index. The short
+  boundary case costs 147 cycles and 12 queries. `RDOpenCover`, `RDOpenHash`
+  and `RDOpenReads` prove coverage of real dependencies and sibling reads.
+  Rebuild is at most `40 + 311*128 = 39848` cycles, then the unchanged batch
+  writer costs 54,938. The saving is 2,563 cycles.
+
+Use `python3 verifier/check_submission.py` with this directory as argument
+for admission. On a supported host use `python3 scripts/run.py --track`
+with `commit-golf-96-32-product` or `commit-golf-96-32-pareto` for verification.
+The repository's default build does not select 96-byte compression.
+
+## Earlier versions (historical scores)
+
 # Six row restarts per tile, one row advance per three tiles
 
 `Certificate submission 69353 836199654 97349` gives **836,297,003 cycles**
@@ -27,7 +59,6 @@ as argument. For full verification use `python3 scripts/run.py --track`
 with `commit-golf-96-32-product` or `commit-golf-96-32-pareto` on a supported
 host. The ordinary repository build does not select the required 96-byte width.
 
-## Earlier versions (historical scores)
 
 # One row cursor for the 96-leaf cache loop
 

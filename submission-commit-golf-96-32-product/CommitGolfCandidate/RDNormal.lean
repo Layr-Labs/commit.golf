@@ -6,7 +6,7 @@ open CommitGolf
 open Late (Trapdoor Levels SaltTape Digest slice)
 open S4 S4.Open
 private theorem recOn (td : Trapdoor) (t : Levels) (s : SaltTape) (b : Bool) (i : Index)
-    (salt : slice td (Late.sharedSaltAddr i) 24=s i) (sib : ∀ h n,h<24 → slice td (siblingAddress i h n) 32=sibling t i.val h n) : rawRecord td b i=mainRecord b t s i := by
+    (salt : slice td (Late.sharedSaltAddr i) 24=s i) (sib : ∀ h n,h<24 → n<radix h-1 → slice td (siblingAddress i h n) 32=sibling t i.val h n) : rawRecord td b i=mainRecord b t s i := by
   simp only [rawRecord,mainRecord,recordPlaces,List.flatMap_map,Function.comp_def]
   apply List.flatMap_congr
   intro q member;apply congrArg mainBytes
@@ -16,10 +16,10 @@ private theorem recOn (td : Trapdoor) (t : Levels) (s : SaltTape) (b : Bool) (i 
     obtain ⟨h,n⟩:=q
     simp only [places,List.mem_cons,List.mem_flatMap,List.mem_map,List.mem_range,Option.some.injEq,Prod.mk.injEq,
       reduceCtorEq,false_or] at member
-    obtain ⟨u,hu,k,_,e,z⟩:=member
+    obtain ⟨u,hu,k,hk,e,z⟩:=member
     subst u;subst k
     have within : h<24:=by split at hu <;> omega
-    exact congrArg (fun v : Digest=>(if b then bits .byte h else 256,v)) (sib h n within)
+    exact congrArg (fun v : Digest=>(if b then bits .byte h else 256,v)) (sib h n within hk)
 
 private def fromField (x : S4.Field) : S5.Field := (x.1,x.2.toNat)
 private def wire (x : S5.Field) := (List.range (x.1/8)).map (fun j=>BitVec.ofNat 8 (x.2/2^(8*j)))

@@ -44,6 +44,15 @@ private theorem siblingGroup (i : Index) (h k : Nat) (lh:h<5) (bk:k<radix h) :
   interval_cases h <;> simp [halfSize,radix,nodeIndex,S4.span] at * <;> omega
 
 
+private theorem siblingNeeded (i : Index) (h n : Nat) (nz : h ≠ 0) (hn : n < radix h - 1) :
+    needed i h (radix h * nodeIndex i.val (h+1) + (childPos i.val h+n+1)%radix h) := by
+  right;right
+  obtain ⟨d,rfl⟩:=Nat.exists_eq_succ_of_ne_zero nz
+  have next : nodeIndex i.val (d+1+1) = nodeIndex i.val (d+1) / 2 := by
+    simp only [nodeIndex,S4.span,pow_succ,Nat.div_div_eq_div_mul,Nat.mul_assoc]
+  simp only [childPos, next, radix, if_neg nz] at hn ⊢
+  omega
+
 theorem reads {o td ps s m r C} (v:View o td ps C s) (sub:∀ h j,full (indices ps) h j → C h j) (f:Cached 5 o m r td) :
     Reads o m r (savedTD s) ps := by
   have kept (a n : Nat) (lo:5335159072≤a) (hi:a+n ≤ indexBase) :
@@ -58,7 +67,7 @@ theorem reads {o td ps s m r C} (v:View o td ps C s) (sub:∀ h j,full (indices 
   refine ⟨?_,?_,fun h j e b=>stored h j (by omega) (by omega) b⟩
   · intro i;have b:i.val<16777216:=i.isLt
     exact (kept _ _ (by unfold Late.sharedSaltAddr Late.rowBase;omega) (by unfold Late.sharedSaltAddr Late.rowBase indexBase;omega)).trans (f.salts i)
-  · intro i mem h n bh
+  · intro i mem h n bh hn
     let p:=nodeIndex i.val (h+1)
     let k:=(childPos i.val h+n+1)%radix h
     let j:=radix h*p+k
@@ -77,7 +86,7 @@ theorem reads {o td ps s m r C} (v:View o td ps C s) (sub:∀ h j,full (indices 
       change k<3 at hk;change (3*(i.val/3)+k)/3=i.val/3;omega
     · by_cases real:j<levelCount h
       · by_cases low:h<5
-        · exact useNode (Or.inl ⟨i,ix,by omega,low,real,(siblingGroup i h k low hk).symm⟩)
+        · exact useNode (Or.inl ⟨i,ix,by omega,siblingNeeded i h n z hn,low,real,(siblingGroup i h k low hk).symm⟩)
         · rw [←eqv];exact stored h j (by omega) bh.le real
       · have gap:Late.Padding h p k:=⟨bh,pp,by rw [S4.radix,if_neg z] at hk;omega,Or.inr (show levelCount h≤j from Nat.le_of_not_gt real)⟩
         have lo:tdAddress≤unusedSlotAddr h p k:=by unfold tdAddress unusedSlotAddr rowAddress;omega
@@ -103,7 +112,7 @@ theorem batchReads {o td ps s m r C} (v:View o td ps C s) (sub:∀ h j,seen (ind
   · intro j b
     have bound:=cache_fit j b
     exact (kept _ _ ((by decide : 5335159072≤Late.rowBase).trans bound.1) (bound.2.trans (by decide))).trans (f.leaves j b)
-  · intro i mem h n pos bh
+  · intro i mem h n pos bh hn
     let p:=nodeIndex i.val (h+1)
     let k:=(childPos i.val h+n+1)%radix h
     let j:=radix h*p+k
@@ -120,7 +129,7 @@ theorem batchReads {o td ps s m r C} (v:View o td ps C s) (sub:∀ h j,seen (ind
     have z:h≠0:=by omega
     · by_cases real:j<levelCount h
       · by_cases low:h<5
-        · exact useNode ⟨i,ix,by omega,low,real,(siblingGroup i h k low hk).symm⟩
+        · exact useNode ⟨i,ix,by omega,siblingNeeded i h n z hn,low,real,(siblingGroup i h k low hk).symm⟩
         · rw [←eqv];exact stored h j (by omega) bh.le real
       · have gap:Late.Padding h p k:=⟨bh,pp,by rw [S4.radix,if_neg z] at hk;omega,Or.inr (show levelCount h≤j from Nat.le_of_not_gt real)⟩
         have lo:tdAddress≤unusedSlotAddr h p k:=by unfold tdAddress unusedSlotAddr rowAddress;omega

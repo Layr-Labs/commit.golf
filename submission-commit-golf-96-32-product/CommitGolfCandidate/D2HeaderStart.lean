@@ -42,7 +42,7 @@ def regValues (t : Nat) (q : Reg) : Option Word :=
     | .x15=>some 24576 | .x16=>some 26496
     | .x28=>some 16383
     | .x29=>some (Z (5335159072+4032*(t/42)+1936))
-    | .x24=>some (Z (5905584160+26496*(t/3)+13292))
+    | .x24=>some (Z (5905584160+26496*(t/3)+13200))
     | _=>envRegs q
 theorem fixed_of_agrees {s t} (h : Agrees (regValues t) s) : Fixed t s :=
   ⟨⟨h _ _ rfl,h _ _ rfl,h _ _ rfl,h _ _ rfl⟩,
@@ -56,8 +56,8 @@ theorem agrees_of_fixed {s t} (f : Fixed t s) : Agrees (regValues t) s := by
   next ha=>
     cases q <;> simp only [envRegs,Option.some.injEq,reduceCtorEq] at e
     all_goals subst v;first | rfl | exact f.env.mode | exact f.env.width | exact f.env.kind | exact f.env.root | exact f.stepMsg | exact f.stepRow | exact f.mask | exact f.five | exact f.cursor
-/-- x24 starts in the center stripe. Build six distances using the
-    8192 seed and x30; reuse the message stride to build the row stride. -/
+/-- The header shares seventeen invariant distances between the message
+    center, long hops on x10, and the outer row stripes. -/
 def setupOps : List Instr := [
   .LUI .x22 258048,
   .ADDI .x22 .x22 320,
@@ -66,34 +66,34 @@ def setupOps : List Instr := [
   .ADDI .x29 .x29 2224,
   .ADD .x29 .x29 .x26,
   .LUI .x24 393219,
-  .ADDI .x24 .x24 1036,
+  .ADDI .x24 .x24 944,
   .ADD .x24 .x24 .x26,
   .LUI .x15 6,
   .ADDI .x16 .x15 1920,
   .LUI .x28 4,
   .ADDI .x28 .x28 4095,
-  .LUI .x2 2,
-  .ADDI .x25 .x2 3004,
-  .ADDI .x27 .x2 3156,
-  .ADDI .x30 .x2 1268,
-  .ADDI .x2 .x2 12,
-  .ADDI .x19 .x30 1104,
-  .ADDI .x20 .x30 952,
-  .LUI .x3 1,
-  .ADDI .x1 .x3 1968,
-  .ADDI .x4 .x3 1200,
-  .ADDI .x14 .x3 688,
-  .ADDI .x6 .x3 432,
-  .ADDI .x7 .x3 176,
-  .ADDI .x8 .x3 3760,
-  .ADDI .x9 .x3 3248,
-  .ADDI .x17 .x3 2992,
-  .ADDI .x18 .x3 2736,
-  .ADDI .x3 .x3 1712,
-  .LUI .x21 2,
-  .ADDI .x21 .x21 2032,
-  .LUI .x23 5,
-  .ADDI .x23 .x23 2032]
+  .LUI .x1 1,
+  .ADDI .x1 .x1 512,
+  .ADDI .x2 .x1 1536,
+  .LUI .x3 2,
+  .ADDI .x4 .x3 2816,
+  .ADDI .x6 .x3 3328,
+  .ADDI .x7 .x3 3584,
+  .ADDI .x8 .x3 3840,
+  .ADDI .x9 .x3 256,
+  .ADDI .x14 .x3 768,
+  .ADDI .x17 .x3 1024,
+  .ADDI .x18 .x3 1280,
+  .ADDI .x19 .x3 1792,
+  .ADDI .x3 .x3 2304,
+  .LUI .x20 3,
+  .ADDI .x21 .x20 2560,
+  .ADDI .x25 .x20 2816,
+  .ADDI .x27 .x20 3328,
+  .ADDI .x30 .x20 3840,
+  .ADDI .x20 .x20 2304,
+  .LUI .x23 4,
+  .ADDI .x23 .x23 64]
 private theorem headerSites : setupOps.all setupOp = true ∧ listed 81952 setupOps = true ∧
     setupOps.length = 35 ∧ (∀ q : Reg, setupOps.foldl knownStep envRegs q = regValues 0 q) := by
   refine ⟨?_, ?_, ?_, ?_⟩ <;> first | decide +kernel | (intro q; cases q <;> decide +kernel)

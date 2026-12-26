@@ -11,9 +11,9 @@ def required (i : Nat) : List Fact :=
 def pads : List Fact := [2,3,4,5,6].map (fun h=>⟨⟨.mem,128*h+64⟩,.zero32⟩)
 def leavesOf (n : Nat) := List.range n
 def fiveZero : Fact := ⟨⟨.l5,64⟩,.zero32⟩
-/-- Two first-digest slots are still blank when used as third lanes.
+/-- Two digest slots are still blank when used as third lanes.
     The full plan consumes both scratch pairs before writing the digests. -/
-def rowZeros : List Fact := [⟨⟨.rows,3312⟩,.zero32⟩,⟨⟨.rows,5520⟩,.zero32⟩]
+def rowZeros : List Fact := [⟨⟨.rows,2760⟩,.zero32⟩,⟨⟨.rows,6440⟩,.zero32⟩]
 def initialFacts (n : Nat) := (leavesOf n).flatMap required ++ pads ++ [fiveZero] ++ rowZeros
 def validFacts (n : Nat) := (leavesOf n).flatMap (fun i=>[Fact.mk ⟨.rows,rowSlot i⟩ (.node 0 i),⟨⟨.rows,saltSlot i⟩,.salt i⟩])
 def rootInput (n : Nat) := (Query.parent 5 0).needs n ⟨.l5,0⟩
@@ -32,7 +32,7 @@ def coreArea (f : Fact) := inArea 0 f && decide (f.addr.space≠.roots)
 def CheckCore (n : Nat) (xs : List Action) : Prop :=
   let out:=finalState (initFrame n) xs
   verify n (initFrame n) xs=true ∧ Good out.facts (rootInput n++retained n++fiveFacts)=true ∧ (outputs xs).all coreArea=true ∧
-  out.src=some ⟨.l5,0⟩ ∧ (instructions 0 xs).length=(if n=64 then 711 else 1002) ∧ queries xs=(if n=64 then 236 else 350)
+  out.src=some ⟨.l5,0⟩ ∧ (instructions 0 xs).length=(if n=64 then 729 else 1002) ∧ queries xs=(if n=64 then 236 else 350)
 instance (n xs) : Decidable (CheckCore n xs) := inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _))
 theorem live_initial {H d t s fs} (init : Known H d t s fs) : Live H d t s fs := by
   intro f fit e

@@ -15,24 +15,22 @@ def latchRegs (t : Nat) (q : Reg) : Option Word :=
 private theorem advance_apply (t : Nat) (q : Reg) :
     (advance (t % 126)).foldl knownStep (latchRegs t) q =
       match q with
-      | .x21 | .x23 | .x24 => regValues (t + 1) q
+      | .x23 | .x24 => regValues (t + 1) q
       | _ => latchRegs t q := by
   have moved (base stride off : Nat) : some (Z (base + stride * t + off) + Z stride) = some (Z (base + stride * (t + 1) + off)) := by
     congr 1; exact (BitVec.ofNat_add ..).symm.trans (congrArg Z (by ring))
   unfold advance
   split
   · cases q
-    case x21 => exact moved 4096 24576 6128
-    case x23 => exact moved 4096 24576 18416
+    case x23 => exact moved 4096 24576 12352
     case x24 =>
-      change some (Z (5905584160+26496*(t/3)+13292) + Z 26496) = some (Z (5905584160+26496*((t+1)/3)+13292))
-      exact congrArg some ((BitVec.ofNat_add (n:=64) (5905584160+26496*(t/3)+13292) 26496).symm.trans (congrArg Z (by omega)))
+      change some (Z (5905584160+26496*(t/3)+13200) + Z 26496) = some (Z (5905584160+26496*((t+1)/3)+13200))
+      exact congrArg some ((BitVec.ofNat_add (n:=64) (5905584160+26496*(t/3)+13200) 26496).symm.trans (congrArg Z (by omega)))
     all_goals rfl
   · cases q
-    case x21 => exact moved 4096 24576 6128
-    case x23 => exact moved 4096 24576 18416
+    case x23 => exact moved 4096 24576 12352
     case x24 =>
-      change some (Z (5905584160+26496*(t/3)+13292)) = some (Z (5905584160+26496*((t+1)/3)+13292))
+      change some (Z (5905584160+26496*(t/3)+13200)) = some (Z (5905584160+26496*((t+1)/3)+13200))
       rw [show (t+1)/3 = t/3 by omega]
     all_goals rfl
 

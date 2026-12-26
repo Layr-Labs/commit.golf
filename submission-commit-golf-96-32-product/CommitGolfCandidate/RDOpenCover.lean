@@ -9,9 +9,15 @@ open S4.Machine (W Moved byte indexBase)
 open RungA (Cover Cell tdAddress readEqual Novisit)
 open Late (levelCount nodeAddress)
 def copied (C : Cover) (i : Index) : Cover := fun h j=>C h j ∨ (h=0 ∧ j/3=i.val/3)
-def bank (C : Cover) (g h n : Nat) : Cover := fun u v=>C u v ∨ (0<u ∧ halfFront (fun _ _=>False) g h n u v)
-/-- Nodes rebuilt by the main loop (levels 1..4 of each opened 48-leaf half). -/
-def seen (xs : List Index) : Cover := fun h j=>∃ i∈xs,0<h ∧ inHalf (i.val/48) h j
+/-- Only the path node at levels 2, 3 and 4 of a complete group is skipped. -/
+def needed (i : Index) (h j : Nat) : Prop :=
+  i.val ≥ 16777200 ∨ h = 1 ∨ j ≠ S4.nodeIndex i.val h
+
+def bank (C : Cover) (i : Index) (g h n : Nat) : Cover := fun u v =>
+  C u v ∨ (0 < u ∧ needed i u v ∧ halfFront (fun _ _ => False) g h n u v)
+
+def seen (xs : List Index) : Cover := fun h j =>
+  ∃ i ∈ xs, 0 < h ∧ needed i h j ∧ inHalf (i.val/48) h j
 /-- Leaf triples copied to the trapdoor leaf area (ordinary mode only). -/
 def leaves (xs : List Index) : Cover := fun h j=>∃ i∈xs,h=0 ∧ j/3=i.val/3
 def withLeaves (A B : List Index) : Cover := fun h j=>seen A h j ∨ leaves B h j
@@ -31,33 +37,47 @@ theorem copiedStep (A B : List Index) (i : Index) (h j : Nat) :
     · exact Or.inl (Or.inr ⟨a,m,p⟩)
     · exact Or.inr p
 theorem seenFull {xs : List Index} {h j : Nat} (p : seen xs h j) : full xs h j := Or.inl p
-theorem before {C g u v} : C u v ↔ bank C g 1 0 u v := by
+theorem before {C i g u v} : C u v ↔ bank C i g 1 0 u v := by
   simp only [bank,halfFront,false_or];constructor
   · exact Or.inl
-  · rintro (old|⟨pos,grp,lt|⟨eq,lt⟩⟩);exact old;omega;omega
-theorem entered {C g h n} (pos:0<h) (bh:h<5) (bn:n<halfSize h) (real:halfBase g h+n<levelCount h) :
-    ∀ u v,Cell (bank C g h n) h (halfBase g h+n) u v ↔ bank C g h (n+1) u v := by
+  · rintro (old|⟨pos,_,grp,lt|⟨eq,lt⟩⟩);exact old;omega;omega
+
+theorem entered {C i g h n} (pos : 0<h) (bh : h<5) (bn : n<halfSize h)
+    (real : halfBase g h+n<levelCount h) (keep : needed i h (halfBase g h+n)) :
+    ∀ u v,Cell (bank C i g h n) h (halfBase g h+n) u v ↔ bank C i g h (n+1) u v := by
   intro u v
-  have eq:=halfValidStep (fun _ _=>False) g h n bh bn real u v
-  unfold Cell at eq ⊢;unfold bank
-  by_cases hu:u=h
-  · subst u;simp only [pos,true_and];tauto
-  · simp only [hu,false_and,or_false] at eq ⊢;rw [eq]
-theorem skipped {C g h n} (bad:levelCount h≤halfBase g h+n) :
-    ∀ u v,bank C g h n u v ↔ bank C g h (n+1) u v := by
+  unfold Cell bank
+  rw [← halfValidStep (fun _ _ => False) g h n bh bn real u v]
+  unfold Cell
+  by_cases e : u=h ∧ v=halfBase g h+n
+  · obtain ⟨rfl,rfl⟩:=e; simp [pos,keep]
+  · simp [e]
+
+theorem omitted {C i g h n} (bh : h<5) (bn : n<halfSize h)
+    (real : halfBase g h+n<levelCount h) (absent : ¬needed i h (halfBase g h+n)) :
+    ∀ u v,bank C i g h n u v ↔ bank C i g h (n+1) u v := by
+  intro u v;unfold bank
+  rw [← halfValidStep (fun _ _ => False) g h n bh bn real u v]
+  unfold Cell
+  by_cases e : u=h ∧ v=halfBase g h+n
+  · obtain ⟨rfl,rfl⟩:=e; simp [absent]
+  · simp [e]
+
+theorem skipped {C i g h n} (bad:levelCount h≤halfBase g h+n) :
+    ∀ u v,bank C i g h n u v ↔ bank C i g h (n+1) u v := by
   intro u v;unfold bank;rw [halfSkip _ _ _ _ bad]
-theorem nextBank {C g h u v} : bank C g h (halfSize h) u v ↔ bank C g (h+1) 0 u v := by
+theorem nextBank {C i g h u v} : bank C i g h (halfSize h) u v ↔ bank C i g (h+1) 0 u v := by
   unfold bank;rw [halfEnd]
 theorem allDone (xs : List Index) (i : Index) (h j : Nat) :
-    bank (seen xs) (i.val/48) 5 0 h j ↔ seen (xs++[i]) h j := by
+    bank (seen xs) i (i.val/48) 5 0 h j ↔ seen (xs++[i]) h j := by
   simp only [bank,seen,halfFront,false_or,List.mem_append,List.mem_singleton]
   constructor
-  · rintro (⟨a,mem,p⟩|⟨pos,grp,_⟩)
+  · rintro (⟨a,mem,p⟩|⟨pos,keep,grp,_⟩)
     · exact ⟨a,Or.inl mem,p⟩
-    · exact ⟨i,Or.inr rfl,⟨pos,grp⟩⟩
+    · exact ⟨i,Or.inr rfl,⟨pos,keep,grp⟩⟩
   · rintro ⟨a,old|rfl,p⟩
     · exact Or.inl ⟨a,old,p⟩
-    · exact Or.inr ⟨p.1,p.2,Or.inl p.2.1⟩
+    · exact Or.inr ⟨p.1,p.2.1,p.2.2,Or.inl p.2.2.1⟩
 theorem View.copied {o td ps C s u} (v:View o td ps C s) (i : Index)
     (move:Moved s u (triple (i.val/3)) (tdAddress+96*(i.val/3)) 96) :
     View o td ps (copied C i) u := by

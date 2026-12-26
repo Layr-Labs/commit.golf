@@ -89,7 +89,7 @@ theorem prelude (o : Oracle) (td : Late.Trapdoor) (ps : Positions) : RebuildRun 
     have none (h j : Nat) (p : Opener.full (indices ps) h j) : Opener.seen (indices ps) h j:=by
       rw [xs] at p;rcases p with ⟨i,im,_⟩|⟨i,im,_⟩ <;> cases im
     obtain ⟨t,finish,ready,proof⟩:=restore o td ps u ip reg view (fun _ _ p=>p) (fun _=>none)
-    have calls:RungD.publicCalls 5 ps=0:=by unfold RungD.publicCalls;rw [Finset.card_eq_zero.mp zero];rfl
+    have calls:RungD.openCalls ps=0:=by unfold RungD.openCalls;rw [Finset.card_eq_zero.mp zero];rfl
     rw [RebuildRun,calls]
     exact ⟨t,12,12,savedTD t,front.trans finish,by omega,fun _=>by decide,ready,proof⟩
   · rw [if_neg zero] at ip
