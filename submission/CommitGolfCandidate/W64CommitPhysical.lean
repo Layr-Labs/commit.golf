@@ -40,7 +40,7 @@ theorem physical (o : Oracle) (m : Message) (k : Key) :
     · intro j lo hi
       exact (read_buffer_memory_congr upper s (unchanged s) _ _).trans (nodes j lo hi)
     · intro w _ _;change upper.mem _=s.mem _;rw [show upper.mem=s.mem from unchanged s]
-  have value := Upper.content_all o m (chainSalts o k) (memoryView s) 16 upper (by decide) (upper_regs s r) (fun h => absurd h (by decide)) (upper_pc s r) init
+  have value := Upper.content_all o m (chainSalts o k) (memoryView s) 16 upper (by decide) (upper_regs s r) (fun _ => upper_cursor s r) (upper_pc s r) init
   have termHit : terminal o m k∈support (body m k) := by
     apply writer_support (o.world.withAddCost Oracle.callCost) _ (terminal o m k,(43470847:Nat))
     change (_,_)∈support (o.run (body m k));rw [counted_body];simp

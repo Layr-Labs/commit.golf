@@ -62,8 +62,8 @@ theorem back_step (s : MachineState) (pc : s.pc=wordPC 181039) :
   simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,MachineState.setReg,pc];rfl
 
 theorem lane_branch_fetch (s : MachineState) (pc : s.pc=wordPC 193641) :
-    fetch ci s=some (.base (.BGEU .x14 .x24 48)) := by
-  have word : Manifest.decodeBase (Artifact.commitCode.get 32 ⟨193641,by decide⟩) = some (.BGEU .x14 .x24 48) := by decide +kernel
+    fetch ci s=some (.base (.BGEU .x14 .x24 52)) := by
+  have word : Manifest.decodeBase (Artifact.commitCode.get 32 ⟨193641,by decide⟩) = some (.BGEU .x14 .x24 52) := by decide +kernel
   exact (W64.fetched ci Artifact.commitCode rfl s 193641 (by decide) (by decide) pc).trans (decodeBaseOf _ _ word)
 
 theorem lane_back_fetch (s : MachineState) (pc : s.pc=wordPC 193642) :
@@ -86,8 +86,8 @@ private theorem lane_guard (b : Nat) (hb : b<1024) :
     simp [q,h]
 
 private theorem lane_branch_next (s : MachineState) (pc : s.pc=wordPC 193641) :
-    ordinaryStep s (.base (.BGEU .x14 .x24 48)) =
-      some (s.setPC (if (s.getReg .x14).ult (s.getReg .x24)=false then wordPC 193653 else wordPC 193642)) := by
+    ordinaryStep s (.base (.BGEU .x14 .x24 52)) =
+      some (s.setPC (if (s.getReg .x14).ult (s.getReg .x24)=false then wordPC 193654 else wordPC 193642)) := by
   cases g : (s.getReg .x14).ult (s.getReg .x24) <;>
     simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,g,pc,wordPC,signExtend13]
 
@@ -95,8 +95,8 @@ private theorem lane_branch_next (s : MachineState) (pc : s.pc=wordPC 193641) :
 theorem lane_latch (s : MachineState) (b : Nat) (bound : b<1024) (pc : s.pc=wordPC 193641)
     (reply : s.getReg .x14=BitVec.ofNat 64 (4831938728+4194304*(b+1)))
     (counter : s.getReg .x24=BitVec.ofNat 64 9126809632) :
-    ordinaryStep s (.base (.BGEU .x14 .x24 48)) =
-      some (s.setPC (if b=1023 then wordPC 193653 else wordPC 193642)) := by
+    ordinaryStep s (.base (.BGEU .x14 .x24 52)) =
+      some (s.setPC (if b=1023 then wordPC 193654 else wordPC 193642)) := by
   rw [lane_branch_next s pc,reply,counter,lane_guard b bound]
   by_cases finalBlock : b=1023 <;> simp [finalBlock]
 

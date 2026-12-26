@@ -1,3 +1,26 @@
+# W64: upper-tree entry from the lane cursor
+
+`Solution.lean` claims **502,904,962 commit cycles, 144,879 opening cycles and 72,159 proof bytes**.
+The resulting product is 36,299,573,476,719; the Pareto pair is [503,049,841, 72,159].
+The base is newjordan's product leader "W64: three lanes per reply cursor" (502,904,963 commit cycles).
+
+When the last tile ends, x12 already points at the last lane root, node 131071 (L_td + 32·131071).
+The old entry rebuilt the trapdoor base first (`add x8,x15,x8`, `addi x9,x8,32`) and then formed the
+level-15 cursors from x9 in five instructions (`lui`, `addi`, `add`, `add`, `addi`): seven in all.
+The new entry derives everything from x12 in six: `addi x10,x12,-32`, `lui x20,-2MiB`,
+`add x12,x12,x20`, `add x8,x12,x20`, `addi x9,x8,32`, then the usual sentinel `addi x20,x12,-32`.
+That saves one cycle. The tile-loop exit branch now targets word 193654; word 193653 is an unreached
+`nop` that keeps every later address fixed. The opening and checking images are unchanged.
+
+`W64UpperEntry` proves the entry state (BaseRegs plus a Cursor on node 2^16−1). All 16 upper
+levels now take the cursor, so `setup_regs` no longer needs a special case for level 15.
+
+## Historical notes from the base
+
+The text below describes earlier versions. Its timings, PCs and relative changes are historical.
+
+---
+
 # W64: three lanes per reply cursor
 
 `Solution.lean` claims **502,904,963 commit cycles, 144,879 opening cycles and 72,159 proof bytes**.

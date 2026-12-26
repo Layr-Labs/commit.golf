@@ -29,7 +29,7 @@ def initOps : List Cmd := [
 cursor `x12` already sits one root below the next tile's first arena. -/
 def tailOps : List Cmd := [.add .x14 .x14 .x6]
 
-def upInit : List Cmd := [.add .x8 .x15 .x8, .addi .x9 .x8 32]
+def upInit : List Cmd := [.addi .x10 .x12 4064, .lui .x20 1048064, .add .x12 .x12 .x20, .add .x8 .x12 .x20, .addi .x9 .x8 32]
 
 private def raw (n : Nat) := if h : n<261375 then Artifact.commitCode.get 32 ⟨n,h⟩ else 0
 private def checked (ip : Nat) (cs : List Cmd) := (List.range cs.length).all fun j =>
@@ -58,7 +58,7 @@ theorem init_site : Listed (Artifact.submission.image .commit) (wordPC 181047) (
   listed_of _ _ (by decide) (by decide +kernel)
 theorem tail_site : Listed (Artifact.submission.image .commit) (wordPC 193640) (ops tailOps) :=
   listed_of _ _ (by decide) (by decide +kernel)
-theorem upInit_site : Listed (Artifact.submission.image .commit) (wordPC 193653) (ops upInit) :=
+theorem upInit_site : Listed (Artifact.submission.image .commit) (wordPC 193654) (ops upInit) :=
   listed_of _ _ (by decide) (by decide +kernel)
 
 end CommitGolfCandidate.W64.Block

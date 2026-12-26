@@ -14,7 +14,7 @@ set_option maxRecDepth 6000
 attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.decode
 
 def tailPrice (b : Nat) := if b=1023 then 1 else 2
-def nextPC (b : Nat) := if b+1=1024 then wordPC 193653 else wordPC 181075
+def nextPC (b : Nat) := if b+1=1024 then wordPC 193654 else wordPC 181075
 def tailState (t : MachineState) (b : Nat) := (seq t tailOps).setPC (nextPC b)
 
 /-- One tile of the lane loop: the 64 lanes, then the cursor advance and the loop edge. -/
@@ -30,7 +30,7 @@ structure LAt (s : MachineState) (b : Nat) : Prop where
   /-- The salt base `wordAddress (qSalt 0)`, which bounds the reply cursor. -/
   bound : s.getReg .x24=W 9126809632
   limit : s.getReg .x15=W 4294967296
-  pc : s.pc=(if b=1024 then wordPC 193653 else wordPC 181075)
+  pc : s.pc=(if b=1024 then wordPC 193654 else wordPC 181075)
 
 theorem counted_lanes (o : Oracle) (b : Nat) (s : MachineState) :
     o.run (lanes b s)=Pure.pure (endLanes o b s,4032) := by

@@ -11,7 +11,7 @@ set_option maxHeartbeats 900000
 attribute [local irreducible] ArtifactEncoding.decode
 
 def setup : Nat → List Instr
-  | 15 => [.LUI .x20 512, .ADDI .x20 .x20 4064, .ADD .x12 .x9 .x20, .ADD .x10 .x12 .x20, .ADDI .x20 .x12 4064]
+  | 15 => [.ADDI .x20 .x12 4064]
   | 14 => [.ADDI .x20 .x12 4064]
   | 13 => [.ADDI .x20 .x12 4064]
   | 12 => [.ADDI .x20 .x12 4064]
@@ -19,7 +19,7 @@ def setup : Nat → List Instr
   | _ => []
 
 def start : Nat → Nat
-  | 15 => 193655
+  | 15 => 193659
   | 14 => 218238
   | 13 => 230529
   | 12 => 236676
@@ -904,8 +904,8 @@ theorem body_sites (d : Fin 16) (j : Nat) (hj : j<6*width d.val) : wordOk d.val 
   · exact stage14 j hj
   · exact stage15 j hj
 
-theorem setup_regs (s : MachineState) (d : Fin 16) (heap : s.getReg .x9 = 4294971424)
-    (cur : d.val<15 → s.getReg .x10 = BitVec.ofNat 64 (4294971424+64*(2*count d.val-1)) ∧
+theorem setup_regs (s : MachineState) (d : Fin 16)
+    (cur : s.getReg .x10 = BitVec.ofNat 64 (4294971424+64*(2*count d.val-1)) ∧
       s.getReg .x12 = BitVec.ofNat 64 (4294971424+32*(2*count d.val-1))) :
     let t := (setup d.val).foldl execInstrBr s
     t.getReg .x10 = BitVec.ofNat 64 (4294971424+64*(2*count d.val-1)) ∧
@@ -914,9 +914,8 @@ theorem setup_regs (s : MachineState) (d : Fin 16) (heap : s.getReg .x9 = 429497
   have hd := d.isLt
   generalize d.val=n at *
   interval_cases n
-  all_goals first
-    | (simp [setup,execInstrBr,TwoPermutationPrototype.Opening.getReg_setReg,MachineState.getReg_setPC,heap,count,groups,width,signExtend12,show s.getReg .x0=0 from rfl] <;> rfl)
-    | (obtain ⟨c10,c12⟩ := cur (by decide)
-       simp [setup,execInstrBr,TwoPermutationPrototype.Opening.getReg_setReg,MachineState.getReg_setPC,heap,count,groups,width,signExtend12,c10,c12] at * <;> rfl)
+  all_goals
+    obtain ⟨c10,c12⟩ := cur
+    simp [setup,execInstrBr,TwoPermutationPrototype.Opening.getReg_setReg,MachineState.getReg_setPC,count,groups,width,signExtend12,c10,c12] at * <;> rfl
 
 end CommitGolfCandidate.W64.Upper

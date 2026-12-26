@@ -18,7 +18,7 @@ def pcBefore (k : Nat) := wordPC (if k=0 then 261252 else start (k-1))
 private theorem exit_ref (d : Fin 16) : wordPC (exitWord d.val)=pcBefore d.val :=
   congrArg wordPC (geometry d).2.2.2.2.2.2.2.2.2
 
-private theorem prepared (d : Fin 16) (s : MachineState) (r : BaseRegs s) (cur : d.val<15 → Cursor s (2*count d.val-1))
+private theorem prepared (d : Fin 16) (s : MachineState) (r : BaseRegs s) (cur : Cursor s (2*count d.val-1))
     (pc : s.pc=wordPC (start d.val)) :
     PassEntry d.val (2*count d.val-1) (groups d.val) (seq s (cmds d.val)) := by
   have reg:=setup_post d s r cur
@@ -33,7 +33,7 @@ private theorem level_inv (d : Fin 16) : 2*count d.val-1+1=count d.val+groups d.
   have hc := gm.1
   omega
 
-theorem level_run (d : Fin 16) (s : MachineState) (r : BaseRegs s) (cur : d.val<15 → Cursor s (2*count d.val-1))
+theorem level_run (d : Fin 16) (s : MachineState) (r : BaseRegs s) (cur : Cursor s (2*count d.val-1))
     (pc : s.pc=wordPC (start d.val)) :
     Runs Group.img s (levelTrace d.val s) (levelSteps d.val) (count d.val) := by
   have gm:=geometry d
@@ -45,7 +45,7 @@ theorem level_run (d : Fin 16) (s : MachineState) (r : BaseRegs s) (cur : d.val<
     intro t' hit;simp only [support_pure,Set.mem_singleton_iff] at hit;subst t';exact b)
   simpa only [levelTrace,levelSteps,pure_bind,Nat.zero_add,←ec] using combined
 
-theorem level_post (d : Fin 16) (s t : MachineState) (r : BaseRegs s) (cur : d.val<15 → Cursor s (2*count d.val-1))
+theorem level_post (d : Fin 16) (s t : MachineState) (r : BaseRegs s) (cur : Cursor s (2*count d.val-1))
     (pc : s.pc=wordPC (start d.val))
     (hit : t∈support (levelTrace d.val s)) : BaseRegs t ∧ Cursor t (count d.val-1) ∧ t.pc=pcBefore d.val := by
   have ⟨c,cu,p⟩:=passes_post d _ _ _ t (le_refl _) (level_inv d) (prepared d s r cur pc) hit
@@ -56,7 +56,7 @@ structure Retains (heap : Nat → BitVec 256) (before : Memory) (k : Nat) (s : M
   high : ∀ w, unitFloor≤w → w<2^33 → memoryView s w=before w
 
 theorem level_content (o : Oracle) (msg : Message) (salts : CompleteSaltTape) (before : Memory)
-    (d : Fin 16) (s : MachineState) (r : BaseRegs s) (cur : d.val<15 → Cursor s (2*count d.val-1))
+    (d : Fin 16) (s : MachineState) (r : BaseRegs s) (cur : Cursor s (2*count d.val-1))
     (pc : s.pc=wordPC (start d.val))
     (data_ : Retains (QuartetCommit.physicalHeap o msg salts) before (d.val+1) s) :
     Retains (QuartetCommit.physicalHeap o msg salts) before d.val (fixedLevel o d.val s) := by
@@ -80,18 +80,17 @@ def finalState (o : Oracle) : Nat → MachineState → MachineState
 def stepTotal : Nat → Nat | 0 => 0 | k+1 => levelSteps k+stepTotal k
 def callTotal : Nat → Nat | 0 => 0 | k+1 => count k+callTotal k
 
-theorem totals : stepTotal 16=393274 ∧ callTotal 16=65535 := by decide +kernel
+theorem totals : stepTotal 16=393270 ∧ callTotal 16=65535 := by decide +kernel
 
 private theorem cur_shift (k : Nat) (t : MachineState) (small : k+1≤16) (c : Cursor t (count k-1)) :
-    k<16 → Cursor t (2^k-1) := fun _ => c
+    0<k → Cursor t (2^k-1) := fun _ => c
 
-private theorem cur_entry (k : Nat) (s : MachineState) (cur : k+1<16 → Cursor s (2^(k+1)-1)) :
-    k<15 → Cursor s (2*count k-1) := by
-  intro h
+private theorem cur_entry (k : Nat) (s : MachineState) (cur : 0<k+1 → Cursor s (2^(k+1)-1)) :
+    Cursor s (2*count k-1) := by
   have e : 2^(k+1)=2*count k := by rw [Nat.pow_succ,Nat.mul_comm];rfl
   rw [←e];exact cur (by omega)
 
-theorem run_all (k : Nat) (s : MachineState) (small : k≤16) (r : BaseRegs s) (cur : k<16 → Cursor s (2^k-1))
+theorem run_all (k : Nat) (s : MachineState) (small : k≤16) (r : BaseRegs s) (cur : 0<k → Cursor s (2^k-1))
     (pc : s.pc=pcBefore k) :
     Runs Group.img s (levels k s) (stepTotal k) (callTotal k) := by
   induction k generalizing s with
@@ -104,7 +103,7 @@ theorem run_all (k : Nat) (s : MachineState) (small : k≤16) (r : BaseRegs s) (
     obtain ⟨rc,cu,pt⟩ := level_post ⟨k,by omega⟩ s t r ce hp hit
     exact ih t (by omega) rc (cur_shift k t small cu) pt
 
-theorem post_all (k : Nat) (s t : MachineState) (small : k≤16) (r : BaseRegs s) (cur : k<16 → Cursor s (2^k-1))
+theorem post_all (k : Nat) (s t : MachineState) (small : k≤16) (r : BaseRegs s) (cur : 0<k → Cursor s (2^k-1))
     (pc : s.pc=pcBefore k)
     (hit : t∈support (levels k s)) : BaseRegs t ∧ t.pc=wordPC 261252 := by
   induction k generalizing s with
@@ -129,7 +128,7 @@ theorem counted_all (o : Oracle) (k : Nat) (s : MachineState) (hi : k≤16) :
     dsimp only;rw [ih _ (by omega),pure_bind];rfl
 
 theorem content_all (o : Oracle) (msg : Message) (salts : CompleteSaltTape) (before : Memory)
-    (k : Nat) (s : MachineState) (small : k≤16) (r : BaseRegs s) (cur : k<16 → Cursor s (2^k-1))
+    (k : Nat) (s : MachineState) (small : k≤16) (r : BaseRegs s) (cur : 0<k → Cursor s (2^k-1))
     (pc : s.pc=pcBefore k)
     (content : Retains (QuartetCommit.physicalHeap o msg salts) before k s) :
     Retains (QuartetCommit.physicalHeap o msg salts) before 0 (finalState o k s) := by

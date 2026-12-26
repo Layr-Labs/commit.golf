@@ -57,7 +57,7 @@ theorem setup_readonly (d : Fin 16) (s : MachineState) : (seq s (cmds d.val)).me
   rintro ⟨ins,_,eq⟩
   cases ins <;> simp [command] at eq
 
-theorem setup_post (d : Fin 16) (s : MachineState) (r : BaseRegs s) (cur : d.val<15 → Cursor s (2*count d.val-1)) :
+theorem setup_post (d : Fin 16) (s : MachineState) (r : BaseRegs s) (cur : Cursor s (2*count d.val-1)) :
     RowRegs (seq s (cmds d.val)) (flag d.val) (2*count d.val-1) (count d.val-1) := by
   let t := seq s (cmds d.val)
   have st : t=(setup d.val).foldl execInstrBr s := by
@@ -67,10 +67,10 @@ theorem setup_post (d : Fin 16) (s : MachineState) (r : BaseRegs s) (cur : d.val
   have ar : 4294971424+64*(2*count d.val-1) = 8*treeWord (2*(2*count d.val-1)) := by unfold treeWord;omega
   have br : 4294971424+32*(2*count d.val-1) = 8*treeWord (2*count d.val-1) := by unfold treeWord;omega
   have cr : 4294971424+64*(count d.val-1) = 8*treeWord (2*(count d.val-1)) := by unfold treeWord;omega
-  have cur' : d.val<15 → s.getReg .x10 = BitVec.ofNat 64 (4294971424+64*(2*count d.val-1)) ∧
+  have cur' : s.getReg .x10 = BitVec.ofNat 64 (4294971424+64*(2*count d.val-1)) ∧
       s.getReg .x12 = BitVec.ofNat 64 (4294971424+32*(2*count d.val-1)) := by
-    intro h;rw [ar,br];exact ⟨(cur h).source,(cur h).target⟩
-  have h:=setup_regs s d r.heap cur'
+    rw [ar,br];exact ⟨cur.source,cur.target⟩
+  have h:=setup_regs s d cur'
   rw [←st] at h
   obtain ⟨a,b,c,mem⟩:=h
   let saved : List Reg := [.x5,.x11,.x13,.x9,.x8,.x1]

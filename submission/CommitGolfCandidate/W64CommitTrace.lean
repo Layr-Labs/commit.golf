@@ -21,7 +21,7 @@ def body (m : Message) (k : Key) : Trace := Outer.outer 0 1024 (start m k) >>= f
 def mid (o : Oracle) (m : Message) (k : Key) := Outer.fixedOuter o 0 1024 (start m k)
 def stage (o : Oracle) (m : Message) (k : Key) := Block.fixedLOuter o 0 1024 (seq (mid o m k) Block.initOps)
 def terminal (o : Oracle) (m : Message) (k : Key) := Upper.finalState o 16 (upperStart (stage o m k))
-def output (s : MachineState) : Execution := ⟨.success,rootPrefix s 10,502904963,43470847⟩
+def output (s : MachineState) : Execution := ⟨.success,rootPrefix s 10,502904962,43470847⟩
 
 theorem init_lat (s : MachineState) (r : Outer.At s 1024) : Block.LAt (seq s Block.initOps) 0 := by
   have ix : Tile.first 1024=Tile.boundary 1023 := by decide
@@ -37,14 +37,14 @@ theorem init_run (s : MachineState) (r : Outer.At s 1024) :
   exact Straight.run Group.img s Block.initOps (show Listed Group.img s.pc (ops Block.initOps) from pc ▸ Block.init_site)
 
 private theorem phase_run (s : MachineState) (r : Block.LAt s 1024) :
-    Runs Group.img s (phase s) (2+Upper.stepTotal 16) (Upper.callTotal 16) := by
-  have b := Upper.run_all 16 (upperStart s) (by decide) (upper_regs s r) (fun h => absurd h (by decide)) (upper_pc s r)
+    Runs Group.img s (phase s) (5+Upper.stepTotal 16) (Upper.callTotal 16) := by
+  have b := Upper.run_all 16 (upperStart s) (by decide) (upper_regs s r) (fun _ => upper_cursor s r) (upper_pc s r)
   have c := compose (next:=Upper.levels 16) (run_init s r) (by
     intro u h;simp only [support_pure,Set.mem_singleton_iff] at h;subst u;exact b)
   simpa only [Nat.zero_add,pure_bind,phase] using c
 
 private theorem lanes_phase_run (s : MachineState) (r : Outer.At s 1024) :
-    Runs Group.img s (lanePhase s >>= phase) (28+Block.lsteps 0 1024+(2+Upper.stepTotal 16))
+    Runs Group.img s (lanePhase s >>= phase) (28+Block.lsteps 0 1024+(5+Upper.stepTotal 16))
       (4032*1024+Upper.callTotal 16) := by
   have i := init_run s r
   have l := Block.louter_run 0 1024 (seq s Block.initOps) (by decide) (init_lat s r)
@@ -54,7 +54,7 @@ private theorem lanes_phase_run (s : MachineState) (r : Outer.At s 1024) :
   exact compose il (fun t h => phase_run t (Block.louter_post 0 1024 _ t (by decide) (init_lat s r) h))
 
 theorem body_run (m : Message) (k : Key) :
-    Runs Group.img (start m k) (body m k) 198608982 43470847 := by
+    Runs Group.img (start m k) (body m k) 198608981 43470847 := by
   have a:=Outer.outer_run 0 1024 (start m k) (by decide) (begin_regs m k)
   have b := compose a (fun t h => lanes_phase_run t (Outer.outer_post 0 1024 (start m k) t (by decide) (begin_regs m k) h))
   rw [Upper.totals.1,Upper.totals.2,show Outer.steps 0 1024=185346047 by decide,
@@ -70,7 +70,7 @@ theorem body_post (m : Message) (k : Key) (t : MachineState) (hit : t∈support 
   obtain ⟨u,hu,h⟩:=h
   have ru := Block.louter_post 0 1024 _ u (by decide) (init_lat s r) (by
     simpa only [lanePhase] using hu)
-  exact Upper.post_all 16 (upperStart u) t (by decide) (upper_regs u ru) (fun h => absurd h (by decide)) (upper_pc u ru) h
+  exact Upper.post_all 16 (upperStart u) t (by decide) (upper_regs u ru) (fun _ => upper_cursor u ru) (upper_pc u ru) h
 
 theorem counted_body (o : Oracle) (m : Message) (k : Key) :
     o.run (body m k)=pure (terminal o m k,43470847) := by
