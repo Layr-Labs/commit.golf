@@ -7,24 +7,24 @@ set_option maxRecDepth 6000
 set_option maxHeartbeats 600000
 attribute [local irreducible] R4.DetRun R4.submission R4.listed R4.getOp execute
 def backCost (t : Nat) := incrLength t + (if t % 126 = 125 then (if t + 1 < 174762 then 2 else 1) else 0)
-private theorem branchLoop (o : Oracle) (s : MachineState) (pc : s.pc = pcAt 209253) (live : (s.getReg .x23).ult (s.getReg .x26) = true) :
+private theorem branchLoop (o : Oracle) (s : MachineState) (pc : s.pc = pcAt 209169) (live : (s.getReg .x23).ult (s.getReg .x26) = true) :
     ∃ u, MRun o s 2 u 2 0 ∧ u.pc = pcAt 81987 ∧ u.mem = s.mem ∧ ∀ q, u.getReg q = s.getReg q := by
-  let a := execInstrBr s (.BGEU .x23 .x26 3240)
+  let a := execInstrBr s (.BGEU .x23 .x26 3520)
   have br : MRun o s 1 a 1 0 := DetRun.step1 (hasOp_sound loopSite.1 s pc) rfl
-  have ip : a.pc = pcAt 209254 := by simp [a, execInstrBr, live]; exact pc_step_idx s 209253 pc
+  have ip : a.pc = pcAt 209170 := by simp [a, execInstrBr, live]; exact pc_step_idx s 209169 pc
   let u := a.setPC (pcAt 81987)
   have jump : MRun o a 1 u 1 0 := by
     apply DetRun.step1 (hasOp_sound loopSite.2 a ip)
     change some (a.setPC (a.pc + _)) = some u; rw [ip]; rfl
   have eq : a = s.setPC (s.pc + 4) := by simp [a, execInstrBr, live]
   exact ⟨u, br.trans jump, rfl, (by change a.mem = s.mem; rw [eq]; rfl), fun q => by change a.getReg q = s.getReg q; rw [eq]; rfl⟩
-private theorem branchDone (o : Oracle) (s : MachineState) (pc : s.pc = pcAt 209253) (done_ : (s.getReg .x23).ult (s.getReg .x26) = false) :
-    ∃ u, MRun o s 1 u 1 0 ∧ u.pc = pcAt 210063 ∧ u.mem = s.mem ∧ ∀ q, u.getReg q = s.getReg q := by
-  let a := execInstrBr s (.BGEU .x23 .x26 3240)
+private theorem branchDone (o : Oracle) (s : MachineState) (pc : s.pc = pcAt 209169) (done_ : (s.getReg .x23).ult (s.getReg .x26) = false) :
+    ∃ u, MRun o s 1 u 1 0 ∧ u.pc = pcAt 210049 ∧ u.mem = s.mem ∧ ∀ q, u.getReg q = s.getReg q := by
+  let a := execInstrBr s (.BGEU .x23 .x26 3520)
   have br : MRun o s 1 a 1 0 := DetRun.step1 (hasOp_sound loopSite.1 s pc) rfl
-  have eq : a = s.setPC (s.pc + signExtend13 3240) := by simp [a, execInstrBr, done_]
+  have eq : a = s.setPC (s.pc + signExtend13 3520) := by simp [a, execInstrBr, done_]
   refine ⟨a, br, ?_, (by rw [eq]; rfl), fun q => by rw [eq]; rfl⟩
-  rw [eq]; change s.pc + signExtend13 3240 = _; rw [pc]; rfl
+  rw [eq]; change s.pc + signExtend13 3520 = _; rw [pc]; rfl
 /-- At the full-tile boundary x23 is 2032 bytes beyond the commitment
     base. Before that it is below the base. No separate sentinel is needed. -/
 private theorem beforeEnd (n : Nat) (lt : n < 174762) :
@@ -41,14 +41,16 @@ private theorem insideNext (t : Nat) (bt : t < 174762) (notEnd : t % 126 ≠ 125
   have hm : (t + 1) % 126 = t % 126 + 1 := by omega
   rw [if_pos bt, if_pos more, hm]
   split_ifs <;> omega
-theorem latch (o : Oracle) (s : MachineState) (t : Nat) (bt : t < 174762) (pos : s.pc = pcAt (tilePC t + 1007)) (f : Fixed t s) :
+theorem latch (o : Oracle) (s : MachineState) (t : Nat) (bt : t < 174762) (pos : s.pc = pcAt (tilePC t + 1007)) (f : Fixed t s)
+    (last : s.getReg .x10 = Z (5335159072+96*t)) :
     ∃ u, MRun o s (backCost t) u (backCost t) 0 ∧ u.pc = pcAt (tilePC (t + 1)) ∧ u.mem = s.mem ∧ Fixed (t + 1) u := by
-  obtain ⟨u, go, ip, mem, fx⟩ := increment o s t bt pos f
+  obtain ⟨u, go, ip, mem, fx⟩ := increment o s t bt pos f last
   by_cases edge126 : t % 126 = 125
   · have edge42 : t % 42 = 41 := by omega
-    have len : incrLength t = 5 := by simp [incrLength, edge42]
+    have edge3 : t % 3 = 2 := by omega
+    have len : incrLength t = 5 := by simp [incrLength, edge3, edge42]
     rw [len] at go ip
-    have reached : tilePC t + 1007 + 5 = 209253 := by simp only [tilePC, if_pos bt, edge126]
+    have reached : tilePC t + 1007 + 5 = 209169 := by simp only [tilePC, if_pos bt, edge126]
     rw [reached] at ip
     have mod0 : (t + 1) % 126 = 0 := by omega
     have cursor : u.getReg .x23 = Z (4096+24576*(t+1)+18416) := fx.origin .x23 ⟨.msg,18416⟩ rfl
@@ -62,7 +64,7 @@ theorem latch (o : Oracle) (s : MachineState) (t : Nat) (bt : t < 174762) (pos :
     · have eq : (u.getReg .x23).ult (u.getReg .x26) = false := by
         rw [cursor, fx.env.root, show t + 1 = 174762 by omega]; decide
       obtain ⟨v, done_, pc', m, regs⟩ := branchDone o u ip eq
-      have target : tilePC (t + 1) = 210063 := by simp [tilePC, more]
+      have target : tilePC (t + 1) = 210049 := by simp [tilePC, more]
       have bill : backCost t = 6 := by simp [backCost, len, edge126, more]
       rw [bill, target]; exact ⟨v, go.trans done_, pc', m.trans mem, fx.stable (fun q _ => regs q)⟩
   · have bill : backCost t = incrLength t := by simp [backCost, edge126]

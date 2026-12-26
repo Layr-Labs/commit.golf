@@ -54,10 +54,11 @@ theorem groupRun (o : Oracle) (d : Inputs) (t pc : Nat) (bt:t≤174762) (which:d
     (s : MachineState) (fixed:Fixed t s) (ip:s.pc=Late.pcAt pc) (xs : List Action) (ok:CheckCore d.count xs)
     (site:listed pc (instructions (t%126) xs)) (ed:listed (pc+(instructions (t%126) xs).length) (instructions (t%126) (finishOps (t%42))))
     (init:Known o.compression d t s (initialFacts d.count)) :
-    let n:=if d.count=64 then 702 else 1007
+    let n:=if d.count=64 then 716 else 1007
     let q:=if d.count=64 then 237 else 351
     ∃ u,MRun o s n u (n+7*q) q ∧ u.pc=Late.pcAt (pc+n) ∧ Fixed t u ∧
-      Known o.compression d t u (finalFacts d.count (t%42)) ∧ Kept t s u := by
+      Known o.compression d t u (finalFacts d.count (t%42)) ∧ Kept t s u ∧
+      u.getReg .x10 = Z (5335159072+96*t) := by
   obtain ⟨valid,good,area,src,len0,bill⟩:=ok
   have len:=(instructions_length (t%126) 0 xs).trans len0
   let f:=initFrame d.count
@@ -92,7 +93,7 @@ theorem groupRun (o : Oracle) (d : Inputs) (t pc : Nat) (bt:t≤174762) (which:d
     rcases List.mem_append.mp hx with h|h
     · exact all x (List.mem_append_left _ (List.mem_append_right _ h))
     · exact all x (List.mem_append_right _ h)
-  refine ⟨u,?_,?_,st.fixed,?_,?_⟩
+  refine ⟨u,?_,?_,st.fixed,?_,?_,?_⟩
   · have path:=go.trans last
     change MRun o s ((instructions (t%126) xs).length+5) u ((instructions (t%126) xs).length+7*queries xs+12) (queries xs+1) at path
     rw [len,bill] at path;split_ifs at * <;> exact path
@@ -104,4 +105,5 @@ theorem groupRun (o : Oracle) (d : Inputs) (t pc : Nat) (bt:t≤174762) (which:d
       · exact retainedData x (List.mem_append_left _ h)
     · exact retainedData x (List.mem_append_right _ h)
   · intro a n b l row rt fv;exact (finalFrame _ _ b rt).trans (frame _ _ b (fun w m=>coreSep w (List.all_eq_true.mp area w m) l row fv))
+  · exact st.src ⟨.l5,0⟩ rfl
 end CommitGolfCandidate.RungD.Tile

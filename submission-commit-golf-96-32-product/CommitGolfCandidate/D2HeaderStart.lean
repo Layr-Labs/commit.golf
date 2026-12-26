@@ -39,9 +39,10 @@ def regValues (t : Nat) (q : Reg) : Option Word :=
   match origin q with
   | some a=>some (Z (a.atTile t))
   | none=>match q with
-    | .x15=>some 24576 | .x16=>some 8832
+    | .x15=>some 24576 | .x16=>some 26496
     | .x28=>some 16383
-    | .x29=>some (Z (5335159072+4032*(t/42)+2016)) | .x30=>some 4032
+    | .x29=>some (Z (5335159072+4032*(t/42)+1936))
+    | .x24=>some (Z (5905584160+26496*(t/3)+13292))
     | _=>envRegs q
 theorem fixed_of_agrees {s t} (h : Agrees (regValues t) s) : Fixed t s :=
   ⟨⟨h _ _ rfl,h _ _ rfl,h _ _ rfl,h _ _ rfl⟩,
@@ -54,31 +55,31 @@ theorem agrees_of_fixed {s t} (f : Fixed t s) : Agrees (regValues t) s := by
   next a ha=>exact Option.some.inj e ▸ f.origin _ _ ha
   next ha=>
     cases q <;> simp only [envRegs,Option.some.injEq,reduceCtorEq] at e
-    all_goals subst v;first | rfl | exact f.env.mode | exact f.env.width | exact f.env.kind | exact f.env.root | exact f.stepMsg | exact f.stepRow | exact f.mask | exact f.five | exact f.fiveStep
-/-- Two message centers, one row center. x3 seeds the five row distances
-    and the message offsets before becoming a message displacement itself. -/
+    all_goals subst v;first | rfl | exact f.env.mode | exact f.env.width | exact f.env.kind | exact f.env.root | exact f.stepMsg | exact f.stepRow | exact f.mask | exact f.five | exact f.cursor
+/-- x24 starts in the center stripe. Build six distances using the
+    8192 seed and x30; reuse the message stride to build the row stride. -/
 def setupOps : List Instr := [
   .LUI .x22 258048,
   .ADDI .x22 .x22 320,
   .ADD .x22 .x22 .x26,
   .LUI .x29 253953,
-  .ADDI .x29 .x29 2304,
+  .ADDI .x29 .x29 2224,
   .ADD .x29 .x29 .x26,
-  .LUI .x24 393217,
-  .ADDI .x24 .x24 488,
+  .LUI .x24 393219,
+  .ADDI .x24 .x24 1036,
   .ADD .x24 .x24 .x26,
   .LUI .x15 6,
-  .LUI .x16 2,
-  .ADDI .x16 .x16 640,
+  .ADDI .x16 .x15 1920,
   .LUI .x28 4,
   .ADDI .x28 .x28 4095,
+  .LUI .x2 2,
+  .ADDI .x25 .x2 3004,
+  .ADDI .x27 .x2 3156,
+  .ADDI .x30 .x2 1268,
+  .ADDI .x2 .x2 12,
+  .ADDI .x19 .x30 1104,
+  .ADDI .x20 .x30 952,
   .LUI .x3 1,
-  .ADDI .x30 .x3 4032,
-  .ADDI .x25 .x3 152,
-  .ADDI .x27 .x3 3696,
-  .ADDI .x2 .x3 3144,
-  .ADDI .x19 .x3 2960,
-  .ADDI .x20 .x3 2592,
   .ADDI .x1 .x3 1968,
   .ADDI .x4 .x3 1200,
   .ADDI .x14 .x3 688,

@@ -6,7 +6,8 @@ namespace CommitGolfCandidate.RungD.Tile
 private def part0 : List Action := [
   .index .x23 .x18 true 15680,
   .chain 15680 16192,
-  .ptr false ⟨.x24, 1272, ⟨.rows,5824⟩⟩,
+  .entry 6040,
+  .rowVia false false 6040 5824,
   .hash (.first 63) ⟨.msg,16192⟩ ⟨.rows,5824⟩,
   .chain 16192 16288,
   .rowVia false false 5824 5856,
@@ -19,7 +20,8 @@ private def part0 : List Action := [
   .ptr5 false 32,
   .hash (.parent 0 21) ⟨.rows,5856⟩ ⟨.l5,32⟩,
   .index .x23 .x18 true 15680,
-  .ptr false ⟨.x24, 1088, ⟨.rows,5640⟩⟩,
+  .entry 6040,
+  .rowVia false false 6040 5640,
   .hash (.first 61) ⟨.msg,15680⟩ ⟨.rows,5640⟩,
   .chain 15680 15776,
   .rowVia false false 5640 5672,
@@ -54,7 +56,8 @@ private def part0 : List Action := [
   .ptr5 false 32,
   .hash (.parent 2 5) ⟨.l5,0⟩ ⟨.l5,32⟩,
   .index .x23 .x4 true 13120,
-  .ptr false ⟨.x24, 168, ⟨.rows,4720⟩⟩,
+  .entry 5088,
+  .rowVia false false 5088 4720,
   .hash (.first 51) ⟨.msg,13120⟩ ⟨.rows,4720⟩,
   .chain 13120 13216,
   .rowVia false false 4720 4752,
@@ -80,11 +83,12 @@ private def part0 : List Action := [
   .hash (.leaf 53) ⟨.rows,4872⟩ ⟨.rows,4816⟩,
   .rowVia true false 4816 4752,
   .ptr false ⟨.x0, 416, ⟨.mem,416⟩⟩,
-  .hash (.parent 0 17) ⟨.rows,4752⟩ ⟨.mem,416⟩,
-  .index .x23 .x3 true 12608,
-  .ptr false ⟨.x24, 4080, ⟨.rows,4536⟩⟩,
-  .hash (.first 49) ⟨.msg,12608⟩ ⟨.rows,4536⟩]
+  .hash (.parent 0 17) ⟨.rows,4752⟩ ⟨.mem,416⟩]
 private def part1 : List Action := [
+  .index .x23 .x3 true 12608,
+  .entry 5088,
+  .rowVia false false 5088 4536,
+  .hash (.first 49) ⟨.msg,12608⟩ ⟨.rows,4536⟩,
   .chain 12608 12704,
   .rowVia false false 4536 4568,
   .hash (.second 49) ⟨.msg,12704⟩ ⟨.rows,4568⟩,
@@ -113,7 +117,8 @@ private def part1 : List Action := [
   .ptr true ⟨.x0, 384, ⟨.mem,384⟩⟩,
   .hash (.parent 1 8) ⟨.mem,384⟩ ⟨.mem,384⟩,
   .index .x23 .x8 true 14656,
-  .ptr false ⟨.x24, 720, ⟨.rows,5272⟩⟩,
+  .entry 5088,
+  .rowVia false false 5088 5272,
   .hash (.first 57) ⟨.msg,14656⟩ ⟨.rows,5272⟩,
   .chain 14656 14752,
   .rowVia false false 5272 5304,
@@ -141,7 +146,7 @@ private def part1 : List Action := [
   .ptr false ⟨.x0, 288, ⟨.mem,288⟩⟩,
   .hash (.parent 0 19) ⟨.rows,5304⟩ ⟨.mem,288⟩,
   .index .x23 .x7 true 14144,
-  .ptr false ⟨.x24, 536, ⟨.rows,5088⟩⟩,
+  .entry 5088,
   .hash (.first 55) ⟨.msg,14144⟩ ⟨.rows,5088⟩,
   .chain 14144 14240,
   .rowVia false false 5088 5120,
@@ -159,13 +164,13 @@ private def part1 : List Action := [
   .hash (.second 56) ⟨.msg,14496⟩ ⟨.rows,5184⟩,
   .chain 14496 14400,
   .rowVia false false 5184 5152,
-  .hash (.first 56) ⟨.msg,14400⟩ ⟨.rows,5152⟩,
+  .hash (.first 56) ⟨.msg,14400⟩ ⟨.rows,5152⟩]
+private def part2 : List Action := [
   .rowVia true false 5152 5152,
   .hash (.leaf 56) ⟨.rows,5152⟩ ⟨.rows,5152⟩,
   .rowVia true false 5152 4968,
   .rowVia false false 5152 5088,
-  .hash (.leaf 54) ⟨.rows,4968⟩ ⟨.rows,5088⟩]
-private def part2 : List Action := [
+  .hash (.leaf 54) ⟨.rows,4968⟩ ⟨.rows,5088⟩,
   .rowVia true false 5088 5088,
   .ptr false ⟨.x0, 256, ⟨.mem,256⟩⟩,
   .hash (.parent 0 18) ⟨.rows,5088⟩ ⟨.mem,256⟩,
@@ -183,7 +188,8 @@ private def part2 : List Action := [
   .ptr5 false 32,
   .hash (.parent 4 1) ⟨.l5,0⟩ ⟨.l5,32⟩,
   .ptr true ⟨.x21, 2384, ⟨.msg,4416⟩⟩,
-  .rowIndex .x19 true 1592,
+  .entry 2728,
+  .rowVia false false 2728 1592,
   .hash (.first 17) ⟨.msg,4416⟩ ⟨.rows,1592⟩,
   .chain 4416 4512,
   .rowVia false false 1592 1624,
@@ -239,14 +245,15 @@ private def part2 : List Action := [
   .ptr false ⟨.x0, 640, ⟨.mem,640⟩⟩,
   .hash (.parent 0 4) ⟨.rows,1224⟩ ⟨.mem,640⟩,
   .ptr true ⟨.x0, 640, ⟨.mem,640⟩⟩,
-  .hash (.parent 1 2) ⟨.mem,640⟩ ⟨.mem,640⟩,
+  .hash (.parent 1 2) ⟨.mem,640⟩ ⟨.mem,640⟩]
+private def part3 : List Action := [
   .ptr true ⟨.x21, 3408, ⟨.msg,5440⟩⟩,
-  .rowIndex .x20 true 1960,
+  .entry 2728,
+  .rowVia false false 2728 1960,
   .hash (.first 21) ⟨.msg,5440⟩ ⟨.rows,1960⟩,
   .chain 5440 5536,
   .rowVia false false 1960 1992,
-  .hash (.second 21) ⟨.msg,5536⟩ ⟨.rows,1992⟩]
-private def part3 : List Action := [
+  .hash (.second 21) ⟨.msg,5536⟩ ⟨.rows,1992⟩,
   .rowVia true false 1992 1928,
   .hash (.leaf 21) ⟨.rows,1928⟩ ⟨.rows,1992⟩,
   .ptr true ⟨.x21, 3920, ⟨.msg,5952⟩⟩,
@@ -303,7 +310,9 @@ private def part3 : List Action := [
   .ptr true ⟨.x0, 640, ⟨.mem,640⟩⟩,
   .hash (.parent 2 1) ⟨.mem,640⟩ ⟨.mem,672⟩,
   .index .x21 .x4 true 832,
-  .rowIndex .x25 true 304,
+  .entry 2728,
+  .rowVia false false 2728 680,
+  .rowVia false false 680 304,
   .hash (.first 3) ⟨.msg,832⟩ ⟨.rows,304⟩,
   .chain 832 928,
   .rowVia false false 304 336,
@@ -317,7 +326,8 @@ private def part3 : List Action := [
   .rowVia false false 488 520,
   .hash (.second 5) ⟨.msg,1440⟩ ⟨.rows,520⟩,
   .chain 1440 1184,
-  .rowVia false false 520 400,
+  .rowVia false false 520 400]
+private def part4 : List Action := [
   .hash (.second 4) ⟨.msg,1184⟩ ⟨.rows,400⟩,
   .chain 1184 1088,
   .rowVia false false 400 368,
@@ -326,8 +336,7 @@ private def part3 : List Action := [
   .hash (.leaf 4) ⟨.rows,368⟩ ⟨.rows,368⟩,
   .rowVia true false 368 456,
   .rowVia false false 368 400,
-  .hash (.leaf 5) ⟨.rows,456⟩ ⟨.rows,400⟩]
-private def part4 : List Action := [
+  .hash (.leaf 5) ⟨.rows,456⟩ ⟨.rows,400⟩,
   .rowVia true false 400 336,
   .ptr false ⟨.x0, 416, ⟨.mem,416⟩⟩,
   .hash (.parent 0 1) ⟨.rows,336⟩ ⟨.mem,416⟩,
@@ -362,7 +371,8 @@ private def part4 : List Action := [
   .ptr true ⟨.x0, 384, ⟨.mem,384⟩⟩,
   .hash (.parent 1 0) ⟨.mem,384⟩ ⟨.mem,384⟩,
   .index .x21 .x8 true 2368,
-  .rowIndex .x27 true 856,
+  .entry 2728,
+  .rowVia false false 2728 856,
   .hash (.first 9) ⟨.msg,2368⟩ ⟨.rows,856⟩,
   .chain 2368 2464,
   .rowVia false false 856 888,
@@ -397,7 +407,8 @@ private def part4 : List Action := [
   .hash (.second 7) ⟨.msg,1952⟩ ⟨.rows,704⟩,
   .rowVia true false 704 640,
   .hash (.leaf 7) ⟨.rows,640⟩ ⟨.rows,704⟩,
-  .index .x21 .x6 true 1600,
+  .index .x21 .x6 true 1600]
+private def part5 : List Action := [
   .rowVia false false 704 552,
   .hash (.first 6) ⟨.msg,1600⟩ ⟨.rows,552⟩,
   .chain 1600 1696,
@@ -407,8 +418,7 @@ private def part4 : List Action := [
   .rowVia false false 584 768,
   .hash (.second 8) ⟨.msg,2208⟩ ⟨.rows,768⟩,
   .chain 2208 2112,
-  .rowVia false false 768 736]
-private def part5 : List Action := [
+  .rowVia false false 768 736,
   .hash (.first 8) ⟨.msg,2112⟩ ⟨.rows,736⟩,
   .rowVia true false 736 736,
   .hash (.leaf 8) ⟨.rows,736⟩ ⟨.rows,736⟩,
@@ -427,7 +437,7 @@ private def part5 : List Action := [
   .ptr true ⟨.x0, 640, ⟨.mem,640⟩⟩,
   .hash (.parent 3 0) ⟨.mem,640⟩ ⟨.mem,640⟩,
   .index .x21 .x6 false 10656,
-  .ptr false ⟨.x24, 3376, ⟨.rows,3832⟩⟩,
+  .entry 3832,
   .hash (.second 41) ⟨.msg,10656⟩ ⟨.rows,3832⟩,
   .chain 10656 10560,
   .rowVia false false 3832 3800,
@@ -455,7 +465,8 @@ private def part5 : List Action := [
   .ptr false ⟨.x0, 544, ⟨.mem,544⟩⟩,
   .hash (.parent 0 13) ⟨.rows,3648⟩ ⟨.mem,544⟩,
   .index .x21 .x9 false 9376,
-  .ptr false ⟨.x24, 2888, ⟨.rows,3344⟩⟩,
+  .entry 2880,
+  .rowVia false false 2880 3344,
   .hash (.second 36) ⟨.msg,9376⟩ ⟨.rows,3344⟩,
   .chain 9376 9280,
   .rowVia false false 3344 3312,
@@ -477,7 +488,8 @@ private def part5 : List Action := [
   .chain 9888 9792,
   .rowVia false false 3528 3496,
   .hash (.first 38) ⟨.msg,9792⟩ ⟨.rows,3496⟩,
-  .rowVia true false 3496 3496,
+  .rowVia true false 3496 3496]
+private def part6 : List Action := [
   .hash (.leaf 38) ⟨.rows,3496⟩ ⟨.rows,3496⟩,
   .rowVia true false 3496 3432,
   .ptr false ⟨.x0, 512, ⟨.mem,512⟩⟩,
@@ -485,11 +497,11 @@ private def part5 : List Action := [
   .ptr true ⟨.x0, 512, ⟨.mem,512⟩⟩,
   .hash (.parent 1 6) ⟨.mem,512⟩ ⟨.mem,512⟩,
   .index .x21 .x1 false 12192,
-  .ptr false ⟨.x24, 3928, ⟨.rows,4384⟩⟩,
+  .entry 3832,
+  .rowVia false false 3832 4384,
   .hash (.second 47) ⟨.msg,12192⟩ ⟨.rows,4384⟩,
   .chain 12192 12096,
-  .rowVia false false 4384 4352]
-private def part6 : List Action := [
+  .rowVia false false 4384 4352,
   .hash (.first 47) ⟨.msg,12096⟩ ⟨.rows,4352⟩,
   .chain 12096 11584,
   .rowVia false false 4352 4168,
@@ -514,7 +526,8 @@ private def part6 : List Action := [
   .ptr false ⟨.x0, 288, ⟨.mem,288⟩⟩,
   .hash (.parent 0 15) ⟨.rows,4200⟩ ⟨.mem,288⟩,
   .index .x21 .x14 false 10912,
-  .ptr false ⟨.x24, 3440, ⟨.rows,3896⟩⟩,
+  .entry 3832,
+  .rowVia false false 3832 3896,
   .hash (.second 42) ⟨.msg,10912⟩ ⟨.rows,3896⟩,
   .chain 10912 10816,
   .rowVia false false 3896 3864,
@@ -547,7 +560,7 @@ private def part6 : List Action := [
   .ptr true ⟨.x0, 512, ⟨.mem,512⟩⟩,
   .hash (.parent 2 3) ⟨.mem,512⟩ ⟨.mem,544⟩,
   .ptr true ⟨.x21, 1456, ⟨.msg,7584⟩⟩,
-  .ptr false ⟨.x24, 2272, ⟨.rows,2728⟩⟩,
+  .entry 2728,
   .hash (.second 29) ⟨.msg,7584⟩ ⟨.rows,2728⟩,
   .chain 7584 7488,
   .rowVia false false 2728 2696,
@@ -556,7 +569,8 @@ private def part6 : List Action := [
   .rowVia false false 2696 2512,
   .hash (.first 27) ⟨.msg,6976⟩ ⟨.rows,2512⟩,
   .chain 6976 7072,
-  .rowVia false false 2512 2544,
+  .rowVia false false 2512 2544]
+private def part7 : List Action := [
   .hash (.second 27) ⟨.msg,7072⟩ ⟨.rows,2544⟩,
   .rowVia true false 2544 2480,
   .hash (.leaf 27) ⟨.rows,2480⟩ ⟨.rows,2544⟩,
@@ -569,8 +583,7 @@ private def part6 : List Action := [
   .rowVia true false 2576 2576,
   .hash (.leaf 28) ⟨.rows,2576⟩ ⟨.rows,2576⟩,
   .rowVia true false 2576 2664,
-  .rowVia false false 2576 2608]
-private def part7 : List Action := [
+  .rowVia false false 2576 2608,
   .hash (.leaf 29) ⟨.rows,2664⟩ ⟨.rows,2608⟩,
   .rowVia true false 2608 2544,
   .ptr false ⟨.x0, 416, ⟨.mem,416⟩⟩,
@@ -606,7 +619,8 @@ private def part7 : List Action := [
   .ptr true ⟨.x0, 384, ⟨.mem,384⟩⟩,
   .hash (.parent 1 4) ⟨.mem,384⟩ ⟨.mem,384⟩,
   .index .x21 .x17 false 9120,
-  .ptr false ⟨.x24, 2824, ⟨.rows,3280⟩⟩,
+  .entry 2880,
+  .rowVia false false 2880 3280,
   .hash (.second 35) ⟨.msg,9120⟩ ⟨.rows,3280⟩,
   .chain 9120 9024,
   .rowVia false false 3280 3248,
@@ -634,9 +648,10 @@ private def part7 : List Action := [
   .ptr false ⟨.x0, 288, ⟨.mem,288⟩⟩,
   .hash (.parent 0 11) ⟨.rows,3096⟩ ⟨.mem,288⟩,
   .ptr true ⟨.x21, 1872, ⟨.msg,8000⟩⟩,
-  .ptr false ⟨.x24, 2424, ⟨.rows,2880⟩⟩,
+  .entry 2880,
   .hash (.first 31) ⟨.msg,8000⟩ ⟨.rows,2880⟩,
-  .chain 8000 8096,
+  .chain 8000 8096]
+private def part8 : List Action := [
   .rowVia false false 2880 2912,
   .hash (.second 31) ⟨.msg,8096⟩ ⟨.rows,2912⟩,
   .rowVia true false 2912 2848,
@@ -650,8 +665,7 @@ private def part7 : List Action := [
   .chain 7744 8352,
   .rowVia false false 2760 2976,
   .hash (.second 32) ⟨.msg,8352⟩ ⟨.rows,2976⟩,
-  .chain 8352 8256]
-private def part8 : List Action := [
+  .chain 8352 8256,
   .rowVia false false 2976 2944,
   .hash (.first 32) ⟨.msg,8256⟩ ⟨.rows,2944⟩,
   .rowVia true false 2944 2944,

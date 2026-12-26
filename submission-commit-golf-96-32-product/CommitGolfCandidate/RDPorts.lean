@@ -5,14 +5,12 @@ open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 R4
 open RungA.Kernel (Stable stableReg)
 local instance (r : Reg) : Decidable (stableReg r) := inferInstanceAs (Decidable (_ ∧ _ ∧ _))
 instance (f : Fact) : Decidable f.fit := inferInstanceAs (Decidable (Fits _ _))
-/-- Tile-local row center and the five distances to outlying entry points.
-    Distances are absolute constants, not tile addresses. Most row pointers
-    instead reuse the live x10 or x12 port from the preceding call. -/
+/-- x24 is a three-tile cursor, recorded separately in `Fixed`.
+    Six signed distances handle the two outer stripes. -/
 def origin : Reg→Option Addr
  | .x0=>some ⟨.mem,0⟩ | .x22=>some ⟨.roots,0⟩
- | .x24=>some ⟨.rows,4552⟩
- | .x25=>some ⟨.mem,4248⟩ | .x27=>some ⟨.mem,3696⟩
- | .x2=>some ⟨.mem,3144⟩ | .x19=>some ⟨.mem,2960⟩ | .x20=>some ⟨.mem,2592⟩
+ | .x25=>some ⟨.mem,7100⟩ | .x27=>some ⟨.mem,7252⟩ | .x2=>some ⟨.mem,8204⟩
+ | .x19=>some ⟨.mem,10564⟩ | .x20=>some ⟨.mem,10412⟩ | .x30=>some ⟨.mem,9460⟩
  | .x21=>some ⟨.msg,6128⟩ | .x23=>some ⟨.msg,18416⟩
  | .x1=>some ⟨.mem,6064⟩ | .x3=>some ⟨.mem,5808⟩
  | .x4=>some ⟨.mem,5296⟩ | .x14=>some ⟨.mem,4784⟩
@@ -32,16 +30,16 @@ structure Fixed (g : Nat) (s : MachineState) : Prop where
   env : Env s
   origin : ∀ r a,Tile.origin r=some a → s.getReg r=Z (a.atTile g)
   stepMsg : s.getReg .x15=24576
-  stepRow : s.getReg .x16=8832
+  stepRow : s.getReg .x16=26496
   mask : s.getReg .x28=16383
-  five : s.getReg .x29=Z (5335159072+4032*(g/42)+2016)
-  fiveStep : s.getReg .x30=4032
+  five : s.getReg .x29=Z (5335159072+4032*(g/42)+1936)
+  cursor : s.getReg .x24=Z (5905584160+26496*(g/3)+13292)
 theorem Fixed.stable {t s u} (f:Fixed t s) (h:Stable s u) : Fixed t u := by
   refine ⟨⟨(h _ (by decide)).trans f.env.mode,(h _ (by decide)).trans f.env.kind,
     (h _ (by decide)).trans f.env.width,(h _ (by decide)).trans f.env.root⟩,?_,
     (h _ (by decide)).trans f.stepMsg,(h _ (by decide)).trans f.stepRow,
     (h _ (by decide)).trans f.mask,
-    (h _ (by decide)).trans f.five,(h _ (by decide)).trans f.fiveStep⟩
+    (h _ (by decide)).trans f.five,(h _ (by decide)).trans f.cursor⟩
   intro r a v
   have ok : stableReg r:=by cases r <;> first | decide | simp [Tile.origin] at v
   exact (h _ ok).trans (f.origin _ _ v)
@@ -50,7 +48,7 @@ theorem Fixed.masked {t s u} (f:Fixed t s) (h:∀ q : Reg,q≠.x31 → u.getReg 
     (h _ (by decide)).trans f.env.width,(h _ (by decide)).trans f.env.root⟩,?_,
     (h _ (by decide)).trans f.stepMsg,(h _ (by decide)).trans f.stepRow,
     (h _ (by decide)).trans f.mask,
-    (h _ (by decide)).trans f.five,(h _ (by decide)).trans f.fiveStep⟩
+    (h _ (by decide)).trans f.five,(h _ (by decide)).trans f.cursor⟩
   intro r a e
   have ne:r≠.x31:=by rintro rfl;cases e
   exact (h _ ne).trans (f.origin _ _ e)

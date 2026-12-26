@@ -8,12 +8,19 @@ set_option maxHeartbeats 900000
 namespace CommitGolfCandidate.RungD.Tile
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 R4
 attribute [local irreducible] R4.DetRun readBuffer Late.treeNode
-def bulkSteps (k : Nat) := 1010 * k + 2 * (k / 42) + 2 * (k / 126) - (if 174762 ≤ k then 1 else 0)
-def bulkCycles (k : Nat) := 3467 * k + 2 * (k / 42) + 2 * (k / 126) - (if 174762 ≤ k then 1 else 0)
+def bulkSteps (k : Nat) := 1009 * k + k / 3 + 2 * (k / 42) + 2 * (k / 126) - (if 174762 ≤ k then 1 else 0)
+def bulkCycles (k : Nat) := 3466 * k + k / 3 + 2 * (k / 42) + 2 * (k / 126) - (if 174762 ≤ k then 1 else 0)
 private theorem clocks (t : Nat) (b : t < 174762) :
     bulkSteps t + (1007 + backCost t) = bulkSteps (t + 1) ∧ bulkCycles t + (3464 + backCost t) = bulkCycles (t + 1) := by
+  -- Account for each independent wrap separately, without enumerating
+  -- combinations of three divisibility tests and two end conditions.
+  have rows : t/3 + (if t%3 = 2 then 1 else 0) = (t+1)/3 := by split <;> omega
+  have roots : 2*(t/42) + (if t%42 = 41 then 2 else 0) = 2*((t+1)/42) := by split <;> omega
+  have jump : 2*(t/126) + (if t%126 = 125 then (if t+1 < 174762 then 2 else 1) else 0) +
+      (if 174762 ≤ t+1 then 1 else 0) = 2*((t+1)/126) := by split_ifs <;> omega
   unfold bulkSteps bulkCycles backCost incrLength
-  split_ifs <;> omega
+  rw [if_neg (Nat.not_le.mpr b)]
+  omega
 private theorem here (t : Nat) (b : t < 174762) :
     listed (tilePC t) (instructions (t % 126) fullCore) ∧ listed (tilePC t + (instructions (t % 126) fullCore).length) (instructions (t % 126) (finishOps (t % 42))) := by
   have len : (instructions (t % 126) fullCore).length = 1002 := (instructions_length _ 0 _).trans fullFacts.2.2.2.2.1
@@ -33,24 +40,24 @@ theorem tiles (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip : s.p
     let d := inputs o m r k
     have count : d.count = 96 := by change min 96 (16777216 - 96 * k) = 96; omega
     obtain ⟨site, end_⟩ := here k bound
-    obtain ⟨u, body, pos, f, data, out⟩ := groupRun o d k _ bound.le (Or.inr count) a fa pa fullCore (by rw [count]; exact fullFacts) site end_ (startGroup bound.le sa)
+    obtain ⟨u, body, pos, f, data, out, last⟩ := groupRun o d k _ bound.le (Or.inr count) a fa pa fullCore (by rw [count]; exact fullFacts) site end_ (startGroup bound.le sa)
     simp only [count, show ¬96 = 64 by decide, ite_false] at body pos
     have next := finishGroup bound.le sa out data
-    obtain ⟨v, latch_, vp, mem, vf⟩ := latch o u k bound pos f
+    obtain ⟨v, latch_, vp, mem, vf⟩ := latch o u k bound pos f last
     obtain ⟨steps, cycles⟩ := clocks k bound
     have run := pre.trans (body.trans latch_)
     change MRun o s (bulkSteps k + (1007 + backCost k)) v (bulkCycles k + (3464 + backCost k)) (351 * k + (351 + 0)) at run
     rw [steps, cycles] at run
     exact ⟨v, by simpa only [Nat.mul_succ] using run, vp, vf, next.same mem⟩
 theorem cacheLoop (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip : s.pc = Late.pcAt 81952) (e : Env s)
-    (st : State o m r 0 s) : ∃ u, MRun o s 176521452 u 605913345 61341699 ∧ u.pc = Late.pcAt 210765 ∧ Env u ∧
+    (st : State o m r 0 s) : ∃ u, MRun o s 176404958 u 605796851 61341699 ∧ u.pc = Late.pcAt 210765 ∧ Env u ∧
       u.getReg .x28 = 16383 ∧ State o m r 174763 u := by
   obtain ⟨v, head, pc, mem, fx⟩ := setup o s ip e
   obtain ⟨a, bulk, pa, fa, sa⟩ := tiles o m r v pc fx (st.same mem) 174762 le_rfl
   obtain ⟨site, tail⟩ := raggedListed
-  have len : (instructions (174762 % 126) raggedCore).length = 697 := (instructions_length _ 0 _).trans raggedFacts.2.2.2.2.1
-  have end_ : listed (210063 + (instructions (174762 % 126) raggedCore).length) (instructions (174762 % 126) (finishOps (174762 % 42))) := by rw [len]; exact tail
-  obtain ⟨b, body, pb, fb, data, out⟩ := groupRun o (inputs o m r 174762) 174762 210063 le_rfl (Or.inl rfl) a fa pa raggedCore raggedFacts site end_ (startGroup le_rfl sa)
+  have len : (instructions (174762 % 126) raggedCore).length = 711 := (instructions_length _ 0 _).trans raggedFacts.2.2.2.2.1
+  have end_ : listed (210049 + (instructions (174762 % 126) raggedCore).length) (instructions (174762 % 126) (finishOps (174762 % 42))) := by rw [len]; exact tail
+  obtain ⟨b, body, pb, fb, data, out, _⟩ := groupRun o (inputs o m r 174762) 174762 210049 le_rfl (Or.inl rfl) a fa pa raggedCore raggedFacts site end_ (startGroup le_rfl sa)
   exact ⟨b, (head.trans bulk).trans body, pb, fb.env, fb.mask, finishGroup le_rfl sa out data⟩
 theorem lowPhase : RungD.LowPhase := by
   intro o m r s draw

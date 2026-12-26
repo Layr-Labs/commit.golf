@@ -8,7 +8,7 @@ namespace CommitGolfCandidate.RungD.Tile
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 R4 Late
 open RungA.Kernel (Write Assigned Stable stableReg setPointer)
 attribute [local irreducible] execute readBuffer writeBits R4.DetRun
-def imm5 (g off : Nat) : BitVec 12 := BitVec.ofNat 12 (96*g+off+2080)
+def imm5 (g off : Nat) : BitVec 12 := BitVec.ofNat 12 (96*g+off+2160)
 /-- Only message centers and invariant offsets may use the indexed form.
     Check the displacement modulo 2^64, just as for immediate ports. -/
 def indexOK (base delta : Reg) (neg : Bool) (off : Nat) : Bool :=
@@ -20,10 +20,10 @@ def indexOK (base delta : Reg) (neg : Bool) (off : Nat) : Bool :=
 def indexOp (base delta : Reg) (neg : Bool) : Instr :=
   if neg then .SUB .x10 base delta else .ADD .x10 base delta
 
-/-- The row equivalent of an indexed message address, targeting x12. -/
+/-- Validate an outer-stripe displacement relative to the three-tile cursor. -/
 def rowIndexOK (delta : Reg) (neg : Bool) (off : Nat) : Bool :=
   match origin delta with
-  | some b => decide (b.space = .mem ∧ Z 4552 + (if neg then -Z b.off else Z b.off) = Z off)
+  | some b => decide (b.space = .mem ∧ Z 13292 + (if neg then -Z b.off else Z b.off) = Z off)
   | none => false
 
 def rowIndexOp (delta : Reg) (neg : Bool) : Instr :=
@@ -31,11 +31,26 @@ def rowIndexOp (delta : Reg) (neg : Bool) : Instr :=
 
 def viaImm (a b : Nat) := BitVec.ofNat 12 (b+4096-a)
 
+/-- The six restarts pair under `off ↦ 8920 - off`. -/
+def entryReg : Nat → Reg
+ | 6192 => .x25 | 6040 => .x27 | 5088 => .x2
+ | 2728 => .x19 | 2880 => .x20 | _ => .x30
+
+def entryOp (j off : Nat) : Instr :=
+  if j % 3 = 0 then rowIndexOp (entryReg off) true
+  else if j % 3 = 1 then .ADDI .x12 .x24 (viaImm 4460 off)
+  else rowIndexOp (entryReg (8920-off)) false
+
+def entryOK (off : Nat) : Bool :=
+  rowIndexOK (entryReg off) true off &&
+  (decide (Z 13292 + signExtend12 (viaImm 4460 off) = Z (8832+off)) &&
+    rowIndexOK (entryReg (8920-off)) false (17664+off))
+
 inductive Action
  | ptr (src : Bool) (p : Port)
  | index (base delta : Reg) (neg : Bool) (off : Nat)
  | ptr5 (src : Bool) (off : Nat)
- | rowIndex (delta : Reg) (neg : Bool) (off : Nat)
+ | entry (off : Nat)
  | rowVia (src fromSrc : Bool) (prior off : Nat)
  | hash (q : Query) (src dst : Addr)
  | clear (useSrc : Bool) (base : Addr) (off : Nat)
@@ -45,7 +60,7 @@ def Action.ops (j : Nat) : Action→List Instr
  | .ptr b p=>[.ADDI (if b then .x10 else .x12) p.reg p.imm]
  | .index a b neg _=>[indexOp a b neg]
  | .ptr5 b off=>[.ADDI (if b then .x10 else .x12) .x29 (imm5 (j%42) off)]
- | .rowIndex r neg _=>[rowIndexOp r neg]
+ | .entry off=>[entryOp j off]
  | .rowVia b fromSrc a off=>[.ADDI (if b then .x10 else .x12) (if fromSrc then .x10 else .x12) (viaImm a off)]
  | .hash q _ _=>hashOps q
  | .clear b _ off=>clears (if b then .x10 else .x0) off
@@ -53,7 +68,7 @@ def Action.ops (j : Nat) : Action→List Instr
 theorem Action.ops_length (a : Action) (g g' : Nat) : (a.ops g).length=(a.ops g').length := by
   cases a <;> rfl
 def Action.out : Action→Option Fact
- | .ptr ..=>none | .index ..=>none | .ptr5 ..=>none | .rowIndex .. | .rowVia ..=>none | .hash q _ a=>some ⟨a,q.output⟩ | .clear _ a off=>some ⟨a.next off,.zero32⟩ | .chain ..=>none
+ | .ptr ..=>none | .index ..=>none | .ptr5 ..=>none | .entry .. | .rowVia ..=>none | .hash q _ a=>some ⟨a,q.output⟩ | .clear _ a off=>some ⟨a.next off,.zero32⟩ | .chain ..=>none
 def Action.costQ : Action→Nat | .hash ..=>1 | _=>0
 structure Frame where
   src : Option Addr
@@ -63,7 +78,7 @@ def Action.next (a : Action) (f : Frame) : Frame := match a with
  | .ptr true p=>{f with src:=some p.dest} | .ptr false p=>{f with dst:=some p.dest}
  | .index _ _ _ off=>{f with src:=some ⟨.msg,off⟩}
  | .ptr5 true off=>{f with src:=some ⟨.l5,off⟩} | .ptr5 false off=>{f with dst:=some ⟨.l5,off⟩}
- | .rowIndex _ _ off=>{f with dst:=some ⟨.rows,off⟩}
+ | .entry off=>{f with dst:=some ⟨.rows,off⟩}
  | .rowVia true _ _ off=>{f with src:=some ⟨.rows,off⟩} | .rowVia false _ _ off=>{f with dst:=some ⟨.rows,off⟩}
  | .hash q _ d=>{f with facts:=⟨d,q.output⟩::f.facts}
  | .clear _ base off=>{f with facts:=⟨base.next off,.zero32⟩::f.facts}
@@ -71,25 +86,25 @@ def Action.next (a : Action) (f : Frame) : Frame := match a with
 def Action.ok (count : Nat) (f : Frame) : Action→Bool
  | .ptr _ p=>p.ok
  | .index a b neg off=>indexOK a b neg off
- | .ptr5 _ off=>decide (off≤64)
- | .rowIndex r neg off=>rowIndexOK r neg off
+ | .ptr5 _ off=>decide (off≤32)
+ | .entry off=>entryOK off
  | .rowVia _ fromSrc a off=>decide ((if fromSrc then f.src else f.dst)=some ⟨.rows,a⟩ ∧
       Z a + signExtend12 (viaImm a off) = Z off)
  | .hash q a b=>decide (f.src=some a ∧ f.dst=some b ∧ Fits a 96 ∧ Fits b 32) && q.legal count && Good f.facts (q.needs count a)
  | .clear src a off=>decide (off+24<2048 ∧ Fits (a.next off) 32 ∧ (if src then f.src=some a else a=⟨.mem,0⟩))
  | .chain a b=>decide (f.src=some ⟨.msg,a⟩ ∧ b<a+2048 ∧ a≤b+2048)
-theorem five_resolve (t off : Nat) (bo : off≤64) :
-    Z (5335159072+4032*(t/42)+2016)+signExtend12 (imm5 (t%42) off)=Z ((Addr.mk .l5 off).atTile t) := by
+theorem five_resolve (t off : Nat) (bo : off≤32) :
+    Z (5335159072+4032*(t/42)+1936)+signExtend12 (imm5 (t%42) off)=Z ((Addr.mk .l5 off).atTile t) := by
   have split:t=42*(t/42)+t%42:=(Nat.div_add_mod t 42).symm
   have gl:t%42<42:=Nat.mod_lt _ (by decide)
   change _=Z (5335159072+96*t+off)
   unfold imm5
-  by_cases big:2016≤96*(t%42)+off
-  · have e:BitVec.ofNat 12 (96*(t%42)+off+2080)=BitVec.ofNat 12 (96*(t%42)+off-2016):=by
+  by_cases big:1936≤96*(t%42)+off
+  · have e:BitVec.ofNat 12 (96*(t%42)+off+2160)=BitVec.ofNat 12 (96*(t%42)+off-1936):=by
       apply BitVec.eq_of_toNat_eq;simp only [BitVec.toNat_ofNat];omega
     rw [e,add_signExtend12_ofNat_small _ _ (by omega)]
     exact congrArg (BitVec.ofNat 64) (by omega)
-  · have e:BitVec.ofNat 12 (96*(t%42)+off+2080)=BitVec.ofNat 12 (4096-(2016-(96*(t%42)+off))):=by
+  · have e:BitVec.ofNat 12 (96*(t%42)+off+2160)=BitVec.ofNat 12 (4096-(1936-(96*(t%42)+off))):=by
       apply BitVec.eq_of_toNat_eq;simp only [BitVec.toNat_ofNat];omega
     rw [e,add_signExtend12_neg' _ _ (by omega) (by omega) (by omega)]
     exact congrArg (BitVec.ofNat 64) (by omega)
@@ -148,15 +163,15 @@ private theorem rowIndexStep (o : Oracle) (s : MachineState) (t p : Nat) (delta 
     (neg : Bool) (off : Nat) (fx : Fixed t s) (ok : rowIndexOK delta neg off = true)
     (site : Site p (rowIndexOp delta neg)) (pc : s.pc = pcAt p) :
     ∃ u, MRun o s 1 u 1 0 ∧ u.pc = pcAt (p+1) ∧ u.mem = s.mem ∧
-      u.getReg .x12 = Z ((Addr.mk .rows off).atTile t) ∧
+      u.getReg .x12 = Z (5905584160+26496*(t/3)+off) ∧
       ∀ r, Reg.x12 ≠ r → u.getReg r = s.getReg r := by
   unfold rowIndexOK at ok
   split at ok
   next b hb =>
     obtain ⟨fixed, value⟩ := of_decide_eq_true ok
     have eqn : s.getReg .x24 + (if neg then -s.getReg delta else s.getReg delta) =
-        Z ((Addr.mk .rows off).atTile t) := by
-      rw [fx.origin .x24 ⟨.rows,4552⟩ rfl, fx.origin _ _ hb]
+        Z (5905584160+26496*(t/3)+off) := by
+      rw [fx.cursor, fx.origin _ _ hb]
       simp only [Addr.atTile, fixed, Nat.zero_add, Z, BitVec.ofNat_add, BitVec.add_assoc] at value ⊢
       rw [value]
     refine ⟨execInstrBr s (rowIndexOp delta neg), ?_, ?_, ?_, ?_, ?_⟩
@@ -170,6 +185,32 @@ private theorem rowIndexStep (o : Oracle) (s : MachineState) (t p : Nat) (delta 
         rw [BitVec.sub_eq_add_neg]; exact eqn
     · intro r ne; cases neg <;> exact MachineState.getReg_setReg_ne _ _ _ _ ne
   next => contradiction
+
+private theorem entryStep (o : Oracle) (s : MachineState) (t p off : Nat)
+    (fx : Fixed t s) (ok : entryOK off = true)
+    (site : Site p (entryOp (t%126) off)) (pc : s.pc = pcAt p) :
+    ∃ u, MRun o s 1 u 1 0 ∧ u.pc = pcAt (p+1) ∧ u.mem = s.mem ∧
+      u.getReg .x12 = Z ((Addr.mk .rows off).atTile t) ∧
+      ∀ r, Reg.x12 ≠ r → u.getReg r = s.getReg r := by
+  obtain ⟨lo,rest⟩ := Bool.and_eq_true_iff.mp ok
+  obtain ⟨mid,hi⟩ := Bool.and_eq_true_iff.mp rest
+  have phase : t % 126 % 3 = t % 3 := by omega
+  unfold entryOp at site
+  rw [phase] at site
+  rcases (show t%3=0 ∨ t%3=1 ∨ t%3=2 by omega) with z|z|z
+  · rw [if_pos z] at site
+    rw [show (Addr.mk .rows off).atTile t = 5905584160+26496*(t/3)+off by change 5905584160+8832*t+off = _; omega]
+    exact rowIndexStep o s t p _ _ _ fx lo site pc
+  · rw [if_neg (by omega), if_pos z] at site
+    have v := of_decide_eq_true mid
+    have eq : s.getReg .x24 + signExtend12 (viaImm 4460 off) = Z ((Addr.mk .rows off).atTile t) := by
+      rw [fx.cursor, show (Addr.mk .rows off).atTile t = 5905584160+26496*(t/3)+(8832+off) by change 5905584160+8832*t+off = _; omega]
+      simp only [Z, BitVec.ofNat_add, BitVec.add_assoc] at v ⊢
+      rw [v]
+    exact setPointer o s p .x12 .x24 _ _ (by decide) site pc eq
+  · rw [if_neg (by omega), if_neg (by omega)] at site
+    rw [show (Addr.mk .rows off).atTile t = 5905584160+26496*(t/3)+(17664+off) by change 5905584160+8832*t+off = _; omega]
+    exact rowIndexStep o s t p _ _ _ fx hi site pc
 
 theorem applyOne (o : Oracle) (d : Inputs) (t : Nat) (bt:t≤174762) (f : Frame) (s : MachineState)
     (st : Sound o d t f s) (i : Action) (valid:i.ok d.count f=true) (p : Nat) (site:listed p (i.ops (t%126))) (pc:s.pc=pcAt p) :
@@ -193,7 +234,7 @@ theorem applyOne (o : Oracle) (d : Inputs) (t : Nat) (bt:t≤174762) (f : Frame)
       fun x e=>(regs _ (by decide)).trans (st.dst x e),st.data.mem eqm⟩,
       fun x n _ _=>readBuffer_of_mem_eq eqm x n⟩
   | ptr5 src off=>
-    have small:off≤64:=of_decide_eq_true valid
+    have small:off≤32:=of_decide_eq_true valid
     have m42:(t%126)%42=t%42:=by omega
     have eqv:s.getReg .x29+signExtend12 (imm5 ((t%126)%42) off)=Z ((Addr.mk .l5 off).atTile t):=by
       rw [m42,st.fixed.five];exact five_resolve t off small
@@ -204,8 +245,8 @@ theorem applyOne (o : Oracle) (d : Inputs) (t : Nat) (bt:t≤174762) (f : Frame)
     cases src with
     | false=>exact ⟨st.fixed.stable stable,fun a v=>(regs _ (by decide)).trans (st.src a v),fun a v=>Option.some.inj v ▸ ok,st.data.mem eqm⟩
     | true=>exact ⟨st.fixed.stable stable,fun a v=>Option.some.inj v ▸ ok,fun a v=>(regs _ (by decide)).trans (st.dst a v),st.data.mem eqm⟩
-  | rowIndex delta neg off=>
-    obtain ⟨u,go,ip,eqm,ok,regs⟩ := rowIndexStep o s t p delta neg off st.fixed valid
+  | entry off=>
+    obtain ⟨u,go,ip,eqm,ok,regs⟩ := entryStep o s t p off st.fixed valid
       (listHere site 0 (by simp [Action.ops])) pc
     have stable : Stable s u := fun q h => regs q h.2.1.symm
     exact ⟨u,go,ip,⟨st.fixed.stable stable,fun x e=>(regs _ (by decide)).trans (st.src x e),

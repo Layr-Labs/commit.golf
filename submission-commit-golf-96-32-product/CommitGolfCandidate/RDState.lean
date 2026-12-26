@@ -69,6 +69,13 @@ theorem finishGroup {o m r t s u} (bt:t≤174762)
   · intro i lo
     have z:=padRange i.val
     exact (keptRow _ _ _ (by have:=i.isLt;omega) (by omega) z.1 z.2).trans (st.pad i (by omega))
+  · intro j l b a ha
+    have lo : 4096 ≤ stripe j+a := by unfold stripe Late.rowBase; omega
+    have fit : stripe j+a+32 ≤ 2^64 := by unfold stripe Late.rowBase; omega
+    refine (kept _ _ fit lo (Or.inr ?_) (Or.inr ?_) (Or.inr ?_)).trans (st.fresh j (by omega) b a ha)
+    · unfold stripe; omega
+    · unfold stripe Late.rowBase; omega
+    · unfold stripe Late.rowBase fiveRow; omega
   · intro h lo hi
     have m:h∈([2,3,4,5,6]:List Nat):=by simp;omega
     have fact:=facts ⟨⟨.mem,128*h+64⟩,.zero32⟩ (by apply List.mem_append_left;apply List.mem_append_right;apply List.mem_append_left;apply List.mem_append_left;exact List.mem_map.mpr ⟨h,m,rfl⟩)

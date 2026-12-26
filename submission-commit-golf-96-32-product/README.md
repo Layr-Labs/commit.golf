@@ -1,3 +1,34 @@
+# Six row restarts per tile, one row advance per three tiles
+
+`Certificate submission 69353 836199654 97349` gives **836,297,003 cycles**
+and **69,353 proof bytes**: **57,999,706,049,059** on product. The same
+candidate is used on the two 96-to-32 tracks. Only the commit code changes.
+
+* `D2CoreFull` schedules the 32 triples in six stretches. Two intermediate
+  pairs use row offsets 5456 and 3248 before the corresponding leaf writes.
+  `RDPrehash` and `RDState` establish and preserve the zero third lanes at
+  5520 and 3312. `CheckCore` checks liveness, including every later reuse.
+* The six starts 6192, 6040, 5088, 2728, 2880 and 3832 pair about 4460.
+  `x24` points there in the **middle** tile of three. `RDStep.entryOp`
+  subtracts a distance on the first, uses a signed immediate on the second,
+  and adds the paired distance on the third. The latch adds 26496 to x24
+  only after the third tile. All other row assignments use the live ports.
+* To free x30, the L5 center moves to 1936. The last root hash preserves
+  `x10`, so `ADDI x29,x10,2032` establishes the next center every 42 tiles.
+  The loop branch and jump are at 209169 and 209170. The 64-leaf tail now
+  starts at 210049, still reaching 210765. `RDLoop.cacheLoop` costs
+  176,404,958 steps / 605,796,851 cycles / 61,341,699 queries.
+* Relative to `af1ca0a2-e72e-4c27-8518-f68966bd3d3c`, the saving is
+  `1387 × (126 - 42) - 14 = 116494` cycles. Opening, check, proof format,
+  query counts, and all code from the tail's final root onwards are unchanged.
+
+For admission, run `python3 verifier/check_submission.py` with this directory
+as argument. For full verification use `python3 scripts/run.py --track`
+with `commit-golf-96-32-product` or `commit-golf-96-32-pareto` on a supported
+host. The ordinary repository build does not select the required 96-byte width.
+
+## Earlier versions (historical scores)
+
 # One row cursor for the 96-leaf cache loop
 
 `Certificate submission 69353 836316148 97349` gives **836,413,497 prover
