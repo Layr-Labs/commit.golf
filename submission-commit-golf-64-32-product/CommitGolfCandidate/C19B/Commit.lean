@@ -7,7 +7,7 @@ set_option autoImplicit false
 set_option maxRecDepth 8192
 set_option maxHeartbeats 1600000
 
-theorem upper {s : MachineState} (h : Ready header7 0 0 s) : Good s 5293331 473087 := by
+theorem upper {s : MachineState} (h : Ready header7 0 0 s) : Good s 5293539 473087 := by
   apply upperPath 0 (by decide) s h 1 0
   intro n hn
   exact halt (direct hn.1 (by decide) (show read haltSite.pc = .ECALL from rfl) (by simp))
@@ -104,15 +104,15 @@ theorem permLoop (k u : Nat) (e : k+u = 2047) (s : MachineState) (h : Ready perm
       (by decide +kernel) (lift_ok (2*u+1))
       (fun m hm => ih (u+1) (by omega) m (by simpa [Nat.mul_add] using hm))
 
-theorem groupLoop (k u : Nat) (e : k+u = 2047) (s : MachineState) (h : Ready groupsA (2*u) 0 s)
+theorem groupLoop (k u : Nat) (e : k+u = 1023) (s : MachineState) (h : Ready groupsA (4*u) 0 s)
     (c' q' : Nat) (tail : ∀ n, Ready header7 0 0 n → Good n c' q') :
-    Good s (81538*k + 81537 + c') (8064*k + 8064 + q') := by
+    Good s (163074*k + 163073 + c') (16128*k + 16128 + q') := by
   induction k generalizing u s with
   | zero =>
-    have hu : u = 2047 := by omega
+    have hu : u = 1023 := by omega
     subst u
-    rw [show 81538*0 + 81537 + c' = 81536+(1+c') by omega, show 8064*0 + 8064 + q' = 8064+q' by omega]
-    apply groupBody (2*2047) (by omega) s h
+    rw [show 163074*0 + 163073 + c' = 163072+(1+c') by omega, show 16128*0 + 16128 + q' = 16128+q' by omega]
+    apply groupBody (4*1023) (by omega) s h
     intro n hn
     have x := hn.2 .x12 ⟨4851518448,2949120,0⟩ rfl
     have y := hn.2.fixed (r := .x20) (v := 16928164848) rfl (by decide)
@@ -120,20 +120,20 @@ theorem groupLoop (k u : Nat) (e : k+u = 2047) (s : MachineState) (h : Ready gro
     have eq : n.getReg .x12 = n.getReg .x20 := BitVec.eq_of_toNat_eq (by unfold regs at x y; omega)
     exact latchOut (r1 := .x12) (r2 := .x20) (X := header7) hn (by decide) rfl rfl eq (by decide +kernel) tail
   | succ k ih =>
-    rw [show 81538*(k+1) + 81537 + c' = 81536+(1+(1+(81538*k + 81537 + c'))) by omega,
-        show 8064*(k+1) + 8064 + q' = 8064+(8064*k + 8064 + q') by omega]
-    apply groupBody (2*u) (by omega) s h
+    rw [show 163074*(k+1) + 163073 + c' = 163072+(1+(1+(163074*k + 163073 + c'))) by omega,
+        show 16128*(k+1) + 16128 + q' = 16128+(16128*k + 16128 + q') by omega]
+    apply groupBody (4*u) (by omega) s h
     intro n hn
     have x := hn.2 .x12 ⟨4851518448,2949120,0⟩ rfl
     have y := hn.2.fixed (r := .x20) (v := 16928164848) rfl (by decide)
     simp only [F.val,F.raw,modulus] at x
     have ne : n.getReg .x12 ≠ n.getReg .x20 := by
       intro e'; have z := congrArg BitVec.toNat e'; unfold regs at x y
-      have lt : 4851518448 + 2949120 * (2 * u + 1) + 0 * 0 < 18446744073709551616 := by
+      have lt : 4851518448 + 2949120 * (4 * u + 3) + 0 * 0 < 18446744073709551616 := by
         clear x y z; omega
       rw [Nat.mod_eq_of_lt lt] at x; omega
-    exact latchGo (r1 := .x12) (r2 := .x20) (L := groupsA) (off := 1996796) hn (by decide) rfl rfl rfl ne
-      (by decide +kernel) (lift_ok (2*u+1))
+    exact latchGo (r1 := .x12) (r2 := .x20) (L := groupsA) (off := 1896444) hn (by decide) rfl rfl rfl ne
+      (by decide +kernel) (lift_ok (4*u+3))
       (fun m hm => ih (u+1) (by omega) m (by simpa [Nat.mul_add] using hm))
 
 theorem p1All (s : MachineState) (h : Ready p1 0 0 s) (c' q' : Nat)
@@ -149,15 +149,15 @@ theorem permAll (s : MachineState) (h : Ready perms 0 0 s) (c' q' : Nat)
   simpa using permLoop 2047 0 rfl s h c' q' tail
 
 theorem groupAll (s : MachineState) (h : Ready groupsA 0 0 s) (c' q' : Nat)
-    (tail : ∀ n, Ready header7 0 0 n → Good n c' q') : Good s (166989823+c') (16515072+q') := by
-  simpa using groupLoop 2047 0 rfl s h c' q' tail
+    (tail : ∀ n, Ready header7 0 0 n → Good n c' q') : Good s (166987775+c') (16515072+q') := by
+  simpa using groupLoop 1023 0 rfl s h c' q' tail
 
 theorem jumpLink : link jumpG.env tailG.env id id = true := by decide +kernel
 theorem tailLink : link tailEnd.env groupsA.env id fix00 = true := by decide +kernel
 
 theorem commit_exact (m : Message) : Good (Artifact.submission.initialState .commit m)
-    1195706712 67319807 := by
-  rw [show (1195706712:Nat) = 31+(335548415+(4+(50332671+(5+(637542399+(1+(31+(1+(166989823+5293331))))))))) by rfl,
+    1195704872 67319807 := by
+  rw [show (1195704872:Nat) = 31+(335548415+(4+(50332671+(5+(637542399+(1+(31+(1+(166987775+5293539))))))))) by rfl,
       show (67319807:Nat) = 0+(33554432+(0+(0+(0+(16777216+(0+(16515072+473087))))))) by rfl]
   apply initPath 0 le_rfl _ (boot m)
   intro n0 h0
@@ -171,11 +171,11 @@ theorem commit_exact (m : Message) : Good (Artifact.submission.initialState .com
   intro n4 h4
   apply permAll n4 h4
   intro n5 h5
-  apply jumpTo (b := tailG) (off := 375144) h5 (by decide) rfl rfl jumpLink (idF 0 0)
+  apply jumpTo (b := tailG) (off := 416092) h5 (by decide) rfl rfl jumpLink (idF 0 0)
   intro n6 h6
   apply tailPath 0 (by decide) n6 h6
   intro n7 h7
-  apply jumpTo (b := groupsA) (off := 1721888) h7 (by decide) rfl rfl tailLink (fix00_ok 0 0)
+  apply jumpTo (b := groupsA) (off := 1680940) h7 (by decide) rfl rfl tailLink (fix00_ok 0 0)
   intro n8 h8
   apply groupAll n8 h8
   intro n9 h9

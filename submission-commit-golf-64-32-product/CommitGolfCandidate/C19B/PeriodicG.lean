@@ -151,7 +151,68 @@ theorem permBPeriod : Periodic 118829 1152 31 := by
   · simpa [show 118829+1152+k = 152981+(k-33000) by omega,
            show 118829+k = 151829+(k-33000) by omega] using permBs10 (k-33000) (by omega)
 
-theorem groupPeriodA : Periodic 155697 12544 0 := periodic_zero 155697 12544
-theorem groupPeriodB : Periodic 168241 12544 0 := periodic_zero 168241 12544
+/-- Four copies of the mirrored tile share one latch. Compare adjacent code slices. -/
+private theorem groupSlice0 : ∀ i, i < 3200 → read (168241+i) = read (155697+i) :=
+  from_slice (by decide) (by decide +kernel)
+private theorem groupSlice1 : ∀ i, i < 3200 → read (171441+i) = read (158897+i) :=
+  from_slice (by decide) (by decide +kernel)
+private theorem groupSlice2 : ∀ i, i < 3200 → read (174641+i) = read (162097+i) :=
+  from_slice (by decide) (by decide +kernel)
+private theorem groupSlice3 : ∀ i, i < 3200 → read (177841+i) = read (165297+i) :=
+  from_slice (by decide) (by decide +kernel)
+private theorem groupSlice4 : ∀ i, i < 3200 → read (181041+i) = read (168497+i) :=
+  from_slice (by decide) (by decide +kernel)
+private theorem groupSlice5 : ∀ i, i < 3200 → read (184241+i) = read (171697+i) :=
+  from_slice (by decide) (by decide +kernel)
+private theorem groupSlice6 : ∀ i, i < 3200 → read (187441+i) = read (174897+i) :=
+  from_slice (by decide) (by decide +kernel)
+private theorem groupSlice7 : ∀ i, i < 3200 → read (190641+i) = read (178097+i) :=
+  from_slice (by decide) (by decide +kernel)
+private theorem groupSlice8 : ∀ i, i < 3200 → read (193841+i) = read (181297+i) :=
+  from_slice (by decide) (by decide +kernel)
+private theorem groupSlice9 : ∀ i, i < 3200 → read (197041+i) = read (184497+i) :=
+  from_slice (by decide) (by decide +kernel)
+private theorem groupSlice10 : ∀ i, i < 3200 → read (200241+i) = read (187697+i) :=
+  from_slice (by decide) (by decide +kernel)
+private theorem groupSlice11 : ∀ i, i < 2432 → read (203441+i) = read (190897+i) :=
+  from_slice (by decide) (by decide +kernel)
+
+theorem fourGroups : Periodic 155697 12544 3 := by
+  apply periodic_of_shift
+  intro k hk
+  by_cases h0 : k < 3200
+  · exact groupSlice0 k h0
+  by_cases h1 : k < 6400
+  · simpa [show 155697+12544+k = 171441+(k-3200) by omega,
+           show 155697+k = 158897+(k-3200) by omega] using groupSlice1 (k-3200) (by omega)
+  by_cases h2 : k < 9600
+  · simpa [show 155697+12544+k = 174641+(k-6400) by omega,
+           show 155697+k = 162097+(k-6400) by omega] using groupSlice2 (k-6400) (by omega)
+  by_cases h3 : k < 12800
+  · simpa [show 155697+12544+k = 177841+(k-9600) by omega,
+           show 155697+k = 165297+(k-9600) by omega] using groupSlice3 (k-9600) (by omega)
+  by_cases h4 : k < 16000
+  · simpa [show 155697+12544+k = 181041+(k-12800) by omega,
+           show 155697+k = 168497+(k-12800) by omega] using groupSlice4 (k-12800) (by omega)
+  by_cases h5 : k < 19200
+  · simpa [show 155697+12544+k = 184241+(k-16000) by omega,
+           show 155697+k = 171697+(k-16000) by omega] using groupSlice5 (k-16000) (by omega)
+  by_cases h6 : k < 22400
+  · simpa [show 155697+12544+k = 187441+(k-19200) by omega,
+           show 155697+k = 174897+(k-19200) by omega] using groupSlice6 (k-19200) (by omega)
+  by_cases h7 : k < 25600
+  · simpa [show 155697+12544+k = 190641+(k-22400) by omega,
+           show 155697+k = 178097+(k-22400) by omega] using groupSlice7 (k-22400) (by omega)
+  by_cases h8 : k < 28800
+  · simpa [show 155697+12544+k = 193841+(k-25600) by omega,
+           show 155697+k = 181297+(k-25600) by omega] using groupSlice8 (k-25600) (by omega)
+  by_cases h9 : k < 32000
+  · simpa [show 155697+12544+k = 197041+(k-28800) by omega,
+           show 155697+k = 184497+(k-28800) by omega] using groupSlice9 (k-28800) (by omega)
+  by_cases h10 : k < 35200
+  · simpa [show 155697+12544+k = 200241+(k-32000) by omega,
+           show 155697+k = 187697+(k-32000) by omega] using groupSlice10 (k-32000) (by omega)
+  · simpa [show 155697+12544+k = 203441+(k-35200) by omega,
+           show 155697+k = 190897+(k-35200) by omega] using groupSlice11 (k-35200) (by omega)
 
 end C19B.Prover

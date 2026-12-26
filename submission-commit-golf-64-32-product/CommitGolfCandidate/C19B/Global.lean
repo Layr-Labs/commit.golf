@@ -2,10 +2,9 @@ import CommitGolfCandidate.C19B.Tile
 import CommitGolfCandidate.C19B.PeriodicG
 import CommitGolfCandidate.C19B.GroupEnvs
 
-/-! Lane 26: the commitment tile region as four global passes over all 2^24 leaves
-(P1 compressions, salt draws, permutation pairs, 64-leaf groups). Each pass is a loop of
-2048 iterations over an 8192-leaf (two-tile) body closed by `BEQ; JAL`. `t` is the tile
-index of the first tile of an iteration. -/
+/-! Four passes over 2^24 leaves: compression, salt draws, permutation and
+64-leaf groups. A tile covers 4096 leaves. The passes consume 2, 8, 2 and 4
+tiles per `BEQ; JAL` latch respectively. `t` counts tiles, not loop trips. -/
 namespace C19B.Prover
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 set_option autoImplicit false
@@ -40,7 +39,7 @@ def Into (x : Nat) (a b : Site) (c q : Nat) : Prop :=
 
 /-- A straight segment whose output is pinned at tile 0. -/
 theorem enter0 {x : Nat} {a b : Site} {c q : Nat} (k : Nat) (out : Env)
-    (len : b.pc = a.pc+k) (bound : b.pc ≤ 249514)
+    (len : b.pc = a.pc+k) (bound : b.pc ≤ 259751)
     (ok : claims x 0 a.pc k a.env out c q = true)
     (init : link out b.env id fix00 = true) : Into x a b c q := by
   intro t ht s hs c' q' tail
@@ -50,7 +49,7 @@ theorem enter0 {x : Nat} {a b : Site} {c q : Nat} (k : Nat) (out : Env)
   exact tail n ⟨by rw [len]; exact hn,link_ok init (idF t 0) (fix00_ok t 0) f⟩
 
 theorem jumpTo {a b : Site} {t t' c q : Nat} {off : BitVec 21} {g : F → F} {s : MachineState}
-    (h : Ready a t 0 s) (lt : a.pc < 249514) (jl : read a.pc = .JAL .x0 off)
+    (h : Ready a t 0 s) (lt : a.pc < 259751) (jl : read a.pc = .JAL .x0 off)
     (tg : tgt a.pc (signExtend21 off).toNat = some b.pc)
     (edge : link a.env b.env id g = true) (sub : substF t 0 g t' 0)
     (next : ∀ n, Ready b t' 0 n → Good n c q) : Good s (1+c) q := by
@@ -61,7 +60,7 @@ theorem jumpTo {a b : Site} {t t' c q : Nat} {off : BitVec 21} {g : F → F} {s 
     (link_ok edge (idF t 0) sub h.2).same (fun r => by simp [execInstrBr,MachineState.setReg])⟩
 
 theorem latchGo {E L : Site} {t t' c q : Nat} {r1 r2 : Reg} {off : BitVec 21} {g : F → F}
-    {s : MachineState} (h : Ready E t 0 s) (lt : E.pc+1 < 249514)
+    {s : MachineState} (h : Ready E t 0 s) (lt : E.pc+1 < 259751)
     (br : read E.pc = .BEQ r1 r2 8) (jl : read (E.pc+1) = .JAL .x0 off)
     (tg : tgt (E.pc+1) (signExtend21 off).toNat = some L.pc)
     (ne : s.getReg r1 ≠ s.getReg r2)
@@ -73,7 +72,7 @@ theorem latchGo {E L : Site} {t t' c q : Nat} {r1 r2 : Reg} {off : BitVec 21} {g
   exact jumpTo (a := ⟨E.pc+1,E.env⟩) ⟨jumpPC,h.2.same (fun r => by simp)⟩ lt jl tg edge sub next
 
 theorem latchOut {E X : Site} {t c q : Nat} {r1 r2 : Reg} {s : MachineState}
-    (h : Ready E t 0 s) (lt : E.pc+2 < 249514)
+    (h : Ready E t 0 s) (lt : E.pc+2 < 259751)
     (br : read E.pc = .BEQ r1 r2 8) (tg : tgt E.pc (signExtend13 8).toNat = some X.pc)
     (eq : s.getReg r1 = s.getReg r2)
     (edge : link E.env X.env id fix00 = true)
@@ -123,10 +122,10 @@ def pLatch : Site := ⟨155694,
 def jumpG : Site := ⟨155696,
   [(.x1,some (con 2144)), (.x2,some (con 2560)), (.x3,some (con 3808)), (.x4,some (con 4640)), (.x5,some (con 0)), (.x6,some (con 5472)), (.x8,some (con 4294971392)), (.x9,some (con 4096)), (.x11,some (con 200)), (.x13,some (con 1)), (.x14,some (con 5888)), (.x15,some (con 7136)), (.x17,some (con 2048)), (.x18,some (con 4096)), (.x19,some (con 7968)), (.x21,some (con 4311744512)), (.x22,some (con 4320134144)), (.x23,some (con 4848618032)), (.x24,some (con 8800)), (.x25,some (con 9216)), (.x26,some (con 10464)), (.x27,some (con 16383)), (.x28,some (con 65736)), (.x31,some (con 18446744073709549008))]⟩
 
-def tailG : Site := ⟨249482,
+def tailG : Site := ⟨259719,
   [(.x1,some (con 2144)), (.x2,some (con 2560)), (.x3,some (con 3808)), (.x4,some (con 4640)), (.x5,some (con 0)), (.x6,some (con 5472)), (.x8,some (con 4294971392)), (.x9,some (con 4096)), (.x11,some (con 200)), (.x13,some (con 1)), (.x14,some (con 5888)), (.x15,some (con 7136)), (.x17,some (con 2048)), (.x18,some (con 4096)), (.x19,some (con 7968)), (.x21,some (con 4311744512)), (.x22,some (con 4320134144)), (.x23,some (con 4848618032)), (.x24,some (con 8800)), (.x25,some (con 9216)), (.x26,some (con 10464)), (.x27,some (con 16383)), (.x28,some (con 65736)), (.x31,some (con 18446744073709549008))]⟩
 
-def tailEnd : Site := ⟨249513,
+def tailEnd : Site := ⟨259750,
   [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x11,some (con 64)), (.x13,some (con 0)), (.x21,some (con 4311744512)), (.x27,some (con 16383)), (.x28,some (con 92160)), (.x26,some (con 92032)), (.x20,some (con 16928164848)), (.x1,some (con 33120)), (.x2,some (con 33376)), (.x3,some (con 34368)), (.x4,some (con 35520)), (.x6,some (con 36192)), (.x9,some (con 36992)), (.x14,some (con 37664)), (.x15,some (con 38816)), (.x16,some (con 39808)), (.x17,some (con 40608)), (.x18,some (con 41280)), (.x19,some (con 42432)), (.x22,some (con 43104)), (.x23,some (con 43904)), (.x24,some (con 44576)), (.x25,some (con 45728)), (.x12,some (con 4848569328))]⟩
 
 def groupsA : Site := ⟨155697,
@@ -135,10 +134,7 @@ def groupsA : Site := ⟨155697,
 def gMid : Site := ⟨168241,
   [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x11,some (con 64)), (.x13,some (con 0)), (.x21,some (con 4311744512)), (.x27,some (con 16383)), (.x28,some (con 92160)), (.x26,some (con 92032)), (.x20,some (con 16928164848)), (.x1,some (con 33120)), (.x2,some (con 33376)), (.x3,some (con 34368)), (.x4,some (con 35520)), (.x6,some (con 36192)), (.x9,some (con 36992)), (.x14,some (con 37664)), (.x15,some (con 38816)), (.x16,some (con 39808)), (.x17,some (con 40608)), (.x18,some (con 41280)), (.x19,some (con 42432)), (.x22,some (con 43104)), (.x23,some (con 43904)), (.x24,some (con 44576)), (.x25,some (con 45728)), (.x12,some ⟨4851518448,2949120,0⟩)]⟩
 
-def groupsB : Site := ⟨168241,
-  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x11,some (con 64)), (.x13,some (con 0)), (.x21,some (con 4311744512)), (.x27,some (con 16383)), (.x28,some (con 92160)), (.x26,some (con 92032)), (.x20,some (con 16928164848)), (.x1,some (con 33120)), (.x2,some (con 33376)), (.x3,some (con 34368)), (.x4,some (con 35520)), (.x6,some (con 36192)), (.x9,some (con 36992)), (.x14,some (con 37664)), (.x15,some (con 38816)), (.x16,some (con 39808)), (.x17,some (con 40608)), (.x18,some (con 41280)), (.x19,some (con 42432)), (.x22,some (con 43104)), (.x23,some (con 43904)), (.x24,some (con 44576)), (.x25,some (con 45728)), (.x12,some ⟨4848569328,2949120,2949120⟩)]⟩
-
-def gLatch : Site := ⟨180785,
+def gLatch : Site := ⟨205873,
   [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x11,some (con 64)), (.x13,some (con 0)), (.x21,some (con 4311744512)), (.x27,some (con 16383)), (.x28,some (con 92160)), (.x26,some (con 92032)), (.x20,some (con 16928164848)), (.x1,some (con 33120)), (.x2,some (con 33376)), (.x3,some (con 34368)), (.x4,some (con 35520)), (.x6,some (con 36192)), (.x9,some (con 36992)), (.x14,some (con 37664)), (.x15,some (con 38816)), (.x16,some (con 39808)), (.x17,some (con 40608)), (.x18,some (con 41280)), (.x19,some (con 42432)), (.x22,some (con 43104)), (.x23,some (con 43904)), (.x24,some (con 44576)), (.x25,some (con 45728)), (.x12,some ⟨4851518448,2949120,0⟩)]⟩
 
 def p1Step : Env :=
@@ -389,211 +385,15 @@ theorem groupChunkA63 : SegC 4095 0 168045 196 groupMid63 gStep 637 63 :=
 theorem groupSegA : SegC 4095 0 155697 12544 groupsA.env gStep 40768 4032 :=
   (((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((groupChunkA0).join groupChunkA1).join groupChunkA2).join groupChunkA3).join groupChunkA4).join groupChunkA5).join groupChunkA6).join groupChunkA7).join groupChunkA8).join groupChunkA9).join groupChunkA10).join groupChunkA11).join groupChunkA12).join groupChunkA13).join groupChunkA14).join groupChunkA15).join groupChunkA16).join groupChunkA17).join groupChunkA18).join groupChunkA19).join groupChunkA20).join groupChunkA21).join groupChunkA22).join groupChunkA23).join groupChunkA24).join groupChunkA25).join groupChunkA26).join groupChunkA27).join groupChunkA28).join groupChunkA29).join groupChunkA30).join groupChunkA31).join groupChunkA32).join groupChunkA33).join groupChunkA34).join groupChunkA35).join groupChunkA36).join groupChunkA37).join groupChunkA38).join groupChunkA39).join groupChunkA40).join groupChunkA41).join groupChunkA42).join groupChunkA43).join groupChunkA44).join groupChunkA45).join groupChunkA46).join groupChunkA47).join groupChunkA48).join groupChunkA49).join groupChunkA50).join groupChunkA51).join groupChunkA52).join groupChunkA53).join groupChunkA54).join groupChunkA55).join groupChunkA56).join groupChunkA57).join groupChunkA58).join groupChunkA59).join groupChunkA60).join groupChunkA61).join groupChunkA62).join groupChunkA63
 
-theorem groupChunkB0 : SegC 4095 0 168241 196 groupsB.env groupMid1 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB1 : SegC 4095 0 168437 196 groupMid1 groupMid2 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB2 : SegC 4095 0 168633 196 groupMid2 groupMid3 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB3 : SegC 4095 0 168829 196 groupMid3 groupMid4 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB4 : SegC 4095 0 169025 196 groupMid4 groupMid5 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB5 : SegC 4095 0 169221 196 groupMid5 groupMid6 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB6 : SegC 4095 0 169417 196 groupMid6 groupMid7 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB7 : SegC 4095 0 169613 196 groupMid7 groupMid8 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB8 : SegC 4095 0 169809 196 groupMid8 groupMid9 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB9 : SegC 4095 0 170005 196 groupMid9 groupMid10 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB10 : SegC 4095 0 170201 196 groupMid10 groupMid11 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB11 : SegC 4095 0 170397 196 groupMid11 groupMid12 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB12 : SegC 4095 0 170593 196 groupMid12 groupMid13 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB13 : SegC 4095 0 170789 196 groupMid13 groupMid14 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB14 : SegC 4095 0 170985 196 groupMid14 groupMid15 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB15 : SegC 4095 0 171181 196 groupMid15 groupMid16 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB16 : SegC 4095 0 171377 196 groupMid16 groupMid17 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB17 : SegC 4095 0 171573 196 groupMid17 groupMid18 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB18 : SegC 4095 0 171769 196 groupMid18 groupMid19 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB19 : SegC 4095 0 171965 196 groupMid19 groupMid20 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB20 : SegC 4095 0 172161 196 groupMid20 groupMid21 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB21 : SegC 4095 0 172357 196 groupMid21 groupMid22 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB22 : SegC 4095 0 172553 196 groupMid22 groupMid23 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB23 : SegC 4095 0 172749 196 groupMid23 groupMid24 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB24 : SegC 4095 0 172945 196 groupMid24 groupMid25 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB25 : SegC 4095 0 173141 196 groupMid25 groupMid26 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB26 : SegC 4095 0 173337 196 groupMid26 groupMid27 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB27 : SegC 4095 0 173533 196 groupMid27 groupMid28 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB28 : SegC 4095 0 173729 196 groupMid28 groupMid29 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB29 : SegC 4095 0 173925 196 groupMid29 groupMid30 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB30 : SegC 4095 0 174121 196 groupMid30 groupMid31 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB31 : SegC 4095 0 174317 196 groupMid31 groupMid32 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB32 : SegC 4095 0 174513 196 groupMid32 groupMid33 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB33 : SegC 4095 0 174709 196 groupMid33 groupMid34 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB34 : SegC 4095 0 174905 196 groupMid34 groupMid35 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB35 : SegC 4095 0 175101 196 groupMid35 groupMid36 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB36 : SegC 4095 0 175297 196 groupMid36 groupMid37 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB37 : SegC 4095 0 175493 196 groupMid37 groupMid38 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB38 : SegC 4095 0 175689 196 groupMid38 groupMid39 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB39 : SegC 4095 0 175885 196 groupMid39 groupMid40 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB40 : SegC 4095 0 176081 196 groupMid40 groupMid41 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB41 : SegC 4095 0 176277 196 groupMid41 groupMid42 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB42 : SegC 4095 0 176473 196 groupMid42 groupMid43 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB43 : SegC 4095 0 176669 196 groupMid43 groupMid44 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB44 : SegC 4095 0 176865 196 groupMid44 groupMid45 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB45 : SegC 4095 0 177061 196 groupMid45 groupMid46 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB46 : SegC 4095 0 177257 196 groupMid46 groupMid47 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB47 : SegC 4095 0 177453 196 groupMid47 groupMid48 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB48 : SegC 4095 0 177649 196 groupMid48 groupMid49 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB49 : SegC 4095 0 177845 196 groupMid49 groupMid50 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB50 : SegC 4095 0 178041 196 groupMid50 groupMid51 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB51 : SegC 4095 0 178237 196 groupMid51 groupMid52 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB52 : SegC 4095 0 178433 196 groupMid52 groupMid53 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB53 : SegC 4095 0 178629 196 groupMid53 groupMid54 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB54 : SegC 4095 0 178825 196 groupMid54 groupMid55 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB55 : SegC 4095 0 179021 196 groupMid55 groupMid56 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB56 : SegC 4095 0 179217 196 groupMid56 groupMid57 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB57 : SegC 4095 0 179413 196 groupMid57 groupMid58 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB58 : SegC 4095 0 179609 196 groupMid58 groupMid59 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB59 : SegC 4095 0 179805 196 groupMid59 groupMid60 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB60 : SegC 4095 0 180001 196 groupMid60 groupMid61 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB61 : SegC 4095 0 180197 196 groupMid61 groupMid62 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB62 : SegC 4095 0 180393 196 groupMid62 groupMid63 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupChunkB63 : SegC 4095 0 180589 196 groupMid63 gStep 637 63 :=
-  SegC.of (by decide +kernel)
-
-theorem groupSegB : SegC 4095 0 168241 12544 groupsB.env gStep 40768 4032 :=
-  (((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((groupChunkB0).join groupChunkB1).join groupChunkB2).join groupChunkB3).join groupChunkB4).join groupChunkB5).join groupChunkB6).join groupChunkB7).join groupChunkB8).join groupChunkB9).join groupChunkB10).join groupChunkB11).join groupChunkB12).join groupChunkB13).join groupChunkB14).join groupChunkB15).join groupChunkB16).join groupChunkB17).join groupChunkB18).join groupChunkB19).join groupChunkB20).join groupChunkB21).join groupChunkB22).join groupChunkB23).join groupChunkB24).join groupChunkB25).join groupChunkB26).join groupChunkB27).join groupChunkB28).join groupChunkB29).join groupChunkB30).join groupChunkB31).join groupChunkB32).join groupChunkB33).join groupChunkB34).join groupChunkB35).join groupChunkB36).join groupChunkB37).join groupChunkB38).join groupChunkB39).join groupChunkB40).join groupChunkB41).join groupChunkB42).join groupChunkB43).join groupChunkB44).join groupChunkB45).join groupChunkB46).join groupChunkB47).join groupChunkB48).join groupChunkB49).join groupChunkB50).join groupChunkB51).join groupChunkB52).join groupChunkB53).join groupChunkB54).join groupChunkB55).join groupChunkB56).join groupChunkB57).join groupChunkB58).join groupChunkB59).join groupChunkB60).join groupChunkB61).join groupChunkB62).join groupChunkB63
-
-theorem groupPathA : Path 4095 groupsA gMid 40768 4032 :=
-  unrollS (c := 40768) (q := 4032) 0 12544 gStep rfl (by decide) groupPeriodA groupSegA
-    (by decide +kernel) (by decide +kernel)
-
-theorem groupPathB : Path 4095 groupsB gLatch 40768 4032 :=
-  unrollS (c := 40768) (q := 4032) 0 12544 gStep rfl (by decide) groupPeriodB groupSegB
-    (by decide +kernel) (by decide +kernel)
+/-- The same affine tile certificate applies at each of the four offsets. -/
+theorem groupPath (j : Nat) (hj : j ≤ 3) :
+    Path 4095 (groupsA.sh (12544*j)) (gMid.sh (12544*j)) 40768 4032 :=
+  unrollSSh (a := groupsA) (b := gMid) (c := 40768) (q := 4032) 0 12544 gStep rfl
+    (by change 168241 + 12544*j ≤ 259751; omega) (fourGroups j hj)
+    (periodic_zero 155697 12544) groupSegA (by decide +kernel) (by decide +kernel)
 
 theorem permLink : link permBump.env permsB.env id lift = true := by decide +kernel
-theorem groupLink : link gMid.env groupsB.env id lift = true := by decide +kernel
+theorem groupLink : link gMid.env groupsA.env id lift = true := by decide +kernel
 
 /-! Loop bodies, one iteration each (tile `t` even). -/
 theorem p1Body (t : Nat) (ht : t ≤ 4094) (s : MachineState) (h : Ready p1 t 0 s)
@@ -613,12 +413,22 @@ theorem permBody (t : Nat) (ht : t ≤ 4094) (s : MachineState) (h : Ready perms
   intro n3 h3
   exact bumpB (t+1) (by omega) n3 h3 c' q' tail
 
-theorem groupBody (t : Nat) (ht : t ≤ 4094) (s : MachineState) (h : Ready groupsA t 0 s)
-    (c' q' : Nat) (tail : ∀ n, Ready gLatch (t+1) 0 n → Good n c' q') :
-    Good s (81536+c') (8064+q') := by
-  rw [show 81536+c' = 40768+(40768+c') by omega, show 8064+q' = 4032+(4032+q') by omega]
-  apply groupPathA t (by omega) s h
+/-- The induction index counts tiles, not latches. Each tile leaves x12 pointing
+at its last odd root, exactly the cursor required by the next tile. -/
+theorem groupBody (t : Nat) (ht : t ≤ 4092) (s : MachineState) (h : Ready groupsA t 0 s)
+    (c' q' : Nat) (tail : ∀ n, Ready gLatch (t+3) 0 n → Good n c' q') :
+    Good s (163072+c') (16128+q') := by
+  rw [show 163072+c' = 40768+(40768+(40768+(40768+c'))) by omega,
+      show 16128+q' = 4032+(4032+(4032+(4032+q'))) by omega]
+  apply groupPath 0 (by decide) t (by omega) s h
   intro n1 h1
-  exact groupPathB (t+1) (by omega) n1 ⟨h1.1,link_ok groupLink (idF t 0) (lift_ok t) h1.2⟩ c' q' tail
+  apply groupPath 1 (by decide) (t+1) (by omega) n1
+    ⟨h1.1,link_ok groupLink (idF t 0) (lift_ok t) h1.2⟩
+  intro n2 h2
+  apply groupPath 2 (by decide) (t+2) (by omega) n2
+    ⟨h2.1,link_ok groupLink (idF (t+1) 0) (lift_ok (t+1)) h2.2⟩
+  intro n3 h3
+  exact groupPath 3 (by decide) (t+3) (by omega) n3
+    ⟨h3.1,link_ok groupLink (idF (t+2) 0) (lift_ok (t+2)) h3.2⟩ c' q' tail
 
 end C19B.Prover

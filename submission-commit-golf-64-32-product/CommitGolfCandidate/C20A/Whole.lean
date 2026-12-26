@@ -26,7 +26,7 @@ theorem asBand (low : Bottom b msg tree) {m : Mem} {q : Nat}
 
 theorem runUpper {s : MachineState} {q : Nat} (low : Bottom b msg tree) (high : Upper b tree)
     (post : ∀ m j, Final b msg tree m j → b.post m)
-    (h : Ready header7 0 0 s) (p : start b msg tree 4096 (view s) q) : Runs b s 5293331 q := by
+    (h : Ready header7 0 0 s) (p : start b msg tree 4096 (view s) q) : Runs b s 5293539 q := by
   have way := (highBands high msg).join (check_rootPath b 0 le_rfl _ _ (rootMap b msg tree))
   apply way s h q (asBand low p) 1
   intro n r hn ok
@@ -58,7 +58,7 @@ theorem jump_view0 (s : MachineState) (k : BitVec 21) :
   (view_pc (s.setReg .x0 (s.pc+4)) (s.pc + signExtend21 k)).trans (view_reg s .x0 (s.pc+4))
 
 theorem jumpR {a z : Site} {t t' c q : Nat} {off : BitVec 21} {g : F → F} {s : MachineState}
-    (h : Ready a t 0 s) (lt : a.pc < 249514) (jl : read a.pc = .JAL .x0 off)
+    (h : Ready a t 0 s) (lt : a.pc < 259751) (jl : read a.pc = .JAL .x0 off)
     (tg : tgt a.pc (signExtend21 off).toNat = some z.pc)
     (edge : link a.env z.env id g = true) (sub : substF t 0 g t' 0)
     (next : ∀ n, Ready z t' 0 n → view n = view s → Runs b n c q) : Runs b s (1+c) q := by
@@ -68,7 +68,7 @@ theorem jumpR {a z : Site} {t t' c q : Nat} {off : BitVec 21} {g : F → F} {s :
     (link_ok edge (idF t 0) sub h.2).same (fun r => by simp [execInstrBr,MachineState.setReg])⟩
 
 theorem latchGoR {E L : Site} {t t' c q : Nat} {r1 r2 : Reg} {off : BitVec 21} {g : F → F}
-    {s : MachineState} (h : Ready E t 0 s) (lt : E.pc+1 < 249514)
+    {s : MachineState} (h : Ready E t 0 s) (lt : E.pc+1 < 259751)
     (br : read E.pc = .BEQ r1 r2 8) (jl : read (E.pc+1) = .JAL .x0 off)
     (tg : tgt (E.pc+1) (signExtend21 off).toNat = some L.pc)
     (ne : s.getReg r1 ≠ s.getReg r2)
@@ -81,7 +81,7 @@ theorem latchGoR {E L : Site} {t t' c q : Nat} {r1 r2 : Reg} {off : BitVec 21} {
     (fun n hn v => next n hn (v.trans (view_pc s _)))
 
 theorem latchOutR {E X : Site} {t c q : Nat} {r1 r2 : Reg} {s : MachineState}
-    (h : Ready E t 0 s) (lt : E.pc+2 < 249514)
+    (h : Ready E t 0 s) (lt : E.pc+2 < 259751)
     (br : read E.pc = .BEQ r1 r2 8) (tg : tgt E.pc (signExtend13 8).toNat = some X.pc)
     (eq : s.getReg r1 = s.getReg r2)
     (edge : link E.env X.env id fix00 = true)
@@ -116,27 +116,33 @@ theorem permBodyR (t : Nat) (ht : t ≤ 4094) (s : MachineState) (h : Ready perm
   intro n3 r3 h3 p3
   exact check_bumpB b (t+1) (by omega) _ _ (skip b (t+1) 0 _) n3 h3 r3 p3 c' tail
 
-theorem groupBodyR (low : Bottom b msg tree) (t : Nat) (ht : t ≤ 4094) (s : MachineState)
+/-- A complete mirrored tile from any of the four physical code sites. -/
+theorem groupTileR (low : Bottom b msg tree) (j : Nat) (hj : j ≤ 3) (t : Nat) (ht : t ≤ 4095) :
+    Way b t (groupsA.sh (12544*j)) (gMid.sh (12544*j)) 40768
+      (pass4D b msg tree 16777216 t 0) (pass4D b msg tree 16777216 t 64) := by
+  apply check_groupPath j hj b t ht (fun i => pass4D b msg tree 16777216 t (64*i))
+  intro i hi
+  have hz : i = 0 := by omega
+  subst hz
+  exact groupBatchMap (P := pass4D b msg tree 16777216 t) 32
+    (fun k hk => groupMapE low _ (by omega) (by omega) (by omega) (by omega))
+    (fun k hk => groupMapO low _ (by omega) (by omega) (by omega) (by omega))
+
+theorem groupBodyR (low : Bottom b msg tree) (t : Nat) (ht : t ≤ 4092) (s : MachineState)
     (h : Ready groupsA t 0 s) (q : Nat) (p : pass4D b msg tree 16777216 t 0 (view s) q) (c' : Nat)
-    (tail : ∀ n r, Ready gLatch (t+1) 0 n → pass4D b msg tree 16777216 (t+1) 64 (view n) r →
-      Runs b n c' r) : Runs b s (81536+c') q := by
-  rw [show 81536+c' = 40768+(40768+c') by omega]
-  apply check_groupPathA b t (by omega) (fun i => pass4D b msg tree 16777216 t (64*i)) (fun i hi => by
-    have hz : i = 0 := by omega
-    subst hz
-    exact groupBatchMap (P := pass4D b msg tree 16777216 t) 32
-      (fun k hk => groupMapE low _ (by omega) (by omega) (by omega) (by omega))
-      (fun k hk => groupMapO low _ (by omega) (by omega) (by omega) (by omega))) s h q p
+    (tail : ∀ n r, Ready gLatch (t+3) 0 n → pass4D b msg tree 16777216 (t+3) 64 (view n) r →
+      Runs b n c' r) : Runs b s (163072+c') q := by
+  rw [show 163072+c' = 40768+(40768+(40768+(40768+c'))) by omega]
+  apply groupTileR low 0 (by decide) t (by omega) s h q p
   intro n1 r1 h1 p1
-  apply check_groupPathB b (t+1) (by omega) (fun i => pass4D b msg tree 16777216 (t+1) (64*i)) (fun i hi => by
-    have hz : i = 0 := by omega
-    subst hz
-    exact groupBatchMap (P := pass4D b msg tree 16777216 (t+1)) 32
-      (fun k hk => groupMapE low _ (by omega) (by omega) (by omega) (by omega))
-      (fun k hk => groupMapO low _ (by omega) (by omega) (by omega) (by omega)))
-    n1 ⟨h1.1,link_ok groupLink (idF t 0) (lift_ok t) h1.2⟩ r1 (pass4D_shift p1)
+  apply groupTileR low 1 (by decide) (t+1) (by omega) n1
+    ⟨h1.1,link_ok groupLink (idF t 0) (lift_ok t) h1.2⟩ r1 (pass4D_shift p1)
   intro n2 r2 h2 p2
-  exact tail n2 r2 h2 p2
+  apply groupTileR low 2 (by decide) (t+2) (by omega) n2
+    ⟨h2.1,link_ok groupLink (idF (t+1) 0) (lift_ok (t+1)) h2.2⟩ r2 (pass4D_shift p2)
+  intro n3 r3 h3 p3
+  exact groupTileR low 3 (by decide) (t+3) (by omega) n3
+    ⟨h3.1,link_ok groupLink (idF (t+2) 0) (lift_ok (t+2)) h3.2⟩ r3 (pass4D_shift p3) c' tail
 
 theorem p1Next (u : Nat) {m : Mem} {r : Nat} (h : gPass1 b msg tree (2*u) 8192 m r) :
     gPass1 b msg tree (2*(u+1)) 0 m r := by
@@ -159,10 +165,10 @@ theorem permDone {m : Mem} {r : Nat} (h : pass3D b msg tree 16777216 0 (2*2047+1
     pass4D b msg tree 16777216 0 0 m r := by
   obtain ⟨q,rec,_⟩ := h
   exact ⟨q,by simpa using rec⟩
-theorem groupNext (u : Nat) {m : Mem} {r : Nat} (h : pass4D b msg tree 16777216 (2*u+1) 64 m r) :
-    pass4D b msg tree 16777216 (2*(u+1)) 0 m r := by
-  unfold pass4D at *; rw [show 64*(2*(u+1))+0 = 64*(2*u+1)+64 by omega]; exact h
-theorem groupDone {m : Mem} {r : Nat} (h : pass4D b msg tree 16777216 (2*2047+1) 64 m r) :
+theorem groupNext (u : Nat) {m : Mem} {r : Nat} (h : pass4D b msg tree 16777216 (4*u+3) 64 m r) :
+    pass4D b msg tree 16777216 (4*(u+1)) 0 m r := by
+  unfold pass4D at *; rw [show 64*(4*(u+1))+0 = 64*(4*u+3)+64 by omega]; exact h
+theorem groupDone {m : Mem} {r : Nat} (h : pass4D b msg tree 16777216 (4*1023+3) 64 m r) :
     start b msg tree 4096 m r := by
   obtain ⟨q,rec⟩ := h
   exact ⟨by omega,by simpa using rec⟩
@@ -260,16 +266,16 @@ theorem permLoopR (k u : Nat) (e : k+u = 2047) (s : MachineState) (h : Ready per
       (fun m hm vm => ih (u+1) (by omega) m (by simpa [Nat.mul_add] using hm) r
         (by rw [vm]; exact permNext u pn))
 
-theorem groupLoopR (low : Bottom b msg tree) (k u : Nat) (e : k+u = 2047) (s : MachineState) (h : Ready groupsA (2*u) 0 s)
-    (q : Nat) (p : pass4D b msg tree 16777216 (2*u) 0 (view s) q) (c' : Nat)
+theorem groupLoopR (low : Bottom b msg tree) (k u : Nat) (e : k+u = 1023) (s : MachineState) (h : Ready groupsA (4*u) 0 s)
+    (q : Nat) (p : pass4D b msg tree 16777216 (4*u) 0 (view s) q) (c' : Nat)
     (tail : ∀ n r, Ready header7 0 0 n → start b msg tree 4096 (view n) r → Runs b n c' r) :
-    Runs b s (81538*k + 81537 + c') q := by
+    Runs b s (163074*k + 163073 + c') q := by
   induction k generalizing u s q with
   | zero =>
-    have hu : u = 2047 := by omega
+    have hu : u = 1023 := by omega
     subst u
-    rw [show 81538*0 + 81537 + c' = 81536+(1+c') by omega]
-    apply groupBodyR low (2*2047) (by omega) s h q p
+    rw [show 163074*0 + 163073 + c' = 163072+(1+c') by omega]
+    apply groupBodyR low (4*1023) (by omega) s h q p
     intro n r hn pn
     have x := hn.2 .x12 ⟨4851518448,2949120,0⟩ rfl
     have y := hn.2.fixed (r := .x20) (v := 16928164848) rfl (by decide)
@@ -278,27 +284,27 @@ theorem groupLoopR (low : Bottom b msg tree) (k u : Nat) (e : k+u = 2047) (s : M
     exact latchOutR (r1 := .x12) (r2 := .x20) (X := header7) hn (by decide) rfl rfl eq (by decide +kernel)
       (fun m hm vm => tail m r hm (by rw [vm]; exact groupDone pn))
   | succ k ih =>
-    rw [show 81538*(k+1) + 81537 + c' = 81536+(1+(1+(81538*k + 81537 + c'))) by omega]
-    apply groupBodyR low (2*u) (by omega) s h q p
+    rw [show 163074*(k+1) + 163073 + c' = 163072+(1+(1+(163074*k + 163073 + c'))) by omega]
+    apply groupBodyR low (4*u) (by omega) s h q p
     intro n r hn pn
     have x := hn.2 .x12 ⟨4851518448,2949120,0⟩ rfl
     have y := hn.2.fixed (r := .x20) (v := 16928164848) rfl (by decide)
     simp only [F.val,F.raw,modulus] at x
     have ne : n.getReg .x12 ≠ n.getReg .x20 := by
       intro e'; have z := congrArg BitVec.toNat e'; unfold regs at x y
-      have lt : 4851518448 + 2949120 * (2 * u + 1) + 0 * 0 < 18446744073709551616 := by
+      have lt : 4851518448 + 2949120 * (4 * u + 3) + 0 * 0 < 18446744073709551616 := by
         clear x y z; omega
       rw [Nat.mod_eq_of_lt lt] at x; omega
-    exact latchGoR (r1 := .x12) (r2 := .x20) (L := groupsA) (off := 1996796) hn (by decide) rfl rfl rfl ne
-      (by decide +kernel) (lift_ok (2*u+1))
+    exact latchGoR (r1 := .x12) (r2 := .x20) (L := groupsA) (off := 1896444) hn (by decide) rfl rfl rfl ne
+      (by decide +kernel) (lift_ok (4*u+3))
       (fun m hm vm => ih (u+1) (by omega) m (by simpa [Nat.mul_add] using hm) r
         (by rw [vm]; exact groupNext u pn))
 
 theorem machine (low : Bottom b msg tree) (high : Upper b tree)
     (post : ∀ m j, Final b msg tree m j → b.post m) (m : Message)
     (initial : start b msg tree 0 (view (Artifact.submission.initialState .commit m)) 0) :
-    Runs b (Artifact.submission.initialState .commit m) 1195706712 0 := by
-  rw [show (1195706712:Nat) = 31+((335548415)+(4+((50332671)+(5+((637542399)+(1+(31+(1+((166989823)+5293331))))))))) by rfl]
+    Runs b (Artifact.submission.initialState .commit m) 1195704872 0 := by
+  rw [show (1195704872:Nat) = 31+((335548415)+(4+((50332671)+(5+((637542399)+(1+(31+(1+((166987775)+5293539))))))))) by rfl]
   apply check_initPath b 0 le_rfl _ _ (skip b 0 0 (start b msg tree 0)) _ (boot m) 0 initial
   intro n0 r0 h0 p0
   have g1 := p1LoopR (b := b) (msg := msg) (tree := tree) 2047 0 rfl n0
@@ -317,14 +323,14 @@ theorem machine (low : Bottom b msg tree) (high : Upper b tree)
   rw [show (637542399:Nat) = 311300*2047 + 311299 by rfl]
   apply permLoopR 2047 0 rfl n4 h4 r4 p4
   intro n5 r5 h5 p5
-  apply jumpR (z := tailG) (off := 375144) h5 (by decide) rfl rfl (by decide +kernel) (idF 0 0)
+  apply jumpR (z := tailG) (off := 416092) h5 (by decide) rfl rfl (by decide +kernel) (idF 0 0)
   intro n6 h6 v6
   apply check_tail b 0 (by decide) _ _ (skip b 0 0 _) n6 h6 r5 (by rw [v6]; exact p5)
   intro n7 r7 h7 p7
-  apply jumpR (z := groupsA) (off := 1721888) h7 (by decide) rfl rfl (by decide +kernel) (fix00_ok 0 0)
+  apply jumpR (z := groupsA) (off := 1680940) h7 (by decide) rfl rfl (by decide +kernel) (fix00_ok 0 0)
   intro n8 h8 v8
-  rw [show (166989823:Nat) = 81538*2047 + 81537 by rfl]
-  apply groupLoopR low 2047 0 rfl n8 h8 r7 (by rw [v8]; exact p7)
+  rw [show (166987775:Nat) = 163074*1023 + 163073 by rfl]
+  apply groupLoopR low 1023 0 rfl n8 h8 r7 (by rw [v8]; exact p7)
   intro n9 r9 h9 p9
   exact runUpper low high post h9 p9
 

@@ -178,14 +178,14 @@ private theorem way_cast {t c' : Nat} {P Q : Inv}
 
 set_option maxHeartbeats 5000000 in
 theorem highBands (law : Upper b tree) (msg : MessageAt) :
-    Way b 0 header7 exitBlock 5293320 (Band b msg tree 262144) (Band b msg tree 1) := by
-  have h7 := softBandJ7 law msg 63 2047 2048 rfl rfl check_entry7 check_loop7
-  have h8 := softBandJ law msg 31 2047 2048 65536 rfl rfl (by decide) (by decide) check_entry8 check_loop8
+    Way b 0 header7 exitBlock 5293528 (Band b msg tree 262144) (Band b msg tree 1) := by
+  have h7 := softBandJ7 law msg 127 1023 1024 rfl rfl check_entry7 check_loop7
+  have h8 := softBandJ law msg 63 1023 1024 65536 rfl rfl (by decide) (by decide) check_entry8 check_loop8
   have h9 := hardBandJ law msg 0 128 9 3 235 31 7 8 32768 rfl rfl rfl rfl rfl (by decide) rfl check_entry9 check_loop9
   have h10 := hardBandJ law msg 1 128 10 3 235 31 3 4 16384 rfl rfl rfl rfl rfl (by decide) rfl check_entry10 check_loop10
   have h11 := hardBandJ law msg 2 128 11 6 233 15 3 4 8192 rfl rfl rfl rfl rfl (by decide) rfl check_entry11 check_loop11
   have h12 := hardBandJ law msg 3 128 12 6 233 15 1 2 4096 rfl rfl rfl rfl rfl (by decide) rfl check_entry12 check_loop12
-  have h13 := hardBandJ law msg 4 128 13 12 231 7 1 2 2048 rfl rfl rfl rfl rfl (by decide) rfl check_entry13 check_loop13
+  have h13 := hardBandJ law msg 4 128 13 12 231 15 0 1 2048 rfl rfl rfl rfl rfl (by decide) rfl check_entry13 check_loop13
   have h14 := hardBandJ law msg 5 128 14 17 230 7 0 1 1024 rfl rfl rfl rfl rfl (by decide) rfl check_entry14 check_loop14
   have h15 := hardBandJ law msg 6 128 15 17 230 3 0 1 512 rfl rfl rfl rfl rfl (by decide) rfl check_entry15 check_loop15
   have h16 := hardBandJ law msg 7 128 16 17 230 1 0 1 256 rfl rfl rfl rfl rfl (by decide) rfl check_entry16 check_loop16

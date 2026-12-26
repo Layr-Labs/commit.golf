@@ -80,7 +80,7 @@ def claims (x y p k : Nat) (a b : Env) (c q : Nat) : Bool :=
 
 theorem exec_sim {x y t i : Nat} (ht : t ≤ x) (hi : i ≤ y)
     {k p e c q : Nat} {s : MachineState} {a : Env} {b : Result}
-    (hp : At p s) (inside : p+k ≤ 249514)
+    (hp : At p s) (inside : p+k ≤ 259751)
     (same : ∀ j, j < k → read (p+j) = read (e+j)) (fit : Fit a t i s)
     (h : simulate x y e k a = some b)
     (tail : ∀ n, At (p+k) n → Fit b.env t i n → Good n c q) :
@@ -116,7 +116,7 @@ theorem exec_sim {x y t i : Nat} (ht : t ≤ x) (hi : i ≤ y)
 
 theorem linear {x y t i : Nat} (ht : t ≤ x) (hi : i ≤ y)
     {k p e c q c' q' : Nat} {s : MachineState} {a b : Env}
-    (hp : At p s) (inside : p+k ≤ 249514)
+    (hp : At p s) (inside : p+k ≤ 259751)
     (same : ∀ j, j < k → read (p+j) = read (e+j)) (fit : Fit a t i s)
     (h : claims x y e k a b c q = true)
     (tail : ∀ n, At (p+k) n → Fit b t i n → Good n c' q') :

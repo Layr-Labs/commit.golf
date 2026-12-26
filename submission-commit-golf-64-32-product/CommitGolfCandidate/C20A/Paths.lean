@@ -45,14 +45,14 @@ def Repeats (x m : Nat) (a z : Site) (c : Nat) (ops : List Act) : Prop :=
 
 theorem unrolled {x : Nat} {a z : Site} {c : Nat} {ops : List Act}
     (m k : Nat) (out : Env)
-    (len : z.pc = a.pc+k*(m+1)) (bound : z.pc ≤ 249514) (period : Periodic a.pc k m)
+    (len : z.pc = a.pc+k*(m+1)) (bound : z.pc ≤ 259751) (period : Periodic a.pc k m)
     (ok : cert x m a.pc k a.env out c ops = true)
     (again : link out a.env id bumpI = true)
     (done : link out z.env (fixI m) id = true) : Repeats x m a z c ops := by
   intro b t ht P tr
   apply repeatWay m k P
   intro j hj s hp fit q pre c' tail
-  have le : a.pc+k*j+k ≤ 249514 := by
+  have le : a.pc+k*j+k ≤ 259751 := by
     have u := Nat.mul_le_mul_left k hj
     rw [len,Nat.mul_succ] at bound;omega
   apply line (e := a.pc) ht hj hp le (period j hj) fit ok (tr j hj) pre
@@ -67,7 +67,7 @@ theorem unrolled {x : Nat} {a z : Site} {c : Nat} {ops : List Act}
 
 theorem looped {x : Nat} {a z : Site} {c : Nat} {ops : List Act}
     (m k : Nat) (out : Env) (r d : Reg) (off : BitVec 13)
-    (len : z.pc = a.pc+k+1) (bound : z.pc ≤ 249514)
+    (len : z.pc = a.pc+k+1) (bound : z.pc ≤ 259751)
     (ok : cert x m a.pc k a.env out c ops = true)
     (br : read (a.pc+k) = .BNE r d off)
     (target : tgt (a.pc+k) (signExtend13 off).toNat = some a.pc)
@@ -79,7 +79,7 @@ theorem looped {x : Nat} {a z : Site} {c : Nat} {ops : List Act}
   apply repeatWay m 0 P
   intro j hj s hp fit q pre c' tail
   simp only [zero_mul,add_zero] at hp tail
-  have le : a.pc+k < 249514 := by omega
+  have le : a.pc+k < 259751 := by omega
   rw [Nat.add_assoc]
   apply line (e := a.pc) ht hj hp le.le (fun _ _ => rfl) fit ok (tr j hj) pre
   intro n l hn f post
