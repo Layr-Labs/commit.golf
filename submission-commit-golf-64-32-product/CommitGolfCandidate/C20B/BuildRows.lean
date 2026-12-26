@@ -9,7 +9,7 @@ set_option maxRecDepth 8192
 set_option exponentiation.threshold 2048
 
 
-def groupBase (i : Index) (n : Nat) := (262144+i.val/64)*n
+def groupBase (i : Index) (n : Nat) := (524288+i.val/32)*n
 
 structure Layer (td : TD) (o : Oracle) (i : Index) (x n : Nat) (s : MachineState) : Prop where
   pick : Chosen i s
@@ -79,34 +79,30 @@ theorem fixedJumpB (o : Oracle) {s : MachineState} {p q : Nat} {off : BitVec 21}
   rw [hpc, dest]
 
 theorem configure_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) :
-    Stage lag lag o td (fun s => Chosen i s ∧ Consts s) (fun s => Config td o i 2048 32 416 0 s ∧ Consts s)
-      2977 2984 [] := by
+    Stage lag lag o td (fun s => Chosen i s ∧ Consts s) (fun s => Config td o i 2048 16 416 0 s ∧ Consts s)
+      2977 3066 [] := by
   intro s b fs pc ⟨pre,k⟩ stored stream room
-  have ok : linearOK (s.setPC (s.pc + signExtend21 1808)) configureJ := by
+  have ok : linearOK (s.setPC (s.pc + signExtend21 312)) configureJ := by
     simp only [configureJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
   have g := pre.env
   have idx : (s.getReg .x19).toNat = i.val := by
     rw [pre.idx,bv,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by have := g.idx;have : i.val < 16777216 := i.isLt;omega)]
-  let v := (seq (s.setPC (s.pc + signExtend21 1808)) configureJ).setPC
-    ((seq (s.setPC (s.pc + signExtend21 1808)) configureJ).pc + signExtend21 2095328)
+  let v := seq (s.setPC (s.pc + signExtend21 312)) configureJ
   have srcv : v.getReg .x10 = bv (firstSource i) := by
-    change (s.getReg .x19 &&& signExtend12 4032) * s.getReg .x29 + s.getReg .x31 +
+    change (s.getReg .x19 &&& signExtend12 4064) * s.getReg .x29 + s.getReg .x31 +
       (((s.getReg .x19 + signExtend12 64) >>> (7 : Nat)) <<< (16 : Nat)) = _
     rw [k.x29,k.x31,holeOff g.idx,rowSource g.idx,idx]
     rfl
-  have pa : groupBase i 32 = firstParent i := by unfold groupBase firstParent;omega
+  have pa : groupBase i 16 = firstParent i := by unfold groupBase firstParent;omega
   have c := stream.cursor
   have src := stored.first_inputs o i
   rw [← pa] at src
-  have cut : FixedCut o s (1+(configureJ.length+1)) (1+(price configureJ+1)) (0+(0+0))
-      (fun t => At 2984 t ∧ t = (seq (s.setPC (s.pc + signExtend21 1808)) configureJ).setPC
-        ((seq (s.setPC (s.pc + signExtend21 1808)) configureJ).pc + signExtend21 2095328)) := by
-    refine (fixedJumpB o (q := 3429) (off := 1808) pc (by decide +kernel) (by decide +kernel)).bind ?_
+  have cut : FixedCut o s (1+configureJ.length) (1+price configureJ) (0+0)
+      (fun t => At 3066 t ∧ t = seq (s.setPC (s.pc + signExtend21 312)) configureJ) := by
+    refine (fixedJumpB o (q := 3055) (off := 312) pc (by decide +kernel) (by decide +kernel)).bind ?_
     rintro _ ⟨p1,rfl⟩
-    refine (fixedStraight p1 configure_code ok).bind ?_
-    rintro _ ⟨p2,rfl⟩
-    exact fixedJumpB o (q := 2984) (off := 2095328) p2 (by decide +kernel) (by decide +kernel)
+    exact fixedStraight p1 configure_code ok
   apply cut.reaches.imp
   rintro _ ⟨pt,rfl⟩
   rw [List.append_nil]
@@ -122,7 +118,7 @@ theorem configure_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) :
     decide
 
 theorem prepare_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {x y p n : Nat}
-    (cov : covers p prepJ = true) (size : n ≤ 16) (nlo : 2 ≤ n) (al : x%8=0)
+    (cov : covers p prepJ = true) (size : n ≤ 8) (nlo : 2 ≤ n) (al : x%8=0)
     (adj : x+64*n=y) (lim : y ≤ 8192) :
     Stage lag lag o td (Layer td o i x (2*n)) (Config td o i y n 64 1) p (p+2) [] := by
   intro s b fs pc pre stored stream room
@@ -138,8 +134,8 @@ theorem prepare_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {x y p n : 
   have row := pre.row
   rw [show groupBase i (2*n)=2*groupBase i n by unfold groupBase; ring] at row
   have lt : i.val < 16777216 := i.isLt
-  have lo := Nat.mul_le_mul (show 262144 ≤ 262144+i.val/64 by omega) nlo
-  have hi := Nat.mul_le_mul (show 262144+i.val/64 ≤ 524287 by omega) size
+  have lo := Nat.mul_le_mul (show 524288 ≤ 524288+i.val/32 by omega) nlo
+  have hi := Nat.mul_le_mul (show 524288+i.val/32 ≤ 1048575 by omega) size
   have ins := row.inputs al adj lim (by unfold groupBase;omega)
     (by unfold groupBase;have : LENGTH=16777216 := rfl;omega)
   have c := stream.cursor

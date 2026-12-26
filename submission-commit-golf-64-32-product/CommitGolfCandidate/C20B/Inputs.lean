@@ -9,9 +9,9 @@ set_option maxRecDepth 8192
 set_option exponentiation.threshold 2048
 
 
-/-- Physical source of the first compression pair for this 64-leaf group. -/
-def firstSource (i : Index) := 4848615424 + (i.val / 64)*13312 + 65536*((i.val+64)/128) + 176
-def firstParent (i : Index) := 8388608 + (i.val / 64)*32
+/-- Physical source of the first compression pair for this 32-leaf group. -/
+def firstSource (i : Index) := 4848615424 + (i.val / 32)*6656 + 65536*((i.val+64)/128) + 176
+def firstParent (i : Index) := 8388608 + (i.val / 32)*16
 
 theorem Stored.leaf_node {s : MachineState} {td : TD} (h : Stored td s) (o : Oracle)
     (i : Index) :
@@ -22,17 +22,17 @@ theorem Stored.leaf_node {s : MachineState} {td : TD} (h : Stored td s) (o : Ora
 
 theorem Stored.first_inputs {s : MachineState} {td : TD} (h : Stored td s)
     (o : Oracle) (i : Index) :
-    Inputs td o s (firstSource i) 2048 416 (firstParent i) 32 0 := by
+    Inputs td o s (firstSource i) 2048 416 (firstParent i) 16 0 := by
   have len : LENGTH = 16777216 := rfl
   intro k hk
   have ub : i.val < 16777216 := i.isLt
   dsimp only [firstSource,firstParent]
   refine ⟨by omega,by omega,Or.inr (by omega),by omega,by omega,
     (ite_eq_right (by omega)).symm,?_,?_⟩
-  · let ix : Index := ⟨64*(i.val/64)+2*k,by omega⟩
+  · let ix : Index := ⟨32*(i.val/32)+2*k,by omega⟩
     convert h.leaf_node o ix using 2
     all_goals (simp only [digestAt,pairAt,ix]; omega)
-  · let ix : Index := ⟨64*(i.val/64)+2*k+1,by omega⟩
+  · let ix : Index := ⟨32*(i.val/32)+2*k+1,by omega⟩
     convert h.leaf_node o ix using 2
     all_goals (simp only [digestAt,pairAt,ix]; omega)
 

@@ -18,12 +18,12 @@ theorem xor_low (a b : Nat) (even : a%2=0) : (a+b) ^^^ 1 = a+(b ^^^ 1) := by
 
 def localIndex (i : Index) (h n : Nat) := (i.val/2^h % n) ^^^ 1
 
-theorem local_address (i : Index) {h n : Nat} (lo : 1 ≤ h) (hi : h ≤ 5)
-    (width : n = 2^(6-h)) :
+theorem local_address (i : Index) {h n : Nat} (lo : 1 ≤ h) (hi : h ≤ 4)
+    (width : n = 2^(5-h)) :
     localIndex i h n < n ∧
       groupBase i n + localIndex i h n = ((LENGTH+i.val)/2^h) ^^^ 1 := by
   constructor
-  · apply width.symm ▸ Nat.xor_lt_two_pow (n := 6-h) (Nat.mod_lt _ (by positivity))
+  · apply width.symm ▸ Nat.xor_lt_two_pow (n := 5-h) (Nat.mod_lt _ (by positivity))
     rw [width];interval_cases h <;> decide
   have e : (LENGTH+i.val)/2^h = groupBase i n + (i.val/2^h % n) := by
     have len : LENGTH=16777216 := rfl
@@ -39,8 +39,8 @@ def Located (td : TD) (o : Oracle) (i : Index) (x n h : Nat) (s : MachineState) 
     readBuffer s y 32 = nodes (sparse td) o.compression (((LENGTH+i.val)/2^h) ^^^ 1)
 
 theorem locate_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {x n p : Nat} {h : BitVec 6}
-    (cov : covers p (scratchAt h (n-1)) = true) (lo : 1 ≤ h.toNat) (hi : h.toNat ≤ 5)
-    (width : n = 2^(6-h.toNat)) (al : x%8=0) (lim : x+32*n ≤ 8192) :
+    (cov : covers p (scratchAt h (n-1)) = true) (lo : 1 ≤ h.toNat) (hi : h.toNat ≤ 4)
+    (width : n = 2^(5-h.toNat)) (al : x%8=0) (lim : x+32*n ≤ 8192) :
     Stage lag lag o td (Layer td o i x n) (Located td o i x n h.toNat) p (p+5) [] := by
   intro s b fs pc pre _ stream _
   have ok : linearOK s (scratchAt h (n-1)) := by
@@ -49,7 +49,7 @@ theorem locate_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {x n p : Nat
   let t := seq s (scratchAt h (n-1))
   let j := localIndex i h.toNat n
   let z := ((s.getReg .x19 >>> h.toNat) &&& signExtend12 (BitVec.ofNat 12 (n-1))) ^^^ signExtend12 1
-  have nb : n ≤ 32 := by rw [width]; exact Nat.pow_le_pow_right (by decide) (by omega : 6-h.toNat ≤ 5)
+  have nb : n ≤ 16 := by rw [width]; exact Nat.pow_le_pow_right (by decide) (by omega : 5-h.toNat ≤ 4)
   have val : z.toNat = j := by
     have lt : i.val < 16777216 := i.isLt
     unfold z
@@ -78,15 +78,15 @@ theorem locate_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {x n p : Nat
 /-- The same stage for any shift-and-mask locator. -/
 theorem locate_stageL {lag : Nat} (o : Oracle) (td : TD) (i : Index) {x n p L : Nat} {h : BitVec 6}
     {code : List Instr} (lc : LocCode code h (n-1)) (ln : code.length = L)
-    (cov : covers p code = true) (lo : 1 ≤ h.toNat) (hi : h.toNat ≤ 5)
-    (width : n = 2^(6-h.toNat)) (al : x%8=0) (lim : x+32*n ≤ 8192) :
+    (cov : covers p code = true) (lo : 1 ≤ h.toNat) (hi : h.toNat ≤ 4)
+    (width : n = 2^(5-h.toNat)) (al : x%8=0) (lim : x+32*n ≤ 8192) :
     Stage lag lag o td (Layer td o i x n) (fun s => Located td o i x n h.toNat s ∧
       s.getReg .x27 = bv (x+32*localIndex i h.toNat n)) p (p+L) [] := by
   intro s b fs pc pre _ stream room
   let t := seq s code
   let j := localIndex i h.toNat n
   let z := ((s.getReg .x19 >>> h.toNat) &&& signExtend12 (BitVec.ofNat 12 (n-1))) ^^^ signExtend12 1
-  have nb : n ≤ 32 := by rw [width]; exact Nat.pow_le_pow_right (by decide) (by omega : 6-h.toNat ≤ 5)
+  have nb : n ≤ 16 := by rw [width]; exact Nat.pow_le_pow_right (by decide) (by omega : 5-h.toNat ≤ 4)
   have val : z.toNat = j := by
     have lt : i.val < 16777216 := i.isLt
     unfold z

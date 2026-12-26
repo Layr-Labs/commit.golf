@@ -25,8 +25,8 @@ theorem record_stage {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r
     Stage 0 392 o r.2 (fun s => Incoming i addr s ∧ Consts s) (TaggedK i) 2939 3425
       (record (sparse r.2) o.compression (perm o) i) :=
   Stage.join (salt_stage ok i addr) (Stage.join (Stage.keep (buddy_stage o r.2 i))
-    (Stage.join (height1 o r.2 i) (Stage.join (lower_stage ok i)
-    (tag_after_last ok i))))
+    (Stage.join (height1 o r.2 i) (StageX.join (lower_stage o r.2 i (cached_path ok i))
+    (tag_after_last ok i) (sibling_wide r.2 o i [7,8,9,10,11,12,13,14] 6))))
 
 def order (p : Positions) := p.sort (· ≤ ·)
 theorem attached_order (p : Positions) :

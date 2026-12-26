@@ -11,9 +11,9 @@ set_option exponentiation.threshold 2048
 
 
 theorem node_emit (o : Oracle) (td : TD) (i : Index) :
-    Stage 48 80 o td (fun s => Located td o i 2048 32 1 s ∧ s.getReg .x27 = bv (2048+32*localIndex i 1 32))
-      (fun s => Layer td o i 2048 32 s ∧ s.getReg .x27 = bv (2048+32*localIndex i 1 32))
-      3083 3091 [sibling td o i 1] := by
+    Stage 48 80 o td (fun s => Located td o i 2048 16 1 s ∧ s.getReg .x27 = bv (2048+32*localIndex i 1 16))
+      (fun s => Layer td o i 2048 16 s ∧ s.getReg .x27 = bv (2048+32*localIndex i 1 16))
+      3117 3125 [sibling td o i 1] := by
   intro s b fs pc pre _ stream room
   obtain ⟨⟨layer,y,src,al,lim,read⟩,key⟩ := pre
   have aw := room.left.fast
@@ -62,12 +62,12 @@ theorem local_top (o : Oracle) (td : TD) (i : Index) {h : Nat} (lo : 2 ≤ h) (h
   exact BitVec.isLt _
 
 theorem height1 (o : Oracle) (td : TD) (i : Index) :
-    Stage 48 80 o td (fun s => Chosen i s ∧ Consts s) (fun s => (Layer td o i 2048 32 s ∧
-      s.getReg .x27 = bv (2048+32*localIndex i 1 32)) ∧ Consts s) 2977 3091 [sibling td o i 1] :=
+    Stage 48 80 o td (fun s => Chosen i s ∧ Consts s) (fun s => (Layer td o i 2048 16 s ∧
+      s.getReg .x27 = bv (2048+32*localIndex i 1 16)) ∧ Consts s) 2977 3125 [sibling td o i 1] :=
   Stage.join (configure_stage o td i) (Stage.keep
-    (Stage.join (build_stage o td i (p := 2984) (n := 31) (y := 2048) (d := 416) (e := 0) (z := 3079)
+    (Stage.join (build_stage o td i (p := 3066) (n := 15) (y := 2048) (d := 416) (e := 0) (z := 3113)
       (by decide) (by decide) (by decide) (by decide) first_block (by decide) (by decide) (by decide))
-    (Stage.join (locate_stageL o td i (p := 3079) (n := 32) (x := 2048) (h := 1) loc1c rfl
+    (Stage.join (locate_stageL o td i (p := 3113) (n := 16) (x := 2048) (h := 1) loc1c rfl
       (by decide +kernel) (by decide) (by decide) rfl (by decide) (by decide))
       (node_emit o td i))))
 

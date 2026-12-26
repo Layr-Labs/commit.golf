@@ -54,8 +54,8 @@ private theorem se (n : Nat) (h : n < 2048) : signExtend12 (BitVec.ofNat 12 n) =
   apply BitVec.eq_of_toNat_eq
   rw [smallOff h]
 
-theorem bits1 (x : Word) : ((x <<< (4:Nat)) &&& BitVec.ofNat 64 992) ^^^ BitVec.ofNat 64 32 =
-    (((x >>> (1:Nat)) &&& BitVec.ofNat 64 31) ^^^ BitVec.ofNat 64 1) <<< (5 : Nat) := by
+theorem bits1 (x : Word) : ((x <<< (4:Nat)) &&& BitVec.ofNat 64 480) ^^^ BitVec.ofNat 64 32 =
+    (((x >>> (1:Nat)) &&& BitVec.ofNat 64 15) ^^^ BitVec.ofNat 64 1) <<< (5 : Nat) := by
   apply BitVec.eq_of_getLsbD_eq; intro j hj
   simp only [BitVec.getLsbD_xor, BitVec.getLsbD_and, BitVec.getLsbD_shiftLeft, BitVec.getLsbD_ushiftRight]
   interval_cases j <;> simp
@@ -95,7 +95,7 @@ theorem locH_code {sh : BitVec 6} {mm : Nat} {i : BitVec 6} {m : Nat}
     rw [se mm hm,se m hm',show signExtend12 32 = BitVec.ofNat 64 32 from rfl,
       show signExtend12 1 = BitVec.ofNat 64 1 from rfl,bits]
 
-theorem loc1c : LocCode (locH 4 992) 1 31 := locH_code (by decide) (by decide) bits1
+theorem loc1c : LocCode (locH 4 480) 1 15 := locH_code (by decide) (by decide) bits1
 theorem loc2c : LocCode (locH 3 480) 2 15 := locH_code (by decide) (by decide) bits2
 theorem loc3c : LocCode (locH 2 224) 3 7 := locH_code (by decide) (by decide) bits3
 theorem loc4c : LocCode (locH 1 96) 4 3 := locH_code (by decide) (by decide) bits4

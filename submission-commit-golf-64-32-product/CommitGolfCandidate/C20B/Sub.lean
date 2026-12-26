@@ -11,7 +11,7 @@ set_option maxHeartbeats 1200000
 set_option maxRecDepth 65536
 set_option exponentiation.threshold 2048
 
-/-! Sibling subtrees (value side). Every sibling at heights two to five is rebuilt from
+/-! Sibling subtrees (value side). Every sibling at heights two to four is rebuilt from
 its own level-one nodes; the scratch rows written so far are tracked as a list of
 `(address, first heap index, count)` facts, all below the write pointer `x12`, so each
 new row (written at or above `x12`) leaves them intact. -/
@@ -81,7 +81,7 @@ theorem Stage.mono {l₁ l₂ : Nat} {o : Oracle} {td : TD} {P Q P' Q' : Machine
   exact ⟨pt,g t qt,fr,wt⟩
 
 theorem built_entry {td : TD} {o : Oracle} {i : Index} {s : MachineState}
-    (h : Layer td o i 2048 32 s) : Built td o i 3072 [(2048,groupBase i 32,32)] s := by
+    (h : Layer td o i 2048 16 s) : Built td o i 2560 [(2048,groupBase i 16,16)] s := by
   refine ⟨h.pick,h.ready,?_,by decide,by decide⟩
   intro r hr
   simp only [List.mem_singleton] at hr
@@ -107,11 +107,11 @@ theorem target_range (i : Index) {h : Nat} (lo : 2 ≤ h) (hi : h ≤ 5) :
   refine ⟨by omega,Nat.xor_lt_two_pow xu (Nat.one_lt_two_pow (by omega))⟩
 
 theorem index_val {code : List Instr} {h : BitVec 6} {m : Nat} {s : MachineState} (i : Index) {n : Nat}
-    (idx : s.getReg .x19 = bv i.val) (hi : h.toNat ≤ 5)
-    (width : n = 2^(6-h.toNat)) (hm : m = n-1) :
+    (idx : s.getReg .x19 = bv i.val) (hi : h.toNat ≤ 4)
+    (width : n = 2^(5-h.toNat)) (hm : m = n-1) :
     (((s.getReg .x19 >>> h.toNat) &&& signExtend12 (BitVec.ofNat 12 m)) ^^^ signExtend12 1).toNat =
       localIndex i h.toNat n := by
-  have nb : n ≤ 64 := by rw [width]; exact Nat.pow_le_pow_right (by decide) (by omega : 6-h.toNat ≤ 6)
+  have nb : n ≤ 64 := by rw [width]; exact Nat.pow_le_pow_right (by decide) (by omega : 5-h.toNat ≤ 6)
   have lt : i.val < 16777216 := i.isLt
   rw [hm,BitVec.toNat_xor,BitVec.toNat_and,BitVec.toNat_ushiftRight,idx,
     smallOff (by omega),bv,BitVec.toNat_ofNat,BitVec.toNat_ofNat,
@@ -121,16 +121,16 @@ theorem index_val {code : List Instr} {h : BitVec 6} {m : Nat} {s : MachineState
   rfl
 
 /-- The height-one locator, kept in `x27` below height six. -/
-def KeyV (i : Index) (s : MachineState) : Prop := s.getReg .x27 = bv (2048+32*localIndex i 1 32)
+def KeyV (i : Index) (s : MachineState) : Prop := s.getReg .x27 = bv (2048+32*localIndex i 1 16)
 
 /-- Chained start of the sibling subtree at height `h`, from the height-one locator. -/
 theorem chain_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p L K C nn D w : Nat} (h : Nat)
     {code : List Instr} {l : List (Nat × Nat × Nat)}
     (cc : ChainCode code K D) (ln : code.length = L) (cov : covers p code = true)
-    (lo : 2 ≤ h) (hi : h ≤ 5) (width : nn = 2^(6-h))
-    (hidx : ∀ v : Nat, (v/2^1 % 32)/D = v/2^h % nn)
-    (hK : 2^(h+4) = K) (KC : K = 64*C) (Cn : C*nn = 16)
-    (mem1 : (2048,groupBase i 32,32) ∈ l) (room : 3072 ≤ w) :
+    (lo : 2 ≤ h) (hi : h ≤ 4) (width : nn = 2^(5-h))
+    (hidx : ∀ v : Nat, (v/2^1 % 16)/D = v/2^h % nn)
+    (hK : 2^(h+4) = K) (KC : K = 64*C) (Cn : C*nn = 8)
+    (mem1 : (2048,groupBase i 16,16) ∈ l) (room : 2560 ≤ w) :
     Stage lag lag o td (fun s => Built td o i w l s ∧ KeyV i s) (fun s => (Built td o i w l s ∧ KeyV i s) ∧
       s.getReg .x10 = bv (2048+K*localIndex i h nn) ∧
       HeapRow td o s (2048+K*localIndex i h nn)
@@ -142,19 +142,19 @@ theorem chain_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p L K C nn D
   have st := cc.stable s
   have keep : ∀ z : Word, z.toNat < proofBase → (seq s code).mem z = s.mem z :=
     fun z _ => congrFun (cc.mem s) z
-  have val := cc.val s (i.val/2^1 % 32) (Nat.mod_lt _ (by decide)) key
+  have val := cc.val s (i.val/2^1 % 16) (by omega) key
   rw [hidx] at val
   obtain ⟨row1,_,_⟩ := pre.rows _ mem1
   set Lx := localIndex i h nn with hLx
   have vx : (seq s code).getReg .x10 = bv (2048+K*Lx) := val
-  have m1 : C*(Lx+1) ≤ 16 := Cn ▸ Nat.mul_le_mul_left C (by omega : Lx+1 ≤ nn)
+  have m1 : C*(Lx+1) ≤ 8 := Cn ▸ Nat.mul_le_mul_left C (by omega : Lx+1 ≤ nn)
   have m2 : 2*C*Lx + 2*C = 2*(C*(Lx+1)) := by ring
   have m3 : K*Lx + 64*C = 32*(2*(C*(Lx+1))) := by rw [KC]; ring
   have m4 : K*Lx = 8*(8*C*Lx) := by rw [KC]; ring
   have sub := (row1.keep (by norm_num) (by norm_num) keep).sub (a := 2*C*Lx) (m := 2*C) (by omega)
   rw [show 2048+32*(2*C*Lx) = 2048+K*Lx by rw [KC]; ring,
-    show groupBase i 32 + 2*C*Lx = 2*(C*(((LENGTH+i.val)/2^h) ^^^ 1)) by
-      rw [← eq]; unfold groupBase; rw [show (32:Nat) = 2*(C*nn) by omega]; ring] at sub
+    show groupBase i 16 + 2*C*Lx = 2*(C*(((LENGTH+i.val)/2^h) ^^^ 1)) by
+      rw [← eq]; unfold groupBase; rw [show (16:Nat) = 2*(C*nn) by omega]; ring] at sub
   have c := stream.cursor
   have ts : StreamsL lag (seq s code) b fs :=
     stream.move room' (fun z _ => congrFun (cc.mem s) z)
@@ -170,9 +170,9 @@ theorem chain_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p L K C nn D
 theorem start_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p L K C nn m w : Nat} (h : Nat) {hb : BitVec 6}
     {code : List Instr} {l : List (Nat × Nat × Nat)}
     (sc : StartCode code hb m) (hh : hb.toNat = h) (ln : code.length = L) (cov : covers p code = true)
-    (lo : 2 ≤ h) (hi : h ≤ 5) (width : nn = 2^(6-h)) (hm : m = nn-1)
-    (hK : 2^(h+4) = K) (KC : K = 64*C) (Cn : C*nn = 16)
-    (mem1 : (2048,groupBase i 32,32) ∈ l) (room : 3072 ≤ w) :
+    (lo : 2 ≤ h) (hi : h ≤ 4) (width : nn = 2^(5-h)) (hm : m = nn-1)
+    (hK : 2^(h+4) = K) (KC : K = 64*C) (Cn : C*nn = 8)
+    (mem1 : (2048,groupBase i 16,16) ∈ l) (room : 2560 ≤ w) :
     Stage lag lag o td (Built td o i w l) (fun s => Built td o i w l s ∧
       s.getReg .x10 = bv (2048+K*localIndex i h nn) ∧
       HeapRow td o s (2048+K*localIndex i h nn)
@@ -189,14 +189,14 @@ theorem start_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p L K C nn m
   rw [index_val (code := code) i pre.pick.idx hi width hm,hK] at val
   obtain ⟨row1,_,_⟩ := pre.rows _ mem1
   set Lx := localIndex i hb.toNat nn with hLx
-  have m1 : C*(Lx+1) ≤ 16 := Cn ▸ Nat.mul_le_mul_left C (by omega : Lx+1 ≤ nn)
+  have m1 : C*(Lx+1) ≤ 8 := Cn ▸ Nat.mul_le_mul_left C (by omega : Lx+1 ≤ nn)
   have m2 : 2*C*Lx + 2*C = 2*(C*(Lx+1)) := by ring
   have m3 : K*Lx + 64*C = 32*(2*(C*(Lx+1))) := by rw [KC]; ring
   have m4 : K*Lx = 8*(8*C*Lx) := by rw [KC]; ring
   have sub := (row1.keep (by norm_num) (by norm_num) keep).sub (a := 2*C*Lx) (m := 2*C) (by omega)
   rw [show 2048+32*(2*C*Lx) = 2048+K*Lx by rw [KC]; ring,
-    show groupBase i 32 + 2*C*Lx = 2*(C*(((LENGTH+i.val)/2^hb.toNat) ^^^ 1)) by
-      rw [← eq]; unfold groupBase; rw [show (32:Nat) = 2*(C*nn) by omega]; ring] at sub
+    show groupBase i 16 + 2*C*Lx = 2*(C*(((LENGTH+i.val)/2^hb.toNat) ^^^ 1)) by
+      rw [← eq]; unfold groupBase; rw [show (16:Nat) = 2*(C*nn) by omega]; ring] at sub
   have c := stream.cursor
   have ts : StreamsL lag (seq s code) b fs :=
     stream.move room' (fun z _ => congrFun (sc.mem s) z)

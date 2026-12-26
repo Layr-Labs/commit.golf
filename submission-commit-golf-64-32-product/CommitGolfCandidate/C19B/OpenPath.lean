@@ -11,8 +11,8 @@ set_option autoImplicit false
 set_option maxRecDepth 16384
 set_option maxHeartbeats 1500000
 
-/-! The remaining four rebuild levels and all fourteen split fields, laid out
-straight-line in opening words 3091..3419 and followed by the record loop tail
+/-! The remaining rebuilds and all fourteen split fields, laid out
+in opening words 3125..3424, with the height-seven detour and followed by the record loop tail
 (3417..3423: both cursor advances, `bne` back to the record head, exit jump). The
 rebuilt nodes are already trimmed to 240 bits, so the lower fields are unmasked. The upper fields are unmasked too:
 the retained nodes of an honest trapdoor already fit their widths. -/
@@ -396,95 +396,38 @@ section sub
 private theorem n128 : signExtend12 (BitVec.ofNat 12 3968) = BitVec.ofNat 64 (2^64-128) := by decide
 private theorem n256 : signExtend12 (BitVec.ofNat 12 3840) = BitVec.ofNat 64 (2^64-256) := by decide
 
-/-! The sibling subtrees at heights three to five build their rows below the root into
-scratch (3072..3776); the four roots are then compressed into their proof slots. -/
-theorem s3a : Piece (ReadyK 3072) (SrcK 3072) 3091 3093 0 2 0 :=
-  chainP (p := 3091) chain3 rfl rfl (by decide +kernel) (by decide) (by decide)
-theorem s3b : Piece (SrcK 3072) (ReadyK 3136) 3093 3100 0 21 2 :=
-  levelPK (p := 3093) (n := 1) (w := 3072) (by decide +kernel) (by decide) (by decide)
-theorem sub3 : Piece (ReadyK 3072) (ReadyK 3136) 3091 3100 0 23 2 :=
+/-! Rebuild only the selected 32-leaf half. The opposite half uses `pair45`. -/
+theorem s3a : Piece (ReadyK 2560) (SrcK 2560) 3125 3127 0 2 0 :=
+  chainP (p := 3125) chain3 rfl rfl (by decide +kernel) (by decide) (by decide)
+theorem s3b : Piece (SrcK 2560) (ReadyK 2624) 3127 3134 0 21 2 :=
+  levelPK (p := 3127) (n := 1) (w := 2560) (by decide +kernel) (by decide) (by decide)
+theorem sub3 : Piece (ReadyK 2560) (ReadyK 2624) 3125 3134 0 23 2 :=
   s3a.join s3b
-theorem s4a : Piece (ReadyK 3136) (SrcK 3136) 3100 3102 0 2 0 :=
-  chainP (p := 3100) chain4 rfl rfl (by decide +kernel) (by decide) (by decide)
-theorem s4b : Piece (SrcK 3136) (ReadyK 3264) 3102 3117 0 43 4 :=
-  levelPK (p := 3102) (n := 3) (w := 3136) (by decide +kernel) (by decide) (by decide)
-theorem s4c : Piece (ReadyK 3264) (SrcK 3264) 3117 3118 0 1 0 :=
-  contPK (p := 3117) (w := 3264) (k := 128) (by decide +kernel) n128 (by decide) (by decide) (by decide) (by decide)
-theorem s4d : Piece (SrcK 3264) (ReadyK 3328) 3118 3125 0 21 2 :=
-  levelPK (p := 3118) (n := 1) (w := 3264) (by decide +kernel) (by decide) (by decide)
-theorem sub4 : Piece (ReadyK 3136) (ReadyK 3328) 3100 3125 0 67 6 :=
+theorem s4a : Piece (ReadyK 2624) (SrcK 2624) 3134 3136 0 2 0 :=
+  chainP (p := 3134) chain4 rfl rfl (by decide +kernel) (by decide) (by decide)
+theorem s4b : Piece (SrcK 2624) (ReadyK 2752) 3136 3151 0 43 4 :=
+  levelPK (p := 3136) (n := 3) (w := 2624) (by decide +kernel) (by decide) (by decide)
+theorem s4c : Piece (ReadyK 2752) (SrcK 2752) 3151 3152 0 1 0 :=
+  contPK (p := 3151) (w := 2752) (k := 128) (by decide +kernel) n128 (by decide) (by decide) (by decide) (by decide)
+theorem s4d : Piece (SrcK 2752) (ReadyK 2816) 3152 3159 0 21 2 :=
+  levelPK (p := 3152) (n := 1) (w := 2752) (by decide +kernel) (by decide) (by decide)
+theorem sub4 : Piece (ReadyK 2624) (ReadyK 2816) 3134 3159 0 67 6 :=
   s4a.join (s4b.join (s4c.join s4d))
-theorem sub5 : Piece (ReadyK 3328) (fun s => Low s ∧ Keyed s) 3125 3181 0 1 0 := by
-  intro s a b u pc g cur hu aw bw
-  rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu]
-  apply (jump0 (q:=3181) (off:=224) pc (by decide +kernel) (by decide +kernel)).imp
-  rintro _ ⟨p,rfl⟩
-  obtain ⟨h,j,hj,key⟩ := g
-  exact ⟨p,⟨⟨h.tag,h.trap,h.idx,h.bytes,h.kind,h.base⟩,j,hj,key⟩,
-    ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,cur.fast,cur.slow,cur.used⟩
-theorem root2 : Piece (fun s => Low s ∧ Keyed s) (fun s => Low s ∧ ∃ x, RootIn x s) 3181 3183 0 2 0 :=
-  chainRootPN (by decide +kernel)
-theorem pair23 : Piece (fun s => Low s ∧ ∃ x, RootIn x s) Low 3183 3214 (48+48) 35 2 :=
-  rootPairP (d := 80) (c := 1024) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+theorem root2 : Piece (ReadyK 2816) (fun s => Low s ∧ ∃ x, RootIn x s) 3159 3161 0 2 0 :=
+  chainRootP (by decide +kernel)
+theorem pair23 : Piece (fun s => Low s ∧ ∃ x, RootIn x s) Low 3161 3192 (48+48) 35 2 :=
+  rootPairP (d := 80) (c := 512) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide)
-theorem root4 : Piece Low (fun s => Low s ∧ ∃ x, RootIn x s) 3214 3215 0 1 0 :=
-  setRootP (c := 1216) (by decide +kernel) (by decide) (by decide) (by decide)
-theorem five_run {s : MachineState} (pc : At 3230 s) (lo : Low s) (k : Consts s) :
-    Seg s 31 1 (fun t => At 3570 t ∧ Keep s t ∧ t.getReg .x27 = bv (fiveY (s.getReg .x19).toNat) ∧
-      t.getReg .x2 = s.getReg .x2 ∧ t.getReg .x15 = s.getReg .x15 ∧ t.getReg .x22 = s.getReg .x22) := by
-  refine (jump0 (q:=3550) (off:=1280) pc (by decide +kernel) (by decide +kernel)).bind (a:=30) (b:=1) ?_
-  rintro _ ⟨p,rfl⟩
-  let j := s.setPC (s.pc+signExtend21 1280)
-  refine (straight p five_code (five_ok _)).bind (a:=9) (b:=1) ?_
-  rintro _ ⟨pt,rfl⟩
-  have rr := five_row (s:=j) ⟨lo.tag,lo.trap,lo.idx,lo.bytes,lo.kind,lo.base⟩ (k.pc _)
-  have lt : (j.getReg .x19).toNat < 16777216 := lo.idx
-  refine (compress pt (by decide +kernel) rr (by unfold fiveX;omega) (by decide)
-    (by unfold fiveX;omega) (by decide)).bind (a:=1) (b:=0) ?_
-  rintro v ⟨pv,keep⟩
-  apply (trim (extra:=1) pv (Or.inr ⟨rfl,by decide +kernel⟩) ((keep.reg _).trans rr.dst) (by decide) (by decide)).imp
-  rintro w ⟨pw,h⟩
-  have r0 : Keep s (seq j fiveCode) := ⟨⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
-    rfl,rfl,rfl,rfl⟩,rfl⟩
-  have f := keep.trans h
-  exact ⟨pw,r0.trans f.keepR,(f.reg _).trans (y_five (s:=j) k.x4 k.x8),f.reg _,f.reg _,f.reg _⟩
-
-theorem pair45 : Piece (fun s => (Low s ∧ ∃ x, RootIn x s) ∧ Consts s)
-    (fun s => Low s ∧ Consts s) 3215 3246 (48+48) 60 2 := by
-  intro s a b u pc pre cur hu aw bw
-  obtain ⟨⟨lo,x,inp⟩,k⟩ := pre
-  rw [show 60+5*((u+(48+48))/64) = (17+5*((u+48)/64))+(31+((11+5*(((u+48)%64+48)/64))+1)) by omega,
-    show (2:Nat) = 1+(1+(0+0)) from rfl]
-  have bw1 : Window (b+8*((u+48)/64)) :=
-    (bw.next (8*((u+48)/64)) (8*(((u+48)%64+48)/64)) (by omega) (by omega)).front
-  refine (rootA_seg (d:=128) (r:=48) pc (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide) hu (by decide) cur inp
-    (aw.field (by decide) (by decide)) (by decide) bw.front).bind ?_
-  rintro t ⟨pt,kt,ct⟩
-  have lt := lo.keep kt
-  refine (five_run pt lt (k.move kt.save.rest)).bind ?_
-  rintro v ⟨pv,kv,vy,v2,v15,v22⟩
-  have yw : Readable (fiveY (t.getReg .x19).toNat) := by
-    have := lt.idx;unfold fiveY Readable;split <;> constructor <;> omega
-  have cv : CursorX a (b+8*((u+48)/64)) ((u+48)%64) v :=
-    ⟨v15.trans ct.fast,v22.trans ct.slow,v2.trans ct.used⟩
-  refine (field_stepB (d:=152) (r:=48) pv (by decide +kernel) (by decide) (by omega) (by decide)
-    (kv.save.x11.trans lt.bytes) cv vy (aw.field (by decide) (by decide)) (by decide) (by decide) bw1 yw).bind ?_
-  rintro w ⟨pw,sw,cw⟩
-  refine (jump0 (q:=3246) (off:=2095792) pw (by decide +kernel) (by decide +kernel)).imp ?_
-  rintro z ⟨pz,ez⟩
-  have tail : SameRegs w z := by rw [ez]; exact afterJump _ _
-  have h := ((kt.trans kv).trans sw.keepR).trans tail.keepR
-  rw [show b+8*((u+(48+48))/64) = b+8*((u+48)/64)+8*(((u+48)%64+48)/64) by omega,
-    show (u+(48+48))%64=((u+48)%64+48)%64 by omega]
-  exact ⟨pz,⟨lo.keep h,k.move h.save.rest⟩,h.save.rest,tail.cursor cw⟩
+theorem root4 : Piece Low (fun s => Low s ∧ ∃ x, RootIn x s) 3192 3193 0 1 0 :=
+  setRootP (c := 704) (by decide +kernel) (by decide) (by decide) (by decide)
 end sub
 
-/-- Retain the first three sibling root stages; skip the 14 interior calls of the last one. -/
-theorem lowerPath : Piece (fun s => ReadyK 3072 s ∧ Consts s) (fun s => Low s ∧ Consts s) 3091 3246 192 189 12 :=
-  Piece.join (Piece.keep (sub3.join (sub4.join (sub5.join (root2.join (pair23.join root4)))))) pair45
+/-- All four lower fields, including the cached height-five sibling. -/
+theorem lowerPath : Piece (fun s => ReadyK 2560 s ∧ Consts s) (fun s => Low s ∧ Consts s)
+    3125 3246 192 188 12 :=
+  Piece.join (Piece.keep (sub3.join (sub4.join (root2.join (pair23.join root4))))) pair45
 
 /-- The retained path. -/
 theorem upperPath : Piece (fun s => Low s ∧ Consts s) TallK 3246 3425 383 163 1 :=

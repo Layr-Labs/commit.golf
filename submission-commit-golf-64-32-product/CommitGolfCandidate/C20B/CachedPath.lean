@@ -11,47 +11,7 @@ set_option maxHeartbeats 520000
 set_option maxRecDepth 16384
 set_option exponentiation.threshold 2048
 
-/-! Value refinement for the two new opening paths. The height-five address
-selects between a retained digest and an on-demand compression of the other
-pair. Height seven is always computed from the other block's two roots. -/
-
-theorem Stored.cache {td : TD} {s : MachineState} (stored : Stored td s) {g k : Nat}
-    (hg : g < 262144) (hk : k < 18) :
-    readBuffer s (4311744512+cacheOff g k) 32 = (sparse td).cell g k :=
-  stored.read _ _ (by unfold cacheOff;omega) (by unfold cacheOff;omega)
-
-theorem cachedFive {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
-    (ok : Matches o m salts r) (i : Index) {s : MachineState} (stored : Stored r.2 s) :
-    let g := i.val/64
-    let j := 2*(262144+g)+(1-g%2)
-    readBuffer s (fiveX i.val) 32 = nodes (sparse r.2) o.compression (2*j) ∧
-    readBuffer s (fiveX i.val+32) 32 = nodes (sparse r.2) o.compression (2*j+1) ∧
-    readBuffer s (4311744512+cacheOff g (16-15*(g%2))) 32 =
-      nodes (sparse r.2) o.compression (2*(262144+g)+g%2) := by
-  have il : i.val < 16777216 := i.isLt
-  have hg : i.val/64 < 262144 := by omega
-  dsimp only
-  rw [show fiveX i.val = 4311744512+cacheOff (i.val/64) 8 by unfold fiveX cacheOff;omega,
-    show 4311744512+cacheOff (i.val/64) 8+32 = 4311744512+cacheOff (i.val/64) 9 by unfold cacheOff;omega,
-    stored.cache hg (by decide),stored.cache hg (by decide),stored.cache hg (by omega)]
-  simp only [read_node ok.2 _ (by omega : 0 < 2*(2*(262144+i.val/64)+(1-i.val/64%2))) (by unfold TagClass;omega),
-    read_node ok.2 _ (by omega : 0 < 2*(2*(262144+i.val/64)+(1-i.val/64%2))+1) (by unfold TagClass;omega),
-    read_node ok.2 _ (by omega : 0 < 2*(262144+i.val/64)+i.val/64%2) (by unfold TagClass;omega)]
-  exact ok.2.cache _ hg
-
-theorem five_choice (i : Index) :
-    let g := i.val/64
-    let j := ((LENGTH+i.val)/2^5) ^^^ 1
-    (fiveY i.val = 0 ∧ j = 2*(262144+g)+(1-g%2)) ∨
-    (fiveY i.val = 4311744512+cacheOff g (16-15*(g%2)) ∧ j = 2*(262144+g)+g%2) := by
-  dsimp only
-  obtain ⟨a,b⟩ := xor_parts ((LENGTH+i.val)/2^5)
-  have : LENGTH = 16777216 := rfl
-  unfold fiveY cacheOff
-  split
-  · left;constructor <;> omega
-  · right;constructor <;> omega
-
+/-! Rebuild the transient height-seven node from two stored height-six roots. -/
 theorem seven_children {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) (i : Index) {s : MachineState} (stored : Stored r.2 s) :
     GradedParent.C2.T.Rows.narrowStore (combine o.compression (readBuffer s (sevenX i.val) 32)
@@ -151,41 +111,6 @@ theorem Reload.stream {s t : MachineState} (k : Reload s t) {lag b : Nat} {fs : 
   refine str.move (t:=shadow t) room (fun z lo => k.mem z (by unfold proofBase at lo;omega)) ?_ k.x24
   refine ⟨k.x15.trans c.fast,k.x22.trans c.slow,?_⟩
   rw [shadow_x23,k.x2,← shadow_x23];exact c.used
-
-theorem reload_five {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
-    (ok : Matches o m salts r) (i : Index) {s : MachineState} (pc : At 3230 s) (stored : Stored r.2 s)
-    (lo : Low s) (k : Consts s) (idx : s.getReg .x19 = bv i.val) :
-    Reaches o s (fun t => At 3570 t ∧ Reload s t ∧ t.getReg .x27 = bv (fiveY i.val) ∧
-      readBuffer t (fiveY i.val) 32 = nodes (sparse r.2) o.compression (((LENGTH+i.val)/2^5) ^^^ 1)) := by
-  refine (fixedJumpB o (q:=3550) (off:=1280) pc (by decide +kernel) (by decide +kernel)).reaches.bind ?_
-  rintro _ ⟨p,rfl⟩
-  let j := s.setPC (s.pc+signExtend21 1280)
-  refine (fixedStraight (o:=o) p five_code (five_ok _)).reaches.bind ?_
-  rintro _ ⟨pt,rfl⟩
-  let t := seq j fiveCode
-  have rr := five_row (s:=j) ⟨lo.tag,lo.trap,lo.idx,lo.bytes,lo.kind,lo.base⟩ (k.pc _)
-  have il : i.val < 16777216 := i.isLt
-  have eq : (j.getReg .x19).toNat = i.val := by
-    change (s.getReg .x19).toNat = _;rw [idx,bv,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega)]
-  have y := y_five (s:=j) k.x4 k.x8
-  rw [eq] at rr y
-  have kt : Keep s t := ⟨⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩,rfl⟩
-  have st : Stored r.2 t := fun z a h => stored z a h
-  have row := (cachedFive ok i st)
-  refine (compress_cut o pt (by decide +kernel) rr (by unfold fiveX;omega) (by decide)
-    (by unfold fiveX;omega) (by decide)).reaches.bind ?_
-  rintro v ⟨pv,hv⟩
-  apply (trim_cut (e:=1) o pv (Or.inr ⟨rfl,by decide +kernel⟩) ((hv.2.1 _).trans rr.dst)
-    (by decide) (by decide) hv).reaches.imp
-  rintro w ⟨pw,hw⟩
-  have sm : SameRegs t w := ⟨fun z a _ => hw.2.2 z (Or.inr (by omega)),hw.2.1⟩
-  have hold : Reload s w := ⟨kt.trans sm.keepR,fun z h => hw.2.2 z (Or.inr h),sm.reg _,sm.reg _,sm.reg _,sm.reg _⟩
-  refine ⟨pw,hold,(sm.reg _).trans y,?_⟩
-  rcases five_choice i with ⟨hy,hj⟩|⟨hy,hj⟩
-  · rw [hy,hj,hw.1,row.1,row.2.1]
-    have len : LENGTH = 16777216 := rfl
-    rw [rebuild_node o r.2 (2*(262144+i.val/64)+(1-i.val/64%2)) (by omega) (by omega),ite_eq_left (by omega)]
-  · rw [hy,hj];exact (cachedFive ok i (hold.frame.stored stored)).2.2
 
 private theorem mask_mem (v : MachineState) (dst : v.getReg .x12 = bv 0) (z : Word) (hz : 32 ≤ z.toNat) :
     (seq v sevenMask).mem z = v.mem z := by
