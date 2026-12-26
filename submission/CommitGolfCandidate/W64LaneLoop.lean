@@ -18,30 +18,22 @@ private theorem lead_rebase (g : Nat) :
   rw [show 8*treeWord (g+1)=8*treeWord g+32 by unfold treeWord;omega,BitVec.ofNat_add,BitVec.add_assoc]
   rw [show BitVec.ofNat 64 32+BitVec.ofNat 64 (2^64-32)=0#64 by decide,BitVec.add_zero]
 
-private theorem reply_move (g l : Nat) (lo : 65536≤g) (valid : l<64) :
-    wordAddress (replyStart g)+W64word (replyBias l)+(if GroupCode.bump l=0 then 0 else 131072) =
+private theorem reply_move (g l : Nat) (lo : 65536≤g) :
+    wordAddress (replyStart g)+W64word (replyBias l)+(if GroupCode.bump l=0 then 0 else 196608) =
       wordAddress (replyStart (g+1))+W64word (replyBias (l+1)) := by
-  by_cases last : l=63
-  · subst l
-    have addr : 8*replyStart (g+1) = 8*replyStart g+65536 := by
-      unfold replyStart unitBase unitFirst cellFirst unitStride
-      omega
-    change BitVec.ofNat 64 (8*replyStart g) + 2048#64 + 0#64 =
-      BitVec.ofNat 64 (8*replyStart (g+1)) + BitVec.ofNat 64 (2^64-63488)
-    rw [addr,BitVec.ofNat_add,BitVec.add_zero,BitVec.add_assoc] <;> rfl
-  have shift : GroupCode.bump l=l%2 := ite_eq_right last
-  rw [shift]
-  have step : (if l%2=0 then (0 : Word) else 131072)=W64word (if l%2=0 then 0 else 131072) := by
-    split_ifs <;> rfl
-  rw [step]
-  unfold W64word wordAddress
-  rw [←BitVec.ofNat_add,←BitVec.ofNat_add,←BitVec.ofNat_add]
-  apply congrArg
-  unfold replyStart unitBase unitFirst cellFirst unitStride replyBias
-  split_ifs <;> omega
+  have addr : 8*replyStart (g+1)=8*replyStart g+65536 := by
+    unfold replyStart unitBase unitFirst cellFirst unitStride;omega
+  unfold wordAddress
+  rw [addr,BitVec.ofNat_add,BitVec.add_assoc,BitVec.add_assoc]
+  apply congrArg (BitVec.ofNat 64 (8*replyStart g) + ·)
+  unfold replyBias GroupCode.bump
+  rcases (show l%3=0 ∨ l%3=1 ∨ l%3=2 by omega) with h|h|h
+  · rw [h,show (l+1)%3=1 by omega];decide
+  · rw [h,show (l+1)%3=2 by omega];decide
+  · rw [h,show (l+1)%3=0 by omega];decide
 
 theorem next_entry (g l : Nat) (s t : MachineState) (lo : 65536≤g) (r : Entry s g l none)
-    (stride : s.getReg .x16=131072) (p : Post g l s t) (valid : l<64) : Entry t (g+1) (l+1) none := by
+    (stride : s.getReg .x16=196608) (p : Post g l s t) (_valid : l<64) : Entry t (g+1) (l+1) none := by
   have keep (q : Reg) (x : Reg.x10≠q := by decide) (y : Reg.x12≠q := by decide) (z : Reg.x14≠q := by decide) :=
     p.regs q x y z
   constructor
@@ -59,7 +51,7 @@ theorem next_entry (g l : Nat) (s t : MachineState) (lo : 65536≤g) (r : Entry 
       change t.getReg .x14=wordAddress (replyStart (g+1))+W64word (replyBias (l+1))
       have old : s.getReg .x14=wordAddress (replyStart g)+W64word (replyBias l) :=
         r.pointers .x14 ⟨.reply,W64word (replyBias l)⟩ rfl
-      rw [p.reply,stride,old,reply_move g l lo valid]
+      rw [p.reply,stride,old,reply_move g l lo]
     have num : v.base=.num := by
       cases q <;> first | contradiction | (simp only [table,Option.bind_none,Option.map_none,Option.some.injEq,reduceCtorEq] at hv;subst v;rfl)
     have prev : table l none q=some v := by cases q <;> first | contradiction | exact hv
@@ -89,8 +81,8 @@ theorem counted (o : Oracle) (g l k : Nat) (s : MachineState) :
     change (_,63+63*k)=(laneEnd o (g+1) (l+1) k (endState o g l s),63*(k+1))
     rw [show 63*(k+1)=63+63*k by omega]
 
-/-- Count a cursor update only when another pair follows. -/
-def laneSteps (l k : Nat) := 196*k+((l+k)/2-(if 64≤l+k then 1 else 0))-(l/2-(if 64≤l then 1 else 0))
+/-- Count completed triples in the half-open range of lanes. -/
+def laneSteps (l k : Nat) := 196*k+(l+k)/3-l/3
 
 private theorem laneSteps_succ (l k : Nat) :
     laneSteps l (k+1)=GroupCode.width l+laneSteps (l+1) k := by
@@ -104,7 +96,7 @@ structure ManyPost (g l k : Nat) (s t : MachineState) : Prop where
   entry : Entry t (g+k) (l+k) none
 
 theorem lane_post (g l k : Nat) (s t : MachineState) (lo : 65536≤g) (hi : g+k≤131072)
-    (bound : l+k≤64) (r : Entry s g l none) (stride : s.getReg .x16=131072)
+    (bound : l+k≤64) (r : Entry s g l none) (stride : s.getReg .x16=196608)
     (hit : t∈support (laneTrace g l k s)) : ManyPost g l k s t := by
   induction k generalizing g l s with
   | zero =>
@@ -127,7 +119,7 @@ theorem lane_post (g l k : Nat) (s t : MachineState) (lo : 65536≤g) (hi : g+k�
     · simpa only [show g+1+k=g+(k+1) by omega,show l+1+k=l+(k+1) by omega] using q.entry
 
 theorem lane_run (g l k : Nat) (s : MachineState) (lo : 65536≤g) (hi : g+k≤131072)
-    (bound : l+k≤64) (r : Entry s g l none) (stride : s.getReg .x16=131072) (pc : s.pc=wordPC (GroupCode.startWord l)) :
+    (bound : l+k≤64) (r : Entry s g l none) (stride : s.getReg .x16=196608) (pc : s.pc=wordPC (GroupCode.startWord l)) :
     Runs img s (laneTrace g l k s) (laneSteps l k) (63*k) := by
   induction k generalizing g l s with
   | zero => simp [Runs,laneTrace,laneSteps,Execution.charge]

@@ -30,18 +30,18 @@ theorem tail_readonly : ∀ r j, Cmd.save r j ∉ tailOps := by
 theorem init_regs (s : MachineState) (msg : s.getReg .x10=W 4294971448) (sel : s.getReg .x5=0)
     (limit : s.getReg .x15=W 4294967296) (counter : s.getReg .x24=W 9126809632) :
     let t := seq s initOps
-    Entry t (firstG 0) 0 none ∧ t.getReg .x16=131072 ∧ t.getReg .x24=W 9126809632 ∧
+    Entry t (firstG 0) 0 none ∧ t.getReg .x16=196608 ∧ t.getReg .x24=W 9126809632 ∧
       t.getReg .x15=W 4294967296 := by
   let t := seq s initOps
-  have reply0 : t.getReg .x14=W 536938608+s.getReg .x10 :=
-    Sym.reg s initOps .x14 (.plus (.val 536938608) (.reg .x10)) (by decide +kernel)
+  have reply0 : t.getReg .x14=W 536967280+s.getReg .x10 :=
+    Sym.reg s initOps .x14 (.plus (.val 536967280) (.reg .x10)) (by decide +kernel)
   have arena0 : t.getReg .x12=W 2101248+s.getReg .x15 :=
     Sym.reg s initOps .x12 (.plus (.val 2101248) (.reg .x15)) (by decide +kernel)
   rw [msg] at reply0
   rw [limit] at arena0
-  have reply : t.getReg .x14=wordAddress (replyStart (firstG 0))+67584 := by
+  have reply : t.getReg .x14=wordAddress (replyStart (firstG 0))+96256 := by
     rw [reply0]
-    change W 536938608 + W 4294971448 = W (8*replyStart (firstG 0)) + W 67584
+    change W 536967280 + W 4294971448 = W (8*replyStart (firstG 0)) + W 96256
     unfold W
     rw [←BitVec.ofNat_add,←BitVec.ofNat_add]
     apply congrArg
@@ -59,12 +59,7 @@ theorem init_regs (s : MachineState) (msg : s.getReg .x10=W 4294971448) (sel : s
     case x14 => exact reply
     case x12 => exact arena'
     case x8 => exact constant .x8 4096 (by decide +kernel)
-    case x9 => exact constant .x9 8192 (by decide +kernel)
-    case x18 => exact constant .x18 12288 (by decide +kernel)
     case x19 => exact constant .x19 16384 (by decide +kernel)
-    case x20 => exact constant .x20 20480 (by decide +kernel)
-    case x21 => exact constant .x21 24576 (by decide +kernel)
-    case x22 => exact constant .x22 28672 (by decide +kernel)
     case x23 => exact constant .x23 32768 (by decide +kernel)
     case x25 => exact constant .x25 36864 (by decide +kernel)
     case x26 => exact constant .x26 40960 (by decide +kernel)
@@ -74,10 +69,18 @@ theorem init_regs (s : MachineState) (msg : s.getReg .x10=W 4294971448) (sel : s
     case x4 => exact constant .x4 57344 (by decide +kernel)
     case x7 => exact constant .x7 61440 (by decide +kernel)
     case x6 => exact constant .x6 65536 (by decide +kernel)
+    case x9 => exact constant .x9 69632 (by decide +kernel)
+    case x18 => exact constant .x18 73728 (by decide +kernel)
+    case x20 => exact constant .x20 77824 (by decide +kernel)
+    case x21 => exact constant .x21 81920 (by decide +kernel)
+    case x22 => exact constant .x22 86016 (by decide +kernel)
+    case x2 => exact constant .x2 90112 (by decide +kernel)
+    case x3 => exact constant .x3 94208 (by decide +kernel)
+    case x17 => exact constant .x17 98304 (by decide +kernel)
   · exact (Sym.reg s initOps .x5 (.reg .x5) (by decide +kernel)).trans sel
   · exact constant .x11 64 (by decide +kernel)
   · exact constant .x13 0 (by decide +kernel)
   · exact constant .x1 16383 (by decide +kernel)
-  · exact constant .x16 131072 (by decide +kernel)
+  · exact constant .x16 196608 (by decide +kernel)
 
 end CommitGolfCandidate.W64.Block

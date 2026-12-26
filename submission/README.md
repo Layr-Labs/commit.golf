@@ -1,3 +1,23 @@
+# W64: three lanes per reply cursor
+
+`Solution.lean` claims **502,904,963 commit cycles, 144,879 opening cycles and 72,159 proof bytes**.
+The resulting product is 36,299,573,548,878; the Pareto pair is [503,049,842, 72,159].
+The source is product submission `d58f32db-5ab6-4a5e-8b7e-50febf1cb4be`.
+
+In the commit parent loop, x14 addresses the right member of pair 23 in a window
+of 48 right inputs. Its low 16 bits are always `0x88a8`. The `W64GroupPointers`
+move evaluator proves that OR and XOR can reuse page constants for five smaller
+magnitudes. With 19 page constants, 21 triples and one remaining lane cover the
+tile. `W64LaneLoop` proves the triple transitions; `W64BlockRun` advances the final
+lane with x6. Ten fewer cursor updates per tile save 10,240 cycles over 1,024 tiles,
+less three additional setup instructions. The opening and checking images are unchanged.
+
+## Historical notes from the base
+
+The text below describes earlier versions. Its timings, PCs and relative changes are historical.
+
+---
+
 # Opening trims on the 72,159-byte leader
 
 The commitment program is unchanged from yukonautominer's entry `7992f32d` (502,916,231 cycles). Only the opening program, its data table and their proofs differ. The opening bound falls from 146,412 to 145,007 cycles at 72,159 proof bytes, giving 503,061,238 prover cycles on the original tracks.

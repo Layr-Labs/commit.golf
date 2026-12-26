@@ -9,17 +9,14 @@ set_option autoImplicit false
 set_option maxRecDepth 6000
 set_option maxHeartbeats 600000
 
-/-- There is no following pair of lanes after lane 63. -/
-def bump (lane : Nat) : Nat := if lane=63 then 0 else lane%2
+/-- One advance after each complete triple. The final singleton uses the tile tail. -/
+def bump (lane : Nat) : Nat := if lane%3=2 then 1 else 0
 
 theorem bump_one (l : Nat) (nz : bump l ≠ 0) : bump l=1 := by
-  by_cases h : l=63
-  · simp [bump,h] at nz
-  · simp only [bump,ite_eq_right h] at nz ⊢
-    omega
+  unfold bump at *;split <;> simp_all
 
 def width (lane : Nat) := 196+bump lane
-def startWord (lane : Nat) := 181072+196*lane+(lane/2-(if 64≤lane then 1 else 0))
+def startWord (lane : Nat) := 181075+196*lane+lane/3
 
 def delivered (lane j : Nat) : BitVec 32 :=
   let n := startWord lane+j

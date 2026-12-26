@@ -71,26 +71,30 @@ theorem move {im pc} (s : MachineState) (p : s.pc=pc) (m : Pointers.Move) (rd : 
     cases m with
     | imm => rfl
     | regs _ _ sub => cases sub <;> rfl
+    | logic _ sub => cases sub <;> rfl
   have cost : instructionCycles (.base (m.instr rd))=1 := by
     cases m with
     | imm => rfl
     | regs _ _ sub => cases sub <;> rfl
+    | logic _ sub => cases sub <;> rfl
   rw [execute_ordinary_step im _ s _ fuel true (f s p) step,cost]
 
 theorem move_pc (s : MachineState) (m : Pointers.Move) (rd : Reg) :
     (execInstrBr s (m.instr rd)).pc=s.pc+4 := by
-  cases m with | imm => rfl | regs _ _ sub => cases sub <;> rfl
+  cases m with | imm => rfl | regs _ _ sub => cases sub <;> rfl | logic _ up => cases up <;> rfl
 
 theorem move_mem (s : MachineState) (m : Pointers.Move) (rd : Reg) :
     (execInstrBr s (m.instr rd)).mem=s.mem := by
   cases m with
   | imm => cases rd <;> rfl
   | regs _ _ sub => cases sub <;> cases rd <;> rfl
+  | logic _ sub => cases sub <;> cases rd <;> rfl
 
 theorem move_keep (s : MachineState) (m : Pointers.Move) (rd r : Reg) (keep : rd≠r) :
     (execInstrBr s (m.instr rd)).getReg r=s.getReg r := by
   cases m with
   | imm => exact MachineState.getReg_setReg_ne _ _ _ _ keep
   | regs _ _ sub => cases sub <;> exact MachineState.getReg_setReg_ne _ _ _ _ keep
+  | logic _ sub => cases sub <;> exact MachineState.getReg_setReg_ne _ _ _ _ keep
 
 end CommitGolfCandidate.W64.Seg

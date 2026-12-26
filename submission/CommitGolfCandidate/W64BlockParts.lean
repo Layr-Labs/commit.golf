@@ -11,22 +11,23 @@ set_option maxHeartbeats 900000
 set_option maxRecDepth 8000
 attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.decode
 def constOps : List Cmd := [
-  .lui .x8 1, .lui .x9 2, .lui .x18 3, .lui .x19 4,
-  .lui .x20 5, .lui .x21 6, .lui .x22 7, .lui .x23 8,
-  .lui .x25 9, .lui .x26 10, .lui .x27 11, .lui .x29 12,
-  .lui .x30 13, .lui .x4 14, .lui .x7 15, .lui .x6 16,
-  .addi .x1 .x19 4095, .lui .x16 32, .addi .x11 .x0 64, .addi .x13 .x0 0]
+  .lui .x8 1, .lui .x19 4, .lui .x23 8, .lui .x25 9,
+  .lui .x26 10, .lui .x27 11, .lui .x29 12, .lui .x30 13,
+  .lui .x4 14, .lui .x7 15, .lui .x6 16, .lui .x9 17,
+  .lui .x18 18, .lui .x20 19, .lui .x21 20, .lui .x22 21,
+  .lui .x2 22, .lui .x3 23, .lui .x17 24,
+  .addi .x1 .x19 4095, .lui .x16 48, .addi .x11 .x0 64, .addi .x13 .x0 0]
 
 /-- Run once after the leaf loop: derive the first tile's reply cursor from the final
 message cursor `x10`, put `x12` one root below the first arena from the bound `x15`,
 and load the lane constants. -/
 def initOps : List Cmd := [
-  .lui .x14 131089, .addi .x14 .x14 2160, .add .x14 .x14 .x10,
+  .lui .x14 131096, .addi .x14 .x14 2160, .add .x14 .x14 .x10,
   .lui .x12 513, .add .x12 .x12 .x15] ++ constOps
 
-/-- After the 64 lanes of a tile: advance the reply cursor to the next tile. The arena
+/-- After the 64 lanes of a tile: advance one lane (x6), not a full triple (x16). The arena
 cursor `x12` already sits one root below the next tile's first arena. -/
-def tailOps : List Cmd := [.add .x14 .x14 .x16]
+def tailOps : List Cmd := [.add .x14 .x14 .x6]
 
 def upInit : List Cmd := [.add .x8 .x15 .x8, .addi .x9 .x8 32]
 
@@ -55,7 +56,7 @@ private theorem listed_of (ip : Nat) (cs : List Cmd) (end_ : ip+cs.length≤2613
 
 theorem init_site : Listed (Artifact.submission.image .commit) (wordPC 181047) (ops initOps) :=
   listed_of _ _ (by decide) (by decide +kernel)
-theorem tail_site : Listed (Artifact.submission.image .commit) (wordPC 193647) (ops tailOps) :=
+theorem tail_site : Listed (Artifact.submission.image .commit) (wordPC 193640) (ops tailOps) :=
   listed_of _ _ (by decide) (by decide +kernel)
 theorem upInit_site : Listed (Artifact.submission.image .commit) (wordPC 193653) (ops upInit) :=
   listed_of _ _ (by decide) (by decide +kernel)

@@ -44,19 +44,19 @@ theorem assigned_keep (s : MachineState) (l : Nat) (prev : Option Op) (op : Op) 
   unfold assigned;split <;> simp only [move_keep _ _ _ _ a,move_keep _ _ _ _ b]
 
 theorem assigned_addr (s : MachineState) (l : Nat) (prev : Option Op) (op : Op) (a p : Word)
-    (r : Realizes s a p (table l prev)) (ok : valid l prev op=true) :
+    (r : Realizes s a p (table l prev)) (low : p.toNat%65536=0x10a8) (ok : valid l prev op=true) :
     (assigned s l prev op).getReg .x10=Ptr.value a p (input op) ∧
     (assigned s l prev op).getReg .x12=Ptr.value a p (output op) := by
   simp only [valid,Bool.and_eq_true,beq_iff_eq] at ok
   let u := execInstrBr s ((src l prev op).instr .x10)
-  have source := value_sound _ _ _ _ r _ .x10 (by decide) _ ok.1
+  have source := value_sound _ _ _ _ r low _ .x10 (by decide) _ ok.1
   unfold assigned
   by_cases d : setDst prev op=true
   · simp only [d,ite_true]
     refine ⟨(move_keep _ _ _ _ (by decide : Reg.x12≠.x10)).trans source,?_⟩
     have o := ok.2
     rw [ite_eq_left d] at o
-    have value := value_sound _ _ _ _ r (cell prev (dst op)) .x12 (by decide) _ o
+    have value := value_sound _ _ _ _ r low (cell prev (dst op)) .x12 (by decide) _ o
     change u.getReg .x12 + _ = _
     change s.getReg .x12 + _ = _ at value
     rw [show u.getReg .x12=s.getReg .x12 from move_keep s (src l prev op) .x10 .x12 (by decide)]
