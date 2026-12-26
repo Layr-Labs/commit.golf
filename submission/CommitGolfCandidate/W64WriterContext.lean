@@ -45,7 +45,7 @@ set_option maxHeartbeats 350000
 
 abbrev first (s : MachineState) := execInstrBr s (.ADDI .x20 .x15 0)
 
-def visible (a : Word) := a.toNat%8=0 ∧ (a.toNat<80 ∨ 112≤ a.toNat)
+def visible (a : Word) := a.toNat%8=0 ∧ (a.toNat<80 ∨ 352≤ a.toNat)
 
 structure Rel (s t : MachineState) : Prop where
   pc : s.pc=t.pc

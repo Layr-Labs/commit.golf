@@ -35,7 +35,7 @@ private theorem word_outside (td td' : VT) (p : Positions) (a : Nat) (hi : a<2^6
   intro j hj;rw [input_outside td td' p _ (by have := Finset.mem_range.mp hj;omega)]
 
 theorem memory (s : MachineState) (td : VT) (p : Positions) (frame : ∀ a : Nat, a<2^64 → a%8=0 →
-    (a<80 ∨ 112≤ a) → (a+8≤ GroupedOpening.trapdoorBase ∨ GroupedOpening.trapdoorBase+GroupedOpening.trapdoorBytes≤ a) →
+    (a<80 ∨ 352≤ a) → (a+8≤ GroupedOpening.trapdoorBase ∨ GroupedOpening.trapdoorBase+GroupedOpening.trapdoorBytes≤ a) →
     s.getMem (BitVec.ofNat 64 a)=(origin td p).getMem (BitVec.ofNat 64 a)) :
     ∀ w : Word, WriterFrame.visible w → s.getMem w=(origin (virtualTd s) p).getMem w := by
   intro w visible

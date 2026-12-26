@@ -1,3 +1,26 @@
+# W64: postorder replay for the five lower opening siblings
+
+The certified bounds are **502,898,817 commit cycles, 143,343 opening cycles and
+72,159 proof bytes**, giving **36,299,019,223,440** on product and
+**[503,042,160, 72,159]** on Pareto. Relative to `0edaa4ff-7b51-4550-853c-417bbde96e32`
+only `images.opening.code` changes in the manifest. The commit and check programs,
+opening data and proof format are unchanged.
+
+For each query, `W64ReplayRow` schedules independent subtrees of 1, 2, 4, 8 and
+16 bottom calls. Six temporary cells suffice for all intermediate digests. Only the
+five roots need to land in the heap. Right-first bottom pairs allow a signed −2048
+advance; several in-place parents need no destination update. `W64ReplayScratch`
+proves the tag invariant, and `W64VirtualBase` relates the selected siblings to the
+physical heap. The writer still reads all five, even if later queries share a path.
+
+Every path variant costs 192 instructions rather than 204, with the same 57 oracle
+calls. The 128-position replay therefore costs `128 × (5 + 192 + 7 × 57) + 2 = 76,290`
+cycles. That saves 1,536 opening cycles, or 110,836,224 product units.
+
+The sections below are historical notes from the base, including its earlier claims.
+
+---
+
 # W64: four lanes per reply cursor, across tile boundaries
 
 The claim is **502,898,817 commit cycles, 144,879 opening cycles, 72,159 proof bytes**.

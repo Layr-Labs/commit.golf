@@ -16,10 +16,10 @@ set_option maxHeartbeats 550000
 set_option maxRecDepth 6000
 attribute [local irreducible] execute ArtifactEncoding.decode
 
-private theorem visible_nat (a : Nat) (lo : 112≤ a) (hi : a<2^64) (alg : a%8=0) : visible (BitVec.ofNat 64 a) := by
+private theorem visible_nat (a : Nat) (lo : 352≤ a) (hi : a<2^64) (alg : a%8=0) : visible (BitVec.ofNat 64 a) := by
   simp only [visible,BitVec.toNat_ofNat,Nat.mod_eq_of_lt hi];exact ⟨alg,Or.inr lo⟩
 
-private theorem visible_word (w : Nat) (lo : 14≤ w) (hi : w<2^61) : visible (wordAddress w) := by
+private theorem visible_word (w : Nat) (lo : 44≤ w) (hi : w<2^61) : visible (wordAddress w) := by
   apply visible_nat <;> omega
 
 private theorem marks {s t} (h : Rel s t) (i : Nat) (hi : i<256) :

@@ -40,7 +40,7 @@ theorem pos_steps_le (k : Nat) : posSteps k≤212*k := by
   | zero => simp [posSteps]
   | succ k ih => simp only [posSteps,stepCost,latchSteps];split_ifs <;> omega
 
-theorem pos_steps_batch : posSteps 128=26754 := by decide +kernel
+theorem pos_steps_batch : posSteps 128=25218 := by decide +kernel
 
 theorem run_positions (origin s : MachineState) (p : Positions) (k j : Nat) (room : j+k≤ p.card)
     (st : LoopAt j k s) (heap : Heap) (mem : MemoryAt origin s heap) (indices : IndexWords origin p) :
@@ -102,8 +102,7 @@ theorem fixed_positions_memory {w : Nat} (o : Oracle) (td : BitVec w) (origin s 
     (p : Positions) (k j : Nat) (room : j+k≤ p.card) (st : LoopAt j k s)
     (heap : Heap) (m : MemoryAt origin s heap) (pairs : PairsAt origin td) (indices : IndexWords origin p) :
     MemoryAt origin (fixedPositions o p k j s) ((entries p k j).foldl
-      (fun h i => Replay.holedGroup (fun n => o.compression (serializedPair td (n-2097152))) (Replay.parent o)
-         (Replay.groupOf i) (Replay.pathOf i) h) heap) := by
+      (fun h i => install o td (groupId i) (variantOf i) h) heap) := by
   induction k generalizing s j heap with
   | zero => exact m
   | succ k ih =>

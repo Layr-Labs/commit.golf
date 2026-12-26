@@ -1,3 +1,4 @@
+import CommitGolfCandidate.W64ReplayScratch
 import CommitGolfCandidate.W64Contract
 import CommitGolfCandidate.W64Writer
 import CommitGolfCandidate.W64Pairs
@@ -11,8 +12,8 @@ set_option maxHeartbeats 700000
 set_option maxRecDepth 6000
 
 def replayHeap (o : Oracle) (td : TD) (xs : List Index) : Nat → BitVec 256 :=
-  xs.foldl (fun mem i => Replay.holedGroup (fun n => o.compression (serializedPair td (n-2097152)))
-    (Replay.parent o) (Replay.groupOf i) (Replay.pathOf i) mem) (Opening.trapdoorHeap (s:=GroupedOpening.actual) td)
+  xs.foldl (fun mem i => ReplayStep.install o td (i.val/256) (i.val/8%32) mem)
+    (Opening.trapdoorHeap (s:=GroupedOpening.actual) td)
 
 def packBits {w : Nat} (f : Fin w → Bool) : BitVec w :=
   (BitVec.ofBoolListLE (List.ofFn f)).cast (List.length_ofFn)
@@ -59,30 +60,95 @@ theorem virtual_reply (o : Oracle) (td : TD) (p : Positions) (g : Nat) (h : g<41
 
 theorem virtual_key (o : Oracle) (td : TD) (p : Positions) :
     keyOf (virtual o td p)=keyOf td := virtual_high _ _ _ _ _ (by decide) (by decide)
+open ReplayRow ReplayStep
+attribute [local irreducible] QuartetCommit.physicalHeap
 
-theorem tagRows (o : Oracle) (m : Message) (k : BitVec 192) (td : TD)
-    (v : Retained o m k td) (xs : List Index) (n : Nat) :
-    replayHeap o td xs n =
-      if xs.any (fun i => decide (Replay.Kept (Replay.groupOf i) (Replay.pathOf i) n)) then
-        QuartetCommit.physicalHeap o m (Grouped.chainSalts o k) n else Opening.trapdoorHeap (s:=GroupedOpening.actual) td n := by
-  let h := QuartetCommit.physicalHeap o m (Grouped.chainSalts o k)
-  let rep := fun q => o.compression (serializedPair td (q-2097152))
-  have one (mem : Nat → BitVec 256) (i : Index) :
-      Replay.holedGroup rep (Replay.parent o) (Replay.groupOf i) (Replay.pathOf i) mem =
-        fun q => if Replay.Kept (Replay.groupOf i) (Replay.pathOf i) q then h q else mem q := by
-    apply Replay.physical_group
-    intro q inside
-    have hi : i.val<16777216 := i.isLt
-    unfold Replay.InRow Replay.groupOf at inside
-    have pair := pairHeap td o m (Grouped.chainSalts o k)
-      (fun g hg => v.replies g hg) (q-2097152) (by omega)
-    rwa [show 2097152+(q-2097152)=q by omega] at pair
-  have applyGroup : (fun (mem : Nat → BitVec 256) (i : Index) =>
-      Replay.holedGroup rep (Replay.parent o) (Replay.groupOf i) (Replay.pathOf i) mem) =
-      fun mem i q => if Replay.Kept (Replay.groupOf i) (Replay.pathOf i) q then h q else mem q := by
-    funext mem i;exact one mem i
-  unfold replayHeap
-  change xs.foldl (fun mem i => Replay.holedGroup rep (Replay.parent o) (Replay.groupOf i) (Replay.pathOf i) mem) _ n=_
-  exact (congrArg (fun f => xs.foldl f (Opening.trapdoorHeap (s:=GroupedOpening.actual) td) n) applyGroup).trans (Replay.selected_rows _ _ _ _)
+
+/-- The parent job's ordered scratch pair is the canonical pair, including the
+240-bit projection applied at heights 1 through 4, before it can be reused. -/
+private theorem physicalValue' {w : Nat} (o : Oracle) (td : BitVec w) (heap : Heap)
+    (leaves : ∀ u, u<2097152 → heap (2097152+u)=o.compression (serializedPair td u))
+    (parents : ∀ n, 131072≤n → n<2097152 → heap n=RV64.projectReply (o.compression (heap (2*n+1) ++ heap (2*n))))
+    (g h j : Nat) (hg : g<65536) (hh : h<5) (hj : j<width h) :
+    value o td g h j=heap (node g h j) := by
+  induction h generalizing j with
+  | zero =>
+    change j<32 at hj
+    rw [value,show node g 0 j=2097152+(32*g+j) by simp [node,width];omega,leaves _ (by omega)]
+  | succ h ih =>
+    have small : h<4 := by omega
+    have sizes : width h=2*width (h+1) := by interval_cases h <;> decide
+    have low:=(range_node hg hh hj).1
+    have hi : node g (h+1) j<2097152 := by
+      interval_cases h <;> simp [node,width] at hj ⊢ <;> omega
+    have eq (n : Nat) : node g h n=2*(width (h+1)*(65536+g))+n := by rw [node,sizes,Nat.mul_assoc]
+    rw [value,ih (2*j+1) (by omega) (by omega),ih (2*j) (by omega) (by omega),parents _ low hi,
+      show node g h (2*j+1)=2*node g (h+1) j+1 by rw [eq,node];omega,
+      show node g h (2*j)=2*node g (h+1) j by rw [eq,node];omega]
+
+private theorem physicalValue (o : Oracle) (m : Message) (k : BitVec 192) (td : TD) (v : Retained o m k td)
+    (g h j : Nat) (hg : g<65536) (hh : h<5) (hj : j<width h) :
+    value o td g h j=QuartetCommit.physicalHeap o m (Grouped.chainSalts o k) (node g h j) := by
+  refine physicalValue' o td _ ?_ (QuartetCommit.physical_heap_240 o m (Grouped.chainSalts o k)) g h j hg hh hj
+  intro u cap
+  have pair:=pairHeap td o m (Grouped.chainSalts o k) (fun u hu => v.replies u hu) u cap
+  rw [pair,Replay.children,QuartetCommit.physical_heap_level21 _ _ _ _ cap,
+    show 2*(2097152+u)+1=4194304+(2*u+1) by omega,
+    show 2*(2097152+u)=4194304+2*u by omega]
+
+def lands (i : Index) (n : Nat) (a : Job) := decide (a.dst=0 ∧ n=node (i.val/256) a.h a.j)
+def touches (n : Nat) (i : Index) := (plan (i.val/8%32)).any (lands i n)
+
+theorem coversSibling (i : Index) (l : Nat) (lo : 1≤l) (hi : l≤5) :
+    touches (upperNode i l ^^^ 1) i=true := by
+  let v : Fin 32:=⟨i.val/8%32,Nat.mod_lt _ (by decide)⟩
+  obtain ⟨a,mem,e⟩:=List.any_eq_true.mp (covers v ⟨l-1,by omega⟩)
+  obtain ⟨d,h,j⟩:=of_decide_eq_true e
+  refine List.any_eq_true.mpr ⟨a,mem,decide_eq_true ⟨d,?_⟩⟩
+  rw [h,j,upper_node_heap_index]
+  simp only [sibling,v,node,width,Quartet.xor_one_cases]
+  interval_cases l <;> norm_num <;> split_ifs <;> omega
+
+attribute [local irreducible] ReplayRow.plan ReplayStep.value
+private theorem installed (o : Oracle) (m : Message) (k : BitVec 192) (td : TD) (v : Retained o m k td)
+    (i : Index) (n : Nat) (mem : Heap) :
+    install o td (i.val/256) (i.val/8%32) mem n =
+      if touches n i then QuartetCommit.physicalHeap o m (Grouped.chainSalts o k) n else mem n := by
+  have cap : i.val<16777216:=i.isLt
+  let g:=i.val/256
+  have hg : g<65536 := by dsimp [g];omega
+  suffices gen : ∀ xs t p, valid t p xs=true → ∀ u : Heap,
+      xs.foldl (landing o td g) u n =
+      if xs.any (lands i n) then QuartetCommit.physicalHeap o m (Grouped.chainSalts o k) n else u n from
+    gen _ _ _ (plan_ok ⟨i.val/8%32,Nat.mod_lt _ (by decide)⟩) mem
+  intro xs;induction xs with
+  | nil => intros;rfl
+  | cons a xs ih =>
+    intro t p ok u
+    simp only [valid,Bool.and_eq_true,decide_eq_true_eq] at ok
+    rw [List.foldl_cons,ih _ _ ok.2,List.any_cons]
+    by_cases rest : xs.any (lands i n)=true
+    · simp [rest]
+    · have r : xs.any (lands i n)=false := by simpa using rest
+      simp only [landing,place,lands,r,Bool.or_false,Bool.false_eq_true,ite_false,decide_eq_true_eq,g]
+      split
+      · rename_i hit;rw [hit.2];exact physicalValue o m k td v _ _ _ hg ok.1.1 ok.1.2.1
+      · rfl
+
+private theorem all_installed (o : Oracle) (m : Message) (k : BitVec 192) (td : TD) (v : Retained o m k td)
+    (n : Nat) (xs : List Index) (u : Heap) :
+    xs.foldl (fun mem i => install o td (i.val/256) (i.val/8%32) mem) u n=
+    if xs.any (touches n) then QuartetCommit.physicalHeap o m (Grouped.chainSalts o k) n else u n := by
+  induction xs generalizing u with
+  | nil => rfl
+  | cons i xs ih =>
+    rw [List.foldl_cons,ih,List.any_cons,installed o m k td v]
+    cases touches n i <;> cases xs.any (touches n) <;> rfl
+
+theorem tagRows (o : Oracle) (m : Message) (k : BitVec 192) (td : TD) (v : Retained o m k td)
+    (xs : List Index) (n : Nat) : replayHeap o td xs n=
+    if xs.any (touches n) then QuartetCommit.physicalHeap o m (Grouped.chainSalts o k) n else
+      Opening.trapdoorHeap (s:=GroupedOpening.actual) td n :=
+  all_installed o m k td v n xs (Opening.trapdoorHeap (s:=GroupedOpening.actual) td)
 
 end CommitGolfCandidate.W64
