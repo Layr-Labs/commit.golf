@@ -96,7 +96,7 @@ theorem WideMarks.marks {s : MachineState} {gs : List Nat} (m : WideMarks s gs) 
     rw [m.2.1,on]; rfl
 
 structure Base (k : Nat) (s : MachineState) : Prop where
-  trap : s.getReg .x9 = 8589934592
+  trap : s.getReg .x9 = 4311744512
   out : s.getReg .x15 = 34359738368
   size : s.getReg .x16 = w k
   start : s.getReg .x18 = 17179869184

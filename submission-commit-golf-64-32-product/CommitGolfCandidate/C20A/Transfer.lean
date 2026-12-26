@@ -45,9 +45,13 @@ theorem transfer {a : Env} {s : MachineState} {x y t i c q : Nat} {z : Result} {
     apply tail _ q rfl
     apply h.set
     intro f e
-    simp only [Option.bind_eq_some_iff] at e
-    obtain ⟨l,hl,r',hr',hd⟩ := e
-    exact val_diff (h _ _ hl) (h _ _ hr') hd
+    simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff] at e
+    obtain ⟨l,hl,g,hg,n,hn,rfl⟩ := e
+    rw [BitVec.toNat_sub,val_sum,neg_val hn,← h _ _ hl,← h _ _ hg,two_pow_64]
+    have b1 := (s.getReg r).isLt
+    have b2 := (s.getReg j).isLt
+    simp only [regs,modulus]
+    omega
     exact seeFree _ _ _ _ _ ex
   | ADDI d r u =>
     simp only [effect,Option.some.injEq] at ok; subst z

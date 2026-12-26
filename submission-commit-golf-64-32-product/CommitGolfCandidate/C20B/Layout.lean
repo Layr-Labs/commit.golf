@@ -111,7 +111,7 @@ theorem layout_cut (o : Oracle) {s : MachineState} {m : Message} {salts : Comple
   have len : x + y = w (wire k f l) := by rw [hx,hy]; exact BitVec.ofNat_add_ofNat _ _
   have start : s.getReg .x15 + x = w (origin k f) := by
     rw [h.out,hx]; exact BitVec.ofNat_add_ofNat 34359738368 _
-  have pairs : s.getReg .x9 + w 536870912 = 9126805504 := by rw [h.trap]; rfl
+  have pairs : s.getReg .x9 + w 536870912 = 4848615424 := by rw [h.trap]; rfl
   have live : LiveAt k k f l 0 (seq s lengths) :=
     ⟨h.loaded,rfl,h.trap,h.size,h.start,h.begin,h.endPtr,len,pairs,h.out,start,rfl⟩
   apply (fixedStraight pc lengths_code valid).imp

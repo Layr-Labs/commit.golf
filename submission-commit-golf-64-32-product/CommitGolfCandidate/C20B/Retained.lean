@@ -10,7 +10,7 @@ set_option exponentiation.threshold 2048
 
 
 structure Tagged (i : Index) (s : MachineState) : Prop where
-  trap : s.getReg .x9 = 8589934592
+  trap : s.getReg .x9 = 4311744512
   idx : s.getReg .x26 = bv (LENGTH+i.val)
 
 end C20B

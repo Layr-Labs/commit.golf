@@ -94,13 +94,13 @@ theorem locateK {s : MachineState} {i r a b u len : Nat} (pc : At 4868 s)
     unfold x; rw [BitVec.toNat_setWidth_of_le (by decide)]; exact BitVec.isLt _
   have e := h.edge
   refine ⟨p,⟨⟨⟨e.cursor.fast,e.cursor.slow,e.cursor.used⟩,e.td,?_,?_,e.report⟩,h.k64,h.k256,h.k103,h.k110⟩,
-      8589934592+32*x.toNat,?_,by unfold Readable; constructor <;> omega⟩
+      4311744512+32*x.toNat,?_,by unfold Readable; constructor <;> omega⟩
   · change s.getReg .x20 + signExtend12 2 = _
     rw [e.start]; exact BitVec.ofNat_add_ofNat _ _
   · change s.getReg .x21 = _
     rw [e.last,show i+2+2*r = i+2*(r+1) by omega]
   · change s.getReg .x9 + (x <<< (5 : Nat)) = _
-    rw [show s.getReg .x9 = bv 8589934592 from e.td,shift5]
+    rw [show s.getReg .x9 = bv 4311744512 from e.td,shift5]
     exact BitVec.ofNat_add_ofNat _ _
 
 /-- The leaf field is the fixed-offset masked in-place writer followed by the cursor bump. -/

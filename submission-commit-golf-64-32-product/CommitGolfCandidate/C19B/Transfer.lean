@@ -36,7 +36,7 @@ def addr (x y w : Nat) (a : Env) (r : Reg) (u : BitVec 12) :=
 def effect (x y : Nat) (a : Env) : Instr → Option Result
   | .ECALL => syscall x y a
   | .ADD d r j => some ⟨(d,(get a r).bind (fun f => (get a j).map f.sum))::a,1,0⟩
-  | .SUB d r j => some ⟨(d,(get a r).bind (fun f => (get a j).bind f.diff))::a,1,0⟩
+  | .SUB d r j => some ⟨(d,(get a r).bind (fun f => (get a j).bind (fun g => g.neg.map f.sum)))::a,1,0⟩
   | .ADDI d r u => some ⟨(d,(get a r).map (fun f => f.off u))::a,1,0⟩
   | .LUI d u => some ⟨(d,some (con (luiWord u).toNat))::a,1,0⟩
   | .SRLI d r u => some ⟨(d,(get a r).bind (fun f => f.shr u.toNat))::a,1,0⟩
@@ -123,9 +123,13 @@ theorem eff_sound {a : Env} {s : MachineState} {x y t i c q : Nat} {b : Result} 
     apply tail _ rfl
     apply h.set
     intro f e
-    simp only [Option.bind_eq_some_iff] at e
-    obtain ⟨l,hl,r',hr',hd⟩ := e
-    exact val_diff (h _ _ hl) (h _ _ hr') hd
+    simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff] at e
+    obtain ⟨l,hl,g,hg,n,hn,rfl⟩ := e
+    rw [BitVec.toNat_sub,val_sum,neg_val hn,← h _ _ hl,← h _ _ hg,two_pow_64]
+    have b1 := (s.getReg r).isLt
+    have b2 := (s.getReg j).isLt
+    simp only [regs,modulus]
+    omega
   | ADDI d r u =>
     simp only [effect,Option.some.injEq] at ok; subst b
     simp only [Nat.zero_add]

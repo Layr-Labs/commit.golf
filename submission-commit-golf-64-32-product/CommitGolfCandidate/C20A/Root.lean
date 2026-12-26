@@ -10,7 +10,7 @@ set_option exponentiation.threshold 2048
 
 attribute [local irreducible] rd put
 abbrev rootAddr := 4294971392
-abbrev heapRoot := 8589934624
+abbrev heapRoot := 4311744544
 
 def moved (m : Mem) (j : Nat) := put m (rootAddr+j) (rd m (heapRoot+j) 64)
 

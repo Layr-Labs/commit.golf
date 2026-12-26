@@ -119,7 +119,7 @@ theorem Layer.update (p : Layer b msg tree n h i m q) (bound : n ≤ 131072) (hi
     have s0 : Saved b msg z0 j := by
       rcases t with e|⟨_,t⟩
       · subst e;exact p.below.saved j hj
-      · exact t.saved (p.below.saved j hj) (by unfold spanAt nodeAt;omega)
+      · exact t.saved (p.below.saved j hj) (by have := span_node j (2*(n+i)+1);omega)
     exact f.saved (a.saved s0 (by unfold spanAt;omega)) (by unfold spanAt nodeAt;omega)
   · intro j lo lim
     exact old j (by omega) (p.below.heap _ lo lim)

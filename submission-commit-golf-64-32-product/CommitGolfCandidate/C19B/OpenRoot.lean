@@ -257,7 +257,7 @@ theorem rootB_seg {s : MachineState} {p a b u c d r : Nat}
 the scratch pointer. -/
 structure Low (s : MachineState) : Prop where
   tag : s.getReg .x5 = 0
-  trap : s.getReg .x9 = 8589934592
+  trap : s.getReg .x9 = 4311744512
   idx : (s.getReg .x19).toNat < 16777216
   bytes : s.getReg .x11 = 64
   kind : s.getReg .x13 = 0

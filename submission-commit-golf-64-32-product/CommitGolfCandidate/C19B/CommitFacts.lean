@@ -6,11 +6,11 @@ open CommitGolf CommitGolf.Riscv GradedParent.C18Machine OracleComp
 set_option autoImplicit false
 
 theorem universal_commit {s : Submission} {im : Image}
-    (imEq : s.image .commit = im) (fuel : 1195841847 ≤ s.steps .commit)
-    (run : ∀ m : Message, ∀ f, 1195841847 ≤ f → ∀ r ∈ support
+    (imEq : s.image .commit = im) (fuel : 1195706712 ≤ s.steps .commit)
+    (run : ∀ m : Message, ∀ f, 1195706712 ≤ f → ∀ r ∈ support
       (execute im f (s.initialState .commit m) true),
-      r.exit = .success ∧ r.cycles = 1195841847 ∧ r.oracleCalls = 67319807) :
-    CommitFacts s 1195841847 := by
+      r.exit = .success ∧ r.cycles = 1195706712 ∧ r.oracleCalls = 67319807) :
+    CommitFacts s 1195706712 := by
   intro m result hr
   have e : s.run .commit m = execute im (s.steps .commit) (s.initialState .commit m) true := by
     rw [← imEq]; rfl
@@ -18,7 +18,7 @@ theorem universal_commit {s : Submission} {im : Image}
   obtain ⟨exit,cycles,calls⟩ := run m _ fuel result hr
   exact ⟨exit,cycles.le,calls.le.trans (by decide)⟩
 
-theorem commit : CommitFacts Artifact.submission 1195841847 :=
+theorem commit : CommitFacts Artifact.submission 1195706712 :=
   universal_commit (im := img) rfl (by decide) commit_exact
 
 end C19B.Prover

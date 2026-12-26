@@ -63,33 +63,60 @@ theorem build_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p d e n y z 
     ⟨sv.rest,fun z lo _ => keep z (Or.inr (by omega))⟩,?_⟩
   exact stream.move room (fun z lo => keep z (Or.inr (by unfold proofBase at lo;omega))) cur c
 
+theorem fixedJumpB (o : Oracle) {s : MachineState} {p q : Nat} {off : BitVec 21}
+    (pc : At p s) (op : atWord p = some (.JAL .x0 off))
+    (dest : (bv (4096 + 4*p) + signExtend21 off).toNat = 4096 + 4*q) :
+    FixedCut o s 1 1 0 (fun t => At q t ∧ t = s.setPC (s.pc + signExtend21 off)) := by
+  apply (fixedOrd (o := o) pc op (by simp) (t := s.setPC (s.pc + signExtend21 off)) (by
+    simp [ordinaryStep, memoryArgumentsValid, memAccess, execInstrBr, MachineState.setReg])).imp
+  rintro _ rfl
+  refine ⟨?_, rfl⟩
+  unfold At at pc ⊢
+  have hpc : s.pc = bv (4096 + 4*p) := by
+    apply BitVec.eq_of_toNat_eq
+    rw [pc, bv, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  change (s.pc + signExtend21 off).toNat = 4096 + 4*q
+  rw [hpc, dest]
+
 theorem configure_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) :
     Stage lag lag o td (fun s => Chosen i s ∧ Consts s) (fun s => Config td o i 2048 32 416 0 s ∧ Consts s)
       2977 2984 [] := by
   intro s b fs pc ⟨pre,k⟩ stored stream room
-  have ok : linearOK s configureJ := by
+  have ok : linearOK (s.setPC (s.pc + signExtend21 1808)) configureJ := by
     simp only [configureJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
   have g := pre.env
   have idx : (s.getReg .x19).toNat = i.val := by
     rw [pre.idx,bv,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by have := g.idx;have : i.val < 16777216 := i.isLt;omega)]
-  have eq : (seq s configureJ).getReg .x10 = bv (firstSource i) := by
-    change (s.getReg .x19 &&& signExtend12 4032) * s.getReg .x29 + s.getReg .x31 = _
-    rw [k.x29,k.x31,rowSource g.idx,idx]
+  let v := (seq (s.setPC (s.pc + signExtend21 1808)) configureJ).setPC
+    ((seq (s.setPC (s.pc + signExtend21 1808)) configureJ).pc + signExtend21 2095328)
+  have srcv : v.getReg .x10 = bv (firstSource i) := by
+    change (s.getReg .x19 &&& signExtend12 4032) * s.getReg .x29 + s.getReg .x31 +
+      (((s.getReg .x19 + signExtend12 64) >>> (7 : Nat)) <<< (16 : Nat)) = _
+    rw [k.x29,k.x31,holeOff g.idx,rowSource g.idx,idx]
     rfl
   have pa : groupBase i 32 = firstParent i := by unfold groupBase firstParent;omega
   have c := stream.cursor
   have src := stored.first_inputs o i
   rw [← pa] at src
-  apply (fixedStraight pc configure_code ok).reaches.imp
+  have cut : FixedCut o s (1+(configureJ.length+1)) (1+(price configureJ+1)) (0+(0+0))
+      (fun t => At 2984 t ∧ t = (seq (s.setPC (s.pc + signExtend21 1808)) configureJ).setPC
+        ((seq (s.setPC (s.pc + signExtend21 1808)) configureJ).pc + signExtend21 2095328)) := by
+    refine (fixedJumpB o (q := 3429) (off := 1808) pc (by decide +kernel) (by decide +kernel)).bind ?_
+    rintro _ ⟨p1,rfl⟩
+    refine (fixedStraight p1 configure_code ok).bind ?_
+    rintro _ ⟨p2,rfl⟩
+    exact fixedJumpB o (q := 2984) (off := 2095328) p2 (by decide +kernel) (by decide +kernel)
+  apply cut.reaches.imp
   rintro _ ⟨pt,rfl⟩
   rw [List.append_nil]
+  have tagv : v.getReg .x5 = 0 := g.tag
   refine ⟨pt,⟨⟨⟨⟨g.tag,g.trap,g.pairs,g.idx⟩,pre.idx⟩,⟨g.tag,g.trap,g.idx,rfl,rfl,?_,?_⟩,
-    firstSource i,_,row_any _ _ g.tag eq rfl ?_ rfl,src⟩,⟨k.1,k.2.1,k.2.2⟩⟩,
+    firstSource i,_,row_any (firstSource i) 2048 (s := v) tagv srcv rfl ?_ rfl,src⟩,⟨k.1,k.2.1,k.2.2⟩⟩,
     ⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,fun _ _ _ => rfl⟩,
     stream.fast,stream.slow,stream.carry,c.fast,c.slow,c.used⟩
   all_goals
-    simp (disch := decide) only [seq,configureJ,List.foldl_cons,List.foldl_nil,execInstrBr,
+    simp (disch := decide) only [v,seq,configureJ,List.foldl_cons,List.foldl_nil,execInstrBr,
       MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,
       show s.getReg .x0 = 0#64 from rfl]
     decide

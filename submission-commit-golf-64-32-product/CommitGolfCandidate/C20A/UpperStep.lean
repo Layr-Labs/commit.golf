@@ -10,9 +10,14 @@ set_option exponentiation.threshold 2048
 
 attribute [local irreducible] rd put
 
-theorem childAddr {n i : Nat} (hn : n ≤ 131072) (hi : i < n) (j : Nat) (hj : j ≤ 64) :
+theorem childAddr {n i : Nat} (hn : n ≤ 131072) (hi : i < n) (small : n+i < 131072)
+    (j : Nat) (hj : j ≤ 64) :
     (childF n j).val 0 i = nodeAt (2*(n+i)) + j := by
   simp only [childF,F.val,F.raw,nodeAt,modulus];omega
+/-- The children of height-7 node `131072+i` are the two adjacent height-6 roots of block `i`. -/
+theorem child7Addr {i : Nat} (hi : i < 131072) (j : Nat) (hj : j ≤ 64) :
+    (child7F j).val 0 i = nodeAt (2*(131072+i)) + j := by
+  simp only [child7F,F.val,F.raw,nodeAt,modulus];omega
 theorem highAddr {n i : Nat} (hn : n ≤ 131072) (hi : i < n) (j : Nat) (hj : j ≤ 32) :
     (highF n j).val 0 i = nodeAt (n+i)+j := by
   simp only [highF,F.val,F.raw,nodeAt,modulus];omega
@@ -41,7 +46,7 @@ theorem produceT {m z0 z : Mem} {x j w : Nat} {v : Dg} (b : Ctx)
     z0,z,Or.inr ⟨tc,f0⟩,f,(hashFrame b z x (nodeAt j)).chain (highCutFrame _ _ _)⟩
 
 theorem softMap {n i : Nat} (b : Ctx) (msg : MessageAt) (tree : Tree)
-    (bound : n ≤ 131072) (hi : i < n) (range : n+i < 256 ∨ 65536 ≤ n+i)
+    (bound : n ≤ 131072) (hi : i < n) (small : n+i < 131072) (range : n+i < 256 ∨ 65536 ≤ n+i)
     (value : tree (n+i) = keepLow 238 (pairHash b tree (n+i))) :
     Maps b 0 i (softOps n) (Layer b msg tree n 0 i) (Layer b msg tree n 0 (i+1)) := by
   intro d p
@@ -49,20 +54,36 @@ theorem softMap {n i : Nat} (b : Ctx) (msg : MessageAt) (tree : Tree)
   have v := softHash b tree d.m (n+i) _ l r
   have e : (play b 0 i d (softOps n)).m = saveTop b d.m (nodeAt (2*(n+i))) (nodeAt (n+i)) 238 := by
     simp only [softOps,cutOps,play,List.foldl_cons,List.foldl_nil,tick,
-      childAddr bound hi 0 (by decide),highAddr bound hi 0 (by decide),highAddr bound hi 16 (by decide),
+      childAddr bound hi small 0 (by decide),highAddr bound hi 0 (by decide),highAddr bound hi 16 (by decide),
       val_con (maskSmall (w:=238) (by decide)),add_zero]
     rfl
   rw [e]
   exact p.update bound hi (produce b (w := 238) (x:=nodeAt (2*(n+i))) (by decide) (by decide)
     (fun _ _ => rfl) (by rw [v,←value]))
 
+theorem softMap7 {i : Nat} (b : Ctx) (msg : MessageAt) (tree : Tree) (hi : i < 131072)
+    (value : tree (131072+i) = keepLow 238 (pairHash b tree (131072+i))) :
+    Maps b 0 i soft7Ops (Layer b msg tree 131072 0 i) (Layer b msg tree 131072 0 (i+1)) := by
+  intro d p
+  obtain ⟨l,r,_⟩ := p.kidsExact le_rfl hi (by unfold TagC;omega)
+  have v := softHash b tree d.m (131072+i) _ l r
+  have e : (play b 0 i d soft7Ops).m =
+      saveTop b d.m (nodeAt (2*(131072+i))) (nodeAt (131072+i)) 238 := by
+    simp only [soft7Ops,cutOps,play,List.foldl_cons,List.foldl_nil,tick,
+      child7Addr hi 0 (by decide),highAddr le_rfl hi 0 (by decide),highAddr le_rfl hi 16 (by decide),
+      val_con (maskSmall (w:=238) (by decide)),add_zero]
+    rfl
+  rw [e]
+  exact p.update le_rfl hi (produce b (w := 238) (x:=nodeAt (2*(131072+i))) (by decide) (by decide)
+    (fun _ _ => rfl) (by rw [v,←value]))
+
 theorem hardEval {n i h k w : Nat} (b : Ctx) (d : Data) (bound : n ≤ 131072) (hi : i < n)
-    (hh : h ≤ 16) (hw : w ≤ 240) :
+    (small : n+i < 131072) (hh : h ≤ 16) (hw : w ≤ 240) :
     let e := play b 0 i d (hardOps n h k w)
     let z := hardMid b i d (nodeAt (2*(n+i))) h k
     e.q = z.q ∧ e.m = saveTop b z.m 0 (nodeAt (n+i)) w := by
   simp only [hardOps,List.foldl_append,cutOps,play,List.foldl_cons,List.foldl_nil,tick,
-    childAddr bound hi 0 (by decide),childAddr bound hi 54 (by decide),
+    childAddr bound hi small 0 (by decide),childAddr bound hi small 54 (by decide),
     highAddr bound hi 0 (by decide),highAddr bound hi 16 (by decide),
     val_con (maskSmall hw),val_con (n:=h+1) (by unfold modulus;omega),
     val_con (n:=0) (by decide),add_zero]
@@ -94,7 +115,7 @@ theorem hardMap {n i h k w : Nat} (b : Ctx) (msg : MessageAt) (tree : Tree)
   have tag : rd d.m 32 256 = GradedParent.C2.T.swapW23 (BitVec.ofNat 16 (h+257) ++ (0 : BitVec 240)) :=
     tagRaw.trans (swapW23_tagPad _)
   obtain ⟨q,f0,f,key⟩ := midSpec b i d _ h k (by unfold nodeAt;omega) hk l rLo rHi tag
-  obtain ⟨eq,em⟩ := hardEval (k:=k) b d bound hi hh hw
+  obtain ⟨eq,em⟩ := hardEval (k:=k) b d bound hi (by omega) hh hw
   rw [eq,q,em]
   apply p.update bound hi
   have f0' : Frame d.m (tagged d.m (nodeAt (2*(n+i))) h)

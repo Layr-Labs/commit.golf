@@ -7,7 +7,7 @@ open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp C19B C19B.Prover
 set_option autoImplicit false
 
 def Seg (x y e k : Nat) (a z : Env) (c : Nat) (ops : List Act) : Prop :=
-  ∀ (t i p q c' : Nat) (s : MachineState) (b : Ctx), t ≤ x → i ≤ y → At p s → p+k ≤ 249606 →
+  ∀ (t i p q c' : Nat) (s : MachineState) (b : Ctx), t ≤ x → i ≤ y → At p s → p+k ≤ 249514 →
     (∀ j, j < k → read (p+j) = read (e+j)) → Fit a t i s →
     (∀ n r, At (p+k) n → Fit z t i n → see n r = play b t i (see s q) ops → Runs b n c' r) →
     Runs b s (c+c') q
@@ -39,7 +39,7 @@ theorem Seg.join {x y e k1 k2 : Nat} {a m z : Env} {c1 c2 : Nat} {o1 o2 : List A
 
 theorem Seg.line {x y t i : Nat} (ht : t ≤ x) (hi : i ≤ y)
     {k p e c q c' : Nat} {s : MachineState} {a z : Env} {b : Ctx} {ops : List Act} {P Q : Inv}
-    (hp : At p s) (inside : p+k ≤ 249606)
+    (hp : At p s) (inside : p+k ≤ 249514)
     (same : ∀ j, j < k → read (p+j) = read (e+j)) (fit : Fit a t i s)
     (h : Seg x y e k a z c ops) (tr : Maps b t i ops P Q) (pre : P (view s) q)
     (tail : ∀ n r, At (p+k) n → Fit z t i n → Q (view n) r → Runs b n c' r) :
@@ -53,14 +53,14 @@ theorem Seg.line {x y t i : Nat} (ht : t ≤ x) (hi : i ≤ y)
 
 theorem unrolledS {x : Nat} {a z : Site} {c : Nat} {ops : List Act}
     (m k : Nat) (out : Env)
-    (len : z.pc = a.pc+k*(m+1)) (bound : z.pc ≤ 249606) (period : Periodic a.pc k m)
+    (len : z.pc = a.pc+k*(m+1)) (bound : z.pc ≤ 249514) (period : Periodic a.pc k m)
     (ok : Seg x m a.pc k a.env out c ops)
     (again : link out a.env id bumpI = true)
     (done : link out z.env (fixI m) id = true) : Repeats x m a z c ops := by
   intro b t ht P tr
   apply repeatWay m k P
   intro j hj s hp fit q pre c' tail
-  have le : a.pc+k*j+k ≤ 249606 := by
+  have le : a.pc+k*j+k ≤ 249514 := by
     have u := Nat.mul_le_mul_left k hj
     rw [len,Nat.mul_succ] at bound;omega
   apply Seg.line (e := a.pc) ht hj hp le (period j hj) fit ok (tr j hj) pre
@@ -75,7 +75,7 @@ theorem unrolledS {x : Nat} {a z : Site} {c : Nat} {ops : List Act}
 
 
 theorem straightSh {x t d : Nat} {a z : Site} {c : Nat} {b : Ctx} {ops : List Act} {P Q : Inv}
-    (ht : t ≤ x) (k : Nat) (len : z.pc = a.pc+k) (bound : z.pc+d ≤ 249606)
+    (ht : t ≤ x) (k : Nat) (len : z.pc = a.pc+k) (bound : z.pc+d ≤ 249514)
     (same : ∀ j, j < k → read (a.pc+d+j) = read (a.pc+j))
     (ok : cert x 0 a.pc k a.env z.env c ops = true) (tr : Maps b t 0 ops P Q) :
     Way b t (a.sh d) (z.sh d) c P Q := by
@@ -84,7 +84,7 @@ theorem straightSh {x t d : Nat} {a z : Site} {c : Nat} {b : Ctx} {ops : List Ac
     (fun n r hn f => tail n r ⟨by dsimp [Site.sh]; rw [len, show a.pc+k+d = a.pc+d+k by omega]; exact hn, f⟩)
 
 theorem enterWaySh {x t d : Nat} {a z : Site} {c : Nat} {b : Ctx} {ops : List Act} {P Q : Inv}
-    (ht : t ≤ x) (k : Nat) (out : Env) (len : z.pc = a.pc+k) (bound : z.pc+d ≤ 249606)
+    (ht : t ≤ x) (k : Nat) (out : Env) (len : z.pc = a.pc+k) (bound : z.pc+d ≤ 249514)
     (same : ∀ j, j < k → read (a.pc+d+j) = read (a.pc+j))
     (ok : cert x 0 a.pc k a.env out c ops = true) (init : link out z.env id (fixI 0) = true)
     (tr : Maps b t 0 ops P Q) : Way b t (a.sh d) (z.sh d) c P Q := by
@@ -95,7 +95,7 @@ theorem enterWaySh {x t d : Nat} {a z : Site} {c : Nat} {b : Ctx} {ops : List Ac
 
 theorem unrolledSh {x d : Nat} {a z : Site} {c : Nat} {ops : List Act}
     (m k : Nat) (out : Env)
-    (len : z.pc = a.pc+k*(m+1)) (bound : z.pc+d ≤ 249606)
+    (len : z.pc = a.pc+k*(m+1)) (bound : z.pc+d ≤ 249514)
     (same : ∀ j, j < k*(m+1) → read (a.pc+d+j) = read (a.pc+j))
     (period : Periodic a.pc k m)
     (ok : cert x m a.pc k a.env out c ops = true)
@@ -104,7 +104,7 @@ theorem unrolledSh {x d : Nat} {a z : Site} {c : Nat} {ops : List Act}
   intro b t ht P tr
   apply repeatWay m k P
   intro j hj s hp fit q pre c' tail
-  have le : a.pc+d+k*j+k ≤ 249606 := by
+  have le : a.pc+d+k*j+k ≤ 249514 := by
     have u := Nat.mul_le_mul_left k hj
     rw [len,Nat.mul_succ] at bound; omega
   have sm : ∀ i, i < k → read (a.pc+d+k*j+i) = read (a.pc+i) := by
@@ -127,7 +127,7 @@ theorem unrolledSh {x d : Nat} {a z : Site} {c : Nat} {ops : List Act}
 
 theorem unrolledSSh {x d : Nat} {a z : Site} {c : Nat} {ops : List Act}
     (m k : Nat) (out : Env)
-    (len : z.pc = a.pc+k*(m+1)) (bound : z.pc+d ≤ 249606)
+    (len : z.pc = a.pc+k*(m+1)) (bound : z.pc+d ≤ 249514)
     (same : ∀ j, j < k*(m+1) → read (a.pc+d+j) = read (a.pc+j))
     (period : Periodic a.pc k m)
     (ok : Seg x m a.pc k a.env out c ops)
@@ -136,7 +136,7 @@ theorem unrolledSSh {x d : Nat} {a z : Site} {c : Nat} {ops : List Act}
   intro b t ht P tr
   apply repeatWay m k P
   intro j hj s hp fit q pre c' tail
-  have le : a.pc+d+k*j+k ≤ 249606 := by
+  have le : a.pc+d+k*j+k ≤ 249514 := by
     have u := Nat.mul_le_mul_left k hj
     rw [len,Nat.mul_succ] at bound; omega
   have sm : ∀ i, i < k → read (a.pc+d+k*j+i) = read (a.pc+i) := by
@@ -172,7 +172,7 @@ theorem outerWayJ {a₀ a latch z : Site} {c_in : Nat} {ops : List Act}
     (m m_in : Nat) (r d : Reg) (off : BitVec 21)
     (hpc : a₀.pc = a.pc) (init : link a₀.env a.env id (fun f => fixI 0 (fixT 0 f)) = true)
     (inner : Repeats m m_in a latch c_in ops)
-    (len : z.pc = latch.pc + 2) (bound : z.pc ≤ 249606)
+    (len : z.pc = latch.pc + 2) (bound : z.pc ≤ 249514)
     (br : read latch.pc = .BEQ r d 8)
     (btgt : tgt latch.pc (signExtend13 8).toNat = some z.pc)
     (jmp : read (latch.pc + 1) = .JAL .x0 off)

@@ -48,11 +48,49 @@ abbrev Reply := BitVec 1600
 abbrev Tree := Nat → Dg
 
 def msgAt (n : Nat) := 4096+256*n
-def outAt (n : Nat) := 9126805504+416*(n/2)+216*(n%2)
-def savedAt (n : Nat) := 9126805704+416*(n/2)+8*(n%2)
-/-- The bytes a leaf writes: the even leaf owns pair bytes 0..208, the odd one 208..416. -/
-def spanAt (n : Nat) := 9126805504+416*(n/2)+208*(n%2)
-def nodeAt (n : Nat) := 8589934592+32*n
+def outAt (n : Nat) := 4848615424+416*(n/2)+216*(n%2)+65536*((n+64)/128)
+def savedAt (n : Nat) := 4848615624+416*(n/2)+8*(n%2)+65536*((n+64)/128)
+/-- The bytes a leaf writes: the even leaf owns pair bytes 0..208, the odd one 208..416.
+Each 128-leaf block is split by a 64 KiB hole after its first 64 leaves. -/
+def spanAt (n : Nat) := 4848615424+416*(n/2)+208*(n%2)+65536*((n+64)/128)
+/-- Heap nodes below height 6 sit at `32*n`; the height-6 root `262144+g` sits in the hole
+of block `g/2`, the even one just below the odd one. Written without `if` so that linear
+arithmetic sees through it: `32*n - 32*(n-262144)` is `32*min n 262144` and
+`(n-262143)-(n-262144)` is the indicator of `262144 ≤ n`. -/
+def nodeAt (n : Nat) :=
+  4311744512 + (32*n - 32*(n-262144)) + 528528336*((n-262143)-(n-262144)) +
+    92160*((n-262144)/2) + 32*((n-262144)%2)
+/-- First byte of the block holding leaves `128*m .. 128*m+127`. -/
+def blockAt (m : Nat) := 4848615424+92160*m
+
+theorem spanIn (n : Nat) :
+    (blockAt (n/128) ≤ spanAt n ∧ spanAt n + 208 ≤ blockAt (n/128) + 13312) ∨
+    (blockAt (n/128) + 78848 ≤ spanAt n ∧ spanAt n + 208 ≤ blockAt (n/128) + 92160) := by
+  unfold spanAt blockAt
+  rcases (show (n+64)/128 = n/128 ∨ (n+64)/128 = n/128+1 by omega) with h|h <;> rw [h] <;> omega
+theorem nodeLow {n : Nat} (h : n < 262144) : nodeAt n = 4311744512+32*n := by
+  unfold nodeAt; omega
+theorem nodeCases (n : Nat) :
+    (n < 262144 ∧ nodeAt n = 4311744512+32*n) ∨
+    (262144 ≤ n ∧ nodeAt n = 4848661456+92160*((n-262144)/2)+32*(n%2)) := by
+  unfold nodeAt; omega
+theorem nodeSix (g : Nat) : nodeAt (262144+g) = blockAt (g/2) + 46032 + 32*(g%2) := by
+  unfold nodeAt blockAt; omega
+/-- No heap node overlaps a leaf's pair bytes: low nodes sit below every block, and the
+height-6 roots sit in the hole between a block's two record runs. -/
+theorem span_node (j c : Nat) : spanAt j + 208 ≤ nodeAt c ∨ nodeAt c + 32 ≤ spanAt j := by
+  rcases nodeCases c with ⟨_,e⟩|⟨_,e⟩
+  · rw [e]; unfold spanAt; omega
+  · rw [e]
+    have s := spanIn j
+    unfold blockAt at s
+    rcases Nat.lt_trichotomy ((c-262144)/2) (j/128) with h|h|h
+    · omega
+    · rw [h]; omega
+    · omega
+theorem span_mono {i l : Nat} (h : i < l) : spanAt i + 208 ≤ spanAt l := by
+  have q := Nat.div_le_div_right (c := 128) (show i+64 ≤ l+64 by omega)
+  unfold spanAt; omega
 def win (n : Nat) := if n%2=0 then 168 else 24
 
 def qWord (b : Ctx) (v : BitVec 2048) (n : Nat) : Dg :=

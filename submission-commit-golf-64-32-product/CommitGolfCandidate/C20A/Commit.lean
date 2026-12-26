@@ -20,29 +20,30 @@ local instance publicDiscrete {α : Type} : MeasurableSpace α := ⊤
 /-! Read both projections out of the same final memory. In particular
 no arbitrary extension of the unused trapdoor bytes is chosen. -/
 def publish (m : Mem) : Published :=
-  (rd m rootAddr 256,rd m 8589934592 (8*candidate.sizes.trapdoor))
+  (rd m rootAddr 256,rd m 4311744512 (8*candidate.sizes.trapdoor))
 
 theorem readPublished (r : Execution) : candidate.readCommit r = publish (outputMem r) :=
   Prod.ext (read_view r.state rootAddr 32 (by decide))
-    (read_view r.state 8589934592 4026531840 (by decide))
+    (read_view r.state 4311744512 12616466432 (by decide))
 
 theorem heapSlot (m : Mem) (n : Nat) (hn : n < 524288) :
-    (sparse (publish m).2).high n = rd m (nodeAt n) 256 :=
-  slice m 8589934592 (32*n) (w:=8*4026531840) (l:=256) (by omega)
+    (sparse (publish m).2).high n = rd m (nodeAt n) 256 := by
+  rw [show nodeAt n = 4311744512 + nodeOff n by unfold nodeAt nodeOff; omega]
+  exact slice m 4311744512 (nodeOff n) (w:=8*12616466432) (l:=256) (by unfold nodeOff; omega)
 
 theorem storedSlot (m : Mem) (i : Index) :
     (sparse (publish m).2).stored i = rd m (outAt i.val) 1600 := by
   obtain ⟨_,l,_,h⟩ := C19B.Op.layout i
-  change pairAt i+416 ≤ 4026531840 at h
-  rw [show outAt i.val = 8589934592+replyAt i by unfold outAt replyAt pairAt;omega]
-  exact slice m 8589934592 (replyAt i) (w:=8*4026531840) (l:=1600) (by omega)
+  change pairAt i+416 ≤ 12616466432 at h
+  rw [show outAt i.val = 4311744512+replyAt i by unfold outAt replyAt pairAt;omega]
+  exact slice m 4311744512 (replyAt i) (w:=8*12616466432) (l:=1600) (by omega)
 
 theorem savedSlot (m : Mem) (i : Index) :
     (sparse (publish m).2).lowWord i = rd m (savedAt i.val) 64 := by
-  have h : extraAt i+8 ≤ 4026531840 := by
-    have := (C19B.Op.layout i).2.2;change _ ∧ pairAt i+416 ≤ 4026531840 at this;omega
-  rw [show savedAt i.val = 8589934592+extraAt i by unfold savedAt extraAt pairAt;omega]
-  exact slice m 8589934592 (extraAt i) (w:=8*4026531840) (l:=64) (by omega)
+  have h : extraAt i+8 ≤ 12616466432 := by
+    have := (C19B.Op.layout i).2.2;change _ ∧ pairAt i+416 ≤ 12616466432 at this;omega
+  rw [show savedAt i.val = 4311744512+extraAt i by unfold savedAt extraAt pairAt;omega]
+  exact slice m 4311744512 (extraAt i) (w:=8*12616466432) (l:=64) (by omega)
 
 theorem outputMatches (b : Ctx) (m : Message) {v : Mem} {q : Nat}
     (fin : Final b (messages m) (refTree b m) v q) :

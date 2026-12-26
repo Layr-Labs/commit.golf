@@ -85,21 +85,32 @@ refinement criterion. The two value-level premises below are explicit. -/
 open GradedParent GradedParent.C8 GradedTwoPermutation GradedTwoPermutation.Sampling GradedTwoPermutation.Sampling.C18
 local instance bridgeDiscrete {α : Type} : MeasurableSpace α := ⊤
 
-def pairAt (i : Index) := 536870912 + 416*(i.val/2)
+/-- Pair records: every 128-leaf block is two runs of 32 records split by a 64 KiB hole. -/
+def pairAt (i : Index) := 536870912 + 416*(i.val/2) + 65536*((i.val+64)/128)
 def replyAt (i : Index) := pairAt i + 216*(i.val%2)
 def extraAt (i : Index) := pairAt i + 200 + 8*(i.val%2)
 def digestAt (i : Index) := pairAt i + 176 + 32*(i.val%2)
+/-- Heap nodes: `32*n` below height 6; the height-6 root `262144+g` sits in the hole of block
+`g/2` (even root just below the odd root). Written with truncated subtraction instead of `if`:
+`32*n - 32*(n-262144)` is `32*min n 262144`, `(n-262143)-(n-262144)` indicates `262144 ≤ n`. -/
+def nodeOff (n : Nat) :=
+  (32*n - 32*(n-262144)) + 528528336*((n-262143)-(n-262144)) +
+    92160*((n-262144)/2) + 32*((n-262144)%2)
+
+theorem nodeOff_low {n : Nat} (h : n < 262144) : nodeOff n = 32*n := by unfold nodeOff; omega
+theorem nodeOff_six (g : Nat) :
+    nodeOff (262144+g) = 536870912 + 92160*(g/2) + 46032 + 32*(g%2) := by unfold nodeOff; omega
 
 def sparse (d : BitVec (8*candidate.sizes.trapdoor)) : Sparse where
   stored i := d.extractLsb' (8*replyAt i) 1600
   lowWord i := d.extractLsb' (8*extraAt i) 64
-  high n := d.extractLsb' (8*(32*n)) 256
+  high n := d.extractLsb' (8*nodeOff n) 256
 
 theorem layout (i : Index) :
     536870912 ≤ replyAt i ∧ replyAt i+200 ≤ pairAt i+416 ∧ extraAt i+8 ≤ pairAt i+416 ∧
     pairAt i+416 ≤ candidate.sizes.trapdoor := by
   have lim : i.val < 16777216 := i.isLt
-  rw [show candidate.sizes.trapdoor=4026531840 from rfl]
+  rw [show candidate.sizes.trapdoor=12616466432 from rfl]
   unfold replyAt extraAt pairAt;omega
 
 theorem even_window {N : Nat} (d : BitVec N) (P : Nat) :

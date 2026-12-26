@@ -11,8 +11,8 @@ set_option maxHeartbeats 2400000
 consecutive scratch layout used at higher levels. -/
 structure WithIndex (s : MachineState) : Prop where
   tag : s.getReg .x5 = 0
-  trap : s.getReg .x9 = 8589934592
-  pairs : s.getReg .x28 = 9126805504
+  trap : s.getReg .x9 = 4311744512
+  pairs : s.getReg .x28 = 4848615424
   idx : (s.getReg .x19).toNat < 16777216
 
 theorem WithIndex.move {s t : MachineState} (h : WithIndex s) (r : Rest s t)
@@ -25,8 +25,11 @@ theorem WithIndex.stable {s t : MachineState} (h : WithIndex s) (r : Stable s t)
 the scratch base 2048 as `64 << 5`. -/
 def configureJ : List Instr := [
   .ANDI .x10 .x19 4032, .MUL .x10 .x10 .x29, .ADD .x10 .x10 .x31,
+  .ADDI .x1 .x19 64, .SRLI .x1 .x1 7, .SLLI .x1 .x1 16, .ADD .x10 .x10 .x1,
   .ADDI .x11 .x0 64, .SLLI .x12 .x11 5, .ADDI .x13 .x0 0, .ADDI .x26 .x12 0]
-theorem configure_code : covers 2977 configureJ = true := by decide +kernel
+/-- The configuration lives in a patch block: `2977: jal 3429`, eleven instructions,
+`3440: jal 2984`. It adds the hole offset of the selected group to the row source. -/
+theorem configure_code : covers 3429 configureJ = true := by decide +kernel
 
 theorem shifted_small {x : Word} (i : Nat) (bnd : x.toNat < 16777216) :
     x >>> i = bv (x.toNat / 2^i) := by
@@ -44,10 +47,25 @@ theorem mask64 (z : Word) : z &&& signExtend12 4032 = (z >>> (6 : Nat)) <<< (6 :
     BitVec.getLsbD_ofNat]
   interval_cases j <;> simp <;> exact fun _ => by decide
 
+/-- The hole offset of leaf `z`: 64 KiB for every completed half block, `((z+64) >> 7) << 16`. -/
+theorem holeOff {z : Word} (iz : z.toNat < 16777216) :
+    ((z + signExtend12 64) >>> (7 : Nat)) <<< (16 : Nat) = bv (65536*((z.toNat+64)/128)) := by
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_shiftLeft,BitVec.toNat_ushiftRight,BitVec.toNat_add,
+    show (signExtend12 64).toNat = 64 by decide,Nat.shiftLeft_eq,Nat.shiftRight_eq_div_pow,bv,
+    BitVec.toNat_ofNat,two_pow_64,Nat.mod_eq_of_lt (by omega : z.toNat+64 < 18446744073709551616)]
+  have e7 : (2:Nat)^7 = 128 := rfl
+  have e16 : (2:Nat)^16 = 65536 := rfl
+  rw [e7,e16]
+  have q : (z.toNat+64)/128 ≤ 131072 := by omega
+  rw [Nat.mod_eq_of_lt (by omega),Nat.mod_eq_of_lt (by omega)]
+  omega
+
 /-- `(i & ~63)·208 + x31` is the height-one row source. -/
 theorem rowSource {z : Word} (bnd : z.toNat < 16777216) :
-    (z &&& signExtend12 4032) * 208#64 + 9126805680#64 =
-      bv (9126805504 + z.toNat / 64 * 13312 + 176) := by
+    (z &&& signExtend12 4032) * 208#64 + 4848615600#64 + bv (65536*((z.toNat+64)/128)) =
+      bv (4848615424 + z.toNat / 64 * 13312 + 65536*((z.toNat+64)/128) + 176) := by
+  have q128 : (z.toNat+64)/128 ≤ 131072 := by omega
   rw [mask64,shifted_small 6 bnd]
   have q := Nat.div_le_self z.toNat 64
   have e6 : (2:Nat)^6 = 64 := rfl
@@ -57,29 +75,40 @@ theorem rowSource {z : Word} (bnd : z.toNat < 16777216) :
   have h2 : ((bv (z.toNat / 2^6) <<< (6 : Nat)) * 208#64).toNat = z.toNat / 64 * 64 * 208 := by
     rw [BitVec.toNat_mul,h1,show (208#64).toNat = 208 from rfl,two_pow_64,Nat.mod_eq_of_lt (by omega)]
   apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_add,h2,show (9126805680#64).toNat = 9126805680 from rfl,bv,BitVec.toNat_ofNat,
-    two_pow_64,Nat.mod_eq_of_lt (by omega),Nat.mod_eq_of_lt (by omega)]
+  rw [BitVec.toNat_add,BitVec.toNat_add,h2,show (4848615600#64).toNat = 4848615600 from rfl,bv,
+    BitVec.toNat_ofNat,BitVec.toNat_ofNat,two_pow_64]
   omega
 
 theorem setup_first {s : MachineState} {a b u : Nat} (pc : At 2977 s)
     (g : WithIndex s) (k : Consts s) (c : Cursor a b u s) :
-    Seg s 10 0 (fun v => At 2984 v ∧ Rest s v ∧ Ready 2048 2048 v ∧ Cursor a b u v ∧
+    Seg s 16 0 (fun v => At 2984 v ∧ Rest s v ∧ Ready 2048 2048 v ∧ Cursor a b u v ∧
       ∃ x, Row x 2048 (v.getReg .x6).toNat v ∧ x%8=0 ∧ x+416*32 ≤ 68719476736) := by
-  have ok : linearOK s configureJ := by
+  refine (jump0 (q := 3429) (off := 1808) pc (by decide +kernel) (by decide +kernel)).bind
+    (a := 15) (b := 0) ?_
+  rintro _ ⟨p1,rfl⟩
+  have ok : linearOK (s.setPC (s.pc + signExtend21 1808)) configureJ := by
     simp only [configureJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
-  let x := 9126805504 + ((s.getReg .x19).toNat / 64)*13312+176
+  let x := 4848615424 + ((s.getReg .x19).toNat / 64)*13312 + 65536*(((s.getReg .x19).toNat+64)/128) + 176
   have hi := g.idx
-  have src : (seq s configureJ).getReg .x10 = bv x := by
-    change (s.getReg .x19 &&& signExtend12 4032) * s.getReg .x29 + s.getReg .x31 = _
-    rw [k.x29,k.x31]
+  let v := (seq (s.setPC (s.pc + signExtend21 1808)) configureJ).setPC
+    ((seq (s.setPC (s.pc + signExtend21 1808)) configureJ).pc + signExtend21 2095328)
+  have srcv : v.getReg .x10 = bv x := by
+    change (s.getReg .x19 &&& signExtend12 4032) * s.getReg .x29 + s.getReg .x31 +
+      (((s.getReg .x19 + signExtend12 64) >>> (7 : Nat)) <<< (16 : Nat)) = _
+    rw [k.x29,k.x31,holeOff hi]
     exact rowSource hi
-  apply (straight pc configure_code ok).imp
+  have run := straight p1 configure_code ok
+  rw [show price configureJ = 14 from rfl] at run
+  refine run.bind (a := 1) (b := 0) ?_
+  rintro _ ⟨p2,rfl⟩
+  apply (jump0 (q := 2984) (off := 2095328) p2 (by decide +kernel) (by decide +kernel)).imp
   rintro _ ⟨pt,rfl⟩
+  have tagv : v.getReg .x5 = 0 := g.tag
   refine ⟨pt,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨g.tag,g.trap,g.idx,rfl,rfl,?_,?_⟩,
-    ⟨c.fast,c.slow,c.used⟩,x,row_any x 2048 g.tag src rfl ?_ rfl,by unfold x;omega,by unfold x;omega⟩
+    ⟨c.fast,c.slow,c.used⟩,x,row_any x 2048 (s := v) tagv srcv rfl ?_ rfl,by unfold x;omega,by unfold x;omega⟩
   all_goals
-    simp (disch := decide) only [seq,configureJ,List.foldl_cons,List.foldl_nil,execInstrBr,
+    simp (disch := decide) only [v,seq,configureJ,List.foldl_cons,List.foldl_nil,execInstrBr,
       MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,
       show s.getReg .x0 = 0#64 from rfl]
     decide
@@ -112,12 +141,12 @@ theorem scratchK {s : MachineState} {p x a b u : Nat} (pc : At p s)
   change s.getReg .x26 + (z <<< (5 : Nat)) = _
   rw [base,shift5,val];exact BitVec.ofNat_add_ofNat _ _
 
-theorem first_level : Piece (fun s => WithIndex s ∧ Consts s) (fun s => ReadyK 3072 s ∧ Consts s) 2977 3091 0 341 32 := by
+theorem first_level : Piece (fun s => WithIndex s ∧ Consts s) (fun s => ReadyK 3072 s ∧ Consts s) 2977 3091 0 347 32 := by
   intro s a b u pc ⟨g,k⟩ cur hu aw _
   rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu]
   have loc : covers 3079 (locH 4 992) = true := by decide +kernel
   have words : covers 3083 nodeWords = true := by decide +kernel
-  have h : Seg s 341 (0+(32+(0+0))) (fun v => At 3091 v ∧ ReadyK 3072 v ∧ Rest s v ∧
+  have h : Seg s 347 (0+(32+(0+0))) (fun v => At 3091 v ∧ ReadyK 3072 v ∧ Rest s v ∧
       Cursor a b u v) := by
     refine (setup_first pc g k cur).bind (a := 319+12) (b := 32+(0+0)) ?_
     rintro v ⟨pv,rv,gv,cv,x,row,al,sz⟩
@@ -138,7 +167,7 @@ theorem first_level : Piece (fun s => WithIndex s ∧ Consts s) (fun s => ReadyK
     have keep := sz.trans sn
     exact ⟨pn,⟨gt.saved keep.save (keep.x12.trans dst),c,hc,kn.trans key⟩,
       rv.trans (st.rest.trans keep.rest),cn⟩
-  have h' : Seg s 341 (0+(32+(0+0))) (fun v => At 3091 v ∧ (ReadyK 3072 v ∧ Consts v) ∧ Rest s v ∧
+  have h' : Seg s 347 (0+(32+(0+0))) (fun v => At 3091 v ∧ (ReadyK 3072 v ∧ Consts v) ∧ Rest s v ∧
       Cursor a b u v) := h.imp (fun v ⟨pv,rk,rv,cv⟩ => ⟨pv,⟨rk,k.move rv⟩,rv,cv⟩)
   simpa using h'
 

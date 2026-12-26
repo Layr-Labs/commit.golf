@@ -105,7 +105,7 @@ theorem SaltEmitted.streams {s t : MachineState} {base y : Nat} {fs : Fields} {v
 theorem salt_stage {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) (i : Index) (addr : Nat) :
     Stage 0 16 o r.2 (fun s => Incoming i addr s ∧ Consts s) (fun s => OnPair i s ∧ Consts s)
-      2943 2969 [saltField r.2 o i] := by
+      2939 2969 [saltField r.2 o i] := by
   intro s b fs pc ⟨pre,k⟩ stored stream room
   refine (recover_record o ok pc stored pre.tag pre.trap pre.pairs pre.loc pre.valid pre.value
     stream.cursor k).bind ?_
@@ -136,9 +136,9 @@ theorem salt_stage {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r :
       (by rw [salt_extract1, rs]; exact salt.2)
 
 /-- The buddy's base minus 32, as computed by `sub x27,x26,x2` with `x2 = 32·(i mod 2)`. -/
-def buddyLow (i : Index) := 8589934592+pairAt i-32*(i.val%2)
+def buddyLow (i : Index) := 4311744512+pairAt i-32*(i.val%2)
 
-theorem buddy_eq (i : Index) : buddyLow i + 208 = 8589934592+digestAt (mate i) := by
+theorem buddy_eq (i : Index) : buddyLow i + 208 = 4311744512+digestAt (mate i) := by
   unfold buddyLow digestAt pairAt mate
   dsimp only
   by_cases e : i.val%2=0

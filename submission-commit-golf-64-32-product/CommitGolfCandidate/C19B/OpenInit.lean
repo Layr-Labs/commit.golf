@@ -51,8 +51,8 @@ theorem opening_input_index (trapdoor : BitVec (8 * Artifact.submission.sizes.tr
     have before : ¬ (Artifact.submission.layout.trapdoor ≤ Artifact.submission.layout.indices + 8 * offset + j ∧
         Artifact.submission.layout.indices + 8 * offset + j <
           Artifact.submission.layout.trapdoor + (8 * Artifact.submission.sizes.trapdoor + 7) / 8) := by
-      change ¬ (8589934592 ≤ 17179869184 + 8 * offset + j ∧
-        17179869184 + 8 * offset + j < 8589934592 + 4026531840)
+      change ¬ (4311744512 ≤ 17179869184 + 8 * offset + j ∧
+        17179869184 + 8 * offset + j < 4311744512 + 12616466432)
       omega
     have inside : Artifact.submission.layout.indices ≤ Artifact.submission.layout.indices + 8 * offset + j ∧
         Artifact.submission.layout.indices + 8 * offset + j <
@@ -99,7 +99,7 @@ theorem load_init (d : TD) (p : Positions) : Loaded (init d p) p.card := by
 
 theorem clear_init (d : TD) (p : Positions) (n : Nat) (lt : n < 1024) :
     flag (init d p) n = 0 := by
-  have h₁ : ¬ Artifact.submission.layout.trapdoor ≤ 1024+n := by change ¬8589934592 ≤ _; omega
+  have h₁ : ¬ Artifact.submission.layout.trapdoor ≤ 1024+n := by change ¬4311744512 ≤ _; omega
   have h₂ : ¬ Artifact.submission.layout.indices ≤ 1024+n := by change ¬17179869184 ≤ _; omega
   have h₃ : ¬ dataBase im ≤ 1024+n := by
     have g : dataBase im = 68719476736 := by

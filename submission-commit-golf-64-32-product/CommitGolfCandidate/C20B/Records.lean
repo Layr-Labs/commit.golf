@@ -11,7 +11,7 @@ set_option exponentiation.threshold 2048
 
 theorem batch_loop {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) {b len j : Nat} {ns : List Nat} {xs : List Index}
-    {fs : Fields} {s : MachineState} (pc : At 2943 s)
+    {fs : Fields} {s : MachineState} (pc : At 2939 s)
     (h : Batch r.2 b len ns j xs fs s) (lim : j+xs.length ≤ 16777216) (pos : 0 < xs.length)
     (cap : ns.length ≤ 256)
     (room : Room b (fs++xs.flatMap (record (sparse r.2) o.compression (perm o)))) :
@@ -67,11 +67,11 @@ theorem finish_scan {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r 
       ⟨stream.fast,stream.slow,stream.carry,c.fast,c.slow,c.used⟩,live.trap,live.begin,live.endPtr,len,
       data.move le_rfl (by omega) (fun x _ _ => congrFun mem x)⟩,live.tag,live.pairs,last,live.index,
       idx.move (by omega) (fun x _ _ => congrFun mem x),loopSetup_consts live.trap live.pairs⟩
-  refine (fixedOrd (i := .JAL .x0 2091296) pu (by decide +kernel) (by simp)
-    (t := execInstrBr (seq v loopSetup) (.JAL .x0 2091296)) rfl).reaches.bind ?_
+  refine (fixedOrd (i := .JAL .x0 2091268) pu (by decide +kernel) (by simp)
+    (t := execInstrBr (seq v loopSetup) (.JAL .x0 2091268)) rfl).reaches.bind ?_
   rintro _ rfl
-  have pj : At 2943 (execInstrBr (seq v loopSetup) (.JAL .x0 2091296)) :=
-    pc_branch pu (signExtend21 2091296) rfl (by decide +kernel)
+  have pj : At 2939 (execInstrBr (seq v loopSetup) (.JAL .x0 2091268)) :=
+    pc_branch pu (signExtend21 2091268) rfl (by decide +kernel)
   have h := batch_loop ok pj (start.pc _) (by omega) (by omega) cap (by rw [List.nil_append];exact rm.left)
   rw [List.nil_append,← records_order r.2 o p] at h
   exact h

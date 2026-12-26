@@ -22,7 +22,7 @@ theorem tag_after_last {o : Oracle} {m : Message} {salts : CompleteSaltTape120} 
 arbitrary previous stream prefix and no freshness condition on the group. -/
 theorem record_stage {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) (i : Index) (addr : Nat) :
-    Stage 0 392 o r.2 (fun s => Incoming i addr s ∧ Consts s) (TaggedK i) 2943 3425
+    Stage 0 392 o r.2 (fun s => Incoming i addr s ∧ Consts s) (TaggedK i) 2939 3425
       (record (sparse r.2) o.compression (perm o) i) :=
   Stage.join (salt_stage ok i addr) (Stage.join (Stage.keep (buddy_stage o r.2 i))
     (Stage.join (height1 o r.2 i) (StageX.join (StageX.keep (lower_stage o r.2 i))

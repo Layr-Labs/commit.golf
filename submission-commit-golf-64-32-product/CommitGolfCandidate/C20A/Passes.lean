@@ -26,9 +26,9 @@ theorem Record.finish (p : Record b msg tree m s l g) (h : Salted b msg m l)
   · intro i hi
     by_cases eq : i=l
     · subst i;exact own
-    exact frame.saved (p'.past i (by omega)) (by unfold spanAt;omega)
+    exact frame.saved (p'.past i (by omega)) (by have := span_mono (i := i) (l := l) (by omega);omega)
   · intro i hi
-    exact frame.node (p'.level i hi) (by unfold spanAt nodeAt;omega)
+    exact frame.node (p'.level i hi) (by have := span_node l (262144+i);omega)
 
 theorem futureSalt {n : Nat} (h : Salted b msg m l) (pre : Salted b msg m n)
     (lt : l < n) (lim : n < 16777216) : Salted b msg (finishLeaf b m l) n := by
@@ -38,20 +38,32 @@ theorem futureSalt {n : Nat} (h : Salted b msg m l) (pre : Salted b msg m n)
   exact (finishSpec h).2.salted hs (by
     by_cases hn : n%2=0 <;> simp only [hn,↓reduceIte] <;> unfold msgAt spanAt <;> omega)
 
-theorem thirdMapD (b : Ctx) (msg : MessageAt) (tree : Tree) (L g t j : Nat)
-    (ht : t ≤ 4095) (hj : j ≤ 2047) (hL : 4096*t+2*j+2 ≤ L) (hL2 : L ≤ 16777216)
+theorem thirdStep (b : Ctx) (msg : MessageAt) (tree : Tree) (L g t j r : Nat)
+    (ht : t ≤ 4095) (hj : j ≤ 31) (hr : r < 64) (hL : 4096*t+128*j+2*r+2 ≤ L) (hL2 : L ≤ 16777216)
     (hg : g ≤ 262144) :
-    Maps b t j pairOps (pass3D b msg tree L g t j) (pass3D b msg tree L g t (j+1)) := by
+    Maps b t j (pairOps r) (pass3D b msg tree L g t (64*j+r)) (pass3D b msg tree L g t (64*j+r+1)) := by
   rintro d ⟨eq,p,rem⟩
-  obtain ⟨em,eq'⟩ := pairStep b t j ht hj d
-  have u := rem (4096*t+2*j) le_rfl (by omega)
-  have v := futureSalt u (rem (4096*t+2*j+1) (by omega) (by omega)) (by omega) (by omega)
+  obtain ⟨em,eq'⟩ := pairStep b t j r ht hj hr d
+  rw [show 4096*t+128*j+2*r = 4096*t+2*(64*j+r) by omega] at em
+  have u := rem (4096*t+2*(64*j+r)) le_rfl (by omega)
+  have v := futureSalt u (rem (4096*t+2*(64*j+r)+1) (by omega) (by omega)) (by omega) (by omega)
   unfold pass3D
-  rw [em,show 4096*t+2*(j+1)=4096*t+2*j+1+1 by omega]
+  rw [em,show 4096*t+2*(64*j+r+1)=4096*t+2*(64*j+r)+1+1 by omega]
   refine ⟨eq'.trans eq,(p.finish u (by omega) (by omega) (by omega)).finish v
     (by omega) (by omega) (by omega),?_⟩
   intro n lo hi
   exact futureSalt v (futureSalt u (rem n (by omega) hi) (by omega) (by omega)) (by omega) (by omega)
+
+/-- One 64-pair block of the permutation pass. -/
+theorem thirdMapD (b : Ctx) (msg : MessageAt) (tree : Tree) (L g t j : Nat)
+    (ht : t ≤ 4095) (hj : j ≤ 31) (hL : 4096*t+128*j+128 ≤ L) (hL2 : L ≤ 16777216)
+    (hg : g ≤ 262144) :
+    Maps b t j blockOps (pass3D b msg tree L g t (64*j)) (pass3D b msg tree L g t (64*(j+1))) := by
+  have h := rangeMap (b := b) (t := t) (i := j) (f := pairOps)
+    (P := fun k => pass3D b msg tree L g t (64*j+k)) 64
+    (fun k hk => thirdStep b msg tree L g t j k ht hj hk (by omega) hL2 hg)
+  rw [Nat.mul_succ]
+  exact h
 
 theorem tailMap {b : Ctx} {t r : Nat} {ops : List Act} {P Q : Inv}
     (h : Maps b t r ops P Q) : Maps b t 0 (ops.map (subAct 0 r)) P Q := by

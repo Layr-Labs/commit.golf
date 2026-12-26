@@ -62,7 +62,7 @@ theorem front_loadK (o : Oracle) {td : TD} {b len a n : Nat} {fs : Fields} {ns :
     {s : MachineState} (pc : At 4868 s) (h : FrontK td b len a fs (n::ns) s)
     (lo : 8192 ≤ a) (even : a%2=0) (lim : a+2*(ns.length+1) ≤ 8704) :
     Reaches o s (fun t => At 4872 t ∧ FrontK td b len (a+2) fs ns t ∧
-      (t.getReg .x26).toNat = n ∧ t.getReg .x27 = bv (8589934592+32*n)) := by
+      (t.getReg .x26).toNat = n ∧ t.getReg .x27 = bv (4311744512+32*n)) := by
   have hf := h.front
   have ptr : s.getReg .x20 + signExtend12 0 = bv a := by
     rw [show s.getReg .x20 = bv a from hf.start,show signExtend12 0 = 0#64 by decide,BitVec.add_zero]
@@ -88,14 +88,14 @@ theorem front_loadK (o : Oracle) {td : TD} {b len a n : Nat} {fs : Fields} {ns :
   · change s.getReg .x21 = _
     rw [hf.last,List.length_cons,show a+2+2*ns.length = a+2*(ns.length+1) by omega]
   · change s.getReg .x9 + (x <<< (5 : Nat)) = _
-    rw [show s.getReg .x9 = bv 8589934592 from hf.trap,shift5,val]
+    rw [show s.getReg .x9 = bv 4311744512 from hf.trap,shift5,val]
     exact BitVec.ofNat_add_ofNat _ _
 
 theorem front_fieldK {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {R : Published}
     (ok : Matches o m salts R) {b len a n p r : Nat} {fs : Fields} {ns : List Nat}
     {s : MachineState} (pc : At p s) (h : FrontK R.2 b len a fs ns s)
     (lo : 8192 ≤ a) (lim : a+2*ns.length ≤ 8704) (pos : 0 < n) (hn : n < 256)
-    (src : s.getReg .x27 = bv (8589934592+32*n))
+    (src : s.getReg .x27 = bv (4311744512+32*n))
     (room : Room b (fs++[capField R.2 o n])) (size : capWidth n = 192+r)
     (kc : s.getReg .x16 = bv (64+r))
     (cov : covers p (fieldNI r .x16) = true) (bd : p+17 ≤ 4937) :
@@ -127,7 +127,7 @@ theorem front_fieldM {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {R
     (ok : Matches o m salts R) {b len a n p r : Nat} {fs : Fields} {ns : List Nat}
     {s : MachineState} (pc : At p s) (h : FrontK R.2 b len a fs ns s)
     (lo : 8192 ≤ a) (lim : a+2*ns.length ≤ 8704) (ge : 256 ≤ n) (hn : n < 1024)
-    (src : s.getReg .x27 = bv (8589934592+32*n))
+    (src : s.getReg .x27 = bv (4311744512+32*n))
     (room : Room b (fs++[capField R.2 o n])) (size : capWidth n = 192+r)
     (kc : s.getReg .x13 = bv (64+r))
     (cov : covers p (fieldMI 0 r .x13) = true) (covB : covers (p+17) bumpF = true) (bd : p+18 ≤ 4937) :
@@ -168,7 +168,7 @@ theorem front_routeK {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {R
     {s : MachineState} (pc : At 4872 s) (h : FrontK R.2 b len a fs ns s)
     (lo : 8192 ≤ a) (lim : a+2*ns.length ≤ 8704) (pos : 0 < n) (hn : n < 1024)
     (key : (s.getReg .x26).toNat = n)
-    (src : s.getReg .x27 = bv (8589934592+32*n))
+    (src : s.getReg .x27 = bv (4311744512+32*n))
     (room : Room b (fs++[capField R.2 o n])) :
     Reaches o s (fun t => (At 4891 t ∨ At 4913 t) ∧
       FrontK R.2 b len a (fs++[capField R.2 o n]) ns t) := by

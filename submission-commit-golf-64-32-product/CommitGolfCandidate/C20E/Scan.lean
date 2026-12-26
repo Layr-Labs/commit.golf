@@ -25,7 +25,7 @@ def EmptyFlags (s : MachineState) := ∀ n, n < 512 → s.getByte (bv (512+n)) =
 
 /-- Only the opener's unrelated x9 base differs. No slot reads it.
 The original C20B queue and mark invariant therefore applies directly. -/
-def shadow (s : MachineState) := s.setReg .x9 8589934592
+def shadow (s : MachineState) := s.setReg .x9 4311744512
 
 structure ScanState (k len : Nat) (g ns : List Nat) (s : MachineState) : Prop where
   core : C20B.Scanning k g ns (shadow s)

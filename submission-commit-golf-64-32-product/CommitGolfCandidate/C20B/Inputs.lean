@@ -10,12 +10,12 @@ set_option exponentiation.threshold 2048
 
 
 /-- Physical source of the first compression pair for this 64-leaf group. -/
-def firstSource (i : Index) := 9126805504 + (i.val / 64)*13312+176
+def firstSource (i : Index) := 4848615424 + (i.val / 64)*13312 + 65536*((i.val+64)/128) + 176
 def firstParent (i : Index) := 8388608 + (i.val / 64)*32
 
 theorem Stored.leaf_node {s : MachineState} {td : TD} (h : Stored td s) (o : Oracle)
     (i : Index) :
-    readBuffer s (8589934592+digestAt i) 32 =
+    readBuffer s (4311744512+digestAt i) 32 =
       nodes (sparse td) o.compression (LENGTH+i.val) := by
   have len : LENGTH = 16777216 := rfl
   rw [h.digest,nodes,ite_eq_right (by omega : ¬ LENGTH+i.val < 524288),gradedHeap_leaf]
@@ -53,7 +53,7 @@ theorem HeapRow.inputs {s : MachineState} {td : TD} {o : Oracle} {x y j n : Nat}
 
 /-- Frame for the entire group and all future requests to this storage. -/
 theorem Stored.away {s v : MachineState} {td : TD} {y n : Nat} (h : Stored td s)
-    (keep : Away s v y n) (small : y+n ≤ 8589934592) : Stored td v :=
+    (keep : Away s v y n) (small : y+n ≤ 4311744512) : Stored td v :=
   h.frame fun z lo _ => keep z (Or.inr (by omega))
 
 end C20B

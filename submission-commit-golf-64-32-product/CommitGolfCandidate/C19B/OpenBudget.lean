@@ -57,7 +57,7 @@ theorem flush_run {s : MachineState} {len b : Nat} (pc : At 4914 s)
 
 structure Edge (i r a b u len : Nat) (s : MachineState) : Prop where
   cursor : Cursor a b u s
-  td : s.getReg .x9 = 8589934592
+  td : s.getReg .x9 = 4311744512
   start : s.getReg .x20 = bv i
   last : s.getReg .x21 = bv (i+2*r)
   report : s.getReg .x25 = bv len

@@ -21,14 +21,21 @@ def valid (c : Cells) (r : Row) : Bool :=
     (r.h ≠ 1 → r.k < 17 ∧ c r.k = some (2*factor r.h,2*r.j) ∧
       c (r.k+1) = some (2*factor r.h,2*r.j+1)))
 
-def schedule : List Row → Cells → Bool
-  | [],c => decide (c 0 = some (1,0))
-  | r::rs,c => valid c r && schedule rs (next c r)
+def schedule (ρ : Nat) : List Row → Cells → Bool
+  | [],c => decide (c ρ = some (1,0))
+  | r::rs,c => valid c r && schedule ρ rs (next c r)
 
-theorem verifiedSchedule : schedule rows (fun _ => none) = true := by decide +kernel
+theorem verifiedSchedule : schedule 0 rows (fun _ => none) = true := by decide +kernel
+theorem verifiedScheduleE : schedule 17 rowsE (fun _ => none) = true := by decide +kernel
 
-def cell (g i : Nat) := nodeAt (262144+g) + 32*i
-def dig (g j : Nat) := 9126805680 + 13312*g + 416*j
+/-- Scratch cells of group `g`: an odd group grows upward from its root, an even group
+ends at its root (cell 17), so both roots are adjacent in the middle of the block hole. -/
+def cellBase (g : Nat) := blockAt (g/2) + 45488 + 576*(g%2)
+def rootIx (g : Nat) := if g%2=0 then 17 else 0
+def cell (g i : Nat) := cellBase g + 32*i
+def dig (g j : Nat) := blockAt (g/2) + 78848*(g%2) + 176 + 416*j
+theorem rootCell (g : Nat) : cell g (rootIx g) = nodeAt (262144+g) := by
+  rw [nodeSix]; unfold cell cellBase rootIx; split <;> omega
 def Labels (g : Nat) (tree : Tree) (m : Mem) (c : Cells) :=
   ∀ i r j, c i = some (r,j) → rd m (cell g i) 256 = tree (labelAt g r j)
 def Pairs (g : Nat) (tree : Tree) (m : Mem) :=
@@ -56,21 +63,43 @@ theorem fromPairs {b : Ctx} {msg : MessageAt} {tree : Tree} (law : Bottom b msg 
   rw [if_pos (by omega), if_neg (by omega)]
   constructor
   · refine splitAt (w := 64) (l := 192) _ (dig g j) (dig g j + 24) _ _ (by omega) ?_ ?_
-    · rw [show dig g j + 24 = savedAt (64*g+2*j) by unfold dig savedAt;omega];exact es
-    · rw [show dig g j = outAt (64*g+2*j)+176 by unfold dig outAt;omega]
+    · rw [show dig g j + 24 = savedAt (64*g+2*j) by unfold dig savedAt blockAt;omega];exact es
+    · rw [show dig g j = outAt (64*g+2*j)+176 by unfold dig outAt blockAt;omega]
       exact part er 176 (by decide)
   · refine splitAt (w := 192) (l := 64) _ (dig g j + 32) (dig g j + 32 + 8) _ _ (by omega) ?_ ?_
-    · rw [show dig g j + 32 + 8 = outAt (64*g+2*j+1)+0 by unfold dig outAt;omega]
+    · rw [show dig g j + 32 + 8 = outAt (64*g+2*j+1)+0 by unfold dig outAt blockAt;omega]
       exact part or 0 (by decide)
-    · rw [show dig g j + 32 = savedAt (64*g+2*j+1) by unfold dig savedAt;omega];exact os
+    · rw [show dig g j + 32 = savedAt (64*g+2*j+1) by unfold dig savedAt blockAt;omega];exact os
 
-theorem cellAddr {t i : Nat} (ht : t ≤ 4095) (hi : i ≤ 63)
+theorem cellAddrO {t i : Nat} (ht : t ≤ 4095) (hi : i ≤ 31)
     (k j : Nat) (hk : k < 18) (hj : j ≤ 32) :
-    (cellF (32*k+j)).val t i = cell (64*t+i) k + j := by
-  simp only [cellF,F.val,F.raw,modulus,cell,nodeAt];omega
-theorem digAddr {t i : Nat} (ht : t ≤ 4095) (hi : i ≤ 63)
-    (j : Nat) (hj : j < 32) : (evenF j).val t i = dig (64*t+i) j := by
-  simp only [evenF,F.val,F.raw,modulus,dig];omega
+    (cellFO (32*k+j)).val t i = cell (64*t+2*i+1) k + j := by
+  simp only [cellFO,F.val,F.raw,modulus,cell,cellBase,blockAt];omega
+theorem cellAddrE {t i : Nat} (ht : t ≤ 4095) (hi : i ≤ 31)
+    (k j : Nat) (hk : k < 18) (hj : j ≤ 32) :
+    (cellFE (32*k+j)).val t i = cell (64*t+2*i) k + j := by
+  simp only [cellFE,F.val,F.raw,modulus,cell,cellBase,blockAt];omega
+theorem digAddrO {t i : Nat} (ht : t ≤ 4095) (hi : i ≤ 31)
+    (j : Nat) (hj : j < 32) : (evenFO j).val t i = dig (64*t+2*i+1) j := by
+  simp only [evenFO,F.val,F.raw,modulus,dig,blockAt];omega
+theorem digAddrE {t i : Nat} (ht : t ≤ 4095) (hi : i ≤ 31)
+    (j : Nat) (hj : j < 32) : (evenFE j).val t i = dig (64*t+2*i) j := by
+  simp only [evenFE,F.val,F.raw,modulus,dig,blockAt];omega
+
+/-- The address forms of one group's code, read at loop indices `(t,i)`, name group `g`. -/
+structure Addr (cf ef : Nat → F) (t i g : Nat) : Prop where
+  cell : ∀ k j, k < 18 → j ≤ 32 → (cf (32*k+j)).val t i = cell g k + j
+  dig : ∀ j, j < 32 → (ef j).val t i = dig g j
+
+theorem addrO {t i : Nat} (ht : t ≤ 4095) (hi : i ≤ 31) : Addr cellFO evenFO t i (64*t+2*i+1) :=
+  ⟨fun k j hk hj => cellAddrO ht hi k j hk hj, fun j hj => digAddrO ht hi j hj⟩
+theorem addrE {t i : Nat} (ht : t ≤ 4095) (hi : i ≤ 31) : Addr cellFE evenFE t i (64*t+2*i) :=
+  ⟨fun k j hk hj => cellAddrE ht hi k j hk hj, fun j hj => digAddrE ht hi j hj⟩
+
+/-- A group's 576 scratch bytes lie strictly inside its block's hole. -/
+theorem cellIn (g : Nat) :
+    blockAt (g/2) + 45488 ≤ cellBase g ∧ cellBase g + 576 ≤ blockAt (g/2) + 46640 := by
+  unfold cellBase; omega
 
 def src (g : Nat) (r : Row) := if r.h=1 then dig g r.j else cell g r.k
 

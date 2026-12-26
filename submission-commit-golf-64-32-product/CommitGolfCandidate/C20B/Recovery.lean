@@ -58,19 +58,19 @@ the inverse's input as it stands. -/
 structure Armed (s : MachineState) (d : TD) (i : Index) : Prop where
   stored : Stored d s
   tag : s.getReg .x5 = 0
-  src : s.getReg .x10 = bv (8589934592 + replyAt i)
+  src : s.getReg .x10 = bv (4311744512 + replyAt i)
 
 theorem inverse_args {s : MachineState} {d : TD} {i : Index} (sel : Armed s d i) :
     let t := seq s permArgs
     oracleInput t = some (.inr (.inr (raw (sparse d) i))) := by
   let t := seq s permArgs
-  have src : t.getReg .x10 = bv (8589934592 + replyAt i) := sel.src
+  have src : t.getReg .x10 = bv (4311744512 + replyAt i) := sel.src
   have lim : i.val < 16777216 := i.isLt
-  have bound : 8589934592 + replyAt i + 200 ≤ 68719476736 := by unfold replyAt pairAt; omega
-  have al : (8589934592 + replyAt i)%8=0 := by unfold replyAt pairAt; omega
-  have addr : (t.getReg .x10).toNat = 8589934592 + replyAt i := by
+  have bound : 4311744512 + replyAt i + 200 ≤ 68719476736 := by unfold replyAt pairAt; omega
+  have al : (4311744512 + replyAt i)%8=0 := by unfold replyAt pairAt; omega
+  have addr : (t.getReg .x10).toNat = 4311744512 + replyAt i := by
     rw [src, bv, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-  have buf : readBuffer t (8589934592 + replyAt i) 200 = raw (sparse d) i := by
+  have buf : readBuffer t (4311744512 + replyAt i) 200 = raw (sparse d) i := by
     change readBuffer s _ 200 = _
     exact sel.stored.inverse_input i
   change oracleInput t = _

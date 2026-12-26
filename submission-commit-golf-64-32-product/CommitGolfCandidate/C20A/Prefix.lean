@@ -31,7 +31,7 @@ theorem Record.entry (p : Record b msg tree m s l g) {a z : Nat}
   · intro i hi'
     exact e.saved (p.past i hi') (by unfold spanAt;omega)
   · intro i hi'
-    exact e.node (p.level i hi') (by unfold nodeAt;omega)
+    exact e.node (p.level i hi') (by have := nodeSix i; unfold blockAt at this; omega)
 
 def start (b : Ctx) (msg : MessageAt) (tree : Tree) (t : Nat) : Inv :=
   fun m q => q = 4096*t ∧ Record b msg tree m (4096*t) (4096*t) (64*t)

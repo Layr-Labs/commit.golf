@@ -34,7 +34,7 @@ theorem Queue.move {s t : MachineState} {a : Nat} {ns : List Nat}
 structure Front (td : TD) (b len a : Nat) (fs : Fields) (ns : List Nat) (s : MachineState) : Prop where
   stored : Stored td s
   stream : Streams s b fs
-  trap : s.getReg .x9 = 8589934592
+  trap : s.getReg .x9 = 4311744512
   start : s.getReg .x20 = bv a
   last : s.getReg .x21 = bv (a+2*ns.length)
   reported : s.getReg .x25 = bv len

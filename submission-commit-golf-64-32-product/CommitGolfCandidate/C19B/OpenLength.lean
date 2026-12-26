@@ -68,13 +68,13 @@ lengths are computed, then the end of the index buffer inside the loop. -/
 structure LiveAt (e k f l j : Nat) (s : MachineState) : Prop where
   loaded : Loaded s k
   tag : s.getReg .x5 = 0
-  trap : s.getReg .x9 = 8589934592
+  trap : s.getReg .x9 = 4311744512
   left : s.getReg .x16 = w e
   index : s.getReg .x18 = w (17179869184+8*j)
   begin : s.getReg .x20 = 8192
   endPtr : s.getReg .x21 = w (8192+2*f)
   len : s.getReg .x25 = w (wire k f l)
-  pairs : s.getReg .x28 = 9126805504
+  pairs : s.getReg .x28 = 4848615424
   fast : s.getReg .x15 = w (34359738368+392*j)
   slow : s.getReg .x22 = w (origin k f+8*(575*j/64))
   bit : s.getReg .x23 = w ((575*j)%64)
@@ -96,7 +96,7 @@ theorem length_block {s : MachineState} {k f l : Nat} {g : List Nat}
   have len : x + y = w (wire k f l) := by rw [hx,hy]; exact BitVec.ofNat_add_ofNat _ _
   have start : s.getReg .x15 + x = w (origin k f) := by
     rw [h.out,hx]; exact BitVec.ofNat_add_ofNat 34359738368 _
-  have pairs : s.getReg .x9 + w 536870912 = 9126805504 := by rw [h.trap]; rfl
+  have pairs : s.getReg .x9 + w 536870912 = 4848615424 := by rw [h.trap]; rfl
   apply (straight pc lengths_code ok).imp
   rintro _ ⟨a,rfl⟩
   exact ⟨a,h.loaded,rfl,h.trap,h.size,h.start,h.begin,h.endPtr,len,pairs,h.out,start,rfl⟩

@@ -62,6 +62,8 @@ private theorem maps_zeroActT {b : Ctx} {t i : Nat} {ops : List Act} {P Q : Inv}
   rw [← eq, play_zeroActT]
   exact h d hd
 
+private theorem soft7Ops_zero : soft7Ops.map zeroActT = soft7Ops := rfl
+
 private theorem softOps_zero (n : Nat) : (softOps n).map zeroActT = softOps n := rfl
 
 private theorem hardOps_zero (n h k w : Nat) : (hardOps n h k w).map zeroActT = hardOps n h k w := by
@@ -76,7 +78,7 @@ theorem bandEnd {msg : MessageAt} {P : Inv} {n h : Nat}
   fun s hs q pre c' tail => v s hs q pre c' (fun m j hm post => tail m j hm post.close)
 
 theorem softBand (law : Upper b tree) (msg : MessageAt) (u m tot : Nat)
-    (hm : u * (m + 1) = tot) (hn : tot ≤ 131072) (ok : 2*tot ≤ 256 ∨ 65536 ≤ tot)
+    (hm : u * (m + 1) = tot) (hn : tot ≤ 65536) (ok : 2*tot ≤ 256 ∨ 65536 ≤ tot)
     (enter' : Connects 0 a e u_c []) (loop : Repeats 0 m e z c (batchOps u (softOps tot) u)) :
     Way b 0 a z (u_c+(m+1)*c) (Band b msg tree (2*tot)) (Band b msg tree tot) := by
   apply bandEnd (h:=0)
@@ -89,11 +91,11 @@ theorem softBand (law : Upper b tree) (msg : MessageAt) (u m tot : Nat)
   refine batchMap (P := Layer b msg tree tot 0) u (fun k hk => ?_)
   have hle : u * i ≤ u * m := Nat.mul_le_mul_left u hi
   have hlt : u * i + k < tot := by rw [← hm, Nat.mul_succ]; omega
-  exact softMap b msg tree hn hlt (by omega) (law.soft _ (by omega) (by omega) (by omega))
+  exact softMap b msg tree (by omega) hlt (by omega) (by omega) (law.soft _ (by omega) (by omega) (by omega))
 
 theorem softBandJ (law : Upper b tree) (msg : MessageAt) (m m_in u_t tot : Nat)
     (hut : m_in + 1 = u_t)
-    (hm : (m + 1) * u_t = tot) (hn : tot ≤ 131072) (ok : 2*tot ≤ 256 ∨ 65536 ≤ tot)
+    (hm : (m + 1) * u_t = tot) (hn : tot ≤ 65536) (ok : 2*tot ≤ 256 ∨ 65536 ≤ tot)
     (enter' : Connects 0 a e u_c [])
     (loop : OuterRepeats m m_in e z c ((softOps tot).map (subActT u_t))) :
     Way b 0 a z (u_c+((m+1)*(u_t*c)+2*m+1)) (Band b msg tree (2*tot)) (Band b msg tree tot) := by
@@ -111,7 +113,30 @@ theorem softBandJ (law : Upper b tree) (msg : MessageAt) (m m_in u_t tot : Nat)
       rw [Nat.mul_comm (m + 1) (m_in + 1), Nat.mul_add, Nat.mul_one]
     omega
   exact maps_zeroActT (softOps_zero tot)
-    (softMap b msg tree hn hlt (by omega) (law.soft _ (by omega) (by omega) (by omega)))
+    (softMap b msg tree (by omega) hlt (by omega) (by omega) (law.soft _ (by omega) (by omega) (by omega)))
+
+/-- Height 7: the children are the height-6 roots stored in the block holes. -/
+theorem softBandJ7 (law : Upper b tree) (msg : MessageAt) (m m_in u_t : Nat)
+    (hut : m_in + 1 = u_t) (hm : (m + 1) * u_t = 131072)
+    (enter' : Connects 0 a e u_c [])
+    (loop : OuterRepeats m m_in e z c (soft7Ops.map (subActT u_t))) :
+    Way b 0 a z (u_c+((m+1)*(u_t*c)+2*m+1)) (Band b msg tree 262144) (Band b msg tree 131072) := by
+  subst hut
+  apply bandEnd (h:=0)
+  apply (enter' b 0 le_rfl _ _ (simpleStart b msg tree 131072)).join
+  have eq : Layer b msg tree 131072 0 131072 =
+      Layer b msg tree 131072 0 ((m + 1) * (m_in + 1)) := by rw [hm]
+  rw [eq]
+  apply loop b (fun idx => Layer b msg tree 131072 0 idx)
+  intro t ht i hi
+  apply map_subActT
+  have hlt : (m_in + 1) * t + i < 131072 := by
+    have ut := Nat.mul_le_mul_left (m_in + 1) ht
+    have hm' : (m + 1) * (m_in + 1) = (m_in + 1) * m + (m_in + 1) := by
+      rw [Nat.mul_comm (m + 1) (m_in + 1), Nat.mul_add, Nat.mul_one]
+    omega
+  exact maps_zeroActT soft7Ops_zero
+    (softMap7 b msg tree hlt (law.soft _ (by omega) (by omega) (by omega)))
 
 theorem hardBandJ (law : Upper b tree) (msg : MessageAt) (j : Fin 8)
     (u h rep w m m_in u_t tot : Nat)
@@ -153,8 +178,8 @@ private theorem way_cast {t c' : Nat} {P Q : Inv}
 
 set_option maxHeartbeats 5000000 in
 theorem highBands (law : Upper b tree) (msg : MessageAt) :
-    Way b 0 header7 exitBlock 5293314 (Band b msg tree 262144) (Band b msg tree 1) := by
-  have h7 := softBandJ law msg 63 2047 2048 131072 rfl rfl (by decide) (by decide) check_entry7 check_loop7
+    Way b 0 header7 exitBlock 5293320 (Band b msg tree 262144) (Band b msg tree 1) := by
+  have h7 := softBandJ7 law msg 63 2047 2048 rfl rfl check_entry7 check_loop7
   have h8 := softBandJ law msg 31 2047 2048 65536 rfl rfl (by decide) (by decide) check_entry8 check_loop8
   have h9 := hardBandJ law msg 0 128 9 3 235 31 7 8 32768 rfl rfl rfl rfl rfl (by decide) rfl check_entry9 check_loop9
   have h10 := hardBandJ law msg 1 128 10 3 235 31 3 4 16384 rfl rfl rfl rfl rfl (by decide) rfl check_entry10 check_loop10

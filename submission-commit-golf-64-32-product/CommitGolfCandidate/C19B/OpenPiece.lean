@@ -51,7 +51,7 @@ theorem Space.field {a d : Nat} (h : Space a 392) (dd : d+24 ≤ 392) (dal : d%8
 
 structure Ready (x y : Nat) (s : MachineState) : Prop where
   tag : s.getReg .x5 = 0
-  trap : s.getReg .x9 = 8589934592
+  trap : s.getReg .x9 = 4311744512
   idx : (s.getReg .x19).toNat < 16777216
   bytes : s.getReg .x11 = 64
   kind : s.getReg .x13 = 0
@@ -59,7 +59,7 @@ structure Ready (x y : Nat) (s : MachineState) : Prop where
   dst : s.getReg .x12 = bv y
 
 structure Tall (s : MachineState) : Prop where
-  trap : s.getReg .x9 = 8589934592
+  trap : s.getReg .x9 = 4311744512
   idx : (s.getReg .x26).toNat < 33554432
 
 theorem Stable.tall {s t : MachineState} (h : Stable s t) (c : Tall s) : Tall t :=
@@ -69,7 +69,7 @@ theorem shifted (x : Word) (i : BitVec 6) : (x >>> i.toNat).toNat ≤ x.toNat :=
   rw [BitVec.toNat_ushiftRight]; exact Nat.shiftRight_le _ _
 
 theorem ix32 {v x : Word} {y : Nat} (base : v = bv y)
-    (bnd : x.toNat < 33554432) (sz : y ≤ 8589934592) (al : y%8=0) :
+    (bnd : x.toNat < 33554432) (sz : y ≤ 4311744512) (al : y%8=0) :
     ∃ t, v + (x <<< (5 : Nat)) = bv t ∧ Readable t := by
   refine ⟨y+32*x.toNat,?_,by exact ⟨by omega,by omega⟩⟩
   rw [base,shift5]; exact BitVec.ofNat_add_ofNat _ _
