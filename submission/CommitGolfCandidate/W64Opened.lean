@@ -10,7 +10,7 @@ set_option Elab.async false
 set_option maxRecDepth 8192
 set_option maxHeartbeats 1000000
 
-def Visible (p : Positions) (n : Nat) := n<131072 ∨ ∃ i∈p, Replay.Kept (Replay.groupOf i) (Replay.pathOf i) n
+def Visible (p : Positions) (n : Nat) := n<131072 ∨ ∃ i∈p, ∃ l, 1≤l ∧ l≤5 ∧ n=upperNode i l ^^^ 1
 
 private theorem frontier_positive (groups : List Nat) (node height : Nat)
     (span : Opening.CapSpan node height) :
@@ -78,7 +78,7 @@ theorem proof_from_selected (s : Submission) (t : BitVec (8*s.sizes.trapdoor)) (
       exact heap _ side.1 (Nat.xor_lt_two_pow (n := 22) (by simpa using range.2) (by decide)) (by
         rw [←upper_node_heap_index i l]
         by_cases low : l ≤ 5
-        · exact Or.inr ⟨i,member,Replay.lower_sibling i l (by omega) low⟩
+        · exact Or.inr ⟨i,member,l,by omega,low,rfl⟩
         · exact Or.inl (Replay.upper_sibling i l (by omega) (by omega)).2)
   · intro i member
     rw [Nat.pow_zero, Nat.div_one, flip, Sampling.Quartet.xor_one_xor_one]

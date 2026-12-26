@@ -1,82 +1,119 @@
 import CommitGolfCandidate.W64ReplayCore
 
-set_option pp.maxSteps 180
-
--- W64ReplayRollMemory
 namespace CommitGolfCandidate.W64.ReplayStep
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp TwoPermutationPrototype TwoPermutationPrototype.RV64
-open ReplayRow
+open ReplayRow Straight Seg
 set_option autoImplicit false
 set_option Elab.async false
-set_option maxHeartbeats 350000
+set_option maxHeartbeats 750000
 attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.decode
 
-private def compression (o : Oracle) (x : BitVec 512) : BitVec 256 := o.compression x
+def raw (s : MachineState) (dst h : Nat) (y : BitVec 256) :=
+  if h=0 then writeBits s (wordAddress dst) y else Hash.maskedState s dst y
 
-def fromOracle {w : Nat} (o : Oracle) (td : BitVec w) (r : Fin 5) (heap : Heap) (n : Nat) : BitVec 256 :=
-  if r.val=0 then compression o (serializedPair td (n-2097152))
-  else Replay.parent o n (heap (2*n)) (heap (2*n+1))
+def saved (h : Nat) (y : BitVec 256) := if h=0 then y else projectReply y
 
-def partialRow (b j h : Nat) (writes heap : Heap) : Heap := fun n => if b≤ n ∧ n< b+j ∧ n≠b+h then writes n else heap n
+def after (g : Nat) (p a : Job) (s : MachineState) := raw (seq s (setup p a)) (target g a) a.h
 
-private theorem installed (b j h : Nat) (writes heap : Heap) (lv : j≠h) :
-    (fun n => if n=b+j then writes (b+j) else partialRow b j h writes heap n)=partialRow b (j+1) h writes heap := by
-  funext n;unfold partialRow;split_ifs <;> first | rfl | omega | (subst_vars;rfl)
+def ask (g : Nat) (a : Job) (s : MachineState) := readBuffer s (8*source g a) 64
 
-private theorem skipped (b j h : Nat) (writes heap : Heap) (hole : j=h) :
-    partialRow b j h writes heap=partialRow b (j+1) h writes heap := by
-  funext n;unfold partialRow;split_ifs <;> first | rfl | omega
+def cell (g : Nat) (p a : Job) (s : MachineState) : Trace := do
+  let y ← World.query (.inr (.inl (ask g a s)))
+  return after g p a s y
 
-private theorem here_eq (r : Fin 5) (g j : Nat) : node r g j=node r g 0+j := by simp [node]
+def roll (g : Nat) (p : Job) : List Job → MachineState → Trace
+  | [],s => pure s
+  | a::xs,s => cell g p a s >>= roll g a xs
 
-private theorem value {w : Nat} (o : Oracle) (td : BitVec w) (origin s : MachineState) (heap : Heap)
-    (r : Fin 5) (g j h : Nat) (small : g<65536) (hi : j< width r)
-    (m : MemoryAt origin s (partialRow (node r g 0) j h (fromOracle o td r heap) heap))
-    (pairs : PairsAt origin td) :
-    saved r (o.compression (query r g j s))=fromOracle o td r heap (node r g j) := by
-  change saved r (compression o (query r g j s))=_
-  rw [query_eq td origin s _ r g j small hi m pairs]
-  have n:=node_bounds r g j small hi
-  have edge:=here_eq r g j
-  by_cases bottom : r.val=0
-  · simp [saved,first,bottom,fromOracle] <;> rfl
-  · have cap : node r g j<2097152 := by fin_cases r <;> simp [width,node] at hi bottom ⊢ <;> omega
-    have untouched (i : Nat) (late : node r g 0+j ≤ i) :
-        partialRow (node r g 0) j h (fromOracle o td r heap) heap i=heap i := by
-      unfold partialRow;rw [if_neg (by omega)]
-    unfold saved
-    rw [show first r=false by simp [first,bottom]]
-    simp only [Bool.false_eq_true,ite_false,if_neg bottom]
-    rw [untouched _ (by omega),untouched _ (by omega)]
-    have inner : fromOracle o td r heap (node r g j)=Replay.parent o (node r g j)
-        (heap (2*node r g j)) (heap (2*node r g j+1)) := by
-      unfold fromOracle
-      split
-      · rename_i zero;exact False.elim (bottom zero)
-      · rfl
-    apply Eq.trans _ inner.symm
-    exact (TwoPermutationPrototype.Sampling.node_keep_240 n.1 cap (o.compression (heap (2*node r g j+1) ++ heap (2*node r g j)))).symm
+noncomputable def evaluated (o : Oracle) (g : Nat) (p : Job) : List Job → MachineState → MachineState
+  | [],s => s
+  | a::xs,s => evaluated o g a xs (after g p a s (o.compression (ask g a s)))
 
-theorem roll_memory {w : Nat} (o : Oracle) (td : BitVec w) (origin s : MachineState) (heap : Heap)
-    (v : Fin 32) (r : Fin 5) (g k j : Nat) (small : g<65536) (room : j+k≤ width r) (cur : Cursor v r g j s)
-    (m : MemoryAt origin s (partialRow (node r g 0) j (holeOf v r) (fromOracle o td r heap) heap)) (pairs : PairsAt origin td) :
-    MemoryAt origin (evaluated o v r g k j s) (partialRow (node r g 0) (j+k) (holeOf v r) (fromOracle o td r heap) heap) := by
-  induction k generalizing s j with
-  | zero => exact m
-  | succ k ih =>
-    let y : BitVec 256:=o.compression (query r g j s)
-    have e:=cur.live (by omega)
-    by_cases hole : j=holeOf v r
-    · have st : MemoryAt origin (after v r g j s y) (partialRow (node r g 0) (j+1) (holeOf v r) (fromOracle o td r heap) heap) :=
-        (skipped _ _ _ _ _ hole) ▸ (m.congr (hole_mem v r g j s y hole))
-      exact (show j+(k+1)=j+1+k by omega) ▸ ih _ (j+1) (by omega) (cursor_after cur (by omega) y) st
-    · have st:=store origin s _ v r g j y small (by omega) e hole m
-      rw [show saved r y=fromOracle o td r heap (node r g j) from value o td _ _ _ r g j _ small (by omega) m pairs,
-        here_eq r g j,installed (node r g 0) j _ (fromOracle o td r heap) heap hole] at st
-      exact (show j+(k+1)=j+1+k by omega) ▸ ih _ (j+1) (by omega) (cursor_after cur (by omega) y) st
+theorem counted (o : Oracle) (g : Nat) (p a : Job) (s : MachineState) :
+    o.run (cell g p a s)=pure (after g p a s (o.compression (ask g a s)),1) := by
+  simp only [cell,oracle_run_public_bind,oracle_run_pure,pure_bind];rfl
 
-theorem complete_prefix (r : Fin 5) (g h : Nat) (writes heap : Heap) :
-    partialRow (node r g 0) (width r) h writes heap=Replay.holedRow (65536+g) (width r) h writes heap := by
-  funext n;simp only [partialRow,node,Nat.add_zero,Replay.holedRow,Replay.InRow,Nat.mul_add,Nat.mul_one,and_assoc]
+theorem roll_counted (o : Oracle) (g : Nat) (p : Job) (xs : List Job) (s : MachineState) :
+    o.run (roll g p xs s)=pure (evaluated o g p xs s,xs.length) := by
+  induction xs generalizing s p with
+  | nil => exact oracle_run_pure ..
+  | cons a xs ih =>
+    rw [roll,oracle_run_bind,counted,pure_bind];dsimp only;rw [ih,pure_bind]
+    simp only [evaluated,List.length_cons,Nat.add_comm 1]
+
+theorem cell_hit {g p a s t} (hit : t∈support (cell g p a s)) : ∃ y, t=after g p a s y := by
+  simp only [cell,mem_support_bind_iff,support_pure,Set.mem_singleton_iff] at hit
+  obtain ⟨y,_,eq⟩:=hit;exact ⟨y,eq⟩
+
+theorem after_regs (g p a s y) (q : Reg) :
+    (after g p a s y).getReg q=(seq s (setup p a)).getReg q := by
+  unfold after raw;split <;> exact writeBits_register _ _ _ _
+
+theorem after_ready {g p a s m} (hg : g<65536) (b : Ready g p s) (ok : Good m p a) (y : BitVec 256) :
+    Ready g a (after g p a s y) := by
+  have r:=inputs b hg ok
+  refine ⟨b.toPinned.keep (fun q e f => (after_regs _ _ _ _ _ _).trans (setup_keeps _ _ _ q e f)),?_,?_⟩
+  · intro h;rw [after_regs,r.source,source,if_pos h]
+  · intro h;rw [after_regs,r.target,target,if_neg h]
+
+private theorem hash_run (s : MachineState) (src dst h : Nat) (r : Hash.Inputs s src dst)
+    (ls : Listed image s.pc (hashOps h)) :
+    Runs image s (do let y ← World.query (.inr (.inl (readBuffer s (8*src) 64)));return raw s dst h y)
+      (hashOps h).length 1 := by
+  intro fuel;unfold hashOps at ls ⊢;unfold raw
+  by_cases z : h=0
+  · simp only [if_pos z,bind_assoc,pure_bind,List.length_cons,List.length_nil,Nat.add_comm 1 fuel] at ls ⊢
+    exact Hash.plain _ _ _ _ _ r ((listed_cons ls).1 s rfl)
+  · simp only [if_neg z,bind_assoc,pure_bind,List.length_cons,List.length_nil,Nat.add_comm (0+1+1) fuel] at ls ⊢
+    have mask:= (listed_cons (listed_cons ls).2).1
+    exact Hash.short _ _ _ _ _ r ((listed_cons ls).1 s rfl) (fun y => mask _ (written_pc ..))
+
+theorem cell_run {g p a s m} (hg : g<65536) (b : Ready g p s) (ok : Good m p a)
+    (ls : Listed image s.pc (ops (setup p a) ++ hashOps a.h)) :
+    Runs image s (cell g p a s) (ops (setup p a) ++ hashOps a.h).length 1 := by
+  let t:=seq s (setup p a)
+  obtain ⟨fst,snd⟩:=listed_append ls
+  have pc : t.pc=s.pc+BitVec.ofNat 64 (4*(ops (setup p a)).length) := by simp [t,seq_pc,ops]
+  have hr:=hash_run t _ _ a.h (inputs b hg ok) (pc ▸ snd)
+  have run:=compose (next:=fun (_ : MachineState) => do
+      let y ← World.query (.inr (.inl (readBuffer t (8*source g a) 64)));return raw t (target g a) a.h y)
+    (Straight.run image s (setup p a) fst) (by intro u hit;simp only [support_pure,Set.mem_singleton_iff] at hit;subst u;exact hr)
+  have eq : readBuffer t (8*source g a) 64=ask g a s := read_buffer_memory_congr _ _ (setup_mem ..) _ _
+  simp only [pure_bind] at run;rw [eq] at run
+  rw [List.length_append,show (ops (setup p a)).length=(setup p a).length by simp [ops]];exact run
+
+theorem after_pc (g p a s y) : (after g p a s y).pc=s.pc+BitVec.ofNat 64 (4*(ops (setup p a) ++ hashOps a.h).length) := by
+  have rawpc (t : MachineState) (h dst : Nat) : (raw t dst h y).pc=t.pc+BitVec.ofNat 64 (4*(hashOps h).length) := by
+    unfold raw hashOps;split
+    · exact written_pc ..
+    · change (writeBits t _ y).pc+4=t.pc+8;rw [written_pc,BitVec.add_assoc];rfl
+  rw [after,rawpc,seq_pc,BitVec.add_assoc,List.length_append,Nat.mul_add,BitVec.ofNat_add]
+  simp [ops]
+
+theorem roll_run {g p s m} {xs : List Job} (hg : g<65536) (b : Ready g p s) (ok : valid m p xs=true)
+    (ls : Listed image s.pc (code p xs)) : Runs image s (roll g p xs s) (code p xs).length xs.length := by
+  induction xs generalizing p s m with
+  | nil => simp [Runs,code,roll,Execution.charge]
+  | cons a xs ih =>
+    simp only [valid,Bool.and_eq_true,decide_eq_true_eq] at ok
+    rw [code] at ls ⊢;obtain ⟨fst,snd⟩:=listed_append ls
+    rw [roll,List.length_append,List.length_cons,Nat.add_comm xs.length]
+    apply compose (cell_run hg b ok.1 fst)
+    intro u hit;obtain ⟨y,rfl⟩:=cell_hit hit
+    apply ih (after_ready hg b ok.1 y) ok.2
+    rw [after_pc];exact snd
+
+theorem roll_post {g p s m t} {xs : List Job} (hg : g<65536) (b : Ready g p s) (ok : valid m p xs=true)
+    (hit : t∈support (roll g p xs s)) :
+    t.pc=s.pc+BitVec.ofNat 64 (4*(code p xs).length) ∧ ∀ q, Reg.x10≠q → Reg.x12≠q → t.getReg q=s.getReg q := by
+  induction xs generalizing p s m with
+  | nil => simp only [roll,support_pure,Set.mem_singleton_iff] at hit;subst t;simp [code]
+  | cons a xs ih =>
+    rw [roll,mem_support_bind_iff] at hit;obtain ⟨u,h,tail⟩:=hit;obtain ⟨y,rfl⟩:=cell_hit h
+    simp only [valid,Bool.and_eq_true,decide_eq_true_eq] at ok
+    obtain ⟨pc,regs⟩:=ih (after_ready hg b ok.1 y) ok.2 tail
+    constructor
+    · rw [code,List.length_append,Nat.mul_add,BitVec.ofNat_add,pc,after_pc,BitVec.add_assoc]
+    · intro q e f;rw [regs q e f,after_regs,setup_keeps _ _ _ q e f]
 
 end CommitGolfCandidate.W64.ReplayStep

@@ -97,7 +97,7 @@ theorem relation (td : TD) (p : Positions) (nz : 0< p.card) (s : MachineState) (
     have frame:=mem.outside a 8 (by omega)
       (by rcases apart with lo|hi
           · left;change a+8≤4294971424;exact lo
-          · right;change 4294971424+5100273664≤ a at hi;unfold treeWord;omega)
+          · right;change 4294971424+5100273664≤ a at hi;unfold treeWord;omega) (by omega)
     rw [word_at _ _ alg,word_at _ _ alg] at frame
     apply frame.trans
     refine (congrFun (begin_mem td p nz) _).trans ?_
@@ -168,7 +168,7 @@ theorem snapshot (o : Oracle) (td : TD) (p : Positions) (nz : 0< p.card) :
   rw [show 8*(8*q)=64*q by omega] at sl
   apply sl.trans
   have stable:=h.outside (GroupedOpening.trapdoorBase+8*q) 8 (by unfold GroupedOpening.trapdoorBase;omega)
-    (Or.inr (by unfold treeWord GroupedOpening.trapdoorBase;omega))
+    (Or.inr (by unfold treeWord GroupedOpening.trapdoorBase;omega)) (Or.inr (by unfold GroupedOpening.trapdoorBase;omega))
   have old : readBuffer (orig td p) (GroupedOpening.trapdoorBase+8*q) 8=td.extractLsb' (8*(8*q)) 64 :=
     input_trapdoor_slice K1Artifact.submission actual_layout td p (8*q) 8 room
   rw [show 8*(8*q)=64*q by omega] at old
