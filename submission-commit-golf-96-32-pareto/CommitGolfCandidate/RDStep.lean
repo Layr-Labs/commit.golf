@@ -1,0 +1,259 @@
+import CommitGolfCandidate.RDHash
+import CommitGolfCandidate.RDQuery
+import CommitGolfCandidate.RDClear
+set_option Elab.async false
+set_option maxRecDepth 4000
+set_option maxHeartbeats 600000
+namespace CommitGolfCandidate.RungD.Tile
+open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 R4 Late
+open RungA.Kernel (Write Assigned Stable stableReg setPointer)
+attribute [local irreducible] execute readBuffer writeBits R4.DetRun
+def imm5 (g off : Nat) : BitVec 12 := BitVec.ofNat 12 (96*g+off+2080)
+/-- Only message centers and invariant offsets may use the indexed form.
+    Check the displacement modulo 2^64, just as for immediate ports. -/
+def indexOK (base delta : Reg) (neg : Bool) (off : Nat) : Bool :=
+  match origin base, origin delta with
+  | some a, some b => decide (a.space = .msg ∧ b.space = .mem ∧
+      Z a.off + (if neg then -Z b.off else Z b.off) = Z off)
+  | _, _ => false
+
+def indexOp (base delta : Reg) (neg : Bool) : Instr :=
+  if neg then .SUB .x10 base delta else .ADD .x10 base delta
+
+inductive Action
+ | ptr (src : Bool) (p : Port)
+ | index (base delta : Reg) (neg : Bool) (off : Nat)
+ | ptr5 (src : Bool) (off : Nat)
+ | ptrRow (src : Bool) (off : Nat)
+ | hash (q : Query) (src dst : Addr)
+ | clear (useSrc : Bool) (base : Addr) (off : Nat)
+ | chain (prev next : Nat)
+ deriving DecidableEq,Repr
+def Action.ops (j : Nat) : Action→List Instr
+ | .ptr b p=>[.ADDI (if b then .x10 else .x12) p.reg p.imm]
+ | .index a b neg _=>[indexOp a b neg]
+ | .ptr5 b off=>[.ADDI (if b then .x10 else .x12) .x29 (imm5 (j%42) off)]
+ | .ptrRow b off=>[.ADDI (if b then .x10 else .x12) (rowPtrReg j off) (rowPtrImm j off)]
+ | .hash q _ _=>hashOps q
+ | .clear b _ off=>clears (if b then .x10 else .x0) off
+ | .chain a b=>[.ADDI .x10 .x10 (BitVec.ofNat 12 (b+4096-a))]
+theorem Action.ops_length (a : Action) (g g' : Nat) : (a.ops g).length=(a.ops g').length := by
+  cases a <;> rfl
+def Action.out : Action→Option Fact
+ | .ptr ..=>none | .index ..=>none | .ptr5 ..=>none | .ptrRow ..=>none | .hash q _ a=>some ⟨a,q.output⟩ | .clear _ a off=>some ⟨a.next off,.zero32⟩ | .chain ..=>none
+def Action.costQ : Action→Nat | .hash ..=>1 | _=>0
+structure Frame where
+  src : Option Addr
+  dst : Option Addr
+  facts : List Fact
+def Action.next (a : Action) (f : Frame) : Frame := match a with
+ | .ptr true p=>{f with src:=some p.dest} | .ptr false p=>{f with dst:=some p.dest}
+ | .index _ _ _ off=>{f with src:=some ⟨.msg,off⟩}
+ | .ptr5 true off=>{f with src:=some ⟨.l5,off⟩} | .ptr5 false off=>{f with dst:=some ⟨.l5,off⟩}
+ | .ptrRow true off=>{f with src:=some ⟨.rows,off⟩} | .ptrRow false off=>{f with dst:=some ⟨.rows,off⟩}
+ | .hash q _ d=>{f with facts:=⟨d,q.output⟩::f.facts}
+ | .clear _ base off=>{f with facts:=⟨base.next off,.zero32⟩::f.facts}
+ | .chain _ b=>{f with src:=some ⟨.msg,b⟩}
+def Action.ok (count : Nat) (f : Frame) : Action→Bool
+ | .ptr _ p=>p.ok
+ | .index a b neg off=>indexOK a b neg off
+ | .ptr5 _ off=>decide (off≤64)
+ | .ptrRow _ off=>decide (off≤8800)
+ | .hash q a b=>decide (f.src=some a ∧ f.dst=some b ∧ Fits a 96 ∧ Fits b 32) && q.legal count && Good f.facts (q.needs count a)
+ | .clear src a off=>decide (off+24<2048 ∧ Fits (a.next off) 32 ∧ (if src then f.src=some a else a=⟨.mem,0⟩))
+ | .chain a b=>decide (f.src=some ⟨.msg,a⟩ ∧ b<a+2048 ∧ a≤b+2048)
+theorem five_resolve (t off : Nat) (bo : off≤64) :
+    Z (5335159072+4032*(t/42)+2016)+signExtend12 (imm5 (t%42) off)=Z ((Addr.mk .l5 off).atTile t) := by
+  have split:t=42*(t/42)+t%42:=(Nat.div_add_mod t 42).symm
+  have gl:t%42<42:=Nat.mod_lt _ (by decide)
+  change _=Z (5335159072+96*t+off)
+  unfold imm5
+  by_cases big:2016≤96*(t%42)+off
+  · have e:BitVec.ofNat 12 (96*(t%42)+off+2080)=BitVec.ofNat 12 (96*(t%42)+off-2016):=by
+      apply BitVec.eq_of_toNat_eq;simp only [BitVec.toNat_ofNat];omega
+    rw [e,add_signExtend12_ofNat_small _ _ (by omega)]
+    exact congrArg (BitVec.ofNat 64) (by omega)
+  · have e:BitVec.ofNat 12 (96*(t%42)+off+2080)=BitVec.ofNat 12 (4096-(2016-(96*(t%42)+off))):=by
+      apply BitVec.eq_of_toNat_eq;simp only [BitVec.toNat_ofNat];omega
+    rw [e,add_signExtend12_neg' _ _ (by omega) (by omega) (by omega)]
+    exact congrArg (BitVec.ofNat 64) (by omega)
+theorem row_resolve (t off : Nat) (bo : off≤8800) (s : MachineState) (fx : Fixed t s) :
+    s.getReg (rowPtrReg (t%126) off)+signExtend12 (rowPtrImm (t%126) off)=Z ((Addr.mk .rows off).atTile t) := by
+  have split:t=126*(t/126)+t%126:=(Nat.div_add_mod t 126).symm
+  let j:=t%126
+  have hj:j<126:=Nat.mod_lt t (by decide)
+  have hm:j%126=j:=Nat.mod_eq_of_lt hj
+  let pos:=8832*j+off
+  let k:=pos/4096
+  let rem:=pos%4096
+  let r:=k%4
+  have hr:r<4:=Nat.mod_lt _ (by decide)
+  have hwin:rowWin j≤k ∧ k≤rowWin j+3:=by
+    unfold rowWin
+    by_cases hcap:(8832*j)/4096≤268
+    · rw [Nat.min_eq_left hcap];dsimp [k,pos];omega
+    · rw [Nat.min_eq_right (by omega)];dsimp [k,pos];omega
+  have hslot:rowSlotIdx j r=k:=by
+    unfold rowSlotIdx;dsimp [r];omega
+  have hreg:s.getReg (rowPtrReg (t%126) off)=Z (5905584160+1112832*(t/126)+4096*k+2048):=by
+    unfold rowPtrReg;change s.getReg (rowRegOf (((8832*(j%126)+off)/4096)%4))=_
+    rw [hm]
+    change s.getReg (rowRegOf r)=_
+    rw [fx.rowReg_eq r hr];unfold rowRegAddr;change Z (5905584160+1112832*(t/126)+4096*rowSlotIdx j r+2048)=_
+    rw [hslot]
+  rw [hreg]
+  change Z (5905584160+1112832*(t/126)+4096*k+2048)+signExtend12 (BitVec.ofNat 12 (((8832*(j%126)+off)%4096)+2048))=Z (5905584160+8832*t+off)
+  rw [hm]
+  change Z (5905584160+1112832*(t/126)+4096*k+2048)+signExtend12 (BitVec.ofNat 12 (rem+2048))=Z (5905584160+8832*t+off)
+  have hpos:pos=4096*k+rem:=(Nat.div_add_mod pos 4096).symm
+  have hrem:rem<4096:=Nat.mod_lt _ (by decide)
+  by_cases big:2048≤rem
+  · have e:BitVec.ofNat 12 (rem+2048)=BitVec.ofNat 12 (rem-2048):=by
+      apply BitVec.eq_of_toNat_eq;simp only [BitVec.toNat_ofNat];omega
+    rw [e,add_signExtend12_ofNat_small _ _ (by omega)]
+    exact congrArg (BitVec.ofNat 64) (by dsimp [j,pos] at hpos ⊢;omega)
+  · have e:BitVec.ofNat 12 (rem+2048)=BitVec.ofNat 12 (4096-(2048-rem)):=by
+      apply BitVec.eq_of_toNat_eq;simp only [BitVec.toNat_ofNat];omega
+    rw [e,add_signExtend12_neg' _ _ (by omega) (by omega) (by omega)]
+    exact congrArg (BitVec.ofNat 64) (by dsimp [j,pos] at hpos ⊢;omega)
+/-- A chained message pointer: `x10` moves by `b-a` inside the tile's message area. -/
+theorem chain_resolve (t a b : Nat) (up:b<a+2048) (down:a≤b+2048) :
+    Z ((Addr.mk .msg a).atTile t)+signExtend12 (BitVec.ofNat 12 (b+4096-a))=Z ((Addr.mk .msg b).atTile t) := by
+  change Z (4096+24576*t+a)+_=Z (4096+24576*t+b)
+  by_cases big:a≤b
+  · have e:BitVec.ofNat 12 (b+4096-a)=BitVec.ofNat 12 (b-a):=by
+      apply BitVec.eq_of_toNat_eq;simp only [BitVec.toNat_ofNat];omega
+    rw [e,add_signExtend12_ofNat_small _ _ (by omega)]
+    exact congrArg (BitVec.ofNat 64) (by omega)
+  · have e:BitVec.ofNat 12 (b+4096-a)=BitVec.ofNat 12 (4096-(a-b)):=by
+      apply BitVec.eq_of_toNat_eq;simp only [BitVec.toNat_ofNat];omega
+    rw [e,add_signExtend12_neg' _ _ (by omega) (by omega) (by omega)]
+    exact congrArg (BitVec.ofNat 64) (by omega)
+def AtPort (v : Option Addr) (tile : Nat) (s : MachineState) (r : Reg) := ∀ a,v=some a → s.getReg r=Z (a.atTile tile)
+structure Sound (o : Oracle) (d : Inputs) (t : Nat) (f : Frame) (s : MachineState) : Prop where
+  fixed : Fixed t s
+  src : AtPort f.src t s .x10
+  dst : AtPort f.dst t s .x12
+  data : Live o.compression d t s f.facts
+def Protect (tile : Nat) (w : List Fact) (s u : MachineState) :=
+  ∀ a n,a+n≤2^64 → (∀ f∈w,Apart a n (f.addr.atTile tile) f.value.width) → readBuffer u a n=readBuffer s a n
+
+/-- Both register forms assign the same symbolic message port as ADDI and
+    preserve x12 and every other register. No extra load or oracle call. -/
+private theorem indexStep (o : Oracle) (s : MachineState) (t p : Nat) (base delta : Reg)
+    (neg : Bool) (off : Nat) (fx : Fixed t s) (ok : indexOK base delta neg off = true)
+    (site : Site p (indexOp base delta neg)) (pc : s.pc = pcAt p) :
+    ∃ u, MRun o s 1 u 1 0 ∧ u.pc = pcAt (p+1) ∧ u.mem = s.mem ∧
+      u.getReg .x10 = Z ((Addr.mk .msg off).atTile t) ∧
+      ∀ r, Reg.x10 ≠ r → u.getReg r = s.getReg r := by
+  unfold indexOK at ok
+  split at ok
+  next a b ha hb =>
+    obtain ⟨space, fixed, value⟩ := of_decide_eq_true ok
+    have eqn : s.getReg base + (if neg then -s.getReg delta else s.getReg delta) =
+        Z ((Addr.mk .msg off).atTile t) := by
+      rw [fx.origin _ _ ha, fx.origin _ _ hb]
+      simp only [Addr.atTile, space, fixed, Nat.zero_add, Z, BitVec.ofNat_add, BitVec.add_assoc] at value ⊢
+      rw [value]
+    refine ⟨execInstrBr s (indexOp base delta neg), ?_, ?_, ?_, ?_, ?_⟩
+    · cases neg <;> exact DetRun.step1 (site s pc) rfl rfl
+    · cases neg <;> exact pc_step_idx s p pc
+    · cases neg <;> rfl
+    · cases neg with
+      | false => exact eqn
+      | true =>
+        change s.getReg base - s.getReg delta = _
+        rw [BitVec.sub_eq_add_neg]; exact eqn
+    · intro r ne; cases neg <;> exact MachineState.getReg_setReg_ne _ _ _ _ ne
+  next => contradiction
+
+theorem applyOne (o : Oracle) (d : Inputs) (t : Nat) (bt:t≤174762) (f : Frame) (s : MachineState)
+    (st : Sound o d t f s) (i : Action) (valid:i.ok d.count f=true) (p : Nat) (site:listed p (i.ops (t%126))) (pc:s.pc=pcAt p) :
+    ∃ u,MRun o s (i.ops (t%126)).length u ((i.ops (t%126)).length+7*i.costQ) i.costQ ∧ u.pc=pcAt (p+(i.ops (t%126)).length) ∧
+      Sound o d t (i.next f) u ∧ Protect t i.out.toList s u := by
+  cases i with
+  | ptr src port=>
+    have eqv:=st.fixed.resolve port valid
+    obtain ⟨u,go,ip,eqm,ok,regs⟩:=setPointer o s p (if src then .x10 else .x12) port.reg port.imm _ (by cases src <;> decide)
+      (listHere site 0 (by simp [Action.ops])) pc eqv
+    have stable : Stable s u:=by intro q h;apply regs;cases src <;> simp [stableReg] at h ⊢ <;> tauto
+    refine ⟨u,go,ip,?_,fun a n _ _=>readBuffer_of_mem_eq eqm a n⟩
+    cases src with
+    | false=>exact ⟨st.fixed.stable stable,fun a v=>(regs _ (by decide)).trans (st.src a v),fun a v=>Option.some.inj v ▸ ok,st.data.mem eqm⟩
+    | true=>exact ⟨st.fixed.stable stable,fun a v=>Option.some.inj v ▸ ok,fun a v=>(regs _ (by decide)).trans (st.dst a v),st.data.mem eqm⟩
+  | index a b neg off=>
+    obtain ⟨u,go,ip,eqm,ok,regs⟩ := indexStep o s t p a b neg off st.fixed valid
+      (listHere site 0 (by simp [Action.ops])) pc
+    have stable : Stable s u := fun q h => regs q h.1.symm
+    exact ⟨u,go,ip,⟨st.fixed.stable stable,fun _ e=>Option.some.inj e ▸ ok,
+      fun x e=>(regs _ (by decide)).trans (st.dst x e),st.data.mem eqm⟩,
+      fun x n _ _=>readBuffer_of_mem_eq eqm x n⟩
+  | ptr5 src off=>
+    have small:off≤64:=of_decide_eq_true valid
+    have m42:(t%126)%42=t%42:=by omega
+    have eqv:s.getReg .x29+signExtend12 (imm5 ((t%126)%42) off)=Z ((Addr.mk .l5 off).atTile t):=by
+      rw [m42,st.fixed.five];exact five_resolve t off small
+    obtain ⟨u,go,ip,eqm,ok,regs⟩:=setPointer o s p (if src then .x10 else .x12) .x29 (imm5 ((t%126)%42) off) _ (by cases src <;> decide)
+      (listHere site 0 (by simp [Action.ops])) pc eqv
+    have stable : Stable s u:=by intro q h;apply regs;cases src <;> simp [stableReg] at h ⊢ <;> tauto
+    refine ⟨u,go,ip,?_,fun a n _ _=>readBuffer_of_mem_eq eqm a n⟩
+    cases src with
+    | false=>exact ⟨st.fixed.stable stable,fun a v=>(regs _ (by decide)).trans (st.src a v),fun a v=>Option.some.inj v ▸ ok,st.data.mem eqm⟩
+    | true=>exact ⟨st.fixed.stable stable,fun a v=>Option.some.inj v ▸ ok,fun a v=>(regs _ (by decide)).trans (st.dst a v),st.data.mem eqm⟩
+  | ptrRow src off=>
+    have small:off≤8800:=of_decide_eq_true valid
+    have eqv:=row_resolve t off small s st.fixed
+    obtain ⟨u,go,ip,eqm,ok,regs⟩:=setPointer o s p (if src then .x10 else .x12) (rowPtrReg (t%126) off) (rowPtrImm (t%126) off) _ (by cases src <;> decide)
+      (listHere site 0 (by simp [Action.ops])) pc eqv
+    have stable : Stable s u:=by intro q h;apply regs;cases src <;> simp [stableReg] at h ⊢ <;> tauto
+    refine ⟨u,go,ip,?_,fun a n _ _=>readBuffer_of_mem_eq eqm a n⟩
+    cases src with
+    | false=>exact ⟨st.fixed.stable stable,fun a v=>(regs _ (by decide)).trans (st.src a v),fun a v=>Option.some.inj v ▸ ok,st.data.mem eqm⟩
+    | true=>exact ⟨st.fixed.stable stable,fun a v=>Option.some.inj v ▸ ok,fun a v=>(regs _ (by decide)).trans (st.dst a v),st.data.mem eqm⟩
+  | hash q a b=>
+    obtain ⟨prior,needs⟩:=Bool.and_eq_true_iff.mp valid
+    obtain ⟨checks,legal⟩:=Bool.and_eq_true_iff.mp prior
+    obtain ⟨src,dst,af,bf⟩:=of_decide_eq_true checks
+    obtain ⟨u,go,ip,fx,ptr,val,away,k10⟩:=runHash o s t p (a.atTile t) (b.atTile t) q st.fixed pc
+      (st.src _ src) (st.dst _ dst) (inMemory a 96 t bt af).1 (inMemory _ _ _ bt af).2
+      (inMemory b 32 t bt bf).1 (inMemory _ _ _ bt bf).2 site
+    have actual : (Fact.mk b q.output).trueAt o.compression d t u:=by
+      have v:=queryRead o.compression d t s a q legal (st.data.needs _ needs)
+      cases q <;> apply BitVec.eq_of_toNat_eq <;> exact (congrArg BitVec.toNat val).trans v.symm
+    have fit : (Fact.mk b q.output).fit:=by cases q <;> exact bf
+    have unset : AtPort f.src t u .x10 := fun a e=>k10.trans (st.src a e)
+    have keep : AtPort f.dst t u .x12 := by
+      intro a e;rw [dst] at e;exact Option.some.inj e ▸ ptr
+    have fr : MemPreservedOutside s u (b.atTile t) (b.atTile t+q.output.width) := by cases q <;> exact away
+    refine ⟨u,go,ip,⟨fx,unset,keep,st.data.store bt _ fit (by cases q <;> rfl) actual fr⟩,?_⟩
+    · intro a n fits dis
+      apply away.readBuffer_eq fits
+      have h:=dis ⟨b,q.output⟩ (by simp [Action.out])
+      cases q <;> exact h
+  | clear useSrc base off=>
+    obtain ⟨small,fit,access⟩:=of_decide_eq_true valid
+    let dest:=base.next off
+    have reach : s.getReg (if useSrc then .x10 else .x0)=Z (base.atTile t):=by
+      cases useSrc with
+      | true=>exact st.src _ access
+      | false=>change base=⟨.mem,0⟩ at access;subst base;rfl
+    have loc (k : Nat) (bound:k<4) : s.getReg (if useSrc then .x10 else .x0)+signExtend12 (BitVec.ofNat 12 (off+8*k))=Z (dest.atTile t+8*k) := by
+      rw [reach,add_signExtend12_ofNat_small _ _ (by omega)]
+      exact congrArg Z (by dsimp [dest];rw [next_addr];omega)
+    obtain ⟨u,go,ip,regs,fr,zero⟩:=clearDynamic o s p (dest.atTile t) off _ (inMemory _ 32 _ bt fit).2 (inMemory _ 32 _ bt fit).1 loc site pc
+    have len : ((Action.clear useSrc base off).ops (t%126)).length=4 := by simp [Action.ops,clears]
+    rw [len]
+    refine ⟨u,go,ip,⟨st.fixed.stable (fun q _=>regs q),fun a h=>(regs _).trans (st.src a h),
+      fun a h=>(regs _).trans (st.dst a h),st.data.store bt _ fit rfl zero fr⟩,?_⟩
+    intro a n fits dis
+    exact fr.readBuffer_eq fits (dis ⟨dest,.zero32⟩ (by simp [dest,Action.out]))
+  | chain a b=>
+    obtain ⟨src,up,down⟩:=of_decide_eq_true valid
+    have eqv:s.getReg .x10+signExtend12 (BitVec.ofNat 12 (b+4096-a))=Z ((Addr.mk .msg b).atTile t):=by
+      rw [st.src _ src];exact chain_resolve t a b up down
+    obtain ⟨u,go,ip,eqm,ok,regs⟩:=setPointer o s p .x10 .x10 _ _ (by decide)
+      (listHere site 0 (by simp [Action.ops])) pc eqv
+    have stable : Stable s u:=by intro q h;apply regs;simp [stableReg] at h ⊢;tauto
+    exact ⟨u,go,ip,⟨st.fixed.stable stable,fun a v=>Option.some.inj v ▸ ok,fun a v=>(regs _ (by decide)).trans (st.dst a v),
+      st.data.mem eqm⟩,fun a n _ _=>readBuffer_of_mem_eq eqm a n⟩
+end CommitGolfCandidate.RungD.Tile
