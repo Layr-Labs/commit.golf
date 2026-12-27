@@ -123,27 +123,23 @@ def commitPrefixInstr : Nat → Instruction
   | 0 => .base (.ADDI .x8 .x10 (0#12))
   | 1 => .base (.ADDI .x26 .x11 (0#12))
   | 2 => .base (.ADDI .x9 .x12 (0#12))
-  | 3 => .base (.ADDI .x6 .x0 (384#12))
-  | 4 => .base (.SLLI .x6 .x6 (11#6))
-  | 5 => .base (.SLLI .x6 .x6 (11#6))
-  | 6 => .base (.ADDI .x6 .x6 (0#12))
-  | 7 => .base (.ADD .x18 .x9 .x6)
-  | 8 => .base (.ADDI .x5 .x0 (2#12))
-  | 9 => .base (.ADDI .x10 .x18 (72#12))
-  | 10 => .base (.ADDI .x11 .x0 (40#12))
-  | 11 => .base (.ADDI .x6 .x0 (368#12))
-  | 12 => .base (.SLLI .x6 .x6 (11#6))
-  | 13 => .base (.SLLI .x6 .x6 (11#6))
-  | 14 => .base (.ADDI .x6 .x6 (72#12))
-  | 15 => .base (.ADD .x19 .x18 .x6)
+  | 3 => .base (.LUI .x6 (393216#20))
+  | 4 => .base (.ADD .x18 .x12 .x6)
+  | 5 => .base (.ADDI .x5 .x0 (2#12))
+  | 6 => .base (.ADDI .x10 .x18 (72#12))
+  | 7 => .base (.ADDI .x11 .x0 (40#12))
+  | 8 => .base (.LUI .x6 (376832#20))
+  | 9 => .base (.ADD .x19 .x10 .x6)
+  | 10 => .base (.ADDI .x13 .x0 (0#12))
+  | 11 => .base (.JAL .x0 (20#21))
   | _ => .base .EBREAK
 
-private theorem decode_commitPrefixInstr (i : Fin 16) :
+private theorem decode_commitPrefixInstr (i : Fin 12) :
     decodeInstruction (Artifact.commitCode.get 32 ⟨0 + i.val, by omega⟩) =
       some (commitPrefixInstr (0 + i.val)) := by
   revert i; decide
 
-theorem commit_fetch_commitPrefixInstr (state : MachineState) (idx : Nat) (hlo : 0 ≤ idx) (hhi : idx < 16)
+theorem commit_fetch_commitPrefixInstr (state : MachineState) (idx : Nat) (hlo : 0 ≤ idx) (hhi : idx < 12)
     (hpc : state.pc = BitVec.ofNat 64 (0x1000 + 4 * idx)) :
     fetch (submission.image .commit) state = some (commitPrefixInstr idx) := by
   have h := decode_commitPrefixInstr ⟨idx - 0, by omega⟩
@@ -152,29 +148,22 @@ theorem commit_fetch_commitPrefixInstr (state : MachineState) (idx : Nat) (hlo :
   exact fetch_of_packed Artifact.commitCode _ state idx (by omega) hpc _ h
 
 def commitMid0Instr : Nat → Instruction
-  | 32786 => .base (.ADDI .x0 .x0 0)
-  | 32787 => .base (.JAL .x0 (20#21))
-  | 32788 => .base (.ADDI .x0 .x0 0)
-  | 32789 => .base (.ADDI .x0 .x0 0)
-  | 32790 => .base (.ADDI .x0 .x0 0)
-  | 32791 => .base (.ADDI .x0 .x0 0)
-  | 32792 => .base (.ADDI .x5 .x0 (0#12))
-  | 32793 => .base (.ADDI .x11 .x0 (96#12))
-  | 32794 => .base (.ADDI .x13 .x0 (0#12))
+  | 32793 => .base (.ADDI .x5 .x0 (0#12))
+  | 32794 => .base (.ADDI .x11 .x0 (96#12))
   | 32795 => .base (.ADDI .x10 .x8 (3840#12))
   | 32796 => .base (.ADDI .x19 .x26 (3840#12))
   | _ => .base .EBREAK
 
-private theorem decode_commitMid0Instr (i : Fin 11) :
-    decodeInstruction (Artifact.commitCode.get 32 ⟨32786 + i.val, by omega⟩) =
-      some (commitMid0Instr (32786 + i.val)) := by
+private theorem decode_commitMid0Instr (i : Fin 4) :
+    decodeInstruction (Artifact.commitCode.get 32 ⟨32793 + i.val, by omega⟩) =
+      some (commitMid0Instr (32793 + i.val)) := by
   revert i; decide
 
-theorem commit_fetch_commitMid0Instr (state : MachineState) (idx : Nat) (hlo : 32786 ≤ idx) (hhi : idx < 32797)
+theorem commit_fetch_commitMid0Instr (state : MachineState) (idx : Nat) (hlo : 32793 ≤ idx) (hhi : idx < 32797)
     (hpc : state.pc = BitVec.ofNat 64 (0x1000 + 4 * idx)) :
     fetch (submission.image .commit) state = some (commitMid0Instr idx) := by
-  have h := decode_commitMid0Instr ⟨idx - 32786, by omega⟩
-  have heq : 32786 + (idx - 32786) = idx := by omega
+  have h := decode_commitMid0Instr ⟨idx - 32793, by omega⟩
+  have heq : 32793 + (idx - 32793) = idx := by omega
   simp only [heq] at h
   exact fetch_of_packed Artifact.commitCode _ state idx (by omega) hpc _ h
 

@@ -21,7 +21,7 @@ theorem Kept.fixed {s t : MachineState} {b : Nat} (h : Kept s t) (ag : Agree (S1
   exact (h r no).trans (ag _ _ e)
 def marks (xs : List Index) (u : Nat) := xs.any fun i=>S4.nodeIndex i.val 15==u
 def Marked (ps : Positions) (r : Nat) (s : MachineState) :=
-  ∀ u<342,Machine.byte s (512+u)=if marks ((indices ps).take r) u then 1 else 0
+  ∀ u<342,Machine.byte s (512+u)=if marks ((indices ps).take r) u then 8 else 0
 theorem protectMarks {s t : MachineState} {ps : Positions} {r : Nat} (h : Protect s t) (m : Marked ps r s) : Marked ps r t :=
   fun u b=>(h _ (by omega) (Or.inl (by unfold proofBase;omega))).trans (m u b)
 private theorem addrWrites : ∀ l : Fin 64,∀ q : Fin 17,((addressOps l q).map Op.dest).all temporary := by decide

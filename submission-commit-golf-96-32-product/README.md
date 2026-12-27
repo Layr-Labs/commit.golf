@@ -1,4 +1,57 @@
-# Re-scheduling the one-shot ragged tile
+# Commit prefix, stage-7 header hop and compact cap slots
+
+`Certificate submission 69353 836024890 93585` gives **836,118,475 cycles**
+and **69,353 proof bytes**: product **57,987,324,596,675**.
+Relative to the base (terrapinelf's ragged-tail re-schedule,
+`Certificate submission 69353 836024906 93890`, 836,118,796 cycles, described
+in full below and built on newjordan's chain), this removes **321 cycles**
+without changing the commitment scheme, the wire format, the check image, or the set of
+oracle calls and their operands. All of the base's work is retained unchanged.
+
+* Commit prefix (`R4Image`, `R4CommitBase`, `RungADraw`, `RungAInterface`):
+  the twelve prefix words form their constants with `lui`, set x13 to 0 and
+  enter with a short `jal`; the random-draw loop latch is a single `beq`
+  (back edge 2 steps, exit 1), and the middle block is four ALU words.
+  The draw prefix falls from 16,778,262 to 16,778,255 steps
+  (58,721,302 to 58,721,295 cycles): **-7**.
+* Stage-7 header (`R4Header`, `R4Layers`, `RungAUpper`, `RDCut`): stage 7 is entered
+  with a `jal` over ten header words, because stage 6 already leaves x10 and x12
+  at the stage-7 row and node addresses (a new `suffixChain` conjunct proves this);
+  the remaining header is `addi x19,x12,-1056`. The post-tile stages fall from
+  227,350,445 to 227,350,436 steps: **-9**. Commit: **836,024,890** cycles.
+* Batch writer cap slots (`S10*`): the cap's mark byte is 8 instead of 1
+  (`x25:=8` at word 39322), so each of the 171 cap slots drops its
+  `slli x6,x6,3` after the `lhu`; the cap is compacted in place and the finish
+  block moves from word 69184 to 69013 (`S10Sites` regenerated). The S10 writer
+  falls from 54,938 to 54,767 cycles: **-171**.
+* Opening glue (`RDPrelude`, `RDOpenFast`): the boot code and the fast-loop
+  initialisation are laid out contiguously so the boot falls into the loop head
+  (two jumps removed); `addi x30,276` moves from the shared initialisation to the
+  ordinary-mode-only copy initialisation; a full batch leaves the fast loop with
+  `x12:=x8; x13:=x9-1024` and jumps straight to the batch writer at word 39320
+  (`RDPrelude.batchExit`) instead of going through the restore block. The batch path saves **-7**.
+* Per-continuation loop latch (`RDOpenFast`, `RDPrelude`): the boot block,
+  fast initialisation and loop head move into padding after the eight binary
+  continuations (words 64760-64802). Each continuation now ends with the index update
+  `addi x9,x9,8` and `bne x9,x18` straight back to the head (in branch range),
+  followed by `jal 69572` for the last index, instead of a `jal` to the shared
+  latch at 69570. The ragged group keeps the shared latch and returns through 69577.
+  A full iteration costs 303 cycles (304 for the last); rebuild costs at most
+  `6 + 303*128 + 25 + 3 = 38818` cycles: **-127**.
+
+`RDCommit`, `RDAssembly`, `RDWriter`, `Solution.lean` and `claim.json` carry the
+new totals. `programs.json` differs from the base only in the commit words listed above
+(words 3-15, 32784, 32787, 32792-32794, 233736) and the opening words of the
+changes above; the check image is byte-identical.
+
+Use `python3 verifier/check_submission.py` with this directory as argument
+for admission. On a supported host use `python3 scripts/run.py --track`
+with `commit-golf-96-32-product` or `commit-golf-96-32-pareto` for verification.
+The repository's default build does not select 96-byte compression.
+
+## Earlier versions (historical scores)
+
+# Re-scheduling the one-shot ragged tile (base)
 
 `Certificate submission 69353 836024906 93890` gives **836,118,796 cycles**
 and **69,353 proof bytes**: product **57,987,346,858,988**.
@@ -30,13 +83,6 @@ or the set of oracle calls and their operands.
 
 Only the commit image changes in `programs.json`; the opening and check
 images are byte-identical to the base.
-
-Use `python3 verifier/check_submission.py` with this directory as argument
-for admission. On a supported host use `python3 scripts/run.py --track`
-with `commit-golf-96-32-product` or `commit-golf-96-32-pareto` for verification.
-The repository's default build does not select 96-byte compression.
-
-## Earlier versions (historical scores)
 
 # Shared period marker and path-selective triple rebuild
 

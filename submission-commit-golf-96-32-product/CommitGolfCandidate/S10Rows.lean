@@ -14,7 +14,7 @@ theorem marksNext (ps : Positions) (r u : Nat) (br : r<ps.card) :
   unfold marks;rw [List.take_succ_eq_append_getElem b,i,List.any_append,List.any_cons,List.any_nil,Bool.or_false]
 
 theorem markChanged {ps : Positions} {r : Nat} {s t : MachineState} (br : r<ps.card) (old : Marked ps r s)
-    (w : Wrote s t (512+nodeIndex (recordIndex ps r).val 15) 1 (fun _=>1)) : Marked ps (r+1) t := by
+    (w : Wrote s t (512+nodeIndex (recordIndex ps r).val 15) 1 (fun _=>8)) : Marked ps (r+1) t := by
   intro u bu;rw [marksNext ps r u br,w _ (by omega)]
   by_cases hit : nodeIndex (recordIndex ps r).val 15=u
   · rw [hit,if_pos (by omega),beq_self_eq_true,Bool.or_true] <;> rfl
@@ -25,7 +25,7 @@ structure Frame (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTap
   out : s.getReg .x19=W (proofBase+8*((4026*(64*t+lead l))/64))
   count : s.getReg .x9=W (indexBase+1024)
   flagBase : s.getReg .x24=512
-  one : s.getReg .x25=1
+  one : s.getReg .x25=8
   buffer : s.getReg .x15=W proofBase
   sources : Sources td ps s
   table : TableMem s
@@ -34,10 +34,10 @@ structure Frame (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTap
 
 set_option maxRecDepth 20000 in
 private theorem finalMark (s : MachineState) (i : Index) (ix : s.getReg .x28=W (i.val/3/128/128))
-    (one : s.getReg .x25=1) :
+    (one : s.getReg .x25=8) :
     let n:=nodeIndex i.val 15
     ∃ z,Straight s [.SB .x28 .x25 (imm12 512)] z ∧ Kept s z ∧ z.getReg .x20=s.getReg .x20 ∧
-      Wrote s z (512+n) 1 (fun _=>1) := by
+      Wrote s z (512+n) 1 (fun _=>8) := by
   let n:=nodeIndex i.val 15
   have ixBound : i.val<16777216:=i.isLt
   have index : s.getReg .x28=W n:=ix.trans (congrArg W (by dsimp [n,nodeIndex,span];omega))
@@ -49,8 +49,8 @@ private theorem finalMark (s : MachineState) (i : Index) (ix : s.getReg .x28=W (
     change accessValid _ 1=true;rw [addr];apply Safe.valid;exact ⟨by change 512+n+1≤68719476736;omega,Nat.mod_one _⟩
   have c : Straight s [.SB .x28 .x25 (imm12 512)] w:=.one (by simp only [ordinaryStep,if_pos valid];rfl) rfl
   refine ⟨w,c,fun k _=>by cases k <;> rfl,rfl,?_⟩
-  have equal : w.mem=(s.setByte (W (512+n)) 1).mem:=by simp only [w,execInstrBr,addr,one];rfl
-  exact (Machine.storedFlag s (512+n) (1 : Byte) (by omega)).mem equal
+  have equal : w.mem=(s.setByte (W (512+n)) 8).mem:=by simp only [w,execInstrBr,addr,one];rfl
+  exact (Machine.storedFlag s (512+n) (8 : Byte) (by omega)).mem equal
 
 theorem recordRun (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (stored : Storage td tree salt) (batch : ps.card=128) (t l : Nat) (bt : t<2) (bl : l<64)
     (s : MachineState) (f : Frame td ps tree salt t l s) :

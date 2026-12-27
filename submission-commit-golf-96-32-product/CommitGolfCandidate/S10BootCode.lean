@@ -14,7 +14,7 @@ def emptyRegs : HMap | .x0=>some 0 | _=>none
 def fastSetup : List HOp := [
   .addi .x19 .x15 0,
   .addi .x24 .x0 512,
-  .addi .x25 .x0 1,
+  .addi .x25 .x0 8,
   .addi .x27 .x0 3,
   .slli .x1 .x16 29,
   .lui .x16 1048574,
@@ -40,10 +40,10 @@ def exitRegs : List HOp := [
   .addi .x11 .x11 3817,
   .addi .x5 .x0 1,
   .addi .x10 .x0 0]
-theorem exitRegsFacts : hValid (emptyRegs) exitRegs ∧ scan 50996 (exitRegs.map HOp.code) ∧ (exitRegs.map HOp.code).length=4 ∧ clocks (exitRegs.map HOp.code)=4 := by decide +kernel
+theorem exitRegsFacts : hValid (emptyRegs) exitRegs ∧ scan 50825 (exitRegs.map HOp.code) ∧ (exitRegs.map HOp.code).length=4 ∧ clocks (exitRegs.map HOp.code)=4 := by decide +kernel
 def bootRegs:=hFinal abiRegs fastSetup
 def expected (r : Reg) : Option Word := match r with
-  | .x9=>some (W (indexBase+1024)) | .x19 | .x15=>some (W proofBase) | .x24=>some 512 | .x25=>some 1 | .x20=>none
+  | .x9=>some (W (indexBase+1024)) | .x19 | .x15=>some (W proofBase) | .x24=>some 512 | .x25=>some 8 | .x20=>none
   | r=>(fixed 0 r).map W
 
 theorem bootKnown (r : Reg) (v : Word) (h : expected r=some v) : bootRegs r=some v := by

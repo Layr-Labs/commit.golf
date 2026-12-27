@@ -6,16 +6,18 @@ namespace CommitGolfCandidate.R4
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 open Late (pcAt rowAddress nodeAddress layerHash fillLevel levelCount LevelsThrough Gaps)
 
-def layerSteps (d : Width) := (header d).length+blocks d*blockSteps d+tailSize d*laneWidth d
-def layerCycles (d : Width) := (header d).length+blocks d*blockCycles d+tailSize d*(laneWidth d+7)
+def layerSteps (d : Width) := hopSteps d+(header d).length+blocks d*blockSteps d+tailSize d*laneWidth d
+def layerCycles (d : Width) := hopSteps d+(header d).length+blocks d*blockCycles d+tailSize d*(laneWidth d+7)
 def SaltMemory (s : MachineState) (salts : Late.SaltTape) := ∀ i : Index,readBuffer s (Late.sharedSaltAddr i) 24=salts i
 
 theorem layer (o : Oracle) (s : MachineState) (d : Width) (hd : 6≤d.val ∧ d.val<8) (env : Env s) (pc : s.pc=pcAt (stagePC d))
-    (mask : d.val≠0 → s.getReg .x28=16383) (base : Nat→Digest) (salts : Late.SaltTape)
+    (mask : d.val≠0 → s.getReg .x28=16383)
+    (carry : d.val=7 → s.getReg .x10=Z (rowAddress d 0) ∧ s.getReg .x12=Z (nodeAddress (d.val+1) 0))
+    (base : Nat→Digest) (salts : Late.SaltTape)
     (lev : LevelsThrough o.compression base d s) (gaps : Gaps s) (salt : SaltMemory s salts) :
     ∃ t,MRun o s (layerSteps d) t (layerCycles d) (nodes d) ∧ t.pc=pcAt (endPC d) ∧
       Pointers d (nodes d) t ∧ LevelsThrough o.compression base (d.val+1) t ∧ Gaps t ∧ SaltMemory t salts := by
-  obtain ⟨u,entry,mem,ip,f,lim⟩:=enter o d hd s pc env mask
+  obtain ⟨u,entry,mem,ip,f,lim⟩:=enter o d hd s pc env mask carry
   obtain ⟨v,bulk,done,atTail⟩:=bulkRun o s u d hd (blocks d) le_rfl ip ⟨f,lim,mem⟩
   simp only [lt_self_iff_false,ite_false] at done
   have even : bulkCount d%2=0:=by dsimp [bulkCount];rw [Nat.mul_mod,((show ∀ x : Width, groupSize x%2=0 by decide) d),Nat.mul_zero,Nat.zero_mod]

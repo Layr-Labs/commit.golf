@@ -24,8 +24,8 @@ theorem tagBound (ps : Positions) (p : Nat) : tagAt ps p<4:=by
   unfold tagAt;cases markLeft ps p <;> cases markRight ps p <;> decide
 
 private theorem loadFlags (s : MachineState) (p : Nat) (a b : Bool) (bound : 2*p+1<342)
-    (ptr : s.getReg .x24=512) (vl : Machine.byte s (512+2*p)=if a then 1 else 0) (vr : Machine.byte s (512+(2*p+1))=if b then 1 else 0) :
-    Straight s [.LHU .x6 .x24 (imm12 (2*p))] (alu s .x6 (W (bitN a+256*bitN b))) := by
+    (ptr : s.getReg .x24=512) (vl : Machine.byte s (512+2*p)=if a then 8 else 0) (vr : Machine.byte s (512+(2*p+1))=if b then 8 else 0) :
+    Straight s [.LHU .x6 .x24 (imm12 (2*p))] (alu s .x6 (W (8*bitN a+2048*bitN b))) := by
   have addr:=smallAddr s .x24 512 (2*p) ptr (by omega)
   have ok : memoryArgumentsValid s (.LHU .x6 .x24 (imm12 (2*p)))=true:=by
     change accessValid _ 2=true;rw [addr];apply Safe.valid;exact ⟨by change _≤68719476736;omega,by omega⟩
@@ -44,10 +44,10 @@ private theorem loadFlags (s : MachineState) (p : Nat) (a b : Bool) (bound : 2*p
   have lt:=(s.getHalfword (W (512+2*p))).isLt
   congr 2;apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_setWidth]
-  change _=(bitN a+256*bitN b)%2^64
+  change _=(8*bitN a+2048*bitN b)%2^64
   generalize s.getHalfword (W (512+2*p))=h at e1 e2 lt ⊢
-  have c1 : (if a=true then (1:Byte) else 0).toNat=bitN a:=by cases a <;> rfl
-  have c2 : (if b=true then (1:Byte) else 0).toNat=bitN b:=by cases b <;> rfl
+  have c1 : (if a=true then (8:Byte) else 0).toNat=8*bitN a:=by cases a <;> rfl
+  have c2 : (if b=true then (8:Byte) else 0).toNat=8*bitN b:=by cases b <;> rfl
   rw [c1] at e1;rw [c2] at e2
   have ba : bitN a<2:=by unfold bitN;split <;> omega
   have bb : bitN b<2:=by unfold bitN;split <;> omega
@@ -78,9 +78,9 @@ private theorem prepCap (td : Trapdoor) (ps : Positions) (tree : Levels) (salt :
   have mark (i : Nat) (bi:i<342) := f.marks i bi
   simp only [List.take_of_length_le len.le] at mark
   have l:=loadFlags s p a b (by omega) f.base (mark _ (by omega)) (mark _ (by omega))
-  let v:=alu s .x6 (W (bitN a+256*bitN b))
+  let v:=alu s .x6 (W (8*bitN a+2048*bitN b))
   let x : Reads:=⟨fun _=>capBase+8*(6*p+bitN a+256*bitN b),fun _=>capAddr p tag⟩
-  let val : NRegs := fun j=>match j with | .x6=>some (bitN a+256*bitN b) | .x28=>some (capBase+1680*(p/35)) | _=>none
+  let val : NRegs := fun j=>match j with | .x6=>some (8*bitN a+2048*bitN b) | .x28=>some (capBase+1680*(p/35)) | _=>none
   have lk : s.getReg .x28=W (capBase+1680*(p/35)):=by rw [f.lookup,Nat.min_eq_left (by omega : p≤170)]
   have bounds : tag<4:=tagBound ps p
   have ag : Agree val v:=by
