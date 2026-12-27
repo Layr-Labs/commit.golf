@@ -21,14 +21,26 @@ theorem WithIndex.move {s t : MachineState} (h : WithIndex s) (r : Rest s t)
 theorem WithIndex.stable {s t : MachineState} (h : WithIndex s) (r : Stable s t) : WithIndex t :=
   h.move r.rest r.x19
 
+/-- C22-B. Only the interval from the pair selection to the row setup needs x6.
+The writer is free to reuse x6 once the row source is formed. -/
+def HoleOffset (s : MachineState) : Prop :=
+  s.getReg .x6 = bv (65536 * (((s.getReg .x19).toNat + 64) / 128))
+
+theorem HoleOffset.move {s v : MachineState} (h : HoleOffset s)
+    (idx : v.getReg .x19 = s.getReg .x19) (keep : v.getReg .x6 = s.getReg .x6) :
+    HoleOffset v := by
+  unfold HoleOffset
+  rw [keep, idx]
+  exact h
+
 /-- Form the row source `x31 + (i & ~31)·208 + 65536·((i+64) >> 7)`
 and the scratch base 2048 as `64 << 5`. -/
 def configureJ : List Instr := [
   .ANDI .x10 .x19 4064, .MUL .x10 .x10 .x29, .ADD .x10 .x10 .x31,
-  .ADDI .x1 .x19 64, .SRLI .x1 .x1 7, .SLLI .x1 .x1 16, .ADD .x10 .x10 .x1,
+  .ADD .x10 .x10 .x6,
   .ADDI .x11 .x0 64, .SLLI .x12 .x11 5, .ADDI .x13 .x0 0, .ADDI .x26 .x12 0]
 /-- The jump over the unused words lands directly before the sixteen rows. -/
-theorem configure_code : covers 3045 configureJ = true := by decide +kernel
+theorem configure_code : covers 3048 configureJ = true := by decide +kernel
 
 theorem shifted_small {x : Word} (i : Nat) (bnd : x.toNat < 16777216) :
     x >>> i = bv (x.toNat / 2^i) := by
@@ -79,25 +91,26 @@ theorem rowSource {z : Word} (bnd : z.toNat < 16777216) :
   omega
 
 theorem setup_first {s : MachineState} {a b u : Nat} (pc : At 2977 s)
-    (g : WithIndex s) (k : Consts s) (c : Cursor a b u s) :
-    Seg s 15 0 (fun v => At 3056 v ∧ Rest s v ∧ Ready 2048 2048 v ∧ Cursor a b u v ∧
+    (g : WithIndex s) (hole : HoleOffset s) (k : Consts s) (c : Cursor a b u s) :
+    Seg s 12 0 (fun v => At 3056 v ∧ Rest s v ∧ Ready 2048 2048 v ∧ Cursor a b u v ∧
       ∃ x, Row x 2048 (v.getReg .x6).toNat v ∧ x%8=0 ∧ x+416*16 ≤ 68719476736) := by
-  refine (jump0 (q := 3045) (off := 272) pc (by decide +kernel) (by decide +kernel)).bind
-    (a := 14) (b := 0) ?_
+  refine (jump0 (q := 3048) (off := 284) pc (by decide +kernel) (by decide +kernel)).bind
+    (a := 11) (b := 0) ?_
   rintro _ ⟨p1,rfl⟩
-  have ok : linearOK (s.setPC (s.pc + signExtend21 272)) configureJ := by
+  have ok : linearOK (s.setPC (s.pc + signExtend21 284)) configureJ := by
     simp only [configureJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
   let x := 4848615424 + ((s.getReg .x19).toNat / 32)*6656 + 65536*(((s.getReg .x19).toNat+64)/128) + 176
   have hi := g.idx
-  let v := seq (s.setPC (s.pc + signExtend21 272)) configureJ
+  let v := seq (s.setPC (s.pc + signExtend21 284)) configureJ
   have srcv : v.getReg .x10 = bv x := by
     change (s.getReg .x19 &&& signExtend12 4064) * s.getReg .x29 + s.getReg .x31 +
-      (((s.getReg .x19 + signExtend12 64) >>> (7 : Nat)) <<< (16 : Nat)) = _
-    rw [k.x29,k.x31,holeOff hi]
+      s.getReg .x6 = _
+    unfold HoleOffset at hole
+    rw [k.x29,k.x31,hole]
     exact rowSource hi
   have run := straight p1 configure_code ok
-  rw [show price configureJ = 14 from rfl] at run
+  rw [show price configureJ = 11 from rfl] at run
   apply run.imp
   rintro _ ⟨pt,rfl⟩
   have tagv : v.getReg .x5 = 0 := g.tag
@@ -137,14 +150,14 @@ theorem scratchK {s : MachineState} {p x a b u : Nat} (pc : At p s)
   change s.getReg .x26 + (z <<< (5 : Nat)) = _
   rw [base,shift5,val];exact BitVec.ofNat_add_ofNat _ _
 
-theorem first_level : Piece (fun s => WithIndex s ∧ Consts s) (fun s => ReadyK 2560 s ∧ Consts s) 2977 3115 0 186 16 := by
-  intro s a b u pc ⟨g,k⟩ cur hu aw _
+theorem first_level : Piece (fun s => WithIndex s ∧ HoleOffset s ∧ Consts s) (fun s => ReadyK 2560 s ∧ Consts s) 2977 3115 0 183 16 := by
+  intro s a b u pc ⟨g,hole,k⟩ cur hu aw _
   rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu]
   have loc : covers 3103 (locH 4 480) = true := by decide +kernel
   have words : covers 3107 nodeWords = true := by decide +kernel
-  have h : Seg s 186 (0+(16+(0+0))) (fun v => At 3115 v ∧ ReadyK 2560 v ∧ Rest s v ∧
+  have h : Seg s 183 (0+(16+(0+0))) (fun v => At 3115 v ∧ ReadyK 2560 v ∧ Rest s v ∧
       Cursor a b u v) := by
-    refine (setup_first pc g k cur).bind (a := 159+12) (b := 16+(0+0)) ?_
+    refine (setup_first pc g hole k cur).bind (a := 159+12) (b := 16+(0+0)) ?_
     rintro v ⟨pv,rv,gv,cv,x,row,al,sz⟩
     have j1 : SameRegs v v := ⟨Protect.refl _,fun _ => rfl⟩
     have built := rebuildU (by decide) (by decide) (by decide) 15 first_block pv (j1.cursor cv)
@@ -163,7 +176,7 @@ theorem first_level : Piece (fun s => WithIndex s ∧ Consts s) (fun s => ReadyK
     have keep := sz.trans sn
     exact ⟨pn,⟨gt.saved keep.save (keep.x12.trans dst),c,hc,kn.trans key⟩,
       rv.trans (st.rest.trans keep.rest),cn⟩
-  have h' : Seg s 186 (0+(16+(0+0))) (fun v => At 3115 v ∧ (ReadyK 2560 v ∧ Consts v) ∧ Rest s v ∧
+  have h' : Seg s 183 (0+(16+(0+0))) (fun v => At 3115 v ∧ (ReadyK 2560 v ∧ Consts v) ∧ Rest s v ∧
       Cursor a b u v) := h.imp (fun v ⟨pv,rk,rv,cv⟩ => ⟨pv,⟨rk,k.move rv⟩,rv,cv⟩)
   simpa using h'
 

@@ -79,28 +79,29 @@ theorem fixedJumpB (o : Oracle) {s : MachineState} {p q : Nat} {off : BitVec 21}
   rw [hpc, dest]
 
 theorem configure_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) :
-    Stage lag lag o td (fun s => Chosen i s ∧ Consts s) (fun s => Config td o i 2048 16 416 0 s ∧ Consts s)
+    Stage lag lag o td (fun s => (Chosen i s ∧ HoleOffset s) ∧ Consts s) (fun s => Config td o i 2048 16 416 0 s ∧ Consts s)
       2977 3056 [] := by
-  intro s b fs pc ⟨pre,k⟩ stored stream room
-  have ok : linearOK (s.setPC (s.pc + signExtend21 272)) configureJ := by
+  intro s b fs pc ⟨⟨pre,hole⟩,k⟩ stored stream room
+  have ok : linearOK (s.setPC (s.pc + signExtend21 284)) configureJ := by
     simp only [configureJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
   have g := pre.env
   have idx : (s.getReg .x19).toNat = i.val := by
     rw [pre.idx,bv,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by have := g.idx;have : i.val < 16777216 := i.isLt;omega)]
-  let v := seq (s.setPC (s.pc + signExtend21 272)) configureJ
+  let v := seq (s.setPC (s.pc + signExtend21 284)) configureJ
   have srcv : v.getReg .x10 = bv (firstSource i) := by
     change (s.getReg .x19 &&& signExtend12 4064) * s.getReg .x29 + s.getReg .x31 +
-      (((s.getReg .x19 + signExtend12 64) >>> (7 : Nat)) <<< (16 : Nat)) = _
-    rw [k.x29,k.x31,holeOff g.idx,rowSource g.idx,idx]
+      s.getReg .x6 = _
+    unfold HoleOffset at hole
+    rw [k.x29,k.x31,hole,rowSource g.idx,idx]
     rfl
   have pa : groupBase i 16 = firstParent i := by unfold groupBase firstParent;omega
   have c := stream.cursor
   have src := stored.first_inputs o i
   rw [← pa] at src
   have cut : FixedCut o s (1+configureJ.length) (1+price configureJ) (0+0)
-      (fun t => At 3056 t ∧ t = seq (s.setPC (s.pc + signExtend21 272)) configureJ) := by
-    refine (fixedJumpB o (q := 3045) (off := 272) pc (by decide +kernel) (by decide +kernel)).bind ?_
+      (fun t => At 3056 t ∧ t = seq (s.setPC (s.pc + signExtend21 284)) configureJ) := by
+    refine (fixedJumpB o (q := 3048) (off := 284) pc (by decide +kernel) (by decide +kernel)).bind ?_
     rintro _ ⟨p1,rfl⟩
     exact fixedStraight p1 configure_code ok
   apply cut.reaches.imp

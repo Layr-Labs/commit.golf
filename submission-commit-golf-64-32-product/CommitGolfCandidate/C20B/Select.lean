@@ -19,13 +19,13 @@ theorem side_bit {i : Index} {z : Word} (h : z = bv i.val) :
     Nat.mod_eq_of_lt (by omega : i.val < 2^64), Nat.mod_eq_of_lt (by omega : i.val%2 < 2^64)]
   exact Nat.and_two_pow_sub_one_eq_mod i.val 1
 
-/-- The four head instructions: the index, the selected element's base
-`x28 + 208·i` and the parity bit. -/
+/-- The first eight instructions load the index, compute the mirrored offset,
+select the element and set the parity bit. Keep the offset for height one. -/
 theorem head_values (o : Oracle) {s : MachineState} {idx : Nat} {i : Index} (pc : At 2939 s)
     (pairs : s.getReg .x28 = 4848615424) (source : s.getReg .x18 = bv idx) (valid : Readable idx)
     (load : wordAt s idx = bv i.val) (k : Consts s) :
     FixedCut o s 8 11 0 (fun v => At 2947 v ∧ v.mem = s.mem ∧ v.getReg .x19 = bv i.val ∧
-      v.getReg .x1 = bv (i.val%2) ∧ v.getReg .x27 = bv (4311744512+pairAt i+208*(i.val%2)) ∧
+      HoleOffset v ∧ v.getReg .x1 = bv (i.val%2) ∧ v.getReg .x27 = bv (4311744512+pairAt i+208*(i.val%2)) ∧
       ∀ r : Reg, r ∉ [Reg.x1, .x6, .x19, .x27] → v.getReg r = s.getReg r) := by
   have limit : i.val < 16777216 := i.isLt
   have rd := offset8 (i := 0) (x := 0) source rfl (by have := valid.1; omega) valid.2 (by decide)
@@ -52,7 +52,10 @@ theorem head_values (o : Oracle) {s : MachineState} {idx : Nat} {i : Index} (pc 
     omega
   apply (fixedStraight pc headPre_code ok).imp
   rintro _ ⟨pt,rfl⟩
-  refine ⟨pt, rfl, x, side, ptr, ?_⟩
+  have bound : (s.getMem (s.getReg .x18 + signExtend12 0)).toNat < 16777216 := by
+    rw [loaded,hz]
+    exact limit
+  refine ⟨pt, rfl, x, holeOff bound, side, ptr, ?_⟩
   intro r hr
   cases r <;> first | (simp at hr; done) | rfl
 

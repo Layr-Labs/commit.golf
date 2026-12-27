@@ -15,11 +15,13 @@ def Start (s : MachineState) : Prop :=
 
 structure Pair (y : Nat) (s : MachineState) : Prop where
   idx : WithIndex s
+  hole : HoleOffset s
   al : y%8=0
   lim : y+416 ≤ 17179869184
 
 theorem Pair.move {s t : MachineState} {y : Nat} (g : Pair y s) (r : Rest s t)
-    (same : t.getReg .x19 = s.getReg .x19) : Pair y t := ⟨g.idx.move r same,g.al,g.lim⟩
+    (same : t.getReg .x19 = s.getReg .x19) (keep : t.getReg .x6 = s.getReg .x6) :
+    Pair y t := ⟨g.idx.move r same,g.hole.move same keep,g.al,g.lim⟩
 
 theorem bit1 (v : Word) : ∃ n, v &&& signExtend12 1 = bv n ∧ n < 2 := by
   refine ⟨(v &&& signExtend12 1).toNat,?_,?_⟩
@@ -79,7 +81,7 @@ theorem headPre_run {s : MachineState} {a b u : Nat} (pc : At 2939 s)
   apply (straight pc headPre_code ok).imp
   rintro _ ⟨pt,rfl⟩
   exact ⟨pt,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨cur.fast,cur.slow,cur.used⟩,y,n,
-    ⟨⟨tag,trap,pairs,iz⟩,by unfold y;omega,by unfold y;omega⟩,lt,hn,ptr,by unfold y;omega,
+    ⟨⟨tag,trap,pairs,iz⟩,holeOff iz,by unfold y;omega,by unfold y;omega⟩,lt,hn,ptr,by unfold y;omega,
     by change s.getMem (s.getReg .x18 + signExtend12 0) = _; rw [show signExtend12 0 = 0#64 by rfl, BitVec.add_zero]⟩
 
 end C19B.Op

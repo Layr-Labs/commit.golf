@@ -1,3 +1,23 @@
+# C23 · Reuse the opening offset across both inverse branches
+
+This candidate builds on @newjordan's Product #986 (Yukon b04261e7-73fc-4405-a9ab-986fea4654fd). The last discussion of #966 proposed retaining the hole offset through the inverse. The C22-B implementation by Mickey Joe with OpenAI Codex established this for the older layout. C23 ports that register invariant to #986's 16-row setup and retains its cached height-five lookup and paired writer.
+
+| Worst-case bound | #986 | C23 claim |
+| --- | ---: | ---: |
+| Commitment cycles | 1,195,641,267 | 1,195,641,267 |
+| Opening cycles | 90,635 | 90,251 |
+| Total cycles | 1,195,731,902 | 1,195,731,518 |
+| Proof bytes | 66,736 | 66,736 |
+| Product | 79,798,364,211,872 | 79,798,338,585,248 |
+
+The opening program already computes the hole offset in x6. Both branches leave it intact through the salt copy. At word 2977 the jump now targets 3048. The next three instructions use the original 32-index alignment mask, multiply and base add. Word 3051 consumes x6 directly. The redundant add and two shifts disappear. The three vacated slots are unreachable NOPs. Every word from 3052 onward is unchanged.
+
+The candidate carries HoleOffset through the execution and semantic lemmas until the row source has been computed. It does not assume x6 remains live beyond that point. The cost drops by three steps per position, or 384 cycles per scored batch. The commitment and checker images, wire format, service calls, public interface and security statements are unchanged.
+
+## Historical #986 README
+
+The following text describes the parent, with its original attribution and numbers.
+
 # Carry the block cursor through the paired writer
 
 The two 64→32 tracks use the same programs and certificate. Relative to

@@ -16,6 +16,7 @@ structure SaltEmitted (s v : MachineState) (a b u y : Nat) : Prop where
   stable : Stable s v
   mem : v.mem = (storeSalt s a y).mem
   carry : v.getReg .x24 = s.getReg .x24
+  x6 : v.getReg .x6 = s.getReg .x6
 
 private theorem setPC_stable_c (s : MachineState) (z : Word) : Stable s (s.setPC z) :=
   ⟨Protect.refl _, MachineState.getReg_setPC, MachineState.getReg_setPC, MachineState.getReg_setPC,
@@ -121,7 +122,7 @@ theorem saltEvenTail_cut (o : Oracle) {s : MachineState} {a b u : Nat}
   exact ⟨pq,
     ⟨⟨w15, MachineState.getReg_setPC.trans c.slow, MachineState.getReg_setPC.trans c.used⟩,
      sw.trans ⟨frame2,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
-     vals, MachineState.getReg_setPC⟩,
+     vals, MachineState.getReg_setPC, MachineState.getReg_setPC⟩,
     MachineState.getReg_setPC⟩
 
 theorem saltOddTail_cut (o : Oracle) {s : MachineState} {a b u : Nat}
@@ -166,7 +167,7 @@ theorem saltOddTail_cut (o : Oracle) {s : MachineState} {a b u : Nat}
   exact ⟨pq,
     ⟨⟨c.fast,c.slow,c.used⟩,
      ⟨frame,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
-     vals, rfl⟩,
+     vals, rfl, rfl⟩,
     rfl⟩
 
 theorem SaltEmitted.below {s t : MachineState} {a b u y : Nat}
@@ -178,7 +179,8 @@ theorem SaltEmitted.below {s t : MachineState} {a b u y : Nat}
 theorem pairWords_cut (o : Oracle) {s : MachineState} {e a b u y : Nat} (pc : At 2969 s) (c : Cursor e b u s)
     (src : s.getReg .x27 = bv y) (lim : y+240 ≤ 68719476736) (al : y%8=0) (aw : Window a)
     (ha : e+16 = a) (sep : y+240 ≤ a) :
-    FixedCut o s 8 8 0 (fun v => At 2977 v ∧ Copied e s v a b u (y+208) 32) := by
+    FixedCut o s 8 8 0 (fun v => At 2977 v ∧ Copied e s v a b u (y+208) 32 ∧
+      v.getReg .x6 = s.getReg .x6) := by
   have big := aw.2.1
   have ea : e%8=0 := by have := aw.2.2; omega
   have rd0 := offset8 (i := 208) (x := 208) src rfl (by omega) al (by decide)
@@ -231,8 +233,8 @@ theorem pairWords_cut (o : Oracle) {s : MachineState} {e a b u y : Nat} (pc : At
       memFar _ _ (neq_out (k := 24) hq bound (by decide))]
   apply (fixedStraight pc pairWords_code ok).imp
   rintro _ ⟨pt,rfl⟩
-  refine ⟨pt,⟨(fun q _ hi => frame q (Or.inl (hi.trans_le aw.1))),rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
-    rfl,⟨c.fast,c.slow,c.used⟩,frame,?_⟩
+  refine ⟨pt,⟨⟨(fun q _ hi => frame q (Or.inl (hi.trans_le aw.1))),rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+    rfl,⟨c.fast,c.slow,c.used⟩,frame,?_⟩,rfl⟩
   intro k hk
   have lt : k < 4 := by omega
   interval_cases k <;>

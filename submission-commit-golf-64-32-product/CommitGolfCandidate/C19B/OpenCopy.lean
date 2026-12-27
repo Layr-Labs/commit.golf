@@ -34,7 +34,8 @@ private theorem setPC_stable (s : MachineState) (z : Word) : Stable s (s.setPC z
 
 theorem saltEvenTail_run {s : MachineState} {a b u : Nat} (pc : At 2953 s) (c : Cursor a b u s)
     (aw : Space a 392) :
-    Seg s 5 0 (fun v => At 2969 v ∧ Stable s v ∧ Cursor a b u v ∧ v.getReg .x27 = s.getReg .x27) := by
+    Seg s 5 0 (fun v => At 2969 v ∧ Stable s v ∧ Cursor a b u v ∧ v.getReg .x27 = s.getReg .x27 ∧
+      v.getReg .x6 = s.getReg .x6) := by
   have big := aw.2.1
   have rd0 := offset8 (i := 312) (x := 312) (show s.getReg .x0 = bv 0 from rfl) (by decide) (by decide) (by decide) (by decide)
   have wr0 := offset8 (i := 0) (x := 0) c.fast rfl (by omega) aw.2.2 (by decide)
@@ -78,11 +79,12 @@ theorem saltEvenTail_run {s : MachineState} {a b u : Nat} (pc : At 2953 s) (c : 
   exact ⟨pq,
     sw.trans ⟨frame2,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
     ⟨w15, MachineState.getReg_setPC.trans c.slow, MachineState.getReg_setPC.trans c.used⟩,
-    MachineState.getReg_setPC⟩
+    MachineState.getReg_setPC, MachineState.getReg_setPC⟩
 
 theorem saltOddTail_run {s : MachineState} {a b u : Nat} (pc : At 2965 s) (c : Cursor a b u s)
     (aw : Space a 392) :
-    Seg s 4 0 (fun v => At 2969 v ∧ Stable s v ∧ Cursor a b u v ∧ v.getReg .x27 = s.getReg .x27) := by
+    Seg s 4 0 (fun v => At 2969 v ∧ Stable s v ∧ Cursor a b u v ∧ v.getReg .x27 = s.getReg .x27 ∧
+      v.getReg .x6 = s.getReg .x6) := by
   have big := aw.2.1
   have rd0 := offset8 (i := 128) (x := 128) (show s.getReg .x0 = bv 0 from rfl) (by decide) (by decide) (by decide) (by decide)
   have wr0 := offset8 (i := 0) (x := 0) c.fast rfl (by omega) aw.2.2 (by decide)
@@ -104,7 +106,7 @@ theorem saltOddTail_run {s : MachineState} {a b u : Nat} (pc : At 2965 s) (c : C
   rintro _ ⟨pq,rfl⟩
   exact ⟨pq,
     ⟨frame,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
-    ⟨c.fast,c.slow,c.used⟩, rfl⟩
+    ⟨c.fast,c.slow,c.used⟩, rfl, rfl⟩
 
 def pairWords : List Instr := [
   .LD .x1 .x27 208, .SD .x15 .x1 16, .LD .x1 .x27 216,
@@ -114,7 +116,8 @@ theorem pairWords_code : covers 2969 pairWords = true := by decide +kernel
 
 theorem pairWords_run {s : MachineState} {a b u y : Nat} (pc : At 2969 s) (c : Cursor a b u s)
     (src : s.getReg .x27 = bv y) (lim : y+240 ≤ 68719476736) (al : y%8=0) (aw : Space a 392) :
-    Seg s 8 0 (fun v => At 2977 v ∧ Stable s v ∧ Cursor a b u v) := by
+    Seg s 8 0 (fun v => At 2977 v ∧ Stable s v ∧ Cursor a b u v ∧
+      v.getReg .x6 = s.getReg .x6) := by
   have big := aw.2.1
   have rd0 := offset8 (i := 208) (x := 208) src rfl (by omega) al (by decide)
   have wr0 := offset8 (i := 16) (x := 16) c.fast rfl (by omega) aw.2.2 (by decide)
@@ -140,7 +143,7 @@ theorem pairWords_run {s : MachineState} {a b u y : Nat} (pc : At 2969 s) (c : C
     simp only [memPC,memReg,memFar _ _ ne0,memFar _ _ ne8,memFar _ _ ne16,memFar _ _ ne24]
   apply (straight pc pairWords_code ok).imp
   rintro _ ⟨pt,rfl⟩
-  exact ⟨pt,⟨frame,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,c.fast,c.slow,c.used⟩
+  exact ⟨pt,⟨frame,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨c.fast,c.slow,c.used⟩,rfl⟩
 
 def nodeWords : List Instr := [
   .LD .x1 .x27 0, .SD .x15 .x1 48, .LD .x1 .x27 8,

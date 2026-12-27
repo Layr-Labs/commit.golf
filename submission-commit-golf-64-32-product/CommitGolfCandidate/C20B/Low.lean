@@ -62,7 +62,7 @@ theorem local_top (o : Oracle) (td : TD) (i : Index) {h : Nat} (lo : 2 ≤ h) (h
   exact BitVec.isLt _
 
 theorem height1 (o : Oracle) (td : TD) (i : Index) :
-    Stage 48 80 o td (fun s => Chosen i s ∧ Consts s) (fun s => (Layer td o i 2048 16 s ∧
+    Stage 48 80 o td (fun s => (Chosen i s ∧ HoleOffset s) ∧ Consts s) (fun s => (Layer td o i 2048 16 s ∧
       s.getReg .x27 = bv (2048+32*localIndex i 1 16)) ∧ Consts s) 2977 3115 [sibling td o i 1] :=
   Stage.join (configure_stage o td i) (Stage.keep
     (Stage.join (build_stage o td i (p := 3056) (n := 15) (y := 2048) (d := 416) (e := 0) (z := 3103)

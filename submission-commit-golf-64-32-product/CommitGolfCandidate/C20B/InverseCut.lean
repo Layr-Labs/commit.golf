@@ -42,7 +42,7 @@ theorem arms_cut (o : Oracle) {h : MachineState} {d : TD} {i : Index} (ph : At 2
     Reaches o h (fun v => At (if i.val % 2 = 0 then 2953 else 2965) v ∧
       SaltAt i v (recoverSalt (sparse d) (perm o) i) ∧
       (∀ x : Word, 328 ≤ x.toNat → v.mem x = h.mem x) ∧
-      (∀ q : Reg, q ∉ [Reg.x6, .x10, .x11, .x12, .x13, .x27] → v.getReg q = h.getReg q) ∧
+      (∀ q : Reg, q ∉ [Reg.x10, .x11, .x12, .x13, .x27] → v.getReg q = h.getReg q) ∧
       v.getReg .x27 = bv (4311744512+pairAt i-32*(i.val%2))) := by
   let n := execInstrBr h (.BNE .x1 .x0 48)
   have step : FixedCut o h 1 1 0 (· = n) :=
@@ -110,10 +110,10 @@ theorem recover_record (o : Oracle) {s : MachineState} {r : Published} {i : Inde
       SaltAt i v (salts i) ∧ Stored r.2 v ∧
       (∀ x : Word, 328 ≤ x.toNat → v.mem x = s.mem x) ∧
       Rest s v ∧ Cursor a b u v ∧ v.getReg .x24 = s.getReg .x24 ∧
-      v.getReg .x19 = bv i.val ∧ WithIndex v ∧
+      v.getReg .x19 = bv i.val ∧ WithIndex v ∧ HoleOffset v ∧
       v.getReg .x27 = bv (4311744512+pairAt i-32*(i.val%2))) := by
   refine (head_values o pc pairs source valid load k).reaches.bind ?_
-  rintro h ⟨ph,mh,xh,sh,ph27,rh⟩
+  rintro h ⟨ph,mh,xh,hole,sh,ph27,rh⟩
   have sth : Stored r.2 h := stored.frame (fun x _ _ => congrFun mh x)
   have tagh : h.getReg .x5 = 0 := (rh _ (by decide)).trans tag
   apply (arms_cut o ph sth tagh sh ph27).imp
@@ -133,7 +133,8 @@ theorem recover_record (o : Oracle) {s : MachineState} {r : Published} {i : Inde
       R _ (by decide),R _ (by decide),R _ (by decide),R _ (by decide),R _ (by decide),R _ (by decide),?_⟩,
     ⟨(R _ (by decide)).trans cur.fast,(R _ (by decide)).trans cur.slow,(R _ (by decide)).trans cur.used⟩,
     R _ (by decide),idxreg,⟨(R _ (by decide)).trans tag,(R _ (by decide)).trans trap,
-      (R _ (by decide)).trans pairs,num⟩,xv⟩
+      (R _ (by decide)).trans pairs,num⟩,
+    hole.move (rv _ (by decide)) (rv _ (by decide)),xv⟩
   unfold Hi
   rw [R .x4 (by decide), R .x29 (by decide), R .x31 (by decide), R .x8 (by decide), R .x30 (by decide),
     R .x7 (by decide)]

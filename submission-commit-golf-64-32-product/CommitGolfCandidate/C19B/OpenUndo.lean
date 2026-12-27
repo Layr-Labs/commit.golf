@@ -45,11 +45,11 @@ theorem inverse_run {s : MachineState} {p a b u y z w : Nat} (pc : At p s)
   refine (straight pc hcode ok).bind (a := 30) (b := 1) ?_
   rintro _ ⟨pt,rfl⟩
   have rt : Rest s (seq s permArgs) := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
-  have gt : Pair y (seq s permArgs) := g.move rt rfl
+  have gt : Pair y (seq s permArgs) := g.move rt rfl rfl
   apply (inverseAt (p := p+3) pt hecall gt.idx.tag (show (seq s permArgs).getReg .x10 = bv w from src)
     rfl rfl rfl wb wa).imp
   rintro v ⟨pv,sv⟩
-  exact ⟨pv,rt.trans sv.stable.rest,sv.cursor ⟨cur.fast,cur.slow,cur.used⟩,gt.move sv.stable.rest (sv.reg _),
+  exact ⟨pv,rt.trans sv.stable.rest,sv.cursor ⟨cur.fast,cur.slow,cur.used⟩,gt.move sv.stable.rest (sv.reg _) (sv.reg _),
     (sv.reg _).trans ptr,sv.reg _⟩
 
 /-- The parity branch, specialized inverse, and salt copy, costing exactly 40 cycles on both arms. -/
@@ -89,12 +89,14 @@ theorem recoverAndSalt {s : MachineState} {a b u y n : Nat} (pc : At 2947 s)
     have cn := sr.cursor cur
     refine (inverse_run (p := 2949) (z := y) (w := y) pv permArgsE_code (by decide +kernel)
       ⟨cn.fast,cn.slow,cn.used⟩
-      (g.move r0 ((show v.getReg .x19 = n.getReg .x19 from rfl).trans (sr.reg .x19)))
+      (g.move r0 ((show v.getReg .x19 = n.getReg .x19 from rfl).trans (sr.reg .x19))
+        ((show v.getReg .x6 = n.getReg .x6 from rfl).trans (sr.reg .x6)))
       src (by omega) al ptrn).bind (a := 5) (b := 0) ?_
     rintro q ⟨pq,rq,cq,gq,kq,_⟩
     apply (saltEvenTail_run pq cq aw).imp
-    rintro w ⟨pw,sw,cw,kw⟩
-    exact ⟨pw,r0.trans (rq.trans sw.rest),cw,⟨gq.idx.stable sw,gq.al,gq.lim⟩,by simpa using kw.trans kq⟩
+    rintro w ⟨pw,sw,cw,kw,keep⟩
+    exact ⟨pw,r0.trans (rq.trans sw.rest),cw,gq.move sw.rest sw.x19 keep,
+      by simpa using kw.trans kq⟩
   · have eq : (s.getReg .x1 != s.getReg .x0) = true := by rw [sel]; rfl
     have pt : At 2959 (execInstrBr s (.BNE .x1 .x0 48)) := by
       simp only [execInstrBr,eq,↓reduceIte]
@@ -128,11 +130,13 @@ theorem recoverAndSalt {s : MachineState} {a b u y n : Nat} (pc : At 2947 s)
     have cn := sr.cursor cur
     refine (inverse_run (p := 2961) (z := y-32) (w := y+216) pv permArgsO_code (by decide +kernel)
       ⟨cn.fast,cn.slow,cn.used⟩
-      (g.move r0 ((show v.getReg .x19 = n.getReg .x19 from rfl).trans (sr.reg .x19)))
+      (g.move r0 ((show v.getReg .x19 = n.getReg .x19 from rfl).trans (sr.reg .x19))
+        ((show v.getReg .x6 = n.getReg .x6 from rfl).trans (sr.reg .x6)))
       src (by omega) (by omega) low).bind (a := 4) (b := 0) ?_
     rintro q ⟨pq,rq,cq,gq,kq,_⟩
     apply (saltOddTail_run pq cq aw).imp
-    rintro w ⟨pw,sw,cw,kw⟩
-    exact ⟨pw,r0.trans (rq.trans sw.rest),cw,⟨gq.idx.stable sw,gq.al,gq.lim⟩,by simpa using kw.trans kq⟩
+    rintro w ⟨pw,sw,cw,kw,keep⟩
+    exact ⟨pw,r0.trans (rq.trans sw.rest),cw,gq.move sw.rest sw.x19 keep,
+      by simpa using kw.trans kq⟩
 
 end C19B.Op
