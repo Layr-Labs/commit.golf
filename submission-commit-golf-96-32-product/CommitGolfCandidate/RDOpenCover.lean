@@ -9,9 +9,9 @@ open S4.Machine (W Moved byte indexBase)
 open RungA (Cover Cell tdAddress readEqual Novisit)
 open Late (levelCount nodeAddress)
 def copied (C : Cover) (i : Index) : Cover := fun h j=>C h j ∨ (h=0 ∧ j/3=i.val/3)
-/-- Only the path node at levels 2, 3 and 4 of a complete group is skipped. -/
+/-- Only the path node at levels 1 through 4 of a complete group is skipped. -/
 def needed (i : Index) (h j : Nat) : Prop :=
-  i.val ≥ 16777200 ∨ h = 1 ∨ j ≠ S4.nodeIndex i.val h
+  i.val ≥ 16777200 ∨ j ≠ S4.nodeIndex i.val h
 
 def bank (C : Cover) (i : Index) (g h n : Nat) : Cover := fun u v =>
   C u v ∨ (0 < u ∧ needed i u v ∧ halfFront (fun _ _ => False) g h n u v)

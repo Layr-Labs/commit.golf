@@ -31,7 +31,8 @@ structure Fixed (g : Nat) (s : MachineState) : Prop where
   origin : ∀ r a,Tile.origin r=some a → s.getReg r=Z (a.atTile g)
   stepMsg : s.getReg .x15=24576
   stepRow : s.getReg .x16=26496
-  mask : s.getReg .x28=16383
+  -- The low halfword masks LHU; the full word terminates the period loop.
+  mask : s.getReg .x28=4294918143
   five : s.getReg .x29=Z (5335159072+4032*(g/42)+1936)
   cursor : s.getReg .x24=Z (5905584160+26496*(g/3)+13200)
 theorem Fixed.stable {t s u} (f:Fixed t s) (h:Stable s u) : Fixed t u := by

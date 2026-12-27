@@ -1,3 +1,31 @@
+# Shared period marker and path-selective triple rebuild
+
+`Certificate submission 69353 836024912 93890` gives **836,118,802 cycles**
+and **69,353 proof bytes**: product **57,987,347,275,106**. Both 96-to-32
+tracks use the same files. Relative to `567511af-7008-4c4a-b551-be2ea9454b8d`,
+this removes **2,281 cycles** without changing the checker or wire format.
+
+* `D2HeaderStart` forms `0xffff3fff` in x28. `RDHash.markerMask` proves
+  that the high bits cannot affect masking a zero-extended halfword.
+  `D2Latch` compares x23 directly with x28 at each 126-tile boundary.
+  The last partial tile moves two words earlier to make room for restoring
+  the plain 14-bit mask. `RDLoop` saves `1387 - 2 = 1385` cycles; cache
+  construction now uses 176,230,216 steps and 61,341,699 calls.
+* `RDOpenFast` dispatches on `(i/3)%16`. Sixteen first-level schedules
+  share eight continuations. Each complete group skips the path node at
+  all four heights, including the first triple. `RDOpenCover` and
+  `RDOpenReads` account for dependencies and all required siblings.
+  A full iteration costs 304 cycles and 26 calls, the boundary case 147
+  cycles and 12 calls. Rebuild costs at most `40 + 128*304 = 38952`
+  cycles, saving 896. The batch writer still costs 54,938 cycles.
+
+Use `python3 verifier/check_submission.py` with this directory as argument
+for admission. On a supported host use `python3 scripts/run.py --track`
+with `commit-golf-96-32-product` or `commit-golf-96-32-pareto` for verification.
+The repository's default build does not select 96-byte compression.
+
+## Earlier versions (historical scores)
+
 # One message cursor and path-selective rebuilding
 
 `Certificate submission 69353 836026297 94786` gives **836,121,083 cycles**
@@ -22,13 +50,6 @@ this removes **175,920 cycles**, without changing the check image or wire.
   and `RDOpenReads` prove coverage of real dependencies and sibling reads.
   Rebuild is at most `40 + 311*128 = 39848` cycles, then the unchanged batch
   writer costs 54,938. The saving is 2,563 cycles.
-
-Use `python3 verifier/check_submission.py` with this directory as argument
-for admission. On a supported host use `python3 scripts/run.py --track`
-with `commit-golf-96-32-product` or `commit-golf-96-32-pareto` for verification.
-The repository's default build does not select 96-byte compression.
-
-## Earlier versions (historical scores)
 
 # Six row restarts per tile, one row advance per three tiles
 

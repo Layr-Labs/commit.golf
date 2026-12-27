@@ -46,7 +46,7 @@ private theorem siblingGroup (i : Index) (h k : Nat) (lh:h<5) (bk:k<radix h) :
 
 private theorem siblingNeeded (i : Index) (h n : Nat) (nz : h ≠ 0) (hn : n < radix h - 1) :
     needed i h (radix h * nodeIndex i.val (h+1) + (childPos i.val h+n+1)%radix h) := by
-  right;right
+  right
   obtain ⟨d,rfl⟩:=Nat.exists_eq_succ_of_ne_zero nz
   have next : nodeIndex i.val (d+1+1) = nodeIndex i.val (d+1) / 2 := by
     simp only [nodeIndex,S4.span,pow_succ,Nat.div_div_eq_div_mul,Nat.mul_assoc]

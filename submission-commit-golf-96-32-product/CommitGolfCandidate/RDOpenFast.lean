@@ -18,7 +18,7 @@ def fastBaseRegs (k r : Nat) : NRegs
   | .x0 | .x5 | .x13 => some 0
   | .x1 => some (tdAddress + Late.levelOffset 2)
   | .x2 => some 68719450080
-  | .x3 => some 6
+  | .x3 => some 3
   | .x4 => some 349525
   | .x8 => some tdAddress
   | .x9 => some (indexBase + 8 * r)
@@ -64,7 +64,7 @@ def fastInitOps : List Op := [
   .hi .x24 393216,
   .add .x24 .x8 .x24,
   .pos .x26 .x24 120,
-  .pos .x3 .x0 6,
+  .pos .x3 .x0 3,
   .pos .x30 .x0 276,
   -- The opening ABI already supplies 4096 in x10.
   .pos .x28 .x10 320,
@@ -276,7 +276,7 @@ private theorem fastCopyHead (o : Oracle) (td : Late.Trapdoor) (ps : Positions) 
   apply cc
   cases q <;> first | exact h | contradiction
 
-def fastOneHead : List Op := [.div .x29 .x19 .x3, .shr .x6 .x29 3, .shl .x7 .x6 8, .shl .x19 .x6 9, .add .x19 .x19 .x7, .add .x12 .x31 .x19, .mul .x7 .x6 .x28, .add .x10 .x26 .x7]
+def fastOneHead : List Op := [.div .x29 .x19 .x3, .shr .x6 .x29 4, .shl .x7 .x6 8, .shl .x19 .x6 9, .add .x19 .x19 .x7, .add .x12 .x31 .x19, .mul .x7 .x6 .x28, .add .x10 .x26 .x7]
 theorem fastOneHeadSite : Site 69456 fastOneHead 8 14 := by decide +kernel
 theorem fastOneHeadFacts (k r i : Nat) (bi : i < 16777216) :
     okList (fastLoaded k r i) fastOneHead ∧
@@ -398,29 +398,27 @@ private theorem runLevel (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (C :
   refine ⟨u, ?_, pu.trans (congrArg pcAt (by dsimp [st]; omega)), agU, vu.equiv (closeBank C i g h m hm hdone)⟩
   simpa only [st, cy, m1] using finRun
 
-/-- The interior code has eight entry points, one for each six-leaf path.
-    All retain the same pointer moves, even past a skipped compression. -/
-def lanePC (b : Nat) := 38000 + 128*b
+/-- Sixteen triple-specific prefixes share eight binary continuations. -/
+def lanePC (b : Nat) := 38000 + 64*b
+def suffixPC (b : Nat) := 64256 + 64*b
 def live (hole j : Nat) := if j ≤ hole then j else j-1
 
 def CutRom (p h m hole : Nat) : Prop := ∀ j : Fin m,
-    (j.val ≠ hole → hashSite (p + (2*j.val + 2*live hole j.val)) h) ∧
-    (j.val+1 < m → Site (p + (2*j.val + 2*live hole (j.val+1))) (stepOps h j.val) 2 2)
+    (j.val ≠ hole → hashSite (p + (2*j.val + hashLength h*live hole j.val)) h) ∧
+    (j.val+1 < m → Site (p + (2*j.val + hashLength h*live hole (j.val+1))) (stepOps h j.val) 2 2)
 instance (p h m hole) : Decidable (CutRom p h m hole) := inferInstanceAs (Decidable (∀ _ : Fin m, _ ∧ _))
 
 private theorem cutLevel (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (C : Cover) (i : Index)
-    (k r g h m hole p : Nat) (bh : 2 ≤ h) (top : h ≤ 4) (size : m = halfSize h)
+    (k r g h m hole p : Nat) (bh : 1 ≤ h) (top : h ≤ 4) (size : m = halfSize h)
     (skip : hole < m) (real : halfBase g h + (m-1) < levelCount h)
     (which : ∀ n, needed i h (halfBase g h+n) ↔ n ≠ hole) (rom : CutRom p h m hole)
     (s : MachineState) (pc : s.pc = pcAt p) (ag : Agree (fastCellRegs k r g h 0) s)
     (view : Opener.View o td ps (bank C i g h 0) s) :
-    ∃ u, DetRun o image s (4*(m-1)) u (11*(m-1)) (m-1) ∧ u.pc = pcAt (p+4*(m-1)) ∧
+    ∃ u, DetRun o image s ((2+hashLength h)*(m-1)) u ((2+hashCycles h)*(m-1)) (m-1) ∧ u.pc = pcAt (p+(2+hashLength h)*(m-1)) ∧
       Agree (fastCellRegs k r g h (m-1)) u ∧ Opener.View o td ps (bank C i g (h+1) 0) u := by
-  have len : hashLength h = 2 := by interval_cases h <;> rfl
-  have cyc : hashCycles h = 9 := by interval_cases h <;> rfl
   have loop (j : Nat) (hj : j ≤ m) :
-      ∃ u, DetRun o image s (2*min j (m-1)+2*live hole j) u (2*min j (m-1)+9*live hole j) (live hole j) ∧
-        u.pc = pcAt (p+(2*min j (m-1)+2*live hole j)) ∧ Agree (fastCellRegs k r g h (min j (m-1))) u ∧
+      ∃ u, DetRun o image s (2*min j (m-1)+hashLength h*live hole j) u (2*min j (m-1)+hashCycles h*live hole j) (live hole j) ∧
+        u.pc = pcAt (p+(2*min j (m-1)+hashLength h*live hole j)) ∧ Agree (fastCellRegs k r g h (min j (m-1))) u ∧
         Opener.View o td ps (bank C i g h j) u := by
     induction j with
     | zero => simpa [live] using ⟨s, DetRun.refl o image s, pc, ag, view⟩
@@ -430,19 +428,18 @@ private theorem cutLevel (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (C :
       obtain ⟨hashRom, stepRom⟩ := rom ⟨j, hj⟩
       have bj : j < halfSize h := by omega
       have bound : halfBase g h+j < levelCount h := by omega
-      have cell : ∃ b, DetRun o image s (2*j+2*live hole (j+1)) b (2*j+9*live hole (j+1)) (live hole (j+1)) ∧
-          b.pc = pcAt (p+(2*j+2*live hole (j+1))) ∧ Agree (fastCellRegs k r g h j) b ∧
+      have cell : ∃ b, DetRun o image s (2*j+hashLength h*live hole (j+1)) b (2*j+hashCycles h*live hole (j+1)) (live hole (j+1)) ∧
+          b.pc = pcAt (p+(2*j+hashLength h*live hole (j+1))) ∧ Agree (fastCellRegs k r g h j) b ∧
           Opener.View o td ps (bank C i g h (j+1)) b := by
         by_cases eq : j = hole
         · rw [show live hole (j+1) = live hole j by unfold live;split_ifs <;> omega]
           exact ⟨a, pre, pa, ra, va.equiv (omitted (by omega) bj bound (mt (which j).mp (not_not.mpr eq)))⟩
         · obtain ⟨b, call, pb, rb, vb⟩ := Opener.hash g h j _ (by omega) (by omega) bj bound ((which j).mpr eq) va pa
             (hashRom eq) (ra .x5 0 rfl) (ra .x11 96 rfl) (ra .x13 0 rfl) (ra .x10 _ rfl) (ra .x12 _ rfl)
-          rw [len,cyc] at call; rw [len] at pb
           rw [show live hole (j+1) = live hole j + 1 by unfold live;split_ifs <;> omega]
           refine ⟨b, ?_, ?_, fun q x e => (rb q).trans (ra _ _ e), vb⟩
-          · simpa only [Nat.mul_succ, Nat.add_assoc] using pre.trans call
-          · exact pb.trans (congrArg pcAt (by omega))
+          · simpa only [Nat.mul_succ, Nat.add_assoc, Nat.zero_add] using pre.trans call
+          · exact pb.trans (congrArg pcAt (by rw [Nat.mul_succ]; omega))
       obtain ⟨b, middle, pb, rb, vb⟩ := cell
       by_cases more : j+1 < m
       · obtain ⟨ok, inc⟩ := stepFacts k r g h j (by omega) top
@@ -450,35 +447,37 @@ private theorem cutLevel (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (C :
         rw [Nat.min_eq_left (by omega : j+1 ≤ m-1)]
         refine ⟨u, ?_, pu.trans (congrArg pcAt (by omega)), Agree.weaken ru inc, vb.same mu⟩
         have run := middle.trans bump
-        rw [show 2*j+2*live hole (j+1)+2=2*(j+1)+2*live hole (j+1) by omega,
-            show 2*j+9*live hole (j+1)+2=2*(j+1)+9*live hole (j+1) by omega] at run
+        rw [show 2*j+hashLength h*live hole (j+1)+2=2*(j+1)+hashLength h*live hole (j+1) by omega,
+            show 2*j+hashCycles h*live hole (j+1)+2=2*(j+1)+hashCycles h*live hole (j+1) by omega] at run
         exact run
       · rw [show min (j+1) (m-1) = j by omega]; exact ⟨b,middle,pb,rb,vb⟩
   obtain ⟨u,run,pu,ru,vu⟩ := loop m le_rfl
   rw [Nat.min_eq_right (by omega : m-1 ≤ m), show live hole m=m-1 by unfold live;split <;> omega,
-    show 2*(m-1)+2*(m-1)=4*(m-1) by omega] at run pu
+    show 2*(m-1)+hashLength h*(m-1)=(2+hashLength h)*(m-1) by rw [Nat.add_mul]] at run pu
   rw [Nat.min_eq_right (by omega : m-1 ≤ m)] at ru
-  rw [show 2*(m-1)+9*(m-1)=11*(m-1) by omega] at run
+  rw [show 2*(m-1)+hashCycles h*(m-1)=(2+hashCycles h)*(m-1) by rw [Nat.add_mul]] at run
   rw [size] at vu
   exact ⟨u,run,pu,ru,vu.equiv (fun _ _ => nextBank)⟩
 
-private theorem paths : ∀ b : Fin 8,
-    let p := lanePC b.val
-    LevelRom p 1 16 ∧ Site (p+46) (transOps 2 704) 3 3 ∧ CutRom (p+49) 2 8 b.val ∧
-    Site (p+77) (transOps 3 320) 3 3 ∧ CutRom (p+80) 3 4 (b.val/2) ∧
-    Site (p+92) (transOps 4 128) 3 3 ∧ CutRom (p+95) 4 2 (b.val/4) ∧
-    S4.Machine.directs .opening (p+99) 69570 := by decide +kernel
+private theorem paths : ∀ d : Fin 16,
+    let b := d.val/2
+    let p := suffixPC b
+    CutRom (lanePC d.val) 1 16 d.val ∧ S4.Machine.directs .opening (lanePC d.val+45) p ∧
+    Site p (transOps 2 704) 3 3 ∧ CutRom (p+3) 2 8 b ∧
+    Site (p+31) (transOps 3 320) 3 3 ∧ CutRom (p+34) 3 4 (b/2) ∧
+    Site (p+46) (transOps 4 128) 3 3 ∧ CutRom (p+49) 4 2 (b/4) ∧
+    S4.Machine.directs .opening (p+53) 69570 := by decide +kernel
 
 private theorem dispatch (o : Oracle) (s : MachineState) (k r g q : Nat)
     (pc : s.pc = pcAt 69466) (ag : Agree (fastCellRegs k r g 1 0) s) (quot : s.getReg .x29 = W q) :
-    ∃ u, DetRun o image s 4 u 4 0 ∧ u.pc = pcAt (lanePC (q%8)) ∧ u.mem = s.mem ∧
+    ∃ u, DetRun o image s 4 u 4 0 ∧ u.pc = pcAt (lanePC (q%16)) ∧ u.mem = s.mem ∧
       Agree (fastCellRegs k r g 1 0) u := by
-  let b := q%8
+  let b := q%16
   let a := alu s .x29 (W b)
   have one : DetRun o image s 1 a 1 0 := by
     apply DetRun.step1 ((S4.Machine.fetched .opening 69466 (by decide) s pc).trans
-      (S4.Machine.stood (by decide : S4.Machine.stands .opening 69466 (.ANDI .x29 .x29 7))))
-    change some (alu s .x29 (s.getReg .x29 &&& BitVec.ofNat 64 (2^3-1))) = some a
+      (S4.Machine.stood (by decide : S4.Machine.stands .opening 69466 (.ANDI .x29 .x29 15))))
+    change some (alu s .x29 (s.getReg .x29 &&& BitVec.ofNat 64 (2^4-1))) = some a
     rw [quot, ← BitVec.ofNat_and, Nat.and_two_pow_sub_one_eq_mod]
   have pa : a.pc = pcAt 69467 := (congrArg (· + 4) pc).trans (Late.pc_succ 69466).symm
   let v : NRegs := fun x => if x = .x29 then some b else fastCellRegs k r g 1 0 x
@@ -486,17 +485,17 @@ private theorem dispatch (o : Oracle) (s : MachineState) (k r g q : Nat)
     intro x n e; unfold v at e; split at e
     next eq => subst x; cases e; exact aluGet _ _ _ (by decide)
     next ne => exact (aluKeep _ _ _ _ (Ne.symm ne)).trans (ag _ _ e)
-  let ops : List Op := [.shl .x29 .x29 9, .add .x29 .x29 .x27]
+  let ops : List Op := [.shl .x29 .x29 8, .add .x29 .x29 .x27]
   have ok : okList v ops := by
     simp [ops,v,fastCellRegs,fastBaseRegs,okList,Op.ok,Op.inputs,Op.dst,Op.put]
   obtain ⟨t,two,pt,mt,rt,keep⟩ := arithRun o 69467 2 2 ops v a pa agr ok (by decide +kernel)
-  have addr : t.getReg .x29 = W (b*512 + 155648) := rt .x29 _ rfl
+  have addr : t.getReg .x29 = W (b*256 + 155648) := rt .x29 _ rfl
   let u := t.setPC (pcAt (lanePC b))
   have jump : DetRun o image t 1 u 1 0 := by
     apply DetRun.step1 ((S4.Machine.fetched .opening 69469 (by decide) t pt).trans
       (S4.Machine.stood (by decide : S4.Machine.stands .opening 69469 (.JALR .x0 .x29 448))))
     change some (t.setPC ((t.getReg .x29 + signExtend12 448) &&& ~~~1#64)) = _
-    rw [addr, (by decide +kernel : ∀ z : Fin 8, (W (z.val*512+155648) + signExtend12 448) &&& ~~~1#64 = pcAt (lanePC z.val)) ⟨b, Nat.mod_lt _ (by decide)⟩]
+    rw [addr, (by decide +kernel : ∀ z : Fin 16, (W (z.val*256+155648) + signExtend12 448) &&& ~~~1#64 = pcAt (lanePC z.val)) ⟨b, Nat.mod_lt _ (by decide)⟩]
   refine ⟨u, (one.trans two).trans jump, rfl, mt, ?_⟩
   intro x n e
   have ne : x ≠ .x29 := by rintro rfl;cases e
@@ -521,41 +520,49 @@ private theorem intOff (g : Nat) :
 private theorem interiorRun (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (C : Cover) (i : Index)
     (k r g : Nat) (bg : g < 349525) (group : g=i.val/48) (s : MachineState) (pc : s.pc = pcAt 69466)
     (ag : Agree (fastCellRegs k r g 1 0) s) (view : Opener.View o td ps (bank C i g 1 0) s)
-    (quot : s.getReg .x29 = W (i.val/6)) :
-    ∃ u, DetRun o image s 104 u 293 27 ∧ u.pc = pcAt 69570 ∧
+    (quot : s.getReg .x29 = W (i.val/3)) :
+    ∃ u, DetRun o image s 104 u 286 26 ∧ u.pc = pcAt 69570 ∧
       Agree (fastCellRegs k r g 4 1) u ∧ Opener.View o td ps (bank C i g 5 0) u := by
-  let b := i.val/6%8
-  have small : b < 8 := Nat.mod_lt _ (by decide)
-  let p := lanePC b
-  obtain ⟨first, head2, level2, head3, level3, head4, level4, leave⟩ := paths ⟨b,small⟩
+  let d := i.val/3%16
+  let b := d/2
+  have lim : d < 16 := Nat.mod_lt _ (by decide)
+  have small : b < 8 := by omega
+  let p := suffixPC b
+  obtain ⟨first, bridge, head2, level2, head3, level3, head4, level4, leave⟩ := paths ⟨d,lim⟩
   obtain ⟨h1o, h2o, h3o⟩ := intOff g
-  obtain ⟨a, dispatchRun, pa, ma, ra⟩ := dispatch o s k r g (i.val/6) pc ag quot
-  obtain ⟨a1, r1, p1, ag1, v1⟩ := runLevel o td ps C i k r g 1 16 p (by decide) (by decide) (by decide) (by decide)
-    (by change 16 * g + 15 < 5592406; omega) (fun h => by change 16 < 16 at h; omega)
-    (fun _ => Or.inr (Or.inl rfl)) first a pa ra (view.same ma)
+  obtain ⟨a, dispatchRun, pa, ma, ra⟩ := dispatch o s k r g (i.val/3) pc ag quot
+  have which1 (n : Nat) : needed i 1 (halfBase g 1+n) ↔ n ≠ d := by
+    change i.val ≥ 16777200 ∨ 16*g+n ≠ i.val/3 ↔ n ≠ i.val/3%16
+    omega
+  obtain ⟨a1, r1, p1, ag1, v1⟩ := cutLevel o td ps C i k r g 1 16 d (lanePC d) (by decide) (by decide) rfl lim
+    (by change 16 * g + 15 < 5592406; omega) which1 first a pa ra (view.same ma)
+  have jump := liftRun o (S4.Machine.jump .opening (lanePC d+45) p a1 p1 bridge)
+  let a1' := a1.setPC (pcAt p)
+  have ag1' : Agree (fastCellRegs k r g 1 15) a1' := fun q x e => ag1 q x e
+  have v1' : Opener.View o td ps (bank C i g 2 0) a1' := v1.same rfl
   obtain ⟨ok2, in2⟩ := transFacts k r g 1 15 704 bg.le (by decide) (by decide) h1o (by decide)
-  obtain ⟨b2, t2, pb2, mb2, rb2, _⟩ := arithRun o (p+46) 3 3 _ _ a1 p1 ag1 ok2 head2
+  obtain ⟨b2, t2, pb2, mb2, rb2, _⟩ := arithRun o p 3 3 _ _ a1' rfl ag1' ok2 head2
   have which2 (n : Nat) : needed i 2 (halfBase g 2+n) ↔ n ≠ b := by
-    change i.val ≥ 16777200 ∨ 2=1 ∨ 8*g+n ≠ i.val/6 ↔ n ≠ i.val/6%8
+    change i.val ≥ 16777200 ∨ 8*g+n ≠ i.val/6 ↔ n ≠ i.val/3%16/2
     omega
-  obtain ⟨a2, r2, p2, ag2, v2⟩ := cutLevel o td ps C i k r g 2 8 b (p+49) (by decide) (by decide) rfl small
-    (by change 8 * g + 7 < 2796203; omega) which2 level2 b2 pb2 (Agree.weaken rb2 in2) (v1.same mb2)
+  obtain ⟨a2, r2, p2, ag2, v2⟩ := cutLevel o td ps C i k r g 2 8 b (p+3) (by decide) (by decide) rfl small
+    (by change 8 * g + 7 < 2796203; omega) which2 level2 b2 pb2 (Agree.weaken rb2 in2) (v1'.same mb2)
   obtain ⟨ok3, in3⟩ := transFacts k r g 2 7 320 bg.le (by decide) (by decide) h2o (by decide)
-  obtain ⟨b3, t3, pb3, mb3, rb3, _⟩ := arithRun o (p+77) 3 3 _ _ a2 p2 ag2 ok3 head3
+  obtain ⟨b3, t3, pb3, mb3, rb3, _⟩ := arithRun o (p+31) 3 3 _ _ a2 p2 ag2 ok3 head3
   have which3 (n : Nat) : needed i 3 (halfBase g 3+n) ↔ n ≠ b/2 := by
-    change i.val ≥ 16777200 ∨ 3=1 ∨ 4*g+n ≠ i.val/12 ↔ n ≠ i.val/6%8/2
+    change i.val ≥ 16777200 ∨ 4*g+n ≠ i.val/12 ↔ n ≠ i.val/3%16/2/2
     omega
-  obtain ⟨a3, r3, p3, ag3, v3⟩ := cutLevel o td ps C i k r g 3 4 (b/2) (p+80) (by decide) (by decide) rfl (by omega)
+  obtain ⟨a3, r3, p3, ag3, v3⟩ := cutLevel o td ps C i k r g 3 4 (b/2) (p+34) (by decide) (by decide) rfl (by omega)
     (by change 4 * g + 3 < 1398102; omega) which3 level3 b3 pb3 (Agree.weaken rb3 in3) (v2.same mb3)
   obtain ⟨ok4, in4⟩ := transFacts k r g 3 3 128 bg.le (by decide) (by decide) h3o (by decide)
-  obtain ⟨b4, t4, pb4, mb4, rb4, _⟩ := arithRun o (p+92) 3 3 _ _ a3 p3 ag3 ok4 head4
+  obtain ⟨b4, t4, pb4, mb4, rb4, _⟩ := arithRun o (p+46) 3 3 _ _ a3 p3 ag3 ok4 head4
   have which4 (n : Nat) : needed i 4 (halfBase g 4+n) ↔ n ≠ b/4 := by
-    change i.val ≥ 16777200 ∨ 4=1 ∨ 2*g+n ≠ i.val/24 ↔ n ≠ i.val/6%8/4
+    change i.val ≥ 16777200 ∨ 2*g+n ≠ i.val/24 ↔ n ≠ i.val/3%16/2/4
     omega
-  obtain ⟨u, r4, pu, agu, vu⟩ := cutLevel o td ps C i k r g 4 2 (b/4) (p+95) (by decide) (by decide) rfl (by omega)
+  obtain ⟨u, r4, pu, agu, vu⟩ := cutLevel o td ps C i k r g 4 2 (b/4) (p+49) (by decide) (by decide) rfl (by omega)
     (by change 2 * g + 1 < 699051; omega) which4 level4 b4 pb4 (Agree.weaken rb4 in4) (v3.same mb4)
-  have jmp := liftRun o (S4.Machine.jump .opening (p+99) 69570 u pu leave)
-  have tot := (((((((dispatchRun.trans r1).trans t2).trans r2).trans t3).trans r3).trans t4).trans r4).trans jmp
+  have jmp := liftRun o (S4.Machine.jump .opening (p+53) 69570 u pu leave)
+  have tot := ((((((((dispatchRun.trans r1).trans jump).trans t2).trans r2).trans t3).trans r3).trans t4).trans r4).trans jmp
   exact ⟨u.setPC (pcAt 69570), tot, rfl, fun q x e => agu q x e, vu.same rfl⟩
 
 private theorem raggedRun (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (C : Cover) (i : Index)
@@ -586,7 +593,7 @@ private theorem raggedRun (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (C 
 abbrev per := RungD.perOpen
 
 def fastBodySteps (g : Nat) := if g = 349525 then 54 else 113
-def fastBodyCycles (g : Nat) := if g = 349525 then 144 else 308
+def fastBodyCycles (g : Nat) := if g = 349525 then 144 else 301
 
 private theorem fastBody (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (xs : List Index)
     (r : Nat) (i : Index) (s : MachineState) (pc : s.pc = pcAt 69456)
@@ -610,8 +617,8 @@ private theorem fastBody (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (xs 
     let c := b.setPC (pcAt 69466)
     have agC : Agree (fastCellRegs ps.card r g 1 0) c := fun q x eq => agB q x eq
     obtain ⟨u, levels, pu, agu, vu⟩ := interiorRun o td ps C i ps.card r g lt rfl c rfl agC (vB.same rfl)
-      (rb .x29 (i.val/6) rfl)
-    have pEq : per i = 27 := by unfold per perOpen; dsimp [g] at lt; split_ifs <;> omega
+      (rb .x29 (i.val/3) rfl)
+    have pEq : per i = 26 := by unfold per perOpen; dsimp [g] at lt; split_ifs <;> omega
     simp only [fastBodySteps, fastBodyCycles, if_neg ng, pEq]
     exact ⟨u, (head.trans br).trans levels, pu, ⟨1, agu⟩, vu.equiv (allDone xs i)⟩
   · have eqg : g = 349525 := by omega
@@ -751,7 +758,7 @@ theorem fastLoopRun (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (non : 0 
     (pc : s.pc = pcAt 37356) (ag : Agree (finalRegs (abi ps.card) initOps) s)
     (mem : Opener.View o td ps (Opener.seen []) s) :
     ∃ t n c C, DetRun o image s n t c (RungD.openCalls ps) ∧
-      n ≤ 160 * ps.card + 50 ∧ (ps.card = 128 → c ≤ 311 * ps.card + 28) ∧
+      n ≤ 160 * ps.card + 50 ∧ (ps.card = 128 → c ≤ 304 * ps.card + 28) ∧
       t.pc = pcAt 37951 ∧ Agree (finishRegs ps.card) t ∧ Opener.View o td ps C t ∧
       (∀ h j, Opener.seen (indices ps) h j → C h j) ∧ (ps.card ≠ 128 → ∀ h j, Opener.full (indices ps) h j → C h j) := by
   have j0 := liftRun o (S4.Machine.jump .opening 37356 69671 s pc (by decide))
@@ -768,7 +775,7 @@ theorem fastLoopRun (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (non : 0 
   have agL : Agree (fastBaseRegs k 0) l := fun reg x e => Agree.weaken ra fI reg x e
   have viewL : Opener.View o td ps (Opener.seen (xs.take 0)) l := (mem.same ma).same rfl
   have ind (r : Nat) (br : r ≤ k) : ∃ t n c, DetRun o image l n t c (fastBatchCount (xs.take r)) ∧
-      n ≤ 116 * r ∧ c ≤ 311 * r ∧ t.pc = pcAt (fastEdgePC k r) ∧ Agree (fastBaseRegs k r) t ∧
+      n ≤ 116 * r ∧ c ≤ 304 * r ∧ t.pc = pcAt (fastEdgePC k r) ∧ Agree (fastBaseRegs k r) t ∧
       Opener.View o td ps (Opener.seen (xs.take r)) t := by
     induction r with
     | zero =>

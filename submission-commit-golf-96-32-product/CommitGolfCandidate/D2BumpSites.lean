@@ -14,7 +14,7 @@ def wrap42Ops (j : Nat) : List Instr :=
 def rotate (j : Nat) : List Instr := advance j ++ wrap42Ops j
 def refPC (j : Fin 126) : Nat := 81987 + 1008 * j.val + j.val / 3 + 2 * (j.val / 42)
 def tilePC (t : Nat) : Nat :=
-  if t < 174762 then 81987 + 1008 * (t % 126) + (t % 126) / 3 + 2 * ((t % 126) / 42) else 210031
+  if t < 174762 then 81987 + 1008 * (t % 126) + (t % 126) / 3 + 2 * ((t % 126) / 42) else 210029
 def incrLength (t : Nat) : Nat :=
   1 + (if t % 3 = 2 then 1 else 0) + (if t % 42 = 41 then 2 else 0)
 private theorem bumpSite : ∀ j : Fin 126,
@@ -22,9 +22,8 @@ private theorem bumpSite : ∀ j : Fin 126,
     (rotate j.val).all setupOp = true ∧ listed p (rotate j.val) = true ∧
     (rotate j.val).length = 1 + (if j.val % 3 = 2 then 1 else 0) + (if j.val % 42 = 41 then 2 else 0) := by
   decide +kernel
-theorem biasSite : hasOp 209043 (.ADD .x31 .x23 .x1) := by decide +kernel
-theorem loopSite : hasOp 209044 (.BGEU .x31 .x26 3948) ∧
-    hasOp 209045 (.JAL .x0 (BitVec.ofInt 21 (4 * (81987 - 209045 : Int)))) := by decide +kernel
+theorem loopSite : hasOp 209043 (.BGEU .x23 .x28 3944) ∧
+    hasOp 209044 (.JAL .x0 (BitVec.ofInt 21 (4 * (81987 - 209044 : Int)))) := by decide +kernel
 attribute [local irreducible] R4.getOp R4.listed rotate
 theorem bumps (t : Nat) (bt : t < 174762) :
     (rotate (t % 126)).all setupOp = true ∧ listed (tilePC t + 1007) (rotate (t % 126)) = true ∧

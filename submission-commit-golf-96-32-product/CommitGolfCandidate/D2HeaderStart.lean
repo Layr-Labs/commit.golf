@@ -40,7 +40,7 @@ def regValues (t : Nat) (q : Reg) : Option Word :=
   | some a=>some (Z (a.atTile t))
   | none=>match q with
     | .x15=>some 24576 | .x16=>some 26496
-    | .x28=>some 16383
+    | .x28=>some 4294918143
     | .x29=>some (Z (5335159072+4032*(t/42)+1936))
     | .x24=>some (Z (5905584160+26496*(t/3)+13200))
     | _=>envRegs q
@@ -70,7 +70,9 @@ def setupOps : List Instr := [
   .ADD .x24 .x24 .x26,
   .LUI .x15 6,
   .ADDI .x16 .x15 1920,
-  .LUI .x28 4,
+  -- 0xffff3fff = x26 - 13 pages - 1.
+  .LUI .x28 1048563,
+  .ADD .x28 .x26 .x28,
   .ADDI .x28 .x28 4095,
   .LUI .x1 1,
   .ADDI .x1 .x1 512,
@@ -86,12 +88,12 @@ def setupOps : List Instr := [
   .ADDI .x18 .x3 1280,
   .ADDI .x19 .x3 1792,
   .ADDI .x3 .x3 2304,
-  .LUI .x20 3,
-  .ADDI .x21 .x20 2560,
-  .ADDI .x25 .x20 2816,
-  .ADDI .x27 .x20 3328,
-  .ADDI .x30 .x20 3840,
-  .ADDI .x20 .x20 2304,
+  -- A sum of two live distances replaces the third LUI seed.
+  .ADD .x21 .x1 .x2,
+  .ADDI .x25 .x21 256,
+  .ADDI .x27 .x21 768,
+  .ADDI .x30 .x21 1280,
+  .ADDI .x20 .x21 3840,
   .LUI .x23 4,
   .ADDI .x23 .x23 64]
 private theorem headerSites : setupOps.all setupOp = true ∧ listed 81952 setupOps = true ∧

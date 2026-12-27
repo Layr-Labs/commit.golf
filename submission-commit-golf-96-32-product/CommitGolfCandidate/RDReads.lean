@@ -14,9 +14,9 @@ structure BatchReads (o : Oracle) (m : Message) (r : Tape) (after : Late.Trapdoo
   leaves : ∀ j,j<LENGTH+2 → Late.slice after (cache j) 32=Late.node (tree o m r) 0 j
   sibling : ∀ i ∈ ps, ∀ h n,0<h → h<24 → n<S4.radix h-1 → Late.slice after (S4.Open.siblingAddress i h n) 32=S4.sibling (tree o m r) i.val h n
   cap : ∀ h j,h=15 ∨ h=16 → j<Late.levelCount h → Late.slice after (Late.nodeAddress h j) 32=Late.node (tree o m r) h j
-/-- All 16 cached triples feed level one. Higher levels omit the three
+/-- Complete groups omit all four
     nodes on our own path. The ragged group retains its short full rebuild. -/
-def perOpen (i : Index) := if i.val ≥ 16777200 then 12 else 27
+def perOpen (i : Index) := if i.val ≥ 16777200 then 12 else 26
 def openCalls (ps : Positions) := ps.sum perOpen
 
 theorem openCalls_le (ps : Positions) : openCalls ps ≤ OPEN_BUDGET ps.card := by

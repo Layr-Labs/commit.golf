@@ -11,11 +11,21 @@ structure Narrowed (o : Oracle) (s t : MachineState) (a site e : Nat) (w target 
   pc : t.pc=pcAt (site+e)
   keep : ∀ r : Reg,r≠.x31 → t.getReg r=s.getReg r
 
+/-- LHU zero-extends; the period marker does not alter the 238-bit projection. -/
+private theorem markerMask (x : BitVec 16) : x.zeroExtend 64 &&& 4294918143 = x.zeroExtend 64 &&& 16383 := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  by_cases h : i < 16
+  · have same : ∀ j : Fin 16, (4294918143#64).getLsbD j.val = (16383#64).getLsbD j.val := by decide
+    rw [BitVec.getLsbD_and, BitVec.getLsbD_and]
+    exact congrArg (fun z => (x.zeroExtend 64).getLsbD i && z) (same ⟨i,h⟩)
+  · simp [BitVec.getLsbD_of_ge x i (Nat.not_lt.mp h)]
+
 attribute [local irreducible] writeBits
 set_option maxHeartbeats 1200000
 theorem maskRoot (o : Oracle) (s : MachineState) (n a : Nat) (w : Digest)
     (pc : (writeBits s (Z a) w).pc=pcAt n) (ptr : s.getReg .x12=Z a)
-    (mask : s.getReg .x28=16383) (al : a%8=0) (bound : a+32≤MEMORY_BYTES)
+    (mask : s.getReg .x28=4294918143) (al : a%8=0) (bound : a+32≤MEMORY_BYTES)
     (load : Site n (.LHU .x31 .x12 28)) (cut : Site (n+1) (.AND .x31 .x31 .x28))
     (store : Site (n+2) (.SW .x12 .x31 28)) :
     ∃ t, Narrowed o s t a n 3 w (Trunc.pad238 w) := by
@@ -24,7 +34,7 @@ theorem maskRoot (o : Oracle) (s : MachineState) (n a : Nat) (w : Digest)
   let v:=execInstrBr u (.AND .x31 .x31 .x28)
   let t:=execInstrBr v (.SW .x12 .x31 28)
   have rptr : raw.getReg .x12=Z a:=(writeBits_register ..).trans ptr
-  have rmask : raw.getReg .x28=16383:=(writeBits_register ..).trans mask
+  have rmask : raw.getReg .x28=4294918143:=(writeBits_register ..).trans mask
   have pa : raw.getReg .x12+signExtend12 28=Z (a+28):=by rw [rptr];exact (BitVec.ofNat_add ..).symm
   have vptr : v.getReg .x12=raw.getReg .x12:=rfl
   have fits : a+32≤2^64:=bound.trans (by decide)
@@ -41,7 +51,7 @@ theorem maskRoot (o : Oracle) (s : MachineState) (n a : Nat) (w : Digest)
     exact DetRun.step1 (store _ pc2) (by simp only [ordinaryStep,safe,ite_true];rfl)
   have value : v.getReg .x31=Trunc.maskValue w:=by
     change (raw.getHalfword (raw.getReg .x12+signExtend12 28)).zeroExtend 64 &&& raw.getReg .x28=_
-    rw [pa,show raw.getHalfword (Z (a+28))=_ from Trunc.loaded238 s a w al fits,rmask];rfl
+    rw [pa,show raw.getHalfword (Z (a+28))=_ from Trunc.loaded238 s a w al fits,rmask,markerMask];rfl
   refine ⟨t,⟨(lrun.trans crun).trans srun,?_,(congrArg (·+4) pc2).trans (pc_succ _).symm,?_⟩⟩
   · change (v.setWord32 (v.getReg .x12+signExtend12 28) ((v.getReg .x31).truncate 32)).mem=_
     rw [vptr,pa,value]
