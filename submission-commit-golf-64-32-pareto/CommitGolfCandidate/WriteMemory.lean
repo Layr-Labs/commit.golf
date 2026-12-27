@@ -16,18 +16,18 @@ private theorem byte_address_parts (address : Word) :
   have disjoint : (address &&& ~~~7#64) &&& (address &&& 7#64) = 0 := by
     ext i
     simp only [BitVec.getElem_and, BitVec.getElem_not]
-    cases h : (7#64)[i] <;> simp
+    cases (7#64)[i] <;> simp
   have combined : (address &&& ~~~7#64) ||| (address &&& 7#64) = address := by
     ext i
     simp only [BitVec.getElem_or, BitVec.getElem_and, BitVec.getElem_not]
-    cases h : (7#64)[i] <;> simp
+    cases (7#64)[i] <;> simp
   rw [BitVec.add_eq_or_of_and_eq_zero _ _ disjoint, combined]
 
 private theorem extract_replace_byte (word : Word) (byte : Byte) (index : Nat) (inside : index < 8) :
     extractByte (replaceByte word index byte) index = byte := by
   interval_cases index <;>
     apply BitVec.eq_of_getLsbD_eq <;>
-    intro bit hb <;>
+    intro bit _ <;>
     interval_cases bit <;>
     simp [extractByte, replaceByte]
 
@@ -38,7 +38,7 @@ private theorem extract_replace_other (word : Word) (byte : Byte) (index other :
     first
     | exact (different rfl).elim
     | (apply BitVec.eq_of_getLsbD_eq
-       intro bit hb
+       intro bit _
        interval_cases bit <;> simp [extractByte, replaceByte])
 
 /-- A byte store changes exactly its addressed byte, even when two addresses share a word. -/
@@ -47,9 +47,9 @@ theorem set_byte_read (state : MachineState) (address query : Word) (byte : Byte
       if query = address then byte else state.getByte query := by
   by_cases same : query = address
   · subst query
-    simp only [MachineState.setByte, MachineState.getByte, MachineState.getMem_setMem_eq, if_true]
+    simp only [MachineState.setByte, MachineState.getByte, MachineState.getMem_setMem_eq, ite_true]
     exact extract_replace_byte _ _ _ (byte_offset_bound address)
-  · rw [if_neg same]
+  · simp only [same, ↓reduceIte]
     by_cases aligned : alignToDword query = alignToDword address
     · have different : byteOffset query ≠ byteOffset address := by
         intro offsets
@@ -68,8 +68,8 @@ private theorem write_list_outside (state : MachineState) (address query : Word)
   induction indices generalizing state with
   | nil => rfl
   | cons i rest ih =>
-    rw [List.foldl_cons, ih _ (fun j hj => outside j (by simp [hj])),
-      set_byte_read, if_neg (outside i (by simp))]
+    rw [List.foldl_cons, ih _ (fun j hj => outside j (by simp [hj])), set_byte_read]
+    simp only [outside i (by simp), ↓reduceIte]
 
 /-- Byte-wise syscall writes preserve all bytes outside their output range. -/
 theorem write_bits_byte_outside {bits : Nat} (state : MachineState) (address query : Word)
@@ -92,7 +92,7 @@ private theorem write_range_byte (state : MachineState) (address : Word)
     simp only [List.foldl_cons, List.foldl_nil, set_byte_read]
     by_cases last : index = count
     · subst index
-      rw [if_pos rfl]
+      simp only [ite_true]
     · have distinct : address+BitVec.ofNat 64 index ≠ address+BitVec.ofNat 64 count := by
         intro equal
         have words := congrArg (fun value : Word => value-address) equal
@@ -102,7 +102,7 @@ private theorem write_range_byte (state : MachineState) (address : Word)
           Nat.mod_eq_of_lt (by omega : index < 2^64),
           Nat.mod_eq_of_lt (by omega : count < 2^64)] at natural
         omega
-      rw [if_neg distinct]
+      simp only [distinct, ↓reduceIte]
       exact ih (by omega) (by omega)
 
 /-- Each syscall output byte is the corresponding low-endian slice of its reply. -/
