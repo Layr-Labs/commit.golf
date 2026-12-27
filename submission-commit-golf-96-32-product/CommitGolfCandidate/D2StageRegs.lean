@@ -18,16 +18,22 @@ theorem linear (o : Oracle) (s : MachineState) (p : Nat) (ops : List Instr) (ip:
   refine ⟨S5Machine.runs_pure (fun fuel=>S5Machine.execute_linear .commit true ops p s fuel ip
     (fun op h=>S5Machine.header_straight _ (legal op h)) (fun i hi=>R4.listHere enc _ hi)),?_,m⟩
   rw [pc,ip,pcAt,pcAt,←BitVec.ofNat_add];apply congrArg (BitVec.ofNat 64);omega
-theorem enter (o : Oracle) (l : Layer) (s : MachineState) (ip:s.pc=pcAt (entry l)) (mode:Mode s) :
+theorem enter (o : Oracle) (l : Layer) (s : MachineState) (ip:s.pc=pcAt (entry l)) (mode:Mode s)
+    (x27:l.val≠0 → s.getReg .x27=4032) (x24:s.getReg .x24=W 7650410528) :
     ∃ u,Run o s u (header l).length (header l).length 0 ∧ u.pc=pcAt (entry l+(header l).length) ∧ u.mem=s.mem ∧
       LaneRegs (height l) 0 u ∧
       ∀ q : KnownRegs,S5Machine.Agrees q s → S5Machine.Agrees ((header l).foldl S5Machine.knownStep q) u := by
-  obtain ⟨legal,enc,pc,mode',len,kind,src,dst,mask,lim,str,tags⟩:=headers l
+  obtain ⟨legal,enc,pc,mode',len,kind,src,dst,mask,lim,str,scr,tags⟩:=headers l
   obtain ⟨go,ip',mem⟩:=linear o s _ _ ip legal enc
-  have initial:S5Machine.Agrees inputRegs s:=by intro q x e;cases q <;> simp only [inputRegs,Option.some.injEq,reduceCtorEq] at e <;> subst x <;> first | rfl | exact mode.compress | exact mode.length | exact mode.kind
-  have reg:=S5Machine.known_header (header l) inputRegs s (List.all_eq_true.mp legal) initial
+  have initial:S5Machine.Agrees (inputRegsL l) s:=by
+    by_cases z:l.val=0
+    · rw [inputRegsL,if_pos z]
+      intro q x e;cases q <;> simp only [scratchRegs,inputRegs,Option.some.injEq,reduceCtorEq] at e <;> subst x <;> first | rfl | exact mode.compress | exact mode.length | exact mode.kind | exact x24
+    · rw [inputRegsL,if_neg z]
+      intro q x e;cases q <;> simp only [strideRegs,scratchRegs,inputRegs,Option.some.injEq,reduceCtorEq] at e <;> subst x <;> first | rfl | exact mode.compress | exact mode.length | exact mode.kind | exact x27 z | exact x24
+  have reg:=S5Machine.known_header (header l) (inputRegsL l) s (List.all_eq_true.mp legal) initial
   exact ⟨_,go,ip',mem,⟨⟨reg _ _ mode',reg _ _ len,reg _ _ kind⟩,reg _ _ src,reg _ _ dst,
-    reg _ _ mask,fun j c=>reg _ _ (tags j c),reg _ _ lim,reg _ _ str⟩,
+    reg _ _ mask,fun j c=>reg _ _ (tags j c),reg _ _ lim,reg _ _ str,reg _ _ scr⟩,
     fun q agree=>S5Machine.known_header (header l) q s (List.all_eq_true.mp legal) agree⟩
 theorem State.same {o base salt d p s t} (z:State o base salt d p s) (eqm:t.mem=s.mem) : State o base salt d p t := by
   obtain ⟨g,tag,v,done_,fresh,f⟩:=z.witness;exact ⟨⟨g,tag,v,done_,fresh,f.mem eqm⟩⟩
@@ -46,7 +52,8 @@ theorem bump (o : Oracle) (l : Layer) (b : Nat) (s : MachineState) (more:b<count
   refine ⟨t,go,atEnd.trans (congrArg pcAt (by omega)),mem,
     ⟨⟨(keep _ (by decide) (by decide)).trans z.compress,(keep _ (by decide) (by decide)).trans z.length,
       (keep _ (by decide) (by decide)).trans z.kind⟩,?_,?_,(keep _ (by decide) (by decide)).trans z.mask,?_,
-      (keep _ (by decide) (by decide)).trans z.limit,(keep _ (by decide) (by decide)).trans z.stride⟩,keep⟩
+      (keep _ (by decide) (by decide)).trans z.limit,(keep _ (by decide) (by decide)).trans z.stride,
+      (keep _ (by decide) (by decide)).trans z.scratch⟩,keep⟩
   · simp only [t,closeOps,List.foldl_cons,List.foldl_nil,execInstrBr,MachineState.getReg_setPC,
       MachineState.getReg_setReg_ne _ _ _ _ (by decide : Reg.x22≠.x21),MachineState.getReg_setReg_eq (by decide : Reg.x21≠.x0)]
     rw [z.src,z.stride,show (4032:Word)=W 4032 from rfl,←BitVec.ofNat_add]

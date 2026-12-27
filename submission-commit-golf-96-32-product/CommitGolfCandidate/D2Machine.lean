@@ -32,11 +32,12 @@ structure LaneRegs (d : Height) (b : Nat) (s : MachineState) extends Mode s : Pr
   tag : ∀ j:Fin 16,j.val<calls d → s.getReg (tagReg j)=S5Machine.tagWord d j
   limit : s.getReg .x20=W (S5Machine.srcAddr d (42*(S5Machine.count d/42))+2048)
   stride : s.getReg .x27=4032
+  scratch : s.getReg .x24=W 7650410528
 theorem LaneRegs.stable {s u d b} (z:LaneRegs d b s) (stay:Stable s u) : LaneRegs d b u := by
   refine ⟨z.toMode.stable stay,(stay _ (by decide) (by decide) (by decide)).trans z.src,
     (stay _ (by decide) (by decide) (by decide)).trans z.dst,(stay _ (by decide) (by decide) (by decide)).trans z.mask,
     ?_,(stay _ (by decide) (by decide) (by decide)).trans z.limit,
-    (stay _ (by decide) (by decide) (by decide)).trans z.stride⟩
+    (stay _ (by decide) (by decide) (by decide)).trans z.stride,(stay _ (by decide) (by decide) (by decide)).trans z.scratch⟩
   intro j inside;obtain ⟨a,b,c⟩:=tagStable j;exact (stay _ a b c).trans (z.tag j inside)
 attribute [local irreducible] execute readBuffer writeBits
 theorem singleStore (o : Oracle) (s : MachineState) (p a : Nat) (base reg : Reg) (off : BitVec 12) (v : Word)

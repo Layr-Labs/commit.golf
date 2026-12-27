@@ -93,7 +93,44 @@ private theorem commit_leaf0_step (h768 : COMPRESSION_INPUT_LENGTH = 768)
       exact hmsg (160 + j) (by omega))
     simpa [leafBInput] using hr
 
-/-- One 16,384-leaf chunk of Phase 1A (`words 32797..81951`: `49154` steps, `163842` cycles, `16,384` calls). -/
+/-- Leaf-loop latch at word `81949`: `BEQ x10,x19,+16` (to word 81953) and `JAL x0` (to word 32797).
+The back edge takes two steps; the exit branch takes one. -/
+private theorem leaf_latch_back (o : Oracle) (s : MachineState) (pc : s.pc = lpc 81949)
+    (ne : (s.getReg .x10 != s.getReg .x19) = true) :
+    DetRun o (submission.image .commit) s 2 (latchResult s 32797 81953) 2 0 := by
+  have eB : longOp 81949 (.BEQ .x10 .x19 16) := by decide +kernel
+  have eJ : longOp 81950 (.JAL .x0 (longOff 81949 32797)) := by decide +kernel
+  have eOff : lpc (81949+1) + signExtend21 (longOff 81949 32797) = lpc 32797 := by decide +kernel
+  have h : ¬ (s.getReg .x10 == s.getReg .x19) = true := by
+    intro h'; simp [bne, h'] at ne
+  have step := pc_step_idx s 81949 pc
+  let u := s.setPC (lpc (81949+1))
+  have b : DetRun o (submission.image .commit) s 1 u 1 0 := by
+    apply DetRun.step1 (fetchLong s pc eB)
+    change some (if _ then _ else _) = some u
+    rw [if_neg h,step];rfl
+  refine b.trans (DetRun.step1 (fetchLong u (by rfl) eJ) ?_)
+  change some (u.setPC (lpc (81949+1) + signExtend21 (longOff 81949 32797))) = some (latchResult s 32797 81953)
+  rw [eOff];simp only [latchResult,ne,ite_true];rfl
+
+private theorem leaf_latch_exit (o : Oracle) (s : MachineState) (pc : s.pc = lpc 81949)
+    (eq : (s.getReg .x10 != s.getReg .x19) = false) :
+    DetRun o (submission.image .commit) s 1 (latchResult s 32797 81953) 1 0 := by
+  have eB : longOp 81949 (.BEQ .x10 .x19 16) := by decide +kernel
+  have h : (s.getReg .x10 == s.getReg .x19) = true := by
+    cases hb : (s.getReg .x10 == s.getReg .x19)
+    · simp [bne, hb] at eq
+    · rfl
+  have skip : s.pc + signExtend13 16 = lpc 81953 := by
+    rw [pc]; decide +kernel
+  apply DetRun.step1 (fetchLong s pc eB)
+  change some (if _ then _ else _) = some (latchResult s 32797 81953)
+  rw [if_pos h,skip];simp only [latchResult,eq,Bool.false_eq_true,ite_false]
+
+/-- Steps (and cycles) of the leaf latch after chunk `c`. -/
+def leafLatch (c : Nat) : Nat := if c + 1 < 1024 then 2 else 1
+
+/-- One 16,384-leaf chunk of Phase 1A (`words 32797..81951`: `49152 + leafLatch c` steps and cycles `+ 114688`, `16,384` calls). -/
 private theorem commit_phase1A_chunk (h768 : COMPRESSION_INPUT_LENGTH = 768)
     (oracle : Oracle) (msg : Message) (c : Nat) (hc : c < 1024) (sc : MachineState)
     (hpc : sc.pc = BitVec.ofNat 64 (0x1000 + 4 * 32797))
@@ -105,8 +142,8 @@ private theorem commit_phase1A_chunk (h768 : COMPRESSION_INPUT_LENGTH = 768)
         (msg ⟨16384 * c + k, by unfold LENGTH LOG_LENGTH; omega⟩).extractLsb' (8 * j) 8) :
     let c96 : Comp96 := fun x => oracle.compression (x.cast h768.symm)
     ∃ sbne,
-      DetRun oracle (submission.image .commit) sc 49154 sbne 163842 16384 ∧
-      sbne.pc = BitVec.ofNat 64 (0x1000 + 4 * (if c + 1 < 1024 then 32797 else 81952)) ∧
+      DetRun oracle (submission.image .commit) sc (49152 + leafLatch c) sbne (163840 + leafLatch c) 16384 ∧
+      sbne.pc = BitVec.ofNat 64 (0x1000 + 4 * (if c + 1 < 1024 then 32797 else 81953)) ∧
       (∀ r : Reg, r ≠ .x10 → r ≠ .x12 → sbne.getReg r = sc.getReg r) ∧
       sbne.getReg .x10 = BitVec.ofNat 64 (C_MSG + 256 * (16384 * (c + 1)) - 256) ∧
       (∀ (k : Nat) (hk : k < 16384),
@@ -160,12 +197,23 @@ private theorem commit_phase1A_chunk (h768 : COMPRESSION_INPUT_LENGTH = 768)
         exact ⟨(hpres1.readBuffer_eq (by omega) (by omega)).trans hak,
                (hpres1.readBuffer_eq (by omega) (by omega)).trans hbk⟩
   obtain ⟨sm, hrun256, hpc256, hreg256, hx10_256, hres256, hpres256⟩ := hind 16384 (le_refl _)
-  let sbne := latchResult sm 32797 81952
-  have hbne : DetRun oracle (submission.image .commit) sm 2 sbne 2 0 :=
-    longRun oracle sm 81949 32797 (by decide +kernel) hpc256
+  let sbne := latchResult sm 32797 81953
+  have hpcL : sm.pc = lpc 81949 := hpc256
+  have hx19L : sm.getReg .x19 = BitVec.ofNat 64 (C_MSG + 2 ^ 32 - 256) :=
+    (hreg256 .x19 (by decide) (by decide)).trans hx19
+  have hbne : DetRun oracle (submission.image .commit) sm (leafLatch c) sbne (leafLatch c) 0 := by
+    by_cases hlt : c + 1 < 1024
+    · have hne : (sm.getReg .x10 != sm.getReg .x19) = true := by
+        rw [hx10_256, hx19L, bne_iff_ne]
+        exact bv64_ne_of_nat_ne (by omega) (by omega) (by omega)
+      rw [leafLatch, if_pos hlt]; exact leaf_latch_back oracle sm hpcL hne
+    · have heq : (sm.getReg .x10 != sm.getReg .x19) = false := by
+        rw [hx10_256, hx19L, show C_MSG + 256 * (16384 * c + 16384) - 256 = C_MSG + 2 ^ 32 - 256 by omega]
+        exact bne_self_eq_false _
+      rw [leafLatch, if_neg hlt]; exact leaf_latch_exit oracle sm hpcL heq
   have hmem_bne : sbne.mem = sm.mem := rfl
   have hreg_bne : ∀ r, sbne.getReg r = sm.getReg r := fun _ => rfl
-  have hpc_end : sbne.pc = BitVec.ofNat 64 (0x1000 + 4 * (if c + 1 < 1024 then 32797 else 81952)) := by
+  have hpc_end : sbne.pc = BitVec.ofNat 64 (0x1000 + 4 * (if c + 1 < 1024 then 32797 else 81953)) := by
     have hx19m : sm.getReg .x19 = BitVec.ofNat 64 (C_MSG + 2 ^ 32 - 256) :=
       (hreg256 .x19 (by decide) (by decide)).trans hx19
     by_cases hlt : c + 1 < 1024
@@ -186,7 +234,7 @@ private theorem commit_phase1A_chunk (h768 : COMPRESSION_INPUT_LENGTH = 768)
        (readBuffer_of_mem_eq hmem_bne _ _).trans hb⟩,
     (hpres256.mono (le_refl _) (by omega)).trans (MemPreservedOutside.of_mem_eq hmem_bne _ _)⟩
 
-/-- Full Phase 1A (`words 32797..81959`): `50,333,704` steps, `167,774,216` cycles, `16,777,216` calls. -/
+/-- Full Phase 1A (`words 32797..81959`): `50,333,695` steps, `167,774,207` cycles, `16,777,216` calls. -/
 theorem commit_phase1A (h768 : COMPRESSION_INPUT_LENGTH = 768)
     (oracle : Oracle) (msg : Message) (s0 : MachineState)
     (hpc : s0.pc = BitVec.ofNat 64 (0x1000 + 4 * 32797))
@@ -202,8 +250,8 @@ theorem commit_phase1A (h768 : COMPRESSION_INPUT_LENGTH = 768)
       s0.getByte (BitVec.ofNat 64 (C_MSG + 256 * i.val + j)) = (msg i).extractLsb' (8 * j) 8) :
     let c96 : Comp96 := fun x => oracle.compression (x.cast h768.symm)
     ∃ s1,
-      DetRun oracle (submission.image .commit) s0 50333696 s1 167774208 16777216 ∧
-      s1.pc=BitVec.ofNat 64 (4096+4*81952) ∧
+      DetRun oracle (submission.image .commit) s0 50333695 s1 167774207 16777216 ∧
+      s1.pc=BitVec.ofNat 64 (4096+4*81953) ∧
       (∀ reg:Reg,reg≠.x10 → reg≠.x12 → s1.getReg reg=s0.getReg reg) ∧
       (∀ i : Index,
         readBuffer s1 (C_MSG + 256 * i.val + 64) 96 =
@@ -215,8 +263,9 @@ theorem commit_phase1A (h768 : COMPRESSION_INPUT_LENGTH = 768)
   let c96 : Comp96 := fun x => oracle.compression (x.cast h768.symm)
   have hloop : ∀ (n : Nat) (hn : n ≤ 1024),
       ∃ sn,
-        DetRun oracle (submission.image .commit) s0 (49154 * n) sn (163842 * n) (16384 * n) ∧
-        sn.pc = BitVec.ofNat 64 (0x1000 + 4 * (if n < 1024 then 32797 else 81952)) ∧
+        DetRun oracle (submission.image .commit) s0 (49154 * n - (if n = 1024 then 1 else 0)) sn
+          (163842 * n - (if n = 1024 then 1 else 0)) (16384 * n) ∧
+        sn.pc = BitVec.ofNat 64 (0x1000 + 4 * (if n < 1024 then 32797 else 81953)) ∧
         (∀ r : Reg, r ≠ .x10 → r ≠ .x12 → sn.getReg r = s0.getReg r) ∧
         sn.getReg .x10 = BitVec.ofNat 64 (C_MSG + 256 * (16384 * n) - 256) ∧
         (∀ idx : Nat, ∀ hlt : idx < 16384 * n,
@@ -227,8 +276,12 @@ theorem commit_phase1A (h768 : COMPRESSION_INPUT_LENGTH = 768)
         MemPreservedOutside s0 sn C_MSG (C_MSG + 256 * (16384 * n)) := by
     intro n hn; induction n with
     | zero =>
-      exact ⟨s0, DetRun.refl _ _ _, by simpa using hpc, fun _ _ _ => rfl,
+      refine ⟨s0, ?_, by simpa using hpc, fun _ _ _ => rfl,
         by simpa using hx10, fun _ h => (Nat.not_lt_zero _ h).elim, MemPreservedOutside.refl _ _ _⟩
+      have e1 : 49154 * 0 - (if 0 = 1024 then 1 else 0) = 0 := by decide
+      have e2 : 163842 * 0 - (if 0 = 1024 then 1 else 0) = 0 := by decide
+      simp only [e1, e2]
+      exact DetRun.refl _ _ _
     | succ n ih =>
       obtain ⟨sn, hrunn, hpcn, hregn, hx10n, hresn, hpresn⟩ := ih (by omega)
       have hpc_in : sn.pc = BitVec.ofNat 64 (0x1000 + 4 * 32797) := by
@@ -242,12 +295,16 @@ theorem commit_phase1A (h768 : COMPRESSION_INPUT_LENGTH = 768)
           (fun k hk j hj => by
             rw [hpresn (C_MSG + 256 * (16384 * n + k) + j) (by omega) (by omega)]
             exact hmsg0 ⟨16384 * n + k, by omega⟩ j hj)
-      have hrun_n1 : DetRun oracle (submission.image .commit) s0 (49154 * (n + 1)) sm
-          (163842 * (n + 1)) (16384 * (n + 1)) := by
+      have hrun_n1 : DetRun oracle (submission.image .commit) s0 (49154 * (n + 1) - (if n + 1 = 1024 then 1 else 0)) sm
+          (163842 * (n + 1) - (if n + 1 = 1024 then 1 else 0)) (16384 * (n + 1)) := by
         have h := hrunn.trans hrunC
-        rw [show 49154 * n + 49154 = 49154 * (n + 1) by omega,
-            show 163842 * n + 163842 = 163842 * (n + 1) by omega,
-            show 16384 * n + 16384 = 16384 * (n + 1) by omega] at h
+        have hs : 49154 * n - (if n = 1024 then 1 else 0) + (49152 + leafLatch n) =
+            49154 * (n + 1) - (if n + 1 = 1024 then 1 else 0) := by
+          simp only [leafLatch]; split_ifs <;> omega
+        have hy : 163842 * n - (if n = 1024 then 1 else 0) + (163840 + leafLatch n) =
+            163842 * (n + 1) - (if n + 1 = 1024 then 1 else 0) := by
+          simp only [leafLatch]; split_ifs <;> omega
+        rw [hs, hy, show 16384 * n + 16384 = 16384 * (n + 1) by omega] at h
         exact h
       refine ⟨sm, hrun_n1, hpcm, fun r h10 h12 => (hregC r h10 h12).trans (hregn r h10 h12),
         hx10m, ?_, (hpresn.mono (le_refl _) (by omega)).trans (hpresC.mono (by omega) (le_refl _))⟩
@@ -261,7 +318,9 @@ theorem commit_phase1A (h768 : COMPRESSION_INPUT_LENGTH = 768)
         have hc := hresC (idx - 16384 * n) hk
         simpa only [heq] using hc
   obtain ⟨sb, hrun_loop, hpc_b, hreg_b, _, hres_b, hpres_b⟩ := hloop 1024 (le_refl _)
-  have hpc_b' : sb.pc = BitVec.ofNat 64 (0x1000 + 4 * 81952) := by
+  rw [show 49154 * 1024 - (if 1024 = 1024 then 1 else 0) = 50333695 by decide,
+    show 163842 * 1024 - (if 1024 = 1024 then 1 else 0) = 167774207 by decide] at hrun_loop
+  have hpc_b' : sb.pc = BitVec.ofNat 64 (0x1000 + 4 * 81953) := by
     simpa only [Nat.lt_irrefl, ite_false] using hpc_b
   exact ⟨sb,hrun_loop,hpc_b',hreg_b,fun i=>hres_b i.val (by have:=i.isLt;omega),hpres_b⟩
 end CommitGolfCandidate.R4

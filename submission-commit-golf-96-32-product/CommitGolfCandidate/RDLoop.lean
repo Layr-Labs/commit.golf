@@ -49,10 +49,10 @@ theorem tiles (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip : s.p
     change MRun o s (bulkSteps k + (1007 + backCost k)) v (bulkCycles k + (3464 + backCost k)) (351 * k + (351 + 0)) at run
     rw [steps, cycles] at run
     exact ⟨v, by simpa only [Nat.mul_succ] using run, vp, vf, next.same mem⟩
-theorem cacheLoop (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip : s.pc = Late.pcAt 81952) (e : Env s)
-    (st : State o m r 0 s) : ∃ u, MRun o s 176230210 u 605622103 61341699 ∧ u.pc = Late.pcAt 210765 ∧ Env u ∧
+theorem cacheLoop (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip : s.pc = Late.pcAt 81953) (x8 : s.getReg .x8 = 4096) (e : Env s)
+    (st : State o m r 0 s) : ∃ u, MRun o s 176230209 u 605622102 61341699 ∧ u.pc = Late.pcAt 210765 ∧ Env u ∧
       u.getReg .x28 = 16383 ∧ State o m r 174763 u := by
-  obtain ⟨v, head, pc, mem, fx⟩ := setup o s ip e
+  obtain ⟨v, head, pc, mem, fx⟩ := setup o s ip x8 e
   obtain ⟨a, bulk, pa, fa, sa⟩ := tiles o m r v pc fx (st.same mem) 174762 le_rfl
   obtain ⟨site, tail⟩ := raggedListed
   have len : (instructions (174762 % 126) raggedCore).length = 723 := (instructions_length _ 0 _).trans raggedFacts.2.2.2.2.1
@@ -70,8 +70,8 @@ theorem cacheLoop (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip :
     (finishGroup le_rfl sa out data).same mem'⟩
 theorem lowPhase : RungD.LowPhase := by
   intro o m r s draw
-  obtain ⟨a, pre, pc, env, initial⟩ := prehash o m r s draw
-  obtain ⟨u, run, pos, env', mask, st⟩ := cacheLoop o m r a pc env initial
+  obtain ⟨a, pre, pc, x8, env, initial⟩ := prehash o m r s draw
+  obtain ⟨u, run, pos, env', mask, st⟩ := cacheLoop o m r a pc x8 env initial
   refine ⟨u, pre.trans run, pos, env', mask, ⟨?_, st.salts, ?_, st.omitted, st.gaps⟩, ?_, st.blank⟩
   · intro i b
     have e := st.leaves i b (by change i < 16777218 at b; omega)

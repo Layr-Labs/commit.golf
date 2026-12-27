@@ -14,14 +14,14 @@ structure Ground (o : Oracle) (m : Message) (r : Tape) (s : MachineState) : Prop
   omitted : ∀ h,h<5 → ∀ i,i<Late.levelCount h → readBuffer s (Late.nodeAddress h i) 32=0
   gaps : Late.Gaps s
 def LowPhase := ∀ (o : Oracle) (m : Message) (r : Tape) (s : MachineState),AfterDraw m r s →
-  ∃ v,MRun o s 226563906 v 773396311 78118915 ∧ v.pc=Late.pcAt (nextPC 6) ∧ Env v ∧ v.getReg .x28=16383 ∧
+  ∃ v,MRun o s 226563904 v 773396309 78118915 ∧ v.pc=Late.pcAt (nextPC 6) ∧ Env v ∧ v.getReg .x28=16383 ∧
     Ground o m r v ∧ Upper.Levels o.compression (leafAt o m r) 6 v ∧ (∀ a n,5360324992≤a → a+n≤5905584160 → readBuffer v a n=0)
 private theorem schedule : Upper.bill layerSteps 2=786530 ∧ Upper.bill layerCycles 2=1704041 ∧ Upper.bill nodes 2=131073 := by decide +kernel
 theorem throughEight (law : LowPhase) (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (seed:AfterDraw m r s) :
-    ∃ w,MRun o s 227350436 w 775100352 78249988 ∧ w.pc=S5Machine.pcAt 250196 ∧ Ground o m r w ∧
+    ∃ w,MRun o s 227350434 w 775100350 78249988 ∧ w.pc=S5Machine.pcAt 250196 ∧ Env w ∧ Ground o m r w ∧
       S5Machine.TreeState o.compression (leafAt o m r) w 8 w ∧ (∀ a n,5366616544≤a → a+n≤5905584160 → readBuffer w a n=0) := by
   obtain ⟨v,pre,ip,env,mask,g,lev,blank⟩:=law o m r s seed
-  obtain ⟨w,upper,wp,_,_,_,known,gaps,frame,_⟩:=Upper.suffixChain o (leafAt o m r) v env ip mask lev g.gaps 2 le_rfl
+  obtain ⟨w,upper,wp,envw,_,_,known,gaps,frame,_⟩:=Upper.suffixChain o (leafAt o m r) v env ip mask lev g.gaps 2 le_rfl
   rw [schedule.1,schedule.2.1,schedule.2.2] at upper
   have ground : Ground o m r w := by
     refine ⟨?_,?_,?_,?_,gaps⟩
@@ -39,7 +39,7 @@ theorem throughEight (law : LowPhase) (o : Oracle) (m : Message) (r : Tape) (s :
       change Late.levelOffset (h+1)≤1056964896 at m
       change Late.nodeAddress h i+32≤4294971424+Late.levelOffset (h+1) at e
       exact (frame _ _ (by omega) (Or.inl (by omega))).trans (g.omitted h bh i bi)
-  refine ⟨w,pre.trans upper,wp,ground,⟨?_,fun _ _ _ _=>rfl,by decide,R5.gaps_at w gaps⟩,?_⟩
+  refine ⟨w,pre.trans upper,wp,envw,ground,⟨?_,fun _ _ _ _=>rfl,by decide,R5.gaps_at w gaps⟩,?_⟩
   rotate_left
   · intro a n lo hi;exact (frame _ _ (by omega) (Or.inr lo)).trans (blank _ _ (by omega) hi)
   intro k bound i hi

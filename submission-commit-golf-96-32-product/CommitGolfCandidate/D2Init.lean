@@ -7,25 +7,35 @@ open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp
 open Chained (Output)
 open S5Machine (pcAt TreeState count scratchBase)
 open S4.Machine (W)
-def setupOps : List Instr := [.ADDI .x5 .x0 0,.ADDI .x11 .x0 96,.ADDI .x13 .x0 0,.LUI .x24 456,.SLLI .x24 .x24 12,.ADDI .x24 .x24 32]
-def emptyRegs : S5Machine.KnownRegs | .x0=>some 0 | _=>none
+def setupOps : List Instr := [.LUI .x24 456,.SLLI .x24 .x24 12,.ADDI .x24 .x24 32]
+def emptyRegs : S5Machine.KnownRegs | .x0 | .x5 | .x13=>some 0 | .x11=>some 96 | _=>none
 -- Scratch-window words cleared before the stream: offsets 32..56 and 72..88 (layer 0 stores its tag at 64).
 def clearOff (j : Nat) : Nat := ([32,40,48,56,72,80,88] : List Nat)[j]?.getD 0
-private theorem setupProof : setupOps.all S5Machine.setupOp=true ∧ R4.listed 250196 setupOps=true ∧
+private theorem setupProof : setupOps.all S5Machine.setupOp=true ∧ R4.listed 250199 setupOps=true ∧
+    S5Machine.decoded 250196=some (.base (.JAL .x0 (S5Machine.disp21 250196 250199))) ∧
+    pcAt 250196+signExtend21 (S5Machine.disp21 250196 250199)=pcAt 250199 ∧
     (∀ j:Fin 7,R4.hasOp (250202+j.val) (.SD .x24 .x0 (im (clearOff j.val)))=true) ∧
     S5Machine.decoded 250209=some (.base (.JAL .x0 (S5Machine.disp21 250209 (entry 0)))) ∧
     pcAt 250209+signExtend21 (S5Machine.disp21 250209 (entry 0))=pcAt (entry 0) := by decide +kernel
 private theorem clearFacts : ∀ k:Fin 7,32≤clearOff k.val ∧ clearOff k.val+8≤96 ∧ clearOff k.val%8=0 ∧
     ∀ m:Fin 7,m≠k → clearOff m.val≠clearOff k.val := by decide
-theorem init (o : Oracle) (s : MachineState) (pc:s.pc=pcAt 250196) :
-    ∃ u,Run o s u 14 14 0 ∧ u.pc=pcAt (entry 0) ∧ Mode u ∧ u.getReg .x24=W scratchBase ∧
+theorem init (o : Oracle) (s : MachineState) (pc:s.pc=pcAt 250196) (md:Mode s) :
+    ∃ u,Run o s u 12 12 0 ∧ u.pc=pcAt (entry 0) ∧ Mode u ∧ u.getReg .x24=W scratchBase ∧
       (∀ a n,a+n≤scratchBase → readBuffer u a n=readBuffer s a n) ∧
       readBuffer u (scratchBase+32) 32=0 ∧ readBuffer u (scratchBase+72) 24=0 := by
-  obtain ⟨legal,code,clear,jump,target⟩:=setupProof
+  obtain ⟨legal,code,j0,t0,clear,jump,target⟩:=setupProof
   have sb:scratchBase=7650410528:=rfl
-  obtain ⟨head,ip,mem⟩:=linear o s _ _ pc legal code
-  let t:=setupOps.foldl execInstrBr s
-  have known:S5Machine.Agrees emptyRegs s:=by intro q v eq;cases q <;> simp only [emptyRegs,Option.some.injEq,reduceCtorEq] at eq;subst v;rfl
+  have f0:=S5Machine.decoded_site (by decide : 250196<261754) j0 s pc
+  have st0:ordinaryStep s (.base (.JAL .x0 (S5Machine.disp21 250196 250199)))=some (s.setPC (pcAt 250199)):=by
+    change some (s.setPC (s.pc+signExtend21 _))=_;rw [pc,t0]
+  let s1:=s.setPC (pcAt 250199)
+  have go0:Run o s s1 1 1 0:=S5Machine.runs_step f0 st0
+  have r1:∀ a n,readBuffer s1 a n=readBuffer s a n:=fun _ _=>rfl
+  obtain ⟨head,ip,mem⟩:=linear o s1 _ _ rfl legal code
+  let t:=setupOps.foldl execInstrBr s1
+  have known:S5Machine.Agrees emptyRegs s1:=by
+    intro q v eq;cases q <;> simp only [emptyRegs,Option.some.injEq,reduceCtorEq] at eq
+    all_goals subst v;first | rfl | exact md.compress | exact md.length | exact md.kind
   have full:=S5Machine.known_header _ _ _ (List.all_eq_true.mp legal) known
   have mode:Mode t:=⟨full .x5 _ rfl,full .x11 _ rfl,full .x13 _ rfl⟩
   have ptr:t.getReg .x24=W scratchBase:=full _ _ rfl
@@ -69,8 +79,8 @@ theorem init (o : Oracle) (s : MachineState) (pc:s.pc=pcAt 250196) :
     apply (Models.start v).zero _ _ (by omega)
     intro i l h;obtain ⟨m,bm,e⟩:=cover i l h
     change v.getMem (W (8*i))=0;rw [e];exact zs m bm
-  refine ⟨v,S5Machine.runs_comp (S5Machine.runs_comp head tail) go,rfl,done.stable (fun _ _ _ _=>rfl),x24,
-    fun a n fit=>(S5Machine.read_congr_mem v u a n rfl).trans ((fr _ _ fit).trans (S5Machine.read_congr_mem _ _ _ _ mem)),?_,?_⟩
+  refine ⟨v,S5Machine.runs_comp (S5Machine.runs_comp (S5Machine.runs_comp go0 head) tail) go,rfl,done.stable (fun _ _ _ _=>rfl),x24,
+    fun a n fit=>(S5Machine.read_congr_mem v u a n rfl).trans ((fr _ _ fit).trans ((S5Machine.read_congr_mem _ _ _ _ mem).trans (r1 _ _))),?_,?_⟩
   · apply zero _ _ (by omega);intro i l h
     have k:8*i=scratchBase+32 ∨ 8*i=scratchBase+40 ∨ 8*i=scratchBase+48 ∨ 8*i=scratchBase+56:=by omega
     rcases k with e|e|e|e

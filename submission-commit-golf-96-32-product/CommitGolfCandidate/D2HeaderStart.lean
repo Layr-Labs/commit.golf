@@ -56,6 +56,12 @@ theorem agrees_of_fixed {s t} (f : Fixed t s) : Agrees (regValues t) s := by
   next ha=>
     cases q <;> simp only [envRegs,Option.some.injEq,reduceCtorEq] at e
     all_goals subst v;first | rfl | exact f.env.mode | exact f.env.width | exact f.env.kind | exact f.env.root | exact f.stepMsg | exact f.stepRow | exact f.mask | exact f.five | exact f.cursor
+def envRegs8 : KnownRegs
+  | .x8=>some 4096
+  | q=>envRegs q
+theorem envOk8 {s} (e : Env s) (x8 : s.getReg .x8=4096) : Agrees envRegs8 s := by
+  intro q v h;cases q <;> simp only [envRegs8,envRegs,Option.some.injEq,reduceCtorEq] at h
+  all_goals subst v;first | rfl | exact x8 | exact e.mode | exact e.kind | exact e.width | exact e.root
 /-- The header shares seventeen invariant distances between the message
     center, long hops on x10, and the outer row stripes. -/
 def setupOps : List Instr := [
@@ -74,8 +80,7 @@ def setupOps : List Instr := [
   .LUI .x28 1048563,
   .ADD .x28 .x26 .x28,
   .ADDI .x28 .x28 4095,
-  .LUI .x1 1,
-  .ADDI .x1 .x1 512,
+  .ADDI .x1 .x8 512,
   .ADDI .x2 .x1 1536,
   .LUI .x3 2,
   .ADDI .x4 .x3 2816,
@@ -96,14 +101,14 @@ def setupOps : List Instr := [
   .ADDI .x20 .x21 3840,
   .LUI .x23 4,
   .ADDI .x23 .x23 64]
-private theorem headerSites : setupOps.all setupOp = true ∧ listed 81952 setupOps = true ∧
-    setupOps.length = 35 ∧ (∀ q : Reg, setupOps.foldl knownStep envRegs q = regValues 0 q) := by
+private theorem headerSites : setupOps.all setupOp = true ∧ listed 81953 setupOps = true ∧
+    setupOps.length = 34 ∧ (∀ q : Reg, setupOps.foldl knownStep envRegs8 q = regValues 0 q) := by
   refine ⟨?_, ?_, ?_, ?_⟩ <;> first | decide +kernel | (intro q; cases q <;> decide +kernel)
-theorem setup (o : Oracle) (s : MachineState) (pc:s.pc=pcAt 81952) (env:Env s) :
-    ∃ u,MRun o s 35 u 35 0 ∧ u.pc=pcAt 81987 ∧ u.mem=s.mem ∧ Fixed 0 u := by
+theorem setup (o : Oracle) (s : MachineState) (pc:s.pc=pcAt 81953) (x8:s.getReg .x8=4096) (env:Env s) :
+    ∃ u,MRun o s 34 u 34 0 ∧ u.pc=pcAt 81987 ∧ u.mem=s.mem ∧ Fixed 0 u := by
   obtain ⟨legal, code, len, values⟩ := headerSites
-  obtain ⟨go, mem, ip⟩ := runSetup 81952 setupOps o s pc legal code
+  obtain ⟨go, mem, ip⟩ := runSetup 81953 setupOps o s pc legal code
   rw [len] at go ip
-  have ag := known_header setupOps envRegs s (List.all_eq_true.mp legal) (envOk env)
+  have ag := known_header setupOps envRegs8 s (List.all_eq_true.mp legal) (envOk8 env x8)
   exact ⟨_, go, ip, mem, fixed_of_agrees (fun q v h => ag q v ((values q).trans h))⟩
 end CommitGolfCandidate.RungD.Tile

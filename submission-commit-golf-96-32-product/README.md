@@ -1,3 +1,40 @@
+# Leaf-loop exit, tile-setup seed, D2 entry, stride and scratch hops
+
+`Certificate submission 69353 836024877 93585` gives **836,118,462 cycles**
+and **69,353 proof bytes**: product **57,987,323,695,086**.
+Relative to the previous version (`Certificate submission 69353 836024890 93585`,
+836,118,475 cycles, described below), this removes **13 commit cycles** without changing the
+commitment scheme, the wire format, the opening or check images, or the set of oracle calls and their operands.
+
+* Leaf-loop exit (`R4CommitLeaf`): the Phase-1A latch at word 81949 is `beq x10,x19,+16`, which exits
+  straight to the tile setup at word 81953 instead of falling through the NOP at 81951
+  (`leaf_latch_back`/`leaf_latch_exit`, `leafLatch c` = 2 steps on the back edge, 1 on the exit).
+  Phase 1A takes 50,333,695 steps / 167,774,207 cycles: **-1**.
+* Tile setup (`D2HeaderStart`, `RDPrehash`, `RDLoop`): x8 = 4096 survives the prehash (exported by
+  `prehash`), so the setup forms x1 = 4608 with one `addi x1,x8,512` instead of `lui x1,1; addi x1,x1,512`.
+  The setup is 34 words at 81953..81986 (word 81952 is no longer executed): **-1**.
+* D2 entry (`D2Init`, `D2Stream`, `RCHigh`, `RDCut`, `RDCommit`): word 250196 is `jal x0,+12`; the
+  stage-8 state already has x5 = 0, x11 = 96, x13 = 0 (the `Env` of `Upper.suffixChain`, now passed on by
+  `throughEight`), so the three re-initialisations are skipped: **-2**.
+* D2 stride hops (`D2Machine`, `D2StreamROM`, `D2StageRegs`, `D2Pass`, `D2Layer0`, `D2Stream`): every stage
+  keeps x27 = 4032 (`LaneRegs.stride`), so stages 1..7 no longer reload it; the header of each of those
+  stages ends with a `jal` over the two former reload words (`HopSite`, `prelude l = 2`): **-7**.
+* Scratch hop in the top prologue (`R5Prologue`, `RCHigh`): x24 = 7650410528 (set before stage 8) is kept
+  by every D2 stage (new `LaneRegs.scratch` field, checked in every stage header), so word 261031 is
+  `jal x0,+12` over the three x24 words; the prologue is 4 + 1 + 4 = 9 steps (`prologue_runs`): **-2**.
+
+`RDCut`, `RDCommit`, `RDAssembly`, `Solution.lean` and `claim.json` carry the new totals.
+`programs.json` differs from the previous version only in commit words 81949, 81953..81986, 250196,
+250759, 251444, 252732, 253995, 256369, 258337, 259738 and 261031.
+
+Use `python3 verifier/check_submission.py` with this directory as argument
+for admission. On a supported host use `python3 scripts/run.py --track`
+with `commit-golf-96-32-product` or `commit-golf-96-32-pareto` for verification.
+The repository's default build does not select 96-byte compression.
+
+## Earlier versions (historical scores)
+
+
 # Commit prefix, stage-7 header hop and compact cap slots
 
 `Certificate submission 69353 836024890 93585` gives **836,118,475 cycles**
