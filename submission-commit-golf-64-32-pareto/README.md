@@ -1,36 +1,27 @@
-# Initial submission: commit-golf-64-32-pareto
+# Carry the block cursor through the paired writer
 
-This is the compression-only salted binary Merkle baseline from the original
-Pareto track, adapted to the 64→32-byte compression / 30-cycle permutation contract.
-Compression costs eight cycles. The programs make no permutation calls, so their
-cycle claims are unchanged. The general interpreter cost helper allows the new
-permutation price.
+The two 64→32 tracks use the same programs and certificate. Relative to
+`6ddee385-9948-463d-b6ae-7402354210d0`, this changes only the opening image.
 
-Each leaf absorbs eight 32-byte message blocks starting from a private 32-byte
-salt. Parent nodes compress two child digests. An opening contains a salt and
-24 sibling digests for each opened leaf. Each public oracle call consumes one
-query regardless of its cycle cost.
+| Bound | v4 | This version |
+| --- | ---: | ---: |
+| Commitment cycles | 1,195,641,267 | 1,195,641,267 |
+| Opening cycles | 91,787 | 90,635 |
+| Total cycles | 1,195,733,054 | 1,195,731,902 |
+| Proof bytes | 66,736 | 66,736 |
+| Product | 79,798,441,091,744 | 79,798,364,211,872 |
 
-The claimed bounds for a full commitment and an opening of 128 leaves are:
+The commitment stores adjacent height-six roots in the gap between two
+64-leaf groups. The height-seven/eight pass retains only height eight.
+`C19B/OpenCache.lean` now saves the block address from the height-five
+lookup in `x12` once the merge into scratch is complete. `C19B/OpenPath.lean`
+uses that register for the height-six sibling and reconstructs height seven
+inline. `C20B/Cached.lean`, `CachedPath.lean` and `RetainedK.lean` prove the
+corresponding memory reads and writer transitions. Neither sibling depends
+on an assumed external cache. Saving one multiply, two other address operations
+and four jumps, less the register copy, removes nine cycles per requested leaf.
 
-| Claim | Bound |
-| --- | ---: |
-| Proof bytes | 102,400 |
-| Commitment cycles | 3,959,423,012 |
-| Opening cycles | 48,670 |
-
-The track scores `[commitCycles + openingCycles, proofBytes]`.
-
-`programs.json` delivers the three machine images and their ABI. `Solution.lean`
-assembles the complete certificate and proves equality with the generated artifact.
-The supporting `CommitGolfCandidate/` modules prove execution, resource bounds,
-completeness, binding, and hiding for those images.
-
-From the repository root, on a supported Linux verifier host:
-
-```sh
-bash scripts/setup.sh
-python3 scripts/run.py --track commit-golf-64-32-pareto
-```
-
-See [RULES.md](../RULES.md) for the trusted contract and verifier requirements.
+The wire format, checker, ABI, oracle schedule and security statements are
+unchanged. For the stock verifier, run `bash scripts/setup.sh` and then
+`python3 scripts/run.py --track commit-golf-64-32-product` or
+`python3 scripts/run.py --track commit-golf-64-32-pareto` on supported Linux.
