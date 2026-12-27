@@ -5,9 +5,10 @@ set_option Elab.async false
 namespace CommitGolfCandidate.R4
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 open Late (pcAt rowAddress nodeAddress)
-/-- Stage 7 enters with a jump over ten words: stage 6 leaves `x10`/`x12` at stage 7's start. -/
-def hop (d : Width) := if d.val=7 then 10 else 0
-def hopSteps (d : Width) := if d.val=7 then 1 else 0
+/-- Stage 7 enters with a jump over ten words: stage 6 leaves `x10`/`x12` at stage 7's start.
+    Stage 6 enters with a jump over four words and forms `x10`/`x12` from `x26` in 3 words each. -/
+def hop (d : Width) := if d.val=7 then 10 else if d.val=6 then 4 else 0
+def hopSteps (d : Width) := if d.val=7 ∨ d.val=6 then 1 else 0
 def header (d : Width) :=
   (List.range (bodyPC d-stagePC d-hop d)).map fun j=>match getOp (stagePC d+hop d+j) with | some (.base i)=>i | _=>Instr.EBREAK
 def seed (d : Width) : Late.KnownRegs
@@ -23,6 +24,7 @@ def EnterFacts (d : Width) : Prop :=
   let r:=ops.foldl Late.knownStep (seed d)
   (ops.all Late.setupOp=true) ∧ listed (stagePC d+hop d) ops ∧ stagePC d+hop d+ops.length=bodyPC d ∧
     (d.val=7 → hasOp (stagePC d) (.JAL .x0 40)=true ∧ pcAt (stagePC d)+signExtend21 40=pcAt (stagePC d+hop d)) ∧
+    (d.val=6 → hasOp (stagePC d) (.JAL .x0 16)=true ∧ pcAt (stagePC d)+signExtend21 16=pcAt (stagePC d+hop d)) ∧
     r .x10=some (Z (rowAddress d 0)) ∧ r .x12=some (Z (nodeAddress (d.val+1) 0)) ∧
     r .x5=some 0 ∧ r .x13=some 0 ∧ r .x11=some 96 ∧ r .x26=some 4294971392 ∧
     r .x28=some 16383 ∧ (0<bulkCount d → r .x19=some (Z (rowAddress d (bulkCount d))))
@@ -45,18 +47,23 @@ theorem enter (o : Oracle) (d : Width) (hd : 6≤d.val ∧ d.val<8) (s0 : Machin
     (carry : d.val=7 → s0.getReg .x10=Z (rowAddress d 0) ∧ s0.getReg .x12=Z (nodeAddress (d.val+1) 0)) :
     ∃ t,MRun o s0 (hopSteps d+(header d).length) t (hopSteps d+(header d).length) 0 ∧ t.mem=s0.mem ∧ t.pc=pcAt (bodyPC d) ∧
       Pointers d 0 t ∧ (0<bulkCount d → t.getReg .x19=Z (rowAddress d (bulkCount d))) := by
-  obtain ⟨safe,code,last,jmp,a,b,c,k,w,rt,m,lim⟩:=facts d hd
+  obtain ⟨safe,code,last,jmp7,jmp6,a,b,c,k,w,rt,m,lim⟩:=facts d hd
   obtain ⟨s,hopRun,pc,regs,smem⟩ : ∃ s,MRun o s0 (hopSteps d) s (hopSteps d) 0 ∧ s.pc=pcAt (stagePC d+hop d) ∧
       (∀ r,s.getReg r=s0.getReg r) ∧ s.mem=s0.mem := by
     by_cases h7 : d.val=7
     · refine ⟨s0.setPC (pcAt (stagePC d+hop d)),?_,rfl,fun _=>rfl,rfl⟩
-      have j:=jmp h7
-      rw [hopSteps,if_pos h7]
+      have j:=jmp7 h7
+      rw [hopSteps,if_pos (Or.inl h7)]
       apply DetRun.step1 (hasOp_sound j.1 s0 pc0)
       change some (s0.setPC (s0.pc+signExtend21 40))=_
       rw [pc0,j.2]
-    · refine ⟨s0,?_,by simp only [hop,h7,↓reduceIte,Nat.add_zero];exact pc0,fun _=>rfl,rfl⟩
-      rw [hopSteps,if_neg h7];exact DetRun.refl _ _ _
+    · have h6 : d.val=6 := by omega
+      refine ⟨s0.setPC (pcAt (stagePC d+hop d)),?_,rfl,fun _=>rfl,rfl⟩
+      have j:=jmp6 h6
+      rw [hopSteps,if_pos (Or.inr h6)]
+      apply DetRun.step1 (hasOp_sound j.1 s0 pc0)
+      change some (s0.setPC (s0.pc+signExtend21 16))=_
+      rw [pc0,j.2]
   let ops:=header d
   let t:=ops.foldl execInstrBr s
   have all (x : Instr) (hx : x∈ops) : Late.setupOp x:=List.all_eq_true.mp safe x hx

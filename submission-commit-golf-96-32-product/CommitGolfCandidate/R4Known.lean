@@ -12,13 +12,14 @@ def recordReg (q : KnownRegs) (dst : Reg) (v : Option Word) : KnownRegs :=
   fun r => if dst=r then v else q r
 
 def knownStep (q : KnownRegs) : Instr → KnownRegs
+  | .LUI d n => recordReg q d (some (((n.zeroExtend 32) <<< 12).signExtend 64))
   | .ADDI d r n => recordReg q d ((q r).map (· + signExtend12 n))
   | .SLLI d r n => recordReg q d ((q r).map (fun v : Word => v <<< n.toNat))
   | .ADD d a b => recordReg q d (do return (←q a)+(←q b))
   | _ => fun _ => none
 
 def setupOp : Instr → Bool
-  | .ADDI d _ _ | .SLLI d _ _ | .ADD d _ _ => d != .x0
+  | .LUI d _ | .ADDI d _ _ | .SLLI d _ _ | .ADD d _ _ => d != .x0
   | _ => false
 
 private theorem updated_agrees (q : KnownRegs) (s : MachineState) (dst : Reg) (v : Word) (w : Option Word)
@@ -36,6 +37,9 @@ private theorem updated_agrees (q : KnownRegs) (s : MachineState) (dst : Reg) (v
 private theorem known_step_sound (q : KnownRegs) (s : MachineState) (op : Instr) (ok : setupOp op)
     (good : Agrees q s) : Agrees (knownStep q op) (execInstrBr s op) := by
   cases op <;> simp only [setupOp, bne_iff_ne, Bool.false_eq_true] at ok
+  case LUI dst n =>
+    apply updated_agrees _ _ _ _ _ ok good
+    intro z hz; exact Option.some.inj hz
   case ADDI dst r n =>
     apply updated_agrees _ _ _ _ _ ok good
     intro z hz
@@ -73,6 +77,7 @@ theorem header_properties (ops : List Instr) (s : MachineState) (sane : ∀ op �
     obtain ⟨m,p⟩ := ih (execInstrBr s op) (fun x hx => sane x (by simp [hx]))
     have step : (execInstrBr s op).mem=s.mem ∧ (execInstrBr s op).pc=s.pc+4 := by
       cases op <;> simp [setupOp] at valid
+      case LUI dst _ => cases dst <;> exact ⟨rfl,rfl⟩
       all_goals rename_i dst _ _; cases dst <;> exact ⟨rfl,rfl⟩
     refine ⟨m.trans step.1, ?_⟩
     rw [List.foldl_cons,p,step.2,List.length_cons]
