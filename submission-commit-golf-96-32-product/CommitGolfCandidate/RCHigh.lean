@@ -9,11 +9,11 @@ attribute [local irreducible] execute readBuffer treeNode
 theorem computed (o : Oracle) (base : Nat→Output) (s : MachineState) (pc:s.pc=pcAt 250196) (md:RungD.Stream.Mode s)
     (st:TreeState o.compression base s 8 s) (blank:∀ a n,5366616544≤a → a+n≤5905584160 → readBuffer s a n=0) :
     ∃ z,Common z ∧ TreeState o.compression base s 24 z ∧
-      (∀ fuel, o.run (execute commitImage (704819+fuel) s true)=
-        pure (⟨.success,exited z,2203232,214059⟩,214059)) ∧
+      (∀ fuel, o.run (execute commitImage (704818+fuel) s true)=
+        pure (⟨.success,exited z,2203231,214059⟩,214059)) ∧
       readBuffer (exited z) rootDestination 32=treeNode o.compression base 24 0 := by
-  obtain ⟨w,high,atPlain,mode,x24w,hs⟩:=RungD.Stream.high o base s pc md st blank
-  obtain ⟨cm,mem,ip⟩:=R5.prologue_common w atPlain mode x24w
+  obtain ⟨w,high,atPlain,mode,x27w,x24w,hs⟩:=RungD.Stream.high o base s pc md st blank
+  obtain ⟨cm,mem,ip⟩:=R5.prologue_common w atPlain mode x24w x27w
   obtain ⟨z,atEnd,ctx,full,path⟩:=passes o base s (R5.prologueState w) ip cm (transfer_tree hs mem) 8 le_rfl
   rw [sums.1,sums.2.1,sums.2.2] at path
   have joined:=runs_comp (R5.prologue_runs o w atPlain) path
@@ -22,7 +22,7 @@ theorem computed (o : Oracle) (base : Nat→Output) (s : MachineState) (pc:s.pc=
   refine ⟨z,ctx,full,?_,?_⟩
   · intro fuel
     have run:=total (fuel+14)
-    rw [show fuel+14+(703342+(9+1454))=704819+fuel by omega,halt fuel,oracle_run_pure,pure_bind] at run
+    rw [show fuel+14+(703342+(8+1454))=704818+fuel by omega,halt fuel,oracle_run_pure,pure_bind] at run
     exact run
   · have node:=full.nodes 24 le_rfl 0 (by decide)
     have copy:=exited_root z ctx

@@ -17,7 +17,7 @@ private theorem sums : charged stageSteps 7=483288 ∧ charged totalQ 7=170193 �
     count (height 0)*calls (height 0)=43692 := by decide +kernel
 theorem high (o : Oracle) (base : Nat→Output) (s : MachineState) (pc:s.pc=pcAt 250196) (md:Mode s)
     (low:TreeState o.compression base s 8 s) (blank:∀ a n,5366616544≤a → a+n≤5905584160 → readBuffer s a n=0) :
-    ∃ u,Run o s u 703342 2200537 213885 ∧ u.pc=pcAt 261027 ∧ Mode u ∧ u.getReg .x24=7650410528 ∧ TreeState o.compression base s 16 u := by
+    ∃ u,Run o s u 703342 2200537 213885 ∧ u.pc=pcAt 261027 ∧ Mode u ∧ u.getReg .x27=4032 ∧ u.getReg .x24=7650410528 ∧ TreeState o.compression base s 16 u := by
   obtain ⟨a,start,pa,mode,x24,frame,lo,hi⟩:=init o s pc md
   have st:=lowFrame low frame
   have fresh:Fresh (words a) (floorAt 8 0):=by
@@ -47,8 +47,8 @@ theorem high (o : Oracle) (base : Nat→Output) (s : MachineState) (pc:s.pc=pcAt
       have total:=S5Machine.runs_comp go run
       change Run o a0 t (charged stageSteps k+stageSteps l) ((charged stageSteps k+stageSteps l)+7*(charged totalQ k+totalQ l)) (charged totalQ k+totalQ l)
       simpa only [totalQ,Nat.mul_add,Nat.add_assoc,Nat.add_left_comm,Nat.add_comm] using total
-  obtain ⟨t,run,ep,mt,_,yt,tree,_⟩:=chain 7 le_rfl
+  obtain ⟨t,run,ep,mt,xt,yt,tree,_⟩:=chain 7 le_rfl
   rw [sums.1,sums.2.1] at run
   rw [sums.2.2.1,sums.2.2.2] at first
-  exact ⟨t,S5Machine.runs_comp (S5Machine.runs_comp start first) run,ep,mt,yt,tree⟩
+  exact ⟨t,S5Machine.runs_comp (S5Machine.runs_comp start first) run,ep,mt,xt,yt,tree⟩
 end CommitGolfCandidate.RungD.Stream
