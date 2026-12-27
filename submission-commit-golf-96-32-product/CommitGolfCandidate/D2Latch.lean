@@ -9,7 +9,7 @@ attribute [local irreducible] R4.DetRun R4.submission R4.listed R4.getOp execute
 def backCost (t : Nat) := incrLength t + (if t % 126 = 125 then (if t + 1 < 174762 then 2 else 1) else 0)
 private theorem branchLoop (o : Oracle) (s : MachineState) (pc : s.pc = pcAt 209043) (live : (s.getReg .x23).ult (s.getReg .x28) = true) :
     ∃ u, MRun o s 2 u 2 0 ∧ u.pc = pcAt 81987 ∧ u.mem = s.mem ∧ ∀ q, u.getReg q = s.getReg q := by
-  let a := execInstrBr s (.BGEU .x23 .x28 3944)
+  let a := execInstrBr s (.BGEU .x23 .x28 3968)
   have br : MRun o s 1 a 1 0 := DetRun.step1 (hasOp_sound loopSite.1 s pc) rfl
   have ip : a.pc = pcAt 209044 := by simp [a, execInstrBr, live]; exact pc_step_idx s 209043 pc
   let u := a.setPC (pcAt 81987)
@@ -19,12 +19,12 @@ private theorem branchLoop (o : Oracle) (s : MachineState) (pc : s.pc = pcAt 209
   have eq : a = s.setPC (s.pc + 4) := by simp [a, execInstrBr, live]
   exact ⟨u, br.trans jump, rfl, (by change a.mem = s.mem; rw [eq]; rfl), fun q => by change a.getReg q = s.getReg q; rw [eq]; rfl⟩
 private theorem branchDone (o : Oracle) (s : MachineState) (pc : s.pc = pcAt 209043) (done_ : (s.getReg .x23).ult (s.getReg .x28) = false) :
-    ∃ u, MRun o s 1 u 1 0 ∧ u.pc = pcAt 210029 ∧ u.mem = s.mem ∧ ∀ q, u.getReg q = s.getReg q := by
-  let a := execInstrBr s (.BGEU .x23 .x28 3944)
+    ∃ u, MRun o s 1 u 1 0 ∧ u.pc = pcAt 210035 ∧ u.mem = s.mem ∧ ∀ q, u.getReg q = s.getReg q := by
+  let a := execInstrBr s (.BGEU .x23 .x28 3968)
   have br : MRun o s 1 a 1 0 := DetRun.step1 (hasOp_sound loopSite.1 s pc) rfl
-  have eq : a = s.setPC (s.pc + signExtend13 3944) := by simp [a, execInstrBr, done_]
+  have eq : a = s.setPC (s.pc + signExtend13 3968) := by simp [a, execInstrBr, done_]
   refine ⟨a, br, ?_, (by rw [eq]; rfl), fun q => by rw [eq]; rfl⟩
-  rw [eq]; change s.pc + signExtend13 3944 = _; rw [pc]; rfl
+  rw [eq]; change s.pc + signExtend13 3968 = _; rw [pc]; rfl
 /-- All comparisons before the last occur at least 126 tiles earlier.
     Only the final period reaches the high part of the mask register. -/
 private theorem beforeEnd (n : Nat) (lt : n + 126 ≤ 174762) :
@@ -65,7 +65,7 @@ theorem latch (o : Oracle) (s : MachineState) (t : Nat) (bt : t < 174762) (pos :
     · have eq : (u.getReg .x23).ult (u.getReg .x28) = false := by
         rw [cursor, fx.mask, show t + 1 = 174762 by omega]; decide
       obtain ⟨v, done_, pc', m, regs⟩ := branchDone o u ip eq
-      have target : tilePC (t + 1) = 210029 := by simp [tilePC, more]
+      have target : tilePC (t + 1) = 210035 := by simp [tilePC, more]
       have bill : backCost t = 5 := by simp [backCost, len, edge126, more]
       rw [bill, target]; exact ⟨v, go.trans done_, pc', m.trans mem, fx.stable (fun q _ => regs q)⟩
   · have bill : backCost t = incrLength t := by simp [backCost, edge126]

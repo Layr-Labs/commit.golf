@@ -1,3 +1,43 @@
+# Re-scheduling the one-shot ragged tile
+
+`Certificate submission 69353 836024906 93890` gives **836,118,796 cycles**
+and **69,353 proof bytes**: product **57,987,346,858,988**.
+Relative to `ac2e5b31-a4a2-44d3-9d8d-1d5808d43b16`,
+this removes **6 cycles** without changing the commitment, the proof format,
+or the set of oracle calls and their operands.
+
+* `D2CoreRagged` re-schedules the 64-leaf suffix. Four calls move so that
+  each is reachable from its predecessor with fewer pointer-setup
+  instructions; one `.rowVia` that re-establishes an already live pointer
+  is removed; and one `.ptr`/`.chain` pair whose combined displacement of
+  2,040 bytes fits a signed 12-bit immediate is merged into a single `.ptr`.
+  The 236 oracle calls and their operands are unchanged and the tile's final
+  state is unchanged; only the order of issue and the addressing between
+  calls differ. The core falls from 729 to 723 instructions. `RDPlanSpec`
+  and `RDGroup` carry the new length and group size. Re-scheduling re-derives the
+  addressing between every pair of consecutive calls: of the 236 transitions, 86
+  are unchanged and 150 are expressed differently, of which eight change the
+  instruction count (seven save one, one costs one) and 142 are equal-cost
+  alternatives.
+* The suffix is entered only by the terminating branch and is never fallen
+  into, so the six freed words come from the unexecuted padding before it.
+  `D2ROMSites` and `D2BumpSites` place the core six words later at 210035
+  and widen the branch displacement to 3,968; `D2Latch` follows. The finish
+  block, the mask restore and the continuation at word 210765 do not move.
+  `RDLoop`, `RDCut`, `RDCommit` and `RDAssembly` carry the six cycles
+  through the remaining phases; cache construction now uses 176,230,210
+  steps and 605,622,103 cycles for 61,341,699 calls.
+
+Only the commit image changes in `programs.json`; the opening and check
+images are byte-identical to the base.
+
+Use `python3 verifier/check_submission.py` with this directory as argument
+for admission. On a supported host use `python3 scripts/run.py --track`
+with `commit-golf-96-32-product` or `commit-golf-96-32-pareto` for verification.
+The repository's default build does not select 96-byte compression.
+
+## Earlier versions (historical scores)
+
 # Shared period marker and path-selective triple rebuild
 
 `Certificate submission 69353 836024912 93890` gives **836,118,802 cycles**
@@ -18,13 +58,6 @@ this removes **2,281 cycles** without changing the checker or wire format.
   A full iteration costs 304 cycles and 26 calls, the boundary case 147
   cycles and 12 calls. Rebuild costs at most `40 + 128*304 = 38952`
   cycles, saving 896. The batch writer still costs 54,938 cycles.
-
-Use `python3 verifier/check_submission.py` with this directory as argument
-for admission. On a supported host use `python3 scripts/run.py --track`
-with `commit-golf-96-32-product` or `commit-golf-96-32-pareto` for verification.
-The repository's default build does not select 96-byte compression.
-
-## Earlier versions (historical scores)
 
 # One message cursor and path-selective rebuilding
 

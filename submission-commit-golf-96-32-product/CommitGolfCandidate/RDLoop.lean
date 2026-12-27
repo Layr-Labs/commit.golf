@@ -50,14 +50,14 @@ theorem tiles (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip : s.p
     rw [steps, cycles] at run
     exact ⟨v, by simpa only [Nat.mul_succ] using run, vp, vf, next.same mem⟩
 theorem cacheLoop (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip : s.pc = Late.pcAt 81952) (e : Env s)
-    (st : State o m r 0 s) : ∃ u, MRun o s 176230216 u 605622109 61341699 ∧ u.pc = Late.pcAt 210765 ∧ Env u ∧
+    (st : State o m r 0 s) : ∃ u, MRun o s 176230210 u 605622103 61341699 ∧ u.pc = Late.pcAt 210765 ∧ Env u ∧
       u.getReg .x28 = 16383 ∧ State o m r 174763 u := by
   obtain ⟨v, head, pc, mem, fx⟩ := setup o s ip e
   obtain ⟨a, bulk, pa, fa, sa⟩ := tiles o m r v pc fx (st.same mem) 174762 le_rfl
   obtain ⟨site, tail⟩ := raggedListed
-  have len : (instructions (174762 % 126) raggedCore).length = 729 := (instructions_length _ 0 _).trans raggedFacts.2.2.2.2.1
-  have end_ : listed (210029 + (instructions (174762 % 126) raggedCore).length) (instructions (174762 % 126) (finishOps (174762 % 42))) := by rw [len]; exact tail
-  obtain ⟨b, body, pb, fb, data, out, _⟩ := groupRun o (inputs o m r 174762) 174762 210029 le_rfl (Or.inl rfl) a fa pa raggedCore raggedFacts site end_ (startGroup le_rfl sa)
+  have len : (instructions (174762 % 126) raggedCore).length = 723 := (instructions_length _ 0 _).trans raggedFacts.2.2.2.2.1
+  have end_ : listed (210035 + (instructions (174762 % 126) raggedCore).length) (instructions (174762 % 126) (finishOps (174762 % 42))) := by rw [len]; exact tail
+  obtain ⟨b, body, pb, fb, data, out, _⟩ := groupRun o (inputs o m r 174762) 174762 210035 le_rfl (Or.inl rfl) a fa pa raggedCore raggedFacts site end_ (startGroup le_rfl sa)
   -- Restore the plain 14-bit mask once, immediately before the two upper passes.
   let restore : List Instr := [.LUI .x28 4, .ADDI .x28 .x28 4095]
   have p : b.pc = Late.pcAt 210763 := pb
