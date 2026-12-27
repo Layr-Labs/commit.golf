@@ -137,7 +137,7 @@ private theorem after_seven (o : Oracle) {s v : MachineState} {d : Digest}
   exact ⟨pw,cut_state hv dst⟩
 
 theorem reload_seven {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
-    (ok : Matches o m salts r) (i : Index) {s : MachineState} (pc : At 3257 s) (stored : Stored r.2 s)
+    (ok : Matches o m salts r) (i : Index) {s : MachineState} (pc : At 3256 s) (base : BlockCursor s) (stored : Stored r.2 s)
     (tag : s.getReg .x5 = 0) (len : s.getReg .x11 = 64) (kind : s.getReg .x13 = 0)
     (x4 : s.getReg .x4 = 92160#64) (x8 : s.getReg .x8 = 4848661488#64) (idx : s.getReg .x19 = bv i.val) :
     Reaches o s (fun t => At 3269 t ∧ Reload s t ∧ t.getReg .x27 = bv 0 ∧
@@ -146,7 +146,7 @@ theorem reload_seven {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r
   refine (fixedStraight (o:=o) pc seven_code (seven_ok _)).reaches.bind ?_
   rintro _ ⟨pt,rfl⟩
   let t := seq j sevenCode
-  have rr := seven_row (s:=j) tag len kind x4 x8
+  have rr := seven_row (s:=j) base tag len kind x4 x8
   have il : i.val < 16777216 := i.isLt
   have half := (xor_parts (i.val/128)).1
   have eq : (j.getReg .x19).toNat = i.val := by

@@ -18,15 +18,15 @@ def cacheCode : List Instr := [
   .ANDI .x1 .x3 576, .ADD .x10 .x6 .x1, .ADDI .x10 .x10 3776,
   .ANDI .x1 .x3 96, .ADD .x27 .x6 .x1, .ADDI .x27 .x27 4032,
   .ADDI .x12 .x26 768,
-  .SRLI .x1 .x19 5, .ANDI .x1 .x1 1, .SUB .x1 .x0 .x1,
+  .SLLI .x1 .x19 58, .SRAI .x1 .x1 63,
   .XOR .x1 .x1 .x3, .XOR .x27 .x27 .x12, .AND .x27 .x27 .x1, .XOR .x27 .x27 .x12]
 
 def chosenAt (i : Nat) := if i/32%2 = i/64%2 then 2816 else spare (i/64)
 
 theorem cache_code : covers 3198 cacheCode = true := by decide +kernel
-theorem cache_hash : atWord 3218 = some .ECALL := by decide +kernel
-theorem cache_trim : trimOp 3219 1 := Or.inr ⟨rfl,by decide +kernel⟩
-theorem cache_field : covers 3221 (fieldB 152 48) = true := by decide +kernel
+theorem cache_hash : atWord 3217 = some .ECALL := by decide +kernel
+theorem cache_trim : trimOp 3218 1 := Or.inr ⟨rfl,by decide +kernel⟩
+theorem cache_field : covers 3220 (fieldB 152 48) = true := by decide +kernel
 
 theorem cache_ok (s : MachineState) : linearOK s cacheCode := by
   simp only [cacheCode,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
@@ -39,6 +39,33 @@ private theorem getBit (z : Word) (j : Nat) :
     (z >>> j) &&& signExtend12 1 = bv (z.toNat / 2^j % 2) := by
   obtain ⟨n,hn,lt⟩ := bit1 (z >>> j)
   rw [hn,and1 hn lt,BitVec.toNat_ushiftRight,Nat.shiftRight_eq_div_pow]
+
+/-- Move bit j to the sign position and replicate it across the word. -/
+private theorem signMask (z : Word) (j n : Nat) (h : j+n=63) :
+    BitVec.sshiftRight (z <<< n) 63 = 0#64 - ((z >>> j) &&& signExtend12 1) := by
+  have bit : (z >>> j) &&& signExtend12 1 = if z.getLsbD j then 1#64 else 0#64 := by
+    rw [show signExtend12 1 = 1#64 by decide]
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    cases e : z.getLsbD j <;> cases i <;>
+      simp [BitVec.getLsbD_and,BitVec.getLsbD_ushiftRight,BitVec.getLsbD_one,e]
+  rw [bit]
+  have msb : (z <<< n).msb = z.getLsbD j := by
+    rw [BitVec.msb_eq_getLsbD_last,BitVec.getLsbD_shiftLeft]
+    simp [show 64-1-n=j by omega,show n ≤ 64-1 by omega]
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  rw [BitVec.getLsbD_sshiftRight,msb]
+  have eq : (if 63+i < 64 then (z <<< n).getLsbD (63+i) else z.getLsbD j) = z.getLsbD j := by
+    split
+    · have : i = 0 := by omega
+      subst i; exact msb
+    · rfl
+  rw [eq]
+  cases e : z.getLsbD j
+  · simp [Nat.not_le.mpr hi]
+  · rw [ite_eq_left rfl,show 0#64 - 1#64 = BitVec.allOnes 64 by decide,BitVec.getLsbD_allOnes]
+    simp [Nat.not_le.mpr hi,hi]
 
 private theorem mux (v : Word) (a b : Nat) (ha : a < 2) (hb : b < 2) :
     ((v ^^^ bv 2816) &&& ((0#64 - bv a) ^^^ (0#64 - bv b))) ^^^ bv 2816 =
@@ -84,8 +111,8 @@ theorem cache_regs {s : MachineState} (lo : Low s) (k : Consts s) :
       congr 1 <;> omega
     rw [eq,show signExtend12 3776 = BitVec.ofNat 64 (2^64-320) by decide,back_off _ _ (by decide)]
   · change (((base + (mask &&& signExtend12 96) + signExtend12 4032) ^^^ (s.getReg .x26 + signExtend12 768)) &&&
-      ((0#64 - ((z >>> (5 : Nat)) &&& signExtend12 1)) ^^^ mask)) ^^^ (s.getReg .x26 + signExtend12 768) = bv (chosenAt z.toNat)
-    rw [sp,d,em,getBit,show (2:Nat)^5=32 by decide,mux _ _ _ (by omega) (by omega),chosenAt]
+      (BitVec.sshiftRight (z <<< (58 : Nat)) 63 ^^^ mask)) ^^^ (s.getReg .x26 + signExtend12 768) = bv (chosenAt z.toNat)
+    rw [sp,d,em,signMask z 5 58 rfl,getBit,show (2:Nat)^5=32 by decide,mux _ _ _ (by omega) (by omega),chosenAt]
     split <;> rfl
 
 /-- Copy the block base to x12 once its scratch destination is dead. The
@@ -94,7 +121,7 @@ def holdBlock : List Instr := [.ADDI .x12 .x6 0]
 def BlockCursor (s : MachineState) : Prop :=
   s.getReg .x12 = (s.getReg .x19 >>> (7 : Nat)) * s.getReg .x4 + s.getReg .x8
 
-theorem hold_code : covers 3220 holdBlock = true := by decide +kernel
+theorem hold_code : covers 3219 holdBlock = true := by decide +kernel
 theorem hold_ok (s : MachineState) : linearOK s holdBlock := by
   simp [holdBlock,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,instructionCycles,pcSet]
 theorem hold_keep (s : MachineState) : Keep s (seq s holdBlock) :=
@@ -115,7 +142,7 @@ theorem BlockCursor.move {s t : MachineState} (h : BlockCursor s) (k : Stable s 
 
 theorem cachedB {s : MachineState} {a b u : Nat} (pc : At 3198 s) (lo : Low s) (k : Consts s)
     (cur : CursorX a b u s) (hu : u < 64) (aw : Space a 392) (bw : Window b) :
-    Seg s (44+5*((u+48)/64)) 1 (fun t => At 3237 t ∧ Keep s t ∧ BlockCursor t ∧
+    Seg s (43+5*((u+48)/64)) 1 (fun t => At 3236 t ∧ Keep s t ∧ BlockCursor t ∧
       Cursor a (b+8*((u+48)/64)) ((u+48)%64) t) := by
   let i := (s.getReg .x19).toNat
   let t := seq s cacheCode
@@ -123,11 +150,11 @@ theorem cachedB {s : MachineState} {a b u : Nat} (pc : At 3198 s) (lo : Low s) (
   obtain ⟨x,y,r⟩ := cache_regs lo k
   have row : Row (twins (i/64)) 2816 (t.getReg .x6).toNat t := row_any _ _ lo.tag x lo.bytes y lo.kind
   have code := straight pc cache_code (cache_ok s)
-  rw [show price cacheCode = 23 from rfl] at code
-  rw [show 44+5*((u+48)/64)=23+(8+(1+(1+(11+5*((u+48)/64))))) by omega]
+  rw [show price cacheCode = 22 from rfl] at code
+  rw [show 43+5*((u+48)/64)=22+(8+(1+(1+(11+5*((u+48)/64))))) by omega]
   refine code.bind (a := 8+(1+(1+(11+5*((u+48)/64))))) (b := 1) ?_
   rintro _ ⟨pt,rfl⟩
-  refine (compress (p := 3218) pt cache_hash row (by unfold twins;omega) (by decide)
+  refine (compress (p := 3217) pt cache_hash row (by unfold twins;omega) (by decide)
     (by unfold twins;omega) (by decide)).bind (a := 1+(1+(11+5*((u+48)/64)))) (b := 0) ?_
   rintro v ⟨pv,kv⟩
   refine (trim pv cache_trim (row.move kv).dst (by decide) (by decide)).bind (a := 1+(11+5*((u+48)/64))) (b := 0) ?_
@@ -138,18 +165,18 @@ theorem cachedB {s : MachineState} {a b u : Nat} (pc : At 3198 s) (lo : Low s) (
   refine (straight pw hold_code (hold_ok _)).bind (a := 11+5*((u+48)/64)) (b := 0) ?_
   rintro _ ⟨p',rfl⟩
   have cw' : CursorX a b u (seq w holdBlock) := ⟨cw.fast,cw.slow,cw.used⟩
-  apply (field_stepB (p := 3221) p' cache_field (by decide) hu (by decide) (row.move keep).bytes cw'
+  apply (field_stepB (p := 3220) p' cache_field (by decide) hu (by decide) (row.move keep).bytes cw'
     ((keep.reg .x27).trans r) (aw.field (by decide) (by decide)) (by decide) (by decide) bw read).imp
   rintro z ⟨pz,kz,cz⟩
   exact ⟨pz,(cache_keep s).trans (keep.keepR.trans ((hold_keep w).trans kz.keepR)),(hold_cursor (s := s) keep).move kz,cz⟩
 
 theorem pair45 : Piece (fun s => (Low s ∧ ∃ x, RootIn x s) ∧ Consts s)
-    (fun s => (Low s ∧ Consts s) ∧ BlockCursor s) 3183 3237 (48+48) 61 2 := by
+    (fun s => (Low s ∧ Consts s) ∧ BlockCursor s) 3183 3236 (48+48) 60 2 := by
   intro s a b u pc g cur hu aw bw
   obtain ⟨⟨lo,x,inp⟩,k⟩ := g
   have sum : (u+48)/64 + ((u+48)%64+48)/64 = (u+(48+48))/64 := by omega
   have rem : ((u+48)%64+48)%64 = (u+(48+48))%64 := by omega
-  rw [show 61+5*((u+(48+48))/64) = (17+5*((u+48)/64))+(44+5*(((u+48)%64+48)/64)) by omega,
+  rw [show 60+5*((u+(48+48))/64) = (17+5*((u+48)/64))+(43+5*(((u+48)%64+48)/64)) by omega,
     show (2:Nat) = 1+1 from rfl]
   have bw1 : Window (b+8*((u+48)/64)) :=
     (bw.next (8*((u+48)/64)) (8*(((u+48)%64+48)/64)) (by omega) (by omega)).front
@@ -165,12 +192,14 @@ theorem pair45 : Piece (fun s => (Low s ∧ ∃ x, RootIn x s) ∧ Consts s)
   exact cw
 
 /-- Height seven is transient during commitment. Rebuild it separately
-from the other block, after emitting the two cached lower fields. -/
+from the other block, after emitting the two cached lower fields. Bit 7
+selects the sign of the stride relative to the block cursor still in x12. -/
 def sevenCode : List Instr := [
-  .SRLI .x1 .x19 7,.XORI .x1 .x1 1,.MUL .x1 .x1 .x4,.ADD .x10 .x1 .x8,
+  .SLLI .x1 .x19 56, .SRAI .x1 .x1 63, .XOR .x3 .x1 .x4, .SUB .x3 .x3 .x1,
+  .ADD .x10 .x12 .x3,
   .ADDI .x10 .x10 4064,.ADDI .x12 .x0 0,.ADDI .x27 .x0 0]
 def sevenMask : List Instr := [.LD .x3 .x12 16,.SLLI .x3 .x3 18,.SRLI .x3 .x3 18,.SD .x12 .x3 16]
-theorem seven_code : covers 3257 sevenCode = true := by decide +kernel
+theorem seven_code : covers 3256 sevenCode = true := by decide +kernel
 theorem seven_mask : covers 3265 sevenMask = true := by decide +kernel
 
 theorem seven_ok (s : MachineState) : linearOK s sevenCode := by
@@ -194,22 +223,35 @@ theorem xor_parts (n : Nat) : (n ^^^ 1) / 2 = n / 2 ∧ (n ^^^ 1) % 2 = 1 - n % 
 
 def sevenX (n : Nat) := 4848661456+92160*((n/128) ^^^ 1)
 
-theorem bv_mul_add (z : Word) (a : Word) (k : Nat) (hk : a = bv k) :
-    z * 92160#64 + a = bv (k+92160*z.toNat) := by
-  have hz : z = bv z.toNat := by simp [bv]
-  conv_lhs => rw [hz,hk]
-  rw [bv,BitVec.ofNat_mul_ofNat,BitVec.ofNat_add_ofNat,Nat.add_comm,Nat.mul_comm]
-
-theorem x_seven {s : MachineState} (x4 : s.getReg .x4 = 92160#64) (x8 : s.getReg .x8 = 4848661488#64) :
+/-- The old source was base + (block XOR 1) * stride - 32. The two's
+complement sign adjustment (stride XOR mask) - mask gives ±stride. -/
+theorem x_seven {s : MachineState} (base : BlockCursor s)
+    (x4 : s.getReg .x4 = 92160#64) (x8 : s.getReg .x8 = 4848661488#64) :
     (seq s sevenCode).getReg .x10 = bv (sevenX (s.getReg .x19).toNat) := by
-  change ((s.getReg .x19 >>> (7:Nat)) ^^^ signExtend12 1) * s.getReg .x4 + s.getReg .x8 + signExtend12 4064 = _
-  rw [x4,x8,BitVec.add_assoc,bv_mul_add _ _ 4848661456 (by decide),BitVec.toNat_xor,
-    BitVec.toNat_ushiftRight,Nat.shiftRight_eq_div_pow];rfl
+  let z := s.getReg .x19
+  let m := BitVec.sshiftRight (z <<< (56 : Nat)) 63
+  change s.getReg .x12 + ((m ^^^ s.getReg .x4) - m) + signExtend12 4064 = bv (sevenX z.toNat)
+  unfold BlockCursor at base
+  rw [base,x4,x8]
+  have hm : m = 0#64 - bv (z.toNat/128%2) := by
+    unfold m; rw [signMask z 7 56 rfl,getBit,show (2:Nat)^7=128 by decide]
+  have hz : (s.getReg .x19 >>> (7:Nat)).toNat = z.toNat/128 := by
+    rw [BitVec.toNat_ushiftRight,Nat.shiftRight_eq_div_pow]
+  obtain ⟨half,low⟩ := xor_parts (z.toNat/128)
+  apply BitVec.eq_of_toNat_eq
+  rw [hm,BitVec.toNat_add,BitVec.toNat_add,BitVec.toNat_add,BitVec.toNat_mul,hz,sevenX,
+    show (92160#64).toNat = 92160 from rfl,show (4848661488#64).toNat = 4848661488 from rfl,
+    show (signExtend12 4064).toNat = 18446744073709551584 from rfl,bv,BitVec.toNat_ofNat,two_pow_64]
+  rcases Nat.mod_two_eq_zero_or_one (z.toNat/128) with h|h
+  · rw [h,show (((0#64 - bv 0) ^^^ 92160#64) - (0#64 - bv 0)).toNat = 92160 by decide]
+    omega
+  · rw [h,show (((0#64 - bv 1) ^^^ 92160#64) - (0#64 - bv 1)).toNat = 18446744073709459456 by decide]
+    omega
 
-theorem seven_row {s : MachineState} (tag : s.getReg .x5 = 0) (len : s.getReg .x11 = 64)
+theorem seven_row {s : MachineState} (base : BlockCursor s) (tag : s.getReg .x5 = 0) (len : s.getReg .x11 = 64)
     (kind : s.getReg .x13 = 0) (x4 : s.getReg .x4 = 92160#64) (x8 : s.getReg .x8 = 4848661488#64) :
     Row (sevenX (s.getReg .x19).toNat) 0 (s.getReg .x6).toNat (seq s sevenCode) :=
-  ⟨tag,x_seven x4 x8,len,rfl,kind,by rw [bv,BitVec.ofNat_toNat,BitVec.setWidth_eq];rfl⟩
+  ⟨tag,x_seven base x4 x8,len,rfl,kind,by rw [bv,BitVec.ofNat_toNat,BitVec.setWidth_eq];rfl⟩
 
 theorem sevenMaskStable {s : MachineState} (dst : s.getReg .x12 = bv 0) : Stable s (seq s sevenMask) := by
   refine ⟨?_,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩

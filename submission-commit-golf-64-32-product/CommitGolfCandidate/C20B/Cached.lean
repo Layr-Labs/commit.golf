@@ -55,7 +55,7 @@ theorem cached_emit (o : Oracle) (td : TD) (i : Index) {s : MachineState} {b : N
     (pc : At 3198 s) (low : Low s) (k : Consts s) (pick : Chosen i s)
     (stored : Stored td s) (hint : CachedPath td o i) (stream : StreamsL 152 (shadow s) b fs)
     (room : Room b (fs++[(192+48,nodes (sparse td) o.compression (((LENGTH+i.val)/2^5) ^^^ 1))])) :
-    Reaches o s (fun t => At 3237 t ∧ Keep s t ∧ Frame s t ∧ BlockCursor t ∧
+    Reaches o s (fun t => At 3236 t ∧ Keep s t ∧ Frame s t ∧ BlockCursor t ∧
       StreamsL 176 t b (fs++[(192+48,nodes (sparse td) o.compression (((LENGTH+i.val)/2^5) ^^^ 1))])) := by
   let g := i.val/64
   have hi : i.val < 16777216 := i.isLt
@@ -74,7 +74,7 @@ theorem cached_emit (o : Oracle) (td : TD) (i : Index) {s : MachineState} {b : N
   have l := st.hint (twins g) (by unfold twins; omega) (by unfold twins; omega) (by unfold twins; omega)
   have r := st.hint (twins g+32) (by unfold twins; omega) (by unfold twins; omega) (by unfold twins; omega)
   have len : LENGTH = 16777216 := rfl
-  refine (rebuild_cut o td (p := 3218) (n := rebuilt g) pt cache_hash cache_trim row
+  refine (rebuild_cut o td (p := 3217) (n := rebuilt g) pt cache_hash cache_trim row
     (by unfold twins;omega) (by decide) (by unfold twins;omega) (by decide)
     (by unfold rebuilt;omega) (by unfold rebuilt;omega) (if_pos (by unfold rebuilt;omega)).symm
     (l.trans hint.1) (r.trans hint.2.1)).reaches.bind ?_
@@ -98,7 +98,7 @@ theorem cached_emit (o : Oracle) (td : TD) (i : Index) {s : MachineState} {b : N
   rintro _ ⟨ph,rfl⟩
   have held : StreamsL 152 (shadow (seq v holdBlock)) b fs :=
     moved.move room.left (fun _ _ => rfl) ⟨moved.cursor.fast,moved.cursor.slow,moved.cursor.used⟩ rfl
-  apply (emitB o (p := 3221) ph cache_field (by decide) (by decide) (by decide) (by decide) (by decide)
+  apply (emitB o (p := 3220) ph cache_field (by decide) (by decide) (by decide) (by decide) (by decide)
     (low.keep keep).bytes held room ((same.reg .x27).trans args.2.2)
     (by unfold chosenAt spare;split <;> omega) (by unfold chosenAt spare proofBase;split <;> omega)
     val (local_top o td i (h := 5) (by decide) (by decide))).imp
@@ -112,7 +112,7 @@ theorem cached_pair (o : Oracle) (td : TD) (i : Index) {w : Nat} {l : List (Nat 
     (hint : CachedPath td o i) (jA : 524288 ≤ ((LENGTH+i.val)/2^4) ^^^ 1 ∧ ((LENGTH+i.val)/2^4) ^^^ 1 < LENGTH/2) :
     StageX 8 128 176 o td (fun s => PreRoot td o i w l (((LENGTH+i.val)/2^4) ^^^ 1) s ∧ Consts s)
       (fun s => ((Chosen i s ∧ s.getReg .x11 = 64 ∧ s.getReg .x13 = 0) ∧ Consts s) ∧ BlockCursor s)
-      3183 3237 [sibling td o i 4, sibling td o i 5] := by
+      3183 3236 [sibling td o i 4, sibling td o i 5] := by
   intro s b fs pc pre stored stream room extra
   obtain ⟨⟨L,x,hx,row,xa,xb⟩,k⟩ := pre
   have top := local_top o td i (h := 4) (by decide) (by decide)

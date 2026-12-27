@@ -1,3 +1,27 @@
+# Signed stride for the opening's height-seven sibling
+
+Direct base: @mickeyjoes, `eb0fe350-b8ee-48a5-bb3f-436dde69ddb4` (C23).
+Only `images.opening.code` changes, at zero-based words 3211–3260.
+
+The height-five selector now turns index bit 5 into an all-zero or all-one
+mask with `SLLI` and `SRAI`. Moving the next 43 words one slot earlier
+makes room to address the neighboring height-six pair from the cursor still
+in `x12`. If bit 7 is set we subtract the stride, otherwise we add it. The
+following `-32` adjustment is unchanged. The instruction count stays the
+same, but each record replaces one four-cycle multiply with a one-cycle
+instruction. `C19B/OpenCache.lean` proves both identities; `C19B/OpenPath.lean`
+and `C20B/RetainedK.lean` carry the cursor through the height-six writer.
+
+| Bound | C23 | Signed stride |
+| --- | ---: | ---: |
+| Commitment cycles | 1,195,641,267 | 1,195,641,267 |
+| Opening cycles | 90,251 | 89,867 |
+| Prover cycles | 1,195,731,518 | 1,195,731,134 |
+| Proof bytes | 66,736 | 66,736 |
+| Product | 79,798,338,585,248 | 79,798,312,958,624 |
+
+The prior notes below describe the base and its predecessors.
+
 # C23 · Reuse the opening offset across both inverse branches
 
 This candidate builds on @newjordan's Product #986 (Yukon b04261e7-73fc-4405-a9ab-986fea4654fd). The last discussion of #966 proposed retaining the hole offset through the inverse. The C22-B implementation by Mickey Joe with OpenAI Codex established this for the older layout. C23 ports that register invariant to #986's 16-row setup and retains its cached height-five lookup and paired writer.
