@@ -118,10 +118,6 @@ private theorem mask_mem (v : MachineState) (dst : v.getReg .x12 = bv 0) (z : Wo
     rw [dst];intro e;rw [e] at hz;exact (by decide : ¬32 ≤ (bv 0 + signExtend12 16).toNat) hz
   exact memFar v (cut46 (v.getMem (v.getReg .x12+signExtend12 16))) ne
 
-private theorem post_read (v : MachineState) (p : Word) :
-    readBuffer (v.setPC p) 0 32 = readBuffer v 0 32 := by
-  rw [read_digest_words _ 0 (by decide),read_digest_words v 0 (by decide)];rfl
-
 private theorem cut_state {s v : MachineState} {d : Digest}
     (hv : RowResult s v 0 d) (dst : v.getReg .x12 = bv 0) :
     Reload s (seq v sevenMask) ∧ (seq v sevenMask).getReg .x27 = s.getReg .x27 ∧
@@ -133,33 +129,21 @@ private theorem cut_state {s v : MachineState} {d : Digest}
   exact (cut_read v dst).trans (congrArg GradedParent.C2.T.Rows.narrowStore hv.1)
 
 private theorem after_seven (o : Oracle) {s v : MachineState} {d : Digest}
-    (pv : At 3598 v) (hv : RowResult s v 0 d) (dst : v.getReg .x12 = bv 0) :
+    (pv : At 3265 v) (hv : RowResult s v 0 d) (dst : v.getReg .x12 = bv 0) :
     Reaches o v (fun w => At 3269 w ∧ Reload s w ∧ w.getReg .x27 = s.getReg .x27 ∧
       readBuffer w 0 32 = GradedParent.C2.T.Rows.narrowStore d) := by
-  refine (fixedStraight (o:=o) pv seven_mask (seven_mask_ok dst)).reaches.bind ?_
-  rintro u ⟨pw,eu⟩
-  have h : Reload s u ∧ u.getReg .x27 = s.getReg .x27 ∧
-      readBuffer u 0 32 = GradedParent.C2.T.Rows.narrowStore d := by
-    rw [eu]; exact cut_state hv dst
-  have jump : FixedCut o u 1 1 0 (fun z => At 3269 z ∧ z = u.setPC (u.pc+signExtend21 2095820)) :=
-    fixedJumpB o (p:=3602) (q:=3269) (off:=2095820) pw (by decide +kernel) (by decide +kernel)
-  refine jump.reaches.imp ?_
-  rintro z ⟨pz,ez⟩
-  refine ⟨pz,?_⟩
-  rw [ez,post_read]
-  have tail : SameRegs u (u.setPC (u.pc+signExtend21 2095820)) := afterJump _ _
-  exact ⟨⟨h.1.keep.trans tail.keepR,h.1.mem,(tail.reg _).trans h.1.x2,(tail.reg _).trans h.1.x15,(tail.reg _).trans h.1.x22,(tail.reg _).trans h.1.x24⟩,(tail.reg .x27).trans h.2.1,h.2.2⟩
+  apply (fixedStraight (o:=o) pv seven_mask (seven_mask_ok dst)).reaches.imp
+  rintro _ ⟨pw,rfl⟩
+  exact ⟨pw,cut_state hv dst⟩
 
 theorem reload_seven {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
-    (ok : Matches o m salts r) (i : Index) {s : MachineState} (pc : At 3266 s) (stored : Stored r.2 s)
+    (ok : Matches o m salts r) (i : Index) {s : MachineState} (pc : At 3257 s) (stored : Stored r.2 s)
     (tag : s.getReg .x5 = 0) (len : s.getReg .x11 = 64) (kind : s.getReg .x13 = 0)
     (x4 : s.getReg .x4 = 92160#64) (x8 : s.getReg .x8 = 4848661488#64) (idx : s.getReg .x19 = bv i.val) :
     Reaches o s (fun t => At 3269 t ∧ Reload s t ∧ t.getReg .x27 = bv 0 ∧
       readBuffer t 0 32 = nodes (sparse r.2) o.compression (((LENGTH+i.val)/2^7) ^^^ 1)) := by
-  refine (fixedJumpB o (q:=3590) (off:=1296) pc (by decide +kernel) (by decide +kernel)).reaches.bind ?_
-  rintro _ ⟨p,rfl⟩
-  let j := s.setPC (s.pc+signExtend21 1296)
-  refine (fixedStraight (o:=o) p seven_code (seven_ok _)).reaches.bind ?_
+  let j := s
+  refine (fixedStraight (o:=o) pc seven_code (seven_ok _)).reaches.bind ?_
   rintro _ ⟨pt,rfl⟩
   let t := seq j sevenCode
   have rr := seven_row (s:=j) tag len kind x4 x8

@@ -52,10 +52,10 @@ theorem cached_target (i : Index) :
   · rw [Nat.xor_one_of_odd (Nat.odd_iff.mpr (by omega : (16777216+i.val)/32 % 2 = 1))]; split <;> omega
 
 theorem cached_emit (o : Oracle) (td : TD) (i : Index) {s : MachineState} {b : Nat} {fs : Fields}
-    (pc : At 3208 s) (low : Low s) (k : Consts s) (pick : Chosen i s)
+    (pc : At 3198 s) (low : Low s) (k : Consts s) (pick : Chosen i s)
     (stored : Stored td s) (hint : CachedPath td o i) (stream : StreamsL 152 (shadow s) b fs)
     (room : Room b (fs++[(192+48,nodes (sparse td) o.compression (((LENGTH+i.val)/2^5) ^^^ 1))])) :
-    Reaches o s (fun t => At 3246 t ∧ Keep s t ∧ Frame s t ∧
+    Reaches o s (fun t => At 3237 t ∧ Keep s t ∧ Frame s t ∧ BlockCursor t ∧
       StreamsL 176 t b (fs++[(192+48,nodes (sparse td) o.compression (((LENGTH+i.val)/2^5) ^^^ 1))])) := by
   let g := i.val/64
   have hi : i.val < 16777216 := i.isLt
@@ -74,7 +74,7 @@ theorem cached_emit (o : Oracle) (td : TD) (i : Index) {s : MachineState} {b : N
   have l := st.hint (twins g) (by unfold twins; omega) (by unfold twins; omega) (by unfold twins; omega)
   have r := st.hint (twins g+32) (by unfold twins; omega) (by unfold twins; omega) (by unfold twins; omega)
   have len : LENGTH = 16777216 := rfl
-  refine (rebuild_cut o td (p := 3228) (n := rebuilt g) pt cache_hash cache_trim row
+  refine (rebuild_cut o td (p := 3218) (n := rebuilt g) pt cache_hash cache_trim row
     (by unfold twins;omega) (by decide) (by unfold twins;omega) (by decide)
     (by unfold rebuilt;omega) (by unfold rebuilt;omega) (if_pos (by unfold rebuilt;omega)).symm
     (l.trans hint.1) (r.trans hint.2.1)).reaches.bind ?_
@@ -94,20 +94,25 @@ theorem cached_emit (o : Oracle) (td : TD) (i : Index) {s : MachineState} {b : N
      (shadow_reg v (by decide)).trans ((same.reg .x22).trans ((shadow_reg s (by decide)).symm.trans cr.slow)),
      (shadow_x23 v).trans ((same.reg .x2).trans ((shadow_x23 s).symm.trans cr.used))⟩
     ((shadow_reg v (by decide)).trans ((same.reg .x24).trans (shadow_reg s (r := .x24) (by decide)).symm))
-  apply (emitB o (p := 3230) pv cache_field (by decide) (by decide) (by decide) (by decide) (by decide)
-    (low.keep keep).bytes moved room ((same.reg .x27).trans args.2.2)
+  refine (fixedStraight (o:=o) pv hold_code (hold_ok v)).reaches.bind ?_
+  rintro _ ⟨ph,rfl⟩
+  have held : StreamsL 152 (shadow (seq v holdBlock)) b fs :=
+    moved.move room.left (fun _ _ => rfl) ⟨moved.cursor.fast,moved.cursor.slow,moved.cursor.used⟩ rfl
+  apply (emitB o (p := 3221) ph cache_field (by decide) (by decide) (by decide) (by decide) (by decide)
+    (low.keep keep).bytes held room ((same.reg .x27).trans args.2.2)
     (by unfold chosenAt spare;split <;> omega) (by unfold chosenAt spare proofBase;split <;> omega)
     val (local_top o td i (h := 5) (by decide) (by decide))).imp
   rintro z ⟨pz,kz,wz,mz⟩
-  exact ⟨pz,keep.trans kz.keepR,fr.trans ⟨kz.rest,fun x _ h => mz x h⟩,wz⟩
+  have last := (hold_keep v).trans kz.keepR
+  exact ⟨pz,keep.trans last,fr.trans ⟨last.save.rest,fun x _ h => mz x h⟩,(hold_cursor same).move kz,wz⟩
 
 /-- Height four is written directly to the fast stream. The cached height-five
 writer consumes the pending bit count and covers height four's eight-byte overhang. -/
 theorem cached_pair (o : Oracle) (td : TD) (i : Index) {w : Nat} {l : List (Nat × Nat × Nat)}
     (hint : CachedPath td o i) (jA : 524288 ≤ ((LENGTH+i.val)/2^4) ^^^ 1 ∧ ((LENGTH+i.val)/2^4) ^^^ 1 < LENGTH/2) :
     StageX 8 128 176 o td (fun s => PreRoot td o i w l (((LENGTH+i.val)/2^4) ^^^ 1) s ∧ Consts s)
-      (fun s => (Chosen i s ∧ s.getReg .x11 = 64 ∧ s.getReg .x13 = 0) ∧ Consts s)
-      3193 3246 [sibling td o i 4, sibling td o i 5] := by
+      (fun s => ((Chosen i s ∧ s.getReg .x11 = 64 ∧ s.getReg .x13 = 0) ∧ Consts s) ∧ BlockCursor s)
+      3183 3237 [sibling td o i 4, sibling td o i 5] := by
   intro s b fs pc pre stored stream room extra
   obtain ⟨⟨L,x,hx,row,xa,xb⟩,k⟩ := pre
   have top := local_top o td i (h := 4) (by decide) (by decide)
@@ -116,7 +121,7 @@ theorem cached_pair (o : Oracle) (td : TD) (i : Index) {w : Nat} {l : List (Nat 
   rw [show ∀ (u v : Nat × Digest), fs ++ [u,v] = (fs ++ [u]) ++ [v] from fun _ _ => by simp] at room extra ⊢
   rw [fastEnd_append,fastEnd_append] at extra
   simp only [widths,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil] at extra
-  refine (root_emitA o td (p := 3193) (r := 48) (j := ((LENGTH+i.val)/2^4) ^^^ 1) pc
+  refine (root_emitA o td (p := 3183) (r := 48) (j := ((LENGTH+i.val)/2^4) ^^^ 1) pc
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide) (by decide) (by decide) (by decide) stream
     ⟨L.low.tag,hx,L.low.bytes,L.low.kind,xa,xb⟩ room.left.left (by omega) jA.1 jA.2
@@ -125,9 +130,9 @@ theorem cached_pair (o : Oracle) (td : TD) (i : Index) {w : Nat} {l : List (Nat 
   have Lt := L.move kt mt
   have ft : Frame s t := ⟨kt.save.rest,fun x _ h => mt x h⟩
   apply (cached_emit o td i pt Lt.low (k.move ft.rest) Lt.pick (ft.stored stored) hint wt room).imp
-  rintro v ⟨pv,kv,fv,wv⟩
+  rintro v ⟨pv,kv,fv,base,wv⟩
   have fr := ft.trans fv
-  exact ⟨pv,⟨⟨⟨L.pick.env.move fr.rest (kt.trans kv).save.x19,(kt.trans kv).save.x19.trans L.pick.idx⟩,
-    (Lt.low.keep kv).bytes,(Lt.low.keep kv).kind⟩,k.move fr.rest⟩,fr,wv⟩
+  exact ⟨pv,⟨⟨⟨⟨L.pick.env.move fr.rest (kt.trans kv).save.x19,(kt.trans kv).save.x19.trans L.pick.idx⟩,
+    (Lt.low.keep kv).bytes,(Lt.low.keep kv).kind⟩,k.move fr.rest⟩,base⟩,fr,wv⟩
 
 end C20B

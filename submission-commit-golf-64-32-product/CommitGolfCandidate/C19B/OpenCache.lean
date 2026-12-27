@@ -23,10 +23,10 @@ def cacheCode : List Instr := [
 
 def chosenAt (i : Nat) := if i/32%2 = i/64%2 then 2816 else spare (i/64)
 
-theorem cache_code : covers 3208 cacheCode = true := by decide +kernel
-theorem cache_hash : atWord 3228 = some .ECALL := by decide +kernel
-theorem cache_trim : trimOp 3229 1 := Or.inr ⟨rfl,by decide +kernel⟩
-theorem cache_field : covers 3230 (fieldB 152 48) = true := by decide +kernel
+theorem cache_code : covers 3198 cacheCode = true := by decide +kernel
+theorem cache_hash : atWord 3218 = some .ECALL := by decide +kernel
+theorem cache_trim : trimOp 3219 1 := Or.inr ⟨rfl,by decide +kernel⟩
+theorem cache_field : covers 3221 (fieldB 152 48) = true := by decide +kernel
 
 theorem cache_ok (s : MachineState) : linearOK s cacheCode := by
   simp only [cacheCode,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
@@ -88,9 +88,34 @@ theorem cache_regs {s : MachineState} (lo : Low s) (k : Consts s) :
     rw [sp,d,em,getBit,show (2:Nat)^5=32 by decide,mux _ _ _ (by omega) (by omega),chosenAt]
     split <;> rfl
 
-theorem cachedB {s : MachineState} {a b u : Nat} (pc : At 3208 s) (lo : Low s) (k : Consts s)
+/-- Copy the block base to x12 once its scratch destination is dead. The
+paired writer preserves x12, including on the spill path. -/
+def holdBlock : List Instr := [.ADDI .x12 .x6 0]
+def BlockCursor (s : MachineState) : Prop :=
+  s.getReg .x12 = (s.getReg .x19 >>> (7 : Nat)) * s.getReg .x4 + s.getReg .x8
+
+theorem hold_code : covers 3220 holdBlock = true := by decide +kernel
+theorem hold_ok (s : MachineState) : linearOK s holdBlock := by
+  simp [holdBlock,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,instructionCycles,pcSet]
+theorem hold_keep (s : MachineState) : Keep s (seq s holdBlock) :=
+  ⟨⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩,rfl⟩
+theorem hold_cursor {s t : MachineState} (h : SameRegs (seq s cacheCode) t) :
+    BlockCursor (seq t holdBlock) := by
+  change t.getReg .x6 + signExtend12 0 = (t.getReg .x19 >>> (7 : Nat)) * t.getReg .x4 + t.getReg .x8
+  have six : t.getReg .x6 = (s.getReg .x19 >>> (7 : Nat)) * s.getReg .x4 + s.getReg .x8 := h.reg .x6
+  have idx : t.getReg .x19 = s.getReg .x19 := h.reg .x19
+  have stride : t.getReg .x4 = s.getReg .x4 := h.reg .x4
+  have start : t.getReg .x8 = s.getReg .x8 := h.reg .x8
+  rw [six,idx,stride,start,show signExtend12 0 = 0#64 by decide,BitVec.add_zero]
+
+theorem BlockCursor.move {s t : MachineState} (h : BlockCursor s) (k : Stable s t) : BlockCursor t := by
+  have a : t.getReg .x4 = s.getReg .x4 := congrArg (fun w : Word × Word × Word × Word × Word × Word => w.1) k.hi
+  have b : t.getReg .x8 = s.getReg .x8 := congrArg (fun w : Word × Word × Word × Word × Word × Word => w.2.2.2.1) k.hi
+  unfold BlockCursor; rw [k.x12,k.x19,a,b]; exact h
+
+theorem cachedB {s : MachineState} {a b u : Nat} (pc : At 3198 s) (lo : Low s) (k : Consts s)
     (cur : CursorX a b u s) (hu : u < 64) (aw : Space a 392) (bw : Window b) :
-    Seg s (43+5*((u+48)/64)) 1 (fun t => At 3246 t ∧ Keep s t ∧
+    Seg s (44+5*((u+48)/64)) 1 (fun t => At 3237 t ∧ Keep s t ∧ BlockCursor t ∧
       Cursor a (b+8*((u+48)/64)) ((u+48)%64) t) := by
   let i := (s.getReg .x19).toNat
   let t := seq s cacheCode
@@ -99,40 +124,43 @@ theorem cachedB {s : MachineState} {a b u : Nat} (pc : At 3208 s) (lo : Low s) (
   have row : Row (twins (i/64)) 2816 (t.getReg .x6).toNat t := row_any _ _ lo.tag x lo.bytes y lo.kind
   have code := straight pc cache_code (cache_ok s)
   rw [show price cacheCode = 23 from rfl] at code
-  rw [show 43+5*((u+48)/64)=23+(8+(1+(11+5*((u+48)/64)))) by omega]
-  refine code.bind (a := 8+(1+(11+5*((u+48)/64)))) (b := 1) ?_
+  rw [show 44+5*((u+48)/64)=23+(8+(1+(1+(11+5*((u+48)/64))))) by omega]
+  refine code.bind (a := 8+(1+(1+(11+5*((u+48)/64))))) (b := 1) ?_
   rintro _ ⟨pt,rfl⟩
-  refine (compress (p := 3228) pt cache_hash row (by unfold twins;omega) (by decide)
-    (by unfold twins;omega) (by decide)).bind (a := 1+(11+5*((u+48)/64))) (b := 0) ?_
+  refine (compress (p := 3218) pt cache_hash row (by unfold twins;omega) (by decide)
+    (by unfold twins;omega) (by decide)).bind (a := 1+(1+(11+5*((u+48)/64)))) (b := 0) ?_
   rintro v ⟨pv,kv⟩
-  refine (trim pv cache_trim (row.move kv).dst (by decide) (by decide)).bind (a := 11+5*((u+48)/64)) (b := 0) ?_
+  refine (trim pv cache_trim (row.move kv).dst (by decide) (by decide)).bind (a := 1+(11+5*((u+48)/64))) (b := 0) ?_
   rintro w ⟨pw,kw⟩
   have keep := kv.trans kw
   have cw : CursorX a b u w := ⟨(keep.reg _).trans cur.fast,(keep.reg _).trans cur.slow,(keep.reg _).trans cur.used⟩
   have read : Readable (chosenAt i) := by unfold chosenAt Readable spare; split <;> constructor <;> omega
-  apply (field_stepB (p := 3230) pw cache_field (by decide) hu (by decide) (row.move keep).bytes cw
-    ((keep.reg _).trans r) (aw.field (by decide) (by decide)) (by decide) (by decide) bw read).imp
+  refine (straight pw hold_code (hold_ok _)).bind (a := 11+5*((u+48)/64)) (b := 0) ?_
+  rintro _ ⟨p',rfl⟩
+  have cw' : CursorX a b u (seq w holdBlock) := ⟨cw.fast,cw.slow,cw.used⟩
+  apply (field_stepB (p := 3221) p' cache_field (by decide) hu (by decide) (row.move keep).bytes cw'
+    ((keep.reg .x27).trans r) (aw.field (by decide) (by decide)) (by decide) (by decide) bw read).imp
   rintro z ⟨pz,kz,cz⟩
-  exact ⟨pz,(cache_keep s).trans (keep.keepR.trans kz.keepR),cz⟩
+  exact ⟨pz,(cache_keep s).trans (keep.keepR.trans ((hold_keep w).trans kz.keepR)),(hold_cursor (s := s) keep).move kz,cz⟩
 
 theorem pair45 : Piece (fun s => (Low s ∧ ∃ x, RootIn x s) ∧ Consts s)
-    (fun s => Low s ∧ Consts s) 3193 3246 (48+48) 60 2 := by
+    (fun s => (Low s ∧ Consts s) ∧ BlockCursor s) 3183 3237 (48+48) 61 2 := by
   intro s a b u pc g cur hu aw bw
   obtain ⟨⟨lo,x,inp⟩,k⟩ := g
   have sum : (u+48)/64 + ((u+48)%64+48)/64 = (u+(48+48))/64 := by omega
   have rem : ((u+48)%64+48)%64 = (u+(48+48))%64 := by omega
-  rw [show 60+5*((u+(48+48))/64) = (17+5*((u+48)/64))+(43+5*(((u+48)%64+48)/64)) by omega,
+  rw [show 61+5*((u+(48+48))/64) = (17+5*((u+48)/64))+(44+5*(((u+48)%64+48)/64)) by omega,
     show (2:Nat) = 1+1 from rfl]
   have bw1 : Window (b+8*((u+48)/64)) :=
     (bw.next (8*((u+48)/64)) (8*(((u+48)%64+48)/64)) (by omega) (by omega)).front
-  refine (rootA_seg (p := 3193) (d := 128) (r := 48) pc (by decide +kernel) (by decide +kernel)
+  refine (rootA_seg (p := 3183) (d := 128) (r := 48) pc (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) hu (by decide) cur inp
     (aw.field (by decide) (by decide)) (by decide) bw.front).bind ?_
   rintro v ⟨pv,kv,cv⟩
   apply (cachedB pv (lo.keep kv) (k.move kv.save.rest) cv (by omega) aw bw1).imp
-  rintro w ⟨pw,kw,cw⟩
+  rintro w ⟨pw,kw,block,cw⟩
   have keep := kv.trans kw
-  refine ⟨pw,⟨lo.keep keep,k.move keep.save.rest⟩,keep.save.rest,?_⟩
+  refine ⟨pw,⟨⟨lo.keep keep,k.move keep.save.rest⟩,block⟩,keep.save.rest,?_⟩
   rw [← rem,show b+8*((u+(48+48))/64) = b+8*((u+48)/64)+8*(((u+48)%64+48)/64) by omega]
   exact cw
 
@@ -142,8 +170,8 @@ def sevenCode : List Instr := [
   .SRLI .x1 .x19 7,.XORI .x1 .x1 1,.MUL .x1 .x1 .x4,.ADD .x10 .x1 .x8,
   .ADDI .x10 .x10 4064,.ADDI .x12 .x0 0,.ADDI .x27 .x0 0]
 def sevenMask : List Instr := [.LD .x3 .x12 16,.SLLI .x3 .x3 18,.SRLI .x3 .x3 18,.SD .x12 .x3 16]
-theorem seven_code : covers 3590 sevenCode = true := by decide +kernel
-theorem seven_mask : covers 3598 sevenMask = true := by decide +kernel
+theorem seven_code : covers 3257 sevenCode = true := by decide +kernel
+theorem seven_mask : covers 3265 sevenMask = true := by decide +kernel
 
 theorem seven_ok (s : MachineState) : linearOK s sevenCode := by
   simp only [sevenCode,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,

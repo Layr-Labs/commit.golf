@@ -146,7 +146,7 @@ def nodeWords : List Instr := [
   .LD .x1 .x27 0, .SD .x15 .x1 48, .LD .x1 .x27 8,
   .SD .x15 .x1 56, .LD .x1 .x27 16, .SD .x15 .x1 64,
   .LD .x1 .x27 24, .SD .x15 .x1 72]
-theorem nodeWords_code : covers 3117 nodeWords = true := by decide +kernel
+theorem nodeWords_code : covers 3107 nodeWords = true := by decide +kernel
 
 theorem nodeWords_run {s : MachineState} {a b u y p : Nat} (pc : At p s) (cov : covers p nodeWords = true)
     (c : Cursor a b u s)

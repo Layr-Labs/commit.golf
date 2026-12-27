@@ -14,7 +14,7 @@ set_option exponentiation.threshold 2048
 
 theorem tag_after_last {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) (i : Index) :
-    Stage 176 392 o r.2 (fun s => (Chosen i s ∧ s.getReg .x11 = 64 ∧ s.getReg .x13 = 0) ∧ Consts s) (TaggedK i) 3246 3425
+    Stage 176 392 o r.2 (fun s => ((Chosen i s ∧ s.getReg .x11 = 64 ∧ s.getReg .x13 = 0) ∧ Consts s) ∧ BlockCursor s) (TaggedK i) 3237 3425
       ([6,7,8,9,10,11,12,13,14].map (sibling r.2 o i)) :=
   retained_pathK ok i
 

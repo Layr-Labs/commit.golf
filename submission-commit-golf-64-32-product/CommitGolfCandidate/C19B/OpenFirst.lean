@@ -28,7 +28,7 @@ def configureJ : List Instr := [
   .ADDI .x1 .x19 64, .SRLI .x1 .x1 7, .SLLI .x1 .x1 16, .ADD .x10 .x10 .x1,
   .ADDI .x11 .x0 64, .SLLI .x12 .x11 5, .ADDI .x13 .x0 0, .ADDI .x26 .x12 0]
 /-- The jump over the unused words lands directly before the sixteen rows. -/
-theorem configure_code : covers 3055 configureJ = true := by decide +kernel
+theorem configure_code : covers 3045 configureJ = true := by decide +kernel
 
 theorem shifted_small {x : Word} (i : Nat) (bnd : x.toNat < 16777216) :
     x >>> i = bv (x.toNat / 2^i) := by
@@ -80,17 +80,17 @@ theorem rowSource {z : Word} (bnd : z.toNat < 16777216) :
 
 theorem setup_first {s : MachineState} {a b u : Nat} (pc : At 2977 s)
     (g : WithIndex s) (k : Consts s) (c : Cursor a b u s) :
-    Seg s 15 0 (fun v => At 3066 v ∧ Rest s v ∧ Ready 2048 2048 v ∧ Cursor a b u v ∧
+    Seg s 15 0 (fun v => At 3056 v ∧ Rest s v ∧ Ready 2048 2048 v ∧ Cursor a b u v ∧
       ∃ x, Row x 2048 (v.getReg .x6).toNat v ∧ x%8=0 ∧ x+416*16 ≤ 68719476736) := by
-  refine (jump0 (q := 3055) (off := 312) pc (by decide +kernel) (by decide +kernel)).bind
+  refine (jump0 (q := 3045) (off := 272) pc (by decide +kernel) (by decide +kernel)).bind
     (a := 14) (b := 0) ?_
   rintro _ ⟨p1,rfl⟩
-  have ok : linearOK (s.setPC (s.pc + signExtend21 312)) configureJ := by
+  have ok : linearOK (s.setPC (s.pc + signExtend21 272)) configureJ := by
     simp only [configureJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
   let x := 4848615424 + ((s.getReg .x19).toNat / 32)*6656 + 65536*(((s.getReg .x19).toNat+64)/128) + 176
   have hi := g.idx
-  let v := seq (s.setPC (s.pc + signExtend21 312)) configureJ
+  let v := seq (s.setPC (s.pc + signExtend21 272)) configureJ
   have srcv : v.getReg .x10 = bv x := by
     change (s.getReg .x19 &&& signExtend12 4064) * s.getReg .x29 + s.getReg .x31 +
       (((s.getReg .x19 + signExtend12 64) >>> (7 : Nat)) <<< (16 : Nat)) = _
@@ -109,7 +109,7 @@ theorem setup_first {s : MachineState} {a b u : Nat} (pc : At 2977 s)
       show s.getReg .x0 = 0#64 from rfl]
     decide
 
-theorem first_block : covers 3066 (rowsU 416 0 15) = true := by decide +kernel
+theorem first_block : covers 3056 (rowsU 416 0 15) = true := by decide +kernel
 
 /-- The height-one sibling locator stays in `x27`: derive the starts of the
 height-two through height-four sibling subtrees from it. -/
@@ -137,12 +137,12 @@ theorem scratchK {s : MachineState} {p x a b u : Nat} (pc : At p s)
   change s.getReg .x26 + (z <<< (5 : Nat)) = _
   rw [base,shift5,val];exact BitVec.ofNat_add_ofNat _ _
 
-theorem first_level : Piece (fun s => WithIndex s ∧ Consts s) (fun s => ReadyK 2560 s ∧ Consts s) 2977 3125 0 186 16 := by
+theorem first_level : Piece (fun s => WithIndex s ∧ Consts s) (fun s => ReadyK 2560 s ∧ Consts s) 2977 3115 0 186 16 := by
   intro s a b u pc ⟨g,k⟩ cur hu aw _
   rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu]
-  have loc : covers 3113 (locH 4 480) = true := by decide +kernel
-  have words : covers 3117 nodeWords = true := by decide +kernel
-  have h : Seg s 186 (0+(16+(0+0))) (fun v => At 3125 v ∧ ReadyK 2560 v ∧ Rest s v ∧
+  have loc : covers 3103 (locH 4 480) = true := by decide +kernel
+  have words : covers 3107 nodeWords = true := by decide +kernel
+  have h : Seg s 186 (0+(16+(0+0))) (fun v => At 3115 v ∧ ReadyK 2560 v ∧ Rest s v ∧
       Cursor a b u v) := by
     refine (setup_first pc g k cur).bind (a := 159+12) (b := 16+(0+0)) ?_
     rintro v ⟨pv,rv,gv,cv,x,row,al,sz⟩
@@ -151,11 +151,11 @@ theorem first_level : Piece (fun s => WithIndex s ∧ Consts s) (fun s => ReadyK
       (row.move j1) al (by decide) (by omega) (by decide)
     refine built.bind (a := 12) (b := 0+0) ?_
     rintro t ⟨pt0,st0,dst0,ct,-,-⟩
-    have pt : At 3113 t := pt0
+    have pt : At 3103 t := pt0
     have st : Save v t := j1.stable.save.trans st0
     have dst : t.getReg .x12 = bv (2048+32*(15+1)) := dst0
     have gt := gv.saved st dst
-    refine (scratchK (p := 3113) pt loc gt.base ct).bind (a := 8) (b := 0) ?_
+    refine (scratchK (p := 3103) pt loc gt.base ct).bind (a := 8) (b := 0) ?_
     rintro z ⟨pz,sz,cz,c,hc,key⟩
     have cl : c ^^^ 1 < 32 := Nat.xor_lt_two_pow (n := 5) hc (by decide)
     apply (nodeWords_run pz words cz key (by omega) (by omega) aw).imp
@@ -163,7 +163,7 @@ theorem first_level : Piece (fun s => WithIndex s ∧ Consts s) (fun s => ReadyK
     have keep := sz.trans sn
     exact ⟨pn,⟨gt.saved keep.save (keep.x12.trans dst),c,hc,kn.trans key⟩,
       rv.trans (st.rest.trans keep.rest),cn⟩
-  have h' : Seg s 186 (0+(16+(0+0))) (fun v => At 3125 v ∧ (ReadyK 2560 v ∧ Consts v) ∧ Rest s v ∧
+  have h' : Seg s 186 (0+(16+(0+0))) (fun v => At 3115 v ∧ (ReadyK 2560 v ∧ Consts v) ∧ Rest s v ∧
       Cursor a b u v) := h.imp (fun v ⟨pv,rk,rv,cv⟩ => ⟨pv,⟨rk,k.move rv⟩,rv,cv⟩)
   simpa using h'
 

@@ -1,30 +1,27 @@
-# Double fusion on the 64→32 tracks
+# Carry the block cursor through the paired writer
 
-This combines the fused height-seven/eight commitment with a 32-leaf opening.
-The two parents share the same height-five shortcut. It counts only once.
+The two 64→32 tracks use the same programs and certificate. Relative to
+`6ddee385-9948-463d-b6ae-7402354210d0`, this changes only the opening image.
 
-| Metric | `f2b21a31` | `bd28c84f` | Combined |
-| --- | ---: | ---: | ---: |
-| Commitment cycles | 1,195,704,872 | 1,195,641,267 | 1,195,641,267 |
-| Opening cycles | 126,347 | 112,523 | 91,787 |
-| Total cycles | 1,195,831,219 | 1,195,753,790 | 1,195,733,054 |
-| Proof bytes | 66,736 | 66,736 | 66,736 |
-| Product | 79,804,992,231,184 | 79,799,824,929,440 | 79,798,441,091,744 |
+| Bound | v4 | This version |
+| --- | ---: | ---: |
+| Commitment cycles | 1,195,641,267 | 1,195,641,267 |
+| Opening cycles | 91,787 | 90,635 |
+| Total cycles | 1,195,733,054 | 1,195,731,902 |
+| Proof bytes | 66,736 | 66,736 |
+| Product | 79,798,441,091,744 | 79,798,364,211,872 |
 
-The commitment computes two height-seven children at the current and next
-height-eight slots. It immediately compresses them, retaining only the parent.
-The opening therefore reconstructs the height-seven sibling from two adjacent
-height-six roots. `C20A/Bands.lean` and `C20B/CachedPath.lean` show both sides.
+The commitment stores adjacent height-six roots in the gap between two
+64-leaf groups. The height-seven/eight pass retains only height eight.
+`C19B/OpenCache.lean` now saves the block address from the height-five
+lookup in `x12` once the merge into scratch is complete. `C19B/OpenPath.lean`
+uses that register for the height-six sibling and reconstructs height seven
+inline. `C20B/Cached.lean`, `CachedPath.lean` and `RetainedK.lean` prove the
+corresponding memory reads and writer transitions. Neither sibling depends
+on an assumed external cache. Saving one multiply, two other address operations
+and four jumps, less the register copy, removes nine cycles per requested leaf.
 
-`C19B/OpenFirst.lean` addresses the selected 32 leaves directly, including the
-64 KiB hole. `C20B/SubPath.lean` uses the 16 first-level digests to reconstruct
-only the necessary lower siblings. `C20B/Cached.lean` links the opposite half
-to the three cells left by the mirrored schedule in `C20A/Rows.lean`, using
-`Fits.cache` from the same commitment. The paired writer carries the bit count
-through that lookup; heights six and seven then use the shortened locator and
-transient sibling reconstruction. Proof layout, checker, ABI, security games,
-public oracle prices and trapdoor size are unchanged.
-
-For the stock verifier, run `bash scripts/setup.sh` and then
+The wire format, checker, ABI, oracle schedule and security statements are
+unchanged. For the stock verifier, run `bash scripts/setup.sh` and then
 `python3 scripts/run.py --track commit-golf-64-32-product` or
 `python3 scripts/run.py --track commit-golf-64-32-pareto` on supported Linux.
