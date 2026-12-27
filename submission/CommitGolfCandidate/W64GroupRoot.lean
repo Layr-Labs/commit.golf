@@ -18,18 +18,16 @@ private theorem index_children (g n : Nat) (pos : 0<n) (small : n<32) :
   unfold indexAt
   split_ifs <;> dsimp only <;> omega
 
-theorem physical_root (o : Oracle) (msg : Message) (salts : CompleteSaltTape)
+theorem physical_root (l i : Nat) (hi₁ : i<5) (o : Oracle) (msg : Message) (salts : CompleteSaltTape)
     (g : Nat) (lo : 65536 ≤ g) (hi : g < 131072) (mem : Nat → BitVec 256)
     (pairInput : Nat → BitVec 512)
     (pairs : ∀ n, 32 ≤ n → n < 64 →
       pairInput n = Replay.children (QuartetCommit.physicalHeap o msg salts) (indexAt g n)) :
-    schedule.foldl (step (fun n => o.compression (pairInput n))
-      (fun n => Replay.parent o (indexAt g n))) mem 0 = QuartetCommit.physicalHeap o msg salts g := by
+    (schedule l).foldl (step (fun n => o.compression (pairInput n))
+      (fun n => Replay.parent o (indexAt g n))) mem (indexSlot l i) =
+        QuartetCommit.physicalHeap o msg salts (indexAt g (localNode i)) := by
   let heap := QuartetCommit.physicalHeap o msg salts
-  have root : indexAt g 1 = g := by simp [indexAt]
-  change _ = heap g
-  conv_rhs => rw [← root]
-  apply root_correct (fun n => heap (indexAt g n))
+  apply root_correct l i hi₁ (fun n => heap (indexAt g n))
   · intro n a b
     have ix : indexAt g n = 32*g+(n-32) := by unfold indexAt;split_ifs <;> dsimp only <;> omega
     have left : 2097152 ≤ indexAt g n := by omega

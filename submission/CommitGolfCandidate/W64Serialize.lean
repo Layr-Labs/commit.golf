@@ -18,6 +18,9 @@ theorem serialize (parents : MachineState) (o : Oracle) (m : Message) (k : BitVe
     (heapReg : parents.getReg .x9=4294971424) (outReg : parents.getReg .x8=4294971392)
     (lower : ∀ n, 0<n → n<131072 →
       nodeDigest parents n=QuartetCommit.physicalHeap o m (Grouped.chainSalts o k) n)
+    (cache : ∀ g, 65536≤g → g<131072 → ∀ i, i<5 →
+      nodeDigest parents (g+Slots.indexSlot g i)=
+        QuartetCommit.physicalHeap o m (Grouped.chainSalts o k) (Slots.indexAt g (Slots.localNode i)))
     (ready : Grouped.TailReady o (pinnedFullLeafDigests (BiPermutation.equiv Block o.permutation) m
       (Grouped.chainSalts o k)) k (memoryView parents)) :
     (actual.readCommit res).1=root o m k ∧ Retained o m k (actual.readCommit res).2 := by
@@ -35,7 +38,17 @@ theorem serialize (parents : MachineState) (o : Oracle) (m : Message) (k : BitVe
       (readBuffer res.state addr DIGEST_BYTES, readBuffer res.state tdAddr 5100273664)
     rfl
   refine ⟨(congrArg Prod.fst report).trans facts.1, ?_⟩
-  exact (congrArg Prod.snd report).symm ▸
-    (show Retained o m k out.2 from ⟨node,facts.2.2.1,facts.2.2.2⟩)
+  rw [report]
+  refine ⟨?_,node,facts.2.2.1,facts.2.2.2⟩
+  intro g lo hi i h
+  let n:=g+Slots.indexSlot g i
+  have bound : n<5200000 := by unfold n Slots.indexSlot Slots.stripe;split <;> omega
+  have slice := read_buffer_slice (rootPrefix parents 10) 4294971424 Grouped.actual.sizes.trapdoor (32*n) 32
+    (by change 32*n+32≤5100273664;omega)
+  rw [show 8*(32*n)=256*n by omega,show 4294971424+32*n=8*treeWord n by unfold treeWord;omega] at slice
+  simp only [out,Submission.readCommit,state]
+  apply slice.trans
+  rw [root_preserves_heap_buffer parents outReg _ 32 (by unfold treeWord;omega) (by unfold treeWord;omega) (by decide)]
+  exact cache g lo hi i h
 
 end CommitGolfCandidate.W64

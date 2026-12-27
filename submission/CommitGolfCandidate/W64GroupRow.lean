@@ -18,11 +18,19 @@ def sourceWord (g : Nat) : Op → Nat
   | .parent _ r _ => treeWord (g+r)
 
 def inRange : Op → Prop
-  | .pair n d => 32≤n ∧ n<64 ∧ d<18
-  | .parent n r d => 0<n ∧ n<32 ∧ r+1<18 ∧ d<18
+  | .pair n d => 32≤n ∧ n<64 ∧ d<5000000
+  | .parent n r d => 0<n ∧ n<32 ∧ r+1<5000000 ∧ d<5000000
 instance (op : Op) : Decidable (inRange op) := by cases op <;> unfold inRange <;> infer_instance
 
-theorem bounds : ∀ op∈schedule, inRange op := by decide +kernel
+theorem bounds (l : Nat) : ∀ op∈schedule l, inRange op := by
+  unfold schedule stripe;rcases (show l%2=0 ∨ l%2=1 by omega) with h|h <;> rw [h] <;> decide +kernel
+
+theorem spread (l : Nat) : ∀ op∈schedule l, Space l (dst op) := by
+  unfold schedule
+  have test : ∀ v : Fin 2, ∀ op∈schedule v.val, Space v.val (dst op) := by decide +kernel
+  have e := test ⟨l%2,by omega⟩
+  simp only [schedule,Space,stripe,Fin.val_mk,Nat.mod_mod] at e ⊢
+  exact e
 
 structure Entry (s : MachineState) (g lane : Nat) (prev : Option Op) : Prop where
   pointers : Realizes s (wordAddress (treeWord g)) (wordAddress (replyStart g)) (table lane prev)
@@ -30,7 +38,7 @@ structure Entry (s : MachineState) (g lane : Nat) (prev : Option Op) : Prop wher
   width : s.getReg .x11=64
   kind : s.getReg .x13=0
   mask : s.getReg .x1=16383
-  aligned : (s.getReg .x14).toNat%131072=0x108a8
+  low : (s.getReg .x14).toNat%131072=0x108a8
 
 private theorem inWord (g : Nat) (op : Op) :
     (input op).value (wordAddress (treeWord g)) (wordAddress (replyStart g)) = wordAddress (sourceWord g op) := by
@@ -47,12 +55,12 @@ private theorem outWord (g : Nat) (op : Op) :
   change BitVec.ofNat 64 (8*treeWord g)+BitVec.ofNat 64 (32*dst op)=BitVec.ofNat 64 _
   rw [←BitVec.ofNat_add];apply congrArg;unfold treeWord;omega
 
-theorem dst_lt (op : Op) (h : inRange op) : dst op<18 := by cases op <;> simp_all [inRange,dst]
+theorem dst_lt (op : Op) (h : inRange op) : dst op<5000000 := by cases op <;> simp_all [inRange,dst]
 
 theorem inputs (s : MachineState) (g l : Nat) (prev : Option Op) (op : Op)
     (bound : g<131072) (shape : inRange op) (r : Entry s g l prev) (ok : valid l prev op=true) :
     Hash.Inputs (assigned s l prev op) (sourceWord g op) (treeWord (g+dst op)) := by
-  obtain ⟨src,d⟩ := assigned_addr s l prev op _ _ r.pointers r.aligned ok
+  obtain ⟨src,d⟩ := assigned_addr s l prev op _ _ r.pointers r.low ok
   refine ⟨src.trans (inWord ..),d.trans (outWord ..),?_,?_,?_,?_,?_⟩
   · cases op with
     | pair n d =>
@@ -103,12 +111,12 @@ theorem response_keep (s : MachineState) (g l : Nat) (prev : Option Op) (op : Op
 
 theorem response_entry (s : MachineState) (g l : Nat) (prev : Option Op) (op : Op) (y : BitVec 256)
     (r : Entry s g l prev) (ok : valid l prev op=true) : Entry (respond s g l prev op y) g l (some op) := by
-  obtain ⟨src,dd⟩ := assigned_addr s l prev op _ _ r.pointers r.aligned ok
+  obtain ⟨src,dd⟩ := assigned_addr s l prev op _ _ r.pointers r.low ok
   refine ⟨?_,(response_keep _ _ _ _ _ _ _ (by decide) (by decide)).trans r.sel,
     (response_keep _ _ _ _ _ _ _ (by decide) (by decide)).trans r.width,
     (response_keep _ _ _ _ _ _ _ (by decide) (by decide)).trans r.kind,
-    (response_keep _ _ _ _ _ _ _ (by decide) (by decide)).trans r.mask,by
-      rw [response_keep _ _ _ _ _ _ .x14 (by decide) (by decide)]; exact r.aligned⟩
+    (response_keep _ _ _ _ _ _ _ (by decide) (by decide)).trans r.mask,
+    by rw [response_keep _ _ _ _ _ _ .x14 (by decide) (by decide)]; exact r.low⟩
   intro reg v hv
   by_cases a : reg=.x10
   · subst reg

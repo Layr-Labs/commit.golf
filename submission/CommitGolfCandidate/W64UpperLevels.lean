@@ -53,7 +53,7 @@ theorem level_post (d : Fin 16) (s t : MachineState) (r : BaseRegs s) (cur : Cur
 
 structure Retains (heap : Nat → BitVec 256) (before : Memory) (k : Nat) (s : MachineState) : Prop where
   nodes : ∀ j, 2^k≤j → j<131072 → nodeDigest s j=heap j
-  high : ∀ w, unitFloor≤w → w<2^33 → memoryView s w=before w
+  high : ∀ w, 537133572≤w → w<2^33 → memoryView s w=before w
 
 theorem level_content (o : Oracle) (msg : Message) (salts : CompleteSaltTape) (before : Memory)
     (d : Fin 16) (s : MachineState) (r : BaseRegs s) (cur : Cursor s (2*count d.val-1))

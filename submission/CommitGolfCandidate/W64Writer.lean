@@ -47,7 +47,7 @@ theorem selected_clean (o : Oracle) (m : Message) (k : BitVec 192) (p : Position
     show (Opening.trapdoorHeap (s:=actual) _ (upperNode (posAt p j) (2+a.val) ^^^ 1)).extractLsb' 240 16=0
     have r := CommitGolfCandidate.Layout2.bandA_sibling_range (posAt p j) a
     have hv : Visible p (upperNode (posAt p j) (2+a.val) ^^^ 1) :=
-      Or.inr ⟨_,pos_at_mem p j hj,Replay.lower_sibling _ _ (by omega) (by have := a.isLt;omega)⟩
+      Or.inr ⟨_,pos_at_mem p j hj,2+a.val,by omega,by have := a.isLt;omega,rfl⟩
     rw [heap _ (by omega) (by omega) hv]
     exact CommitGolfCandidate.Layout2.upper_heap_high_240 _ _ _ _ r.1 r.2
   · intro j hj b

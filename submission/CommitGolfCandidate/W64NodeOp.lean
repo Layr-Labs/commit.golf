@@ -12,7 +12,7 @@ set_option maxHeartbeats 800000
 attribute [local irreducible] execute readBuffer writeBits
 
 def addrOps (lane : Nat) (prev : Option Op) (op : Op) : List Instr :=
-  [(src lane prev op).instr .x10] ++ (if setDst prev op then [(cell prev (dst op)).instr .x12] else [])
+  [(src lane prev op).instr .x10] ++ (if setDst prev op then [(outMove lane prev op).instr .x12] else [])
 
 def hashOps : Op → List Instr
   | .pair .. => [.ECALL]
@@ -29,7 +29,7 @@ theorem emitted_split (l : Nat) (prev : Option Op) (op : Op) :
 
 def assigned (s : MachineState) (l : Nat) (prev : Option Op) (op : Op) :=
   let t := execInstrBr s ((src l prev op).instr .x10)
-  if setDst prev op then execInstrBr t ((cell prev (dst op)).instr .x12) else t
+  if setDst prev op then execInstrBr t ((outMove l prev op).instr .x12) else t
 
 theorem assigned_pc (s : MachineState) (l : Nat) (prev : Option Op) (op : Op) :
     (assigned s l prev op).pc=s.pc+BitVec.ofNat 64 (4*(addrOps l prev op).length) := by
@@ -56,11 +56,13 @@ theorem assigned_addr (s : MachineState) (l : Nat) (prev : Option Op) (op : Op) 
     refine ⟨(move_keep _ _ _ _ (by decide : Reg.x12≠.x10)).trans source,?_⟩
     have o := ok.2
     rw [ite_eq_left d] at o
-    have value := value_sound _ _ _ _ r low (cell prev (dst op)) .x12 (by decide) _ o
-    change u.getReg .x12 + _ = _
-    change s.getReg .x12 + _ = _ at value
-    rw [show u.getReg .x12=s.getReg .x12 from move_keep s (src l prev op) .x10 .x12 (by decide)]
-    exact value
+    have post : Realizes u a p (postSrc (table l prev) op) := by
+      intro q x hx;unfold postSrc at hx;split at hx
+      · subst q;cases hx;exact source
+      · rename_i ne;exact (move_keep s (src l prev op) .x10 q (Ne.symm ne)).trans (r q x hx)
+    have low' : (u.getReg .x14).toNat%131072=0x108a8 := by
+      rw [show u.getReg .x14=s.getReg .x14 from move_keep s (src l prev op) .x10 .x14 (by decide)];exact low
+    exact value_sound _ _ _ _ post low' (outMove l prev op) .x12 (by decide) _ o
   · simp only [ite_eq_right d]
     have eq := ok.2
     rw [ite_eq_right d] at eq
@@ -70,7 +72,7 @@ theorem assign_run (im : Image) (s : MachineState) (l : Nat) (prev : Option Op) 
     (code : Listed im s.pc (addrOps l prev op)) :
     Runs im s (pure (assigned s l prev op)) (addrOps l prev op).length 0 := by
   let m := src l prev op
-  let n := cell prev (dst op)
+  let n := outMove l prev op
   let u := execInstrBr s (m.instr .x10)
   by_cases d : setDst prev op=true
   · have c : Listed im s.pc [m.instr .x10,n.instr .x12] := by simpa only [addrOps,d,ite_true,List.singleton_append] using code

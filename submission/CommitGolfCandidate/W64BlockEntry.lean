@@ -24,6 +24,9 @@ theorem low_seq (s : MachineState) (cs : List Cmd) (i : Fin 32) :
 theorem init_readonly : ∀ r j, Cmd.save r j ∉ initOps := by
   intro r j;simp [initOps,constOps]
 
+theorem tail_readonly : ∀ r j, Cmd.save r j ∉ tailOps := by
+  intro r j;simp [tailOps]
+
 theorem init_regs (s : MachineState) (msg : s.getReg .x10=W 4294971448) (sel : s.getReg .x5=0)
     (limit : s.getReg .x15=W 4294967296) (counter : s.getReg .x24=W 9126809632) :
     let t := seq s initOps
@@ -55,29 +58,32 @@ theorem init_regs (s : MachineState) (msg : s.getReg .x10=W 4294971448) (sel : s
     all_goals subst v
     case x14 => exact reply
     case x12 => exact arena'
-    case x19 => exact constant .x19 16384 (by decide +kernel)
-    case x6 => exact constant .x6 65536 (by decide +kernel)
-    case x9 => exact constant .x9 69632 (by decide +kernel)
-    case x18 => exact constant .x18 73728 (by decide +kernel)
-    case x20 => exact constant .x20 77824 (by decide +kernel)
-    case x21 => exact constant .x21 81920 (by decide +kernel)
-    case x22 => exact constant .x22 86016 (by decide +kernel)
-    case x2 => exact constant .x2 90112 (by decide +kernel)
-    case x3 => exact constant .x3 94208 (by decide +kernel)
-    case x17 => exact constant .x17 98304 (by decide +kernel)
-    case x23 => exact constant .x23 102400 (by decide +kernel)
-    case x25 => exact constant .x25 106496 (by decide +kernel)
-    case x26 => exact constant .x26 110592 (by decide +kernel)
-    case x27 => exact constant .x27 114688 (by decide +kernel)
-    case x29 => exact constant .x29 118784 (by decide +kernel)
-    case x30 => exact constant .x30 122880 (by decide +kernel)
-    case x4 => exact constant .x4 126976 (by decide +kernel)
-    case x7 => exact constant .x7 131072 (by decide +kernel)
+    case x3 => exact constant .x3 134217472 (by decide +kernel)
+    case x17 => exact constant .x17 138411776 (by decide +kernel)
+    case x28 => exact constant .x28 142606336 (by decide +kernel)
+    case x31 => exact constant .x31 146800640 (by decide +kernel)
+    case x8 => exact constant .x8 65536 (by decide +kernel)
+    case x19 => exact constant .x19 69632 (by decide +kernel)
+    case x23 => exact constant .x23 73728 (by decide +kernel)
+    case x25 => exact constant .x25 77824 (by decide +kernel)
+    case x26 => exact constant .x26 81920 (by decide +kernel)
+    case x27 => exact constant .x27 86016 (by decide +kernel)
+    case x29 => exact constant .x29 90112 (by decide +kernel)
+    case x30 => exact constant .x30 94208 (by decide +kernel)
+    case x4 => exact constant .x4 98304 (by decide +kernel)
+    case x7 => exact constant .x7 102400 (by decide +kernel)
+    case x6 => exact constant .x6 106496 (by decide +kernel)
+    case x9 => exact constant .x9 110592 (by decide +kernel)
+    case x18 => exact constant .x18 114688 (by decide +kernel)
+    case x20 => exact constant .x20 118784 (by decide +kernel)
+    case x21 => exact constant .x21 122880 (by decide +kernel)
+    case x22 => exact constant .x22 126976 (by decide +kernel)
+    case x2 => exact constant .x2 18446744073709420544 (by decide +kernel)
   · exact (Sym.reg s initOps .x5 (.reg .x5) (by decide +kernel)).trans sel
   · exact constant .x11 64 (by decide +kernel)
   · exact constant .x13 0 (by decide +kernel)
   · exact constant .x1 16383 (by decide +kernel)
-  · rw [reply0];decide +kernel
+  · rw [reply0]; decide
   · exact constant .x16 262144 (by decide +kernel)
 
 end CommitGolfCandidate.W64.Block

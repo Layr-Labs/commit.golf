@@ -1,3 +1,4 @@
+import CommitGolfCandidate.W64GroupRoot
 import CommitGolf.Artifact
 import CommitGolfCandidate.Layout2Closing
 
@@ -18,6 +19,9 @@ noncomputable abbrev root (o : Oracle) (m : Message) (k : BitVec 192) :=
   QuartetCommit.physicalHeap o m (Grouped.chainSalts o k) 1
 
 structure Retained (o : Oracle) (m : Message) (k : BitVec 192) (td : TD) : Prop where
+  cached : ∀ g, 65536≤g → g<131072 → ∀ i, i<5 →
+    td.extractLsb' (256*(g+Slots.indexSlot g i)) 256 =
+      QuartetCommit.physicalHeap o m (Grouped.chainSalts o k) (Slots.indexAt g (Slots.localNode i))
   nodes : ∀ n, 0 < n → n < 131072 →
     Opening.trapdoorHeap (s := actual) td n =
       QuartetCommit.physicalHeap o m (Grouped.chainSalts o k) n
@@ -34,7 +38,7 @@ structure CommitLaw (stash : Oracle → Message → BitVec 192 → TD) : Prop wh
     (do let k ← $ᵗ BitVec 192
         pure (root o m k, stash o m k))
   runs : ∀ m z, z ∈ support (actual.run .commit m) →
-    z.exit = .success ∧ z.cycles = 502898817 ∧ z.oracleCalls = 43470847
+    z.exit = .success ∧ z.cycles = 502898822 ∧ z.oracleCalls = 43470847
 
 structure OpeningLaw (proofOf : Oracle → TD → Positions → Proof) : Prop where
   fixed : ∀ o td p, fixedOracleRun o (actual.scheme.opening td p) = pure (proofOf o td p)
@@ -44,7 +48,7 @@ structure OpeningLaw (proofOf : Oracle → TD → Positions → Proof) : Prop wh
       (Permutation.LinkedSalt.salts QuartetCounterCertificate.linkedSchedule o.permutation k)).2
   runs : ∀ td p z, z ∈ support (actual.run .opening (td,p)) →
     z.exit = .success ∧ actual.openingSucceeded z = true ∧
-    (p.card = BATCH → z.cycles ≤ 144879 ∧ (actual.readProof z).length ≤ 72159) ∧
+    (p.card = BATCH → z.cycles ≤ 136047 ∧ (actual.readProof z).length ≤ 72159) ∧
     z.oracleCalls ≤ 97 * p.card
 
 end CommitGolfCandidate.W64

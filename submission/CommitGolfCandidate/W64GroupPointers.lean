@@ -5,7 +5,7 @@ open CommitGolf RiscvZkvm.Rv64 TwoPermutationPrototype.RV64 W64.Slots
 set_option Elab.async false
 set_option autoImplicit false
 set_option maxRecDepth 8192
-set_option maxHeartbeats 750000
+set_option maxHeartbeats 1800000
 
 inductive Base where | num | arena | reply deriving DecidableEq
 structure Ptr where
@@ -26,8 +26,8 @@ def output (op : Op) : Ptr := ⟨.arena,BitVec.ofNat 64 (32*dst op)⟩
 def afterInput (op : Op) : Option Ptr :=
   if node op = 1 then none else some (input op)
 
-/-- Place the cursor at the last right input of lane 0 modulo four. Each window
-covers lanes 3,0,1,2 (in that order), so its low 17 bits are always 0x108a8. -/
+/-- The page window straddles the tile edge. Lane 0 begins in its second quarter;
+lanes 1 and 2 lie above the cursor and lane 3 starts a fresh window. -/
 def replyBias (lane : Nat) : Nat :=
   if lane%4=0 then 63488 else if lane%4=1 then 2^64-2048
   else if lane%4=2 then 2^64-67584 else 129024
@@ -39,24 +39,27 @@ def table (lane : Nat) (prev : Option Op) : Reg → Option Ptr
   | .x10 => prev.bind afterInput
   | .x12 => some (match prev with | none => ⟨.arena,lead⟩ | some op => output op)
   | .x14 => some ⟨.reply,BitVec.ofNat 64 (replyBias lane)⟩
-  | .x19 => some ⟨.num,16384⟩
-  | .x6 => some ⟨.num,65536⟩
-  | .x9 => some ⟨.num,69632⟩
-  | .x18 => some ⟨.num,73728⟩
-  | .x20 => some ⟨.num,77824⟩
-  | .x21 => some ⟨.num,81920⟩
-  | .x22 => some ⟨.num,86016⟩
-  | .x2 => some ⟨.num,90112⟩
-  | .x3 => some ⟨.num,94208⟩
-  | .x17 => some ⟨.num,98304⟩
-  | .x23 => some ⟨.num,102400⟩
-  | .x25 => some ⟨.num,106496⟩
-  | .x26 => some ⟨.num,110592⟩
-  | .x27 => some ⟨.num,114688⟩
-  | .x29 => some ⟨.num,118784⟩
-  | .x30 => some ⟨.num,122880⟩
-  | .x4 => some ⟨.num,126976⟩
-  | .x7 => some ⟨.num,131072⟩
+  | .x3 => some ⟨.num,134217472⟩
+  | .x17 => some ⟨.num,138411776⟩
+  | .x28 => some ⟨.num,142606336⟩
+  | .x31 => some ⟨.num,146800640⟩
+  | .x8 => some ⟨.num,65536⟩
+  | .x19 => some ⟨.num,69632⟩
+  | .x23 => some ⟨.num,73728⟩
+  | .x25 => some ⟨.num,77824⟩
+  | .x26 => some ⟨.num,81920⟩
+  | .x27 => some ⟨.num,86016⟩
+  | .x29 => some ⟨.num,90112⟩
+  | .x30 => some ⟨.num,94208⟩
+  | .x4 => some ⟨.num,98304⟩
+  | .x7 => some ⟨.num,102400⟩
+  | .x6 => some ⟨.num,106496⟩
+  | .x9 => some ⟨.num,110592⟩
+  | .x18 => some ⟨.num,114688⟩
+  | .x20 => some ⟨.num,118784⟩
+  | .x21 => some ⟨.num,122880⟩
+  | .x22 => some ⟨.num,126976⟩
+  | .x2 => some ⟨.num,BitVec.ofNat 64 (2^64-131072)⟩
   | _ => none
 
 inductive Move where | imm (r : Reg) (k : BitVec 12) | regs (a b : Reg) (subtract : Bool)
@@ -166,23 +169,23 @@ theorem value_sound (s : MachineState) (a p : Word) (tab : Reg → Option Ptr) (
         · simp [eval,left,right,test] at ok
 
 def far (pages : Nat) : Reg := match pages with
-  | 16 => .x6
-  | 17 => .x9
-  | 18 => .x18
-  | 19 => .x20
-  | 20 => .x21
-  | 21 => .x22
-  | 22 => .x2
-  | 23 => .x3
-  | 24 => .x17
-  | 25 => .x23
-  | 26 => .x25
-  | 27 => .x26
-  | 28 => .x27
-  | 29 => .x29
-  | 30 => .x30
-  | 31 => .x4
-  | 32 => .x7
+  | 16 => .x8
+  | 17 => .x19
+  | 18 => .x23
+  | 19 => .x25
+  | 20 => .x26
+  | 21 => .x27
+  | 22 => .x29
+  | 23 => .x30
+  | 24 => .x4
+  | 25 => .x7
+  | 26 => .x6
+  | 27 => .x9
+  | 28 => .x18
+  | 29 => .x20
+  | 30 => .x21
+  | 31 => .x22
+  | 32 => .x2
   | _ => .x0
 
 /-- One past the slot `x12` addresses after `prev` (zero before a lane's first output). -/
@@ -200,29 +203,44 @@ def src (lane : Nat) (prev : Option Op) : Op → Move
     let d := (q-31)+(31-q)
     if n%2=0 then .imm .x10 2048
     else if d=0 then .imm .x14 0
-    -- OR keeps page bit 4 and sets the low four bits; XOR clears bit 4.
-    -- Reuse the far constants for displacements of 1..15 in either direction.
+    -- With page bits 10000, OR and XOR reuse the far-page constants.
+    -- The +32 endpoint subtracts the negative displacement used to form x1.
     else if d<16 then
       if q<31 then .logic (far (32-d)) false else .logic (far (16+d)) true
-    else .regs .x14 (far d) (q<31)
+    else .regs .x14 (far d) (q<31 || d=32)
+
+/-- The two striped subtrees leave the local arena from x12 and
+    return from the pair source x10; no additional move is necessary. -/
+def outMove (l : Nat) (prev : Option Op) (op : Op) : Move :=
+  let a := if l%2=0 then Reg.x3 else Reg.x17
+  let b := if l%2=0 then Reg.x28 else Reg.x31
+  match node op with
+  | 33 => .regs .x12 a false
+  | 49 => .regs .x12 b false
+  | 8 => .regs .x10 a true
+  | 12 => .regs .x10 b true
+  | _ => cell prev (dst op)
+
+def postSrc (tab : Reg → Option Ptr) (op : Op) (q : Reg) :=
+  if q=.x10 then some (input op) else tab q
 
 def setDst (prev : Option Op) (op : Op) := prev.map dst != some (dst op)
 
 def valid (lane : Nat) (prev : Option Op) (op : Op) : Bool :=
   let tab := table lane prev
   eval tab (src lane prev op) == some (input op) &&
-    (if setDst prev op then eval tab (cell prev (dst op)) else tab .x12) == some (output op)
+    (if setDst prev op then eval (postSrc tab op) (outMove lane prev op) else tab .x12) == some (output op)
 
 def block (lane : Nat) (prev : Option Op) : List Op → Bool
   | [] => true
   | op::rest => valid lane prev op && block lane (some op) rest
 
-theorem live_addresses (lane : Fin 64) : block lane.val none schedule=true := by
-  have checked : ∀ l : Fin 64, block l.val none schedule=true := by decide +kernel
+theorem live_addresses (lane : Fin 64) : block lane.val none (schedule lane.val)=true := by
+  have checked : ∀ l : Fin 64, block l.val none (schedule l.val)=true := by decide +kernel
   exact checked lane
 
 def emitted (lane : Nat) (prev : Option Op) (op : Op) : List Instr :=
-  let d := if setDst prev op then [(cell prev (dst op)).instr .x12] else []
+  let d := if setDst prev op then [(outMove lane prev op).instr .x12] else []
   let mask := match op with
     | .pair .. => []
     | .parent 1 .. => [.LHU .x10 .x12 28,.AND .x10 .x10 .x1,.SW .x12 .x10 28]
@@ -237,7 +255,7 @@ def instructions (lane : Nat) (prev : Option Op) : List Op → List Instr
   | op::rest => emitted lane prev op ++ instructions lane (some op) rest
 
 private def testedLane (lane : Nat) :=
-  let ops := instructions lane none schedule
+  let ops := instructions lane none (schedule lane)
   ops.length == GroupCode.width lane && (List.range (GroupCode.width lane)).all fun j =>
     Manifest.decodeBase (GroupCode.delivered lane j) == some (ops[j]?.getD .EBREAK)
 
@@ -308,7 +326,7 @@ private theorem lane63 : testedLane 63=true := by decide +kernel
 
 theorem decoded (l : Fin 64) (j : Nat) (hj : j<GroupCode.width l.val) :
     Manifest.decodeBase (GroupCode.delivered l.val j) =
-      some ((instructions l.val none schedule)[j]?.getD .EBREAK) := by
+      some ((instructions l.val none (schedule l.val))[j]?.getD .EBREAK) := by
   have yes : testedLane l.val=true := by
     have bound:=l.isLt
     generalize l.val=n at *

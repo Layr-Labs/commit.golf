@@ -36,13 +36,13 @@ theorem width_eq (o : Oracle) (g n r d : Nat) (left right : BitVec 256)
 
 theorem one_view (o : Oracle) (g l : Nat) (prev : Option Op) (op : Op) (s : MachineState)
     (pairs : Nat → BitVec 512) (bank : Nat → BitVec 256) (lo : 65536≤g) (hi : g<131072)
-    (r : Entry s g l prev) (ok : valid l prev op=true) (shape : inRange op) (v : View s g pairs bank) :
+    (r : Entry s g l prev) (ok : valid l prev op=true) (shape : inRange op) (zone : Space l (dst op)) (v : View s g pairs bank) :
     View (applyRow o s g l prev op) g pairs (step (fun n => o.compression (pairs n))
       (fun n => Replay.parent o (indexAt g n)) bank op) := by
   let y := o.compression (ask s g op)
   let t := respond s g l prev op y
   have write := response_mem s g l prev op y hi shape r ok
-  have frame := row_effect s g l prev op y hi shape r ok
+  have frame := row_effect s g l prev op y hi shape r ok zone
   have mem : t.mem = (writeBits s (BitVec.ofNat 64 (cellAddr (arena g) (dst op))) (project op y)).mem := by
     simpa only [parentWritten,wordAddress,outAddr] using write
   constructor
@@ -64,13 +64,13 @@ theorem one_view (o : Oracle) (g l : Nat) (prev : Option Op) (op : Op) (s : Mach
       dsimp only [y];rw [a,width_eq o g n rr d _ _ lo hi pos top]
   · intro n low high
     have eq := frame.outside (unitAddr g n) 64 (by
-      unfold unitAddr replyStart unitBase unitStride unitFirst cellFirst;omega) (Or.inr (by
-      unfold unitAddr replyStart unitBase unitStride unitFirst cellFirst treeWord;omega))
+      unfold unitAddr replyStart unitBase unitStride unitFirst cellFirst;omega) (above hi (by
+      unfold unitAddr replyStart unitBase unitStride unitFirst cellFirst;omega))
     exact eq.trans (v.pairsAt _ low high)
 
 theorem walk_view (o : Oracle) (g l : Nat) (prev : Option Op) (ops : List Op) (s : MachineState)
     (pairs : Nat → BitVec 512) (bank : Nat → BitVec 256) (lo : 65536≤g) (hi : g<131072)
-    (r : Entry s g l prev) (ok : block l prev ops=true) (shape : ∀ op∈ops,inRange op) (v : View s g pairs bank) :
+    (r : Entry s g l prev) (ok : block l prev ops=true) (shape : ∀ op∈ops,inRange op) (zones : ∀ op∈ops, Space l (dst op)) (v : View s g pairs bank) :
     View (fixed o g l prev ops s) g pairs (ops.foldl (step (fun n => o.compression (pairs n))
       (fun n => Replay.parent o (indexAt g n))) bank) := by
   induction ops generalizing s prev bank with
@@ -78,7 +78,7 @@ theorem walk_view (o : Oracle) (g l : Nat) (prev : Option Op) (ops : List Op) (s
   | cons op more ih =>
     simp only [block,Bool.and_eq_true] at ok
     obtain ⟨one,tail⟩ := ok
-    exact ih (some op) _ _ (response_entry _ _ _ _ _ _ r one) tail (fun a h => shape a (by simp [h]))
-      (one_view o g l prev op s _ _ lo hi r one (shape op (by simp)) v)
+    exact ih (some op) _ _ (response_entry _ _ _ _ _ _ r one) tail (fun a h => shape a (by simp [h])) (fun a h => zones a (by simp [h]))
+      (one_view o g l prev op s _ _ lo hi r one (shape op (by simp)) (zones op (by simp)) v)
 
 end CommitGolfCandidate.W64.Group

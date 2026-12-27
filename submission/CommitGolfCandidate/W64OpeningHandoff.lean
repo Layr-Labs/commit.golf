@@ -38,7 +38,8 @@ theorem start (td : TD) (p : Positions) (nz : 0< p.card) : LoopAt 0 p.card (begi
     (br .x11 (by decide) (by decide) (by decide)).trans size,
     (br .x13 (by decide) (by decide) (by decide)).trans kind,
     ?_,?_,
-    (br .x3 (by decide) (by decide) (by decide)).trans x3e⟩
+    (br .x3 (by decide) (by decide) (by decide)).trans x3e,
+    (br .x9 (by decide) (by decide) (by decide)).trans (OpeningCode.saved_abi _ (nonzero td p nz))⟩
   · rw [beginAt,OpeningCode.dispatched_pc _ _ m4 (entered_pc td p nz) (entered_low td p nz)]
     unfold loopPC;rw [if_neg (Nat.ne_of_gt nz)]
     simp only [OpeningCode.dispTarget,OpeningCode.entryCopy,copyPC,copyOf]
@@ -97,7 +98,7 @@ theorem relation (td : TD) (p : Positions) (nz : 0< p.card) (s : MachineState) (
     have frame:=mem.outside a 8 (by omega)
       (by rcases apart with lo|hi
           · left;change a+8≤4294971424;exact lo
-          · right;change 4294971424+5100273664≤ a at hi;unfold treeWord;omega)
+          · right;change 4294971424+5100273664≤ a at hi;unfold treeWord;omega) (by omega)
     rw [word_at _ _ alg,word_at _ _ alg] at frame
     apply frame.trans
     refine (congrFun (begin_mem td p nz) _).trans ?_
@@ -168,7 +169,7 @@ theorem snapshot (o : Oracle) (td : TD) (p : Positions) (nz : 0< p.card) :
   rw [show 8*(8*q)=64*q by omega] at sl
   apply sl.trans
   have stable:=h.outside (GroupedOpening.trapdoorBase+8*q) 8 (by unfold GroupedOpening.trapdoorBase;omega)
-    (Or.inr (by unfold treeWord GroupedOpening.trapdoorBase;omega))
+    (Or.inr (by unfold treeWord GroupedOpening.trapdoorBase;omega)) (Or.inr (by unfold GroupedOpening.trapdoorBase;omega))
   have old : readBuffer (orig td p) (GroupedOpening.trapdoorBase+8*q) 8=td.extractLsb' (8*(8*q)) 64 :=
     input_trapdoor_slice K1Artifact.submission actual_layout td p (8*q) 8 room
   rw [show 8*(8*q)=64*q by omega] at old

@@ -56,12 +56,12 @@ theorem enter (s : MachineState) (initial : s.pc=4096) (nz : s.getReg .x16 ≠ 0
 theorem entry_regs (s : MachineState) (initial : s.pc=4096) (nz : s.getReg .x16 ≠ 0#64)
     (h10 : s.getReg .x10=4096) (h12 : s.getReg .x12=4294971424) :
     let t := entryState s 33
-    t.pc=wordPC 12362 ∧ t.getReg .x28=4831842472 ∧ t.getReg .x20=4831844520 ∧
+    t.pc=wordPC 12362 ∧ t.getReg .x28=4831840424 ∧ t.getReg .x20=28672 ∧
     t.getReg .x18=4299165728 ∧ t.getReg .x26=4362080288 ∧ t.getReg .x27=4328525856 ∧
     t.getReg .x14=4311748640 ∧ t.getReg .x21=4303360032 ∧
-    t.getReg .x6=4362080320 ∧ t.getReg .x25=4328525888 ∧ t.getReg .x23=4311748672 ∧
-    t.getReg .x16=4303360064 ∧ t.getReg .x19=4299165760 ∧
-    t.getReg .x30=2048 ∧ t.getReg .x4=4096 ∧
+    t.getReg .x6=8192 ∧ t.getReg .x25=12288 ∧ t.getReg .x23=16384 ∧
+    t.getReg .x16=20480 ∧ t.getReg .x19=24576 ∧
+    t.getReg .x30=32768 ∧ t.getReg .x4=4096 ∧
     t.getReg .x31=(s.getReg .x16 <<< (3:Nat))+s.getReg .x13 ∧ t.getReg .x17=s.getReg .x13 ∧
     t.getReg .x11=64 ∧ t.getReg .x13=0 ∧ t.getReg .x5=s.getReg .x5 ∧
     t.getReg .x24=4831842336 ∧ t.getReg .x22=9126809632 ∧

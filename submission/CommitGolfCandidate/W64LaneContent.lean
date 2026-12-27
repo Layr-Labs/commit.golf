@@ -19,9 +19,10 @@ theorem lane_supported (o : Oracle) (g l k : Nat) (s : MachineState) :
 theorem lane_content (o : Oracle) (msg : Message) (salts : CompleteSaltTape) (g l k : Nat) (s : MachineState)
     (lo : 65536≤g) (hi : g+k≤131072) (limit : l+k≤64)
     (r : Entry s g l none) (stride : s.getReg .x16=262144)
-    (inputs : ∀ j<k, ∀ n, 32≤n → n<64 → readBuffer s (unitAddr (g+j) n) 64 =
+    (par : l%2=g%2) (inputs : ∀ j<k, ∀ n, 32≤n → n<64 → readBuffer s (unitAddr (g+j) n) 64 =
       Replay.children (QuartetCommit.physicalHeap o msg salts) (indexAt (g+j) n)) :
-    ∀ j<k, nodeDigest (laneEnd o g l k s) (g+j)=QuartetCommit.physicalHeap o msg salts (g+j) := by
+    ∀ j<k, ∀ i, i<5 → nodeDigest (laneEnd o g l k s) (g+j+indexSlot (g+j) i)=
+      QuartetCommit.physicalHeap o msg salts (indexAt (g+j) (localNode i)) := by
   induction k generalizing g l s with
   | zero => intro j h;omega
   | succ k ih =>
@@ -33,20 +34,21 @@ theorem lane_content (o : Oracle) (msg : Message) (salts : CompleteSaltTape) (g 
         readBuffer u (unitAddr (g+1+j) n) 64 =
         Replay.children (QuartetCommit.physicalHeap o msg salts) (indexAt (g+1+j) n) := by
       rw [one.outside _ _ (by unfold unitAddr replyStart unitBase unitFirst cellFirst unitStride;omega)
-        (Or.inr (by unfold unitAddr replyStart unitBase unitFirst cellFirst unitStride treeWord;omega)),
+        (above (by omega) (by unfold unitAddr replyStart unitBase unitFirst cellFirst unitStride;omega)),
         show g+1+j=g+(j+1) by omega]
       exact inputs _ (by omega) _ a b
-    intro j hj
-    change nodeDigest (laneEnd o (g+1) (l+1) k u) (g+j)=_
+    intro j hj i hi₁
+    change nodeDigest (laneEnd o (g+1) (l+1) k u) (g+j+indexSlot (g+j) i)=_
     cases j with
     | zero =>
       simp only [Nat.add_zero]
-      have core := group_root o msg salts g ⟨l,by omega⟩ s lo (by omega) r (inputs 0 (by omega))
+      have core := group_root o msg salts g ⟨l,by omega⟩ s lo (by omega) r (inputs 0 (by omega)) i hi₁
+      rw [show indexSlot g i=indexSlot l i by unfold indexSlot stripe;rw [par]]
       have later := lane_post (g+1) (l+1) k u _ (by omega) (by omega) (by omega) ne st (lane_supported o _ _ _ u)
-      exact (later.outside (8*treeWord g) 32 (by unfold treeWord;omega)
-        (Or.inl (by unfold treeWord;omega))).trans core
+      exact (later.outside _ 32 (by unfold treeWord indexSlot stripe;split <;> omega)
+        (fun j hj => untouched lo (by omega) (by omega) par (by omega) hi₁)).trans core
     | succ j =>
       rw [show g+(j+1)=g+1+j by omega]
-      exact ih (g+1) (l+1) u (by omega) (by omega) (by omega) ne st pairs j (by omega)
+      exact ih (g+1) (l+1) u (by omega) (by omega) (by omega) ne st (by omega) pairs j (by omega) i hi₁
 
 end CommitGolfCandidate.W64.Group

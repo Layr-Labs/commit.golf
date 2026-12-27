@@ -14,10 +14,10 @@ set_option maxRecDepth 6000
 attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.decode
 
 def tailPrice (b : Nat) := if b=1023 then 1 else 2
-def nextPC (b : Nat) := if b+1=1024 then wordPC 193654 else wordPC 181074
-def tailState (t : MachineState) (b : Nat) := t.setPC (nextPC b)
+def nextPC (b : Nat) := if b+1=1024 then wordPC 193654 else wordPC 181079
+def tailState (t : MachineState) (b : Nat) := (seq t tailOps).setPC (nextPC b)
 
-/-- One tile of the lane loop: the 64 lanes, then the loop edge without a separate cursor advance. -/
+/-- One tile of the lane loop: the 64 lanes followed directly by the loop edge. -/
 def lanes (b : Nat) (s : MachineState) : Trace := do
   let t ← Group.laneTrace (firstG b) 0 64 s
   return tailState t b
@@ -30,7 +30,7 @@ structure LAt (s : MachineState) (b : Nat) : Prop where
   /-- The salt base `wordAddress (qSalt 0)`, which bounds the reply cursor. -/
   bound : s.getReg .x24=W 9126809632
   limit : s.getReg .x15=W 4294967296
-  pc : s.pc=(if b=1024 then wordPC 193654 else wordPC 181074)
+  pc : s.pc=(if b=1024 then wordPC 193654 else wordPC 181079)
 
 theorem counted_lanes (o : Oracle) (b : Nat) (s : MachineState) :
     o.run (lanes b s)=Pure.pure (endLanes o b s,4032) := by
@@ -43,13 +43,19 @@ theorem msg_value (b : Nat) : wordAddress (entryWord (Tile.boundary b))=W (4152+
   rw [entryWord,ite_eq_left (by omega : rank (Tile.boundary b)≤1)]
   unfold wordAddress W;apply congrArg;dsimp [Tile.boundary,Tile.first,msgWord];omega
 
-/-- The last, partial window is also the first window of the next tile. -/
-theorem tail_entry (u : MachineState) (b : Nat) (e : Node.Entry u (firstG b+64) 64 none) :
-    Node.Entry u (firstG (b+1)) 0 none := by
-  rw [show firstG (b+1)=firstG b+64 by unfold firstG;omega]
-  exact ⟨fun q v h => e.pointers q v (by cases q <;> exact h),e.sel,e.width,e.kind,e.mask,e.aligned⟩
+private theorem tail_keep (u : MachineState) (q : Reg) (_h14 : q≠.x14) :
+    (seq u tailOps).getReg q=u.getReg q := rfl
 
-private theorem branch_run (v : MachineState) (b : Nat) (hb : b<1024) (pc : v.pc=wordPC 193634)
+/-- The phase repeats at lane 64; no register assignment is necessary. -/
+theorem tail_entry (u : MachineState) (b : Nat) (e : Node.Entry u (firstG b+64) 64 none) :
+    Node.Entry (seq u tailOps) (firstG (b+1)) 0 none := by
+  rw [show firstG (b+1)=firstG b+64 by unfold firstG;omega]
+  refine ⟨?_,e.sel,e.width,e.kind,e.mask,e.low⟩
+  intro r v h
+  apply e.pointers r v
+  cases r <;> exact h
+
+private theorem branch_run (v : MachineState) (b : Nat) (hb : b<1024) (pc : v.pc=wordPC 193639)
     (x14 : v.getReg .x14=BitVec.ofNat 64 (4831905960+4194304*(b+1)))
     (x24 : v.getReg .x24=BitVec.ofNat 64 9126809632) :
     Runs Group.img v (Pure.pure (v.setPC (nextPC b))) (tailPrice b) 0 := by
@@ -62,7 +68,7 @@ private theorem branch_run (v : MachineState) (b : Nat) (hb : b<1024) (pc : v.pc
     simp only [tailPrice,nextPC,ite_eq_left last,ite_eq_left end_]
     rw [Nat.add_comm 1 fuel,execute_ordinary_step Group.img _ v _ _ true op br];rfl
   · simp only [ite_eq_right last] at br
-    let u := v.setPC (wordPC 193635)
+    let u := v.setPC (wordPC 193640)
     have j := lane_back_fetch u rfl
     have k := lane_back_step u rfl
     simp only [tailPrice,nextPC,ite_eq_right last,ite_eq_right (show b+1≠1024 by omega)]
@@ -71,12 +77,15 @@ private theorem branch_run (v : MachineState) (b : Nat) (hb : b<1024) (pc : v.pc
     simp only [bind_assoc,pure_bind];apply bind_congr;intro z;apply congrArg Pure.pure
     cases z;simp [Execution.charge,instructionCycles] <;> omega
 
-theorem tail_run (u : MachineState) (b : Nat) (hb : b<1024) (pc : u.pc=wordPC 193634)
+theorem tail_run (u : MachineState) (b : Nat) (hb : b<1024) (pc : u.pc=wordPC 193639)
     (e : Node.Entry u (firstG b+64) 64 none)
     (bound : u.getReg .x24=W 9126809632) :
-    Runs Group.img u (Pure.pure (tailState u b)) (tailPrice b) 0 := by
+    Runs Group.img u (Pure.pure (tailState u b)) (0+tailPrice b) 0 := by
+  have st := Straight.run Group.img u tailOps (pc ▸ tail_site)
+  let v := seq u tailOps
+  have vpc : v.pc=wordPC 193639 := by rw [seq_pc,pc];rfl
   have ent := tail_entry u b e
-  have x14 : u.getReg .x14=BitVec.ofNat 64 (4831905960+4194304*(b+1)) := by
+  have x14 : v.getReg .x14=BitVec.ofNat 64 (4831905960+4194304*(b+1)) := by
     have h := ent.pointers .x14 ⟨.reply,BitVec.ofNat 64 (replyBias 0)⟩ rfl
     refine h.trans ?_
     change BitVec.ofNat 64 (8*replyStart (firstG (b+1)))+BitVec.ofNat 64 (replyBias 0)=_
@@ -84,10 +93,14 @@ theorem tail_run (u : MachineState) (b : Nat) (hb : b<1024) (pc : u.pc=wordPC 19
     apply congrArg
     unfold replyStart firstG unitBase unitFirst cellFirst unitStride
     omega
-  exact branch_run u b hb pc x14 bound
+  have x24 : v.getReg .x24=BitVec.ofNat 64 9126809632 := (tail_keep u .x24 (by decide)).trans bound
+  have br := branch_run v b hb vpc x14 x24
+  have all := compose (next:=fun _ => Pure.pure (tailState u b)) st
+    (by intro w hit;simp only [support_pure,Set.mem_singleton_iff] at hit;subst w;exact br)
+  simpa only [pure_bind,Nat.zero_add,tailOps,List.length_cons,List.length_nil] using all
 
 theorem lanes_run (b : Nat) (hb : b<1024) (s : MachineState) (r : LAt s b) :
-    Runs Group.img s (lanes b s) (12560+(tailPrice b)) 4032 := by
+    Runs Group.img s (lanes b s) (12560+(0+tailPrice b)) 4032 := by
   have lo : 65536≤firstG b := by unfold firstG;omega
   have hi : firstG b+64≤131072 := by unfold firstG;omega
   have pc0 : s.pc=wordPC (GroupCode.startWord 0) := by rw [r.pc,ite_eq_right (by omega)];rfl
@@ -97,7 +110,7 @@ theorem lanes_run (b : Nat) (hb : b<1024) (s : MachineState) (r : LAt s b) :
   apply compose a
   intro u hit
   have post := Group.lane_post (firstG b) 0 64 s u lo hi (by decide) r.entry r.stride hit
-  have upc : u.pc=wordPC 193634 := by rw [post.pc,pc0];rfl
+  have upc : u.pc=wordPC 193639 := by rw [post.pc,pc0];rfl
   exact tail_run u b hb upc post.entry
     ((post.regs .x24 (by decide) (by decide) (by decide)).trans r.bound)
 
@@ -113,7 +126,8 @@ private theorem read32 (a b : MachineState) (g : Nat)
 structure LanesPost (b : Nat) (s t : MachineState) : Prop where
   next : LAt t (b+1)
   frame : ParentFrame (memoryView s) (memoryView t)
-  roots : ∀ n, 65536≤n → n<firstG b → nodeDigest t n=nodeDigest s n
+  roots : ∀ n, 65536≤n → n<firstG b → ∀ i, i<5 →
+    nodeDigest t (n+Slots.indexSlot n i)=nodeDigest s (n+Slots.indexSlot n i)
 
 theorem lanes_post (b : Nat) (hb : b<1024) (s t : MachineState) (r : LAt s b)
     (hit : t∈support (lanes b s)) : LanesPost b s t := by
@@ -124,28 +138,31 @@ theorem lanes_post (b : Nat) (hb : b<1024) (s t : MachineState) (r : LAt s b)
   have gp := Group.lane_post (firstG b) 0 64 s u lo hi (by decide) r.entry r.stride hit
   have keep (q : Reg) (h : q∈[Reg.x16,.x24,.x15]) : u.getReg q=s.getReg q := by
     apply gp.regs <;> (simp at h;rcases h with rfl|rfl|rfl <;> decide)
-  have flat : (tailState u b).mem=u.mem := rfl
-  have treg (q : Reg) : (tailState u b).getReg q=u.getReg q := MachineState.getReg_setPC
+  have flat : (tailState u b).mem=u.mem := noStore u tailOps tail_readonly
+  have treg (q : Reg) : (tailState u b).getReg q=(seq u tailOps).getReg q := MachineState.getReg_setPC
   refine ⟨⟨?_,?_,?_,?_,?_⟩,?_,?_⟩
   · have ent := tail_entry u b gp.entry
     exact ⟨fun q x h => (treg q).trans (ent.pointers q x h),(treg _).trans ent.sel,(treg _).trans ent.width,
-      (treg _).trans ent.kind,(treg _).trans ent.mask,by rw [treg]; exact ent.aligned⟩
-  · exact (treg _).trans ((keep .x16 (by simp)).trans r.stride)
-  · exact (treg _).trans ((keep .x24 (by simp)).trans r.bound)
-  · exact (treg _).trans ((keep .x15 (by simp)).trans r.limit)
+      (treg _).trans ent.kind,(treg _).trans ent.mask,by rw [treg];exact ent.low⟩
+  · exact (treg _).trans ((tail_keep u .x16 (by decide)).trans ((keep .x16 (by simp)).trans r.stride))
+  · exact (treg _).trans ((tail_keep u .x24 (by decide)).trans ((keep .x24 (by simp)).trans r.bound))
+  · exact (treg _).trans ((tail_keep u .x15 (by decide)).trans ((keep .x15 (by simp)).trans r.limit))
   · rfl
   · intro w top low away
     change (tailState u b).mem _=_
     rw [flat]
     change memoryView u w=_
-    rw [←read_word,gp.outside _ _ (by omega) (by unfold firstG treeWord at *;omega),read_word]
-  · intro n lower upper
-    rw [nodeDigest,read_buffer_memory_congr _ u flat,gp.outside _ _ (by unfold treeWord firstG at *;omega)
-      (Or.inl (by unfold treeWord;omega))]
+    rw [←read_word,gp.outside _ _ (by omega) (by
+      intro j hj d hd;unfold Slots.Space Slots.stripe at hd
+      unfold treeWord firstG at *;omega),read_word]
+  · intro n lower upper i hi₁
+    rw [nodeDigest,read_buffer_memory_congr _ u flat,gp.outside _ _ (by
+      unfold Slots.indexSlot Slots.stripe treeWord;split <;> omega)
+      (fun j hj => Group.untouched lower (by omega) (by omega) rfl (by unfold firstG;omega) hi₁)]
     rfl
 
 theorem tailState_mem (t : MachineState) (b : Nat) : (tailState t b).mem=t.mem := by
-  rfl
+  unfold tailState;exact noStore t tailOps tail_readonly
 
 theorem lanes_supported (o : Oracle) (b : Nat) (s : MachineState) : endLanes o b s∈support (lanes b s) := by
   apply writer_support (o.world.withAddCost Oracle.callCost) _ (endLanes o b s,(4032:Nat))

@@ -52,22 +52,42 @@ private theorem witness {s g l prev op t} (hit : t ∈ support (row s g l prev o
   obtain ⟨y,_,h⟩ := hit
   exact ⟨y,h⟩
 
-structure Effect (g : Nat) (s t : MachineState) (steps : Nat) : Prop where
+def Apart (g l a n : Nat) : Prop := ∀ d, Space l d →
+  a+n≤8*treeWord (g+d) ∨ 8*treeWord (g+d)+32≤a
+
+theorem above {g l a n : Nat} (bound : g<131072) (high : 4500000000≤a) : Apart g l a n := by
+  intro d hd;unfold Space stripe at hd;right;unfold treeWord;omega
+
+/-- Any later group stays off all five retained cells. Different parities
+    have separate stripes; same-parity groups are at least two cells apart. -/
+theorem untouched {g l u v i : Nat} (lo : 65536≤g) (hi : u<131072) (later : g<u)
+    (par : l%2=g%2) (par' : v%2=u%2) (idx : i<5) :
+    Apart u v (8*treeWord (g+indexSlot l i)) 32 := by
+  intro d hd
+  unfold Space stripe at hd
+  unfold indexSlot stripe treeWord
+  have far : l%2=v%2 → g+2≤u := by omega
+  rcases (show l%2=0 ∨ l%2=1 by omega) with a|a <;>
+    rcases (show v%2=0 ∨ v%2=1 by omega) with b|b <;>
+    interval_cases i <;> simp only [a,b] at hd ⊢ <;> split <;> omega
+
+structure Effect (g l : Nat) (s t : MachineState) (steps : Nat) : Prop where
   pc : t.pc=s.pc+BitVec.ofNat 64 (4*steps)
   regs : ∀ r : Reg, Reg.x10≠r → Reg.x12≠r → t.getReg r=s.getReg r
-  outside : ∀ a n, a+n≤2^64 → (a+n≤8*treeWord g ∨ 8*(treeWord g+72)≤a) →
+  outside : ∀ a n, a+n≤2^64 → Apart g l a n →
     readBuffer t a n=readBuffer s a n
 
-theorem Effect.refl (g : Nat) (s : MachineState) : Effect g s s 0 := ⟨by simp,fun _ _ _ => rfl,fun _ _ _ _ => rfl⟩
+theorem Effect.refl (g l : Nat) (s : MachineState) : Effect g l s s 0 := ⟨by simp,fun _ _ _ => rfl,fun _ _ _ _ => rfl⟩
 
-theorem Effect.trans {g s t u n m} (h : Effect g s t n) (k : Effect g t u m) : Effect g s u (n+m) := by
+theorem Effect.trans {g l s t u n m} (h : Effect g l s t n) (k : Effect g l t u m) : Effect g l s u (n+m) := by
   refine ⟨?_,fun r a b => (k.regs r a b).trans (h.regs r a b), fun a len hi sep =>
     (k.outside a len hi sep).trans (h.outside a len hi sep)⟩
   rw [k.pc,h.pc,Nat.mul_add,BitVec.ofNat_add,BitVec.add_assoc]
 
 theorem row_effect (s : MachineState) (g l : Nat) (prev : Option Op) (op : Op) (y : BitVec 256)
     (bound : g<131072) (shape : inRange op) (r : Entry s g l prev) (ok : valid l prev op=true) :
-    Effect g s (respond s g l prev op y) (emitted l prev op).length := by
+    Space l (dst op) → Effect g l s (respond s g l prev op y) (emitted l prev op).length := by
+  intro inBank
   refine ⟨response_pc ..,response_keep s g l prev op y,?_⟩
   intro a n fit apart
   have mem := response_mem s g l prev op y bound shape r ok
@@ -75,11 +95,12 @@ theorem row_effect (s : MachineState) (g l : Nat) (prev : Option Op) (op : Op) (
   apply write_bits_read_outside
   · have := dst_lt op shape;unfold treeWord;omega
   · exact fit
-  · have := dst_lt op shape;unfold treeWord at *;omega
+  · exact apart _ inBank
 
 theorem walk_effect (g l : Nat) (prev : Option Op) (ops : List Op) (s t : MachineState)
     (bound : g<131072) (shape : ∀ op∈ops,inRange op) (r : Entry s g l prev)
-    (ok : block l prev ops=true) (hit : t∈support (walk g l prev ops s)) : Effect g s t (body l prev ops).length := by
+    (zones : ∀ op∈ops, Space l (dst op))
+    (ok : block l prev ops=true) (hit : t∈support (walk g l prev ops s)) : Effect g l s t (body l prev ops).length := by
   induction ops generalizing prev s with
   | nil =>
     simp only [walk,support_pure,Set.mem_singleton_iff] at hit
@@ -91,8 +112,8 @@ theorem walk_effect (g l : Nat) (prev : Option Op) (ops : List Op) (s t : Machin
     simp only [block,Bool.and_eq_true] at ok
     obtain ⟨one,tail⟩ := ok
     rw [body,List.length_append]
-    exact (row_effect s g l prev op y bound (shape op (by simp)) r one).trans
-      (ih (some op) _ (fun a h => shape a (by simp [h])) (response_entry _ _ _ _ _ _ r one) tail rest)
+    exact (row_effect s g l prev op y bound (shape op (by simp)) r one (zones _ (by simp))).trans
+      (ih (some op) _ (fun a h => shape a (by simp [h])) (response_entry _ _ _ _ _ _ r one) (fun a h => zones a (by simp [h])) tail rest)
 
 /-- The last op of a walk, or `prev` if it is empty. -/
 def lastOr (prev : Option Op) : List Op → Option Op
@@ -132,8 +153,8 @@ theorem walk_run (im : Image) (g l : Nat) (prev : Option Op) (ops : List Op) (s 
 
 theorem listed_schedule (lane : Fin 64) :
     Listed (Artifact.submission.image .commit) (wordPC (GroupCode.startWord lane.val))
-      (instructions lane.val none schedule) := by
-  have length : ∀ l : Fin 64, (instructions l.val none schedule).length=GroupCode.width l.val := by decide +kernel
+      (instructions lane.val none (schedule lane.val)) := by
+  have length : ∀ l : Fin 64, (instructions l.val none (schedule l.val)).length=GroupCode.width l.val := by decide +kernel
   intro j bound s pc
   have hj : j<GroupCode.width lane.val := length lane ▸ bound
   let ix := GroupCode.startWord lane.val+j

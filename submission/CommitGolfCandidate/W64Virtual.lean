@@ -31,13 +31,13 @@ theorem virtualHonest (o : Oracle) (m : Message) (k : BitVec 192) (td : TD) (p :
     let xs := p.sort (· ≤ ·)
     let current := QuartetCommit.physicalHeap o m (Grouped.chainSalts o k) n
     let stored := td.extractLsb' (256*n) 256
-    have h : (if xs.any (fun i => decide (Replay.Kept (Replay.groupOf i) (Replay.pathOf i) n)) then current else stored)=current := by
+    have h : (if xs.any (touches n) then current else stored)=current := by
       split
       · rfl
       · next outside =>
-        rcases vis with retained | ⟨i,mem,cov⟩
+        rcases vis with retained | ⟨i,mem,l,lo,hi,eq⟩
         · exact v.nodes n pos retained
-        · exact False.elim (outside (List.any_eq_true.mpr ⟨i,by simpa [xs] using mem, by simpa using cov⟩))
+        · exact False.elim (outside (List.any_eq_true.mpr ⟨i,by simpa [xs] using mem, by rw [eq];exact coversSibling i l lo hi⟩))
     exact (virtual_node o td p n small).trans ((tagRows o m k td v xs n).trans h)
   · intro g hg
     exact (group_reply_eq (virtual o td p) g).symm.trans ((virtual_reply o td p g hg).trans

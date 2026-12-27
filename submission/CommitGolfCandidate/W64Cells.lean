@@ -19,15 +19,15 @@ theorem pairRead (s : MachineState) (a : Nat) :
 def cellAddr (base j : Nat) := base+32*j
 
 structure CellView (s : MachineState) (base : Nat) (bank : Nat → BitVec 256) : Prop where
-  small : base+32*18 ≤ 2^64
-  live : ∀ j<18, readBuffer s (cellAddr base j) 32=bank j
+  small : base+32*5000000 ≤ 2^64
+  live : ∀ j<5000000, readBuffer s (cellAddr base j) 32=bank j
 
-theorem CellView.pair {s base bank} (h : CellView s base bank) {j : Nat} (hj : j+1<18) :
+theorem CellView.pair {s base bank} (h : CellView s base bank) {j : Nat} (hj : j+1<5000000) :
     readBuffer s (cellAddr base j) 64=bank (j+1) ++ bank j := by
   rw [pairRead,show cellAddr base j+32=cellAddr base (j+1) by unfold cellAddr;omega,h.live _ hj,h.live _ (by omega)]
 
 theorem CellView.update {s base bank} (h : CellView s base bank) {t : MachineState}
-    (j : Nat) (hj : j<18) (x : BitVec 256)
+    (j : Nat) (hj : j<5000000) (x : BitVec 256)
     (write : t.mem=(writeBits s (BitVec.ofNat 64 (cellAddr base j)) x).mem) :
     CellView t base (fun k=>if k=j then x else bank k) := by
   refine ⟨h.small,?_⟩
@@ -45,14 +45,10 @@ theorem CellView.update {s base bank} (h : CellView s base bank) {t : MachineSta
 The caller supplies the actual write effect after the appropriate width projection. -/
 theorem record_step {s t : MachineState} {base : Nat} {bank : Nat → BitVec 256}
     {q : Nat → BitVec 256} {join : Nat → BitVec 256 → BitVec 256 → BitVec 256}
-    (v : CellView s base bank) (op : Slots.Op) (room : Slots.dst op < 18)
+    (v : CellView s base bank) (op : Slots.Op) (room : Slots.dst op < 5000000)
     (wrote : t.mem = (writeBits s (BitVec.ofNat 64 (cellAddr base (Slots.dst op)))
       (match op with | .pair n _ => q n | .parent n r _ => join n (bank r) (bank (r+1)))).mem) :
     CellView t base (Slots.step q join bank op) :=
   v.update (Slots.dst op) room _ wrote
-
-theorem shape : Slots.schedule.all (fun op => match op with
-    | .pair _ d => decide (d < 18)
-    | .parent _ r d => decide (d < 18 ∧ r+1 < 18)) = true := by decide +kernel
 
 end CommitGolfCandidate.W64.Cells

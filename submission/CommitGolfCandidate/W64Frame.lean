@@ -8,9 +8,9 @@ set_option autoImplicit false
 set_option Elab.async false
 
 /-- The save area is below word 32. All 32-byte destinations fit in the
-depth-16 root array and its final 17 borrowed slots. -/
+arena and striped cache below the first quartet. -/
 def ParentFrame (before after : Memory) : Prop :=
-  ∀ w, w < 2^33 → 32 ≤ w → (w < 537133572 ∨ 537395784 ≤ w) → after w = before w
+  ∀ w, w < 2^33 → 32 ≤ w → (w < 537133572 ∨ 560000000 ≤ w) → after w = before w
 
 theorem parent_frame_step {before middle after : Memory}
     (h : ParentFrame before middle) (k : ParentFrame middle after) : ParentFrame before after :=
@@ -19,7 +19,7 @@ theorem parent_frame_step {before middle after : Memory}
 theorem borrowed_range (group slot word : Nat) (groupBound : group<65536)
     (slotBound : slot≤17) (wordBound : word<4) :
     let w := 536871428+4*(65536+group+slot)+word
-    537133572 ≤ w ∧ w < 537395784 := by dsimp;omega
+    537133572 ≤ w ∧ w < 560000000 := by dsimp;omega
 
 theorem good_after_parents (o : Oracle) (k : BitVec 192) (msg : Message)
     (saved next : Reg → Word) (before after : Memory) (n : Nat)
@@ -60,13 +60,13 @@ theorem good_after_parents (o : Oracle) (k : BitVec 192) (msg : Message)
     · intro g done
       rw [←base.cells.replies g done]
       funext j
-      have high : 537395784 ≤ replyWord g := by unfold replyWord qSource;split <;> omega
+      have high : 560000000 ≤ replyWord g := by unfold replyWord qSource;split <;> omega
       apply frame _ _ (by omega) (Or.inr (by omega))
       have hj := j.isLt
       unfold replyWord qSource;split <;> omega
     · intro g hg future j hj
       rw [←base.cells.padding g hg future j hj]
-      have high : 537395784 ≤ qSource g := by unfold qSource;split <;> omega
+      have high : 560000000 ≤ qSource g := by unfold qSource;split <;> omega
       apply frame _ _ (by omega) (Or.inr (by omega))
       unfold qSource;split <;> omega
 

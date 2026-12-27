@@ -63,15 +63,26 @@ theorem cells (td : TD) (p : Positions) (pos : 0< p.card) :
       show 8*treeWord n=trapdoorBase+32*n by unfold treeWord trapdoorBase;omega]
     have h:=input_trapdoor_slice _ actual_layout td p (32*n) 32 (by change 32*n+32≤5100273664;omega)
     simpa only [orig,GroupedOpening.actual,Opening.trapdoorHeap,show 8*(32*n)=256*n by omega] using h
-  · intro a len hi sep;rfl
+  · intro a len hi sep low;rfl
 
 theorem pairs (td : TD) (p : Positions) (pos : 0< p.card) : PairsAt (beginAt td p) td := by
-  intro g j hg hj
-  have length : LENGTH=16777216 := rfl
-  rw [above td p pos _ 64 (by unfold pairOffset;omega) (by unfold pairOffset;omega)]
-  let off:=536870912+2048*(32*g+j)+136
-  have eq : pairOffset g j=trapdoorBase+off := by dsimp [off,pairOffset,trapdoorBase];omega
-  rw [eq];exact input_trapdoor_slice _ actual_layout td p off 64 (by change off+64≤5100273664;dsimp [off];omega)
+  constructor
+  · intro g j hg hj
+    have length : LENGTH=16777216 := rfl
+    rw [above td p pos _ 64 (by unfold pairOffset pairWord;omega) (by unfold pairOffset pairWord;omega)]
+    let off:=536870912+2048*(32*g+j)+136
+    have eq : pairOffset g j=trapdoorBase+off := by dsimp [off,pairOffset,pairWord,trapdoorBase];omega
+    rw [eq];exact input_trapdoor_slice _ actual_layout td p off 64 (by change off+64≤5100273664;dsimp [off];omega)
+  · intro g j k hg hj hk
+    have length : LENGTH=16777216 := rfl
+    let n:=cacheIndex g j+k
+    have bound : n<5200000 := by unfold n cacheIndex Slots.stripe;omega
+    rw [show 8*cacheWord g j+32*k=8*treeWord n by unfold n cacheWord treeWord;omega,
+      above td p pos _ 32 (by unfold treeWord;omega) (by unfold treeWord;omega),
+      show 8*treeWord n=trapdoorBase+32*n by unfold treeWord trapdoorBase;omega]
+    have h:=input_trapdoor_slice _ actual_layout td p (32*n) 32 (by change 32*n+32≤5100273664;omega)
+    rw [show 8*(32*n)=256*n by omega] at h
+    exact h
 
 theorem index (td : TD) (p : Positions) (pos : 0< p.card) (s : MachineState) (heap : Heap)
     (m : MemoryAt (beginAt td p) s heap) (j : Nat) (hj : j< p.card) :
@@ -79,7 +90,7 @@ theorem index (td : TD) (p : Positions) (pos : 0< p.card) (s : MachineState) (he
   let a:=9395245088+8*j
   have bound : p.card≤16777216:=Layout2.card_bound p
   have alg : a%8=0 := by dsimp [a];omega
-  have data_:=m.outside a 8 (by dsimp [a];omega) (Or.inr (by dsimp [a,treeWord];omega))
+  have data_:=m.outside a 8 (by dsimp [a];omega) (Or.inr (by dsimp [a,treeWord];omega)) (Or.inr (by dsimp [a];omega))
   have orig_ := Layout2.index_word K1Artifact.submission actual_layout td p (orig td p)
     (fun _ _ _ _ => rfl) j hj
   change s.getMem (BitVec.ofNat 64 a)=_

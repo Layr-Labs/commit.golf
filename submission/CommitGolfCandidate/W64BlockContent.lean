@@ -12,7 +12,8 @@ set_option maxHeartbeats 800000
 attribute [local irreducible] QuartetCommit.physicalHeap readBuffer writeBits execute endLanes tailState
 
 def Built (o : Oracle) (msg : Message) (key : Key) (b : Nat) (s : MachineState) : Prop :=
-  ∀ g, 65536≤g → g<firstG b → nodeDigest s g=QuartetCommit.physicalHeap o msg (chainSalts o key) g
+  ∀ g, 65536≤g → g<firstG b → ∀ i, i<5 →
+    nodeDigest s (g+Slots.indexSlot g i)=QuartetCommit.physicalHeap o msg (chainSalts o key) (Slots.indexAt g (Slots.localNode i))
 
 theorem lanes_good (o : Oracle) (msg : Message) (key : Key) (b : Nat) (hb : b<1024) (s : MachineState)
     (r : LAt s b) (good : Good o key msg s.getReg (memoryView s) (Tile.first 1024)) :
@@ -27,19 +28,19 @@ theorem lanes_built (o : Oracle) (msg : Message) (key : Key) (b : Nat) (hb : b<1
     Built o msg key (b+1) (endLanes o b s) := by
   have atEnd := lanes_post b hb s (endLanes o b s) r (lanes_supported o b s)
   have new_ := Group.lane_content o msg (chainSalts o key) (firstG b) 0 64 s
-    (by unfold firstG;omega) (by unfold firstG;omega) (by decide) r.entry r.stride
+    (by unfold firstG;omega) (by unfold firstG;omega) (by decide) r.entry r.stride (by unfold firstG;omega)
     (fun j hj n lo high => completed_inputs o msg key s b j n hb hj lo high _ good (by omega))
-  intro g lower upper
+  intro g lower upper i hi₁
   by_cases earlier : g<firstG b
-  · exact (atEnd.roots g lower earlier).trans (old g lower earlier)
+  · exact (atEnd.roots g lower earlier i hi₁).trans (old g lower earlier i hi₁)
   · let j:=g-firstG b
     have jh : j<64 := by dsimp [j];unfold firstG at *;omega
     have idx : firstG b+j=g := by dsimp [j];omega
-    have value := new_ j jh
+    have value := new_ j jh i hi₁
     rw [idx] at value
     let m := Group.laneEnd o (firstG b) 0 64 s
     have mem : (endLanes o b s).mem=m.mem := by unfold endLanes;exact tailState_mem m b
-    exact (read_buffer_memory_congr _ m mem (8*treeWord g) 32).trans value
+    exact (read_buffer_memory_congr _ m mem (8*treeWord (g+Slots.indexSlot g i)) 32).trans value
 
 theorem lanes_content (o : Oracle) (msg : Message) (key : Key) (b : Nat) (hb : b<1024) (s : MachineState)
     (r : LAt s b) (good : Good o key msg s.getReg (memoryView s) (Tile.first 1024)) (old : Built o msg key b s) :
@@ -58,7 +59,7 @@ def fixedLOuter (o : Oracle) (b n : Nat) (s : MachineState) : MachineState := ma
 def lsteps (b n : Nat) := 12562*n-(if b+n=1024 ∧ n≠0 then 1 else 0)
 
 private theorem lsteps_succ (b k : Nat) (hi : b+(k+1)≤1024) :
-    lsteps b (k+1)=(12560+tailPrice b)+lsteps (b+1) k := by
+    lsteps b (k+1)=(12560+(0+tailPrice b))+lsteps (b+1) k := by
   unfold lsteps tailPrice;split_ifs <;> omega
 
 theorem louter_run (b n : Nat) (s : MachineState) (hi : b+n≤1024) (r : LAt s b) :

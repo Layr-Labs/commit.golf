@@ -62,11 +62,11 @@ theorem next_entry (g l : Nat) (s t : MachineState) (lo : 65536≤g) (r : Entry 
   · exact (keep .x11).trans r.width
   · exact (keep .x13).trans r.kind
   · exact (keep .x1).trans r.mask
-  · have low := r.aligned
-    rw [p.reply,stride,BitVec.toNat_add]
+  · have low := r.low
+    rw [p.reply,stride]
     split
-    · rw [show (0 : Word).toNat = 0 by decide]; omega
-    · rw [show (262144 : Word).toNat = 262144 by decide]; omega
+    · rw [BitVec.toNat_add,show (0 : Word).toNat=0 by decide]; omega
+    · rw [BitVec.toNat_add,show (262144 : Word).toNat=262144 by decide]; omega
 
 def laneTrace (g l : Nat) (k : Nat) (s : MachineState) : Trace := match k with
   | 0 => pure s
@@ -87,7 +87,7 @@ theorem counted (o : Oracle) (g l k : Nat) (s : MachineState) :
     change (_,63+63*k)=(laneEnd o (g+1) (l+1) k (endState o g l s),63*(k+1))
     rw [show 63*(k+1)=63+63*k by omega]
 
-/-- Count cursor advances in the half-open range of lanes. -/
+/-- Count shifted four-lane boundaries in the half-open range of lanes. -/
 def laneSteps (l k : Nat) := 196*k+(l+k+1)/4-(l+1)/4
 
 private theorem laneSteps_succ (l k : Nat) :
@@ -98,7 +98,7 @@ private theorem laneSteps_succ (l k : Nat) :
 structure ManyPost (g l k : Nat) (s t : MachineState) : Prop where
   pc : t.pc=s.pc+W64word (4*laneSteps l k)
   regs : ∀ r : Reg, Reg.x10≠r → Reg.x12≠r → Reg.x14≠r → t.getReg r=s.getReg r
-  outside : ∀ a n, a+n≤2^64 → (a+n≤8*treeWord g ∨ 8*treeWord (g+k+17)≤a) → readBuffer t a n=readBuffer s a n
+  outside : ∀ a n, a+n≤2^64 → (∀ j<k, Apart (g+j) (l+j) a n) → readBuffer t a n=readBuffer s a n
   entry : Entry t (g+k) (l+k) none
 
 theorem lane_post (g l k : Nat) (s t : MachineState) (lo : 65536≤g) (hi : g+k≤131072)
@@ -120,8 +120,9 @@ theorem lane_post (g l k : Nat) (s t : MachineState) (lo : 65536≤g) (hi : g+k�
       rw [BitVec.ofNat_add,BitVec.add_assoc]
     · intro rr a b c;exact (q.regs rr a b c).trans (p.regs rr a b c)
     · intro a n fit apart
-      exact (q.outside _ _ fit (by unfold treeWord at *;omega)).trans
-        (p.outside _ _ fit (by unfold treeWord at *;omega))
+      exact (q.outside _ _ fit (by
+        intro j hj;rw [show g+1+j=g+(j+1) by omega,show l+1+j=l+(j+1) by omega]
+        exact apart _ (by omega))).trans (p.outside _ _ fit (apart 0 (by omega)))
     · simpa only [show g+1+k=g+(k+1) by omega,show l+1+k=l+(k+1) by omega] using q.entry
 
 theorem lane_run (g l k : Nat) (s : MachineState) (lo : 65536≤g) (hi : g+k≤131072)

@@ -66,7 +66,7 @@ theorem counted_rows (o : Oracle) (k n : Nat) (s : MachineState) :
 /-- Every node above index `n` (up to the leaf boundary) already holds its heap digest. -/
 structure LevelMem (heap : Nat → BitVec 256) (before : Memory) (n : Nat) (s : MachineState) : Prop where
   nodes : ∀ j, n<j → j<131072 → nodeDigest s j=heap j
-  high : ∀ w, unitFloor≤w → w<2^33 → memoryView s w=before w
+  high : ∀ w, 537133572≤w → w<2^33 → memoryView s w=before w
 
 theorem level_mem_congr {heap before n s t} (mem : t.mem=s.mem) (m : LevelMem heap before n s) :
     LevelMem heap before n t := by
@@ -106,7 +106,7 @@ theorem row_content (o : Oracle) (msg : Message) (salts : CompleteSaltTape) (bef
   · intro w lower upper
     rw [←read_word,read_buffer_memory_congr _ _ stored]
     have sep:=write_bits_read_outside (bits:=256) s (pad238 y) (8*treeWord n) (8*w) 8 capacity
-      (by omega) (Or.inr (by unfold treeWord unitFloor cellFirst at *;omega))
+      (by omega) (Or.inr (by unfold treeWord at *;omega))
     exact sep.trans ((read_word s w).trans (content.high w lower upper))
 
 theorem rows_content (o : Oracle) (msg : Message) (salts : CompleteSaltTape) (before : Memory) (multi : Bool) (n k left : Nat)
