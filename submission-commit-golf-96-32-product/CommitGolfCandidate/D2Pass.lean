@@ -73,26 +73,27 @@ private theorem moveTree {o : Oracle} {base salt d g u} (old:TreeState o.compres
     refine ⟨(same _ _ (by change _+32≤5905584160 at lim;omega)).trans hi,fun b=>(same _ _ (by change _+32≤5905584160 at lim;omega)).trans (lo b)⟩
 def stageSteps (l : Layer) := let d:=height l;(header l).length+1+loopSteps l (count d/42)+span d (count d%42)+1
 theorem stage (o : Oracle) (l : Layer) (nz:l.val≠0) (s salt : MachineState) (base : Nat→Output) (ip:s.pc=pcAt (entry l)) (mode:Mode s)
-    (x27:s.getReg .x27=4032) (x24:s.getReg .x24=W 7650410528) (known:TreeState o.compression base salt (height l).val s) (blank:Fresh (words s) (floorAt (height l) 0)) :
+    (x27:s.getReg .x27=4032) (x24:s.getReg .x24=W 7650410528) (known:TreeState o.compression base salt (height l).val s) (blank:Fresh (words s) (floorAt (height l) 0))
+    (carry:CarryOut (prevHeight l) s) :
     let d:=height l;let steps:=stageSteps l;let q:=count d*calls d
     ∃ t,Run o s t steps (steps+7*q) q ∧ t.pc=pcAt (ending l) ∧ Mode t ∧ t.getReg .x27=4032 ∧ t.getReg .x24=W 7650410528 ∧ TreeState o.compression base salt (d.val+1) t ∧
-      Fresh (words t) (floorAt (d.val+1) 0) := by
+      Fresh (words t) (floorAt (d.val+1) 0) ∧ CarryOut d t := by
   intro d steps q
   let full:=count d/42;let tail:=count d%42
   have sum:42*full+tail=count d:=Nat.div_add_mod (count d) 42
   have non:0<tail:=(shape l).2.1
-  obtain ⟨a0,head0,p00,m0,r00,_⟩:=enter o l s ip mode (fun _=>x27) x24
-  have e:=(headers l).2.2.1;rw [show prelude l=2 from if_neg nz] at e
   obtain ⟨jb,jd,jt⟩:=hops l nz
-  have p0':a0.pc=pcAt (loop l-2):=p00.trans (congrArg pcAt (by omega))
-  have found:=S5Machine.decoded_site jb jd a0 p0'
-  have st0:ordinaryStep a0 (.base (.JAL .x0 (S5Machine.disp21 (loop l-2) (loop l))))=some (a0.setPC (pcAt (loop l))):=by
-    change some (a0.setPC (a0.pc+signExtend21 _))=_;rw [p0',jt]
-  let a:=a0.setPC (pcAt (loop l))
-  have head:Run o s a ((header l).length+1) ((header l).length+1) 0:=S5Machine.runs_comp head0 (S5Machine.runs_step found st0)
-  have p0:a.pc=pcAt (loop l):=rfl
-  have r0:LaneRegs (height l) 0 a:=r00.stable (fun _ _ _ _=>rfl)
+  have found:=S5Machine.decoded_site jb jd s ip
+  let s1:=s.setPC (pcAt (headerStart l))
+  have jmp:Run o s s1 1 1 0:=S5Machine.runs_step found (by change some (s.setPC (s.pc+signExtend21 _))=_;rw [ip,jt])
+  obtain ⟨a,head0,p00,m0,r00,_⟩:=enter o l s1 rfl ⟨mode.compress,mode.length,mode.kind⟩ (fun _=>x27) x24 (fun _=>⟨carry.tag0,carry.mask,carry.src,carry.dst⟩)
+  have e:=(headers l).2.2.1;rw [show prelude l=0 from if_neg nz] at e
+  have p0:a.pc=pcAt (loop l):=p00.trans (congrArg pcAt (by omega))
+  have head:Run o s a ((header l).length+1) ((header l).length+1) 0:=by
+    have h:=S5Machine.runs_comp jmp head0
+    convert h using 1 <;> omega
   have m0':a.mem=s.mem:=m0
+  have r0:LaneRegs (height l) 0 a:=r00
   have init:State o base salt d 0 s:=⟨⟨s,0,known,fun _ bad=>by omega,blank,Models.start s⟩⟩
   obtain ⟨b,blocks,p1,r1,s1⟩:=bulk o l nz full le_rfl a salt base p0 r0 (init.same m0')
   rw [nextBank,if_neg (by dsimp [full,d];omega : ¬full<count (height l)/42)] at p1
@@ -121,8 +122,13 @@ theorem stage (o : Oracle) (l : Layer) (nz:l.val≠0) (s salt : MachineState) (b
     · simp only [put,if_neg same,pending,if_neg (by omega : ¬count d=0)]
       exact if_neg same
   have ep:0<ending l:=(show ∀ l:Layer,0<ending l by decide) l
+  have hdst : dstBias (ahead d full)=0 := by dsimp [ahead,full,d];rw [bankEndPhase l];rfl
+  have cdst : c.getReg .x22=W (dstAddr d (42*(count d/42))) := by
+    have h:=rc.dst;dsimp [full] at h;rw [hdst,Nat.add_zero] at h;exact h
   refine ⟨t,?_,pc'.trans (congrArg pcAt (by omega)),rc.toMode.stable (fun h _ _ _=>regs h),(regs _).trans rc.stride,(regs _).trans rc.scratch,
-    moveTree (S5Machine.close_level prev out) (by have:=(height l).isLt;omega) zero,?_⟩
+    moveTree (S5Machine.close_level prev out) (by have:=(height l).isLt;omega) zero,?_,
+    ⟨(regs .x29).trans (rc.tag ⟨0,by decide⟩ (by have:=(shape l).2.2.2.1;show (0:Nat)<calls (height l);omega)), (regs .x30).trans rc.mask,
+      (regs .x21).trans rc.src, (regs .x22).trans cdst⟩⟩
   · have run:=S5Machine.runs_comp (S5Machine.runs_comp (S5Machine.runs_comp head blocks) body) done_
     have queries:42*full*calls d+tail*calls d=q:=by dsimp [q];rw [←Nat.add_mul,sum]
     change Run o s t ((header l).length+1+loopSteps l full+span d tail+1)

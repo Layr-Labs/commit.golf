@@ -7,7 +7,7 @@ set_option maxHeartbeats 1200000
 namespace CommitGolfCandidate.RungD.Stream
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp
 open Chained (Height Output)
-open S5Machine (pcAt count srcAddr dstAddr KnownRegs)
+open S5Machine (pcAt count srcAddr dstAddr KnownRegs tagWord)
 open S4.Machine (W)
 theorem linear (o : Oracle) (s : MachineState) (p : Nat) (ops : List Instr) (ip:s.pc=pcAt p)
     (simple:ops.all S5Machine.setupOp=true) (enc:R4.listed p ops) :
@@ -18,9 +18,16 @@ theorem linear (o : Oracle) (s : MachineState) (p : Nat) (ops : List Instr) (ip:
   refine ⟨S5Machine.runs_pure (fun fuel=>S5Machine.execute_linear .commit true ops p s fuel ip
     (fun op h=>S5Machine.header_straight _ (legal op h)) (fun i hi=>R4.listHere enc _ hi)),?_,m⟩
   rw [pc,ip,pcAt,pcAt,←BitVec.ofNat_add];apply congrArg (BitVec.ofNat 64);omega
-theorem enter (o : Oracle) (l : Layer) (s : MachineState) (ip:s.pc=pcAt (entry l)) (mode:Mode s)
-    (x27:l.val≠0 → s.getReg .x27=4032) (x24:s.getReg .x24=W 7650410528) :
-    ∃ u,Run o s u (header l).length (header l).length 0 ∧ u.pc=pcAt (entry l+(header l).length) ∧ u.mem=s.mem ∧
+structure CarryOut (d : Height) (s : MachineState) : Prop where
+  tag0 : s.getReg .x29=tagWord d ⟨0,by decide⟩
+  mask : s.getReg .x30=S5Machine.heldMask d
+  src : s.getReg .x21=W (srcAddr d (42*(count d/42))+2048)
+  dst : s.getReg .x22=W (dstAddr d (42*(count d/42)))
+
+theorem enter (o : Oracle) (l : Layer) (s : MachineState) (ip:s.pc=pcAt (headerStart l)) (mode:Mode s)
+    (x27:l.val≠0 → s.getReg .x27=4032) (x24:s.getReg .x24=W 7650410528)
+    (carry:l.val≠0 → CarryOut (prevHeight l) s) :
+    ∃ u,Run o s u (header l).length (header l).length 0 ∧ u.pc=pcAt (headerStart l+(header l).length) ∧ u.mem=s.mem ∧
       LaneRegs (height l) 0 u ∧
       ∀ q : KnownRegs,S5Machine.Agrees q s → S5Machine.Agrees ((header l).foldl S5Machine.knownStep q) u := by
   obtain ⟨legal,enc,pc,mode',len,kind,src,dst,mask,lim,str,scr,tags⟩:=headers l
@@ -30,7 +37,8 @@ theorem enter (o : Oracle) (l : Layer) (s : MachineState) (ip:s.pc=pcAt (entry l
     · rw [inputRegsL,if_pos z]
       intro q x e;cases q <;> simp only [scratchRegs,inputRegs,Option.some.injEq,reduceCtorEq] at e <;> subst x <;> first | rfl | exact mode.compress | exact mode.length | exact mode.kind | exact x24
     · rw [inputRegsL,if_neg z]
-      intro q x e;cases q <;> simp only [strideRegs,scratchRegs,inputRegs,Option.some.injEq,reduceCtorEq] at e <;> subst x <;> first | rfl | exact mode.compress | exact mode.length | exact mode.kind | exact x27 z | exact x24
+      have c:=carry z
+      intro q x e;cases q <;> simp only [carryRegs,strideRegs,scratchRegs,inputRegs,Option.some.injEq,reduceCtorEq] at e <;> subst x <;> first | rfl | exact c.tag0 | exact c.mask | exact c.src | exact c.dst | exact mode.compress | exact mode.length | exact mode.kind | exact x27 z | exact x24
   have reg:=S5Machine.known_header (header l) (inputRegsL l) s (List.all_eq_true.mp legal) initial
   have dest : ((header l).foldl execInstrBr s).getReg .x22 =
       W (dstAddr (height l) (42*0)+dstBias (ahead (height l) 0)) := by

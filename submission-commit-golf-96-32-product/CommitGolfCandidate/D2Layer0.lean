@@ -280,9 +280,9 @@ theorem stage0 (o : Oracle) (s salt : MachineState) (base : Nat→Output) (ip:s.
     (scr:s.getReg .x24=W scratchBase) (known:TreeState o.compression base salt 8 s) (blank:Fresh (words s) (floorAt 8 0))
     (low:readBuffer s (scratchBase+32) 32=0) (high:readBuffer s (scratchBase+72) 24=0) :
     ∃ t,Run o s t stage0Steps (stage0Steps+7*(count (height 0)*calls (height 0))) (count (height 0)*calls (height 0)) ∧
-      t.pc=pcAt (ending 0) ∧ Mode t ∧ t.getReg .x27=4032 ∧ t.getReg .x24=W 7650410528 ∧ TreeState o.compression base salt 9 t ∧ Fresh (words t) (floorAt 9 0) := by
+      t.pc=pcAt (ending 0) ∧ Mode t ∧ t.getReg .x27=4032 ∧ t.getReg .x24=W 7650410528 ∧ TreeState o.compression base salt 9 t ∧ Fresh (words t) (floorAt 9 0) ∧ CarryOut (height 0) t := by
   have sb:scratchBase=7650410528:=rfl
-  obtain ⟨a,head,p0,m0,r0,agree⟩:=enter o 0 s ip mode (fun z=>absurd rfl z) scr
+  obtain ⟨a,head,p0,m0,r0,agree⟩:=enter o 0 s ip mode (fun z=>absurd rfl z) scr (fun z=>absurd rfl z)
   -- the header leaves the scratch pointer alone
   have start:S5Machine.Agrees scratchKnown s:=by
     intro r v e
@@ -323,7 +323,7 @@ theorem stage0 (o : Oracle) (s salt : MachineState) (base : Nat→Output) (ip:s.
     tailSites0 c salt base pc1 rv sc
   rw [show 42*520+6=count (height 0) by decide] at st
   have ends:(latch 0+2)+10*6=ending 0:=by decide
-  refine ⟨t,?_,pt.trans (congrArg pcAt ends),rt.toMode,rt.stride,rt.scratch,S5Machine.close_level st.tree st.done,?_⟩
+  refine ⟨t,?_,pt.trans (congrArg pcAt ends),rt.toMode,rt.stride,rt.scratch,S5Machine.close_level st.tree st.done,?_,⟨rt.tag ⟨0,by decide⟩ (by decide),rt.mask,rt.src,rt.dst⟩⟩
   · have run:=S5Machine.runs_comp (S5Machine.runs_comp (S5Machine.runs_comp head store) blocks) body
     exact closeStageCost run (by decide +kernel) (by decide +kernel) (by decide +kernel)
   · intro i lo hi;exact st.fresh i ((end_floor (height 0) (chained 0)).trans lo) hi
