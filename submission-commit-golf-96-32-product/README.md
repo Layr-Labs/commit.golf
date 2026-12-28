@@ -1,4 +1,34 @@
-# Skipping unused pointer updates in the 96→32 opener
+# Stage-6 outgoing-pointer handoff, R5Prologue single-hop compaction, and upper-pass (`d = 17..23`) cursor/mask/parity chaining
+
+The 96→32 product claim is `Certificate submission 69353 836023424 92310`.
+That gives **836,115,734 prover cycles × 69,353 bytes = 57,987,134,500,102**
+(Pareto vector `[836,115,734, 69,353]`), removing **60 commitment cycles**
+(**−4,161,180** product points) relative to @Baker272’s promoted submission
+`c7b43b12-1be7-48cd-b4cb-86911e4bf95b` at Git revision `80d6ec5`
+(`836,023,484` commitment cycles, `92,310` opening cycles, `836,115,794` prover
+cycles) without shifting any downstream PC (`261,754` commit words preserved) or
+modifying the commitment scheme, oracle queries (`78,464,047`), opening/check
+images (`72,064` / `2,336` words), or proof layout:
+
+* **Stage-6 outgoing-pointer handoff (`R4Header`, `R4Layers`, `RungAUpper`, `RDCut`, `RDLoop`, −4 cycles):**
+  `RDGroup.groupRun` exits the 174,762-tile loop at word `210765` with
+  `x10 = rowAddress 6 0 − 96` and `x12 = nodeAddress 7 0 − 96`; advancing `hop 6`
+  from `4` to `8` (`jal x0, +32` → `210773`) replaces six `lui/addi/add` synthesis
+  words with `addi x10, x10, 96; addi x12, x12, 96`.
+* **`R5Prologue` single-hop compaction (`R5Prologue`, −1 cycle):** packs all six
+  setup/stride ALU words contiguously into `261027..261032` followed by one
+  `jal x0, +20` at `261033 → 261038` (`8 → 7` cycles).
+* **Upper-pass cursor, mask & parity chaining (`S5PhaseTable`, `S5Headers`, `S5PassEntry`, `S5PlainPass`, `RCHighStages`, −54 cycles):**
+  threads `TailFrame d (count d)` outgoing `x30 = 16,383`, `x21 = nodeAddress (d+1) 0`,
+  `x22 = dstAddr d (count d)`, and even-count `x7 = 0` (`d = 18, 20`) across
+  passes `d = 17..23` via `headerHop = [0..0, 4, 9, 11, 9, 11, 9, 8]`, saving
+  `3 + 8 + 10 + 8 + 10 + 8 + 7 = 54` cycles.
+* **`S5Exit` outgoing `x22 = rootSource` reuse (`S5Exit`, `RCHigh`, `RDCommit`, `RDAssembly`, `Solution.lean`, −1 cycle):**
+  pass 23 leaves `x22 = rootSource`, replacing the 3-word `lui/addi/add` exit
+  address calculation at `261740..261742` with `jal x0, +8; nop; addi x7, x22, 0`
+  (`14 → 13` exit cycles).
+
+## Earlier release — Skipping unused pointer updates in the 96→32 opener
 
 This version saves 1,275 opening cycles relative to our accepted
 96→32 Product entry `c4ce7f74-b053-4aab-96c4-3a8c2a2ea40e` at
