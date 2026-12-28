@@ -1,3 +1,11 @@
+## Reuse the tile registers for cap entry
+
+`Certificate submission 69353 836008090 91284`: **836,099,374 cycles × 69,353 bytes = 57,985,999,885,022**.
+Relative to `2b262138-372e-4b0a-b505-f80019116911`, the last tile branches one word farther.
+`x16` holds `holeBase`, and `x5` still holds the two’s-complement mask −8192.
+Their sum minus 2032 is exactly `capBase`. The two ordinary instructions replace a
+three-instruction constant synthesis without moving the emitter or changing any data.
+
 # Dual S10 batch-opening elimination: 16-byte-stride static `holeTable` (`q = 0`) + `x5 = ~8191` subtractive high-offset (`q = 3`) (−256 opening cycles on `ecb8f16` / `557e768`)
 
 `Certificate submission 69353 836008090 91285`: **836,099,375 cycles × 69,353 bytes =

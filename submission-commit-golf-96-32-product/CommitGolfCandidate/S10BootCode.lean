@@ -28,12 +28,14 @@ def fastSetup : List HOp := [
   .lui .x3 2,
   .addi .x3 .x3 4032]
 theorem fastSetupFacts : hValid abiRegs fastSetup ∧ scan 21262 (fastSetup.map HOp.code) ∧ (fastSetup.map HOp.code).length=15 ∧ clocks (fastSetup.map HOp.code)=15 := by decide +kernel
-def capMap : HMap | .x0=>some 0 | .x1=>some (W tableBase) | _=>none
+/-- The tile leaves the hole base and the high mask intact. Since
+    capBase = holeBase - 8192 - 2032, the residual fits one signed ADDI. -/
+def capMap : HMap
+  | .x5=>some (W clear13Mask) | .x16=>some (W holeBase) | _=>none
 def capInit : List HOp := [
-  .lui .x28 1048573,
-  .addi .x28 .x28 1680,
-  .add .x28 .x1 .x28]
-theorem capInitFacts : hValid capMap capInit ∧ scan 46858 (capInit.map HOp.code) ∧ (capInit.map HOp.code).length=3 ∧ clocks (capInit.map HOp.code)=3 := by decide +kernel
+  .add .x28 .x16 .x5,
+  .addi .x28 .x28 2064]
+theorem capInitFacts : hValid capMap capInit ∧ scan 46859 (capInit.map HOp.code) ∧ (capInit.map HOp.code).length=2 ∧ clocks (capInit.map HOp.code)=2 := by decide +kernel
 def exitRegs : List HOp := [
   .lui .x11 17,
   .addi .x11 .x11 3817,
