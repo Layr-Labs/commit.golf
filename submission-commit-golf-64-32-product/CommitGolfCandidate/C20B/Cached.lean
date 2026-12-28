@@ -51,6 +51,28 @@ theorem cached_target (i : Index) :
   · rw [Nat.xor_one_of_even (Nat.even_iff.mpr e)]; split <;> omega
   · rw [Nat.xor_one_of_odd (Nat.odd_iff.mpr (by omega : (16777216+i.val)/32 % 2 = 1))]; split <;> omega
 
+/-- The same ROM-checked paths in the fixed-oracle evaluator. -/
+private theorem cache_fixed_walk (o : Oracle) {s t : MachineState} {n : Nat}
+    (h : CacheWalk s t n) : FixedCut o s n n 0 (· = t) := by
+  induction h with
+  | done => exact ⟨_,rfl,fun _ => by simp [Execution.charge]⟩
+  | @step s v t p n i pc op ne run cost next ih =>
+    have one := fixedOrd (o := o) pc op ne run
+    rw [cost] at one
+    refine one.bind (m := n) (d := n) (r := 0) ?_
+    rintro _ rfl
+    exact ih
+
+private theorem cache_fixed (o : Oracle) {s : MachineState} (pc : At 3200 s)
+    (width : s.getReg .x11 = 64) :
+    FixedCut o s 10 13 0 (fun t => At 3217 t ∧ t = cacheState s) := by
+  refine (fixedStraight (o := o) pc cache_code (cache_ok s)).bind
+    (m := 5) (d := 5) (r := 0) ?_
+  rintro _ ⟨pt,rfl⟩
+  apply (cache_fixed_walk o (cache_walk s pt width)).imp
+  rintro _ rfl
+  exact ⟨rfl,rfl⟩
+
 theorem cached_emit (o : Oracle) (td : TD) (i : Index) {s : MachineState} {b : Nat} {fs : Fields}
     (pc : At 3200 s) (low : Low s) (k : Consts s) (pick : Chosen i s)
     (stored : Stored td s) (hint : CachedPath td o i) (stream : StreamsL 152 (shadow s) b fs)
@@ -65,9 +87,9 @@ theorem cached_emit (o : Oracle) (td : TD) (i : Index) {s : MachineState} {b : N
   have args := cache_regs low k
   dsimp only at args
   rw [ix] at args
-  refine (fixedStraight pc cache_code (cache_ok s)).reaches.bind ?_
+  refine (cache_fixed o pc low.bytes).reaches.bind ?_
   rintro _ ⟨pt,rfl⟩
-  let t := seq s cacheCode
+  let t := cacheState s
   have row : Row (twins g) 2816 (t.getReg .x6).toNat t :=
     row_any _ _ low.tag args.1 low.bytes args.2.1 low.kind
   have st : Stored td t := stored

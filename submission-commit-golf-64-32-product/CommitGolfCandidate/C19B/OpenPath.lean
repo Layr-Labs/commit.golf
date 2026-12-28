@@ -401,7 +401,7 @@ end sub
 
 /-- All four lower fields, including the cached height-five sibling. -/
 theorem lowerPath : Piece (fun s => ReadyK 2560 s ∧ Consts s) (fun s => (Low s ∧ Consts s) ∧ BlockCursor s)
-    3117 3236 192 186 12 :=
+    3117 3236 192 179 12 :=
   Piece.join (Piece.keep (sub3.join (sub4.join (root2.join (pair23.join root4))))) pair45
 
 /-- The retained path. -/

@@ -14,12 +14,7 @@ result if bits 5 and 6 agree, or the surviving height-five node otherwise.
 All addresses depend only on the public index, not on trapdoor contents. -/
 def cacheCode : List Instr := [
   .SRLI .x6 .x19 7, .MUL .x6 .x6 .x4, .ADD .x6 .x6 .x8,
-  .SLLI .x3 .x19 57, .SRAI .x3 .x3 63,
-  .ANDI .x1 .x3 576, .ADD .x10 .x6 .x1,
-  .ANDI .x1 .x3 96, .ADD .x27 .x6 .x1, .ADDI .x27 .x27 256,
-  .ADDI .x12 .x26 768,
-  .SLLI .x1 .x19 58, .SRAI .x1 .x1 63,
-  .XOR .x1 .x1 .x3, .XOR .x27 .x27 .x12, .AND .x27 .x27 .x1, .XOR .x27 .x27 .x12]
+  .ADDI .x12 .x26 768, .ANDI .x1 .x19 96]
 
 def chosenAt (i : Nat) := if i/32%2 = i/64%2 then 2816 else spare (i/64)
 
@@ -32,7 +27,187 @@ theorem cache_ok (s : MachineState) : linearOK s cacheCode := by
   simp only [cacheCode,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
     instructionCycles,↓reduceIte,pcSet]; simp
 
-theorem cache_keep (s : MachineState) : Keep s (seq s cacheCode) :=
+/-- Actual five-step branch path from word 3205 to word 3217. Every step
+has a checked ROM word, a concrete RV64 transition and unit cost. -/
+inductive CacheWalk : MachineState → MachineState → Nat → Prop where
+  | done {s : MachineState} : CacheWalk s s 0
+  | step {s v t : MachineState} {p n : Nat} {i : Instr}
+      (pc : At p s) (op : atWord p = some i) (ne : i ≠ .ECALL)
+      (run : ordinaryStep s (.base i) = some v) (cost : instructionCycles (.base i) = 1)
+      (next : CacheWalk v t n) : CacheWalk s t (1+n)
+
+theorem CacheWalk.seg {s t : MachineState} {n : Nat} (h : CacheWalk s t n) :
+    Seg s n 0 (· = t) := by
+  induction h with
+  | done => exact Seg.refl rfl
+  | @step s v t p n i pc op ne run cost next ih =>
+    have one := ord (P := fun u => u = v) pc op ne run cost (by decide) rfl
+    refine one.bind (a := n) (b := 0) ?_
+    rintro _ rfl
+    exact ih
+
+/-- Bits five and six choose the quarter within this 128-leaf block.
+The two equal-bit cases share the scratch target at word 3214. -/
+def cacheRoute (s : MachineState) : MachineState :=
+  let i := (s.getReg .x19).toNat
+  let a := s.getReg .x6 + (if i/64%2 = 0 then signExtend12 0 else signExtend12 576)
+  let b := if i/32%2 = i/64%2 then s.getReg .x12 + signExtend12 0
+    else s.getReg .x6 + (if i/64%2 = 0 then signExtend12 256 else signExtend12 352)
+  ((s.setReg .x10 a).setReg .x27 b).setPC (16964#64)
+
+def cacheState (s : MachineState) := cacheRoute (seq s cacheCode)
+
+private theorem cacheMask (x : Word) :
+    x &&& signExtend12 96 = bv (32*(x.toNat/32%4)) := by
+  have bits : x &&& signExtend12 96 = ((x >>> (5:Nat)) &&& 3#64) <<< (5:Nat) := by
+    rw [show signExtend12 96 = 96#64 by decide]
+    apply BitVec.eq_of_getLsbD_eq
+    intro j hj
+    simp only [BitVec.getLsbD_and,BitVec.getLsbD_shiftLeft,BitVec.getLsbD_ushiftRight,
+      BitVec.getLsbD_ofNat]
+    interval_cases j <;> simp [Nat.testBit]
+  rw [bits]
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_shiftLeft,Nat.shiftLeft_eq,BitVec.toNat_and,
+    show (3#64).toNat = 2^2-1 by decide,Nat.and_two_pow_sub_one_eq_mod,
+    BitVec.toNat_ushiftRight,Nat.shiftRight_eq_div_pow,bv,BitVec.toNat_ofNat,
+    Nat.mul_comm] <;> rfl
+
+private theorem cacheQ0 (s : MachineState) (pc : At 3205 s)
+    (sel : s.getReg .x1 = 0#64) (width : s.getReg .x11 = 64)
+    (lo : (s.getReg .x19).toNat/32%2 = 0) (hi : (s.getReg .x19).toNat/64%2 = 0) :
+    CacheWalk s (cacheRoute s) 5 := by
+  have hpc : s.pc = (16916#64) := by apply BitVec.eq_of_toNat_eq; exact pc
+  let u := s.setPC (16936#64)
+  let v := (u.setReg .x10 (u.getReg .x6 + signExtend12 0)).setPC (16940#64)
+  let t := v.setPC (16952#64)
+  let z := (t.setReg .x27 (t.getReg .x12 + signExtend12 0)).setPC (16956#64)
+  have first : ordinaryStep s (.base (.BLTU .x1 .x11 20)) = some u := by
+    simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,hpc,sel,width] <;> rfl
+  have sel' : v.getReg .x1 = 0#64 := sel
+  have second : ordinaryStep v (.base (.BEQ .x1 .x0 12)) = some t := by
+    simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,sel'] <;> rfl
+  have finish : ordinaryStep z (.base (.JAL .x0 8)) = some (cacheRoute s) := by
+    dsimp only [cacheRoute]
+    rw [lo,hi] <;> rfl
+  refine CacheWalk.step (n := 4) (i := .BLTU .x1 .x11 20) (v := u) pc (by decide +kernel) (by simp) first rfl ?_
+  refine CacheWalk.step (n := 3) (p := 3210) (i := .ADDI .x10 .x6 0) (v := v)
+    rfl (by decide +kernel) (by simp) rfl rfl ?_
+  refine CacheWalk.step (n := 2) (p := 3211) (i := .BEQ .x1 .x0 12)
+    rfl (by decide +kernel) (by simp) second rfl ?_
+  refine CacheWalk.step (n := 1) (p := 3214) (i := .ADDI .x27 .x12 0) (v := z)
+    rfl (by decide +kernel) (by simp) rfl rfl ?_
+  exact CacheWalk.step (n := 0) (p := 3215) (i := .JAL .x0 8)
+    rfl (by decide +kernel) (by simp) finish rfl CacheWalk.done
+
+private theorem cacheQ1 (s : MachineState) (pc : At 3205 s)
+    (sel : s.getReg .x1 = 32#64) (width : s.getReg .x11 = 64)
+    (lo : (s.getReg .x19).toNat/32%2 = 1) (hi : (s.getReg .x19).toNat/64%2 = 0) :
+    CacheWalk s (cacheRoute s) 5 := by
+  have hpc : s.pc = (16916#64) := by apply BitVec.eq_of_toNat_eq; exact pc
+  let u := s.setPC (16936#64)
+  let v := (u.setReg .x10 (u.getReg .x6 + signExtend12 0)).setPC (16940#64)
+  let t := v.setPC (16944#64)
+  let z := (t.setReg .x27 (t.getReg .x6 + signExtend12 256)).setPC (16948#64)
+  have first : ordinaryStep s (.base (.BLTU .x1 .x11 20)) = some u := by
+    simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,hpc,sel,width] <;> rfl
+  have sel' : v.getReg .x1 = 32#64 := sel
+  have second : ordinaryStep v (.base (.BEQ .x1 .x0 12)) = some t := by
+    simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,sel'] <;> rfl
+  have finish : ordinaryStep z (.base (.JAL .x0 16)) = some (cacheRoute s) := by
+    dsimp only [cacheRoute]
+    rw [lo,hi] <;> rfl
+  refine CacheWalk.step (n := 4) (i := .BLTU .x1 .x11 20) (v := u) pc (by decide +kernel) (by simp) first rfl ?_
+  refine CacheWalk.step (n := 3) (p := 3210) (i := .ADDI .x10 .x6 0) (v := v)
+    rfl (by decide +kernel) (by simp) rfl rfl ?_
+  refine CacheWalk.step (n := 2) (p := 3211) (i := .BEQ .x1 .x0 12)
+    rfl (by decide +kernel) (by simp) second rfl ?_
+  refine CacheWalk.step (n := 1) (p := 3212) (i := .ADDI .x27 .x6 256) (v := z)
+    rfl (by decide +kernel) (by simp) rfl rfl ?_
+  exact CacheWalk.step (n := 0) (p := 3213) (i := .JAL .x0 16)
+    rfl (by decide +kernel) (by simp) finish rfl CacheWalk.done
+
+private theorem cacheQ2 (s : MachineState) (pc : At 3205 s)
+    (sel : s.getReg .x1 = 64#64) (width : s.getReg .x11 = 64)
+    (lo : (s.getReg .x19).toNat/32%2 = 0) (hi : (s.getReg .x19).toNat/64%2 = 1) :
+    CacheWalk s (cacheRoute s) 5 := by
+  have hpc : s.pc = (16916#64) := by apply BitVec.eq_of_toNat_eq; exact pc
+  let u := s.setPC (16920#64)
+  let v := (u.setReg .x10 (u.getReg .x6 + signExtend12 576)).setPC (16924#64)
+  let t := v.setPC (16928#64)
+  let z := (t.setReg .x27 (t.getReg .x6 + signExtend12 352)).setPC (16932#64)
+  have first : ordinaryStep s (.base (.BLTU .x1 .x11 20)) = some u := by
+    simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,hpc,sel,width] <;> rfl
+  have sel' : v.getReg .x1 = 64#64 := sel
+  have width' : v.getReg .x11 = 64 := width
+  have second : ordinaryStep v (.base (.BNE .x1 .x11 28)) = some t := by
+    simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,sel',width'] <;> rfl
+  have finish : ordinaryStep z (.base (.JAL .x0 32)) = some (cacheRoute s) := by
+    dsimp only [cacheRoute]
+    rw [lo,hi] <;> rfl
+  refine CacheWalk.step (n := 4) (i := .BLTU .x1 .x11 20) (v := u) pc (by decide +kernel) (by simp) first rfl ?_
+  refine CacheWalk.step (n := 3) (p := 3206) (i := .ADDI .x10 .x6 576) (v := v)
+    rfl (by decide +kernel) (by simp) rfl rfl ?_
+  refine CacheWalk.step (n := 2) (p := 3207) (i := .BNE .x1 .x11 28)
+    rfl (by decide +kernel) (by simp) second rfl ?_
+  refine CacheWalk.step (n := 1) (p := 3208) (i := .ADDI .x27 .x6 352) (v := z)
+    rfl (by decide +kernel) (by simp) rfl rfl ?_
+  exact CacheWalk.step (n := 0) (p := 3209) (i := .JAL .x0 32)
+    rfl (by decide +kernel) (by simp) finish rfl CacheWalk.done
+
+private theorem cacheQ3 (s : MachineState) (pc : At 3205 s)
+    (sel : s.getReg .x1 = 96#64) (width : s.getReg .x11 = 64)
+    (lo : (s.getReg .x19).toNat/32%2 = 1) (hi : (s.getReg .x19).toNat/64%2 = 1) :
+    CacheWalk s (cacheRoute s) 5 := by
+  have hpc : s.pc = (16916#64) := by apply BitVec.eq_of_toNat_eq; exact pc
+  let u := s.setPC (16920#64)
+  let v := (u.setReg .x10 (u.getReg .x6 + signExtend12 576)).setPC (16924#64)
+  let t := v.setPC (16952#64)
+  let z := (t.setReg .x27 (t.getReg .x12 + signExtend12 0)).setPC (16956#64)
+  have first : ordinaryStep s (.base (.BLTU .x1 .x11 20)) = some u := by
+    simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,hpc,sel,width] <;> rfl
+  have sel' : v.getReg .x1 = 96#64 := sel
+  have width' : v.getReg .x11 = 64 := width
+  have second : ordinaryStep v (.base (.BNE .x1 .x11 28)) = some t := by
+    simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,sel',width'] <;> rfl
+  have finish : ordinaryStep z (.base (.JAL .x0 8)) = some (cacheRoute s) := by
+    dsimp only [cacheRoute]
+    rw [lo,hi] <;> rfl
+  refine CacheWalk.step (n := 4) (i := .BLTU .x1 .x11 20) (v := u) pc (by decide +kernel) (by simp) first rfl ?_
+  refine CacheWalk.step (n := 3) (p := 3206) (i := .ADDI .x10 .x6 576) (v := v)
+    rfl (by decide +kernel) (by simp) rfl rfl ?_
+  refine CacheWalk.step (n := 2) (p := 3207) (i := .BNE .x1 .x11 28)
+    rfl (by decide +kernel) (by simp) second rfl ?_
+  refine CacheWalk.step (n := 1) (p := 3214) (i := .ADDI .x27 .x12 0) (v := z)
+    rfl (by decide +kernel) (by simp) rfl rfl ?_
+  exact CacheWalk.step (n := 0) (p := 3215) (i := .JAL .x0 8)
+    rfl (by decide +kernel) (by simp) finish rfl CacheWalk.done
+
+theorem cache_walk (s : MachineState) (pc : At 3205 (seq s cacheCode))
+    (width : s.getReg .x11 = 64) : CacheWalk (seq s cacheCode) (cacheState s) 5 := by
+  let t := seq s cacheCode
+  let i := (t.getReg .x19).toNat
+  have sel : t.getReg .x1 = bv (32*(i/32%4)) := cacheMask (t.getReg .x19)
+  have cases4 : i/32%4=0 ∨ i/32%4=1 ∨ i/32%4=2 ∨ i/32%4=3 := by omega
+  rcases cases4 with h|h|h|h
+  · exact cacheQ0 t pc (by rw [sel,h] <;> rfl) width
+      (show i/32%2=0 by omega) (show i/64%2=0 by omega)
+  · exact cacheQ1 t pc (by rw [sel,h] <;> rfl) width
+      (show i/32%2=1 by omega) (show i/64%2=0 by omega)
+  · exact cacheQ2 t pc (by rw [sel,h] <;> rfl) width
+      (show i/32%2=0 by omega) (show i/64%2=1 by omega)
+  · exact cacheQ3 t pc (by rw [sel,h] <;> rfl) width
+      (show i/32%2=1 by omega) (show i/64%2=1 by omega)
+
+theorem cache_seg {s : MachineState} (pc : At 3200 s) (width : s.getReg .x11 = 64) :
+    Seg s 13 0 (fun t => At 3217 t ∧ t = cacheState s) := by
+  refine (straight pc cache_code (cache_ok s)).bind (a := 5) (b := 0) ?_
+  rintro _ ⟨pt,rfl⟩
+  apply (cache_walk s pt width).seg.imp
+  rintro _ rfl
+  exact ⟨rfl,rfl⟩
+
+theorem cache_keep (s : MachineState) : Keep s (cacheState s) :=
   ⟨⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩,rfl⟩
 
 private theorem getBit (z : Word) (j : Nat) :
@@ -67,22 +242,13 @@ private theorem signMask (z : Word) (j n : Nat) (h : j+n=63) :
   · rw [ite_eq_left rfl,show 0#64 - 1#64 = BitVec.allOnes 64 by decide,BitVec.getLsbD_allOnes]
     simp [Nat.not_le.mpr hi,hi]
 
-private theorem mux (v : Word) (a b : Nat) (ha : a < 2) (hb : b < 2) :
-    ((v ^^^ bv 2816) &&& ((0#64 - bv a) ^^^ (0#64 - bv b))) ^^^ bv 2816 =
-      if a=b then bv 2816 else v := by
-  interval_cases a <;> interval_cases b <;>
-    simp [show 0#64 - bv 1 = BitVec.allOnes 64 by decide,show 0#64 - bv 0 = 0#64 by decide]
-  all_goals rw [show 18446744073709551615#64 = BitVec.allOnes 64 by decide,
-    BitVec.and_allOnes, BitVec.xor_assoc, BitVec.xor_self, BitVec.xor_zero]
-
 theorem cache_regs {s : MachineState} (lo : Low s) (k : Consts s) :
     let i := (s.getReg .x19).toNat
-    let t := seq s cacheCode
+    let t := cacheState s
     t.getReg .x10 = bv (twins (i/64)) ∧ t.getReg .x12 = bv 2816 ∧
       t.getReg .x27 = bv (chosenAt i) := by
   let z := s.getReg .x19
   let base := (z >>> (7 : Nat)) * s.getReg .x4 + s.getReg .x8
-  let mask := BitVec.sshiftRight (z <<< (57 : Nat)) 63
   have d : s.getReg .x26 + signExtend12 768 = bv 2816 := by rw [lo.base];rfl
   have sz : z.toNat < 16777216 := lo.idx
   have e : (z >>> (7 : Nat)).toNat = z.toNat/128 := by
@@ -92,23 +258,26 @@ theorem cache_regs {s : MachineState} (lo : Low s) (k : Consts s) :
     rw [k.x4,k.x8,BitVec.toNat_add,BitVec.toNat_mul,e,show (92160#64).toNat = 92160 from rfl,
         show (4848661168#64).toNat = 4848661168 from rfl,two_pow_64]
     omega
-  have em : mask = 0#64 - bv (z.toNat/64%2) := by unfold mask; rw [signMask z 6 57 rfl,getBit] <;> rfl
-  have m1 : (mask &&& signExtend12 576).toNat = 576*(z.toNat/64%2) := by
-    rw [em]; rcases (show z.toNat/64%2 = 0 ∨ z.toNat/64%2 = 1 by omega) with h|h <;> rw [h] <;> decide
-  have m2 : (mask &&& signExtend12 96).toNat = 96*(z.toNat/64%2) := by
-    rw [em]; rcases (show z.toNat/64%2 = 0 ∨ z.toNat/64%2 = 1 by omega) with h|h <;> rw [h] <;> decide
-  have sp : base + (mask &&& signExtend12 96) + signExtend12 256 = bv (spare (z.toNat/64)) := by
+  have m1 : (if z.toNat/64%2 = 0 then signExtend12 0 else signExtend12 576).toNat =
+      576*(z.toNat/64%2) := by
+    rcases Nat.mod_two_eq_zero_or_one (z.toNat/64) with h|h <;> rw [h] <;> decide
+  have m2 : (if z.toNat/64%2 = 0 then signExtend12 256 else signExtend12 352).toNat =
+      256 + 96*(z.toNat/64%2) := by
+    rcases Nat.mod_two_eq_zero_or_one (z.toNat/64) with h|h <;> rw [h] <;> decide
+  have sp : base + (if z.toNat/64%2 = 0 then signExtend12 256 else signExtend12 352) =
+      bv (spare (z.toNat/64)) := by
     apply BitVec.eq_of_toNat_eq
-    rw [BitVec.toNat_add,BitVec.toNat_add,v,m2,bv,BitVec.toNat_ofNat,spare,Nat.div_div_eq_div_mul,
-      show (signExtend12 256).toNat = 256 from rfl,two_pow_64]
+    rw [BitVec.toNat_add,v,m2,bv,BitVec.toNat_ofNat,spare,Nat.div_div_eq_div_mul,two_pow_64]
     omega
   refine ⟨?_,d,?_⟩
-  · change base + (mask &&& signExtend12 576) = bv (twins (z.toNat/64))
+  · change base + (if z.toNat/64%2 = 0 then signExtend12 0 else signExtend12 576) =
+        bv (twins (z.toNat/64))
     apply BitVec.eq_of_toNat_eq
     rw [BitVec.toNat_add,v,m1,bv,BitVec.toNat_ofNat,twins,Nat.div_div_eq_div_mul] <;> rfl
-  · change (((base + (mask &&& signExtend12 96) + signExtend12 256) ^^^ (s.getReg .x26 + signExtend12 768)) &&&
-      (BitVec.sshiftRight (z <<< (58 : Nat)) 63 ^^^ mask)) ^^^ (s.getReg .x26 + signExtend12 768) = bv (chosenAt z.toNat)
-    rw [sp,d,em,signMask z 5 58 rfl,getBit,show (2:Nat)^5=32 by decide,mux _ _ _ (by omega) (by omega),chosenAt]
+  · change (if z.toNat/32%2 = z.toNat/64%2 then s.getReg .x26 + signExtend12 768 + signExtend12 0
+        else base + (if z.toNat/64%2 = 0 then signExtend12 256 else signExtend12 352)) =
+          bv (chosenAt z.toNat)
+    rw [d,sp,show signExtend12 0 = 0#64 by decide,BitVec.add_zero,chosenAt]
     split <;> rfl
 
 /-- Copy the block base to x12 once its scratch destination is dead. The
@@ -122,7 +291,7 @@ theorem hold_ok (s : MachineState) : linearOK s holdBlock := by
   simp [holdBlock,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,instructionCycles,pcSet]
 theorem hold_keep (s : MachineState) : Keep s (seq s holdBlock) :=
   ⟨⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩,rfl⟩
-theorem hold_cursor {s t : MachineState} (h : SameRegs (seq s cacheCode) t) :
+theorem hold_cursor {s t : MachineState} (h : SameRegs (cacheState s) t) :
     BlockCursor (seq t holdBlock) := by
   change t.getReg .x6 + signExtend12 320 = (t.getReg .x19 >>> (7 : Nat)) * t.getReg .x4 + (t.getReg .x8 + signExtend12 320)
   have six : t.getReg .x6 = (s.getReg .x19 >>> (7 : Nat)) * s.getReg .x4 + s.getReg .x8 := h.reg .x6
@@ -138,16 +307,15 @@ theorem BlockCursor.move {s t : MachineState} (h : BlockCursor s) (k : Stable s 
 
 theorem cachedB {s : MachineState} {a b u : Nat} (pc : At 3200 s) (lo : Low s) (k : Consts s)
     (cur : CursorX a b u s) (hu : u < 64) (aw : Space a 392) (bw : Window b) :
-    Seg s (41+5*((u+48)/64)) 1 (fun t => At 3236 t ∧ Keep s t ∧ BlockCursor t ∧
+    Seg s (34+5*((u+48)/64)) 1 (fun t => At 3236 t ∧ Keep s t ∧ BlockCursor t ∧
       Cursor a (b+8*((u+48)/64)) ((u+48)%64) t) := by
   let i := (s.getReg .x19).toNat
-  let t := seq s cacheCode
+  let t := cacheState s
   have hi : i < 16777216 := lo.idx
   obtain ⟨x,y,r⟩ := cache_regs lo k
   have row : Row (twins (i/64)) 2816 (t.getReg .x6).toNat t := row_any _ _ lo.tag x lo.bytes y lo.kind
-  have code := straight pc cache_code (cache_ok s)
-  rw [show price cacheCode = 20 from rfl] at code
-  rw [show 41+5*((u+48)/64)=20+(8+(1+(1+(11+5*((u+48)/64))))) by omega]
+  have code := cache_seg pc lo.bytes
+  rw [show 34+5*((u+48)/64)=13+(8+(1+(1+(11+5*((u+48)/64))))) by omega]
   refine code.bind (a := 8+(1+(1+(11+5*((u+48)/64))))) (b := 1) ?_
   rintro _ ⟨pt,rfl⟩
   refine (compress (p := 3217) pt cache_hash row (by unfold twins;omega) (by decide)
@@ -167,12 +335,12 @@ theorem cachedB {s : MachineState} {a b u : Nat} (pc : At 3200 s) (lo : Low s) (
   exact ⟨pz,(cache_keep s).trans (keep.keepR.trans ((hold_keep w).trans kz.keepR)),(hold_cursor (s := s) keep).move kz,cz⟩
 
 theorem pair45 : Piece (fun s => (Low s ∧ ∃ x, RootIn x s) ∧ Consts s)
-    (fun s => (Low s ∧ Consts s) ∧ BlockCursor s) 3185 3236 (48+48) 58 2 := by
+    (fun s => (Low s ∧ Consts s) ∧ BlockCursor s) 3185 3236 (48+48) 51 2 := by
   intro s a b u pc g cur hu aw bw
   obtain ⟨⟨lo,x,inp⟩,k⟩ := g
   have sum : (u+48)/64 + ((u+48)%64+48)/64 = (u+(48+48))/64 := by omega
   have rem : ((u+48)%64+48)%64 = (u+(48+48))%64 := by omega
-  rw [show 58+5*((u+(48+48))/64) = (17+5*((u+48)/64))+(41+5*(((u+48)%64+48)/64)) by omega,
+  rw [show 51+5*((u+(48+48))/64) = (17+5*((u+48)/64))+(34+5*(((u+48)%64+48)/64)) by omega,
     show (2:Nat) = 1+1 from rfl]
   have bw1 : Window (b+8*((u+48)/64)) :=
     (bw.next (8*((u+48)/64)) (8*(((u+48)%64+48)/64)) (by omega) (by omega)).front
