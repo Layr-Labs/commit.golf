@@ -14,7 +14,7 @@ private theorem plain_cost : ∀ d : Height, ¬chained d →
       headerHopSteps d + (headerOps d).length + tilesPrice d (tiles d) + 4 + (tailPrefix d (count d) - tailPrefix d (mainCount d)) = passSteps d) := by
   decide +kernel
 
-private theorem hop_decoded : ∀ d : Height, 17 ≤ d.val →
+private theorem hop_decoded : ∀ d : Height, hasHop d →
     pureEntry d < 261754 ∧
     decoded (pureEntry d) = some (.base (.JAL .x0 (BitVec.ofNat 21 (4 * headerHop d)))) ∧
     pcAt (pureEntry d) + signExtend21 (BitVec.ofNat 21 (4 * headerHop d)) = pcAt (pureEntry d + headerHop d) := by
@@ -55,7 +55,7 @@ theorem plain_pass_carry (d : Height) (high : 16 ≤ d.val) (simple : ¬chained 
   have entry : s.pc = pcAt (pureEntry d) := by simpa only [pureEntry, if_neg simple, Nat.add_zero] using pc
   have header : Runs .commit true o s a (headerHopSteps d + (headerOps d).length)
       (headerHopSteps d + (headerOps d).length) 0 := by
-    by_cases h17 : 17 ≤ d.val
+    by_cases h17 : hasHop d
     · obtain ⟨hbound, hdec, hpc⟩ := hop_decoded d h17
       have found := decoded_site hbound hdec s entry
       have ok : ordinaryStep s (.base (.JAL .x0 (BitVec.ofNat 21 (4 * headerHop d)))) = some (hopped s d) := by
@@ -68,7 +68,7 @@ theorem plain_pass_carry (d : Height) (high : 16 ≤ d.val) (simple : ¬chained 
       have hlin : Runs .commit true o (hopped s d) a (headerOps d).length (headerOps d).length 0 :=
         runs_pure (header_linear d high s hpc_hop)
       simpa only [headerHopSteps, if_pos h17] using runs_comp hstep hlin
-    · have hh : headerHop d = 0 := (by decide : ∀ h : Height, ¬ 17 ≤ h.val → headerHop h = 0) d h17
+    · have hh : headerHop d = 0 := (by decide : ∀ h : Height, ¬ hasHop h → headerHop h = 0) d h17
       have hs : hopped s d = s := if_neg h17
       have hpc_hop : (hopped s d).pc = pcAt (pureEntry d + headerHop d) := by
         rw [hs, hh, Nat.add_zero]; exact entry

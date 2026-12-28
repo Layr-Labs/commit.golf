@@ -13,10 +13,10 @@ def stage (k : Nat) : Height := ⟨(16+k)%24,by omega⟩
 def bill (f : Height→Nat) : Nat→Nat
   | 0=>0
   | k+1=>bill f k+f (stage k)
-def gate (k : Nat) := if k=8 then 261740 else passHeader (stage k)
+def gate (k : Nat) := if k=8 then 261683 else passHeader (stage k)
 private theorem links : ∀ k : Fin 8,
     gate k.val=passHeader (stage k) ∧ passEnd (stage k)=gate (k.val+1) := by decide +kernel
-theorem sums : bill passSteps 8=1400 ∧ bill passCycles 8=2618 ∧
+theorem sums : bill passSteps 8=1394 ∧ bill passCycles 8=2612 ∧
     bill (fun d=>count d*Chained.calls d) 8=174 := by decide +kernel
 
 def GateCarry (k : Nat) (t : MachineState) : Prop :=

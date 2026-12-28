@@ -9,14 +9,14 @@ open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp
 set_option maxRecDepth 16000
 
 def rootOps : List Instr := [.ADDI .x7 .x22 0]
-def rootPrepared (s : MachineState) := rootOps.foldl execInstrBr (s.setPC (pcAt 261742))
+def rootPrepared (s : MachineState) := rootOps.foldl execInstrBr (s.setPC (pcAt 261685))
 def exited (s : MachineState) := haltState (rootCopy (rootPrepared s))
 
-private theorem root_hop : decoded 261740 = some (.base (.JAL .x0 (disp21 261740 261742))) ∧
-    pcAt 261740 + signExtend21 (disp21 261740 261742) = pcAt 261742 := by decide +kernel
+private theorem root_hop : decoded 261683 = some (.base (.JAL .x0 (disp21 261683 261685))) ∧
+    pcAt 261683 + signExtend21 (disp21 261683 261685) = pcAt 261685 := by decide +kernel
 
 private theorem root_table : ∀ i : Fin 1,
-    decoded (261742 + i.val) = some (.base (rootOps.get ⟨i.val, i.isLt⟩)) := by decide +kernel
+    decoded (261685 + i.val) = some (.base (rootOps.get ⟨i.val, i.isLt⟩)) := by decide +kernel
 
 theorem root_registers (s : MachineState) (src22 : s.getReg .x22 = BitVec.ofNat 64 rootSource)
     (root : s.getReg .x9 = 4294971392) :
@@ -26,25 +26,25 @@ theorem root_registers (s : MachineState) (src22 : s.getReg .x22 = BitVec.ofNat 
   change s.getReg .x22 + signExtend12 0 = _
   rw [src22]; exact BitVec.add_zero _
 
-theorem root_exit (s : MachineState) (pc : s.pc = pcAt 261740) (cm : Common s)
+theorem root_exit (s : MachineState) (pc : s.pc = pcAt 261683) (cm : Common s)
     (src22 : s.getReg .x22 = BitVec.ofNat 64 rootSource) (fuel : Nat) :
     execute commitImage (fuel + 13) s true = pure ⟨.success, exited s, 13, 0⟩ := by
-  have found := decoded_site (by decide : 261740 < 261754) root_hop.1 s pc
-  have ok : ordinaryStep s (.base (.JAL .x0 (disp21 261740 261742))) = some (s.setPC (pcAt 261742)) := by
+  have found := decoded_site (by decide : 261683 < 261754) root_hop.1 s pc
+  have ok : ordinaryStep s (.base (.JAL .x0 (disp21 261683 261685))) = some (s.setPC (pcAt 261685)) := by
     change some (s.setPC (s.pc + signExtend21 _)) = _
     rw [pc, root_hop.2]
-  have hop := execute_ordinary_step commitImage (.base (.JAL .x0 (disp21 261740 261742)))
-    s (s.setPC (pcAt 261742)) (fuel + 12) true found ok
-  have run := execute_linear .commit true rootOps 261742 (s.setPC (pcAt 261742)) (fuel + 11) rfl
+  have hop := execute_ordinary_step commitImage (.base (.JAL .x0 (disp21 261683 261685)))
+    s (s.setPC (pcAt 261685)) (fuel + 12) true found ok
+  have run := execute_linear .commit true rootOps 261685 (s.setPC (pcAt 261685)) (fuel + 11) rfl
     (fun op m => header_straight op (List.all_eq_true.mp (by decide : rootOps.all setupOp) op m))
     (fun i hi => decoded_site (by change i < 1 at hi; omega) (root_table ⟨i, hi⟩))
-  have ip : (rootPrepared s).pc = pcAt 261743 := by
-    change (s.setPC (pcAt 261742)).pc + 4 = _
+  have ip : (rootPrepared s).pc = pcAt 261686 := by
+    change (s.setPC (pcAt 261685)).pc + 4 = _
     rfl
   obtain ⟨from_, to_⟩ := root_registers s src22 cm.root
   rw [show fuel + 13 = (fuel + 12) + 1 by omega, hop]
   change (do
-    let r ← execute (image .commit) ((fuel + 11) + rootOps.length) (s.setPC (pcAt 261742)) true
+    let r ← execute (image .commit) ((fuel + 11) + rootOps.length) (s.setPC (pcAt 261685)) true
     pure (r.charge 1 0)) = _
   rw [run, bind_assoc]
   simp only [pure_bind]

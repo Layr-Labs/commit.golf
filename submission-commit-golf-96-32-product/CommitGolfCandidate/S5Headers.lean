@@ -35,8 +35,10 @@ def headerOps (d : Height) := asmHeaders[d.val]?.getD []
 def pureEntry (d : Height) := passHeader d+(if chained d then 8 else 0)
 def bodyEntry (d : Height) := if tileSize d=0 then tailPC d else mainPC d
 def cursorBias (d : Height) := if ¬chained d ∧ tileSize d≠0 then 2048 else 0
-def headerHop (d : Height) : Nat := ([0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0, 0,4,9,11,9,11,9,8] : List Nat)[d.val]?.getD 0
-def headerHopSteps (d : Height) : Nat := if 17 ≤ d.val then 1 else 0
+def headerHop (d : Height) : Nat := ([0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0] : List Nat)[d.val]?.getD 0
+def hasHop (d : Height) : Prop := 17 ≤ d.val ∧ headerHop d ≠ 0
+instance (d : Height) : Decidable (hasHop d) := inferInstanceAs (Decidable (17 ≤ d.val ∧ headerHop d ≠ 0))
+def headerHopSteps (d : Height) : Nat := if hasHop d then 1 else 0
 def inX21 (d : Height) : Word := BitVec.ofNat 64 (rowAddress (d.val - 1) (levelCount d.val))
 def inX22 (d : Height) : Word := BitVec.ofNat 64 (nodeAddress d.val (levelCount d.val))
 def phaseSeed (d : Height) : KnownRegs
@@ -63,7 +65,7 @@ private theorem header_table : ∀ d : Height, 16 ≤ d.val → ∀ j : Fin (hea
     decodeInstruction (atWord .commit ⟨pureEntry d+headerHop d+j.val,by change pureEntry d+headerHop d+j.val<261754;have h:=(bound_header d).2;have :=j.isLt;omega⟩)=
       some (.base ((headerOps d)[j.val]?.getD .EBREAK)) := by decide +kernel
 
-def hopped (s : MachineState) (d : Height) : MachineState := if 17 ≤ d.val then s.setPC (pcAt (pureEntry d + headerHop d)) else s
+def hopped (s : MachineState) (d : Height) : MachineState := if hasHop d then s.setPC (pcAt (pureEntry d + headerHop d)) else s
 def entered (s : MachineState) (d : Height) : MachineState := (headerOps d).foldl execInstrBr (hopped s d)
 
 theorem header_linear (d : Height) (ge : 16 ≤ d.val) (s : MachineState) (pc : (hopped s d).pc = pcAt (pureEntry d + headerHop d)) (fuel : Nat) :

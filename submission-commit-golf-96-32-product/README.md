@@ -1,3 +1,15 @@
+# Hop-free upper passes at heights 18–23 (−6 commit cycles on the 601b5f9c tip)
+
+`Certificate submission 69353 836008090 91667`: **836,099,757 cycles × 69,353 bytes =
+57,986,026,447,221**.
+
+This change removes the six `JAL` entry hops of passes `d = 18..23` by packing each carried
+header directly in front of its tail loop. The root exit moves 261740 → 261683, and 57 trailing
+`NOP`s keep 261,754 words. The Yukon submission note has the details. The text below is the
+parent's README, kept for history.
+
+## Earlier versions (historical scores)
+
 # Cross-Stage Outgoing Register Carry Across D2Stream Layers 1..7 (-85 Commit Cycles) on Commit Golf 96-32
 
 Effort: high

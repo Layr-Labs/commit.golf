@@ -33,7 +33,7 @@ private theorem hopped_pc (s : MachineState) (d : Height) (atStart : s.pc = pcAt
   split
   · rfl
   · rename_i hlt
-    have hh : headerHop d = 0 := (by decide : ∀ h : Height, ¬ 17 ≤ h.val → headerHop h = 0) d hlt
+    have hh : headerHop d = 0 := (by decide : ∀ h : Height, ¬ hasHop h → headerHop h = 0) d hlt
     simp [hh, atStart]
 
 theorem seed_inputs (d : Height) (s : MachineState) (c : Common s) (cy : PassCarry d s) :
