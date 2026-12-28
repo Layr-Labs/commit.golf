@@ -76,7 +76,7 @@ def selectPair (k : Nat) : Cmd := if k<7 then .sub .x10 .x29 (strideReg (7-k))
   else .add .x10 .x29 (strideReg (k-7))
 def page (par j : Nat) := BitVec.ofNat 20 (33280+640*(2*(3-j/2)+par))
 def cacheOps (par j : Nat) : List Cmd :=
-  [.lui .x10 (page par j),.add .x10 .x10 .x9,.srli .x12 .x7 3,.add .x10 .x10 .x12]
+  [.lui .x10 (page par j),.add .x10 .x10 .x2]
 
 def srcOps (par : Nat) (a : Job) : List Cmd :=
   if a.h=0 then
@@ -104,7 +104,7 @@ def code (par : Nat) (p : Job) : List Job → List Instr
   | a::xs => ops (setup par p a) ++ hashOps a.h ++ code par a xs
 
 theorem plan_ok : ∀ v : Fin 32, valid blank init (plan v)=true := by decide +kernel
-theorem plan_size : ∀ v : Fin 32, ∀ p : Fin 2, (plan v).length=39 ∧ (code p init (plan v)).length=142 := by decide +kernel
+theorem plan_size : ∀ v : Fin 32, ∀ p : Fin 2, (plan v).length=39 ∧ (code p init (plan v)).length=136 := by decide +kernel
 theorem covers : ∀ v : Fin 32, ∀ l : Fin 5,
     (plan v).any (fun a => decide (a.dst=0 ∧ a.h=l.val ∧ a.j=sibling v l.val))=true := by decide +kernel
 
