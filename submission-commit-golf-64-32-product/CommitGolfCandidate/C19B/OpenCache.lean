@@ -193,21 +193,11 @@ selects the sign of the stride relative to the block cursor still in x12. -/
 def sevenCode : List Instr := [
   .SLLI .x1 .x19 56, .SRAI .x1 .x1 63, .XOR .x3 .x1 .x4, .SUB .x3 .x3 .x1,
   .ADD .x10 .x12 .x3,
-  .ADDI .x10 .x10 4064,.ADDI .x12 .x0 0,.ADDI .x27 .x0 0]
-def sevenMask : List Instr := [.LD .x3 .x12 16,.SLLI .x3 .x3 18,.SRLI .x3 .x3 18,.SD .x12 .x3 16]
+  .ADDI .x10 .x10 4064,.ADDI .x12 .x0 0]
 theorem seven_code : covers 3256 sevenCode = true := by decide +kernel
-theorem seven_mask : covers 3265 sevenMask = true := by decide +kernel
-
 theorem seven_ok (s : MachineState) : linearOK s sevenCode := by
   simp only [sevenCode,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
     instructionCycles,↓reduceIte,pcSet]; simp
-theorem seven_mask_ok {s : MachineState} (h : s.getReg .x12 = bv 0) : linearOK s sevenMask := by
-  have r16 := offset8 (i := 16) (x := 16) h rfl (by decide) (by decide) (by decide)
-  simp (disch := decide) only [sevenMask,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
-    execInstrBr,pcSet,instructionCycles,MachineState.getReg_setPC,MachineState.getReg_setReg_ne,
-    MachineState.getReg_setReg_eq,r16,↓reduceIte]
-  simp
-
 theorem xor_parts (n : Nat) : (n ^^^ 1) / 2 = n / 2 ∧ (n ^^^ 1) % 2 = 1 - n % 2 := by
   have half : (n ^^^ 1) / 2 = n / 2 := by
     have := Nat.shiftRight_xor_distrib (a := n) (b := 1) (i := 1)
@@ -248,11 +238,5 @@ theorem seven_row {s : MachineState} (base : BlockCursor s) (tag : s.getReg .x5 
     (kind : s.getReg .x13 = 0) (x4 : s.getReg .x4 = 92160#64) (x8 : s.getReg .x8 = 4848661168#64) :
     Row (sevenX (s.getReg .x19).toNat) 0 (s.getReg .x6).toNat (seq s sevenCode) :=
   ⟨tag,x_seven base x4 x8,len,rfl,kind,by rw [bv,BitVec.ofNat_toNat,BitVec.setWidth_eq];rfl⟩
-
-theorem sevenMaskStable {s : MachineState} (dst : s.getReg .x12 = bv 0) : Stable s (seq s sevenMask) := by
-  refine ⟨?_,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
-  have k := store8 (i:=16) (x:=16) (s:=s) dst rfl (by decide) (by decide +kernel)
-  intro x lo hi
-  exact k _ x lo hi
 
 end C19B.Op

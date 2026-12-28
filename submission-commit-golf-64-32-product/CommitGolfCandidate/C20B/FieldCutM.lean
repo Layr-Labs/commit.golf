@@ -517,4 +517,69 @@ theorem emitBM (o : Oracle) {s : MachineState} {lag b p y r : Nat} {fs : Fields}
   rw [← read,← rb]
   exact extend_field h (by change fastEnd fs - lag + (lag+24) = fastEnd fs + 24; omega) hr small space (by have := bw.2.1; unfold slowEnd at *; omega) al e.unshadow
 
+theorem write_first_valuesBT {s : MachineState} {e a b u y d r : Nat}
+    (c : CursorX e b u s) (ha : e+d = a) (ds : d+24 < 2048) (src : s.getReg .x0 = bv y) (hi : a+24 < 2^64)
+    (sep : y+32 ≤ a) (used : u < 64) :
+    let t := seq s (writeFirstBT d r)
+    t.mem = (storeFast s a y).mem ∧
+    t.getReg .x1 = maskRemainder (s.getMem (bv (y+16))) r ∧
+    t.getReg .x24 = (s.getReg .x24 ||| (maskRemainder (s.getMem (bv (y+16))) r <<< u)) := by
+  have addOff (base : Nat) (off : Nat) (h : off < 2048) :
+      bv base + signExtend12 (BitVec.ofNat 12 off) = bv (base+off) := by
+    rw [smallOff h]
+    exact BitVec.ofNat_add_ofNat _ _
+  have d8 : bv (y+8) ≠ bv a := address_ne (by omega) (by omega) (by omega)
+  have d16 : bv (y+16) ≠ bv a := address_ne (by omega) (by omega) (by omega)
+  have d16' : bv (y+16) ≠ bv (a+8) := address_ne (by omega) (by omega) (by omega)
+  have d16'' : bv (y+16) ≠ bv (a+16) := address_ne (by omega) (by omega) (by omega)
+  have d24 : bv (y+24) ≠ bv a := address_ne (by omega) (by omega) (by omega)
+  have d24' : bv (y+24) ≠ bv (a+8) := address_ne (by omega) (by omega) (by omega)
+  have shift : u % 18446744073709551616 % 64 = u := by omega
+  have add0 (base : Nat) : bv base + signExtend12 0 = bv base := by
+    simpa using addOff base 0 (by decide)
+  have add8 (base : Nat) : bv base + signExtend12 8 = bv (base+8) := addOff base 8 (by decide)
+  have add16 (base : Nat) : bv base + signExtend12 16 = bv (base+16) := addOff base 16 (by decide)
+  have add24 (base : Nat) : bv base + signExtend12 24 = bv (base+24) := addOff base 24 (by decide)
+  have s0 : bv e + signExtend12 (BitVec.ofNat 12 d) = bv a := by
+    rw [addOff e d (by omega),ha]
+  have s8 : bv e + signExtend12 (BitVec.ofNat 12 (d+8)) = bv (a+8) := by
+    rw [addOff e (d+8) (by omega),← ha,Nat.add_assoc]
+  have s16 : bv e + signExtend12 (BitVec.ofNat 12 (d+16)) = bv (a+16) := by
+    rw [addOff e (d+16) (by omega),← ha,Nat.add_assoc]
+  simp (disch := decide) only [seq, writeFirstBT, List.foldl_cons, List.foldl_nil, execInstrBr,
+    MachineState.getReg_setPC, MachineState.getReg_setReg_ne, MachineState.getReg_setReg_eq,
+    getReg_setMem, MachineState.getMem_setPC, MachineState.getMem_setReg, memPC, memReg,
+    c.fast, c.used, src, add0, add8, add16, add24, s0, s8, s16, shift, BitVec.toNat_ofNat,
+    MachineState.getMem_setMem_ne d8, MachineState.getMem_setMem_ne d16,
+    MachineState.getMem_setMem_ne d16', MachineState.getMem_setMem_ne d16'',
+    MachineState.getMem_setMem_ne d24, MachineState.getMem_setMem_ne d24',
+    storeFast, maskRemainder, Nat.reducePow, and_true]
+  rfl
+
+theorem field_cutBT (o : Oracle) {p e d a b u y r : Nat} {s : MachineState}
+    (pc : At p s) (cov : covers p (fieldBT d r) = true) (bd : p+18 ≤ 4937)
+    (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
+    (c : CursorX e b u s) (ha : e+d = a) (dal : d%8=0) (ds : d+24 < 2048)
+    (hy : s.getReg .x0 = bv y) (aw : Window a) (bw : Window b)
+    (yw : Readable y) (sep : y+32 ≤ a) :
+    FixedCut o s (13+5*((u+r)/64)) (13+5*((u+r)/64)) 0
+      (fun v => At (p+18) v ∧ Emitted e s v a b u y r) := by
+  rw [fieldBT,covers_append] at cov
+  rw [show 13+5*((u+r)/64) = 12+(1+5*((u+r)/64)) by omega]
+  have aw' : Window (e+d) := by rw [ha]; exact aw
+  let t := seq s (writeFirstBT d r)
+  have stable : Stable s t := ⟨frameBT r c.fast aw' ds,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have vals := write_first_valuesBT (r := r) c ha ds hy (by have := aw.2.1; omega) sep hu
+  have num : t.getReg .x23 = bv (u+r) := by
+    change s.getReg .x2 + signExtend12 (BitVec.ofNat 12 r) = _
+    rw [c.used,smallOff (by omega)]; exact BitVec.ofNat_add_ofNat _ _
+  have cur : CursorX e b u t := ⟨c.fast,c.slow,c.used⟩
+  refine (fixedStraight pc cov.1 (firstBT_ok r c.fast hy aw' dal ds yw)).bind
+    (m := 1+5*((u+r)/64)) (d := 1+5*((u+r)/64)) (r := 0) ?_
+  rintro _ ⟨pt,rfl⟩
+  apply (tail_cutB o pt cov.2 (by simp only [writeFirstBT,List.length_cons,List.length_nil]; omega)
+    hu small bw stable cur num (stable.x11.trans k64) vals.1 vals.2.1 vals.2.2).imp
+  rintro v ⟨pv,ev⟩
+  exact ⟨by simpa [writeFirstBT] using pv,ev⟩
+
 end C20B

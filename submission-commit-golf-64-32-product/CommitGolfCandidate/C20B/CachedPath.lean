@@ -32,67 +32,6 @@ theorem seven_children {o : Oracle} {m : Message} {salts : CompleteSaltTape120} 
   conv_rhs => rw [gradedHeap,dite_eq_left ⟨by omega,by omega⟩,ite_eq_right (by omega),
     ite_eq_left (by omega : j < LENGTH/2),ite_eq_left (by omega : j < 524288)]
 
-section
-open GradedParent.C2.T
-
-def cut46 (w : Word) := (w <<< (18:Nat)) >>> (18:Nat)
-
-theorem cut46_bit (w : Word) (j : Nat) (hj : j < 64) :
-    (cut46 w).getLsbD j = (decide (j < 46) && w.getLsbD j) := by
-  simp only [cut46,BitVec.getLsbD_ushiftRight,BitVec.getLsbD_shiftLeft]
-  simp [show (18+j < 64) ↔ (j < 46) by omega,
-    show 18+j-18=j by omega,show ¬18+j < 18 by omega]
-
-theorem cut_concat (w x y z : Word) :
-    (((w ++ cut46 x) ++ y) ++ z) = Rows.narrowStore (((w ++ x) ++ y) ++ z) := by
-  apply BitVec.eq_of_getLsbD_eq
-  intro j hj
-  rw [Rows.narrowStore, swapW23_getLsbD _ j hj]
-  simp only [BitVec.getLsbD_append, BitVec.getLsbD_extractLsb', Nat.zero_add]
-  by_cases h1 : j < 128
-  · simp only [h1, show j < 238 by omega, ↓reduceIte, decide_true, Bool.true_and]
-    rw [swapW23_getLsbD _ j hj]
-    simp only [h1, ↓reduceIte]
-    rw [BitVec.getLsbD_append, BitVec.getLsbD_append, BitVec.getLsbD_append]
-    by_cases h0 : j < 64
-    · simp only [h0, ↓reduceIte]
-    · simp only [h0, show j - 64 < 64 by omega, ↓reduceIte]
-  · by_cases h2 : j < 192
-    · simp only [h1, h2, ↓reduceIte]
-      have lt : j - 64 - 64 < 64 := by omega
-      simp only [show ¬(j < 64) by omega, show ¬(j - 64 < 64) by omega, lt, ↓reduceIte]
-      rw [cut46_bit x _ lt]
-      by_cases h3 : j + 64 < 238
-      · simp only [h3, ↓reduceIte, decide_true, Bool.true_and]
-        rw [swapW23_getLsbD _ (j + 64) (by omega)]
-        simp only [show ¬(j + 64 < 128) by omega, show ¬(j + 64 < 192) by omega,
-          show j + 64 - 64 = j by omega, ↓reduceIte]
-        rw [BitVec.getLsbD_append, BitVec.getLsbD_append, BitVec.getLsbD_append]
-        simp only [show ¬(j < 64) by omega, show ¬(j - 64 < 64) by omega, lt,
-          show j - 64 - 64 < 46 by omega, ↓reduceIte, decide_true, Bool.true_and]
-      · simp [h3, show ¬(j - 64 - 64 < 46) by omega]
-    · simp only [h1, h2, show j - 64 < 238 by omega, ↓reduceIte, decide_true, Bool.true_and]
-      rw [swapW23_getLsbD _ (j - 64) (by omega)]
-      simp only [show ¬(j - 64 < 128) by omega, show j - 64 < 192 by omega,
-        show j - 64 + 64 = j by omega, ↓reduceIte]
-      rw [BitVec.getLsbD_append, BitVec.getLsbD_append, BitVec.getLsbD_append]
-      simp only [show ¬(j < 64) by omega, show ¬(j - 64 < 64) by omega,
-        show ¬(j - 64 - 64 < 64) by omega, ↓reduceIte]
-
-theorem cut_read (s : MachineState) (dst : s.getReg .x12 = bv 0) :
-    readBuffer (seq s sevenMask) 0 32 = Rows.narrowStore (readBuffer s 0 32) := by
-  have same : readBuffer (seq s sevenMask) 0 32 = readBuffer (s.setMem (bv 16) (cut46 (s.getMem (bv 16)))) 0 32 := by
-    change readBuffer (s.setMem (s.getReg .x12 + signExtend12 16)
-      (cut46 (s.getMem (s.getReg .x12 + signExtend12 16)))) 0 32 = _
-    rw [dst];rfl
-  rw [same,read_digest_words _ 0 (by decide),read_digest_words s 0 (by decide)]
-  simp only [MachineState.getMem_setMem_eq,
-    MachineState.getMem_setMem_ne (by decide : bv 0 ≠ bv 16),
-    MachineState.getMem_setMem_ne (by decide : bv (0+8) ≠ bv 16),
-    MachineState.getMem_setMem_ne (by decide : bv (0+24) ≠ bv 16)]
-  exact cut_concat _ _ _ _
-end
-
 /-- Everything except the scratch digest and temporary registers stays put. -/
 structure Reload (s t : MachineState) : Prop where
   keep : Keep s t
@@ -112,36 +51,12 @@ theorem Reload.stream {s t : MachineState} (k : Reload s t) {lag b : Nat} {fs : 
   refine ⟨k.x15.trans c.fast,k.x22.trans c.slow,?_⟩
   rw [shadow_x23,k.x2,← shadow_x23];exact c.used
 
-private theorem mask_mem (v : MachineState) (dst : v.getReg .x12 = bv 0) (z : Word) (hz : 32 ≤ z.toNat) :
-    (seq v sevenMask).mem z = v.mem z := by
-  have ne : z ≠ v.getReg .x12+signExtend12 16 := by
-    rw [dst];intro e;rw [e] at hz;exact (by decide : ¬32 ≤ (bv 0 + signExtend12 16).toNat) hz
-  exact memFar v (cut46 (v.getMem (v.getReg .x12+signExtend12 16))) ne
-
-private theorem cut_state {s v : MachineState} {d : Digest}
-    (hv : RowResult s v 0 d) (dst : v.getReg .x12 = bv 0) :
-    Reload s (seq v sevenMask) ∧ (seq v sevenMask).getReg .x27 = s.getReg .x27 ∧
-    readBuffer (seq v sevenMask) 0 32 = GradedParent.C2.T.Rows.narrowStore d := by
-  have sm : SameRegs s v := ⟨fun z a _ => hv.2.2 z (Or.inr (by omega)),hv.2.1⟩
-  have h := sm.stable.trans (sevenMaskStable dst)
-  refine ⟨⟨h.keepR,fun z hz => (mask_mem v dst z hz).trans (hv.2.2 z (Or.inr hz)),
-    sm.reg .x2,sm.reg .x15,sm.reg .x22,sm.reg .x24⟩,sm.reg .x27,?_⟩
-  exact (cut_read v dst).trans (congrArg GradedParent.C2.T.Rows.narrowStore hv.1)
-
-private theorem after_seven (o : Oracle) {s v : MachineState} {d : Digest}
-    (pv : At 3265 v) (hv : RowResult s v 0 d) (dst : v.getReg .x12 = bv 0) :
-    Reaches o v (fun w => At 3269 w ∧ Reload s w ∧ w.getReg .x27 = s.getReg .x27 ∧
-      readBuffer w 0 32 = GradedParent.C2.T.Rows.narrowStore d) := by
-  apply (fixedStraight (o:=o) pv seven_mask (seven_mask_ok dst)).reaches.imp
-  rintro _ ⟨pw,rfl⟩
-  exact ⟨pw,cut_state hv dst⟩
-
 theorem reload_seven {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) (i : Index) {s : MachineState} (pc : At 3256 s) (base : BlockCursor s) (stored : Stored r.2 s)
     (tag : s.getReg .x5 = 0) (len : s.getReg .x11 = 64) (kind : s.getReg .x13 = 0)
     (x4 : s.getReg .x4 = 92160#64) (x8 : s.getReg .x8 = 4848661168#64) (idx : s.getReg .x19 = bv i.val) :
-    Reaches o s (fun t => At 3269 t ∧ Reload s t ∧ t.getReg .x27 = bv 0 ∧
-      readBuffer t 0 32 = nodes (sparse r.2) o.compression (((LENGTH+i.val)/2^7) ^^^ 1)) := by
+    Reaches o s (fun t => At 3264 t ∧ Reload s t ∧ t.getReg .x0 = bv 0 ∧
+      GradedParent.C2.T.Rows.narrowStore (readBuffer t 0 32) = nodes (sparse r.2) o.compression (((LENGTH+i.val)/2^7) ^^^ 1)) := by
   let j := s
   refine (fixedStraight (o:=o) pc seven_code (seven_ok _)).reaches.bind ?_
   rintro _ ⟨pt,rfl⟩
@@ -154,12 +69,12 @@ theorem reload_seven {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r
   rw [eq] at rr
   have kt : Keep s t := ⟨⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩,rfl⟩
   have st : Stored r.2 t := fun z a h => stored z a h
-  refine (compress_cut o pt (by decide +kernel) rr (by unfold sevenX;omega) (by decide)
-    (by unfold sevenX;omega) (by decide)).reaches.bind ?_
+  apply (compress_cut o pt (by decide +kernel) rr (by unfold sevenX;omega) (by decide)
+    (by unfold sevenX;omega) (by decide)).reaches.imp
   rintro v ⟨pv,hv⟩
-  have dst := (hv.2.1 _).trans rr.dst
-  refine (after_seven o pv hv dst).imp ?_
-  rintro w ⟨pw,kw,ptr,rd⟩
-  exact ⟨pw,⟨kt.trans kw.keep,kw.mem,kw.x2,kw.x15,kw.x22,kw.x24⟩,ptr,rd.trans (seven_children ok i st)⟩
+  have sm : SameRegs t v := ⟨fun z a _ => hv.2.2 z (Or.inr (by omega)),hv.2.1⟩
+  refine ⟨pv,⟨kt.trans sm.stable.keepR,fun z hz => hv.2.2 z (Or.inr hz),
+    sm.reg .x2,sm.reg .x15,sm.reg .x22,sm.reg .x24⟩,rfl,?_⟩
+  exact (congrArg GradedParent.C2.T.Rows.narrowStore hv.1).trans (seven_children ok i st)
 
 end C20B
