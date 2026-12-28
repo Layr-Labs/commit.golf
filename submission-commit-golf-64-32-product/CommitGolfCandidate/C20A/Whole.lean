@@ -246,22 +246,22 @@ theorem permLoopR (k u : Nat) (e : k+u = 2047) (s : MachineState) (h : Ready per
     rw [show 311300*0 + 311299 + c' = 311298+(1+c') by omega]
     apply permBodyR (2*2047) (by omega) s h q p
     intro n r hn pn
-    have x := hn.2 .x16 ⟨1,1,0⟩ rfl
+    have x := hn.2 .x9 ⟨1,1,0⟩ rfl
     have y := hn.2.fixed (r := .x18) (v := 4096) rfl (by decide)
     simp only [F.val,F.raw,modulus] at x
-    have eq : n.getReg .x16 = n.getReg .x18 := BitVec.eq_of_toNat_eq (by unfold regs at x y; omega)
-    exact latchOutR (r1 := .x16) (r2 := .x18) (X := jumpG) hn (by decide) rfl rfl eq (by decide +kernel)
+    have eq : n.getReg .x9 = n.getReg .x18 := BitVec.eq_of_toNat_eq (by unfold regs at x y; omega)
+    exact latchOutR (r1 := .x9) (r2 := .x18) (X := jumpG) hn (by decide) rfl rfl eq (by decide +kernel)
       (fun m hm vm => tail m r hm (by rw [vm]; exact permDone pn))
   | succ k ih =>
     rw [show 311300*(k+1) + 311299 + c' = 311298+(1+(1+(311300*k + 311299 + c'))) by omega]
     apply permBodyR (2*u) (by omega) s h q p
     intro n r hn pn
-    have x := hn.2 .x16 ⟨1,1,0⟩ rfl
+    have x := hn.2 .x9 ⟨1,1,0⟩ rfl
     have y := hn.2.fixed (r := .x18) (v := 4096) rfl (by decide)
     simp only [F.val,F.raw,modulus] at x
-    have ne : n.getReg .x16 ≠ n.getReg .x18 := by
+    have ne : n.getReg .x9 ≠ n.getReg .x18 := by
       intro e'; have z := congrArg BitVec.toNat e'; unfold regs at x y; omega
-    exact latchGoR (r1 := .x16) (r2 := .x18) (L := perms) (off := 1802228) hn (by decide) rfl rfl rfl ne
+    exact latchGoR (r1 := .x9) (r2 := .x18) (L := perms) (off := 1802228) hn (by decide) rfl rfl rfl ne
       (by decide +kernel) (lift_ok (2*u+1))
       (fun m hm vm => ih (u+1) (by omega) m (by simpa [Nat.mul_add] using hm) r
         (by rw [vm]; exact permNext u pn))
@@ -303,9 +303,11 @@ theorem groupLoopR (low : Bottom b msg tree) (k u : Nat) (e : k+u = 1023) (s : M
 theorem machine (low : Bottom b msg tree) (high : Upper b tree)
     (post : ∀ m j, Final b msg tree m j → b.post m) (m : Message)
     (initial : start b msg tree 0 (view (Artifact.submission.initialState .commit m)) 0) :
-    Runs b (Artifact.submission.initialState .commit m) 1195641267 0 := by
-  rw [show (1195641267:Nat) = 31+((335548415)+(4+((50332671)+(5+((637542399)+(1+(31+(1+((166987775)+5229934))))))))) by rfl]
-  apply check_initPath b 0 le_rfl _ _ (skip b 0 0 (start b msg tree 0)) _ (boot m) 0 initial
+    Runs b (Artifact.submission.initialState .commit m) 1195641244 0 := by
+  rw [show (1195641244:Nat) = 1+(10+((335548415)+(4+((50332671)+(5+((637542399)+(1+(28+(1+((166987775)+5229934)))))))))) by rfl]
+  apply jumpR (z := warmEntry) (off := 84) (boot m) (by decide) rfl rfl (by decide +kernel) (idF 0 0)
+  intro warm hw vw
+  apply check_initPath b 0 le_rfl _ _ (skip b 0 0 (start b msg tree 0)) warm hw 0 (by rw [vw]; exact initial)
   intro n0 r0 h0 p0
   have g1 := p1LoopR (b := b) (msg := msg) (tree := tree) 2047 0 rfl n0
     ⟨h0.1,link_ok startLink (idF 0 0) (fix00_ok 0 0) h0.2⟩ r0
@@ -323,7 +325,7 @@ theorem machine (low : Bottom b msg tree) (high : Upper b tree)
   rw [show (637542399:Nat) = 311300*2047 + 311299 by rfl]
   apply permLoopR 2047 0 rfl n4 h4 r4 p4
   intro n5 r5 h5 p5
-  apply jumpR (z := tailG) (off := 416092) h5 (by decide) rfl rfl (by decide +kernel) (idF 0 0)
+  apply jumpR (z := tailG) (off := 416104) h5 (by decide) rfl rfl (by decide +kernel) (idF 0 0)
   intro n6 h6 v6
   apply check_tail b 0 (by decide) _ _ (skip b 0 0 _) n6 h6 r5 (by rw [v6]; exact p5)
   intro n7 r7 h7 p7

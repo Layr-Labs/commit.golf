@@ -26,9 +26,9 @@ theorem enterWay0 {x t : Nat} {a z : Site} {c : Nat} {b : Ctx} {ops : List Act} 
 def Enters (x : Nat) (a z : Site) (c : Nat) (ops : List Act) : Prop :=
   ∀ (b : Ctx) (t : Nat), t ≤ x → ∀ P Q : Inv, Maps b t 0 ops P Q → Into0 b t a z c P Q
 
-theorem check_initPath : Connects 0 entry tileZero 31 [] := by
+theorem check_initPath : Connects 0 warmEntry tileZero 10 [] := by
   intro b t ht P Q tr
-  exact straight (ops := []) ht 31 rfl (by decide) (by decide +kernel) tr
+  exact straight (ops := []) ht 10 rfl (by decide) (by decide +kernel) tr
 
 theorem check_p1Path : Repeats 4094 4095 p1 p1End 40 pairFirstOps :=
   unrolled (c := 40) 4095 12 p1Step rfl (by decide) p1Period
@@ -62,9 +62,9 @@ theorem check_bumpB : Connects 4095 permEndB pLatch 1 [] := by
   intro b t ht P Q tr
   exact straight (ops := []) ht 1 rfl (by decide) (by decide +kernel) tr
 
-theorem check_tail : Connects 4095 tailG tailEnd 31 [] := by
+theorem check_tail : Connects 4095 tailG tailEnd 28 [] := by
   intro b t ht P Q tr
-  exact straight (ops := []) ht 31 rfl (by decide) (by decide +kernel) tr
+  exact straight (ops := []) ht 28 rfl (by decide) (by decide +kernel) tr
 
 theorem check_groupChunkA0 : Seg 4095 0 155697 196 groupsA.env groupMid1 637 (bottomOpsE.map (subAct 32 0)) :=
   Seg.of (by decide +kernel)

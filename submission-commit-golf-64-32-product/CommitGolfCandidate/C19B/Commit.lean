@@ -85,22 +85,22 @@ theorem permLoop (k u : Nat) (e : k+u = 2047) (s : MachineState) (h : Ready perm
     rw [show 311300*0 + 311299 + c' = 311298+(1+c') by omega, show 8192*0 + 8192 + q' = 8192+q' by omega]
     apply permBody (2*2047) (by omega) s h
     intro n hn
-    have x := hn.2 .x16 ⟨1,1,0⟩ rfl
+    have x := hn.2 .x9 ⟨1,1,0⟩ rfl
     have y := hn.2.fixed (r := .x18) (v := 4096) rfl (by decide)
     simp only [F.val,F.raw,modulus] at x
-    have eq : n.getReg .x16 = n.getReg .x18 := BitVec.eq_of_toNat_eq (by unfold regs at x y; omega)
-    exact latchOut (r1 := .x16) (r2 := .x18) (X := jumpG) hn (by decide) rfl rfl eq (by decide +kernel) tail
+    have eq : n.getReg .x9 = n.getReg .x18 := BitVec.eq_of_toNat_eq (by unfold regs at x y; omega)
+    exact latchOut (r1 := .x9) (r2 := .x18) (X := jumpG) hn (by decide) rfl rfl eq (by decide +kernel) tail
   | succ k ih =>
     rw [show 311300*(k+1) + 311299 + c' = 311298+(1+(1+(311300*k + 311299 + c'))) by omega,
         show 8192*(k+1) + 8192 + q' = 8192+(8192*k + 8192 + q') by omega]
     apply permBody (2*u) (by omega) s h
     intro n hn
-    have x := hn.2 .x16 ⟨1,1,0⟩ rfl
+    have x := hn.2 .x9 ⟨1,1,0⟩ rfl
     have y := hn.2.fixed (r := .x18) (v := 4096) rfl (by decide)
     simp only [F.val,F.raw,modulus] at x
-    have ne : n.getReg .x16 ≠ n.getReg .x18 := by
+    have ne : n.getReg .x9 ≠ n.getReg .x18 := by
       intro e'; have z := congrArg BitVec.toNat e'; unfold regs at x y; omega
-    exact latchGo (r1 := .x16) (r2 := .x18) (L := perms) (off := 1802228) hn (by decide) rfl rfl rfl ne
+    exact latchGo (r1 := .x9) (r2 := .x18) (L := perms) (off := 1802228) hn (by decide) rfl rfl rfl ne
       (by decide +kernel) (lift_ok (2*u+1))
       (fun m hm => ih (u+1) (by omega) m (by simpa [Nat.mul_add] using hm))
 
@@ -156,10 +156,12 @@ theorem jumpLink : link jumpG.env tailG.env id id = true := by decide +kernel
 theorem tailLink : link tailEnd.env groupsA.env id fix00 = true := by decide +kernel
 
 theorem commit_exact (m : Message) : Good (Artifact.submission.initialState .commit m)
-    1195641267 67319807 := by
-  rw [show (1195641267:Nat) = 31+(335548415+(4+(50332671+(5+(637542399+(1+(31+(1+(166987775+5229934))))))))) by rfl,
+    1195641244 67319807 := by
+  rw [show (1195641244:Nat) = 1+(10+(335548415+(4+(50332671+(5+(637542399+(1+(28+(1+(166987775+5229934)))))))))) by rfl,
       show (67319807:Nat) = 0+(33554432+(0+(0+(0+(16777216+(0+(16515072+473087))))))) by rfl]
-  apply initPath 0 le_rfl _ (boot m)
+  apply jumpTo (b := warmEntry) (off := 84) (boot m) (by decide) rfl rfl (by decide +kernel) (idF 0 0)
+  intro warm hw
+  apply initPath 0 le_rfl warm hw
   intro n0 h0
   apply p1All n0 ⟨h0.1,link_ok startLink (idF 0 0) (fix00_ok 0 0) h0.2⟩
   intro n1 h1
@@ -171,7 +173,7 @@ theorem commit_exact (m : Message) : Good (Artifact.submission.initialState .com
   intro n4 h4
   apply permAll n4 h4
   intro n5 h5
-  apply jumpTo (b := tailG) (off := 416092) h5 (by decide) rfl rfl jumpLink (idF 0 0)
+  apply jumpTo (b := tailG) (off := 416104) h5 (by decide) rfl rfl jumpLink (idF 0 0)
   intro n6 h6
   apply tailPath 0 (by decide) n6 h6
   intro n7 h7
