@@ -36,7 +36,7 @@ theorem boot (o : Oracle) (td : Late.Trapdoor) (ps : Positions) :
     apply liftRun;by_cases ek:k=0 <;> simpa [t,ek] using ctrl
   exact ⟨t,(first.trans setup).trans one,m,rfl,regs⟩
 
-/-- Restore x12 and x13, test the mode (word 1's test) and enter the S10 batch writer (39384) or the ordinary writer. -/
+/-- Restore x12 and x13, test the mode (word 1's test) and enter the S10 batch writer (39451) or the ordinary writer. -/
 theorem restore (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (s : MachineState)
     (pc:s.pc=pcAt 37951) (ag:Agree (finishRegs ps.card) s) {C : RungA.Cover} (view:Opener.View o td ps C s)
     (hs:∀ h j,Opener.seen (indices ps) h j → C h j) (hf:ps.card≠128 → ∀ h j,Opener.full (indices ps) h j → C h j) :
@@ -51,13 +51,13 @@ theorem restore (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (s : MachineS
     rw [entry .x16 ps.card rfl,entry .x6 128 rfl,S4.Machine.eqNatural _ _ (by omega) (by decide)]
     by_cases b:ps.card=128 <;> simp [b]
   rw [cmp] at ctrl
-  let t:=u.setPC (pcAt (if ps.card=128 then 39384 else 5275))
+  let t:=u.setPC (pcAt (if ps.card=128 then 39451 else 5275))
   have far : DetRun o image u 2 t 2 0:=by
     apply liftRun
     by_cases b:ps.card=128
     · have c1 : S4.Machine.Runs .opening u (u.setPC (pcAt 37956)) 1 1:=by simpa [b] using ctrl
-      have c2:=S4.Machine.jump .opening 37956 39384 (u.setPC (pcAt 37956)) rfl (by decide)
-      have e : t=(u.setPC (pcAt 37956)).setPC (pcAt 39384):=by simp only [t,b,ite_true];rfl
+      have c2:=S4.Machine.jump .opening 37956 39451 (u.setPC (pcAt 37956)) rfl (by decide)
+      have e : t=(u.setPC (pcAt 37956)).setPC (pcAt 39451):=by simp only [t,b,ite_true];rfl
       rw [e];exact c1.trans c2
     · have c1 : S4.Machine.Runs .opening u (u.setPC (pcAt 37957)) 1 1:=by simpa [b] using ctrl
       have c2:=S4.Machine.jump .opening 37957 5275 (u.setPC (pcAt 37957)) rfl (by decide)
@@ -89,7 +89,7 @@ theorem batchExitOK :
   · intro reg n e;cases reg <;> simp_all [batchEntryRegs,okList,Op.ok,Op.inputs,Op.dst,Op.put,Op.val,finalRegs,number,finishRegs,tdAddress,indexBase,proofBase,batchExitOps] <;> omega
 end batchExitSec
 
-/-- Batch exit (G3): x12:=x8, x13:=x9-1024 and enter the S10 batch writer at 39384 directly. -/
+/-- Batch exit (G3): x12:=x8, x13:=x9-1024 and enter the S10 batch writer at 39451 directly. -/
 theorem batchExit (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (s : MachineState) (batch:ps.card=128)
     (pc:s.pc=pcAt 69574) (ag:Agree (finishRegs ps.card) s) {C : RungA.Cover} (view:Opener.View o td ps C s)
     (hs:∀ h j,Opener.seen (indices ps) h j → C h j) :
@@ -99,8 +99,8 @@ theorem batchExit (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (s : Machin
   obtain ⟨ok,back⟩:=batchExitOK
   obtain ⟨u,math,ip,mem,regs,_⟩:=arithRun o 69574 2 2 batchExitOps _ s pc ag ok (by decide +kernel)
   have entry : Agree batchEntryRegs u:=Agree.weaken regs back
-  have far:=liftRun o (S4.Machine.jump .opening 69576 39384 u ip (by decide))
-  let t:=u.setPC (pcAt 39384)
+  have far:=liftRun o (S4.Machine.jump .opening 69576 39451 u ip (by decide))
+  let t:=u.setPC (pcAt 39451)
   have same:t.mem=s.mem:=mem
   have v:=view.same same
   refine ⟨t,math.trans far,⟨?_,?_,Opener.savedBytes v⟩,fun m r f=>⟨fun _=>batchReads v hs f,fun nb=>(nb batch).elim⟩⟩

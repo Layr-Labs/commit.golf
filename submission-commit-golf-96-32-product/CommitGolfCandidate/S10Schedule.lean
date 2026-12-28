@@ -33,7 +33,7 @@ theorem memoryReads {s : MachineState} {td : Trapdoor} {ps : Positions} (r : Nat
 
 def fixed (tile : Nat) : NRegs
   | .x1=>some tableBase | .x2=>some (tableBase+8192)
-  | .x3=>some (rowBase-440) | .x4=>some 44739243
+  | .x4=>some 44739243
   | .x10=>some 92 | .x13=>some (indexBase+512*tile)
   | .x16=>some (tableBase+56) | _=>none
 def high (i h : Nat) := (i/3/128)*6144/2^h
@@ -43,7 +43,7 @@ def rowQuotient (i q : Nat) := if q≤3 then i/3 else if q≤10 then i/3/128 els
 def locals (i q : Nat) : NRegs
   | .x8=>if q=1 then some i else none
   | .x28=>if 1≤q then some (rowQuotient i q) else none
-  | .x21=>if q=1 ∨ q=2 then some (rowBase-440+92*i) else
+  | .x21=>if q=1 ∨ q=2 then some (92*i) else
       if 4≤q ∧ q<17 then some (high i (q-3)) else none
   | .x22=>if q=1 ∨ q=2 then some (tableBase+56+64*(i%6+i%6/3)) else none
   | .x14=>if 3≤q ∧ q<17 ∧ part (q-3)≠0 then some (pointer i (q-3)) else none
@@ -51,7 +51,7 @@ def locals (i q : Nat) : NRegs
 def env (tile i q : Nat) : NRegs := fun r => (locals i q r).or (fixed tile r)
 
 def addressOps (lane q : Nat) : List Op :=
-  if q=0 then [.ld .x8 .x13 (8*lane) 0,.mul .x7 .x8 .x4,.mul .x21 .x8 .x10,.add .x21 .x21 .x3,
+  if q=0 then [.ld .x8 .x13 (8*lane) 0,.mul .x7 .x8 .x4,.mul .x21 .x8 .x10,
                .shr .x28 .x7 27,.shr .x7 .x7 19,.lane .x7 .x7,
                .add .x22 .x16 .x7,.ld .x14 .x22 0 1,.add .x12 .x21 .x14]
   else if q=1 then [.ld .x14 .x22 512 2,.add .x12 .x21 .x14]
@@ -65,8 +65,8 @@ def addressOps (lane q : Nat) : List Op :=
     [.ld .x12 .x14 (8*j) q,.add .x12 .x12 .x21]++(if h<13 then [.shr .x21 .x21 1] else [])
 
 def logicalSource (i q : Nat) :=
-  if q=0 then rowBase-440+92*i+slotWord (virtualSlot i 1)
-  else if q<3 then rowBase-440+92*i+slotWord (virtualSlot i (if q=1 then 2 else 17))
+  if q=0 then 92*i+slotWord (virtualSlot i 1)
+  else if q<3 then 92*i+slotWord (virtualSlot i (if q=1 then 2 else 17))
   else slotWord (virtualSlot i q)+high i (q-3)
 
 def fieldFacts (tile l i q : Nat) : Prop :=

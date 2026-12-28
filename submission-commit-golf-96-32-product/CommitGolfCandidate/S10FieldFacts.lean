@@ -19,7 +19,7 @@ private theorem indexProduct (i : Nat) (bi : i < 16777216) :
     The byte-level proof needs only a range, a quotient, and a residue. -/
 private def altFixed (k : Nat) (tile : Nat) : NRegs
   | .x1=>some tableBase | .x2=>some (tableBase+8192)
-  | .x3=>some (rowBase-440) | .x4=>some k
+  | .x4=>some k
   | .x10=>some 92 | .x13=>some (Machine.indexBase+512*tile)
   | .x16=>some (tableBase+56) | _=>none
 private def altEnv (k : Nat) (tile i q : Nat) : NRegs := fun r => (locals i q r).or (altFixed k tile r)
@@ -43,8 +43,8 @@ private theorem startRecord (k : Nat) (t l i : Nat) (bt : t<2) (bl : l<64) (bi :
   refine ⟨?_,?_,?_⟩
   · simp [addressOps, okList, Op.ok, Op.inputs, Op.dest, Op.put, Op.val, finalRegs, number, altEnv, altFixed, locals, reads, virtualSlot, holeSlot, tableRow, blockIndex, group, part, high, pointer, logicalSource, tableBase, tdBase, Machine.indexBase, rowBase, quot, tag]
     exact ⟨⟨short, base⟩, room, slot _⟩
-  · simp [addressOps, okList, Op.ok, Op.inputs, Op.dest, Op.put, Op.val, finalRegs, number, altEnv, altFixed, locals, reads, virtualSlot, holeSlot, tableRow, blockIndex, group, part, high, pointer, logicalSource, tableBase, tdBase, Machine.indexBase, rowBase, quot, tag] <;> rw [Nat.add_comm, Nat.mul_comm i 92]
-  · intro r n h;cases r <;> simp [locals, part] at h <;> subst n <;> simp [addressOps, okList, Op.ok, Op.inputs, Op.dest, Op.put, Op.val, finalRegs, number, altEnv, altFixed, locals, reads, virtualSlot, holeSlot, tableRow, blockIndex, group, part, high, pointer, logicalSource, tableBase, tdBase, Machine.indexBase, rowBase, quot, tag] <;> rw [Nat.add_comm, Nat.mul_comm i 92]
+  · simp [addressOps, okList, Op.ok, Op.inputs, Op.dest, Op.put, Op.val, finalRegs, number, altEnv, altFixed, locals, reads, virtualSlot, holeSlot, tableRow, blockIndex, group, part, high, pointer, logicalSource, tableBase, tdBase, Machine.indexBase, rowBase, quot, tag] <;> rw [Nat.mul_comm i 92]
+  · intro r n h;cases r <;> simp [locals, part] at h <;> subst n <;> simp [addressOps, okList, Op.ok, Op.inputs, Op.dest, Op.put, Op.val, finalRegs, number, altEnv, altFixed, locals, reads, virtualSlot, holeSlot, tableRow, blockIndex, group, part, high, pointer, logicalSource, tableBase, tdBase, Machine.indexBase, rowBase, quot, tag] <;> rw [Nat.mul_comm i 92]
 
 theorem facts0 (t l i : Nat) (bt : t<2) (bl : l<64) (bi : i<16777216) :
     fieldFacts t l i 0 := by

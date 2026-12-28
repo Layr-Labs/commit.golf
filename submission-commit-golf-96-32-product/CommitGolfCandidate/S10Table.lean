@@ -22,7 +22,7 @@ def slotWord (k : Nat) : Nat :=
   if k<2048 then
     let g:=k/1024
     let j:=k%8
-    if j=7 then holeWord (decodeHole (k/8)) else
+    if j=7 then rowBase-440 + holeWord (decodeHole (k/8)) else
       rowAddress (7*g+j+1) ((k%1024/8)/2^(j+1))+32*(1-((k%1024/8)/2^j)%2) -
         shiftBias g (k%1024/8) j
   else ([32,64,0,64,0,32] : List Nat)[k-2048]?.getD 0
