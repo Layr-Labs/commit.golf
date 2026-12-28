@@ -17,7 +17,7 @@ private theorem basePacked {n m : Nat} (code : ArtifactEncoding.Packed n) (bytes
   simp only [dataBase,ArtifactEncoding.length_decode]
 
 attribute [local irreducible] dataBase ArtifactEncoding.decode in
-theorem openingDataBase : dataBase (submission.image .opening)=68719450080 :=
+theorem openingDataBase : dataBase (submission.image .opening)=68719449696 :=
   basePacked Artifact.openingCode Artifact.openingData
 
 theorem admission : submission.Admission := by

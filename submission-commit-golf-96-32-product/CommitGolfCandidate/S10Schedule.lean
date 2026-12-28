@@ -12,22 +12,57 @@ def part (h : Nat) := h%7
 def blockIndex (i g : Nat) := i/3/(128^g)
 def tableRow (i h : Nat) := 1024*group h+8*(blockIndex i (group h)%128)+part h
 /-- Keys 1, 2 and 17 address the salt / first leaf / second leaf offsets, stored in unused (`j=7`) table words. -/
+def holeTag (i : Nat) := i%6+i%6/3
+def holeIdx (i c : Nat) := 2*holeTag i+16*c
 def holeSlot (i c : Nat) := 8*(i%6+i%6/3+8*c)+7
 def virtualSlot (i key : Nat) := if key=1 then holeSlot i 0 else if key=2 then holeSlot i 1 else
   if key=17 then holeSlot i 2 else tableRow i ((key-3)%14)
 def reads (r i : Nat) : Reads where
-  address k := if k=0 then indexBase+8*r else tableBase+8*virtualSlot i k
+  address k :=
+    if k=0 then indexBase+8*r
+    else if k=1 then holeBase+8*holeIdx i 0
+    else if k=2 then holeBase+8*holeIdx i 1
+    else if k=17 then holeBase+8*holeIdx i 2
+    else tableBase+8*virtualSlot i k
   value k := if k=0 then i else slotWord (virtualSlot i k)
 theorem slotsFit (i k : Nat) : virtualSlot i k<2054 := by
   simp only [virtualSlot,holeSlot,tableRow,group,part];split_ifs <;> omega
+private theorem holeTableEq (i c : Nat) (hc : c<3) :
+    holeTableWord (holeIdx i c) = slotWord (holeSlot i c) := by
+  have hk : holeSlot i c < 2048 := by unfold holeSlot; omega
+  unfold slotWord
+  rw [if_pos hk]
+  dsimp only
+  rw [if_pos (by unfold holeSlot; omega)]
+  unfold holeTableWord holeIdx holeTag holeSlot decodeHole
+  congr 2; omega
 theorem memoryReads {s : MachineState} {td : Trapdoor} {ps : Positions} (r : Nat) (br : r<ps.card)
     (batch : ps.card=128) (sources : Sources td ps s) (table : TableMem s) :
     let x:=reads r (recordIndex ps r).val
     ∀ k,Safe (x.address k) 8 ∧ s.getMem (W (x.address k))=W (x.value k) := by
-  intro x k;by_cases z:k=0
+  intro x k; let i := (recordIndex ps r).val
+  by_cases z:k=0
   · subst k;refine ⟨?_,sources.index r br⟩
     change indexBase+8*r+8≤68719476736 ∧ (indexBase+8*r)%8=0;unfold indexBase;omega
-  · simp only [x,reads,if_neg z];let key:=virtualSlot (recordIndex ps r).val k
+  by_cases k1:k=1
+  · subst k; simp only [x,reads,if_neg z,ite_true,virtualSlot]
+    have hh : holeIdx i 0 < 48 := by unfold holeIdx holeTag; omega
+    refine ⟨⟨by change holeBase+8*holeIdx i 0+8≤68719476736; unfold holeBase tableBase; omega,
+             by unfold holeBase tableBase; omega⟩, ?_⟩
+    exact (table.hole _ hh).trans (congrArg W (holeTableEq i 0 (by decide)))
+  by_cases k2:k=2
+  · subst k; simp only [x,reads,if_neg z,if_neg k1,ite_true,virtualSlot]
+    have hh : holeIdx i 1 < 48 := by unfold holeIdx holeTag; omega
+    refine ⟨⟨by change holeBase+8*holeIdx i 1+8≤68719476736; unfold holeBase tableBase; omega,
+             by unfold holeBase tableBase; omega⟩, ?_⟩
+    exact (table.hole _ hh).trans (congrArg W (holeTableEq i 1 (by decide)))
+  by_cases k17:k=17
+  · subst k; simp only [x,reads,if_neg z,if_neg k1,if_neg k2,ite_true,virtualSlot]
+    have hh : holeIdx i 2 < 48 := by unfold holeIdx holeTag; omega
+    refine ⟨⟨by change holeBase+8*holeIdx i 2+8≤68719476736; unfold holeBase tableBase; omega,
+             by unfold holeBase tableBase; omega⟩, ?_⟩
+    exact (table.hole _ hh).trans (congrArg W (holeTableEq i 2 (by decide)))
+  · simp only [x,reads,if_neg z,if_neg k1,if_neg k2,if_neg k17];let key:=virtualSlot i k
     have h : key<2054:=slotsFit _ _
     exact ⟨⟨by change tableBase+8*key+8≤68719476736;unfold tableBase;omega,by unfold tableBase;omega⟩,table.binary key h⟩
 
@@ -35,35 +70,34 @@ def fixed (tile : Nat) : NRegs
   | .x1=>some tableBase | .x2=>some (tableBase+8192)
   | .x3=>some 8128
   | .x4=>some 44739243
+  | .x5=>some clear13Mask
   | .x10=>some 92 | .x13=>some (indexBase+512*tile)
-  | .x16=>some (tableBase+56) | _=>none
+  | .x16=>some holeBase | _=>none
 def high (i h : Nat) := (i/3/128)*6144/2^h
 def pointer (i h : Nat) := tableBase+8192*group h+64*(blockIndex i (group h)%128)
-/-- At field entry, x28 holds the shifted product for q≤3 and discards seven bits per started group. -/
-def rowQuotient (i q : Nat) := if q≤3 then i*44739243/2097152 else if q≤10 then i/3/128 else i/3/128/128
+/-- At field entry, x28 holds the shifted product for q≤3, 8192*(i/3/128) for 4≤q≤10, and i/3/128/128 thereafter. -/
+def rowQuotient (i q : Nat) := if q≤3 then i*44739243/2097152 else if q≤10 then 8192*(i/3/128) else i/3/128/128
 def locals (i q : Nat) : NRegs
   | .x8=>if q=1 then some i else none
   | .x28=>if 1≤q then some (rowQuotient i q) else none
   | .x21=>if q=1 ∨ q=2 then some (92*i) else
       if 4≤q ∧ q<17 then some (high i (q-3)) else none
-  | .x22=>if q=1 ∨ q=2 then some (tableBase+56+64*(i%6+i%6/3)) else none
+  | .x22=>if q=1 ∨ q=2 then some (holeBase+16*holeTag i) else none
   | .x14=>if 3≤q ∧ q<17 ∧ part (q-3)≠0 then some (pointer i (q-3)) else none
   | _=>none
 def env (tile i q : Nat) : NRegs := fun r => (locals i q r).or (fixed tile r)
 
 def addressOps (lane q : Nat) : List Op :=
   if q=0 then [.ld .x8 .x13 (8*lane) 0,.mul .x7 .x8 .x4,.mul .x21 .x8 .x10,
-               .shr .x28 .x7 21,.shr .x7 .x7 19,.lane .x7 .x7,
+               .shr .x28 .x7 21,.lane .x7 .x28,
                .add .x22 .x16 .x7,.ld .x14 .x22 0 1,.add .x12 .x21 .x14]
-  else if q=1 then [.ld .x14 .x22 512 2,.add .x12 .x21 .x14]
-  else if q=2 then [.ld .x14 .x22 1024 17,.add .x12 .x21 .x14]
+  else if q=1 then [.ld .x14 .x22 128 2,.add .x12 .x21 .x14]
+  else if q=2 then [.ld .x14 .x22 256 17,.add .x12 .x21 .x14]
   else
-    let h:=q-3;let j:=part h;let g:=group h
+    let h:=q-3;let j:=part h
     (if j=0 then
-      if h=0 then [Op.slot0 .x6 .x28,.add .x14 .x1 .x6,.shr .x28 .x28 13]
-      else [Op.mask .x6 .x28 7,.shl .x6 .x6 6,.add .x14 (if g=0 then .x1 else .x2) .x6,
-       .shr .x28 .x28 7] else [])++
-    (if h=0 then [Op.shl .x6 .x28 11,.shl .x21 .x28 12,.add .x21 .x21 .x6] else [])++
+      if h=0 then [Op.slot0 .x6 .x28,.add .x14 .x1 .x6,.clear13 .x28 .x28,.shr .x21 .x28 2,.sub .x21 .x28 .x21]
+      else [.shr .x28 .x28 7,Op.slot0 .x6 .x28,.add .x14 .x2 .x6,.shr .x28 .x28 13] else [])++
     [.ld .x12 .x14 (8*j) q,.add .x12 .x12 .x21]++(if h<13 then [.shr .x21 .x21 1] else [])
 
 def logicalSource (i q : Nat) :=

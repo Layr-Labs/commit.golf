@@ -18,40 +18,47 @@ structure Reads where
   value : Nat→Nat
 
 inductive Op where
-  | add (d a b : Reg) | mul (d a b : Reg)
+  | add (d a b : Reg) | sub (d a b : Reg) | mul (d a b : Reg)
   | shl (d a : Reg) (k : Nat) | shr (d a : Reg) (k : Nat)
-  | mask (d a : Reg) (k : Nat) | lane (d a : Reg) | slot0 (d a : Reg)
+  | mask (d a : Reg) (k : Nat) | lane (d a : Reg) | slot0 (d a : Reg) | clear13 (d a : Reg)
   | div3 (d a : Reg) | mod3 (d a : Reg)
   | div6 (d a : Reg) | mod6 (d a : Reg)
   | ld (d a : Reg) (off key : Nat)
 deriving DecidableEq
 def Op.dest : Op→Reg
-  | .add d .. | .mul d .. | .shl d .. | .shr d .. | .mask d .. | .lane d .. | .slot0 d .. | .div3 d .. | .mod3 d .. | .div6 d .. | .mod6 d .. | .ld d ..=>d
+  | .add d .. | .sub d .. | .mul d .. | .shl d .. | .shr d .. | .mask d .. | .lane d .. | .slot0 d .. | .clear13 d .. | .div3 d .. | .mod3 d .. | .div6 d .. | .mod6 d .. | .ld d ..=>d
 def Op.inputs : Op→List Reg
-  | .add _ a b | .mul _ a b=>[a,b]
+  | .add _ a b | .sub _ a b | .mul _ a b=>[a,b]
   | .shl _ a _ | .shr _ a _ | .mask _ a _ | .lane _ a | .ld _ a ..=>[a]
   | .slot0 _ a=>[a,.x3]
+  | .clear13 _ a=>[a,.x5]
   | .div3 _ a | .mod3 _ a=>[a,.x27]
   | .div6 _ a | .mod6 _ a=>[a,.x4]
 def Op.code : Op→Instr
-  | .add d a b=>.ADD d a b | .mul d a b=>.MUL d a b
+  | .add d a b=>.ADD d a b | .sub d a b=>.SUB d a b | .mul d a b=>.MUL d a b
   | .shl d a k=>.SLLI d a (imm6 k) | .shr d a k=>.SRLI d a (imm6 k)
-  | .lane d a=>.ANDI d a (imm12 448)
+  | .lane d a=>.ANDI d a (imm12 112)
   | .slot0 d a=>.AND d a .x3
+  | .clear13 d a=>.AND d a .x5
   | .mask d a k=>.ANDI d a (imm12 (2^k-1))
   | .div3 d a=>.DIVU d a .x27 | .mod3 d a=>.REMU d a .x27
   | .div6 d a=>.DIVU d a .x4 | .mod6 d a=>.REMU d a .x4
   | .ld d a off _=>.LD d a (imm12 off)
 def Op.val (op : Op) (x : Reads) (v : NRegs) : Nat := match op with
-  | .add _ a b=>number v a+number v b | .mul _ a b=>number v a*number v b
+  | .add _ a b=>number v a+number v b | .sub _ a b=>number v a-number v b | .mul _ a b=>number v a*number v b
   | .shl _ a k=>number v a*2^k | .shr _ a k=>number v a/2^k | .mask _ a k=>number v a%2^k
-  | .lane _ a=>64*(number v a/64%8)
+  | .lane _ a=>16*(number v a/16%8)
   | .slot0 _ a=>64*(number v a/64%128)
+  | .clear13 _ a=>8192*(number v a/8192)
   | .div3 _ a=>number v a/3 | .mod3 _ a=>number v a%3 | .div6 _ a=>number v a/6 | .mod6 _ a=>number v a%6 | .ld _ _ _ k=>x.value k
+def clear13Mask : Nat := 18446744073709543424
+
 def Op.ok (op : Op) (x : Reads) (v : NRegs) : Prop :=
   op.dest≠.x0 ∧ (∀ r∈op.inputs,(v r).isSome=true) ∧ (match op with
   | .add .. | .mul .. | .lane ..=>True
+  | .sub _ a b=>number v b≤number v a ∧ number v a<2^64
   | .slot0 _ _=>number v .x3=8128
+  | .clear13 _ a=>number v .x5=clear13Mask ∧ number v a<2^64
   | .shl _ _ k=>k<64
   | .shr _ a k=>k<64 ∧ number v a<2^64
   | .mask _ a k=>(k=1 ∨ k=7) ∧ number v a<2^64
@@ -70,20 +77,37 @@ private theorem maskW (a k : Nat) (small : a<2^64) (width : k=1 ∨ k=7) :
     Nat.and_two_pow_sub_one_eq_mod,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (lt_of_le_of_lt (Nat.mod_le _ _) small)]
 
 private theorem laneW (a : Nat) :
-    W a &&& signExtend12 (imm12 448) = W (64*(a/64%8)) := by
-  have low : W a &&& W 511 = W (a%512) := by
-    change (BitVec.ofNat 64 a &&& BitVec.ofNat 64 (2^9-1)) = _
+    W a &&& signExtend12 (imm12 112) = W (16*(a/16%8)) := by
+  have low : W a &&& W 127 = W (a%128) := by
+    change (BitVec.ofNat 64 a &&& BitVec.ofNat 64 (2^7-1)) = _
     rw [← BitVec.ofNat_and, Nat.and_two_pow_sub_one_eq_mod]
-  have cut : W a &&& signExtend12 (imm12 448) =
-      (W a &&& W 511) &&& signExtend12 (imm12 448) := by
+  have cut : W a &&& signExtend12 (imm12 112) =
+      (W a &&& W 127) &&& signExtend12 (imm12 112) := by
     rw [BitVec.and_assoc,
-      show W 511 &&& signExtend12 (imm12 448) = signExtend12 (imm12 448) by decide]
+      show W 127 &&& signExtend12 (imm12 112) = signExtend12 (imm12 112) by decide]
   rw [cut, low]
-  have small : ∀ b : Fin 512, W b.val &&& signExtend12 (imm12 448) =
-      W (64*(b.val/64%8)) := by decide +kernel
-  exact (small ⟨a%512, Nat.mod_lt _ (by decide)⟩).trans (congrArg W (by
-    change 64*(a%512/64%8) = 64*(a/64%8)
+  have small : ∀ b : Fin 128, W b.val &&& signExtend12 (imm12 112) =
+      W (16*(b.val/16%8)) := by decide +kernel
+  exact (small ⟨a%128, Nat.mod_lt _ (by decide)⟩).trans (congrArg W (by
+    change 16*(a%128/16%8) = 16*(a/16%8)
     omega))
+
+private theorem clear13BitVec (x : BitVec 64) :
+    x &&& W 18446744073709543424 = (x >>> 13) <<< 13 := by
+  have h64 : ∀ k : Fin 64, (W 18446744073709543424)[k.val] = decide (¬k.val < 13) := by
+    decide +kernel
+  ext i hi
+  rw [BitVec.getElem_and, h64 ⟨i, hi⟩, BitVec.getElem_shiftLeft]
+  by_cases hlt : i < 13
+  · simp [hlt]
+  · simp [hlt, BitVec.getElem_ushiftRight, show 13 + (i - 13) = i by omega,
+      BitVec.getLsbD_eq_getElem hi]
+
+private theorem clear13W (a : Nat) (small : a < 2^64) :
+    W a &&& W clear13Mask = W (8192 * (a / 8192)) := by
+  unfold clear13Mask
+  rw [clear13BitVec, Machine.shr _ _ small, Machine.shifted, Nat.mul_comm]
+  rfl
 
 private theorem slot0W (a : Nat) :
     W a &&& W 8128 = W (64*(a/64%128)) := by
@@ -118,6 +142,12 @@ theorem oneOp (s : MachineState) (op : Op) (x : Reads) (v : NRegs) (a : Agree v 
       change some (alu s d (s.getReg i+s.getReg j))=_
       rw [get i (by simp [Op.inputs]),get j (by simp [Op.inputs]),←BitVec.ofNat_add]
       rfl
+    | sub d i j =>
+      apply Straight.one _ rfl
+      change some (alu s d (s.getReg i-s.getReg j))=_
+      rw [get i (by simp [Op.inputs]),get j (by simp [Op.inputs]),
+        BitVec.ofNat_sub_ofNat_of_le (number v i) (number v j) (lt_of_le_of_lt condition.1 condition.2) condition.1]
+      rfl
     | mul d i j =>
       apply Straight.one _ rfl
       change some (alu s d (s.getReg i*s.getReg j))=_
@@ -137,13 +167,18 @@ theorem oneOp (s : MachineState) (op : Op) (x : Reads) (v : NRegs) (a : Agree v 
       rw [get i (by simp [Op.inputs]),maskW _ _ condition.2 condition.1];rfl
     | lane d i =>
       apply Straight.one _ rfl
-      change some (alu s d (s.getReg i &&& signExtend12 (imm12 448)))=_
+      change some (alu s d (s.getReg i &&& signExtend12 (imm12 112)))=_
       rw [get i (by simp [Op.inputs]),laneW]
       rfl
     | slot0 d i =>
       apply Straight.one _ rfl
       change some (alu s d (s.getReg i &&& s.getReg .x3))=_
       rw [get i (by simp [Op.inputs]),get .x3 (by simp [Op.inputs]),condition,slot0W]
+      rfl
+    | clear13 d i =>
+      apply Straight.one _ rfl
+      change some (alu s d (s.getReg i &&& s.getReg .x5))=_
+      rw [get i (by simp [Op.inputs]),get .x5 (by simp [Op.inputs]),condition.1,clear13W _ condition.2]
       rfl
     | div3 d i =>
       apply Straight.one _ rfl

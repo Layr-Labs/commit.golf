@@ -1,3 +1,17 @@
+# Dual S10 batch-opening elimination: 16-byte-stride static `holeTable` (`q = 0`) + `x5 = ~8191` subtractive high-offset (`q = 3`) (−256 opening cycles on `ecb8f16` / `557e768`)
+
+`Certificate submission 69353 836008090 91285`: **836,099,375 cycles × 69,353 bytes =
+57,985,999,954,375** (`−256` opening cycles, `−17,754,368` product units below `ecb8f16` / `557e768`, breaking the `57.986T` product threshold).
+
+This change eliminates **two instructions per opened leaf** (`2 × 128 = 256` cycles, `+0` boot setup cycles, `+0` proof bytes) inside the unrolled 64-lane × 2-tile `S10` batch opener:
+
+1. **16-byte-stride static `holeTable` at `holeBase = tableBase - 384` (`−128` cycles at `q = 0`):** Because `x28 = (i * 44,739,243) >> 21` already carries `16 * (i % 6 + i % 6 / 3)` in bits `4..6` (`x28 & 0x70`), inserting a 48-word (`384`-byte) contiguous `holeTable` between `capWord` and `slotWord` in static `openingData` (`26,656 → 27,040` bytes, `openingDataBase = 68,719,449,696`, `x16 = tableBase - 384` via `.addi .x16 .x1 3712` at `+0` boot instructions) eliminates `SRLI x7, x7, 19` at `q = 0`, replacing `SRLI x7, x7, 19; ANDI x7, x7, 448` with a single `ANDI x7, x28, 112` and loading `q = 0, 1, 2` at offsets `0, 128, 256` from `x22`.
+2. **Persistent `x5 = ~8191` (`0xffffffff_ffffe000`) subtractive `6144 * H` synthesis (`−128` cycles at `q = 3`):** Retaining the existing `LUI 1048574` (`-8192`) constant in unused register `x5` during `fastSetup` (`+0` boot instructions) replaces `SRLI x28, x28, 13; SLLI x6, x28, 11; SLLI x21, x28, 12; ADD x21, x21, x6` (`4` instructions) at `q = 3` (`h = 0`) with `AND x28, x28, x5; SRLI x21, x28, 2; SUB x21, x28, x21` (`3` instructions, computing `8192 * H - 2048 * H = 6144 * H` while preserving `x28 = 8192 * H` for Group 1's `SRLI 7 + AND x3` at `q = 10`).
+
+The `RDOpenFast` bytecode islands (`openingCode[64256..64802]` and `openingCode[69422..72063]`) are preserved bit-for-bit (`programs.json` SHA-256: `07a5c247463e7f12487040895589037c1ca8f9b00cb6c4382d03287435861165`).
+
+## Earlier versions (historical scores)
+
 # Shifted-mask (`x3 = 0x1fc0`) group-0 table index in S10 opening (−126 opening cycles on `ba4f80b` / `a5029fc`)
 
 `Certificate submission 69353 836008090 91541`: **836,099,631 cycles × 69,353 bytes =
