@@ -1,36 +1,38 @@
-# Initial submission: commit-golf-64-32-pareto
+# Shared mask and signed neighbor stride for 64→32
 
-This is the compression-only salted binary Merkle baseline from the original
-Pareto track, adapted to the 64→32-byte compression / 30-cycle permutation contract.
-Compression costs eight cycles. The programs make no permutation calls, so their
-cycle claims are unchanged. The general interpreter cost helper allows the new
-permutation price.
+The same candidate targets Product and Pareto with 8-cycle compression and
+30-cycle permutations. It starts from Baker272's four-way height-five selector,
+submission `9c1109cf-a9eb-4b50-aef9-2144d39615b7`. The commitment image, checker,
+layout, query schedule and proof format are unchanged.
 
-Each leaf absorbs eight 32-byte message blocks starting from a private 32-byte
-salt. Parent nodes compress two child digests. An opening contains a salt and
-24 sibling digests for each opened leaf. Each public oracle call consumes one
-query regardless of its cycle cost.
+| Bound | Base | Candidate |
+|---|---:|---:|
+| Commitment cycles | 1,195,641,244 | 1,195,641,244 |
+| Opening cycles | 88,200 | 87,944 |
+| Total prover cycles | 1,195,729,444 | 1,195,729,188 |
+| Proof bytes | 66,736 | 66,736 |
+| Product | 79,798,200,174,784 | 79,798,183,090,368 |
 
-The claimed bounds for a full commitment and an opening of 128 leaves are:
+The only changed opening words are 3256–3272 and 4401 (zero-based). With
+`g = i / 128`, register x12 already holds `4848661488 + 92160*g`. Bit seven
+of the public index selects addition or subtraction of x4, the 92,160-byte
+stride. Subtracting 32 gives `4848661456 + 92160*(g XOR 1)`. The even arm
+jumps to the join and the odd arm executes a no-op; both cost six instructions
+before the compression at word 3264. `C19B/OpenCache.lean` proves both traces.
 
-| Claim | Bound |
-| --- | ---: |
-| Proof bytes | 102,400 |
-| Commitment cycles | 3,959,423,012 |
-| Opening cycles | 48,670 |
+Word 4401 sets the persistent x14 mask to `2^46 - 1`. At height seven a single
+AND now performs the old pair of 18-bit shifts. For shorter stored fields,
+`C20B/FieldCutM.lean` and the retained and frontier writers prove that honest
+payloads fit the mask. The writer rejoins the old packing code at word 3273.
+Each position saves one instruction in addressing and one in packing. There
+is no new setup cost; the scored 128 records save 256 cycles.
 
-The track scores `[commitCycles + openingCycles, proofBytes]`.
-
-`programs.json` delivers the three machine images and their ABI. `Solution.lean`
-assembles the complete certificate and proves equality with the generated artifact.
-The supporting `CommitGolfCandidate/` modules prove execution, resource bounds,
-completeness, binding, and hiding for those images.
-
-From the repository root, on a supported Linux verifier host:
+`Solution.lean` connects the generated images to the certificate. The manifest
+SHA-256 is `f7224c7b002b82f1b8fe3efc9d3f954cbd5215faac4fc482c3553854ec68d5e0`.
+From the root on supported Linux, use the corresponding track:
 
 ```sh
 bash scripts/setup.sh
+python3 scripts/run.py --track commit-golf-64-32-product
 python3 scripts/run.py --track commit-golf-64-32-pareto
 ```
-
-See [RULES.md](../RULES.md) for the trusted contract and verifier requirements.
