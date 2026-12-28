@@ -33,13 +33,14 @@ theorem memoryReads {s : MachineState} {td : Trapdoor} {ps : Positions} (r : Nat
 
 def fixed (tile : Nat) : NRegs
   | .x1=>some tableBase | .x2=>some (tableBase+8192)
+  | .x3=>some 8128
   | .x4=>some 44739243
   | .x10=>some 92 | .x13=>some (indexBase+512*tile)
   | .x16=>some (tableBase+56) | _=>none
 def high (i h : Nat) := (i/3/128)*6144/2^h
 def pointer (i h : Nat) := tableBase+8192*group h+64*(blockIndex i (group h)%128)
-/-- At field entry, x28 has discarded seven bits for each group already started. -/
-def rowQuotient (i q : Nat) := if q≤3 then i/3 else if q≤10 then i/3/128 else i/3/128/128
+/-- At field entry, x28 holds the shifted product for q≤3 and discards seven bits per started group. -/
+def rowQuotient (i q : Nat) := if q≤3 then i*44739243/2097152 else if q≤10 then i/3/128 else i/3/128/128
 def locals (i q : Nat) : NRegs
   | .x8=>if q=1 then some i else none
   | .x28=>if 1≤q then some (rowQuotient i q) else none
@@ -52,14 +53,15 @@ def env (tile i q : Nat) : NRegs := fun r => (locals i q r).or (fixed tile r)
 
 def addressOps (lane q : Nat) : List Op :=
   if q=0 then [.ld .x8 .x13 (8*lane) 0,.mul .x7 .x8 .x4,.mul .x21 .x8 .x10,
-               .shr .x28 .x7 27,.shr .x7 .x7 19,.lane .x7 .x7,
+               .shr .x28 .x7 21,.shr .x7 .x7 19,.lane .x7 .x7,
                .add .x22 .x16 .x7,.ld .x14 .x22 0 1,.add .x12 .x21 .x14]
   else if q=1 then [.ld .x14 .x22 512 2,.add .x12 .x21 .x14]
   else if q=2 then [.ld .x14 .x22 1024 17,.add .x12 .x21 .x14]
   else
     let h:=q-3;let j:=part h;let g:=group h
     (if j=0 then
-      [Op.mask .x6 .x28 7,.shl .x6 .x6 6,.add .x14 (if g=0 then .x1 else .x2) .x6,
+      if h=0 then [Op.slot0 .x6 .x28,.add .x14 .x1 .x6,.shr .x28 .x28 13]
+      else [Op.mask .x6 .x28 7,.shl .x6 .x6 6,.add .x14 (if g=0 then .x1 else .x2) .x6,
        .shr .x28 .x28 7] else [])++
     (if h=0 then [Op.shl .x6 .x28 11,.shl .x21 .x28 12,.add .x21 .x21 .x6] else [])++
     [.ld .x12 .x14 (8*j) q,.add .x12 .x12 .x21]++(if h<13 then [.shr .x21 .x21 1] else [])

@@ -4,24 +4,24 @@ namespace CommitGolfCandidate.S10
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 open Late (Levels SaltTape)
 open Machine (W Runs proofBase indexBase)
-def nextSite (t : Nat) := if t=2 then 47048 else 21275
+def nextSite (t : Nat) := if t=2 then 46986 else 21277
 def edgeSteps (t : Nat) := if t+1=2 then 2 else 3
 private theorem fixedOther (t : Nat) (r : Reg) (ne : r≠.x13) : fixed t r=fixed (t+1) r := by
   cases r <;> first | exact False.elim (ne rfl) | rfl
 theorem latch (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (t : Nat) (bt : t<2) (s : MachineState)
-    (ip : s.pc=pcAt 46053) (f : Frame td ps tree salt t 64 s) :
+    (ip : s.pc=pcAt 45991) (f : Frame td ps tree salt t 64 s) :
     ∃ z,Runs .opening s z (edgeSteps t) (edgeSteps t) ∧ z.pc=pcAt (nextSite (t+1)) ∧ Frame td ps tree salt (t+1) 0 z := by
   let u:=execInstrBr s (.ADDI .x13 .x13 512)
   let z:=u.setPC (pcAt (nextSite (t+1)))
-  have a:=Machine.stepAdd .opening s 46053 .x13 .x13 512 (by decide) ip (by rfl)
-  have iu : u.pc=pcAt 46054:=Machine.addPC _ _ _ ip
+  have a:=Machine.stepAdd .opening s 45991 .x13 .x13 512 (by decide) ip (by rfl)
+  have iu : u.pc=pcAt 45992:=Machine.addPC _ _ _ ip
   have ix : u.getReg .x13=W (indexBase+512*(t+1)):=by
     have e:=Machine.getAfterAdd s .x13 .x13 512 (by decide)
     rw [f.consts .x13 (indexBase+512*t) rfl] at e
     exact e.trans ((BitVec.ofNat_add (indexBase+512*t) 512).symm.trans (congrArg W (by omega)))
   have cnt : u.getReg .x9=W (indexBase+1024):=
     (Machine.keepAdd s .x13 .x13 .x9 512 (by decide)).trans f.count
-  have branch:=Machine.alternateFar .opening 46054 47048 21275 .x13 .x9 true (by decide) (by decide) u iu
+  have branch:=Machine.alternateFar .opening 45992 46986 21277 .x13 .x9 true (by decide) (by decide) u iu
   have test : ((u.getReg .x13==u.getReg .x9)==true)=decide (t+1=2):=by
     rw [ix,cnt];exact (show ∀ j : Fin 2,((W (indexBase+512*(j.val+1))==W (indexBase+1024))==true)=decide (j.val+1=2) by decide) ⟨t,bt⟩
   rw [test] at branch
@@ -51,17 +51,17 @@ theorem latch (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape)
 def edges : Nat→Nat | 0=>0 | n+1=>edges n+edgeSteps n
 
 theorem runTiles (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (store : Storage td tree salt)
-    (batch : ps.card=128) (s : MachineState) (ip : s.pc=pcAt 21275) (f : Frame td ps tree salt 0 0 s) :
-    ∃ v,Runs .opening s v 49561 50329 ∧ v.pc=pcAt 47048 ∧ Frame td ps tree salt 2 0 v := by
+    (batch : ps.card=128) (s : MachineState) (ip : s.pc=pcAt 21277) (f : Frame td ps tree salt 0 0 s) :
+    ∃ v,Runs .opening s v 49433 50201 ∧ v.pc=pcAt 46986 ∧ Frame td ps tree salt 2 0 v := by
   have loop (t : Nat) (bound : t≤2) :
-      ∃ v,Runs .opening s v (24778*t+edges t) (25162*t+edges t) ∧ v.pc=pcAt (nextSite t) ∧ Frame td ps tree salt t 0 v:=by
+      ∃ v,Runs .opening s v (24714*t+edges t) (25098*t+edges t) ∧ v.pc=pcAt (nextSite t) ∧ Frame td ps tree salt t 0 v:=by
     induction t with
     | zero=>exact ⟨s,Runs.refl .opening s,ip,f⟩
     | succ t ih=>
       obtain ⟨u,pre,site,cur⟩:=ih (by omega)
       rw [nextSite,if_neg (by omega)] at site
       obtain ⟨a,body,after⟩:=tileRun td ps tree salt store batch t (by omega) u cur
-      obtain ⟨run,endAt⟩:=body.exec 21275 site (by rw [tileShape.1];decide) tileShape.2.2
+      obtain ⟨run,endAt⟩:=body.exec 21277 site (by rw [tileShape.1];decide) tileShape.2.2
       rw [tileShape.1,tileShape.2.1] at run
       rw [tileShape.1] at endAt
       obtain ⟨z,branch,edge,done⟩:=latch td ps tree salt t (by omega) a endAt after

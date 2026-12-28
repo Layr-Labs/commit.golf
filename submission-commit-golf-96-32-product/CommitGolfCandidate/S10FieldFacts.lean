@@ -19,39 +19,51 @@ private theorem indexProduct (i : Nat) (bi : i < 16777216) :
     The byte-level proof needs only a range, a quotient, and a residue. -/
 private def altFixed (k : Nat) (tile : Nat) : NRegs
   | .x1=>some tableBase | .x2=>some (tableBase+8192)
+  | .x3=>some 8128
   | .x4=>some k
   | .x10=>some 92 | .x13=>some (Machine.indexBase+512*tile)
   | .x16=>some (tableBase+56) | _=>none
-private def altEnv (k : Nat) (tile i q : Nat) : NRegs := fun r => (locals i q r).or (altFixed k tile r)
+private def altRowQuotient (rq i q : Nat) :=
+  if q≤3 then rq else if q≤10 then i/3/128 else i/3/128/128
+private def altLocals (rq i q : Nat) : NRegs
+  | .x8=>if q=1 then some i else none
+  | .x28=>if 1≤q then some (altRowQuotient rq i q) else none
+  | .x21=>if q=1 ∨ q=2 then some (92*i) else
+      if 4≤q ∧ q<17 then some (high i (q-3)) else none
+  | .x22=>if q=1 ∨ q=2 then some (tableBase+56+64*(i%6+i%6/3)) else none
+  | .x14=>if 3≤q ∧ q<17 ∧ part (q-3)≠0 then some (pointer i (q-3)) else none
+  | _=>none
+private def altEnv (k rq : Nat) (tile i q : Nat) : NRegs :=
+  fun r => (altLocals rq i q r).or (altFixed k tile r)
 
-private def altFieldFacts (k : Nat) (tile l i q : Nat) : Prop :=
+private def altFieldFacts (k rq : Nat) (tile l i q : Nat) : Prop :=
   let x:=reads (64*tile+l) i
-  let pre:=altEnv k tile i q
+  let pre:=altEnv k rq tile i q
   let ops:=addressOps l q
   let out:=finalRegs x pre ops
   okList x pre ops ∧ out .x12=some (logicalSource i q) ∧
-    ∀ r n,locals i (q+1) r=some n → out r=some n
+    ∀ r n,altLocals rq i (q+1) r=some n → out r=some n
 
-private theorem startRecord (k : Nat) (t l i : Nat) (bt : t<2) (bl : l<64) (bi : i<16777216)
+private theorem startRecord (k rq : Nat) (t l i : Nat) (_bt : t<2) (bl : l<64) (_bi : i<16777216)
     (room : i*k < 18446744073709551616)
-    (quot : i*k / 134217728 = i/3)
+    (quot : i*k / 2097152 = rq)
     (tag : i*k / 524288 / 64 % 8 = i%6 + i%6/3) :
-    altFieldFacts k t l i 0 := by
+    altFieldFacts k rq t l i 0 := by
   have short : 8*l < 2048 := by omega
   have base : 7650414624+512*t+8*l=7650414624+8*(64*t+l) := by omega
   have slot (v : Nat) : 68719460360+64*v=68719460304+8*(8*v+7) := by omega
   refine ⟨?_,?_,?_⟩
-  · simp [addressOps, okList, Op.ok, Op.inputs, Op.dest, Op.put, Op.val, finalRegs, number, altEnv, altFixed, locals, reads, virtualSlot, holeSlot, tableRow, blockIndex, group, part, high, pointer, logicalSource, tableBase, tdBase, Machine.indexBase, rowBase, quot, tag]
+  · simp [addressOps, okList, Op.ok, Op.inputs, Op.dest, Op.put, Op.val, finalRegs, number, altEnv, altFixed, altLocals, altRowQuotient, reads, virtualSlot, holeSlot, tableRow, blockIndex, group, part, high, pointer, logicalSource, tableBase, tdBase, Machine.indexBase, rowBase, quot, tag]
     exact ⟨⟨short, base⟩, room, slot _⟩
-  · simp [addressOps, okList, Op.ok, Op.inputs, Op.dest, Op.put, Op.val, finalRegs, number, altEnv, altFixed, locals, reads, virtualSlot, holeSlot, tableRow, blockIndex, group, part, high, pointer, logicalSource, tableBase, tdBase, Machine.indexBase, rowBase, quot, tag] <;> rw [Nat.mul_comm i 92]
-  · intro r n h;cases r <;> simp [locals, part] at h <;> subst n <;> simp [addressOps, okList, Op.ok, Op.inputs, Op.dest, Op.put, Op.val, finalRegs, number, altEnv, altFixed, locals, reads, virtualSlot, holeSlot, tableRow, blockIndex, group, part, high, pointer, logicalSource, tableBase, tdBase, Machine.indexBase, rowBase, quot, tag] <;> rw [Nat.mul_comm i 92]
+  · simp [addressOps, okList, Op.ok, Op.inputs, Op.dest, Op.put, Op.val, finalRegs, number, altEnv, altFixed, altLocals, altRowQuotient, reads, virtualSlot, holeSlot, tableRow, blockIndex, group, part, high, pointer, logicalSource, tableBase, tdBase, Machine.indexBase, rowBase, quot, tag] <;> rw [Nat.mul_comm i 92]
+  · intro r n hr;cases r <;> simp [altLocals, altRowQuotient, part] at hr <;> subst n <;> simp [addressOps, okList, Op.ok, Op.inputs, Op.dest, Op.put, Op.val, finalRegs, number, altEnv, altFixed, altLocals, altRowQuotient, reads, virtualSlot, holeSlot, tableRow, blockIndex, group, part, high, pointer, logicalSource, tableBase, tdBase, Machine.indexBase, rowBase, quot, tag] <;> rw [Nat.mul_comm i 92]
 
 theorem facts0 (t l i : Nat) (bt : t<2) (bl : l<64) (bi : i<16777216) :
     fieldFacts t l i 0 := by
   have h:=indexProduct i bi
   have room : i*44739243 < 18446744073709551616 :=
     Nat.lt_trans (Nat.mul_lt_mul_of_pos_right bi (by decide : 0 < 44739243)) (by decide)
-  exact startRecord 44739243 t l i bt bl bi room h.1 h.2
+  exact startRecord 44739243 (i*44739243/2097152) t l i bt bl bi room rfl h.2
 
 theorem facts1 (t l i : Nat) (bt : t<2) (bl : l<64) (bi : i<16777216) :
     fieldFacts t l i 1 := by
@@ -67,12 +79,28 @@ theorem facts2 (t l i : Nat) (bt : t<2) (bl : l<64) (bi : i<16777216) :
   · simp [fieldFacts, addressOps, okList, Op.ok, Op.inputs, Op.dest, Op.put, Op.val, finalRegs, number, env, fixed, locals, reads, virtualSlot, holeSlot, tableRow, blockIndex, group, part, high, pointer, logicalSource, tableBase, tdBase, Machine.indexBase, rowBase] <;> omega
   · intro r n h;cases r <;> simp_all [fieldFacts, addressOps, okList, Op.ok, Op.inputs, Op.dest, Op.put, Op.val, finalRegs, number, env, fixed, locals, reads, virtualSlot, holeSlot, tableRow, blockIndex, group, part, high, pointer, logicalSource, tableBase, tdBase, Machine.indexBase, rowBase] <;> omega
 
+private theorem startGroup0 (k rq : Nat) (t l i : Nat) (_bt : t<2) (_bl : l<64) (bi : i<16777216)
+    (qBound : rq < 18446744073709551616)
+    (q64 : rq / 64 = i / 3)
+    (q8192 : rq / 8192 = i / 3 / 128) :
+    altFieldFacts k rq t l i 3 := by
+  refine ⟨?_,?_,?_⟩
+  · simp [addressOps, okList, Op.ok, Op.inputs, Op.dest, Op.put, Op.val, finalRegs, number, altEnv, altFixed, altLocals, altRowQuotient, reads, virtualSlot, holeSlot, tableRow, blockIndex, group, part, high, pointer, logicalSource, tableBase, tdBase, Machine.indexBase, rowBase, qBound, q64, q8192] <;> omega
+  · simp [addressOps, okList, Op.ok, Op.inputs, Op.dest, Op.put, Op.val, finalRegs, number, altEnv, altFixed, altLocals, altRowQuotient, reads, virtualSlot, holeSlot, tableRow, blockIndex, group, part, high, pointer, logicalSource, tableBase, tdBase, Machine.indexBase, rowBase, q64, q8192] <;> omega
+  · intro r n h;cases r <;> simp [altLocals, altRowQuotient, part] at h <;> subst n <;> simp [addressOps, okList, Op.ok, Op.inputs, Op.dest, Op.put, Op.val, finalRegs, number, altEnv, altFixed, altLocals, altRowQuotient, reads, virtualSlot, holeSlot, tableRow, blockIndex, group, part, high, pointer, logicalSource, tableBase, tdBase, Machine.indexBase, rowBase, q64, q8192] <;> omega
+
 theorem facts3 (t l i : Nat) (bt : t<2) (bl : l<64) (bi : i<16777216) :
     fieldFacts t l i 3 := by
-  refine ⟨?_,?_,?_⟩
-  · simp [fieldFacts, addressOps, okList, Op.ok, Op.inputs, Op.dest, Op.put, Op.val, finalRegs, number, env, fixed, locals, reads, virtualSlot, holeSlot, tableRow, blockIndex, group, part, high, pointer, logicalSource, tableBase, tdBase, Machine.indexBase, rowBase] <;> omega
-  · simp [fieldFacts, addressOps, okList, Op.ok, Op.inputs, Op.dest, Op.put, Op.val, finalRegs, number, env, fixed, locals, reads, virtualSlot, holeSlot, tableRow, blockIndex, group, part, high, pointer, logicalSource, tableBase, tdBase, Machine.indexBase, rowBase] <;> omega
-  · intro r n h;cases r <;> simp_all [fieldFacts, addressOps, okList, Op.ok, Op.inputs, Op.dest, Op.put, Op.val, finalRegs, number, env, fixed, locals, reads, virtualSlot, holeSlot, tableRow, blockIndex, group, part, high, pointer, logicalSource, tableBase, tdBase, Machine.indexBase, rowBase] <;> omega
+  have room : i*44739243 < 18446744073709551616 :=
+    Nat.lt_trans (Nat.mul_lt_mul_of_pos_right bi (by decide : 0 < 44739243)) (by decide)
+  have qBound : i*44739243/2097152 < 18446744073709551616 :=
+    Nat.lt_of_le_of_lt (Nat.div_le_self _ _) room
+  have q64 : i*44739243/2097152/64 = i/3 := by
+    rw [Nat.div_div_eq_div_mul]; exact (indexProduct i bi).1
+  have q8192 : i*44739243/2097152/8192 = i/3/128 := by
+    have : 2097152 * 8192 = 2097152 * 64 * 128 := by decide
+    rw [Nat.div_div_eq_div_mul, this, ← Nat.div_div_eq_div_mul, ← Nat.div_div_eq_div_mul, q64]
+  exact startGroup0 44739243 (i*44739243/2097152) t l i bt bl bi qBound q64 q8192
 
 theorem facts4 (t l i : Nat) (bt : t<2) (bl : l<64) (bi : i<16777216) :
     fieldFacts t l i 4 := by

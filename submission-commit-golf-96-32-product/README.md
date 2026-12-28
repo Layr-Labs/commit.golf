@@ -1,3 +1,12 @@
+# Shifted-mask (`x3 = 0x1fc0`) group-0 table index in S10 opening (−126 opening cycles on `ba4f80b` / `a5029fc`)
+
+`Certificate submission 69353 836008090 91541`: **836,099,631 cycles × 69,353 bytes =
+57,986,017,708,743** (`−126` opening cycles, `−8,738,478` product units below `ba4f80b`).
+
+This change preloads `x3 = 0x1fc0 = 8128` (`127 << 6`) in `S10.fastSetup` (`LUI x3, 2; ADDI x3, x3, -64`, `+2` boot cycles at `21275..21276`), shifts `q = 0` by `21` instead of `27` (`SRLI x28, x7, 21`), and replaces the 4-instruction group-0 (`q = 3`, `h = 0`, `j = 0`) address sequence (`ANDI x6, x28, 127; SLLI x6, x6, 6; ADD x14, x1, x6; SRLI x28, x28, 7`) with the 3-instruction masked lookup (`AND x6, x28, x3; ADD x14, x1, x6; SRLI x28, x28, 13`), saving `1` cycle across all `128` opened records (`64` lanes × `2` tiles = `−128` loop cycles + `2` setup cycles = **`−126` net opening cycles**: `91,667 → 91,541`). The `RDOpenFast` bytecode island (`openingCode[64256..64802]`, `S10` offsets `46067..46613`) is preserved bit-for-bit (`programs.json` SHA-256: `fd8043cd0f164101c3409ce038c59f691dda5a421b4ec87c326869fd6f7ec93b`).
+
+## Earlier versions (historical scores)
+
 # Hop-free upper passes at heights 18–23 (−6 commit cycles on the 601b5f9c tip)
 
 `Certificate submission 69353 836008090 91667`: **836,099,757 cycles × 69,353 bytes =
