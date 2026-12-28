@@ -13,12 +13,12 @@ set_option maxHeartbeats 4500000
 /-- The prologue folds the 32 KiB pivot offset into x28. Each variant needs only
     one addition after scaling the position to point at pair 15. -/
 def variantRest (v : Nat) : List Instr :=
-  [.ANDI .x7 .x7 3840,.SLLI .x29 .x7 8,.ADD .x29 .x29 .x28] ++
+  [.ANDI .x7 .x7 3840,.SLLI .x29 .x7 8,.ADD .x29 .x29 .x28,.SRLI .x2 .x7 3,.ADD .x2 .x9 .x2] ++
   ReplayRow.code (v/32) ReplayRow.init (ReplayRow.plan (v%32)) ++ [.JALR .x0 .x1 0]
 
 def nop : Instr := .ADDI .x0 .x0 0
 /-- Variants are 256 words apart. -/
-def variant (v : Nat) : List Instr := variantRest v ++ List.replicate 110 nop
+def variant (v : Nat) : List Instr := variantRest v ++ List.replicate 114 nop
 
 /-- Copy `c` of the unrolled loop: load the index and call the variant for its path bits. -/
 def body (c : Nat) : List Instr :=
@@ -73,20 +73,21 @@ def emptyTail : List Instr := [.ADDI .x20 .x15 0,.JAL .x0 2047160]
 
 def epilogue : List Instr := [.ADDI .x20 .x15 0,.ADDI .x21 .x15 0,.LUI .x26 1,.ADDI .x27 .x0 256,.ADDI .x10 .x0 1024,
   .ADDI .x12 .x0 1536,.ADDI .x11 .x0 200,.ADDI .x13 .x0 1,.ADDI .x4 .x0 4095,.ADDI .x23 .x0 1,.LUI .x19 1024,
+  .SLLI .x2 .x4 44,.SRLI .x2 .x2 28,
   .SRLI .x1 .x4 48,.LD .x31 .x22 8,.SD .x10 .x31 8,.LD .x31 .x22 16,.SD .x10 .x31 16,.LD .x31 .x22 24,.SD .x10 .x31 24,
-  .JAL .x0 2060892]
+  .JAL .x0 2060884]
 
-def pad : List Instr := List.replicate (V-(E+19)) nop
+def pad : List Instr := List.replicate (V-(E+21)) nop
 
 abbrev appended := prologue ++ dispatch ++ oddOps ++ jumpTable ++ emptyTail ++ copies ++ latch ++ epilogue ++
   pad ++ variants
 
 theorem shape : prologue.length=33 ∧ dispatch.length=1 ∧ oddOps.length=7 ∧
     jumpTable.length=K ∧ emptyTail.length=2 ∧ (variantRest 0).count .ECALL=39 ∧
-    latch.length=3 ∧ epilogue.length=19 ∧ appended.length=N-12329 := by
+    latch.length=3 ∧ epilogue.length=21 ∧ appended.length=N-12329 := by
   decide +kernel
 
-theorem rest_length : ∀ v : Fin 64, (variantRest v.val).length=146 := by decide +kernel
+theorem rest_length : ∀ v : Fin 64, (variantRest v.val).length=142 := by decide +kernel
 theorem variant_length (v : Nat) (h : v<64) : (variant v).length=256 := by
   simp only [variant,List.length_append,List.length_replicate,rest_length ⟨v,h⟩]
 theorem body_length (c : Nat) : (body c).length=5 := rfl
@@ -272,7 +273,7 @@ theorem appended_body (c k : Nat) (hc : c<K) (hk : k<5) :
   exact flat_get body 5 K (fun c _ => body_length c) c k hc hk
 
 /-- Word `V+256*v+k` holds instruction `k` of variant `v`. -/
-theorem appended_variant (v k : Nat) (hv : v<64) (hk : k<146) :
+theorem appended_variant (v k : Nat) (hv : v<64) (hk : k<142) :
     appended[V+256*v+k-12329]?=(variantRest v)[k]? := by
   have e : appended=(prologue ++ dispatch ++ oddOps ++ jumpTable ++ emptyTail ++ copies ++ latch ++ epilogue ++ pad) ++ variants := rfl
   have bv := before_variants
@@ -288,7 +289,7 @@ theorem fetchBody (c k : Nat) (hc : c<K) (hk : k<5) (s : MachineState) (pc : s.p
   · rw [appended_body c k hc hk,List.getElem?_eq_getElem (by rw [body_length];exact hk)];rfl
   · rw [pc];apply congrArg wordPC;simp only [A0];omega
 
-theorem fetchVariant (v k : Nat) (hv : v<64) (hk : k<146) (s : MachineState) (pc : s.pc=wordPC (V+256*v+k)) :
+theorem fetchVariant (v k : Nat) (hv : v<64) (hk : k<142) (s : MachineState) (pc : s.pc=wordPC (V+256*v+k)) :
     fetch (Artifact.submission.image .opening) s = some (.base ((variantRest v)[k]?.getD .EBREAK)) := by
   apply fetchAt (V+256*v+k-12329)
   · rw [appended_variant v k hv hk,List.getElem?_eq_getElem (by rw [rest_length ⟨v,hv⟩];exact hk)];rfl

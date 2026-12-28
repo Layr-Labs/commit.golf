@@ -21,6 +21,16 @@ theorem end_pointer (n : Nat) (bound : n≤16777216) :
   rw [BitVec.shiftLeft_eq_mul_twoPow,pow,←BitVec.ofNat_mul,←BitVec.ofNat_add]
   apply congrArg (BitVec.ofNat 64);omega
 
+/-- The loader computes x2 from the opening data length. Relate the
+    restored address to that length without expanding the packed bytes. -/
+theorem initial_table (td : TD) (p : Positions) :
+    (orig td p).getReg .x2=68719411200 := by
+  change BitVec.ofNat 64 (dataBase (K1Artifact.submission.image .opening))=_
+  have len : (K1Artifact.submission.image .opening).data.length=65536 :=
+    ArtifactEncoding.length_decode 8 K1Artifact.openingData
+  rw [dataBase,len]
+  decide
+
 theorem initial_count (td : TD) (p : Positions) : (orig td p).getReg .x16=BitVec.ofNat 64 p.card := rfl
 theorem initial_index (td : TD) (p : Positions) : (orig td p).getReg .x13=GroupedOpening.indexAt 0 := rfl
 
@@ -146,6 +156,7 @@ theorem relation (td : TD) (p : Positions) (nz : 0< p.card) (s : MachineState) (
         | (exfalso; exact sp (by decide))
         | (exfalso; exact h17 rfl)
         | (simp only [atRow732, WriterFrame.at732, reduceCtorEq, or_self, or_false, false_or, ite_true, ite_false, same]; try rfl)
+      exact (initial_table (virtualTd (returned s)) p).symm
   · rw [show (WriterFrame.pre6 (orig vt p)).getMem a=(orig vt p).getMem a from
       congrFun (WriterFrame.pre6_mem (orig vt p)) a]
     exact matchWords a h
