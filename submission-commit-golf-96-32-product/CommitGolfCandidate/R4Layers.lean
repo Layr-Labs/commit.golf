@@ -13,12 +13,11 @@ def SaltMemory (s : MachineState) (salts : Late.SaltTape) := ∀ i : Index,readB
 theorem layer (o : Oracle) (s : MachineState) (d : Width) (hd : 6≤d.val ∧ d.val<8) (env : Env s) (pc : s.pc=pcAt (stagePC d))
     (mask : d.val≠0 → s.getReg .x28=16383)
     (carry : d.val=7 → s.getReg .x10=Z (rowAddress d 0) ∧ s.getReg .x12=Z (nodeAddress (d.val+1) 0))
-    (carry6 : d.val=6 → s.getReg .x10=Z 5351936224 ∧ s.getReg .x12=Z 5360324896)
     (base : Nat→Digest) (salts : Late.SaltTape)
     (lev : LevelsThrough o.compression base d s) (gaps : Gaps s) (salt : SaltMemory s salts) :
     ∃ t,MRun o s (layerSteps d) t (layerCycles d) (nodes d) ∧ t.pc=pcAt (endPC d) ∧
       Pointers d (nodes d) t ∧ LevelsThrough o.compression base (d.val+1) t ∧ Gaps t ∧ SaltMemory t salts := by
-  obtain ⟨u,entry,mem,ip,f,lim⟩:=enter o d hd s pc env mask carry carry6
+  obtain ⟨u,entry,mem,ip,f,lim⟩:=enter o d hd s pc env mask carry
   obtain ⟨v,bulk,done,atTail⟩:=bulkRun o s u d hd (blocks d) le_rfl ip ⟨f,lim,mem⟩
   simp only [lt_self_iff_false,ite_false] at done
   have even : bulkCount d%2=0:=by dsimp [bulkCount];rw [Nat.mul_mod,((show ∀ x : Width, groupSize x%2=0 by decide) d),Nat.mul_zero,Nat.zero_mod]

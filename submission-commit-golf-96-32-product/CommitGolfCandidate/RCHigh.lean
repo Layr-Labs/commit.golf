@@ -8,26 +8,24 @@ open Chained (Output)
 attribute [local irreducible] execute readBuffer treeNode
 theorem computed (o : Oracle) (base : Nat→Output) (s : MachineState) (pc:s.pc=pcAt 250196) (md:RungD.Stream.Mode s)
     (st:TreeState o.compression base s 8 s) (blank:∀ a n,5366616544≤a → a+n≤5905584160 → readBuffer s a n=0) :
-    ∃ z,Common z ∧ z.getReg .x22 = BitVec.ofNat 64 rootSource ∧
-      TreeState o.compression base s 24 z ∧
-      (∀ fuel, o.run (execute commitImage (704762+fuel) s true)=
-        pure (⟨.success,exited z,2203175,214059⟩,214059)) ∧
+    ∃ z,Common z ∧ TreeState o.compression base s 24 z ∧
+      (∀ fuel, o.run (execute commitImage (704300+fuel) s true)=
+        pure (⟨.success,exited z,2202713,214059⟩,214059)) ∧
       readBuffer (exited z) rootDestination 32=treeNode o.compression base 24 0 := by
   obtain ⟨w,high,atPlain,mode,x27w,x24w,hs⟩:=RungD.Stream.high o base s pc md st blank
   obtain ⟨cm,mem,ip⟩:=R5.prologue_common w atPlain mode x24w x27w
-  obtain ⟨z,atEnd,ctx,gc,full,path⟩:=passes o base s (R5.prologueState w) ip cm (transfer_tree hs mem) 8 le_rfl
-  have src22 : z.getReg .x22 = BitVec.ofNat 64 rootSource := by simpa [GateCarry] using gc
+  obtain ⟨z,atEnd,ctx,full,path⟩:=passes o base s (R5.prologueState w) ip cm (transfer_tree hs mem) 8 le_rfl
   rw [sums.1,sums.2.1,sums.2.2] at path
   have joined:=runs_comp (R5.prologue_runs o w atPlain) path
   have total:=runs_comp high joined
-  have halt:=root_exit z (show z.pc=pcAt 261740 from atEnd) ctx src22
-  refine ⟨z,ctx,src22,full,?_,?_⟩
+  have halt:=root_exit z (show z.pc=pcAt 261740 from atEnd) ctx
+  refine ⟨z,ctx,full,?_,?_⟩
   · intro fuel
-    have run:=total (fuel+13)
-    rw [show fuel+13+(703342+(7+1400))=704762+fuel by omega,halt fuel,oracle_run_pure,pure_bind] at run
+    have run:=total (fuel+14)
+    rw [show fuel+14+(702824+(8+1454))=704300+fuel by omega,halt fuel,oracle_run_pure,pure_bind] at run
     exact run
   · have node:=full.nodes 24 le_rfl 0 (by decide)
-    have copy:=exited_root z ctx src22
+    have copy:=exited_root z ctx
     rw [show rootSource=nodeAddress 24 0 by decide] at copy
     exact copy.trans node
 end CommitGolfCandidate.RungC.High

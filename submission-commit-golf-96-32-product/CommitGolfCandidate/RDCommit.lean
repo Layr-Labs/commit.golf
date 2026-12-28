@@ -9,7 +9,7 @@ set_option Elab.async false
 set_option maxRecDepth 14000
 set_option maxHeartbeats 2000000
 attribute [local irreducible] execute readBuffer
-abbrev issued (s : MachineState) : Execution := ⟨.success,s,836023424,78464047⟩
+abbrev issued (s : MachineState) : Execution := ⟨.success,s,836022966,78464047⟩
 def Final (o : Oracle) (m : Message) (r : Tape) (t : MachineState) :=
   readBuffer t 4294971392 32=Late.node (RungC.tree o m r) 24 0 ∧
   Cached 5 o m r (readBuffer t tdAddress 3355443200)
@@ -18,11 +18,10 @@ private theorem sliceRead (s : MachineState) (a n : Nat) (lo : tdAddress≤a) (h
   unfold Late.slice
   exact (read_buffer_slice s tdAddress 3355443200 (a-tdAddress) n (by dsimp [tdAddress] at *;omega)).trans
     (congrArg (fun x=>readBuffer s x n) (show tdAddress+(a-tdAddress)=a by omega))
-private theorem exited_frame (s : MachineState) (cm:S5Machine.Common s)
-    (src22 : s.getReg .x22 = BitVec.ofNat 64 S5Machine.rootSource) (a n : Nat)
+private theorem exited_frame (s : MachineState) (cm:S5Machine.Common s) (a n : Nat)
     (lo:tdAddress≤a) (hi:a+n≤7650414624) :
     readBuffer (S5Machine.exited s) a n=readBuffer s a n := by
-  obtain ⟨src,dst⟩:=S5Machine.root_registers s src22 cm.root
+  obtain ⟨src,dst⟩:=S5Machine.root_registers s cm.base cm.root
   apply R4.readBuffer_congr
   intro j hj
   have top:a+j<2^64:=by omega
@@ -35,13 +34,12 @@ private theorem exited_frame (s : MachineState) (cm:S5Machine.Common s)
 
 private theorem contents (o : Oracle) (m : Message) (r : Tape) (w z : MachineState)
     (ground : Ground o m r w) (ctx : S5Machine.Common z)
-    (src22 : z.getReg .x22 = BitVec.ofNat 64 S5Machine.rootSource)
     (full : S5Machine.TreeState o.compression (RungA.leafAt o m r) w 24 z)
     (root : readBuffer (S5Machine.exited z) S5Machine.rootDestination 32=S5Machine.treeNode o.compression (RungA.leafAt o m r) 24 0) :
     Final o m r (S5Machine.exited z) := by
   let t:=S5Machine.exited z
   have frame (a n : Nat) (lo:tdAddress≤a) (hi:a+n≤7650414624) :=
-    (sliceRead t a n lo hi).trans (exited_frame z ctx src22 a n lo hi)
+    (sliceRead t a n lo hi).trans (exited_frame z ctx a n lo hi)
   refine ⟨root.trans (RungC.refNode o m r 24 0 le_rfl).symm,?_⟩
   constructor
   · intro i hi
@@ -74,44 +72,44 @@ private theorem extend {o : Oracle} {img : Image} {s w : MachineState} {n c q ta
   exact (pre tail).trans ((congrArg (fun z : ProbComp (Execution×Nat) =>
     (fun x : Execution×Nat=>(x.1.charge c q,q+x.2)) <$> z) post).trans (by rw [map_pure]))
 private theorem charge_draw (t : MachineState) :
-    ((⟨.success,t,777302129,78464047⟩ : Execution).charge 58721295 0,0+78464047)=(issued t,78464047) := by
+    ((⟨.success,t,777301671,78464047⟩ : Execution).charge 58721295 0,0+78464047)=(issued t,78464047) := by
   unfold Execution.charge issued
-  simp only [show 58721295+777302129=836023424 by decide,Nat.zero_add]
+  simp only [show 58721295+777301671=836022966 by decide,Nat.zero_add]
 private theorem charge_high (t : MachineState) :
-    ((⟨.success,t,2203175,214059⟩ : Execution).charge 775098954 78249988,78249988+214059)=
-    ((⟨.success,t,777302129,78464047⟩ : Execution),78464047) := by
+    ((⟨.success,t,2202713,214059⟩ : Execution).charge 775098958 78249988,78249988+214059)=
+    ((⟨.success,t,777301671,78464047⟩ : Execution),78464047) := by
   unfold Execution.charge
-  simp only [show 775098954+2203175=777302129 by decide,show 78249988+214059=78464047 by decide]
+  simp only [show 775098958+2202713=777301671 by decide,show 78249988+214059=78464047 by decide]
 private theorem uniform {o : Oracle} {image : Image} {init : MachineState} {fuel : Nat}
     (seed end_ : Tape→MachineState)
     (draw : o.run (execute image (16778255+fuel) init true) =ᵈ
       (($ᵗ Tape) >>= fun r=>(fun x : Execution×Nat=>(x.1.charge 58721295 0,x.2)) <$>
         o.run (execute image fuel (seed r) true)))
     (done_ : ∀ r,o.run (execute image fuel (seed r) true)=
-      pure ((⟨.success,end_ r,777302129,78464047⟩ : Execution),78464047)) :
+      pure ((⟨.success,end_ r,777301671,78464047⟩ : Execution),78464047)) :
     o.run (execute image (16778255+fuel) init true) =ᵈ (($ᵗ Tape) >>= fun r=>pure (issued (end_ r),78464047)) := by
   refine draw.trans ?_
   apply EvalDistEq.bind_right
   intro r
   rw [done_ r,map_pure,charge_draw]
 private theorem joined (o : Oracle) (s w z : MachineState)
-    (low : MRun o s 227349038 w 775098954 78249988)
-    (high : ∀ k,o.run (execute (R4.submission.image .commit) (704762+k) w true)=
-      pure ((⟨.success,z,2203175,214059⟩ : Execution),214059)) :
+    (low : MRun o s 227349042 w 775098958 78249988)
+    (high : ∀ k,o.run (execute (R4.submission.image .commit) (704300+k) w true)=
+      pure ((⟨.success,z,2202713,214059⟩ : Execution),214059)) :
     o.run (execute (R4.submission.image .commit) (2^40-16778255) s true)=
-      pure ((⟨.success,z,777302129,78464047⟩ : Execution),78464047) := by
-  let fuel:=2^40-16778255-227349038-704762
-  have split0 : 2^40-16778255=227349038+(704762+fuel):=by decide
+      pure ((⟨.success,z,777301671,78464047⟩ : Execution),78464047) := by
+  let fuel:=2^40-16778255-227349042-704300
+  have split0 : 2^40-16778255=227349042+(704300+fuel):=by decide
   have run:=extend low (high fuel) split0
   rw [charge_high] at run
   exact run
 
 private theorem suffix (law : LowPhase) (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (seed:AfterDraw m r s) :
     ∃ t,Final o m r t ∧ o.run (execute (R4.submission.image .commit) (2^40-16778255) s true)=
-      pure ((⟨.success,t,777302129,78464047⟩ : Execution),78464047) := by
+      pure ((⟨.success,t,777301671,78464047⟩ : Execution),78464047) := by
   obtain ⟨w,low,pc,envw,ground,st,blank⟩:=throughEight law o m r s seed
-  obtain ⟨z,ctx,src22,full,path,root⟩:=RungC.High.computed o _ w pc ⟨envw.mode,envw.width,envw.kind⟩ st blank
-  exact ⟨S5Machine.exited z,contents o m r w z ground ctx src22 full root,joined o s w _ low path⟩
+  obtain ⟨z,ctx,full,path,root⟩:=RungC.High.computed o _ w pc ⟨envw.mode,envw.width,envw.kind⟩ st blank
+  exact ⟨S5Machine.exited z,contents o m r w z ground ctx full root,joined o s w _ low path⟩
 
 theorem commitLaw (low : LowPhase) (o : Oracle) (m : Message) :
     ∃ state : Tape→MachineState,

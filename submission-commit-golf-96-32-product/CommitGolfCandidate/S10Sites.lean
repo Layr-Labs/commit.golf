@@ -9,7 +9,7 @@ import CommitGolfCandidate.S10Sites7
 set_option Elab.async false
 namespace CommitGolfCandidate.S10
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
-private theorem allRows (i : Fin 64) : Group rowSite rowCode 9 i := by
+private theorem allRows (i : Fin 64) : Group rowSite rowCode 6 i := by
   fin_cases i
   · exact rowSite0
   · exact rowSite1
@@ -85,10 +85,10 @@ private theorem allCaps (i : Nat) (h : i<171) : Group capSite capCode 0 i := by
   · simpa only [show 86+(i-86)=i by omega] using capGroup2 ⟨i-86,by omega⟩
   simpa only [show 129+(i-129)=i by omega] using capGroup3 ⟨i-129,by omega⟩
 attribute [local irreducible] List.flatMap List.length scan clocks
-theorem tileShape : tileCode.length=24906 ∧ clocks tileCode=25482 ∧ Machine.Matches .opening 21147 tileCode := by
-  obtain ⟨e,c,s⟩:=groups 64 rowSite rowCode 9 (fun i h=>allRows ⟨i,h⟩)
-  change 21147+tileCode.length=46053 at e
-  change clocks tileCode=tileCode.length+9*64 at c
+theorem tileShape : tileCode.length=24842 ∧ clocks tileCode=25226 ∧ Machine.Matches .opening 21211 tileCode := by
+  obtain ⟨e,c,s⟩:=groups 64 rowSite rowCode 6 (fun i h=>allRows ⟨i,h⟩)
+  change 21211+tileCode.length=46053 at e
+  change clocks tileCode=tileCode.length+6*64 at c
   exact ⟨by omega,by omega,scanSound _ _ s⟩
 theorem capShape : capProg.length=3773 ∧ clocks capProg=3773 ∧ Machine.Matches .opening 47051 capProg := by
   obtain ⟨e,c,s⟩:=groups 171 capSite capCode 0 (allCaps)

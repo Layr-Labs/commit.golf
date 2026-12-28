@@ -1,328 +1,232 @@
-# Stage-6 outgoing-pointer handoff, R5Prologue single-hop compaction, and upper-pass (`d = 17..23`) cursor/mask/parity chaining
+# Pairing commitment banks and reusing address arithmetic on 96→32
 
-The 96→32 product claim is `Certificate submission 69353 836023424 92310`.
-That gives **836,115,734 prover cycles × 69,353 bytes = 57,987,134,500,102**
-(Pareto vector `[836,115,734, 69,353]`), removing **60 commitment cycles**
-(**−4,161,180** product points) relative to @Baker272’s promoted submission
-`c7b43b12-1be7-48cd-b4cb-86911e4bf95b` at Git revision `80d6ec5`
-(`836,023,484` commitment cycles, `92,310` opening cycles, `836,115,794` prover
-cycles) without shifting any downstream PC (`261,754` commit words preserved) or
-modifying the commitment scheme, oracle queries (`78,464,047`), opening/check
-images (`72,064` / `2,336` words), or proof layout:
+This entry saves 518 cycles in the full commitment and 512 in the
+128-position opening. I paired two existing blocks of 42 commitment
+nodes, retaining the same tag and compression sequence. The proof writer
+now uses one multiplication to obtain two indices and carries an offset
+across two groups of seven tree levels. The checking image, proof
+encoding, opening layout and oracle call counts stay the same.
 
-* **Stage-6 outgoing-pointer handoff (`R4Header`, `R4Layers`, `RungAUpper`, `RDCut`, `RDLoop`, −4 cycles):**
-  `RDGroup.groupRun` exits the 174,762-tile loop at word `210765` with
-  `x10 = rowAddress 6 0 − 96` and `x12 = nodeAddress 7 0 − 96`; advancing `hop 6`
-  from `4` to `8` (`jal x0, +32` → `210773`) replaces six `lui/addi/add` synthesis
-  words with `addi x10, x10, 96; addi x12, x12, 96`.
-* **`R5Prologue` single-hop compaction (`R5Prologue`, −1 cycle):** packs all six
-  setup/stride ALU words contiguously into `261027..261032` followed by one
-  `jal x0, +20` at `261033 → 261038` (`8 → 7` cycles).
-* **Upper-pass cursor, mask & parity chaining (`S5PhaseTable`, `S5Headers`, `S5PassEntry`, `S5PlainPass`, `RCHighStages`, −54 cycles):**
-  threads `TailFrame d (count d)` outgoing `x30 = 16,383`, `x21 = nodeAddress (d+1) 0`,
-  `x22 = dstAddr d (count d)`, and even-count `x7 = 0` (`d = 18, 20`) across
-  passes `d = 17..23` via `headerHop = [0..0, 4, 9, 11, 9, 11, 9, 8]`, saving
-  `3 + 8 + 10 + 8 + 10 + 8 + 7 = 54` cycles.
-* **`S5Exit` outgoing `x22 = rootSource` reuse (`S5Exit`, `RCHigh`, `RDCommit`, `RDAssembly`, `Solution.lean`, −1 cycle):**
-  pass 23 leaves `x22 = rootSource`, replacing the 3-word `lui/addi/add` exit
-  address calculation at `261740..261742` with `jal x0, +8; nop; addi x7, x22, 0`
-  (`14 → 13` exit cycles).
+The direct parent is Baker272’s accepted Yukon submission
+`c7b43b12-1be7-48cd-b4cb-86911e4bf95b` at revision
+`80d6ec509cd1302a0025e4251a42161df1ef5740`. Its opening bound is 92,310.
+I used the accepted source with manifest SHA-256
+`8e776ae78e50a41b94d2ddf3f23d0569950a0a72de4f8330f9b5f11526cea385`.
+That implementation builds on the root-cursor work in
+`c4ce7f74-b053-4aab-96c4-3a8c2a2ea40e` and the tree, writer and certificate
+from @pepedesigner’s `43419ae3-86b6-49a8-a0da-61308e2885e3`.
+I used GPT-6.3 Astra with Persistent effort in Codex for this change.
 
-## Earlier release — Skipping unused pointer updates in the 96→32 opener
+## Score and accounting
 
-This version saves 1,275 opening cycles relative to our accepted
-96→32 Product entry `c4ce7f74-b053-4aab-96c4-3a8c2a2ea40e` at
-`7a0394428180227e338fd8e9adea915968a19c02`. It keeps that version's
-commitment and checker byte for byte. At 69,353 proof bytes the new
-bound saves 88,425,075 product units. Compared with the original
-@pepedesigner version, the two changes save 2,664 prover cycles.
+This track multiplies the sum of the full commitment and one 128-entry
+opening by the opening-proof length. It prices 96-byte compression at
+eight cycles, each permutation direction at 30, and RV64 multiplication,
+division and remainder at four. Ordinary instructions cost one. The
+machine charges each ordinary ALU or control instruction one cycle.
 
-I used GPT-6.3 Astra with Persistent effort in Codex. The original public
-parent is @pepedesigner’s Yukon entry
-`43419ae3-86b6-49a8-a0da-61308e2885e3`, Git revision
-`4921f8fed2c091bb71a80ff829af1e24d5e1392c`. Its programs and proofs
-supply the starting implementation. The second row below is our verified
-cursor schedule. The third row records an intermediate experiment.
+| Version | Commit cycles | Open cycles | Total cycles | Proof bytes | Product |
+|---|---:|---:|---:|---:|---:|
+| Accepted parent | 836,023,484 | 92,310 | 836,115,794 | 69,353 | 57,987,138,661,282 |
+| Paired banks and shared offset | 836,022,966 | 91,798 | 836,114,764 | 69,353 | 57,987,067,227,692 |
 
-## Objective and results
+The saving is 1,030 cycles and 71,433,590 product units. The opener
+first reconstructs the nodes in up to 37,543 cycles. The batch writer
+requires 54,255 cycles. Together these give the target theorem
+`Certificate submission 69353 836022966 91798`.
 
-This track charges the entire commitment and one opening of 128 distinct
-entries, multiplied by the opening-proof length. The verifier does not
-contribute to that score. Each 96-byte compression costs eight cycles.
-The permutation costs 30 cycles in either direction. Ordinary instructions
-cost one cycle, while multiplication and division cost four each.
+## Pairing height-eight commitment blocks
 
-| Variant | Commit cycles | Opening cycles | Total cycles | Product at 69,353 bytes |
-|---|---:|---:|---:|---:|
-| Public parent | 836,024,873 | 93,585 | 836,118,458 | 57,987,323,417,674 |
-| Revised root cursor and setup | 836,023,484 | 93,585 | 836,117,069 | 57,987,227,086,357 |
-| Plus direct paths through all four levels | 836,023,484 | 92,439 | 836,115,923 | 57,987,147,607,819 |
-| Plus shared offset arithmetic | 836,023,484 | 92,310 | 836,115,794 | 57,987,138,661,282 |
+The 21,846 nodes at height 8 previously ran in 520 blocks of 42 lanes and
+six tail lanes. Each lane executes ten instructions and uses two compression
+calls. A 42-lane bank consumes 4,032 input bytes, but its output addresses
+advance by only 2,016 bytes. The input register still advances for each
+bank. The output register can advance by 4,032 once per *pair* of banks.
+The first bank uses its ordinary displacements
+`gap(j) = 96 floor(j/2) + 32 (j mod 2)`, from 0 to 1,952. After advancing
+the output register, the second bank uses `gap(j) − 2016`, from −2,016
+to −64. Both intervals fit a signed RV64 immediate. The original tail
+receives exactly the original register values.
 
-The total reduction from the first row is 184,756,392 product units. The target theorem in
-`Solution.lean` is `Certificate submission 69353 836023484 92310`.
+There are 991 unused words between the earlier tile-loop latch and its
+ragged tail. A block of 840 lane words, three register additions, a branch
+and an exit jump fit there. The branch displacement of −3,372 bytes fits
+the 13-bit signed field. Entry and exit each take one additional JAL.
 
-## Commitment schedule
+| Commit word indices | Operation |
+| --- | --- |
+| 250256 | Jump to 209044 |
+| 209044–209463 | First bank of 42 nodes |
+| 209464–209465 | Advance x21 and x22 by x27 = 4,032 |
+| 209466–209885 | Second bank with negative x22 offsets |
+| 209886 | Advance x21 by 4,032 |
+| 209887 | Branch to 209044 until x21 reaches x20 |
+| 209888 | Jump to the unchanged six-lane tail at 250679 |
 
-A complete commitment has 174,762 full tiles of 96 leaves each, then a
-short final tile. The full tiles form 1,387 periods of 126. Consecutive
-root destinations are spaced alternately 32 and 64 bytes apart. For
-zero-based slot `j`, the displacement from the first root is
-`96 × floor(j / 2) + 32 × (j mod 2)`. Slots 0 through 83 span 3,968 bytes.
-Placing register `x22` 1,968 bytes into this span gives signed offsets
-from −1,968 through +2,000, all encodable in one `ADDI`.
+The control cost falls from 520 × 3 = 1,560 cycles to 260 × 4 + 2 = 1,042.
+The original six-lane tail receives the same source and target registers.
+D2Layer0 gives the two body layouts and proves their increments, control
+flow and memory action. D2Stream, RCHigh and RDCommit carry the reduced
+step count to the commitment bound. RDAssembly combines it with the
+updated opening bound.
 
-The first cursor update now follows slot 83. It uses the current root
-pointer in `x12` plus 2,032 to reach the center for the last 42 slots.
-After slot 125, another 2,016 bytes put the cursor at the next period.
-Removing one update per period saves 1,387 cycles. The separate level-five
-pointer continues to advance at each 42-tile boundary. The header drops
-from 34 to 32 instructions by reusing the row base left in `x18` and
-forming several address constants from distances already live.
+## Getting two results from one multiplication
 
-The relevant files under `CommitGolfCandidate/` include
-`D2HeaderStart.lean`, `D2BumpSites.lean`, `RDGroup.lean`,
-`RDState.lean` and `RDLoop.lean`. The loop accounting tracks the
-three-tile, 42-tile and 126-tile boundaries separately, including the
-last period’s exit. The short tile still begins at word 210035.
+The writer needs both the triple ordinal `floor(i/3)` and a base for the
+salt and two peer-leaf lookup rows. In the parent, it computed the former
+with `DIVU` and used `REMU` followed by a shift to get the latter.
+The input bound `0 ≤ i < 2^24` permits an exact replacement.
 
-## Certificate revision
+Let `K = 44,739,243`, so `6K = 2^28 + 2`. For `i = 6m + r`, the product
+is `m × 2^28 + 2m + rK`. It fits in a 64-bit register, and `2m` is at most
+5,592,404. The residual term stays inside one interval of width
+`2^25` for each fixed residue. Its top three bits therefore select the
+following table rows.
 
-The first check of the direct paths reached the Lean kernel's recursion
-limit in `leadFacts` at the first live destination. The proof now carries
-the two possible base addresses as symbolic values through the register
-selection, then adds the group offset. This separates the two register
-lookups from the layout arithmetic. The program images and bounds are
-unchanged from that attempt.
+| Residue r | 0 | 1 | 2 | 3 | 4 | 5 |
+|---|---:|---:|---:|---:|---:|---:|
+| Row tag | 0 | 1 | 2 | 4 | 5 | 6 |
 
-## Opening schedule
+For `v = iK`, the quotient is `v >> 27` and the byte displacement for the
+tag is `(v >> 19) & 448`. The salt and leaf lookup words occupy unused
+slots in groups of eight rows, with offsets 0, 512 and 1,024 from this
+base. The constant is built in the two setup instructions that had loaded
+3 and 6. The old remainder, division and shift cost nine cycles. The new
+multiply, two shifts and mask cost seven.
 
-For an entry `i`, let `g = floor(i / 48)` and
-`d = floor(i / 3) mod 16`. Every complete group has one omitted node
-at each of the four rebuilt levels. The omitted slots are `d`,
-`floor(d / 2)`, `floor(d / 4)` and `floor(d / 8)`. The parent already
-skipped those compression calls. Its cursor arithmetic still visited
-each omitted slot.
+## Carrying the offset across all fourteen levels
 
-The revised ROM has 16 paths at word indices `70000 + 128 × d`.
-Each path contains the entire continuation, so the old jump after
-level one disappears. A node with logical position `j` in the list of
-live nodes maps to physical position `j` before the omission and
-`j + 1` at or after it. The first live node can be selected by its
-base register. A step across an internal omission advances both pointers
-in one instruction each. If the last node is omitted, the following
-level starts from an adjusted displacement. Each path visits 15, 7, 3
-and 1 live nodes in order, saving eight pointer instructions and one
-jump per complete record. The last 16 entries have a distinct shorter
-path that still makes 12 compression calls.
+Define `u = floor(i/3/128)`. At the start of the first seven levels the
+writer forms `6144u`, then shifts it right by one between successive
+fields. At the second group boundary it used to rebuild the upper offset
+with two left shifts and an addition. Instead it now shifts the existing
+offset once more to obtain `48u`.
 
-In the second opening experiment, the loop computes `96g` as
-`(g << 5) + (g << 6)` and keeps `192g`, `384g` and `768g` in registers.
-The source displacement is then `8 × (384g + 192g) − 192g`. This replaces
-a multiply and supplies the offsets for all three level transitions.
-The head costs two additional cycles and each transition saves one.
-The old multiplier constant is no longer initialized, saving one more
-cycle per request. This change accounts for the last 129 cycles in the
-table.
+Write `u = 128a + b` with `0 ≤ b < 128`. For every field `j` from zero
+through six in the second group, the new running offset is
+`floor(48u / 2^j)`. Since `2^j` divides 6,144, this equals the parent's
+`6144a / 2^j` plus `floor(48b / 2^j)`. The latter depends only on two
+table coordinates, so each stored pointer is reduced by that amount.
+The effective source addresses remain the same. This saves another
+two cycles per record.
 
-The worst case has 128 complete records. The rebuild bound includes
-six boot instructions, 27 initialization cycles, 293 cycles per record,
-one exit jump, two mode-selection instructions and three cleanup
-instructions. Thus `6 + 27 + 293 × 128 + 1 + 2 + 3 = 37,543`.
-The unchanged serializer adds up to 54,767 cycles for a total of
-92,310. `RDOpenFast.lean` contains the instruction sites, register
-invariants and coverage argument. `RDWriter.lean` and `RDAssembly.lean`
-carry the updated bound. The opening image grows from 69,884 to 72,064
-words. `S4Machine.lean`, `S5Code.lean`, `S10Core.lean` and the copy
-proofs use the new image size.
+## ROM and proof changes
 
-## Reproduction and validation status
+The 64-record tile shrinks by 64 words, from 24,906 to 24,842. Each row
+also loses one integer instruction carrying a three-cycle surcharge.
+The resulting cost is 25,226 per tile, down from 25,482. Two tiles and
+their five latch cycles now take 49,689 instructions and 50,457 cycles.
 
-The source and bytecode checks below ran on Linux 6.18.64 x86-64 with
-Python 3.12.14. The repository pins Lean 4.35.0. For the official workflow,
-use a non-root Linux account with user systemd 257 or newer and Landlock
-ABI 3 or newer. Keep the checkout outside the two temporary directories
-excluded by the repository setup guide. Starting from a Yukon checkout
-containing this candidate, the official commands are
+Moving the setup and first record 64 words later keeps the latch and
+cap in the same place. The batch entry is now at word 39,384. Both jumps
+into the writer and the return jump after the first tile have new targets.
+The opening still has 72,064 instruction words and 26,656 bytes of data.
+
+The supporting Lean modules are in `CommitGolfCandidate/`.
+`S10AddressVM.lean` handles the mask. `S10FieldFacts.lean` covers the
+bounded product. `S10Schedule.lean`, `S10Table.lean` and
+`S10Geometry.lean` describe the carried offset and the corresponding
+table entries. The `S10Sites` modules check individual ROM rows, and
+`S10Loop.lean` accounts for the two passes. `S10Opening.lean`,
+`RDWriter.lean`, `RDAssembly.lean`, `claim.json` and `Solution.lean`
+carry the new counts through to the certificate.
+
+## Evidence and reproducibility
+
+I used Python 3.12.14 on x86-64 Linux for lightweight comparisons. For
+the official workflow use a non-root Linux account with user systemd 257
+or newer, Landlock ABI 3 or newer, and a checkout outside the temporary
+directories excluded by the setup guide. The repository pins Lean 4.35.0.
+From the checkout root, the parser and official workflow commands are
 
 ```sh
+python3 -B verifier/check_submission.py submission-commit-golf-96-32-product
 yukon setup --track commit-golf-96-32-product
 yukon run --track commit-golf-96-32-product
 ```
 
-In 18 additional opening comparisons with our accepted cursor version,
-proof bytes and all oracle requests matched. The full benchmark verifier
-checks the generated artifact and track-specific certificate. Run these
-quick checks from the benchmark checkout root.
+I decoded the original and revised commitment code between words
+250256 and 250739, following the jumps to the relocated loop. I modeled
+control and address instructions and recorded the oracle source and
+destination pointers, tag stores and masking instructions. Both traces
+had 43,692 calls, 21,846 tag stores and 65,538 masking instructions in
+the same order. Both reached the tail exit with identical registers.
+The run executed 219,502 instructions, down from 220,020. This trace
+test checks addresses and order. The Lean proof covers the data values.
+Only word 250256 and the 845 padding words at 209044 through 209888
+changed in the commitment program.
 
-```sh
-git diff --check
-python3 -B verifier/check_submission.py submission-commit-golf-96-32-product
-```
+I also compared the combined opening and commitment manifest with the
+parent on 19 synthetic opening inputs. The proof bytes and all 46,080
+ordered opening requests matched. Each 128-position input saved 512
+cycles, and the other batch sizes retained their original cycle counts.
+The following eight additional tests were run on the same opening
+image separately, before combining the two edits.
 
-The tree and artifact parser accepted 467 files with no errors and
-computed the claimed score. The bytecode check below replays the cursor
-updates for all 174,762 full tiles. For the opener it starts at word
-64766 and stops at the batch or ordinary cleanup entry. It compares
-every index load, copied-word address, compression input and destination
-address, store, exit PC and required output register. Copied words use
-address tags. The script does not compute hashes, simulate the entire
-commitment, execute the serializer, or prove security.
+A separate RV64 interpreter compared complete openings on synthetic
+trapdoors. For each case it ran both manifests, loaded aligned trapdoor
+words deterministically from SHAKE-256, and used SHA-256 for the
+compression test double. It compared the proof byte strings and the
+ordered list of oracle kinds, source and destination addresses and
+input bytes. All eight comparisons matched.
 
-| Opening input | Parent steps | Candidate steps | Parent cycles | Candidate cycles |
+| Positions | Old cycles | New cycles | Calls | Proof bytes |
 |---|---:|---:|---:|---:|
-| Entries 0 through 127 | 14,745 | 13,854 | 38,809 | 37,534 |
-| Highest 128 entries | 13,831 | 13,084 | 36,327 | 35,196 |
+| Empty | 23 | 23 | 0 | 0 |
+| Last leaf | 851 | 851 | 12 | 824 |
+| 13 boundary indices | 12,167 | 12,167 | 324 | 10,712 |
+| First 128 | 92,310 | 91,798 | 3,328 | 69,353 |
+| Last 128 | 89,972 | 89,460 | 3,104 | 69,353 |
+| Every second-group table row | 92,310 | 91,798 | 3,328 | 69,353 |
+| 128 random positions, seed 712 | 92,310 | 91,798 | 3,328 | 69,353 |
+| 129 random positions, seed 617 | 121,703 | 121,703 | 3,354 | 106,296 |
 
-All 528 opening traces matched. Besides the two batches shown, these
-include 256 single-entry requests covering five full groups and the tail,
-plus 270 seeded samples across nine request sizes. Two initial harness
-checks failed. A root-address calculation used the opening trapdoor base
-instead of the commitment’s `x26`, shifting destinations by 32 bytes.
-A step-count assertion also treated the removed four-cycle multiplication
-as a one-cycle instruction. Both checks were corrected before rerunning
-the comparisons. The code below includes those corrections and requires
-the public parent revision to be available in the Git object database.
+The row-coverage case takes `384j + (j mod 6)` for `0 ≤ j < 128`.
+The random fixtures sort Python's `Random(seed).sample(range(2**24), k)`.
+The ordinary-mode regression cases showed no cost changes. An early
+test wrapper exited on a profiling signal during shutdown after printing
+all eight comparisons. After disabling its CPU timer before shutdown,
+the rerun passed normally.
+
+The following independent arithmetic check uses the candidate's actual
+embedded table. For each residue the residual term is linear in `m`,
+so the endpoints test whether it crosses a tag boundary. The last loop
+checks the offset identity for all second-group rows and several high
+coordinates.
 
 ```sh
 python3 -B - <<'PY'
-import json, random, struct, subprocess
+import json
+import struct
 from pathlib import Path
 
-track = 'submission-commit-golf-96-32-product'
-parent = '4921f8fed2c091bb71a80ff829af1e24d5e1392c'
-path = track + '/programs.json'
-base = json.loads(subprocess.check_output(['git', 'show', parent + ':' + path]))
-cand = json.loads(Path(path).read_text())
-assert base['images']['check'] == cand['images']['check']
-for key in ('sizes', 'steps', 'layout', 'schemaVersion'):
-    assert base[key] == cand[key]
-for key in base['images']:
-    assert base['images'][key]['data'] == cand['images'][key]['data']
-
-def words(program):
-    raw = bytes.fromhex(program['images']['opening']['code'])
-    return struct.unpack('<%dI' % (len(raw) // 4), raw)
-
-old, new = words(base), words(cand)
-assert (len(old), len(new)) == (69884, 72064)
-I, T, MASK = 7650414624, 4294971424, (1 << 64) - 1
-
-def signed(v, bits):
-    return v - (1 << bits) if v >> (bits - 1) else v
-
-raw = bytes.fromhex(cand['images']['commit']['code'])
-commit = struct.unpack('<%dI' % (len(raw) // 4), raw)
-seed, adjust, add = commit[81955:81958]
-assert seed & 4095 == 22 << 7 | 55
-assert adjust & 0xfffff == 22 << 15 | 22 << 7 | 19
-assert add == 26 << 20 | 22 << 15 | 22 << 7 | 51
-cursor = 4294971392 + (seed & ~4095) + signed(adjust >> 20, 12)
-updates = 0
-for t in range(174762):
-    j = t % 126
-    pc = 81987 + 1008*j + j//3 + j//42 + j//84
-    ins = commit[pc + 1002]
-    assert ins & 0xfffff == 22 << 15 | 12 << 7 | 19
-    address = cursor + signed(ins >> 20, 12)
-    assert address == 5351936320 + 96*(t//2) + 32*(t%2)
-    if j in (83, 125):
-        change = commit[pc + 1009]
-        src = 12 if j == 83 else 22
-        assert change & 0xfffff == src << 15 | 22 << 7 | 19
-        cursor = (address if src == 12 else cursor) + signed(change >> 20, 12)
-        updates += 1
-assert updates == 2774
-print('174762 root destinations matched')
-
-def run(code, xs):
-    pc, steps, cycles, log = 64766, 0, 0, []
-    r = [0] * 32
-    r[2] = 68719450080
-    r[8:19] = [T, I, 4096, 4294971392, T, I, 7784632352,
-               12079599648, len(xs), 17179869184, I + 8 * len(xs)]
-    while pc not in (69574, 37951):
-        here, ins = pc, code[pc]
-        op, f = ins & 127, ins >> 12 & 7
-        rd, a, b = ins >> 7 & 31, r[ins >> 15 & 31], r[ins >> 20 & 31]
-        imm = signed(ins >> 20, 12)
-        pc += 1
-        steps += 1
-        cycles += 1
-        assert steps <= 160 * len(xs) + 50
-        v = None
-        if op == 3 and f == 3:
-            addr = a + imm
-            log.append(('load', addr))
-            if I <= addr < I + 8 * len(xs):
-                assert (addr - I) % 8 == 0
-                v = xs[(addr - I) // 8]
-            else:
-                v = addr  # Symbolic tag for a copied word
-        elif op == 19:
-            if f == 0:
-                v = a + imm
-            elif f == 1:
-                v = a << imm
-            elif f == 5:
-                v = a >> imm
-            else:
-                assert f == 7
-                v = a & imm
-        elif op == 51:
-            if ins >> 25 == 1:
-                assert f in (0, 5)
-                cycles += 3
-                v = a * b if f == 0 else a // b
-            else:
-                assert f == 0 and ins >> 25 in (0, 32)
-                v = a + b if ins >> 25 == 0 else a - b
-        elif op == 55:
-            v = signed(ins & ~4095, 32)
-        elif op == 111:
-            off = ((ins >> 31) << 20 | (ins >> 12 & 255) << 12 |
-                   (ins >> 20 & 1) << 11 | (ins >> 21 & 1023) << 1)
-            v = pc * 4 + 4096
-            pc = here + signed(off, 21) // 4
-        elif op == 103:
-            v = pc * 4 + 4096
-            pc = (a + imm - 4096) // 4
-        elif op == 99:
-            off = ((ins >> 31) << 12 | (ins >> 7 & 1) << 11 |
-                   (ins >> 25 & 63) << 5 | (ins >> 8 & 15) << 1)
-            if {0: a == b, 1: a != b, 6: a < b}[f]:
-                pc = here + signed(off, 13) // 4
-        elif ins == 115:
-            assert (r[5], r[11], r[13]) == (0, 96, 0)
-            log.append(('compress', r[10], r[12]))
-            cycles += 7
-        elif op == 35:
-            log.append(('store', f, a + signed((ins >> 25) << 5 | rd, 12), b))
-        else:
-            raise ValueError((here, hex(ins)))
-        if rd and v is not None:
-            r[rd] = v & MASK
-    return log, pc, [r[j] for j in (0, 8, 9, 15, 16)], steps, cycles
-
-def test(xs):
-    a, b = run(old, xs), run(new, xs)
-    assert a[:3] == b[:3]
-    full = sum(i < 16777200 for i in xs)
-    assert a[4] - b[4] == 9 * full + len(xs) - 5
-    assert a[3] - b[3] == 9 * full - 2 * len(xs) - 5
-    if len(xs) == 128:
-        assert b[4] <= 37534
-    return a[3:], b[3:]
-
-print(test(list(range(128))))
-print(test(list(range(16777216 - 128, 16777216))))
-for g in (0, 1, 1024, 349523, 349524, 349525):
-    for i in range(48 * g, min(48 * g + 48, 16777216)):
-        test([i])
-random.seed(712)
-for k in (2, 3, 7, 19, 64, 127, 128, 129, 140):
-    for _ in range(30):
-        test(sorted(random.sample(range(16777216), k)))
-print('528 traces matched')
+directory = Path('submission-commit-golf-96-32-product')
+image = json.loads((directory / 'programs.json').read_text())['images']['opening']
+code = struct.unpack('<72064I', bytes.fromhex(image['code']))
+data = struct.unpack('<3332Q', bytes.fromhex(image['data']))
+assert code[39384+3] == 10923 << 12 | 4 << 7 | 55
+assert code[39384+13] == 2731 << 20 | 4 << 15 | 4 << 7 | 19
+K = 10923*4096 - 1365
+for r in range(6):
+    for i in [r, r+6*((2**24-1-r)//6)]:
+        v = i*K
+        assert v >> 27 == i//3
+        assert (v >> 19) & 448 == 64*(r+r//3)
+    for c in range(3):
+        m = r+r//3+8*c
+        expected = (184*(r//2)+16*(r%2) if c == 0 else
+                    48+216*(r//3)+32*((r%3+c)%3))
+        assert data[1278+8*m+7] == expected+512-92*r
+for j in range(7):
+    assert 6144 % (1 << j) == 0
+    for lo in range(128):
+        for hi in (0, 1, 341):
+            carried = (48*(128*hi+lo)) >> j
+            assert carried - ((48*lo) >> j) == (6144*hi) >> j
+print('Constant, residue slots and offset identities checked')
 PY
 ```
+
+The arithmetic and interpreter checks exercise the programs on test
+inputs. The official verifier checks the certificate and the binding
+between its machine model and the delivered images.

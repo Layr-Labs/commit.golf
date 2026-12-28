@@ -12,7 +12,7 @@ def part (h : Nat) := h%7
 def blockIndex (i g : Nat) := i/3/(128^g)
 def tableRow (i h : Nat) := 1024*group h+8*(blockIndex i (group h)%128)+part h
 /-- Keys 1, 2 and 17 address the salt / first leaf / second leaf offsets, stored in unused (`j=7`) table words. -/
-def holeSlot (i c : Nat) := 8*(i%6+6*c)+7
+def holeSlot (i c : Nat) := 8*(i%6+i%6/3+8*c)+7
 def virtualSlot (i key : Nat) := if key=1 then holeSlot i 0 else if key=2 then holeSlot i 1 else
   if key=17 then holeSlot i 2 else tableRow i ((key-3)%14)
 def reads (r i : Nat) : Reads where
@@ -33,34 +33,36 @@ theorem memoryReads {s : MachineState} {td : Trapdoor} {ps : Positions} (r : Nat
 
 def fixed (tile : Nat) : NRegs
   | .x1=>some tableBase | .x2=>some (tableBase+8192)
-  | .x3=>some (rowBase-440) | .x4=>some 6
+  | .x3=>some (rowBase-440) | .x4=>some 44739243
   | .x10=>some 92 | .x13=>some (indexBase+512*tile)
-  | .x16=>some (tableBase+56) | .x27=>some 3 | _=>none
-def high (i h : Nat) := (blockIndex i (group h)/128)*6144/2^(part h)
+  | .x16=>some (tableBase+56) | _=>none
+def high (i h : Nat) := (i/3/128)*6144/2^h
 def pointer (i h : Nat) := tableBase+8192*group h+64*(blockIndex i (group h)%128)
 /-- At field entry, x28 has discarded seven bits for each group already started. -/
 def rowQuotient (i q : Nat) := if q≤3 then i/3 else if q≤10 then i/3/128 else i/3/128/128
 def locals (i q : Nat) : NRegs
   | .x8=>if q=1 then some i else none
-  | .x28=>if 2≤q then some (rowQuotient i q) else none
+  | .x28=>if 1≤q then some (rowQuotient i q) else none
   | .x21=>if q=1 ∨ q=2 then some (rowBase-440+92*i) else
-      if 3≤q ∧ q<17 ∧ part (q-3)≠0 then some (high i (q-3)) else none
-  | .x22=>if q=1 ∨ q=2 then some (tableBase+56+64*(i%6)) else none
+      if 4≤q ∧ q<17 then some (high i (q-3)) else none
+  | .x22=>if q=1 ∨ q=2 then some (tableBase+56+64*(i%6+i%6/3)) else none
   | .x14=>if 3≤q ∧ q<17 ∧ part (q-3)≠0 then some (pointer i (q-3)) else none
   | _=>none
 def env (tile i q : Nat) : NRegs := fun r => (locals i q r).or (fixed tile r)
 
 def addressOps (lane q : Nat) : List Op :=
-  if q=0 then [.ld .x8 .x13 (8*lane) 0,.mod6 .x7 .x8,.mul .x21 .x8 .x10,.add .x21 .x21 .x3,
-               .shl .x7 .x7 6,.add .x22 .x16 .x7,.ld .x14 .x22 0 1,.add .x12 .x21 .x14]
-  else if q=1 then [.div3 .x28 .x8,.ld .x14 .x22 384 2,.add .x12 .x21 .x14]
-  else if q=2 then [.ld .x14 .x22 768 17,.add .x12 .x21 .x14]
+  if q=0 then [.ld .x8 .x13 (8*lane) 0,.mul .x7 .x8 .x4,.mul .x21 .x8 .x10,.add .x21 .x21 .x3,
+               .shr .x28 .x7 27,.shr .x7 .x7 19,.lane .x7 .x7,
+               .add .x22 .x16 .x7,.ld .x14 .x22 0 1,.add .x12 .x21 .x14]
+  else if q=1 then [.ld .x14 .x22 512 2,.add .x12 .x21 .x14]
+  else if q=2 then [.ld .x14 .x22 1024 17,.add .x12 .x21 .x14]
   else
     let h:=q-3;let j:=part h;let g:=group h
     (if j=0 then
       [Op.mask .x6 .x28 7,.shl .x6 .x6 6,.add .x14 (if g=0 then .x1 else .x2) .x6,
-       .shr .x28 .x28 7,.shl .x6 .x28 11,.shl .x21 .x28 12,.add .x21 .x21 .x6] else [])++
-    [.ld .x12 .x14 (8*j) q,.add .x12 .x12 .x21]++(if j<6 then [.shr .x21 .x21 1] else [])
+       .shr .x28 .x28 7] else [])++
+    (if h=0 then [Op.shl .x6 .x28 11,.shl .x21 .x28 12,.add .x21 .x21 .x6] else [])++
+    [.ld .x12 .x14 (8*j) q,.add .x12 .x12 .x21]++(if h<13 then [.shr .x21 .x21 1] else [])
 
 def logicalSource (i q : Nat) :=
   if q=0 then rowBase-440+92*i+slotWord (virtualSlot i 1)

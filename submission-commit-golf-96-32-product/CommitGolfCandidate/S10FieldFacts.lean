@@ -5,12 +5,53 @@ open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 set_option maxHeartbeats 3000000
 set_option maxRecDepth 40000
 attribute [local simp] rowQuotient
+/-- For i = 6m + r, the product is m*2^28 + (2m + 44739243r).
+The residual term selects the six hole rows 0, 1, 2, 4, 5, 6. -/
+private theorem indexProduct (i : Nat) (bi : i < 16777216) :
+    i*44739243 / 134217728 = i/3 ∧
+    i*44739243 / 524288 / 64 % 8 = i%6 + i%6/3 := by
+  have residues : i%6=0 ∨ i%6=1 ∨ i%6=2 ∨ i%6=3 ∨ i%6=4 ∨ i%6=5 := by omega
+  have tags : i*44739243 / 524288 / 64 = 8*(i/6) + (i%6 + i%6/3) := by
+    rcases residues with h | h | h | h | h | h <;> omega
+  exact ⟨by omega, by rw [tags]; omega⟩
+
+/-- Keep the multiplier symbolic while simplifying the address program.
+    The byte-level proof needs only a range, a quotient, and a residue. -/
+private def altFixed (k : Nat) (tile : Nat) : NRegs
+  | .x1=>some tableBase | .x2=>some (tableBase+8192)
+  | .x3=>some (rowBase-440) | .x4=>some k
+  | .x10=>some 92 | .x13=>some (Machine.indexBase+512*tile)
+  | .x16=>some (tableBase+56) | _=>none
+private def altEnv (k : Nat) (tile i q : Nat) : NRegs := fun r => (locals i q r).or (altFixed k tile r)
+
+private def altFieldFacts (k : Nat) (tile l i q : Nat) : Prop :=
+  let x:=reads (64*tile+l) i
+  let pre:=altEnv k tile i q
+  let ops:=addressOps l q
+  let out:=finalRegs x pre ops
+  okList x pre ops ∧ out .x12=some (logicalSource i q) ∧
+    ∀ r n,locals i (q+1) r=some n → out r=some n
+
+private theorem startRecord (k : Nat) (t l i : Nat) (bt : t<2) (bl : l<64) (bi : i<16777216)
+    (room : i*k < 18446744073709551616)
+    (quot : i*k / 134217728 = i/3)
+    (tag : i*k / 524288 / 64 % 8 = i%6 + i%6/3) :
+    altFieldFacts k t l i 0 := by
+  have short : 8*l < 2048 := by omega
+  have base : 7650414624+512*t+8*l=7650414624+8*(64*t+l) := by omega
+  have slot (v : Nat) : 68719460360+64*v=68719460304+8*(8*v+7) := by omega
+  refine ⟨?_,?_,?_⟩
+  · simp [addressOps, okList, Op.ok, Op.inputs, Op.dest, Op.put, Op.val, finalRegs, number, altEnv, altFixed, locals, reads, virtualSlot, holeSlot, tableRow, blockIndex, group, part, high, pointer, logicalSource, tableBase, tdBase, Machine.indexBase, rowBase, quot, tag]
+    exact ⟨⟨short, base⟩, room, slot _⟩
+  · simp [addressOps, okList, Op.ok, Op.inputs, Op.dest, Op.put, Op.val, finalRegs, number, altEnv, altFixed, locals, reads, virtualSlot, holeSlot, tableRow, blockIndex, group, part, high, pointer, logicalSource, tableBase, tdBase, Machine.indexBase, rowBase, quot, tag] <;> rw [Nat.add_comm, Nat.mul_comm i 92]
+  · intro r n h;cases r <;> simp [locals, part] at h <;> subst n <;> simp [addressOps, okList, Op.ok, Op.inputs, Op.dest, Op.put, Op.val, finalRegs, number, altEnv, altFixed, locals, reads, virtualSlot, holeSlot, tableRow, blockIndex, group, part, high, pointer, logicalSource, tableBase, tdBase, Machine.indexBase, rowBase, quot, tag] <;> rw [Nat.add_comm, Nat.mul_comm i 92]
+
 theorem facts0 (t l i : Nat) (bt : t<2) (bl : l<64) (bi : i<16777216) :
     fieldFacts t l i 0 := by
-  refine ⟨?_,?_,?_⟩
-  · simp [fieldFacts, addressOps, okList, Op.ok, Op.inputs, Op.dest, Op.put, Op.val, finalRegs, number, env, fixed, locals, reads, virtualSlot, holeSlot, tableRow, blockIndex, group, part, high, pointer, logicalSource, tableBase, tdBase, Machine.indexBase, rowBase] <;> omega
-  · simp [fieldFacts, addressOps, okList, Op.ok, Op.inputs, Op.dest, Op.put, Op.val, finalRegs, number, env, fixed, locals, reads, virtualSlot, holeSlot, tableRow, blockIndex, group, part, high, pointer, logicalSource, tableBase, tdBase, Machine.indexBase, rowBase] <;> omega
-  · intro r n h;cases r <;> simp_all [fieldFacts, addressOps, okList, Op.ok, Op.inputs, Op.dest, Op.put, Op.val, finalRegs, number, env, fixed, locals, reads, virtualSlot, holeSlot, tableRow, blockIndex, group, part, high, pointer, logicalSource, tableBase, tdBase, Machine.indexBase, rowBase] <;> omega
+  have h:=indexProduct i bi
+  have room : i*44739243 < 18446744073709551616 :=
+    Nat.lt_trans (Nat.mul_lt_mul_of_pos_right bi (by decide : 0 < 44739243)) (by decide)
+  exact startRecord 44739243 t l i bt bl bi room h.1 h.2
 
 theorem facts1 (t l i : Nat) (bt : t<2) (bl : l<64) (bi : i<16777216) :
     fieldFacts t l i 1 := by

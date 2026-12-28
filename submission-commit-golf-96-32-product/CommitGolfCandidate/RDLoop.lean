@@ -12,6 +12,8 @@ def bulkSteps (k : Nat) := 1008 * k + k / 3 + k / 42 + (k % 126) / 84 + 4 * (k /
 def bulkCycles (k : Nat) := 3465 * k + k / 3 + k / 42 + (k % 126) / 84 + 4 * (k / 126) - (if 174762 ≤ k then 1 else 0)
 private theorem clocks (t : Nat) (b : t < 174762) :
     bulkSteps t + (1007 + backCost t) = bulkSteps (t + 1) ∧ bulkCycles t + (3464 + backCost t) = bulkCycles (t + 1) := by
+  -- Account for each independent wrap separately, without enumerating
+  -- combinations of three divisibility tests and two end conditions.
   have rows : t/3 + (if t%3 = 2 then 1 else 0) = (t+1)/3 := by split <;> omega
   have fives : t/42 + (if t%42 = 41 then 1 else 0) = (t+1)/42 := by split <;> omega
   have roots : t%126/84 + 2*(t/126) + (if t%126 = 83 ∨ t%126 = 125 then 1 else 0) =
@@ -50,13 +52,14 @@ theorem tiles (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip : s.p
     exact ⟨v, by simpa only [Nat.mul_succ] using run, vp, vf, next.same mem⟩
 theorem cacheLoop (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip : s.pc = Late.pcAt 81955) (x8 : s.getReg .x8 = 4096) (x18 : s.getReg .x18 = 5905584160) (e : Env s)
     (st : State o m r 0 s) : ∃ u, MRun o s 176228820 u 605620713 61341699 ∧ u.pc = Late.pcAt 210765 ∧ Env u ∧
-      u.getReg .x28 = 16383 ∧ u.getReg .x10 = Z 5351936224 ∧ u.getReg .x12 = Z 5360324896 ∧ State o m r 174763 u := by
+      u.getReg .x28 = 16383 ∧ State o m r 174763 u := by
   obtain ⟨v, head, pc, mem, fx⟩ := setup o s ip x8 x18 e
   obtain ⟨a, bulk, pa, fa, sa⟩ := tiles o m r v pc fx (st.same mem) 174762 le_rfl
   obtain ⟨site, tail⟩ := raggedListed
   have len : (instructions (174762 % 126) raggedCore).length = 723 := (instructions_length _ 0 _).trans raggedFacts.2.2.2.2.1
   have end_ : listed (210035 + (instructions (174762 % 126) raggedCore).length) (instructions (174762 % 126) (finishOps (174762 % 126 % 84))) := by rw [len]; exact tail
-  obtain ⟨b, body, pb, fb, data, out, bx10, bx12⟩ := groupRun o (inputs o m r 174762) 174762 210035 le_rfl (Or.inl rfl) a fa pa raggedCore raggedFacts site end_ (startGroup le_rfl sa)
+  obtain ⟨b, body, pb, fb, data, out, _⟩ := groupRun o (inputs o m r 174762) 174762 210035 le_rfl (Or.inl rfl) a fa pa raggedCore raggedFacts site end_ (startGroup le_rfl sa)
+  -- Restore the plain 14-bit mask once, immediately before the two upper passes.
   let restore : List Instr := [.LUI .x28 4, .ADDI .x28 .x28 4095]
   have p : b.pc = Late.pcAt 210763 := pb
   obtain ⟨endRun, mem', endPC⟩ := runSetup 210763 restore o b p (by decide) (by decide +kernel)
@@ -64,15 +67,13 @@ theorem cacheLoop (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip :
   have env' : Env u := ⟨fb.env.mode, fb.env.kind, fb.env.width, fb.env.root⟩
   have restored := RungA.Setup.known_header restore envRegs b (List.all_eq_true.mp (by decide)) (envOk fb.env)
   have mask : u.getReg .x28 = 16383 := restored .x28 16383 (by decide +kernel)
-  have x10u : u.getReg .x10 = Z 5351936224 := bx10
-  have x12u : u.getReg .x12 = Z 5360324896 := bx12
-  exact ⟨u, ((head.trans bulk).trans body).trans endRun, endPC, env', mask, x10u, x12u,
+  exact ⟨u, ((head.trans bulk).trans body).trans endRun, endPC, env', mask,
     (finishGroup le_rfl sa out data).same mem'⟩
 theorem lowPhase : RungD.LowPhase := by
   intro o m r s draw
   obtain ⟨a, pre, pc, x8, x18, env, initial⟩ := prehash o m r s draw
-  obtain ⟨u, run, pos, env', mask, x10u, x12u, st⟩ := cacheLoop o m r a pc x8 x18 env initial
-  refine ⟨u, pre.trans run, pos, env', mask, x10u, x12u, ⟨?_, st.salts, ?_, st.omitted, st.gaps⟩, ?_, st.blank⟩
+  obtain ⟨u, run, pos, env', mask, st⟩ := cacheLoop o m r a pc x8 x18 env initial
+  refine ⟨u, pre.trans run, pos, env', mask, ⟨?_, st.salts, ?_, st.omitted, st.gaps⟩, ?_, st.blank⟩
   · intro i b
     have e := st.leaves i b (by change i < 16777218 at b; omega)
     exact e.trans ((R5.low_node _ _ 0 i (by decide)).trans (RungC.refNode o m r 0 i (by decide)).symm)

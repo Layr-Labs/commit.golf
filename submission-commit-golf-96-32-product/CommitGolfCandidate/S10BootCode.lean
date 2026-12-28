@@ -15,7 +15,7 @@ def fastSetup : List HOp := [
   .addi .x19 .x15 0,
   .addi .x24 .x0 512,
   .addi .x25 .x0 8,
-  .addi .x27 .x0 3,
+  .lui .x4 10923,
   .slli .x1 .x16 29,
   .lui .x16 1048574,
   .add .x2 .x1 .x16,
@@ -25,10 +25,10 @@ def fastSetup : List HOp := [
   .lui .x3 393216,
   .addi .x3 .x3 3656,
   .add .x3 .x12 .x3,
-  .addi .x4 .x0 6,
+  .addi .x4 .x4 2731,
   .addi .x10 .x0 92,
   .addi .x9 .x13 1024]
-theorem fastSetupFacts : hValid abiRegs fastSetup ∧ scan 21131 (fastSetup.map HOp.code) ∧ (fastSetup.map HOp.code).length=16 ∧ clocks (fastSetup.map HOp.code)=16 := by decide +kernel
+theorem fastSetupFacts : hValid abiRegs fastSetup ∧ scan 21195 (fastSetup.map HOp.code) ∧ (fastSetup.map HOp.code).length=16 ∧ clocks (fastSetup.map HOp.code)=16 := by decide +kernel
 def capMap : HMap | .x0=>some 0 | .x1=>some (W tableBase) | _=>none
 def capInit : List HOp := [
   .lui .x28 1048574,

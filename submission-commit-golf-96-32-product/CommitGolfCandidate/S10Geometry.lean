@@ -5,25 +5,39 @@ open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 open CommitGolfCandidate.S4 (nodeIndex span childPos radix)
 
 theorem binaryWord (g lo j : Nat) (bg : g<2) (bl : lo<128) (bj : j<7) :
-    slotWord (1024*g+8*lo+j)= rowAddress (7*g+j+1) (lo/2^(j+1))+32*(1-(lo/2^j)%2) := by
+    slotWord (1024*g+8*lo+j) + shiftBias g lo j = rowAddress (7*g+j+1) (lo/2^(j+1))+32*(1-(lo/2^j)%2) := by
   unfold slotWord
   rw [if_pos (by omega),show (1024*g+8*lo+j)/1024=g by omega,
     show (1024*g+8*lo+j)%8=j by omega,if_neg (by omega),show (1024*g+8*lo+j)%1024/8=lo by omega]
+  have bounded : shiftBias g lo j ≤ 48*lo := by
+    unfold shiftBias
+    split
+    · exact Nat.zero_le _
+    · exact Nat.div_le_self _ _
+  exact Nat.sub_add_cancel (by unfold rowAddress tdBase; omega)
 
 theorem holeValue (i c : Nat) (hc : c<3) :
     slotWord (holeSlot i c)=holeWord (i%6+6*c) := by
   have k : holeSlot i c<2048:=by unfold holeSlot;omega
   unfold slotWord;rw [if_pos k];dsimp only
-  rw [if_pos (by unfold holeSlot;omega),show holeSlot i c/8=i%6+6*c by unfold holeSlot;omega]
+  rw [if_pos (by unfold holeSlot;omega),show decodeHole (holeSlot i c/8)=i%6+6*c by unfold decodeHole holeSlot;omega]
 
 private theorem bigWord (i h : Nat) (bh : h<14) :
-    slotWord (virtualSlot i (h+3))=
+    slotWord (virtualSlot i (h+3)) + shiftBias (group h) (blockIndex i (group h)%128) (part h) =
     rowAddress (h+1) ((blockIndex i (group h)%128)/2^(part h+1))+
       32*(1-((blockIndex i (group h)%128)/2^(part h))%2) := by
   simp only [virtualSlot,show ¬h+3=1 by omega,show ¬h+3=2 by omega,show ¬h+3=17 by omega,ite_false,Nat.add_sub_cancel,Nat.mod_eq_of_lt bh]
   unfold tableRow
   rw [binaryWord (group h) (blockIndex i (group h)%128) (part h) (by unfold group;omega) (Nat.mod_lt _ (by decide)) (Nat.mod_lt _ (by decide))]
   rw [show 7*group h+part h=h by unfold group part;omega]
+
+/-- Offset the old serializer would form by starting a new bank
+of seven levels. This quantity is used only for address accounting. -/
+private def bankOffset (i h : Nat) := (blockIndex i (group h)/128)*6144/2^(part h)
+
+private theorem highSplit (i h : Nat) (bh : h<14) :
+    high i h = shiftBias (group h) (blockIndex i (group h)%128) (part h) + bankOffset i h := by
+  interval_cases h <;> simp [high,shiftBias,bankOffset,blockIndex,group,part] <;> omega
 
 theorem sourceEq (i : Index) (q : Nat) (bq : q<17) : logicalSource i.val q=targetAddr i q := by
   by_cases z:q=0
@@ -53,11 +67,13 @@ theorem sourceEq (i : Index) (q : Nat) (bq : q<17) : logicalSource i.val q=targe
   let h:=q-3
   have b:h<14:=by dsimp [h];omega
   have e:q=h+3:=by dsimp [h];omega
-  rw [logicalSource,if_neg z,if_neg bottom,show virtualSlot i.val q=virtualSlot i.val (h+3) by rw [←e],bigWord _ _ b,e]
+  rw [logicalSource,if_neg z,if_neg bottom]
+  change slotWord (virtualSlot i.val q) + high i.val h = targetAddr i q
+  rw [e,highSplit i.val h b,← Nat.add_assoc,bigWord _ _ b]
   let u : Fin 14:=⟨h,b⟩
   change rowAddress (u.val+1) ((blockIndex i.val (group u.val)%128)/2^(part u.val+1))+
-    32*(1-((blockIndex i.val (group u.val)%128)/2^(part u.val))%2)+high i.val ((u.val+3)-3)=targetAddr i (u.val+3)
+    32*(1-((blockIndex i.val (group u.val)%128)/2^(part u.val))%2)+bankOffset i.val u.val=targetAddr i (u.val+3)
   clear_value u
-  fin_cases u <;> simp [rowAddress,targetAddr,peerLane,nodeIndex,childPos,span,radix,high,part,group,blockIndex] <;> omega
+  fin_cases u <;> simp [rowAddress,targetAddr,peerLane,nodeIndex,childPos,span,radix,bankOffset,part,group,blockIndex] <;> omega
 
 end CommitGolfCandidate.S10

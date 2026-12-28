@@ -13,16 +13,44 @@ open S4.Machine (W)
 and 72..95 are zero and its word 64 holds the layer's second tag, so the second call reads exactly the
 continuation block and writes the node. No lane leaves a tag in the destination row, so the layer
 needs neither the odd lanes' clearing store nor a closing store. -/
-def lane0Ops (j : Nat) : List Instr :=
+/-- Two consecutive banks share one 4,032-byte destination increment.
+    The second bank addresses 42 earlier locations with negative offsets. -/
+def bias0 (back : Bool) : Nat := if back then 2016 else 0
+def outDisp (back : Bool) (j : Nat) : BitVec 12 :=
+  im (gap j + 4096 - bias0 back)
+private theorem outDisp_ok : ∀ back : Bool, ∀ j : Fin 42,
+    W (bias0 back) + signExtend12 (outDisp back j.val) = W (gap j.val) := by decide +kernel
+def lane0Ops (back : Bool) (j : Nat) : List Instr :=
   [.SD .x21 .x29 (srcIm0 j),.ADDI .x10 .x21 (srcIm1 j),.ADDI .x12 .x24 0,.ECALL,.ADDI .x10 .x12 0,
-   .ADDI .x12 .x22 (im (gap j))]++replyOps true
-def lane0PC (tail : Bool) (j : Nat) := origin 0 tail+10*j
-def Sites0 : Prop :=
-  R4.hasOp (entry 0+(header 0).length) (.SD .x24 .x1 64)=true ∧ lane0PC false 42=latch 0-(closeOps 0).length ∧
-  lane0PC true (validLanes 0 true)=ending 0 ∧
-  ∀ tail : Bool,∀ j:Fin 42,j.val<validLanes 0 tail → R4.listed (lane0PC tail j) (lane0Ops j)=true
-instance : Decidable Sites0:=inferInstanceAs (Decidable (_∧_∧_∧_))
-theorem sites0 : Sites0 := by decide +kernel
+   .ADDI .x12 .x22 (outDisp back j)]++replyOps true
+private theorem tagSite0 : R4.hasOp (entry 0+(header 0).length) (.SD .x24 .x1 64)=true := by decide +kernel
+private theorem firstSites0 : ∀ j : Fin 42,
+    R4.listed (209044+10*j.val) (lane0Ops false j.val)=true := by decide +kernel
+private theorem secondSites0 : ∀ j : Fin 42,
+    R4.listed (209466+10*j.val) (lane0Ops true j.val)=true := by decide +kernel
+private theorem tailSites0 : ∀ j : Fin 42, j.val<6 →
+    R4.listed (250679+10*j.val) (lane0Ops false j.val)=true := by decide +kernel
+
+/-- Source banks and the comparison against the final source are unchanged.
+    The destination register is ahead by one bank only in the second half. -/
+structure Regs0 (d : Height) (b : Nat) (back : Bool) (s : MachineState) extends Mode s : Prop where
+  src : s.getReg .x21=W (srcAddr d (42*b)+2048)
+  dst : s.getReg .x22=W (dstAddr d (42*b)+bias0 back)
+  mask : s.getReg .x30=S5Machine.heldMask d
+  tag : ∀ j:Fin 16,j.val<calls d → s.getReg (tagReg j)=tagWord d j
+  limit : s.getReg .x20=W (srcAddr d (42*(count d/42))+2048)
+  stride : s.getReg .x27=4032
+  scratch : s.getReg .x24=W scratchBase
+private theorem loose0 : ∀ j:Fin 16,tagReg j≠.x10 ∧ tagReg j≠.x12 ∧ tagReg j≠.x31 ∧
+    tagReg j≠.x21 ∧ tagReg j≠.x22 := by decide
+theorem Regs0.stable {s u d b back} (z:Regs0 d b back s) (stay:Stable s u) : Regs0 d b back u := by
+  refine ⟨z.toMode.stable stay,(stay _ (by decide) (by decide) (by decide)).trans z.src,
+    (stay _ (by decide) (by decide) (by decide)).trans z.dst,(stay _ (by decide) (by decide) (by decide)).trans z.mask,
+    ?_,(stay _ (by decide) (by decide) (by decide)).trans z.limit,
+    (stay _ (by decide) (by decide) (by decide)).trans z.stride,(stay _ (by decide) (by decide) (by decide)).trans z.scratch⟩
+  intro j inside;obtain ⟨a,b,c,_⟩:=loose0 j;exact (stay _ a b c).trans (z.tag j inside)
+private theorem unshifted0 {s d b} (r:LaneRegs d b s) : Regs0 d b false s :=
+  ⟨r.toMode,r.src,r.dst,r.mask,r.tag,r.limit,r.stride,r.scratch⟩
 -- The memory facts a layer-0 lane needs: the tree so far, the finished parents, the empty parent row,
 -- and the scratch window's constant words.
 structure Inv0 (o : Oracle) (base : Nat→Output) (salt : MachineState) (d : Height) (p : Nat) (s : MachineState) : Prop where
@@ -42,11 +70,11 @@ private theorem offset (base n : Nat) (small:n<2048) : W base+signExtend12 (im n
   R4.add_signExtend12_ofNat_small base n small
 private theorem srcDisp0 : ∀ j:Fin 42, W 2048+signExtend12 (srcIm0 j.val)=W (96*j.val+64) := by decide +kernel
 private theorem srcDisp1 : ∀ j:Fin 42, W 2048+signExtend12 (srcIm1 j.val)=W (96*j.val) := by decide +kernel
-theorem lane0 (o : Oracle) (d : Height) (cut:S5Machine.chained d) (two:calls d=2) (b j P : Nat) (n:j<42)
-    (hp:42*b+j<count d) (s salt : MachineState) (base : Nat→Output) (reg:LaneRegs d b s)
+theorem lane0 (o : Oracle) (d : Height) (cut:S5Machine.chained d) (two:calls d=2) (b j P : Nat) (back : Bool) (n:j<42)
+    (hp:42*b+j<count d) (s salt : MachineState) (base : Nat→Output) (reg:Regs0 d b back s)
     (scr:s.getReg .x24=W scratchBase) (ip:s.pc=pcAt P) (inv:Inv0 o base salt d (42*b+j) s)
-    (enc:R4.listed P (lane0Ops j)) :
-    ∃ u,Run o s u 10 24 2 ∧ u.pc=pcAt (P+10) ∧ LaneRegs d b u ∧ u.getReg .x24=W scratchBase ∧
+    (enc:R4.listed P (lane0Ops back j)) :
+    ∃ u,Run o s u 10 24 2 ∧ u.pc=pcAt (P+10) ∧ Regs0 d b back u ∧ u.getReg .x24=W scratchBase ∧
       Inv0 o base salt d (42*b+j+1) u := by
   set p:=42*b+j with hpdef
   let src:=srcAddr d p;let dst:=dstAddr d p
@@ -74,11 +102,11 @@ theorem lane0 (o : Oracle) (d : Height) (cut:S5Machine.chained d) (two:calls d=2
     change R4.hasOp (P+3) .ECALL=true at h;simpa [replyOps,R4.listed,List.finRange_succ] using h
   have mv:R4.Site (P+4) (.ADDI .x10 .x12 0):=by
     have z:=R4.listHere enc 4 (by simp [lane0Ops,replyOps]);simpa [lane0Ops,replyOps,R4.Site,R4.Here] using z
-  have ptr3:R4.Site (P+5) (.ADDI .x12 .x22 (im (gap j))):=by
+  have ptr3:R4.Site (P+5) (.ADDI .x12 .x22 (outDisp back j)):=by
     have z:=R4.listHere enc 5 (by simp [lane0Ops,replyOps]);simpa [lane0Ops,replyOps,R4.Site,R4.Here] using z
   have call2:R4.listed (P+6) (replyOps true):=by
     have z:=(RungA.Kernel.listed_take (a:=[.SD .x21 .x29 (srcIm0 j),.ADDI .x10 .x21 (srcIm1 j),.ADDI .x12 .x24 0,.ECALL,
-      .ADDI .x10 .x12 0,.ADDI .x12 .x22 (im (gap j))]) (b:=replyOps true) enc).2
+      .ADDI .x10 .x12 0,.ADDI .x12 .x22 (outDisp back j)]) (b:=replyOps true) enc).2
     simpa using z
   -- tag the source window
   have t0:s.getReg .x29=tagWord d 0:=reg.tag 0 (by rw [two];decide)
@@ -121,8 +149,8 @@ theorem lane0 (o : Oracle) (d : Height) (cut:S5Machine.chained d) (two:calls d=2
   obtain ⟨set1,py,ym,y10,ry⟩:=pointer o z (P+4) scratchBase .x10 .x12 0 (by decide) pz mv add
   have y22:y.getReg .x22=s.getReg .x22:=
     (ry _ (by decide)).trans ((rz _ (by decide)).trans (stable1 _ (by decide) (by decide) (by decide)))
-  have a3:y.getReg .x22+signExtend12 (im (gap j))=W dst:=by
-    rw [y22,reg.dst,offset _ _ (by unfold gap;omega),←dstCalc]
+  have a3:y.getReg .x22+signExtend12 (outDisp back j)=W dst:=by
+    rw [y22,reg.dst,wAdd,BitVec.add_assoc,outDisp_ok back ⟨j,n⟩,←wAdd,←dstCalc]
   let x:=(y.setReg .x12 (W dst)).setPC (y.pc+4)
   obtain ⟨set2,px,xm,x12,rx⟩:=pointer o y (P+5) dst .x12 .x22 _ (by decide) py ptr3 a3
   have x10:x.getReg .x10=W scratchBase:=(rx _ (by decide)).trans y10
@@ -184,47 +212,166 @@ theorem lane0 (o : Oracle) (d : Height) (cut:S5Machine.chained d) (two:calls d=2
   · exact (chain (scratchBase+32) 32 (by decide) (Or.inr (by omega)) (Or.inr le_rfl) (Or.inr (by omega))).trans inv.low
   · exact (chain (scratchBase+64) 8 (by decide) (Or.inr (by omega)) (Or.inr (by omega)) (Or.inr (by omega))).trans inv.tag
   · exact (chain (scratchBase+72) 24 (by decide) (Or.inr (by omega)) (Or.inr (by omega)) (Or.inr (by omega))).trans inv.high
-theorem rows0 (o : Oracle) (tail : Bool) (b k : Nat) (len:k≤validLanes 0 tail) (room:42*b+k≤count (height 0))
-    (s salt : MachineState) (base : Nat→Output) (ip:s.pc=pcAt (origin 0 tail)) (regs:LaneRegs (height 0) b s)
-    (scr:s.getReg .x24=W scratchBase) (st:Inv0 o base salt (height 0) (42*b) s) :
-    ∃ t,Run o s t (10*k) (24*k) (2*k) ∧ t.pc=pcAt (lane0PC tail k) ∧ LaneRegs (height 0) b t ∧
-      t.getReg .x24=W scratchBase ∧ Inv0 o base salt (height 0) (42*b+k) t := by
+/-- A bank executes at one of three concrete addresses. All three use
+    the same scratch window and identical logical lane order. -/
+theorem rows0 (o : Oracle) (p : Nat) (back : Bool) (b k : Nat)
+    (len:k≤42) (room:42*b+k≤count (height 0))
+    (enc:∀ j : Fin 42, j.val<k → R4.listed (p+10*j.val) (lane0Ops back j.val)=true)
+    (s salt : MachineState) (base : Nat→Output) (ip:s.pc=pcAt p) (regs:Regs0 (height 0) b back s)
+    (st:Inv0 o base salt (height 0) (42*b) s) :
+    ∃ t,Run o s t (10*k) (24*k) (2*k) ∧ t.pc=pcAt (p+10*k) ∧ Regs0 (height 0) b back t ∧
+      Inv0 o base salt (height 0) (42*b+k) t := by
   induction k with
   | zero=>
-    refine ⟨s,by simpa only [Nat.mul_zero] using S5Machine.runs_id .commit true o s,?_,regs,scr,st⟩
-    rw [show lane0PC tail 0=origin 0 tail from by simp [lane0PC]];exact ip
+    refine ⟨s,by simpa only [Nat.mul_zero] using S5Machine.runs_id .commit true o s,?_,regs,st⟩
+    simpa only [Nat.mul_zero,Nat.add_zero] using ip
   | succ k ih=>
-    obtain ⟨a,head,pa,ra,xa,sa⟩:=ih (by omega) (by omega)
-    have n42:k<42:=by unfold validLanes at len;split at len <;> omega
-    obtain ⟨t,run,pt,rt,xt,st'⟩:=lane0 o (height 0) (chained 0) (by decide) b k (lane0PC tail k) n42 (by omega) a salt base
-      ra xa pa sa (sites0.2.2.2 tail ⟨k,n42⟩ (by change k<validLanes 0 tail;omega))
-    refine ⟨t,?_,pt.trans (congrArg pcAt (by unfold lane0PC;ring)),rt,xt,st'⟩
+    obtain ⟨a,head,pa,ra,sa⟩:=ih (by omega) (by omega) (fun j hj=>enc j (by omega))
+    have n42:k<42:=by omega
+    obtain ⟨t,run,pt,rt,_,st'⟩:=lane0 o (height 0) (chained 0) (by decide) b k (p+10*k) back n42
+      (by omega) a salt base ra ra.scratch pa sa (enc ⟨k,n42⟩ (by change k<k+1;omega))
+    refine ⟨t,?_,pt.trans (congrArg pcAt (by omega)),rt,st'⟩
     have total:=S5Machine.runs_comp head run
-    convert total using 1 <;> ring
-theorem bulk0 (o : Oracle) (k : Nat) (bk:k≤count (height 0)/42)
-    (s salt : MachineState) (base : Nat→Output) (pc:s.pc=pcAt (loop 0)) (r:LaneRegs (height 0) 0 s)
-    (scr:s.getReg .x24=W scratchBase) (init:Inv0 o base salt (height 0) 0 s) :
-    ∃ t,Run o s t (423*k) (423*k+7*(84*k)) (84*k) ∧ t.pc=pcAt (if k<count (height 0)/42 then loop 0 else origin 0 true) ∧
-      LaneRegs (height 0) k t ∧ t.getReg .x24=W scratchBase ∧ Inv0 o base salt (height 0) (42*k) t := by
+    convert total using 1 <;> omega
+
+private def shiftOps0 : Bool → List Instr
+ | false => [.ADD .x21 .x21 .x27,.ADD .x22 .x22 .x27]
+ | true => [.ADD .x21 .x21 .x27]
+private def shiftPC0 : Bool → Nat
+ | false => 209464
+ | true => 209886
+private theorem shifts0 : ∀ back : Bool, R4.listed (shiftPC0 back) (shiftOps0 back)=true := by decide +kernel
+private theorem advance0 (o : Oracle) (d : Height) (b : Nat) (back : Bool) (s : MachineState)
+    (pc : s.pc=pcAt (shiftPC0 back)) (z : Regs0 d b back s) :
+    ∃ u,Run o s u (shiftOps0 back).length (shiftOps0 back).length 0 ∧
+      u.pc=pcAt (shiftPC0 back+(shiftOps0 back).length) ∧ u.mem=s.mem ∧ Regs0 d (b+1) (!back) u := by
+  obtain ⟨go,atEnd,mem⟩:=linear o s _ (shiftOps0 back) pc (by cases back <;> decide) (shifts0 back)
+  let t:=(shiftOps0 back).foldl execInstrBr s
+  have keep (q : Reg) (j:q≠.x21) (k:q≠.x22) : t.getReg q=s.getReg q:=by
+    cases back <;> simp only [t,shiftOps0,List.foldl_cons,List.foldl_nil,execInstrBr,MachineState.getReg_setPC,
+      MachineState.getReg_setReg_ne _ _ _ _ j.symm,MachineState.getReg_setReg_ne _ _ _ _ k.symm]
+  refine ⟨t,go,atEnd,mem,
+    ⟨⟨(keep _ (by decide) (by decide)).trans z.compress,(keep _ (by decide) (by decide)).trans z.length,
+      (keep _ (by decide) (by decide)).trans z.kind⟩,?_,?_,(keep _ (by decide) (by decide)).trans z.mask,?_,
+      (keep _ (by decide) (by decide)).trans z.limit,(keep _ (by decide) (by decide)).trans z.stride,
+      (keep _ (by decide) (by decide)).trans z.scratch⟩⟩
+  · have eq : t.getReg .x21=s.getReg .x21+s.getReg .x27 := by
+      cases back <;> simp only [t,shiftOps0,List.foldl_cons,List.foldl_nil,execInstrBr,MachineState.getReg_setPC,
+        MachineState.getReg_setReg_ne _ _ _ _ (by decide : Reg.x22≠.x21),MachineState.getReg_setReg_eq (by decide : Reg.x21≠.x0)]
+    rw [eq,z.src,z.stride,show (4032:Word)=W 4032 from rfl,←BitVec.ofNat_add]
+    apply congrArg W;unfold srcAddr S5Machine.rowAddress;omega
+  · cases back with
+    | false =>
+      have eq : t.getReg .x22=s.getReg .x22+s.getReg .x27 := by
+        simp only [t,shiftOps0,List.foldl_cons,List.foldl_nil,execInstrBr,MachineState.getReg_setPC,
+          MachineState.getReg_setReg_eq (by decide : Reg.x22≠.x0),
+          MachineState.getReg_setReg_ne _ _ _ _ (by decide : Reg.x21≠.x22),
+          MachineState.getReg_setReg_ne _ _ _ _ (by decide : Reg.x21≠.x27)]
+      rw [eq,z.dst,z.stride,show (4032:Word)=W 4032 from rfl,←BitVec.ofNat_add]
+      apply congrArg W;rw [dst_floor,dst_floor]
+      change floorAt d.val (42*b)+0+4032=floorAt d.val (42*(b+1))+2016
+      unfold floorAt;omega
+    | true =>
+      have eq : t.getReg .x22=s.getReg .x22 := by
+        simp only [t,shiftOps0,List.foldl_cons,List.foldl_nil,execInstrBr,MachineState.getReg_setPC,
+          MachineState.getReg_setReg_ne _ _ _ _ (by decide : Reg.x21≠.x22)]
+      rw [eq,z.dst];apply congrArg W;rw [dst_floor,dst_floor]
+      change floorAt d.val (42*b)+2016=floorAt d.val (42*(b+1))+0
+      unfold floorAt;omega
+  · intro j bj;obtain ⟨_,_,_,c,e⟩:=loose0 j;exact (keep _ c e).trans (z.tag j bj)
+
+private theorem branchSite0 :
+    S5Machine.decoded 209887=some (.base (.BNE .x21 .x20 (S5Machine.disp13 209887 209044))) ∧
+    pcAt 209887+signExtend13 (S5Machine.disp13 209887 209044)=pcAt 209044 := by decide +kernel
+private theorem branch0 (o : Oracle) (b : Nat) (s : MachineState) (bound : b≤520)
+    (pc : s.pc=pcAt 209887) (z : Regs0 (height 0) b false s) :
+    ∃ u,Run o s u 1 1 0 ∧ u.pc=pcAt (if b<520 then 209044 else 209888) ∧ u.mem=s.mem ∧
+      Regs0 (height 0) b false u := by
+  have found:=S5Machine.decoded_site (by decide : 209887<261754) branchSite0.1 s pc
+  have n : count (height 0)/42=520 := by decide
+  by_cases more : b<520
+  · have different : s.getReg .x21≠s.getReg .x20 := by
+      intro eq
+      rw [z.src,z.limit,n] at eq
+      have small (k : Nat) (hk:k≤520) : srcAddr (height 0) (42*k)+2048<2^64 := by
+        have ok:42*k<count (height 0):=by rw [show count (height 0)=21846 by decide];omega
+        have bf:=(S5Machine.buffers ok).1
+        change srcAddr (height 0) (42*k)+96≤2^36 at bf;omega
+      have v:=congrArg BitVec.toNat eq
+      unfold W at v
+      rw [BitVec.toNat_ofNat,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (small b bound),Nat.mod_eq_of_lt (small 520 le_rfl)] at v
+      unfold srcAddr S5Machine.rowAddress at v;omega
+    have ne:(s.getReg .x21 != s.getReg .x20)=true:=bne_iff_ne.mpr different
+    have step:ordinaryStep s (.base (.BNE .x21 .x20 (S5Machine.disp13 209887 209044)))=
+        some (s.setPC (pcAt 209044)):=by
+      change some (if s.getReg .x21 != s.getReg .x20 then s.setPC (s.pc+signExtend13 _) else _)=_
+      rw [ne,ite_eq_left (rfl : true=true),pc,branchSite0.2]
+    rw [ite_eq_left more]
+    exact ⟨_,S5Machine.runs_step found step,rfl,rfl,z.stable (fun _ _ _ _=>rfl)⟩
+  · have eq:s.getReg .x21=s.getReg .x20:=by rw [z.src,z.limit,n,show b=520 by omega]
+    have stop:(s.getReg .x21 != s.getReg .x20)=false:=bne_eq_false_iff_eq.mpr eq
+    have step:ordinaryStep s (.base (.BNE .x21 .x20 (S5Machine.disp13 209887 209044)))=
+        some (s.setPC (pcAt 209888)):=by
+      change some (if s.getReg .x21 != s.getReg .x20 then _ else s.setPC (s.pc+4))=_
+      rw [stop,ite_eq_right (by decide : ¬false=true),pc,S5Machine.pc_succ]
+    rw [ite_eq_right more]
+    exact ⟨_,S5Machine.runs_step found step,rfl,rfl,z.stable (fun _ _ _ _=>rfl)⟩
+
+private theorem jump0 (o : Oracle) (p q : Nat) (s : MachineState)
+    (ip : s.pc=pcAt p) (inside : p<261754)
+    (code : S5Machine.decoded p=some (.base (.JAL .x0 (S5Machine.disp21 p q))))
+    (target : pcAt p+signExtend21 (S5Machine.disp21 p q)=pcAt q) :
+    Run o s (s.setPC (pcAt q)) 1 1 0 := by
+  have found:=S5Machine.decoded_site inside code s ip
+  have step:ordinaryStep s (.base (.JAL .x0 (S5Machine.disp21 p q)))=some (s.setPC (pcAt q)):=by
+    change some (s.setPC (s.pc+signExtend21 _))=_
+    rw [ip,target]
+  exact S5Machine.runs_step found step
+
+/-- Every pair of 42-lane banks uses 840 lane instructions, three
+    pointer increments and one short branch, executing 168 calls. -/
+theorem bulk0 (o : Oracle) (k : Nat) (bk:k≤260)
+    (s salt : MachineState) (base : Nat→Output) (pc:s.pc=pcAt 209044) (r:Regs0 (height 0) 0 false s)
+    (init:Inv0 o base salt (height 0) 0 s) :
+    ∃ t,Run o s t (844*k) (2020*k) (168*k) ∧ t.pc=pcAt (if k<260 then 209044 else 209888) ∧
+      Regs0 (height 0) (2*k) false t ∧ Inv0 o base salt (height 0) (42*(2*k)) t := by
+  have cnt : count (height 0)=21846:=by decide
   induction k with
   | zero=>
-    refine ⟨s,by simpa only [Nat.mul_zero,Nat.add_zero] using S5Machine.runs_id .commit true o s,?_,r,scr,init⟩
-    rw [if_pos (show 0<count (height 0)/42 by decide)];exact pc
+    refine ⟨s,by simpa only [Nat.mul_zero] using S5Machine.runs_id .commit true o s,?_,r,init⟩
+    rw [ite_eq_left (show 0<260 by decide)];exact pc
   | succ k ih=>
-    have more:k<count (height 0)/42:=by omega
-    obtain ⟨a,pre,pa,ra,xa,sa⟩:=ih more.le
-    rw [if_pos more] at pa
-    obtain ⟨b,bank,pb,rb,xb,sb⟩:=rows0 o false k 42 le_rfl (by omega) a salt base pa ra xa sa
-    rw [sites0.2.1] at pb
-    obtain ⟨c,inc,pc',mc,rc,kc⟩:=bump o 0 k b more pb rb
-    obtain ⟨t,edge,pt,mt,rt,kt⟩:=branch o 0 (k+1) c bk pc' rc
-    have total:=S5Machine.runs_comp (S5Machine.runs_comp (S5Machine.runs_comp pre bank) inc) edge
-    refine ⟨t,?_,by simpa only [decide_eq_true_eq] using pt,rt,(kt _).trans ((kc _ (by decide) (by decide)).trans xb),
-      (sb.same (mt.trans mc))⟩
-    convert total using 1 <;> simp [closeOps] <;> omega
+    have more:k<260:=by omega
+    obtain ⟨a,pre,pa,ra,sa⟩:=ih more.le
+    rw [ite_eq_left more] at pa
+    obtain ⟨b,first,pb,rb,sb⟩:=rows0 o 209044 false (2*k) 42 le_rfl (by omega)
+      (fun j _=>firstSites0 j) a salt base pa ra sa
+    obtain ⟨c,inc1,pc',mc,rc⟩:=advance0 o (height 0) (2*k) false b pb rb
+    rw [show 42*(2*k)+42=42*(2*k+1) by omega] at sb
+    obtain ⟨d,second,pd,rd,sd⟩:=rows0 o 209466 true (2*k+1) 42 le_rfl (by omega)
+      (fun j _=>secondSites0 j) c salt base pc' rc (sb.same mc)
+    obtain ⟨e,inc2,pe,me,re⟩:=advance0 o (height 0) (2*k+1) true d pd rd
+    obtain ⟨t,edge,pt,mt,rt⟩:=branch0 o (2*k+1+1) e (by omega) pe re
+    change Run o b c 2 2 0 at inc1
+    change Run o d e 1 1 0 at inc2
+    have total:=S5Machine.runs_comp (S5Machine.runs_comp (S5Machine.runs_comp
+      (S5Machine.runs_comp (S5Machine.runs_comp pre first) inc1) second) inc2) edge
+    rw [show 2*k+1+1=2*(k+1) by omega] at rt
+    rw [show 42*(2*k+1)+42=42*(2*(k+1)) by omega] at sd
+    simp only [show (2*k+1+1<520) ↔ k+1<260 by omega] at pt
+    refine ⟨t,?_,pt,rt,sd.same (mt.trans me)⟩
+    convert total using 1 <;> omega
 def scratchKnown : KnownRegs := fun r=>if r=.x24 then some (W scratchBase) else none
 theorem scratch_kept : ((header 0).foldl S5Machine.knownStep scratchKnown) .x24=some (W scratchBase) := by decide +kernel
-def stage0Steps := (header 0).length+1+423*(count (height 0)/42)+10*(count (height 0)%42)
+def stage0Steps := (header 0).length+1+1+844*260+1+10*6
+private theorem closeStageCost {o : Oracle} {s t : MachineState} {a b c : Nat}
+    (r : Run o s t a b c) (ha : a=stage0Steps)
+    (hb : b=stage0Steps+7*(count (height 0)*calls (height 0)))
+    (hc : c=count (height 0)*calls (height 0)) :
+    Run o s t stage0Steps (stage0Steps+7*(count (height 0)*calls (height 0))) (count (height 0)*calls (height 0)) := by
+  rw [ha,hb,hc] at r
+  exact r
+
 theorem stage0 (o : Oracle) (s salt : MachineState) (base : Nat→Output) (ip:s.pc=pcAt (entry 0)) (mode:Mode s)
     (scr:s.getReg .x24=W scratchBase) (known:TreeState o.compression base salt 8 s) (blank:Fresh (words s) (floorAt 8 0))
     (low:readBuffer s (scratchBase+32) 32=0) (high:readBuffer s (scratchBase+72) 24=0) :
@@ -245,7 +392,7 @@ theorem stage0 (o : Oracle) (s salt : MachineState) (base : Nat→Output) (ip:s.
   -- the prelude stores the layer's second tag into the scratch window
   have t1:a.getReg .x1=tagWord (height 0) ⟨1,by omega⟩:=r0.tag ⟨1,by omega⟩ (by decide)
   obtain ⟨store,pb,regs,mem⟩:=singleStore o a (entry 0+(header 0).length) (scratchBase+64) .x24 .x1 64 _ p0
-    (R4.hasOp_sound sites0.1) (by rw [xa];exact (BitVec.ofNat_add ..).symm) t1 (by decide) (by decide)
+    (R4.hasOp_sound tagSite0) (by rw [xa];exact (BitVec.ofNat_add ..).symm) t1 (by decide) (by decide)
   let b:=(a.setMem (W (scratchBase+64)) (tagWord (height 0) ⟨1,by omega⟩)).setPC (a.pc+4)
   have lp:entry 0+(header 0).length+1=loop 0:=by decide
   rw [lp] at pb
@@ -265,16 +412,23 @@ theorem stage0 (o : Oracle) (s salt : MachineState) (base : Nat→Output) (ip:s.
     · rw [S5Machine.read_congr_mem _ _ _ _ mem,
         S5Machine.read_word (a.setMem (W (scratchBase+64)) (tagWord (height 0) ⟨1,by omega⟩)) (scratchBase+64) (by decide)]
       exact MachineState.getMem_setMem_eq
-  -- the loop, the tail, and the closed level
-  have cnt:count (height 0)=21846:=by decide
-  obtain ⟨c,blocks,pc1,rc,xc,sc⟩:=bulk0 o (count (height 0)/42) le_rfl b salt base pb rb xb inv
-  rw [if_neg (show ¬count (height 0)/42<count (height 0)/42 by omega)] at pc1
-  obtain ⟨t,body,pt,rt,_,st⟩:=rows0 o true (count (height 0)/42) (count (height 0)%42) (by simp [validLanes])
-    (by omega) c salt base pc1 rc xc sc
-  rw [show 42*(count (height 0)/42)+count (height 0)%42=count (height 0) by omega] at st
-  have ends:lane0PC true (count (height 0)%42)=ending 0:=sites0.2.2.1
+  -- Enter and leave the detached loop exactly once. The final six
+  -- lanes use their original instructions and their original address.
+  have toPair:=jump0 o (loop 0) 209044 b pb (by decide) (by decide +kernel) (by decide +kernel)
+  let q:=b.setPC (pcAt 209044)
+  have rq:Regs0 (height 0) 0 false q:=(unshifted0 rb).stable (fun _ _ _ _=>rfl)
+  obtain ⟨c,blocks,pc1,rc,sc⟩:=bulk0 o 260 le_rfl q salt base rfl rq (inv.same rfl)
+  rw [ite_eq_right (show ¬260<260 by decide)] at pc1
+  have toTail:=jump0 o 209888 250679 c pc1 (by decide) (by decide +kernel) (by decide +kernel)
+  let v:=c.setPC (pcAt 250679)
+  have rv:Regs0 (height 0) 520 false v:=rc.stable (fun _ _ _ _=>rfl)
+  obtain ⟨t,body,pt,rt,st⟩:=rows0 o 250679 false 520 6 (by decide) (by decide)
+    tailSites0 v salt base rfl rv (sc.same rfl)
+  rw [show 42*520+6=count (height 0) by decide] at st
+  have ends:250679+10*6=ending 0:=by decide
   refine ⟨t,?_,pt.trans (congrArg pcAt ends),rt.toMode,rt.stride,rt.scratch,S5Machine.close_level st.tree st.done,?_⟩
-  · have run:=S5Machine.runs_comp (S5Machine.runs_comp (S5Machine.runs_comp head store) blocks) body
-    convert run using 1 <;> decide
+  · have run:=S5Machine.runs_comp (S5Machine.runs_comp (S5Machine.runs_comp
+      (S5Machine.runs_comp (S5Machine.runs_comp head store) toPair) blocks) toTail) body
+    exact closeStageCost run (by decide +kernel) (by decide +kernel) (by decide +kernel)
   · intro i lo hi;exact st.fresh i ((end_floor (height 0) (chained 0)).trans lo) hi
 end CommitGolfCandidate.RungD.Stream
