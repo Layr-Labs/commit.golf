@@ -25,9 +25,22 @@ theorem Mode.stable {s u} (m:Mode s) (stay:Stable s u) : Mode u :=
 def tags : List Reg := [.x1,.x3,.x4,.x6,.x7,.x28,.x8,.x9,.x19,.x14,.x15,.x16,.x17,.x26,.x27]
 def tagReg (j : Nat) := if j=0 then Reg.x29 else tags[j-1]?.getD .x29
 private theorem tagStable : ∀ j:Fin 16,tagReg j≠.x10 ∧ tagReg j≠.x12 ∧ tagReg j≠.x31 := by decide
+/-- One unrolled group reuses the same 42-lane address geometry.
+    Heights 8 and 9 run ten banks. Heights 10 and 11 run five banks,
+    with a short last destination advance. -/
+def bankPeriod (d : Height) : Nat :=
+  if d.val < 10 then 10 else if d.val < 12 then 5 else if d.val < 14 then 2 else 1
+def bankIndex (d : Height) (b : Nat) := b % bankPeriod d
+def oddBank (j : Nat) : Bool := decide (j%2=1)
+def ahead (d : Height) (b : Nat) := oddBank (bankIndex d b)
+def dstBias (back : Bool) : Nat := if back then 2016 else 0
+theorem bankIndex_lt (d : Height) (b : Nat) : bankIndex d b < bankPeriod d :=
+  Nat.mod_lt _ (by unfold bankPeriod; split_ifs <;> decide)
+theorem bankIndex_zero (d : Height) : bankIndex d 0=0 := Nat.zero_mod _
+
 structure LaneRegs (d : Height) (b : Nat) (s : MachineState) extends Mode s : Prop where
   src : s.getReg .x21=W (S5Machine.srcAddr d (42*b)+2048)
-  dst : s.getReg .x22=W (S5Machine.dstAddr d (42*b))
+  dst : s.getReg .x22=W (S5Machine.dstAddr d (42*b)+dstBias (ahead d b))
   mask : s.getReg .x30=S5Machine.heldMask d
   tag : ∀ j:Fin 16,j.val<calls d → s.getReg (tagReg j)=S5Machine.tagWord d j
   limit : s.getReg .x20=W (S5Machine.srcAddr d (42*(S5Machine.count d/42))+2048)

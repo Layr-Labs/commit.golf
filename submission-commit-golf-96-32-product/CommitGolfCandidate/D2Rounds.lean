@@ -52,27 +52,40 @@ theorem another (o : Oracle) (d : Height) (b p i P : Nat) (cut:S5Machine.chained
   convert total using 1 <;> dsimp [n] <;> omega
 def firstSize (j : Nat) := 5+(if j%2=1 then 1 else 0)
 def useSize (first j : Nat) (done_ : Bool) := first+2*j+(if done_ then 3 else 0)
-def RoundSites (l : Layer) (tail : Bool) (j : Nat) : Prop :=
-  let d:=height l;let p:=lanePC l tail j
-  R4.listed p (headOps d j)=true ∧ ∀ i:Fin 15,i.val+1<calls d →
-    R4.listed (p+firstSize j+2*i.val) (contOps (i.val+1) (decide (i.val+2=calls d)))=true
-instance (l tail j) : Decidable (RoundSites l tail j):=inferInstanceAs (Decidable (_ ∧ _))
-private theorem part1 : ∀ tail:Bool,∀ j:Fin 42,j.val<validLanes 1 tail → RoundSites 1 tail j := by decide +kernel
-private theorem part2 : ∀ tail:Bool,∀ j:Fin 42,j.val<validLanes 2 tail → RoundSites 2 tail j := by decide +kernel
-private theorem part3 : ∀ tail:Bool,∀ j:Fin 42,j.val<validLanes 3 tail → RoundSites 3 tail j := by decide +kernel
-private theorem part4 : ∀ tail:Bool,∀ j:Fin 42,j.val<validLanes 4 tail → RoundSites 4 tail j := by decide +kernel
-private theorem part5 : ∀ tail:Bool,∀ j:Fin 42,j.val<validLanes 5 tail → RoundSites 5 tail j := by decide +kernel
-private theorem part6 : ∀ tail:Bool,∀ j:Fin 42,j.val<validLanes 6 tail → RoundSites 6 tail j := by decide +kernel
-private theorem part7 : ∀ tail:Bool,∀ j:Fin 42,j.val<validLanes 7 tail → RoundSites 7 tail j := by decide +kernel
-theorem roundsROM (l : Layer) (nz:l.val≠0) : ∀ tail:Bool,∀ j:Fin 42,j.val<validLanes l tail → RoundSites l tail j := by
-  revert nz
-  fin_cases l
-  · intro nz;exact (nz rfl).elim
-  · intro _;exact part1
-  · intro _;exact part2
-  · intro _;exact part3
-  · intro _;exact part4
-  · intro _;exact part5
-  · intro _;exact part6
-  · intro _;exact part7
+def RoundSites (l : Layer) (tail : Bool) (i j : Nat) : Prop :=
+  let d:=height l
+  let p:=(if tail then latch l+2 else bankSlot l i) + span d j
+  R4.listed p (headOps d (oddBank i) j)=true ∧ ∀ k:Fin 15,k.val+1<calls d →
+    R4.listed (p+firstSize j+2*k.val) (contOps (k.val+1) (decide (k.val+2=calls d)))=true
+instance (l tail i j) : Decidable (RoundSites l tail i j) := inferInstanceAs (Decidable (_ ∧ _))
+set_option maxRecDepth 20000
+set_option maxHeartbeats 12000000
+def Checks (l : Layer) : Prop :=
+  ∀ tail:Bool,∀ i:Fin (bankPeriod (height l)), (tail=true → i.val=0) →
+    ∀ j:Fin 42,j.val<validLanes l tail → RoundSites l tail i.val j.val
+instance (l : Layer) : Decidable (Checks l) := by unfold Checks; infer_instance
+private theorem part1 : Checks 1 := by decide +kernel
+private theorem part2 : Checks 2 := by decide +kernel
+private theorem part3 : Checks 3 := by decide +kernel
+private theorem part4 : Checks 4 := by decide +kernel
+private theorem part5 : Checks 5 := by decide +kernel
+private theorem part6 : Checks 6 := by decide +kernel
+private theorem part7 : Checks 7 := by decide +kernel
+theorem roundsROM (l : Layer) (nz:l.val≠0) (tail : Bool) (b : Nat)
+    (last : tail=true → b=count (height l)/42) (j : Fin 42) (ok : j.val<validLanes l tail) :
+    RoundSites l tail (bankIndex (height l) b) j.val := by
+  have h : Checks l := by
+    revert nz
+    fin_cases l
+    · intro nz;exact (nz rfl).elim
+    · intro _;exact part1
+    · intro _;exact part2
+    · intro _;exact part3
+    · intro _;exact part4
+    · intro _;exact part5
+    · intro _;exact part6
+    · intro _;exact part7
+  have phase : tail=true → bankIndex (height l) b=0 := by
+    intro t;rw [last t];exact bankEndPhase l
+  exact h tail ⟨bankIndex (height l) b,bankIndex_lt (height l) b⟩ phase j ok
 end CommitGolfCandidate.RungD.Stream

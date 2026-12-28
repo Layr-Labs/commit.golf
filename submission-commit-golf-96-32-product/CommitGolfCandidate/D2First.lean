@@ -22,7 +22,7 @@ private theorem addStable {s t : MachineState} {reg : Reg} (one:reg=.x10 ∨ reg
 theorem first (o : Oracle) (d : Height) (b j P : Nat) (cut:S5Machine.chained d) (n:j<42) (hp:42*b+j<count d)
     (s ghost salt : MachineState) (base : Nat→Output) (tag : Word) (reg:LaneRegs d b s) (ip:s.pc=pcAt P)
     (old:S5Machine.TreeState o.compression base salt d.val ghost) (mem:Models s (pending (words ghost) d.val (42*b+j) tag))
-    (empty:Fresh (words ghost) (floorAt d.val (42*b+j))) (enc:R4.listed P (headOps d j)) :
+    (empty:Fresh (words ghost) (floorAt d.val (42*b+j))) (enc:R4.listed P (headOps d (ahead d b) j)) :
     let p:=42*b+j;let size:=5+(if j%2=1 then 1 else 0);let dst:=dstAddr d p
     ∃ u,Run o s u size (size+7) 1 ∧ u.pc=pcAt (P+size) ∧ LaneRegs d b u ∧ u.getReg .x10=W dst ∧ u.getReg .x12=W dst ∧
       Models u (rawWords (tagged d p ghost) dst (reply o d p ghost 0) none) := by
@@ -38,7 +38,7 @@ theorem first (o : Oracle) (d : Height) (b j P : Nat) (cut:S5Machine.chained d) 
     rw [reg.src,wAdd,BitVec.add_assoc,srcDisp0 ⟨j,n⟩,←wAdd];dsimp [src,p];rw [srcCalc,Nat.add_assoc]
   have tagCode:R4.Site P (.SD .x21 .x29 (srcIm0 j)):=by have z:=R4.listHere enc 0 (by simp [headOps]);simpa [headOps,R4.Site,R4.Here] using z
   have ptr1:R4.Site (P+1) (.ADDI .x10 .x21 (srcIm1 j)):=by have z:=R4.listHere enc 1 (by simp [headOps]);simpa [headOps,R4.Site,R4.Here] using z
-  have ptr2:R4.Site (P+2) (.ADDI .x12 .x22 (im (gap j))):=by have z:=R4.listHere enc 2 (by simp [headOps]);simpa [headOps,R4.Site,R4.Here] using z
+  have ptr2:R4.Site (P+2) (.ADDI .x12 .x22 (dstIm (ahead d b) j)):=by have z:=R4.listHere enc 2 (by simp [headOps]);simpa [headOps,R4.Site,R4.Here] using z
   have call:R4.listed (P+3) (replyOps false):=by
     have h:=List.all_eq_true.mp enc ⟨3,by simp [headOps]⟩ (List.mem_finRange ..)
     change R4.hasOp (P+3) .ECALL=true at h;simpa [replyOps,R4.listed,List.finRange_succ] using h
@@ -49,8 +49,8 @@ theorem first (o : Oracle) (d : Height) (b j P : Nat) (cut:S5Machine.chained d) 
     rw [show a.getReg .x21=s.getReg .x21 from rfl,reg.src,wAdd,BitVec.add_assoc,srcDisp1 ⟨j,n⟩,←wAdd];dsimp [src,p];rw [srcCalc]
   let v:=(a.setReg .x10 (W src)).setPC (a.pc+4)
   obtain ⟨in_,pv,mv',v10,rv⟩:=pointer o a (P+1) src .x10 .x21 _ (by decide) pa ptr1 a1
-  have a2:v.getReg .x22+signExtend12 (im (gap j))=W dst:=by
-    rw [show v.getReg .x22=s.getReg .x22 from rfl,reg.dst,offset _ _ (by unfold gap;omega),←dstCalc]
+  have a2:v.getReg .x22+signExtend12 (dstIm (ahead d b) j)=W dst:=by
+    rw [show v.getReg .x22=s.getReg .x22 from rfl,reg.dst,wAdd,BitVec.add_assoc,dstIm_ok (ahead d b) ⟨j,n⟩,←wAdd,←dstCalc]
   let w:=(v.setReg .x12 (W dst)).setPC (v.pc+4)
   obtain ⟨out,pw,mw,w12,rw'⟩:=pointer o v (P+2) dst .x12 .x22 _ (by decide) pv ptr2 a2
   have w10:w.getReg .x10=W src:=(rw' _ (by decide)).trans v10

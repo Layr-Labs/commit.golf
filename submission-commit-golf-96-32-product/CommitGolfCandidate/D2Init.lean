@@ -11,24 +11,24 @@ def setupOps : List Instr := [.LUI .x24 456,.SLLI .x24 .x24 12,.ADDI .x24 .x24 3
 def emptyRegs : S5Machine.KnownRegs | .x0 | .x5 | .x13=>some 0 | .x11=>some 96 | _=>none
 -- Scratch-window words cleared before the stream: offsets 32..56 and 72..88 (layer 0 stores its tag at 64).
 def clearOff (j : Nat) : Nat := ([32,40,48,56,72,80,88] : List Nat)[j]?.getD 0
-private theorem setupProof : setupOps.all S5Machine.setupOp=true ∧ R4.listed 250199 setupOps=true ∧
-    S5Machine.decoded 250196=some (.base (.JAL .x0 (S5Machine.disp21 250196 250199))) ∧
-    pcAt 250196+signExtend21 (S5Machine.disp21 250196 250199)=pcAt 250199 ∧
-    (∀ j:Fin 7,R4.hasOp (250202+j.val) (.SD .x24 .x0 (im (clearOff j.val)))=true) ∧
-    S5Machine.decoded 250209=some (.base (.JAL .x0 (S5Machine.disp21 250209 (entry 0)))) ∧
-    pcAt 250209+signExtend21 (S5Machine.disp21 250209 (entry 0))=pcAt (entry 0) := by decide +kernel
+private theorem setupProof : setupOps.all S5Machine.setupOp=true ∧ R4.listed 228119 setupOps=true ∧
+    S5Machine.decoded 228116=some (.base (.JAL .x0 (S5Machine.disp21 228116 228119))) ∧
+    pcAt 228116+signExtend21 (S5Machine.disp21 228116 228119)=pcAt 228119 ∧
+    (∀ j:Fin 7,R4.hasOp (228122+j.val) (.SD .x24 .x0 (im (clearOff j.val)))=true) ∧
+    S5Machine.decoded 228129=some (.base (.JAL .x0 (S5Machine.disp21 228129 (entry 0)))) ∧
+    pcAt 228129+signExtend21 (S5Machine.disp21 228129 (entry 0))=pcAt (entry 0) := by decide +kernel
 private theorem clearFacts : ∀ k:Fin 7,32≤clearOff k.val ∧ clearOff k.val+8≤96 ∧ clearOff k.val%8=0 ∧
     ∀ m:Fin 7,m≠k → clearOff m.val≠clearOff k.val := by decide
-theorem init (o : Oracle) (s : MachineState) (pc:s.pc=pcAt 250196) (md:Mode s) :
+theorem init (o : Oracle) (s : MachineState) (pc:s.pc=pcAt 228116) (md:Mode s) :
     ∃ u,Run o s u 12 12 0 ∧ u.pc=pcAt (entry 0) ∧ Mode u ∧ u.getReg .x24=W scratchBase ∧
       (∀ a n,a+n≤scratchBase → readBuffer u a n=readBuffer s a n) ∧
       readBuffer u (scratchBase+32) 32=0 ∧ readBuffer u (scratchBase+72) 24=0 := by
   obtain ⟨legal,code,j0,t0,clear,jump,target⟩:=setupProof
   have sb:scratchBase=7650410528:=rfl
-  have f0:=S5Machine.decoded_site (by decide : 250196<261754) j0 s pc
-  have st0:ordinaryStep s (.base (.JAL .x0 (S5Machine.disp21 250196 250199)))=some (s.setPC (pcAt 250199)):=by
+  have f0:=S5Machine.decoded_site (by decide : 228116<261754) j0 s pc
+  have st0:ordinaryStep s (.base (.JAL .x0 (S5Machine.disp21 228116 228119)))=some (s.setPC (pcAt 228119)):=by
     change some (s.setPC (s.pc+signExtend21 _))=_;rw [pc,t0]
-  let s1:=s.setPC (pcAt 250199)
+  let s1:=s.setPC (pcAt 228119)
   have go0:Run o s s1 1 1 0:=S5Machine.runs_step f0 st0
   have r1:∀ a n,readBuffer s1 a n=readBuffer s a n:=fun _ _=>rfl
   obtain ⟨head,ip,mem⟩:=linear o s1 _ _ rfl legal code
@@ -39,7 +39,7 @@ theorem init (o : Oracle) (s : MachineState) (pc:s.pc=pcAt 250196) (md:Mode s) :
   have full:=S5Machine.known_header _ _ _ (List.all_eq_true.mp legal) known
   have mode:Mode t:=⟨full .x5 _ rfl,full .x11 _ rfl,full .x13 _ rfl⟩
   have ptr:t.getReg .x24=W scratchBase:=full _ _ rfl
-  have steps (n : Nat) (b:n≤7) : ∃ u,Run o t u n n 0 ∧ u.pc=pcAt (250202+n) ∧ Mode u ∧ u.getReg .x24=W scratchBase ∧
+  have steps (n : Nat) (b:n≤7) : ∃ u,Run o t u n n 0 ∧ u.pc=pcAt (228122+n) ∧ Mode u ∧ u.getReg .x24=W scratchBase ∧
       (∀ a k,a+k≤scratchBase → readBuffer u a k=readBuffer t a k) ∧
       ∀ m,m<n → u.getMem (W (scratchBase+clearOff m))=0 := by
     induction n with
@@ -52,7 +52,7 @@ theorem init (o : Oracle) (s : MachineState) (pc:s.pc=pcAt 250196) (md:Mode s) :
       change clearOff j%8=0 at al
       let addr:=scratchBase+clearOff j
       have loc : a.getReg .x24+signExtend12 (im (clearOff j))=W addr:=by rw [ra];exact R4.add_signExtend12_ofNat_small _ _ (by omega)
-      obtain ⟨y,pb,regs,mem⟩:=singleStore o a (250202+j) addr .x24 .x0 _ 0 pa (R4.hasOp_sound (clear ⟨j,by omega⟩)) loc rfl
+      obtain ⟨y,pb,regs,mem⟩:=singleStore o a (228122+j) addr .x24 .x0 _ 0 pa (R4.hasOp_sound (clear ⟨j,by omega⟩)) loc rfl
         (by dsimp [addr];omega) (by change _≤2^36;dsimp [addr];omega)
       refine ⟨_,S5Machine.runs_comp x y,pb,ma.stable (fun q _ _ _=>regs q),(regs _).trans ra,?_,?_⟩
       · intro a0 k fit
@@ -69,9 +69,9 @@ theorem init (o : Oracle) (s : MachineState) (pc:s.pc=pcAt 250196) (md:Mode s) :
             dsimp [addr] at z;omega
           rw [MachineState.getMem_setMem_ne diff];exact zs m (by omega)
   obtain ⟨u,tail,ep,done,x24,fr,zs⟩:=steps 7 le_rfl
-  have found:=S5Machine.decoded_site (by decide : 250209<261754) jump u ep
-  have st:ordinaryStep u (.base (.JAL .x0 (S5Machine.disp21 250209 (entry 0))))=some (u.setPC (pcAt (entry 0))):=by
-    change some (u.setPC (u.pc+signExtend21 _))=_;rw [show u.pc=pcAt 250209 from ep,target]
+  have found:=S5Machine.decoded_site (by decide : 228129<261754) jump u ep
+  have st:ordinaryStep u (.base (.JAL .x0 (S5Machine.disp21 228129 (entry 0))))=some (u.setPC (pcAt (entry 0))):=by
+    change some (u.setPC (u.pc+signExtend21 _))=_;rw [show u.pc=pcAt 228129 from ep,target]
   let v:=u.setPC (pcAt (entry 0))
   have go:Run o u v 1 1 0:=S5Machine.runs_step found st
   have zero (a n : Nat) (fit:a+n≤scratchBase+96) (cover:∀ i,a/8 ≤ i → 8*i < a+n → ∃ m,m<7 ∧ 8*i=scratchBase+clearOff m) :
