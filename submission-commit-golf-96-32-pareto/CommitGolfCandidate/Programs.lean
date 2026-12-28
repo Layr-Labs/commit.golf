@@ -1,194 +1,166 @@
-import CommitGolfCandidate.CompressionInput
-import CommitGolf.Programs
+import CommitGolf.Artifact
+import CommitGolf.Statements
+import CommitGolfCandidate.Execution
 
-/-! A salted binary Merkle baseline, implemented as RV64IM images.
-
-Each leaf uses eight compression calls, starting from a private 256-bit salt and
-absorbing eight 256-bit blocks. Internal nodes compress two child digests. The private
-trapdoor stores a heap-indexed tree followed by the salts. Each opening contains the
-salt and the copath, in increasing position order. This module constructs programs;
-it does not assert their security or supply a challenge certificate. -/
+/-! Delivered submission wrapper, O(log N) packed-image fetch lemmas, admission proof,
+and general multi-step execution composition (covering both 1-cycle and 4-cycle RV64IM ops). -/
 
 namespace CommitGolfCandidate
-open CommitGolf
+open CommitGolf CommitGolf.Riscv CommitGolf.ArtifactEncoding RiscvZkvm.Rv64 OracleComp
 
-inductive Asm where
-  | word (value : BitVec 32)
-  | label (name : String)
-  | branch (condition left right : Nat) (target : String)
-  | jump (link : Nat) (target : String)
+def submission : CommitGolf.Submission := CommitGolf.Artifact.submission
 
-def insn (value : Nat) : Asm := .word (BitVec.ofNat 32 value)
-def imm (value : Int) (bits : Nat) : Nat := (value % (2 ^ bits : Nat)).toNat
+def SCRATCH_IO : Nat := 0x400000000
+def SCRATCH_IDX : Nat := 0x400001000
+def SCRATCH_VAL : Nat := 0x410000000
+def SCRATCH_SIB_LOW : Nat := 0x440000000
+def SCRATCH_5BIT : Nat := 0x460000000
+def SCRATCH_SIB_CAP : Nat := 0x470000000
 
-def addi (rd rs : Nat) (value : Int) : Asm :=
-  insn (imm value 12 * 2^20 + rs * 2^15 + rd * 2^7 + 0x13)
-def shift (rd rs amount : Nat) (right : Bool := false) : Asm :=
-  insn (amount * 2^20 + rs * 2^15 + (if right then 5 else 1) * 2^12 + rd * 2^7 + 0x13)
-def regop (rd left right : Nat) (f3 : Nat := 0) (f7 : Nat := 0) : Asm :=
-  insn (f7 * 2^25 + right * 2^20 + left * 2^15 + f3 * 2^12 + rd * 2^7 + 0x33)
-def ld (rd base offset : Nat) : Asm :=
-  insn (offset * 2^20 + base * 2^15 + 3 * 2^12 + rd * 2^7 + 3)
-def sd (rs base offset : Nat) : Asm :=
-  insn ((offset / 32) * 2^25 + rs * 2^20 + base * 2^15 + 3 * 2^12 +
-    (offset % 32) * 2^7 + 0x23)
-def mv (rd rs : Nat) : Asm := addi rd rs 0
+/-! ### Packed Fetch Lemmas (Never Materialize the Full Code List) -/
 
-def li (rd value : Nat) : List Asm :=
-  [addi rd 0 0] ++ ((Nat.digits 2048 value).reverse.flatMap fun digit =>
-    [shift rd rd 11, addi rd rd digit])
+private theorem fetch_of_packed {count : Nat} (packed : Packed count) (data : List Byte)
+    (state : MachineState) (idx : Nat) (instr : Instruction)
+    (hi : idx < count) (hpc : state.pc = BitVec.ofNat 64 (0x1000 + 4 * idx))
+    (hbound : 0x1000 + 4 * idx < 2 ^ 64)
+    (hdec : decodeInstruction (packed.get 32 ⟨idx, hi⟩) = some instr) :
+    fetch ⟨decode 32 packed, data⟩ state = some instr := by
+  unfold fetch
+  have hpcNat : state.pc.toNat = 0x1000 + 4 * idx := by
+    rw [hpc, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hbound]
+  have hcond : 0x1000 ≤ state.pc.toNat ∧ state.pc.toNat % 4 = 0 := by omega
+  have hdiv : (state.pc.toNat - 0x1000) / 4 = idx := by omega
+  simp only [hcond, and_self, ↓reduceIte, hdiv]
+  have hget : (decode 32 packed)[idx]? = some (packed.get 32 ⟨idx, hi⟩) := by
+    rw [List.getElem?_eq_getElem (by simpa using hi)]
+    simp [decode]
+  rw [hget]
+  exact hdec
 
-/-- Copy one digest, using x6 as scratch. Source/destination may coincide. -/
-def copyDigest (source destination : Nat) (sourceOffset : Nat := 0)
-    (destinationOffset : Nat := 0) : List Asm :=
-  (List.range 4).flatMap fun j =>
-    [ld 6 source (sourceOffset + 8*j), sd 6 destination (destinationOffset + 8*j)]
+theorem commit_fetch (state : MachineState) (idx : Nat) (instr : Instruction)
+    (hi : idx < 314) (hpc : state.pc = BitVec.ofNat 64 (0x1000 + 4 * idx))
+    (hdec : decodeInstruction (CommitGolf.Artifact.commitCode.get 32 ⟨idx, hi⟩) = some instr) :
+    fetch (submission.image .commit) state = some instr :=
+  fetch_of_packed CommitGolf.Artifact.commitCode _ state idx instr hi hpc (by omega) hdec
 
-def halt (success : Bool) : List Asm :=
-  [addi 5 0 1, addi 10 0 (if success then 0 else 1), insn 0x73]
+theorem opening_fetch (state : MachineState) (idx : Nat) (instr : Instruction)
+    (hi : idx < 222) (hpc : state.pc = BitVec.ofNat 64 (0x1000 + 4 * idx))
+    (hdec : decodeInstruction (CommitGolf.Artifact.openingCode.get 32 ⟨idx, hi⟩) = some instr) :
+    fetch (submission.image .opening) state = some instr :=
+  fetch_of_packed CommitGolf.Artifact.openingCode _ state idx instr hi hpc (by omega) hdec
 
-def labelPositions (code : List Asm) : List (String × Nat) :=
-  (code.foldl (fun (state : Nat × List (String × Nat)) instruction =>
-    match instruction with
-    | .label name => (state.1, (name, state.1) :: state.2)
-    | _ => (state.1 + 1, state.2)) (0, [])).2
+theorem check_fetch (state : MachineState) (idx : Nat) (instr : Instruction)
+    (hi : idx < 570) (hpc : state.pc = BitVec.ofNat 64 (0x1000 + 4 * idx))
+    (hdec : decodeInstruction (CommitGolf.Artifact.checkCode.get 32 ⟨idx, hi⟩) = some instr) :
+    fetch (submission.image .check) state = some instr :=
+  fetch_of_packed CommitGolf.Artifact.checkCode _ state idx instr hi hpc (by omega) hdec
 
-def branchWord (condition left right : Nat) (offset : Int) : BitVec 32 :=
-  let n := imm offset 13
-  BitVec.ofNat 32 ((n / 4096 % 2) * 2^31 + (n / 32 % 64) * 2^25 +
-    right * 2^20 + left * 2^15 + condition * 2^12 + (n / 2 % 16) * 2^8 +
-    (n / 2048 % 2) * 2^7 + 0x63)
+/-! ### Admission Certificate (`submission.Admission`) -/
 
-def jumpWord (link : Nat) (offset : Int) : BitVec 32 :=
-  let n := imm offset 21
-  BitVec.ofNat 32 ((n / 2^20 % 2) * 2^31 + (n / 2 % 1024) * 2^21 +
-    (n / 2048 % 2) * 2^20 + (n / 4096 % 256) * 2^12 + link * 2^7 + 0x6f)
+private theorem image_byteSize_of_packed {c d : Nat} (code : Packed c) (data : Packed d) :
+    Image.byteSize ⟨decode 32 code, decode 8 data⟩ = 4 * c + d := by
+  simp [Image.byteSize]
 
-def assemble (code : List Asm) : List (BitVec 32) :=
-  let labels := labelPositions code
-  let words := code.filter fun instruction => match instruction with
-    | .label _ => false | _ => true
-  words.zipIdx |>.map fun (instruction, pc) =>
-    let target := fun name => labels.find? (fun pair => pair.1 == name)
-    match instruction with
-    | .word value => value
-    | .branch condition left right name =>
-      match target name with
-      | some (_, address) => branchWord condition left right (4 * ((address : Int) - pc))
-      | none => 0x00100073
-    | .jump link name =>
-      match target name with
-      | some (_, address) => jumpWord link (4 * ((address : Int) - pc))
-      | none => 0x00100073
-    | .label _ => 0x00100073
+private theorem dataBase_empty {c : Nat} (code : Packed c) (data : Packed 0) :
+    dataBase ⟨decode 32 code, decode 8 data⟩ = MEMORY_BYTES := by
+  simp [dataBase, MEMORY_BYTES]
 
-/-- x21 points to two digest words. The adapter appends a zero third word
-for the actual 96-byte compression call and restores the temporary padding. -/
-def compressScratch : List Asm :=
-  [addi 5 0 0, mv 10 21, addi 11 0 64, mv 12 21, addi 13 0 0,
-   .jump 31 "compress96"]
+theorem submission_admission : submission.Admission := by
+  intro program
+  have hlayout : ∀ {c : Nat} (code : Packed c) (data : Packed 0),
+      LayoutValid (submission.layout.buffers submission.sizes) ⟨decode 32 code, decode 8 data⟩ := by
+    intro c code data
+    unfold LayoutValid Layout.buffers
+    rw [dataBase_empty code data]
+    simp only [submission, CommitGolf.Artifact.submission, LENGTH, LOG_LENGTH, LEAF_SIZE,
+      DIGEST_BYTES, MEMORY_BYTES, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
+      forall_eq, List.pairwise_cons, List.Pairwise.nil, false_implies, forall_const, and_true,
+      DisjointBuffers]
+    norm_num
+  cases program with
+  | commit =>
+    refine ⟨⟨?_, hlayout _ _⟩, by decide, by decide⟩
+    change Image.byteSize ⟨decode 32 CommitGolf.Artifact.commitCode,
+      decode 8 CommitGolf.Artifact.commitData⟩ < MAX_PROGRAM_BYTES
+    rw [image_byteSize_of_packed]; decide
+  | opening =>
+    refine ⟨⟨?_, hlayout _ _⟩, by decide, by decide⟩
+    change Image.byteSize ⟨decode 32 CommitGolf.Artifact.openingCode,
+      decode 8 CommitGolf.Artifact.openingData⟩ < MAX_PROGRAM_BYTES
+    rw [image_byteSize_of_packed]; decide
+  | check =>
+    refine ⟨⟨?_, hlayout _ _⟩, by decide, by decide⟩
+    change Image.byteSize ⟨decode 32 CommitGolf.Artifact.checkCode,
+      decode 8 CommitGolf.Artifact.checkData⟩ < MAX_PROGRAM_BYTES
+    rw [image_byteSize_of_packed]; decide
 
-/-- One query to the 96-byte oracle. The third digest-sized word is saved,
-zeroed for the call, then restored. x14..x17 hold the saved words and x31
-holds the return address. The caller's digest output is disjoint from this
-temporary padding. This keeps the binary Merkle encoding unchanged. -/
-def compression96Routine : List Asm :=
-  [.label "compress96",
-   ld 14 10 64, ld 15 10 72, ld 16 10 80, ld 17 10 88,
-   sd 0 10 64, sd 0 10 72, sd 0 10 80, sd 0 10 88,
-   addi 11 0 96, insn 0x73,
-   sd 14 10 64, sd 15 10 72, sd 16 10 80, sd 17 10 88,
-   addi 11 0 64, insn 0x000f8067]
+/-! ### General Weighted-Step & Syscall Composition Helpers -/
 
-/-- The caller initializes the first scratch half to the salt. Consumes 256 bytes
-from x8, preserves x8's final pointer, and returns through x1. -/
-def leafSubroutine : List Asm :=
-  [.label "leaf", addi 28 0 8, .label "leaf-block"] ++
-  copyDigest 8 21 0 32 ++ compressScratch ++
-  [addi 8 8 32, addi 28 28 (-1), .branch 1 28 0 "leaf-block", insn 0x00008067]
+/-- Compose a concrete trace of ordinary instructions with arbitrary cycle weights `costs i`. -/
+theorem execute_steps (image : Image) (count fuel : Nat)
+    (states : Nat → MachineState) (costs : Nat → Nat) (allowCoins : Bool)
+    (trace : ∀ i < count, ∃ instruction,
+      fetch image (states i) = some instruction ∧
+      ordinaryStep (states i) instruction = some (states (i + 1)) ∧
+      instructionCycles instruction = costs i) :
+    execute image (count + fuel) (states 0) allowCoins =
+      (do let result ← execute image fuel (states count) allowCoins
+          return result.charge (∑ i ∈ Finset.range count, costs i) 0) := by
+  induction count generalizing states costs with
+  | zero => simp [Execution.charge]
+  | succ count ih =>
+    obtain ⟨instruction, fetched, stepped, cost⟩ := trace 0 (by omega)
+    rw [Nat.succ_add, execute_ordinary_step image instruction _ _ _ _ fetched stepped, cost]
+    have tail := ih (fun i => states (i + 1)) (fun i => costs (i + 1)) (fun i hi => trace (i + 1) (by omega))
+    simp only [tail, bind_assoc, pure_bind]
+    congr 1; funext res
+    cases res
+    simp only [Execution.charge, Nat.zero_add, Finset.sum_range_succ', Nat.add_assoc, Nat.add_left_comm]
 
-/-- Heap slots 1..2*n-1 contain tree nodes; slot 0 is unused. -/
-def trapdoorBytes (depth : Nat) : Nat := 96 * 2^depth
-def openingBytes (depth : Nat) : Nat := 32 * (depth + 1)
+/-- Execute one compression ECALL (`t0 = 0, a1 = 96, a3 = 0`) at a fetched `ECALL` instruction. -/
+theorem execute_compress_ecall (image : Image) (state : MachineState) (fuel : Nat) (allowCoins : Bool)
+    (hfetch : fetch image state = some (.base .ECALL))
+    (ht0 : state.getReg .x5 = 0)
+    (hkind : state.getReg .x13 = 0)
+    (hlen : state.getReg .x11 = 96)
+    (hsrc_al : (state.getReg .x10).toNat % 8 = 0)
+    (hdst_al : (state.getReg .x12).toNat % 8 = 0)
+    (hsrc_rg : (state.getReg .x10).toNat + 96 ≤ MEMORY_BYTES)
+    (hdst_rg : (state.getReg .x12).toNat + 32 ≤ MEMORY_BYTES) :
+    execute image (fuel + 1) state allowCoins =
+      (do let answer ← World.query (.inr (.inl (readBuffer state (state.getReg .x10).toNat 96)))
+          let result ← execute image fuel (writeBits state (state.getReg .x12) answer) allowCoins
+          return result.charge 8 1) := by
+  have hinput : oracleInput state = some (.inl (readBuffer state (state.getReg .x10).toNat 96)) := by
+    unfold oracleInput
+    have hk : (state.getReg .x13).toNat = 0 := by rw [hkind]; rfl
+    have hl : (state.getReg .x11).toNat = 96 := by rw [hlen]; rfl
+    have hr1 : rangeValid (state.getReg .x10) 96 = true := by
+      unfold rangeValid; exact decide_eq_true hsrc_rg
+    have hr2 : rangeValid (state.getReg .x12) 32 = true := by
+      unfold rangeValid; exact decide_eq_true hdst_rg
+    simp only [hk, hl, COMPRESSION_INPUT_LENGTH, COMPRESSION_OUTPUT_LENGTH,
+      ↓reduceIte, hsrc_al, hdst_al, hr1, hr2, Nat.zero_le, and_self]
+    have hlen96 : (((if (state.getReg .x13).toNat = 0 then 768 else PERMUTATION_WIDTH) + 7) / 8) = 96 := by
+      rw [hk]; decide
+    rw [hlen96]
+    generalize readBuffer state (state.getReg .x10).toNat 96 = v
+    have hv : BitVec.ofNat 768 v.toNat = v := by
+      rw [BitVec.ofNat_toNat]; exact BitVec.setWidth_eq v
+    exact congrArg (fun x => some (Sum.inl x : PublicSpec.Domain)) hv
+  rw [execute, hfetch]
+  simp only [ht0, ↓reduceIte, hinput]
+  rfl
 
-def commitCode (depth : Nat) : List Asm :=
-  let n := 2^depth
-  [mv 8 10, mv 26 11, mv 9 12] ++ li 19 n ++ li 6 (64*n) ++
-  [regop 18 9 6] ++ li 6 (32*n) ++ [regop 23 9 6] ++
-  -- Sample all salts once; each is an independent uniform 256-bit block.
-  [addi 5 0 2, mv 10 18] ++ li 11 (32*n) ++ [insn 0x73] ++
-  li 21 256 ++ [addi 20 0 0, .label "commit-leaf"] ++
-  copyDigest 18 21 ++ [.jump 1 "leaf"] ++ copyDigest 21 23 ++
-  [addi 18 18 32, addi 23 23 32, addi 20 20 1, .branch 6 20 19 "commit-leaf",
-   addi 20 19 (-1), .branch 0 20 0 "commit-root", .label "commit-parent",
-   shift 6 20 6, regop 10 9 6, shift 7 20 5, regop 12 9 7,
-   addi 5 0 0, addi 11 0 64, addi 13 0 0, .jump 31 "compress96",
-   addi 20 20 (-1), .branch 1 20 0 "commit-parent", .label "commit-root"] ++
-  copyDigest 9 26 32 ++ halt true ++ leafSubroutine ++ compression96Routine
-
-def openingCode (depth : Nat) : List Asm :=
-  let n := 2^depth
-  [mv 9 12, mv 24 13, mv 25 15, mv 27 16] ++ li 19 n ++ li 6 (64*n) ++
-  [regop 18 9 6, .branch 0 27 0 "open-done", .label "open-position", ld 20 24 0,
-   shift 6 20 5, regop 23 18 6] ++ copyDigest 23 25 ++
-  [addi 25 25 32, regop 20 20 19] ++ li 28 depth ++
-  [.branch 0 28 0 "open-next", .label "open-path",
-   -- XORI x7,x20,1 selects the sibling heap slot.
-   insn (1 * 2^20 + 20 * 2^15 + 4 * 2^12 + 7 * 2^7 + 0x13),
-   shift 7 7 5, regop 23 9 7] ++ copyDigest 23 25 ++
-  [addi 25 25 32, shift 20 20 1 true, addi 28 28 (-1), .branch 1 28 0 "open-path",
-   .label "open-next", addi 24 24 8, addi 27 27 (-1), .branch 1 27 0 "open-position",
-   .label "open-done"] ++ li 6 (openingBytes depth) ++
-  [regop 11 16 6 0 1] ++ halt true
-
-/-- Reject malformed lengths and every mismatching root. Values/indices are supplied
-by the trusted ABI; their validity and sorting do not depend on proof bytes. -/
-def checkCode (depth : Nat) : List Asm :=
-  [mv 26 11, mv 24 13, mv 8 14, mv 25 15, mv 27 16] ++
-  li 6 (openingBytes depth) ++ [regop 7 16 6 0 1, .branch 1 7 17 "reject"] ++
-  li 21 256 ++ [.branch 0 27 0 "accept", .label "check-position", ld 20 24 0] ++
-  copyDigest 25 21 ++ [addi 25 25 32, .jump 1 "leaf"] ++ li 29 depth ++
-  [.branch 0 29 0 "check-root", .label "check-path",
-   -- ANDI x7,x20,1 selects left/right ordering.
-   insn (1 * 2^20 + 20 * 2^15 + 7 * 2^12 + 7 * 2^7 + 0x13),
-   .branch 0 7 0 "check-left"] ++ copyDigest 21 21 0 32 ++ copyDigest 25 21 ++
-  [.jump 0 "check-compress", .label "check-left"] ++ copyDigest 25 21 0 32 ++
-  [.label "check-compress"] ++ compressScratch ++
-  [addi 25 25 32, shift 20 20 1 true, addi 29 29 (-1), .branch 1 29 0 "check-path",
-   .label "check-root"] ++
-  ((List.range 4).flatMap fun j =>
-    [ld 6 21 (8*j), ld 7 26 (8*j), .branch 1 6 7 "reject"]) ++
-  [addi 24 24 8, addi 27 27 (-1), .branch 1 27 0 "check-position",
-   .label "accept"] ++ halt true ++ [.label "reject"] ++ halt false ++
-  leafSubroutine ++ compression96Routine
-
-def sizes (depth : Nat) : Sizes :=
-  ⟨trapdoorBytes depth, openingBytes depth * LENGTH⟩
-
-/-- Reserve the contract's full message and values buffers even for small test trees.
-Scratch memory [256,320) is below all input/output buffers. -/
-def layout (depth : Nat) : Layout :=
-  let message := 4096
-  let commitment := message + LENGTH * (LEAF_SIZE / 8)
-  let trapdoor := commitment + DIGEST_BYTES
-  let indices := trapdoor + trapdoorBytes depth
-  let values := indices + LENGTH * 8
-  let proof := values + LENGTH * (LEAF_SIZE / 8)
-  ⟨message, commitment, trapdoor, indices, values, proof⟩
-
-def candidate (depth : Nat) : Submission where
-  sizes := sizes depth
-  layout := layout depth
-  image
-    | .commit => ⟨assemble (commitCode depth), []⟩
-    | .opening => ⟨assemble (openingCode depth), []⟩
-    | .check => ⟨assemble (checkCode depth), []⟩
-  steps
-    | .commit => 512 * 2^depth + 1024
-    | .opening => 32 * (depth + 1) * LENGTH + 1024
-    | .check => 512 * (depth + 1) * LENGTH + 1024
-
-/-- The actual candidate uses the challenge's complete 2^24-leaf vector. -/
-def submission : Submission := candidate LOG_LENGTH
+/-- Execute one HALT ECALL (`t0 = 1`). -/
+theorem execute_halt_ecall (image : Image) (state : MachineState) (fuel : Nat) (allowCoins : Bool)
+    (hfetch : fetch image state = some (.base .ECALL))
+    (ht0 : state.getReg .x5 = 1) :
+    execute image (fuel + 1) state allowCoins =
+      pure { exit := if state.getReg .x10 = 0 then .success else .failure,
+             state := state, cycles := 1, oracleCalls := 0 } := by
+  rw [execute, hfetch]
+  have h10 : (1 : Word) ≠ 0 := by decide
+  simp only [ht0, h10, ↓reduceIte]
 
 end CommitGolfCandidate
