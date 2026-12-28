@@ -8,11 +8,11 @@ open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp
 open Chained (Height Output calls)
 open S5Machine (pcAt srcAddr dstAddr count TreeState)
 open S4.Machine (W)
-theorem rows (o : Oracle) (l : Layer) (nz:l.val≠0) (tail : Bool) (b k : Nat) (len:k≤validLanes l tail) (room:42*b+k≤count (height l))
-    (s salt : MachineState) (base : Nat→Output) (ip:s.pc=pcAt (origin l tail)) (regs:LaneRegs (height l) b s)
+theorem rows (o : Oracle) (l : Layer) (nz:l.val≠0) (tail : Bool) (b k : Nat) (lastBank:tail=true → b=count (height l)/42) (len:k≤validLanes l tail) (room:42*b+k≤count (height l))
+    (s salt : MachineState) (base : Nat→Output) (ip:s.pc=pcAt (origin l tail b)) (regs:LaneRegs (height l) b s)
     (st:State o base salt (height l) (42*b) s) :
     let d:=height l;let n:=span d k
-    ∃ t, Run o s t n (n+7*(k*calls d)) (k*calls d) ∧ t.pc=pcAt (lanePC l tail k) ∧ LaneRegs d b t ∧
+    ∃ t, Run o s t n (n+7*(k*calls d)) (k*calls d) ∧ t.pc=pcAt (lanePC l tail b k) ∧ LaneRegs d b t ∧
       State o base salt d (42*b+k) t ∧ (0<k → t.getReg .x12=W (dstAddr d (42*b+(k-1)))) := by
   induction k with
   | zero=>
@@ -20,44 +20,45 @@ theorem rows (o : Oracle) (l : Layer) (nz:l.val≠0) (tail : Bool) (b k : Nat) (
     simpa only [span,Nat.mul_zero,Nat.zero_div,Nat.add_zero,Nat.zero_mul] using S5Machine.runs_id .commit true o s
   | succ k ih=>
     obtain ⟨a,head,pa,ra,sa,_⟩:=ih (by omega) (by omega)
-    obtain ⟨t,run,pt,rt,ss,ptr⟩:=node o l nz tail b k (by omega) a salt base (by omega) ra pa sa
+    obtain ⟨t,run,pt,rt,ss,ptr⟩:=node o l nz tail b k lastBank (by omega) a salt base (by omega) ra pa sa
     let d:=height l
     have total:=S5Machine.runs_comp head run
     have amt:span d (k+1)=span d k+(6+2*calls d+k%2):=by unfold span;rw [Nat.mul_succ];omega
     refine ⟨t,?_,pt,rt,ss,fun _=>ptr⟩
     change Run o s t (span d (k+1)) _ _
     rw [amt];convert total using 1 <;> dsimp only [d] at * <;> simp only [Nat.succ_mul,Nat.add_mul,Nat.one_mul] at * <;> omega
-def loopSteps (l : Layer) (k : Nat) :=
-  (span (height l) 42+(closeOps l).length+gateWidth l)*k-(if 2≤l.val ∧ k=count (height l)/42 then 1 else 0)
+/-- Each bank advances its two address registers as indicated by the encoded
+    rotation. A conditional branch and its jump run only at the group's end. -/
+def loopSteps (l : Layer) : Nat → Nat
+  | 0 => 0
+  | b+1 => loopSteps l b + bankWords l + (rotateBank (height l) b).length + edgeCost l (b+1)
 theorem bulk (o : Oracle) (l : Layer) (nz:l.val≠0) (k : Nat) (bk:k≤count (height l)/42)
     (s salt : MachineState) (base : Nat→Output) (pc:s.pc=pcAt (loop l)) (r:LaneRegs (height l) 0 s)
     (init:State o base salt (height l) 0 s) :
-    let d:=height l;let n:=loopSteps l k;let full:=count (height l)/42
-    ∃ t,Run o s t n (n+7*((42*k)*calls (height l))) ((42*k)*calls (height l)) ∧ t.pc=pcAt (if k<full then loop l else origin l true) ∧
+    let d:=height l;let n:=loopSteps l k
+    ∃ t,Run o s t n (n+7*((42*k)*calls (height l))) ((42*k)*calls (height l)) ∧ t.pc=pcAt (nextBank l k) ∧
       LaneRegs d k t ∧ State o base salt d (42*k) t := by
   have enough:1<count (height l)/42:=(shape l).1
   induction k with
   | zero=>
-    have none:loopSteps l 0=0:=by simp [loopSteps,show ¬0=count (height l)/42 by omega]
     refine ⟨s,?_,?_,r,init⟩
-    · simp only [none,Nat.mul_zero,Nat.zero_mul,Nat.add_zero];exact S5Machine.runs_id .commit true o s
-    · simpa only [if_pos (by omega : 0<count (height l)/42)] using pc
+    · simp only [loopSteps,Nat.mul_zero,Nat.zero_mul,Nat.add_zero];exact S5Machine.runs_id .commit true o s
+    · have at0 : boundary l 0 := bankIndex_zero _
+      rw [nextBank,if_pos (by omega : 0<count (height l)/42),atBoundary at0];exact pc
   | succ k ih=>
     have more:k<count (height l)/42:=by omega
     obtain ⟨a,pre,pa,ra,sa⟩:=ih more.le
-    rw [if_pos more] at pa
-    obtain ⟨b,bank,pb,rb,sb,_⟩:=rows o l nz false k 42 le_rfl (by omega) a salt base pa ra sa
-    rw [(allSites l nz).2.2.2.1] at pb
-    obtain ⟨c,inc,pc',mc,rc,_⟩:=bump o l k b more pb rb
-    obtain ⟨t,edge,pt,mt,rt,_⟩:=branch o l (k+1) c bk pc' rc
-    have total:=S5Machine.runs_comp (S5Machine.runs_comp (S5Machine.runs_comp pre bank) inc) edge
-    have gw:gateWidth l=(if l.val<2 then 1 else 2):=rfl
-    have cpos:0<(closeOps l).length:=by unfold closeOps; decide
-    have amt:loopSteps l (k+1)=loopSteps l k+span (height l) 42+(closeOps l).length+(if l.val<2 then 1 else if decide (k+1<count (height l)/42) then 2 else 1):=by
-      unfold loopSteps;rw [Nat.mul_succ,gw];simp only [decide_eq_true_eq];split_ifs <;> omega
+    rw [nextBank,if_pos more] at pa
+    obtain ⟨b,bank,pb,rb,sb,_⟩:=rows o l nz false k 42 (by simp) le_rfl (by omega) a salt base pa ra sa
+    have bankPC : b.pc=pcAt (bankStart l k+bankWords l) := by
+      rw [bankWords,if_neg nz];exact pb
+    obtain ⟨c,inc,pc',mc,rc⟩:=bump o l k b more bankPC rb
+    obtain ⟨t,last,pt,mt,rt⟩:=edge o l (k+1) c bk pc' rc
+    have total:=S5Machine.runs_comp (S5Machine.runs_comp (S5Machine.runs_comp pre bank) inc) last
     have q:42*(k+1)*calls (height l)=42*k*calls (height l)+42*calls (height l):=by ring
-    refine ⟨t,?_,by simpa only [decide_eq_true_eq] using pt,rt,?_⟩
-    · rw [amt,q];convert total using 1 <;> omega
+    refine ⟨t,?_,pt,rt,?_⟩
+    · change Run o s t (loopSteps l (k+1)) (loopSteps l (k+1)+7*((42*(k+1))*calls (height l))) ((42*(k+1))*calls (height l))
+      rw [loopSteps,bankWords,if_neg nz,q];convert total using 1 <;> omega
     · rw [Nat.mul_succ];exact sb.same (mt.trans mc)
 private theorem moveTree {o : Oracle} {base salt d g u} (old:TreeState o.compression base salt d g) (dBound:d≤24)
     (eq:Models u (words g)) : TreeState o.compression base salt d u := by
@@ -94,10 +95,10 @@ theorem stage (o : Oracle) (l : Layer) (nz:l.val≠0) (s salt : MachineState) (b
   have m0':a.mem=s.mem:=m0
   have init:State o base salt d 0 s:=⟨⟨s,0,known,fun _ bad=>by omega,blank,Models.start s⟩⟩
   obtain ⟨b,blocks,p1,r1,s1⟩:=bulk o l nz full le_rfl a salt base p0 r0 (init.same m0')
-  rw [if_neg (by dsimp [full];omega : ¬full<count d/42)] at p1
-  obtain ⟨c,body,cp,rc,sc,pointer⟩:=rows o l nz true full tail le_rfl sum.le b salt base p1 r1 s1
-  change c.pc=pcAt (lanePC l true (validLanes l true)) at cp
-  rw [(allSites l nz).2.2.2.2.1] at cp
+  rw [nextBank,if_neg (by dsimp [full,d];omega : ¬full<count (height l)/42)] at p1
+  obtain ⟨c,body,cp,rc,sc,pointer⟩:=rows o l nz true full tail (fun _=>rfl) le_rfl sum.le b salt base p1 r1 s1
+  change c.pc=pcAt (lanePC l true (count (height l)/42) (validLanes l true)) at cp
+  rw [(allSites l nz).2] at cp
   change State o base salt d (42*full+tail) c at sc
   rw [sum] at sc
   obtain ⟨g,tag,prev,out,fresh,view⟩:=sc.witness
@@ -106,7 +107,7 @@ theorem stage (o : Oracle) (l : Layer) (nz:l.val≠0) (s salt : MachineState) (b
   let addr:=floorAt d j+64
   have lim:=range d j (chained l) (by dsimp [j];omega)
   have dst:c.getReg .x12=W (floorAt d j):=by have val:=pointer non;rw [dst_floor] at val;exact val.trans (congrArg (fun i=>W (floorAt d i)) (by dsimp [j];omega))
-  obtain ⟨done_,pc',regs,mem⟩:=singleStore o c (ending l-1) addr .x12 .x0 64 0 cp (R4.hasOp_sound (allSites l nz).2.2.1)
+  obtain ⟨done_,pc',regs,mem⟩:=singleStore o c (ending l-1) addr .x12 .x0 64 0 cp (R4.hasOp_sound (allSites l nz).1)
     (by rw [dst];exact (BitVec.ofNat_add ..).symm) rfl (by dsimp [addr];omega) (by change _≤2^36;dsimp [addr];unfold Ceiling at lim;omega)
   let t:=(c.setMem (W addr) 0).setPC (c.pc+4)
   have zero:Models t (words g):=by

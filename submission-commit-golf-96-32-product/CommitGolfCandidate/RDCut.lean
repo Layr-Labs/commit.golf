@@ -17,9 +17,9 @@ def LowPhase := ∀ (o : Oracle) (m : Message) (r : Tape) (s : MachineState),Aft
   ∃ v,MRun o s 226562515 v 773394920 78118915 ∧ v.pc=Late.pcAt (nextPC 6) ∧ Env v ∧ v.getReg .x28=16383 ∧
     v.getReg .x10=Z 5351936224 ∧ v.getReg .x12=Z 5360324896 ∧
     Ground o m r v ∧ Upper.Levels o.compression (leafAt o m r) 6 v ∧ (∀ a n,5360324992≤a → a+n≤5905584160 → readBuffer v a n=0)
-private theorem schedule : Upper.bill layerSteps 2=786523 ∧ Upper.bill layerCycles 2=1704034 ∧ Upper.bill nodes 2=131073 := by decide +kernel
+private theorem schedule : Upper.bill layerSteps 2=786623 ∧ Upper.bill layerCycles 2=1704134 ∧ Upper.bill nodes 2=131073 := by decide +kernel
 theorem throughEight (law : LowPhase) (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (seed:AfterDraw m r s) :
-    ∃ w,MRun o s 227349038 w 775098954 78249988 ∧ w.pc=S5Machine.pcAt 250196 ∧ Env w ∧ Ground o m r w ∧
+    ∃ w,MRun o s 227349138 w 775099054 78249988 ∧ w.pc=S5Machine.pcAt 228116 ∧ Env w ∧ Ground o m r w ∧
       S5Machine.TreeState o.compression (leafAt o m r) w 8 w ∧ (∀ a n,5366616544≤a → a+n≤5905584160 → readBuffer w a n=0) := by
   obtain ⟨v,pre,ip,env,mask,x10v,x12v,g,lev,blank⟩:=law o m r s seed
   obtain ⟨w,upper,wp,envw,_,_,known,gaps,frame,_,_⟩:=Upper.suffixChain o (leafAt o m r) v env ip mask ⟨x10v,x12v⟩ lev g.gaps 2 le_rfl

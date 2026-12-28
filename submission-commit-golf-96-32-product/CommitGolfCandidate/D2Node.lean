@@ -7,21 +7,21 @@ open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp
 open Chained (Height Output calls storeReply)
 open S5Machine (pcAt dstAddr srcAddr tagWord count)
 open S4.Machine (W)
-theorem node (o : Oracle) (l : Layer) (nz:l.val≠0) (tail : Bool) (b j : Nat) (bj:j<validLanes l tail)
+theorem node (o : Oracle) (l : Layer) (nz:l.val≠0) (tail : Bool) (b j : Nat) (lastBank:tail=true → b=count (height l)/42) (bj:j<validLanes l tail)
     (s salt : MachineState) (base : Nat→Output) (hp:42*b+j<count (height l))
-    (regs:LaneRegs (height l) b s) (pos:s.pc=pcAt (lanePC l tail j)) (state:State o base salt (height l) (42*b+j) s) :
+    (regs:LaneRegs (height l) b s) (pos:s.pc=pcAt (lanePC l tail b j)) (state:State o base salt (height l) (42*b+j) s) :
     let d:=height l;let p:=42*b+j;let n:=6+2*calls d+j%2
-    ∃ u,Run o s u n (n+7*calls d) (calls d) ∧ u.pc=pcAt (lanePC l tail (j+1)) ∧ LaneRegs d b u ∧
+    ∃ u,Run o s u n (n+7*calls d) (calls d) ∧ u.pc=pcAt (lanePC l tail b (j+1)) ∧ LaneRegs d b u ∧
       State o base salt d (p+1) u ∧ u.getReg .x12=W (dstAddr d p) := by
   intro d p n
   have cut:=chained l
   have n42:j<42:=by unfold validLanes at bj;split at bj <;> omega
   have lb:2≤calls d:=(shape l).2.2.2.1
   have ub:calls d≤16:=(shape l).2.2.2.2
-  let P:=lanePC l tail j
+  let P:=lanePC l tail b j
   let a:=dstAddr d p
   obtain ⟨g,last,tree,built,empty,model⟩:=state.witness
-  obtain ⟨hs,steps⟩:=roundsROM l nz tail ⟨j,n42⟩ bj
+  obtain ⟨hs,steps⟩:=roundsROM l nz tail b lastBank ⟨j,n42⟩ bj
   obtain ⟨v,pre,ip,z,x,y,mem⟩:=first o d b j P cut n42 hp s g salt base last regs pos tree model empty hs
   let f:=tagged d p g
   let size (k : Nat):=useSize (firstSize j) k (decide (k+1=calls d))
@@ -57,7 +57,7 @@ theorem node (o : Oracle) (l : Layer) (nz:l.val≠0) (tail : Bool) (b j : Nat) (
     simp only [size,useSize,eq,decide_true,ite_true,firstSize,n]
     dsimp [lastStage];split <;> omega
   rw [price,eq] at go;rw [price] at up
-  have slot:lanePC l tail j+n=lanePC l tail (j+1):=by
+  have slot:lanePC l tail b j+n=lanePC l tail b (j+1):=by
     dsimp [lanePC,span,n,d];ring_nf;omega
   refine ⟨u,go,up.trans (congrArg pcAt slot),ur,?_,dest⟩
   let v:=nextGhost o d p g
