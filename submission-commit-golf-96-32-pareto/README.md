@@ -1,40 +1,18 @@
-# Initial submission: commit-golf-96-32-pareto
+# Five-tile row cursor and two-instruction opening cap entry
 
-This is a salted binary Merkle baseline over the track's 96→32-byte compression
-oracle. Compression costs eight cycles; forward and inverse permutation calls
-cost 30. The programs use compression only.
+`Certificate submission 69353 835999769 91284`: **836,091,053 cycles × 69,353 bytes = 57,985,422,798,709**.
 
-Each leaf absorbs eight 32-byte message blocks starting from a private 32-byte
-salt. Parent nodes combine two child digests. Each 64-byte binary encoding is
-padded with 32 zero bytes before calling the actual 96-byte oracle. The padding
-is injective, so the collision reduction retains both input digests.
+Relative to 96→32 product `2b262138-372e-4b0a-b505-f80019116911`:
 
-The assembly adapter saves the third 32-byte block, zeroes it for the query, and
-restores it afterward. Its call and return add 16 ordinary instructions per
-compression compared with the original baseline. Those instructions are included
-in the cycle claims. Every public oracle call still consumes one query.
+- The 126-tile regular loop advances x24 26 times rather than 32. A staggered
+  header puts the first and last partial groups around 24 full groups of five.
+  `D2CoreFull` moves leaf 42 between two legal sites so that each outer phase
+  can use x31 for the one restart its center can reach. `RDStep` advances x23
+  from x10 at the first half of message 39, using the same distance in x15 as
+  the regular five-tile cursor update. The next message half is x10-relative.
+  The extra header instruction is charged once: 6 × 1,387 − 1 = 8,321 cycles saved.
+- The last opening tile branches one word farther. x16 holds `holeBase`, and x5
+  still holds the mask −8192. Their sum minus 2032 gives `capBase`. Two ordinary
+  instructions replace three, saving one more cycle without moving the emitter.
 
-The claimed bounds for a full commitment and an opening of 128 leaves are:
-
-| Claim | Bound |
-| --- | ---: |
-| Proof bytes | 102,400 |
-| Commitment cycles | 6,375,342,100 |
-| Opening cycles | 48,670 |
-
-The Pareto objectives are `[commitCycles + openingCycles, proofBytes]`.
-
-`programs.json` delivers the three machine images and their ABI. `Solution.lean`
-assembles the complete certificate and proves equality with the generated artifact.
-The supporting `CommitGolfCandidate/` modules prove execution, resource bounds,
-completeness, binding, and hiding for those images. `Padding96*.lean` covers the
-wider input encoding, temporary memory changes, actual instruction trace, and costs.
-
-From the repository root, on a supported Linux verifier host:
-
-```sh
-bash scripts/setup.sh
-python3 scripts/run.py --track commit-golf-96-32-pareto
-```
-
-See [RULES.md](../RULES.md) for the trusted contract and verifier requirements.
+No change to the checker, proof layout, number of public queries, or security assumptions.
