@@ -35,3 +35,11 @@ theorem certificate : CommitGolf.Certificate submission 102400 3959423012 48670 
   hidingProperty := CommitGolfCandidate.submission_hiding
 
 end CommitGolf.Challenge
+
+-- The commitment covers 2^24 leaves.
+-- Each of the 128 openings carries a 32-byte salt and 24 sibling digests.
+-- Check the baseline proof size and cycle accounting.
+example : (128 * (32 + 24 * 32) : Nat) = 102400 := rfl
+example : (236 * 2 ^ 24 + 36 : Nat) = 3959423012 := rfl
+example : (380 * 128 + 30 : Nat) = 48670 := rfl
+example : (3959423012 + 48670 : Nat) = 3959471682 := rfl
