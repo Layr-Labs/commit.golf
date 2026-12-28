@@ -7,7 +7,7 @@ local instance (r : Reg) : Decidable (stableReg r) := inferInstanceAs (Decidable
 instance (f : Fact) : Decidable f.fit := inferInstanceAs (Decidable (Fits _ _))
 /-- One message origin; seventeen distances serve starts, hops, and row entries. -/
 def origin : Reg→Option Addr
- | .x0=>some ⟨.mem,0⟩ | .x22=>some ⟨.roots,0⟩ | .x23=>some ⟨.msg,12352⟩
+ | .x0=>some ⟨.mem,0⟩ | .x22=>some ⟨.roots,1968⟩ | .x23=>some ⟨.msg,12352⟩
  | .x1=>some ⟨.mem,4608⟩ | .x2=>some ⟨.mem,6144⟩
  | .x3=>some ⟨.mem,6400⟩ | .x4=>some ⟨.mem,6912⟩
  | .x6=>some ⟨.mem,7424⟩ | .x7=>some ⟨.mem,7680⟩

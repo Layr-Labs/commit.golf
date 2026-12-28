@@ -21,7 +21,7 @@ theorem rootLow (t : Nat) : 5351936320≤root t := by
   rw [e6,if_neg (by decide)];omega
 theorem finishGroup {o m r t s u} (bt:t≤174762)
     (st:State o m r t s) (kept:Kept t s u)
-    (facts:Known o.compression (inputs o m r t) t u (finalFacts (inputs o m r t).count (t%42))) :
+    (facts:Known o.compression (inputs o m r t) t u (finalFacts (inputs o m r t).count (t%126%84))) :
     State o m r (t+1) u := by
   let d:=inputs o m r t
   have rootValid:t<Late.levelCount 6:=by change t<174763;omega
@@ -43,7 +43,7 @@ theorem finishGroup {o m r t s u} (bt:t≤174762)
   have found (j : Nat) (mem:j∈leavesOf d.count) :
       readBuffer u (cache (96*t+j)) 32=localNode o.compression d 0 j ∧
       readBuffer u (Late.sharedSaltAddr (96*t+j)) 24=d.salt j := by
-    change Known o.compression d t u (finalFacts d.count (t%42)) at facts
+    change Known o.compression d t u (finalFacts d.count (t%126%84)) at facts
     have field (f : Fact) (e:f∈[Fact.mk ⟨.rows,rowSlot j⟩ (.node 0 j),⟨⟨.rows,saltSlot j⟩,.salt j⟩]) :
         f.trueAt o.compression d t u :=
       facts f (by apply List.mem_append_left;apply List.mem_append_right;apply List.mem_append_left;apply List.mem_append_right;exact List.mem_flatMap.mpr ⟨j,mem,e⟩)
@@ -108,8 +108,8 @@ theorem finishGroup {o m r t s u} (bt:t≤174762)
   · intro j bj
     by_cases e:j=t
     · subst j
-      have got:=facts (Fact.mk ⟨.roots,rootSlot (t%42)⟩ (.node 6 0)) (by simp [finalFacts])
-      change readBuffer u ((Addr.mk .roots (rootSlot (t%42))).atTile t) 32=localNode o.compression d 6 0 at got
+      have got:=facts (Fact.mk ⟨.roots,rootSlot (t%126%84)⟩ (.node 6 0)) (by simp [finalFacts])
+      change readBuffer u ((Addr.mk .roots (rootSlot (t%126%84))).atTile t) 32=localNode o.compression d 6 0 at got
       rw [rootAt] at got
       have val:=local_ref o m r t 6 0 (by decide) (by decide)
       change localNode o.compression d 6 0=model o m r 6 (1*t+0) at val

@@ -1,4 +1,25 @@
-# Leaf-loop exit, tile-setup seed, D2 entry, stride and scratch hops
+# Two root cursor updates per 126 tiles
+
+The 96→32 product claim is `Certificate submission 69353 836023484 93585`.
+That gives **836,117,069 prover cycles × 69,353 bytes = 57,987,227,086,357**.
+The direct parent is @pepedesigner’s Yukon submission
+`43419ae3-86b6-49a8-a0da-61308e2885e3` at Git revision
+`4921f8fed2c091bb71a80ff829af1e24d5e1392c`. Its `claim.json` records
+836,024,873 commitment cycles. The older figures below describe earlier releases.
+
+The commit loop now centers `x22` 1,968 bytes into a region of 84 tile roots,
+then handles 42 more roots with a second base. All 84 signed displacements fit
+in one `ADDI`. The updates after zero-based tiles 83 and 125 replace three
+updates per 126 tiles, saving 1,387 cycles. Reusing the prehash row address
+in `x18` and deriving offsets from existing distances shorten the header by
+two more cycles. The opening and checker images, proof layout and oracle
+operands stay the same. See `D2HeaderStart`, `D2BumpSites`, `RDGroup` and
+`RDLoop` under `CommitGolfCandidate/` for the schedule and its accounting.
+
+From the checkout root, run `yukon setup --track commit-golf-96-32-product`
+and `yukon run --track commit-golf-96-32-product` on a supported Linux host.
+
+## Earlier release — leaf-loop exit, tile-setup seed, D2 entry, stride and scratch hops
 
 `Certificate submission 69353 836024877 93585` gives **836,118,462 cycles**
 and **69,353 proof bytes**: product **57,987,323,695,086**.

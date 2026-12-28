@@ -58,22 +58,20 @@ theorem agrees_of_fixed {s t} (f : Fixed t s) : Agrees (regValues t) s := by
     all_goals subst v;first | rfl | exact f.env.mode | exact f.env.width | exact f.env.kind | exact f.env.root | exact f.stepMsg | exact f.stepRow | exact f.mask | exact f.five | exact f.cursor
 def envRegs8 : KnownRegs
   | .x8=>some 4096
+  | .x18=>some 5905584160
   | q=>envRegs q
-theorem envOk8 {s} (e : Env s) (x8 : s.getReg .x8=4096) : Agrees envRegs8 s := by
+theorem envOk8 {s} (e : Env s) (x8 : s.getReg .x8=4096) (x18 : s.getReg .x18=5905584160) : Agrees envRegs8 s := by
   intro q v h;cases q <;> simp only [envRegs8,envRegs,Option.some.injEq,reduceCtorEq] at h
-  all_goals subst v;first | rfl | exact x8 | exact e.mode | exact e.kind | exact e.width | exact e.root
+  all_goals subst v;first | rfl | exact x8 | exact x18 | exact e.mode | exact e.kind | exact e.width | exact e.root
 /-- The header shares seventeen invariant distances between the message
     center, long hops on x10, and the outer row stripes. -/
 def setupOps : List Instr := [
-  .LUI .x22 258048,
-  .ADDI .x22 .x22 320,
+  .LUI .x22 258049,
+  .ADDI .x22 .x22 2288,
   .ADD .x22 .x22 .x26,
   .LUI .x29 253953,
   .ADDI .x29 .x29 2224,
   .ADD .x29 .x29 .x26,
-  .LUI .x24 393219,
-  .ADDI .x24 .x24 944,
-  .ADD .x24 .x24 .x26,
   .LUI .x15 6,
   .ADDI .x16 .x15 1920,
   -- 0xffff3fff = x26 - 13 pages - 1.
@@ -82,33 +80,36 @@ def setupOps : List Instr := [
   .ADDI .x28 .x28 4095,
   .ADDI .x1 .x8 512,
   .ADDI .x2 .x1 1536,
-  .LUI .x3 2,
-  .ADDI .x4 .x3 2816,
-  .ADDI .x6 .x3 3328,
-  .ADDI .x7 .x3 3584,
-  .ADDI .x8 .x3 3840,
-  .ADDI .x9 .x3 256,
-  .ADDI .x14 .x3 768,
-  .ADDI .x17 .x3 1024,
-  .ADDI .x18 .x3 1280,
-  .ADDI .x19 .x3 1792,
-  .ADDI .x3 .x3 2304,
+  -- Build the distances directly from 6144, then 7936 and 9216.
+  .ADDI .x3 .x2 256,
+  .ADDI .x4 .x2 768,
+  .ADDI .x6 .x2 1280,
+  .ADDI .x7 .x2 1536,
+  .ADDI .x8 .x2 1792,
+  .ADDI .x9 .x8 512,
+  .ADDI .x14 .x8 1024,
+  .ADDI .x17 .x8 1280,
+  .ADDI .x19 .x17 768,
   -- A sum of two live distances replaces the third LUI seed.
   .ADD .x21 .x1 .x2,
   .ADDI .x25 .x21 256,
   .ADDI .x27 .x21 768,
   .ADDI .x30 .x21 1280,
   .ADDI .x20 .x21 3840,
+  -- The prehash kept the row base in x18. Add 12032 + 1168.
+  .ADD .x24 .x18 .x30,
+  .ADDI .x24 .x24 1168,
+  .ADDI .x18 .x17 256,
   .LUI .x23 4,
   .ADDI .x23 .x23 64]
-private theorem headerSites : setupOps.all setupOp = true ∧ listed 81953 setupOps = true ∧
-    setupOps.length = 34 ∧ (∀ q : Reg, setupOps.foldl knownStep envRegs8 q = regValues 0 q) := by
+private theorem headerSites : setupOps.all setupOp = true ∧ listed 81955 setupOps = true ∧
+    setupOps.length = 32 ∧ (∀ q : Reg, setupOps.foldl knownStep envRegs8 q = regValues 0 q) := by
   refine ⟨?_, ?_, ?_, ?_⟩ <;> first | decide +kernel | (intro q; cases q <;> decide +kernel)
-theorem setup (o : Oracle) (s : MachineState) (pc:s.pc=pcAt 81953) (x8:s.getReg .x8=4096) (env:Env s) :
-    ∃ u,MRun o s 34 u 34 0 ∧ u.pc=pcAt 81987 ∧ u.mem=s.mem ∧ Fixed 0 u := by
+theorem setup (o : Oracle) (s : MachineState) (pc:s.pc=pcAt 81955) (x8:s.getReg .x8=4096) (x18:s.getReg .x18=5905584160) (env:Env s) :
+    ∃ u,MRun o s 32 u 32 0 ∧ u.pc=pcAt 81987 ∧ u.mem=s.mem ∧ Fixed 0 u := by
   obtain ⟨legal, code, len, values⟩ := headerSites
-  obtain ⟨go, mem, ip⟩ := runSetup 81953 setupOps o s pc legal code
+  obtain ⟨go, mem, ip⟩ := runSetup 81955 setupOps o s pc legal code
   rw [len] at go ip
-  have ag := known_header setupOps envRegs8 s (List.all_eq_true.mp legal) (envOk8 env x8)
+  have ag := known_header setupOps envRegs8 s (List.all_eq_true.mp legal) (envOk8 env x8 x18)
   exact ⟨_, go, ip, mem, fixed_of_agrees (fun q v h => ag q v ((values q).trans h))⟩
 end CommitGolfCandidate.RungD.Tile

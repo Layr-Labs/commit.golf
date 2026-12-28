@@ -991,5 +991,76 @@ private def part12 : List Action := [
   .hash (.parent 4 1) ⟨.mem,384⟩ ⟨.l5,32⟩,
   .ptr5 true 0]
 def fullCore : List Action := part0++part1++part2++part3++part4++part5++part6++part7++part8++part9++part10++part11++part12
-theorem fullFacts : CheckCore 96 fullCore := by decide +kernel
+
+
+-- Check disjoint intervals of the same action list, carrying the exact
+-- machine frame across every boundary.
+private theorem verify_cut (f : Frame) (xs : List Action) (k : Nat)
+    (p : verify 96 f (xs.take k) = true)
+    (q : verify 96 (finalState f (xs.take k)) (xs.drop k) = true) :
+    verify 96 f xs = true := by
+  have chain (as bs : List Action) (s : Frame)
+      (a : verify 96 s as = true)
+      (b : verify 96 (finalState s as) bs = true) :
+      verify 96 s (as ++ bs) = true := by
+    induction as generalizing s with
+    | nil => exact b
+    | cons x rest ih =>
+      rw [verify, Bool.and_eq_true] at a
+      rw [List.cons_append, verify, Bool.and_eq_true]
+      exact ⟨a.1, ih (x.next s) a.2 b⟩
+  exact (congrArg (verify 96 f) (List.take_append_drop k xs)).symm.trans (chain _ _ f p q)
+
+private theorem good_cut (fs xs : List Fact) (k : Nat)
+    (p : Good fs (xs.take k) = true) (q : Good fs (xs.drop k) = true) :
+    Good fs xs = true := by
+  unfold Good at *
+  rw [← List.take_append_drop k xs, List.all_append, p, q]
+  rfl
+
+
+-- The frame at the start of each block is the actual output of the
+-- preceding block. No summaries of its tracked words are assumed.
+private def actions0 := fullCore
+private def frame0 := initFrame 96
+private def actions1 := actions0.drop 196
+private def frame1 := finalState frame0 (actions0.take 196)
+private def actions2 := actions1.drop 196
+private def frame2 := finalState frame1 (actions1.take 196)
+private def actions3 := actions2.drop 196
+private def frame3 := finalState frame2 (actions2.take 196)
+private def actions4 := actions3.drop 196
+private def frame4 := finalState frame3 (actions3.take 196)
+private theorem actions_ok4 : verify 96 frame4 actions4 = true :=
+  by decide +kernel
+private theorem actions_ok3 : verify 96 frame3 actions3 = true :=
+  verify_cut frame3 actions3 196 (by decide +kernel) actions_ok4
+private theorem actions_ok2 : verify 96 frame2 actions2 = true :=
+  verify_cut frame2 actions2 196 (by decide +kernel) actions_ok3
+private theorem actions_ok1 : verify 96 frame1 actions1 = true :=
+  verify_cut frame1 actions1 196 (by decide +kernel) actions_ok2
+private theorem actions_ok0 : verify 96 frame0 actions0 = true :=
+  verify_cut frame0 actions0 196 (by decide +kernel) actions_ok1
+
+-- Test the final fact list in small batches as well.
+private def available := (finalState (initFrame 96) fullCore).facts
+private def needed0 := rootInput 96 ++ retained 96 ++ fiveFacts
+private def needed1 := needed0.drop 42
+private def needed2 := needed1.drop 42
+private def needed3 := needed2.drop 42
+private def needed4 := needed3.drop 42
+private theorem facts_ok4 : Good available needed4 = true :=
+  by decide +kernel
+private theorem facts_ok3 : Good available needed3 = true :=
+  good_cut available needed3 42 (by decide +kernel) facts_ok4
+private theorem facts_ok2 : Good available needed2 = true :=
+  good_cut available needed2 42 (by decide +kernel) facts_ok3
+private theorem facts_ok1 : Good available needed1 = true :=
+  good_cut available needed1 42 (by decide +kernel) facts_ok2
+private theorem facts_ok0 : Good available needed0 = true :=
+  good_cut available needed0 42 (by decide +kernel) facts_ok1
+
+theorem fullFacts : CheckCore 96 fullCore :=
+  ⟨actions_ok0, facts_ok0, by decide +kernel, by decide +kernel,
+    by decide +kernel, by decide +kernel⟩
 end CommitGolfCandidate.RungD.Tile

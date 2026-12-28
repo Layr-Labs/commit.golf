@@ -55,6 +55,20 @@ private theorem prologue_known :
       q .x25 = some 4032 ∧ q .x26 = some 4032 ∧ q .x27 = some 4032 := by
   decide
 
+private theorem step2_pc (m : MachineState) (pm : m.pc = pcAt 261034) :
+    (prologueOps2.foldl execInstrBr m).pc = pcAt 261036 := by
+  have cost : 4 * prologueOps2.length = 8 := rfl
+  have target : pcAt 261034 + BitVec.ofNat 64 8 = pcAt 261036 := by decide +kernel
+  exact (header_properties prologueOps2 m
+    (fun op mem => List.all_eq_true.mp prologue_setup.2 op mem)).2.trans
+      ((congrArg₂ (· + ·) pm (congrArg (BitVec.ofNat 64) cost)).trans target)
+
+private theorem jump_step (m : MachineState) (x y : Nat) (pm : m.pc = pcAt x)
+    (ip : pcAt x + signExtend21 (disp21 x y) = pcAt y) :
+    ordinaryStep m (.base (.JAL .x0 (disp21 x y))) = some (m.setPC (pcAt y)) := by
+  change some (m.setPC (m.pc + signExtend21 (disp21 x y))) = _
+  rw [pm,ip]
+
 theorem prologue_runs (o : Oracle) (s : MachineState) (pc : s.pc = pcAt 261027) :
     Runs .commit true o s (prologueState s) 8 8 0 := by
   have r1 : Runs .commit true o s (prologueOps1.foldl execInstrBr s) 4 4 0 :=
@@ -76,16 +90,27 @@ theorem prologue_runs (o : Oracle) (s : MachineState) (pc : s.pc = pcAt 261027) 
     runs_pure (fun fuel => execute_linear .commit true prologueOps2 261034 (prologueMid s) fuel rfl
       (fun op mem => header_straight op (List.all_eq_true.mp prologue_setup.2 op mem))
       (fun j hj => site (by change 261034+j<261754; have : j<2 := hj; omega) (prologue_table2 ⟨j, hj⟩)))
-  obtain ⟨_, ipc2⟩ := header_properties prologueOps2 (prologueMid s) (fun op mem => List.all_eq_true.mp prologue_setup.2 op mem)
-  have bpc : b.pc = pcAt 261036 := by
-    change (prologueOps2.foldl execInstrBr (prologueMid s)).pc = _
-    first | (rw [ipc2]; rfl) | rw [ipc2]
+  have bpc : b.pc = pcAt 261036 := step2_pc (prologueMid s) rfl
   have found2 := decoded_site (by decide : 261036<261754) prologue_hop2.1 b bpc
-  have st2 : ordinaryStep b (.base (.JAL .x0 (disp21 261036 261038)))=some (prologueState s) := by
-    change some (b.setPC (b.pc+signExtend21 _))=_
-    first | (rw [bpc, prologue_hop2.2]; rfl) | rw [bpc, prologue_hop2.2]
+  have st2 := jump_step b 261036 261038 bpc prologue_hop2.2
   have rj2 : Runs .commit true o b (prologueState s) 1 1 0 := runs_step found2 st2
   exact runs_comp (runs_comp (runs_comp r1 rj) r2) rj2
+
+-- Keep the fold opaque to the caller by establishing these properties
+-- for any input state before specializing to the concrete prologue.
+private theorem header_end (ops : List Instr) (q : KnownRegs) (s : MachineState)
+    (sanity : ∀ op ∈ ops, setupOp op) (good : Agrees q s) (dest : Nat) :
+    let t := (ops.foldl execInstrBr s).setPC (pcAt dest)
+    Agrees (ops.foldl knownStep q) t ∧ t.mem = s.mem ∧ t.pc = pcAt dest := by
+  exact ⟨fun r v h => known_header ops q s sanity good r v h,
+    (header_properties ops s sanity).1, rfl⟩
+
+private theorem common_of_agrees (t : MachineState)
+    (knownF : Agrees (prologueOps2.foldl knownStep (prologueOps1.foldl knownStep prologueSeed)) t) :
+    Common t := by
+  obtain ⟨x5, x11, x13, x9, x18, x24', x25, x26, x27'⟩ := prologue_known
+  exact ⟨knownF .x5 _ x5, knownF .x11 _ x11, knownF .x13 _ x13, knownF .x18 _ x18, knownF .x9 _ x9,
+    knownF .x24 _ x24', knownF .x25 _ x25, knownF .x26 _ x26, knownF .x27 _ x27'⟩
 
 theorem prologue_common (s : MachineState) (pc : s.pc = pcAt 261027) (mode : RungD.Stream.Mode s)
     (x24 : s.getReg .x24 = 7650410528) (x27 : s.getReg .x27 = 4032) :
@@ -98,15 +123,9 @@ theorem prologue_common (s : MachineState) (pc : s.pc = pcAt 261027) (mode : Run
     intro r v eq
     cases r <;> simp only [prologueSeed, Option.some.injEq, reduceCtorEq] at eq <;> subst v
     all_goals first | rfl | exact mode.compress | exact mode.length | exact mode.kind | exact x24 | exact x27
-  have known1 := known_header prologueOps1 prologueSeed s sane1 agrees
-  have knownM : Agrees (prologueOps1.foldl knownStep prologueSeed) (prologueMid s) := fun r v h => known1 r v h
-  have known := known_header prologueOps2 _ (prologueMid s) sane2 knownM
-  have knownF : Agrees (prologueOps2.foldl knownStep (prologueOps1.foldl knownStep prologueSeed)) (prologueState s) :=
-    fun r v h => known r v h
-  obtain ⟨mem1, _⟩ := header_properties prologueOps1 s sane1
-  obtain ⟨mem2, _⟩ := header_properties prologueOps2 (prologueMid s) sane2
-  obtain ⟨x5, x11, x13, x9, x18, x24', x25, x26, x27'⟩ := prologue_known
-  refine ⟨⟨knownF .x5 _ x5, knownF .x11 _ x11, knownF .x13 _ x13, knownF .x18 _ x18, knownF .x9 _ x9,
-    knownF .x24 _ x24', knownF .x25 _ x25, knownF .x26 _ x26, knownF .x27 _ x27'⟩, mem2.trans mem1, rfl⟩
+  have firstHalf := header_end prologueOps1 prologueSeed s sane1 agrees 261034
+  have secondHalf := header_end prologueOps2 _ (prologueMid s) sane2 firstHalf.1 261038
+  exact ⟨common_of_agrees (prologueState s) secondHalf.1,
+    secondHalf.2.1.trans firstHalf.2.1, secondHalf.2.2⟩
 
 end CommitGolfCandidate.R5

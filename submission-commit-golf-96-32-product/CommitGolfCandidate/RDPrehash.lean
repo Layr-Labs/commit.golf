@@ -6,7 +6,7 @@ set_option maxHeartbeats 900000
 namespace CommitGolfCandidate.RungD.Tile
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 R4
 theorem prehash (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (a:RungA.AfterDraw m r s) :
-    ∃ u,MRun o s 50333695 u 167774207 16777216 ∧ u.pc=Late.pcAt 81953 ∧ u.getReg .x8=4096 ∧ Env u ∧ State o m r 0 u := by
+    ∃ u,MRun o s 50333695 u 167774207 16777216 ∧ u.pc=Late.pcAt 81955 ∧ u.getReg .x8=4096 ∧ u.getReg .x18=5905584160 ∧ Env u ∧ State o m r 0 u := by
   have message (i : Index) (j : Nat) (b:j<256) : s.getByte (Z (C_MSG+256*i.val+j))=(m i).extractLsb' (8*j) 8 := by
     have ix:i.val<16777216:=i.isLt
     rw [a.frame _ (by unfold C_MSG;omega) (fun _ _=>Or.inl (by unfold C_MSG Late.rowBase;omega))]
@@ -30,7 +30,7 @@ theorem prehash (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (a:Rung
       rw [addr];exact (a.odd j).trans (by simp [pairSalts,even,j])
   have fresh (x n : Nat) (lo:4294971424≤x) (hi:x+n≤5905584160):readBuffer u x n=0 :=
     zero x n (by omega) (Or.inr (by omega)) (fun _ _=>Or.inl (by unfold Late.rowBase;omega))
-  refine ⟨u,go,ip,(reg _ (by decide) (by decide)).trans a.msg,⟨(reg _ (by decide) (by decide)).trans a.mode,(reg _ (by decide) (by decide)).trans a.kind,
+  refine ⟨u,go,ip,(reg _ (by decide) (by decide)).trans a.msg,(reg _ (by decide) (by decide)).trans a.row,⟨(reg _ (by decide) (by decide)).trans a.mode,(reg _ (by decide) (by decide)).trans a.kind,
       (reg _ (by decide) (by decide)).trans a.width,(reg _ (by decide) (by decide)).trans a.root⟩,
       blocks,saltread,?_,?_,?_,(fun _ _ h=>by omega),(fun _ h=>by omega),(fun _ h=>by omega),?_,?_,?_⟩
   · intro i _;have b:i.val<16777216:=i.isLt
