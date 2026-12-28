@@ -53,7 +53,7 @@ theorem jsmall {m p a} (ok : Good m p a) : a.j<32 := lt_of_lt_of_le ok.2.1 (Nat.
 
 structure Pinned (g : Nat) (s : MachineState) : Prop where
   groupReg : s.getReg .x7=BitVec.ofNat 64 (256*g)
-  tdBase : s.getReg .x9=4294971424
+  cacheBase : s.getReg .x2=4294971424 + BitVec.ofNat 64 (32*g)
   pivot : s.getReg .x29=wordAddress (pairWord g 15)
   mode : s.getReg .x5=0
   size : s.getReg .x11=64
@@ -66,7 +66,7 @@ structure Ready (g : Nat) (p : Job) (s : MachineState) extends Pinned g s : Prop
   prevDst : p.dst≠0 → s.getReg .x12=wordAddress (slot p.dst)
 
 theorem Pinned.keep {g s t} (b : Pinned g s) (r : ∀ q, Reg.x10≠q → Reg.x12≠q → t.getReg q=s.getReg q) : Pinned g t := by
-  refine ⟨(r _ (by decide) (by decide)).trans b.groupReg,(r _ (by decide) (by decide)).trans b.tdBase,
+  refine ⟨(r _ (by decide) (by decide)).trans b.groupReg,(r _ (by decide) (by decide)).trans b.cacheBase,
     (r _ (by decide) (by decide)).trans b.pivot,
     (r _ (by decide) (by decide)).trans b.mode,(r _ (by decide) (by decide)).trans b.size,
     (r _ (by decide) (by decide)).trans b.kind,?_,?_⟩
@@ -96,16 +96,13 @@ private theorem slot_imm (i : Nat) (hi : i≤6) :
 
 private theorem cache_addr {g s} (b : Pinned g s) (hg : g<65536) (j : Nat) (hj : j=0 ∨ j=2 ∨ j=4 ∨ j=6) :
     (seq s (cacheOps (g%2) j)).getReg .x10=wordAddress (cacheWord g j) := by
-  have sh : (s.getReg .x7 >>> (3:Nat))=BitVec.ofNat 64 (32*g) := by
-    rw [b.groupReg];apply BitVec.eq_of_toNat_eq
-    simp only [BitVec.toNat_ushiftRight,BitVec.toNat_ofNat,Nat.shiftRight_eq_div_pow];omega
   let off := 32*(65536+Slots.stripe g (j/2))
   have e := Sym.reg s (cacheOps (g%2) j) .x10
-    (.plus (.plus (.val (BitVec.ofNat 64 off)) (.reg .x9)) (.shr (.reg .x7) 3)) (by
+    (.plus (.val (BitVec.ofNat 64 off)) (.reg .x2)) (by
       dsimp only [off,Slots.stripe]
       rcases hj with rfl|rfl|rfl|rfl <;> rcases (show g%2=0 ∨ g%2=1 by omega) with h|h <;> rw [h] <;> decide +kernel)
-  change _=BitVec.ofNat 64 off + s.getReg .x9 + (s.getReg .x7 >>> (3:Nat)) at e
-  rw [e,sh,b.tdBase,show (4294971424:Word)=BitVec.ofNat 64 4294971424 from rfl,wordAddress,
+  change _=BitVec.ofNat 64 off + s.getReg .x2 at e
+  rw [e,b.cacheBase,←BitVec.add_assoc,show (4294971424:Word)=BitVec.ofNat 64 4294971424 from rfl,wordAddress,
     ←BitVec.ofNat_add,←BitVec.ofNat_add];apply congrArg (BitVec.ofNat 64)
   dsimp only [off,cacheWord,cacheIndex,treeWord];omega
 
@@ -170,7 +167,7 @@ private theorem src_dest (par : Nat) (a : Job) (c : Cmd) (h : c∈srcOps par a) 
     split_ifs at h <;> simp at h <;> first | (subst c;rfl) | (rcases h with rfl|rfl <;> rfl)
   rw [if_neg z] at h;split at h
   · rename_i h₀;simp only [cacheOps,List.mem_cons,List.not_mem_nil,or_false] at h
-    rcases h with rfl|rfl|rfl|rfl <;> simp [dest,h₀]
+    rcases h with rfl|rfl <;> simp [dest,h₀]
   · simp only [List.mem_singleton] at h;subst c;exact Or.inl rfl
 
 private theorem dst_dest (p a : Job) (c : Cmd) (h : c∈dstOps p a) : dest c=some .x12 := by
