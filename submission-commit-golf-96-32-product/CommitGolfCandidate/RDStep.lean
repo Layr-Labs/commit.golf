@@ -3,7 +3,7 @@ import CommitGolfCandidate.RDQuery
 import CommitGolfCandidate.RDClear
 set_option Elab.async false
 set_option maxRecDepth 4000
-set_option maxHeartbeats 600000
+set_option maxHeartbeats 1600000
 namespace CommitGolfCandidate.RungD.Tile
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 R4 Late
 open RungA.Kernel (Write Assigned Stable stableReg setPointer)
@@ -20,10 +20,10 @@ def indexOK (base delta : Reg) (neg : Bool) (off : Nat) : Bool :=
 def indexOp (base delta : Reg) (neg : Bool) : Instr :=
   if neg then .SUB .x10 base delta else .ADD .x10 base delta
 
-/-- Validate an outer-stripe displacement relative to the three-tile cursor. -/
-def rowIndexOK (delta : Reg) (neg : Bool) (off : Nat) : Bool :=
+/-- Validate an outer-stripe displacement relative to the current row cursor. -/
+def rowIndexOK (center : Nat) (delta : Reg) (neg : Bool) (off : Nat) : Bool :=
   match origin delta with
-  | some b => decide (b.space = .mem ∧ Z 13200 + (if neg then -Z b.off else Z b.off) = Z off)
+  | some b => decide (b.space = .mem ∧ Z center + (if neg then -Z b.off else Z b.off) = Z off)
   | none => false
 
 def rowIndexOp (rd delta : Reg) (neg : Bool) : Instr :=
@@ -35,15 +35,38 @@ def viaImm (a b : Nat) := BitVec.ofNat 12 (b+4096-a)
 def entryReg : Nat → Reg
  | 3216 => .x19 | 3984 => .x17 | 4752 => .x9 | _ => .x7
 
-def entryOp (rd : Reg) (j off : Nat) : Instr :=
-  if j % 3 = 0 then rowIndexOp rd (entryReg off) true
-  else if j % 3 = 1 then .ADDI rd .x24 (viaImm 4368 off)
-  else rowIndexOp rd (entryReg (8736-off)) false
+def farReg : Nat → Reg
+ | 3216 => .x31 | 3984 => .x26 | 4752 => .x16 | _ => .x31
+def lateEntry (src : Bool) (off : Nat) := src && decide (off=3216 ∨ off=3984)
+def farDelta (src : Bool) (off : Nat) : Reg :=
+  if lateEntry src off then (if off=3216 then .x31 else .x16) else farReg off
+def entryOp (src : Bool) (j off : Nat) : Instr :=
+  let rd:=if src then Reg.x10 else Reg.x12
+  if rowPhase j = 0 then rowIndexOp rd (entryReg off) true
+  else if rowPhase j = 1 then .ADDI rd .x24 (viaImm 4368 off)
+  else if rowPhase j = 2 then rowIndexOp rd (entryReg (8736-off)) false
+  else rowIndexOp rd (farDelta src off) (lateEntry src off)
 
-def entryOK (off : Nat) : Bool :=
-  rowIndexOK (entryReg off) true off &&
+def entryOK (count k : Nat) (src : Bool) (off : Nat) : Bool :=
+  decide (k<2) &&
+  (rowIndexOK 13200 (entryReg off) true off &&
   (decide (Z 13200 + signExtend12 (viaImm 4368 off) = Z (8832+off)) &&
-    rowIndexOK (entryReg (8736-off)) false (17664+off))
+  (rowIndexOK 13200 (entryReg (8736-off)) false (17664+off) &&
+    (decide (count=64) || rowIndexOK (if k=1 then 48528 else 13200)
+      (farDelta src off) (lateEntry src off) (26496+off)))))
+
+/-- Turn 0 advances the four-tile cursor before the two reflected accesses.
+    Turn 1 advances the three-tile tail only after its last row access.
+    Turn 2 advances the level-five cursor just before the final hash. -/
+def turnSrc : Nat → Addr
+ | 0 => ⟨.rows,4752⟩ | 1 => ⟨.rows,3984⟩ | _ => ⟨.l5,0⟩
+def turnOps (j k : Nat) : List Instr :=
+  if k=0 then (if rowPhase j=3 then [.ADD .x24 .x10 .x26] else [])
+  else if k=1 then (if j=122 ∨ j=125 then [.ADD .x24 .x10 .x16] else [])
+  else if j%42=41 then [.ADDI .x29 .x10 2032] else []
+def turnCharge (j : Nat) :=
+  (turnOps j 0).length + (turnOps j 1).length + (turnOps j 2).length
+def bodySteps (j : Nat) := 1007 + turnCharge j
 
 inductive Action
  | ptr (src : Bool) (p : Port)
@@ -51,6 +74,7 @@ inductive Action
  | ptr5 (src : Bool) (off : Nat)
  | hop (delta : Reg) (neg : Bool) (prior off : Nat)
  | entry (src : Bool) (off : Nat)
+ | turn (k : Nat)
  | rowVia (src fromSrc : Bool) (prior off : Nat)
  | hash (q : Query) (src dst : Addr)
  | clear (useSrc : Bool) (base : Addr) (off : Nat)
@@ -60,40 +84,44 @@ def Action.ops (j : Nat) : Action→List Instr
  | .ptr b p=>[.ADDI (if b then .x10 else .x12) p.reg p.imm]
  | .index a b neg _=>[indexOp a b neg]
  | .ptr5 b off=>[.ADDI (if b then .x10 else .x12) .x29 (imm5 (j%42) off)]
- | .entry src off=>[entryOp (if src then .x10 else .x12) j off]
+ | .entry src off=>[entryOp src j off]
+ | .turn k=>turnOps j k
  | .hop delta neg ..=>[indexOp .x10 delta neg]
  | .rowVia b fromSrc a off=>[.ADDI (if b then .x10 else .x12) (if fromSrc then .x10 else .x12) (viaImm a off)]
  | .hash q _ _=>hashOps q
  | .clear b _ off=>clears (if b then .x10 else .x0) off
  | .chain a b=>[.ADDI .x10 .x10 (BitVec.ofNat 12 (b+4096-a))]
-theorem Action.ops_length (a : Action) (g g' : Nat) : (a.ops g).length=(a.ops g').length := by
-  cases a <;> rfl
+def Action.turnIndex : Action→Option Nat
+ | .turn k=>some k | _=>none
 def Action.out : Action→Option Fact
- | .ptr ..=>none | .index ..=>none | .ptr5 ..=>none | .entry .. | .hop .. | .rowVia ..=>none | .hash q _ a=>some ⟨a,q.output⟩ | .clear _ a off=>some ⟨a.next off,.zero32⟩ | .chain ..=>none
+ | .turn _=>none | .ptr ..=>none | .index ..=>none | .ptr5 ..=>none | .entry .. | .hop .. | .rowVia ..=>none | .hash q _ a=>some ⟨a,q.output⟩ | .clear _ a off=>some ⟨a.next off,.zero32⟩ | .chain ..=>none
 def Action.costQ : Action→Nat | .hash ..=>1 | _=>0
 structure Frame where
   src : Option Addr
   dst : Option Addr
   facts : List Fact
+  stage : Nat
 def Action.next (a : Action) (f : Frame) : Frame := match a with
  | .ptr true p=>{f with src:=some p.dest} | .ptr false p=>{f with dst:=some p.dest}
  | .index _ _ _ off=>{f with src:=some ⟨.msg,off⟩}
  | .ptr5 true off=>{f with src:=some ⟨.l5,off⟩} | .ptr5 false off=>{f with dst:=some ⟨.l5,off⟩}
  | .hop _ _ _ off=>{f with src:=some ⟨.msg,off⟩}
+ | .turn k=>{f with stage:=k+1}
  | .entry true off=>{f with src:=some ⟨.rows,off⟩}
  | .entry false off=>{f with dst:=some ⟨.rows,off⟩}
  | .rowVia true _ _ off=>{f with src:=some ⟨.rows,off⟩} | .rowVia false _ _ off=>{f with dst:=some ⟨.rows,off⟩}
- | .hash q _ d=>{f with facts:=⟨d,q.output⟩::f.facts}
+ | .hash q _ d=>{f with src:=(if q.narrow then none else f.src),facts:=⟨d,q.output⟩::f.facts}
  | .clear _ base off=>{f with facts:=⟨base.next off,.zero32⟩::f.facts}
  | .chain _ b=>{f with src:=some ⟨.msg,b⟩}
 def Action.ok (count : Nat) (f : Frame) : Action→Bool
  | .ptr _ p=>p.ok
  | .index a b neg off=>indexOK a b neg off
- | .ptr5 _ off=>decide (off≤32)
+ | .ptr5 _ off=>decide (off≤32 ∧ f.stage≠3)
  | .hop delta neg a off=>match origin delta with
     | some b=>decide (f.src=some ⟨.msg,a⟩ ∧ b.space=.mem ∧ Z a+(if neg then -Z b.off else Z b.off)=Z off)
     | none=>false
- | .entry _ off=>entryOK off
+ | .entry src off=>entryOK count f.stage src off
+ | .turn k=>decide (k≤2 ∧ f.stage=k ∧ f.src=some (turnSrc k))
  | .rowVia _ fromSrc a off=>decide ((if fromSrc then f.src else f.dst)=some ⟨.rows,a⟩ ∧
       Z a + signExtend12 (viaImm a off) = Z off)
  | .hash q a b=>decide (f.src=some a ∧ f.dst=some b ∧ Fits a 96 ∧ Fits b 32) && q.legal count && Good f.facts (q.needs count a)
@@ -129,7 +157,7 @@ theorem chain_resolve (t a b : Nat) (up:b<a+2048) (down:a≤b+2048) :
     exact congrArg (BitVec.ofNat 64) (by omega)
 def AtPort (v : Option Addr) (tile : Nat) (s : MachineState) (r : Reg) := ∀ a,v=some a → s.getReg r=Z (a.atTile tile)
 structure Sound (o : Oracle) (d : Inputs) (t : Nat) (f : Frame) (s : MachineState) : Prop where
-  fixed : Fixed t s
+  fixed : Fixed t s f.stage
   src : AtPort f.src t s .x10
   dst : AtPort f.dst t s .x12
   data : Live o.compression d t s f.facts
@@ -139,7 +167,7 @@ def Protect (tile : Nat) (w : List Fact) (s u : MachineState) :=
 /-- Both register forms assign the same symbolic message port as ADDI and
     preserve x12 and every other register. No extra load or oracle call. -/
 private theorem indexStep (o : Oracle) (s : MachineState) (t p : Nat) (base delta : Reg)
-    (neg : Bool) (off : Nat) (fx : Fixed t s) (ok : indexOK base delta neg off = true)
+    (neg : Bool) (off : Nat) {k : Nat} (fx : Fixed t s k) (ok : indexOK base delta neg off = true)
     (site : Site p (indexOp base delta neg)) (pc : s.pc = pcAt p) :
     ∃ u, MRun o s 1 u 1 0 ∧ u.pc = pcAt (p+1) ∧ u.mem = s.mem ∧
       u.getReg .x10 = Z ((Addr.mk .msg off).atTile t) ∧
@@ -166,18 +194,19 @@ private theorem indexStep (o : Oracle) (s : MachineState) (t p : Nat) (base delt
   next => contradiction
 
 private theorem rowIndexStep (o : Oracle) (s : MachineState) (rd : Reg) (nz : rd≠.x0) (t p : Nat) (delta : Reg)
-    (neg : Bool) (off : Nat) (fx : Fixed t s) (ok : rowIndexOK delta neg off = true)
+    (neg : Bool) (off : Nat) {k : Nat} (fx : Fixed t s k) (base center : Nat)
+    (cur : rowCursor t k=base+center) (ok : rowIndexOK center delta neg off = true)
     (site : Site p (rowIndexOp rd delta neg)) (pc : s.pc = pcAt p) :
     ∃ u, MRun o s 1 u 1 0 ∧ u.pc = pcAt (p+1) ∧ u.mem = s.mem ∧
-      u.getReg rd = Z (5905584160+26496*(t/3)+off) ∧
+      u.getReg rd = Z (base+off) ∧
       ∀ r, rd ≠ r → u.getReg r = s.getReg r := by
   unfold rowIndexOK at ok
   split at ok
   next b hb =>
     obtain ⟨fixed, value⟩ := of_decide_eq_true ok
     have eqn : s.getReg .x24 + (if neg then -s.getReg delta else s.getReg delta) =
-        Z (5905584160+26496*(t/3)+off) := by
-      rw [fx.cursor, fx.origin _ _ hb]
+        Z (base+off) := by
+      rw [fx.cursor, cur, fx.origin _ _ hb]
       simp only [Addr.atTile, fixed, Nat.zero_add, Z, BitVec.ofNat_add, BitVec.add_assoc] at value ⊢
       rw [value]
     refine ⟨execInstrBr s (rowIndexOp rd delta neg), ?_, ?_, ?_, ?_, ?_⟩
@@ -196,33 +225,147 @@ private theorem rowIndexStep (o : Oracle) (s : MachineState) (rd : Reg) (nz : rd
     · intro r ne; cases neg <;> exact MachineState.getReg_setReg_ne _ _ _ _ ne
   next => contradiction
 
-private theorem entryStep (o : Oracle) (s : MachineState) (rd : Reg) (nz : rd≠.x0) (t p off : Nat)
-    (fx : Fixed t s) (ok : entryOK off = true)
-    (site : Site p (entryOp rd (t%126) off)) (pc : s.pc = pcAt p) :
+private theorem phaseSmall (t : Nat) : rowPhase (t%126)≤t ∧ rowPhase (t%126)≤3 := by
+  unfold rowPhase
+  split <;> omega
+
+private theorem entryStep (o : Oracle) (s : MachineState) (src : Bool) (t p off : Nat)
+    {k count : Nat} (fx : Fixed t s k) (rag : count=64 → t=174762)
+    (ok : entryOK count k src off = true)
+    (site : Site p (entryOp src (t%126) off)) (pc : s.pc = pcAt p) :
+    let rd:=if src then Reg.x10 else Reg.x12
     ∃ u, MRun o s 1 u 1 0 ∧ u.pc = pcAt (p+1) ∧ u.mem = s.mem ∧
       u.getReg rd = Z ((Addr.mk .rows off).atTile t) ∧
       ∀ r, rd ≠ r → u.getReg r = s.getReg r := by
-  obtain ⟨lo,rest⟩ := Bool.and_eq_true_iff.mp ok
-  obtain ⟨mid,hi⟩ := Bool.and_eq_true_iff.mp rest
-  have phase : t % 126 % 3 = t % 3 := by omega
-  unfold entryOp at site
-  rw [phase] at site
-  rcases (show t%3=0 ∨ t%3=1 ∨ t%3=2 by omega) with z|z|z
-  · rw [if_pos z] at site
-    rw [show (Addr.mk .rows off).atTile t = 5905584160+26496*(t/3)+off by change 5905584160+8832*t+off = _; omega]
-    exact rowIndexStep o s rd nz t p _ _ _ fx lo site pc
-  · rw [if_neg (by omega), if_pos z] at site
-    have v := of_decide_eq_true mid
-    have eq : s.getReg .x24 + signExtend12 (viaImm 4368 off) = Z ((Addr.mk .rows off).atTile t) := by
-      rw [fx.cursor, show (Addr.mk .rows off).atTile t = 5905584160+26496*(t/3)+(8832+off) by change 5905584160+8832*t+off = _; omega]
-      simp only [Z, BitVec.ofNat_add, BitVec.add_assoc] at v ⊢
+  intro rd
+  have nz : rd≠.x0 := by unfold rd; split <;> decide
+  obtain ⟨early,rest⟩ := Bool.and_eq_true_iff.mp ok
+  obtain ⟨lo,rest⟩ := Bool.and_eq_true_iff.mp rest
+  obtain ⟨mid,rest⟩ := Bool.and_eq_true_iff.mp rest
+  obtain ⟨hi,far⟩ := Bool.and_eq_true_iff.mp rest
+  have bk : k<2 := of_decide_eq_true early
+  let base := 5905584160+8832*(t-rowPhase (t%126))
+  have cur : rowCursor t k=base+(if k=1 ∧ rowPhase (t%126)=3 then 48528 else 13200) := by
+    rw [rowCursor,if_pos bk]
+  obtain ⟨fit,small⟩:=phaseSmall t
+  have atRow : (Addr.mk .rows off).atTile t=base+(8832*rowPhase (t%126)+off) := by
+    change 5905584160+8832*t+off=_
+    dsimp only [base]; omega
+  rw [atRow]
+  dsimp only [entryOp] at site
+  rcases (show rowPhase (t%126)=0 ∨ rowPhase (t%126)=1 ∨ rowPhase (t%126)=2 ∨ rowPhase (t%126)=3 by omega) with h|h|h|h
+  · rw [h] at site ⊢
+    simp [h] at cur
+    simp only [Nat.mul_zero,Nat.zero_add]
+    exact rowIndexStep o s rd nz t p _ _ _ fx base 13200 cur lo site pc
+  · rw [h] at site ⊢
+    simp [h] at cur
+    have v:=of_decide_eq_true mid
+    have eq : s.getReg .x24+signExtend12 (viaImm 4368 off)=Z (base+(8832+off)) := by
+      rw [fx.cursor,cur]
+      simp only [Z,BitVec.ofNat_add,BitVec.add_assoc] at v ⊢
       rw [v]
     exact setPointer o s p rd .x24 _ _ nz site pc eq
-  · rw [if_neg (by omega), if_neg (by omega)] at site
-    rw [show (Addr.mk .rows off).atTile t = 5905584160+26496*(t/3)+(17664+off) by change 5905584160+8832*t+off = _; omega]
-    exact rowIndexStep o s rd nz t p _ _ _ fx hi site pc
+  · rw [h] at site ⊢
+    simp [h] at cur
+    exact rowIndexStep o s rd nz t p _ _ _ fx base 13200 cur hi site pc
+  · rw [h] at site ⊢
+    simp [h] at cur
+    have regular : count≠64 := by
+      intro e;rw [rag e] at h
+      exact (by decide : rowPhase (174762%126)≠3) h
+    rw [decide_eq_false regular,Bool.false_or] at far
+    exact rowIndexStep o s rd nz t p _ _ _ fx base _ cur far site pc
 
-theorem applyOne (o : Oracle) (d : Inputs) (t : Nat) (bt:t≤174762) (f : Frame) (s : MachineState)
+private theorem nextPhase (t : Nat) :
+    rowPhase ((t+1)%126) =
+      (if rowPhase (t%126)=3 ∨ t%126=122 ∨ t%126=125 then 0 else rowPhase (t%126)+1) := by
+  have table : ∀ j : Fin 126, rowPhase ((j.val+1)%126) =
+      (if rowPhase j.val=3 ∨ j.val=122 ∨ j.val=125 then 0 else rowPhase j.val+1) := by decide +kernel
+  rw [show (t+1)%126=(t%126+1)%126 by omega]
+  exact table ⟨t%126,Nat.mod_lt _ (by decide)⟩
+
+private theorem rowTurn (o : Oracle) (s : MachineState) (t p k : Nat)
+    (fx : Fixed t s k) (delta : Reg)
+    (row : s.getReg .x10+s.getReg delta=Z (rowCursor t (k+1)))
+    (five : fiveCursor t k=fiveCursor t (k+1))
+    (site : Site p (.ADD .x24 .x10 delta)) (pc : s.pc=pcAt p) :
+    ∃ u,MRun o s 1 u 1 0 ∧ u.pc=pcAt (p+1) ∧ u.mem=s.mem ∧ Fixed t u (k+1) ∧
+      u.getReg .x10=s.getReg .x10 ∧ u.getReg .x12=s.getReg .x12 := by
+  let u:=execInstrBr s (.ADD .x24 .x10 delta)
+  have regs (r : Reg) (ne:r≠.x24) : u.getReg r=s.getReg r :=
+    MachineState.getReg_setReg_ne _ _ _ _ ne.symm
+  have fy : u.getReg .x29=Z (fiveCursor t (k+1)) := by rw [regs .x29 (by decide),fx.five,five]
+  exact ⟨u,DetRun.step1 (site s pc) rfl rfl,pc_step_idx s p pc,rfl,
+    fx.recenter (fun q _ ne _=>regs q ne) fy row,regs _ (by decide),regs _ (by decide)⟩
+
+private theorem runTurn (o : Oracle) (s : MachineState) (t p k : Nat)
+    (fx : Fixed t s k) (small : k≤2) (src : s.getReg .x10=Z ((turnSrc k).atTile t))
+    (site : listed p (turnOps (t%126) k)) (pc : s.pc=pcAt p) :
+    let n := (turnOps (t%126) k).length
+    ∃ u,MRun o s n u n 0 ∧ u.pc=pcAt (p+n) ∧ u.mem=s.mem ∧ Fixed t u (k+1) ∧
+      u.getReg .x10=s.getReg .x10 ∧ u.getReg .x12=s.getReg .x12 := by
+  dsimp only
+  rcases (show k=0 ∨ k=1 ∨ k=2 by omega) with rfl|rfl|rfl
+  · by_cases hi : rowPhase (t%126)=3
+    · have ops : turnOps (t%126) 0=[.ADD .x24 .x10 .x26] := by simp [turnOps,hi]
+      rw [ops] at site ⊢
+      have dst : s.getReg .x10+s.getReg .x26=Z (rowCursor t (0+1)) := by
+        have delta : s.getReg .x26=Z 17280:=fx.origin _ ⟨.mem,17280⟩ rfl
+        change s.getReg .x10=Z (5905584160+8832*t+4752) at src
+        rw [src,delta]
+        refine (BitVec.ofNat_add ..).symm.trans (congrArg Z ?_)
+        have fit:=(phaseSmall t).1
+        simp [rowCursor,hi] <;> omega
+      exact rowTurn o s t p 0 fx _ dst rfl (listHere site 0 (by decide)) pc
+    · rw [show turnOps (t%126) 0=[] by simp [turnOps,hi]]
+      have same : rowCursor t 1=rowCursor t 0 := by simp [rowCursor,hi]
+      exact ⟨s,DetRun.refl o _ s,pc,rfl,fx.recenter (fun _ _ _ _=>rfl) fx.five
+        (by change s.getReg .x24=Z (rowCursor t 1); rw [same]; exact fx.cursor),rfl,rfl⟩
+  · by_cases edge : t%126=122 ∨ t%126=125
+    · have ops : turnOps (t%126) 1=[.ADD .x24 .x10 .x16] := by simp [turnOps,edge]
+      rw [ops] at site ⊢
+      have dst : s.getReg .x10+s.getReg .x16=Z (rowCursor t (1+1)) := by
+        have delta : s.getReg .x16=Z 18048:=fx.origin _ ⟨.mem,18048⟩ rfl
+        change s.getReg .x10=Z (5905584160+8832*t+3984) at src
+        rw [src,delta]
+        refine (BitVec.ofNat_add ..).symm.trans (congrArg Z ?_)
+        change _=rowStart (t+1)
+        rw [rowStart,nextPhase,if_pos (show rowPhase (t%126)=3 ∨ t%126=122 ∨ t%126=125 from Or.inr edge)]
+        omega
+      exact rowTurn o s t p 1 fx _ dst rfl (listHere site 0 (by decide)) pc
+    · rw [show turnOps (t%126) 1=[] by simp [turnOps,edge]]
+      have same : rowCursor t 2=rowCursor t 1 := by
+        change rowStart (t+1)=_
+        rw [rowStart,nextPhase]
+        have fit:=(phaseSmall t).1
+        by_cases hi:rowPhase (t%126)=3
+        · simp [rowCursor,hi] <;> omega
+        · simp [rowCursor,hi,edge] <;> omega
+      exact ⟨s,DetRun.refl o _ s,pc,rfl,fx.recenter (fun _ _ _ _=>rfl) fx.five
+        (by change s.getReg .x24=Z (rowCursor t 2); rw [same]; exact fx.cursor),rfl,rfl⟩
+  · have m42 : t%126%42=t%42:=by omega
+    by_cases edge:t%42=41
+    · have ops : turnOps (t%126) 2=[.ADDI .x29 .x10 2032] := by simp [turnOps,m42,edge]
+      rw [ops] at site ⊢
+      have eqv : s.getReg .x10+signExtend12 2032=Z (fiveCursor t (2+1)) := by
+        change s.getReg .x10=Z (5335159072+96*t+0) at src
+        rw [src,show signExtend12 2032=Z 2032 by decide]
+        refine (BitVec.ofNat_add ..).symm.trans (congrArg Z ?_)
+        change _=5335159072+4032*((t+1)/42)+1936
+        omega
+      obtain ⟨u,go,ip,mem,five,regs⟩:=setPointer o s p .x29 .x10 2032 _ (by decide)
+        (listHere site 0 (by decide)) pc eqv
+      exact ⟨u,go,ip,mem,fx.recenter (fun r _ _ h=>regs r h.symm) five
+        ((regs _ (by decide)).trans fx.cursor),regs _ (by decide),regs _ (by decide)⟩
+    · rw [show turnOps (t%126) 2=[] by simp [turnOps,m42,edge]]
+      have same : fiveCursor t (2+1)=fiveCursor t 2 := by
+        change fiveStart (t+1)=fiveStart t
+        unfold fiveStart; rw [show (t+1)/42=t/42 by omega]
+      exact ⟨s,DetRun.refl o _ s,pc,rfl,fx.recenter (fun _ _ _ _=>rfl)
+        (by rw [same];exact fx.five) fx.cursor,rfl,rfl⟩
+
+theorem applyOne (o : Oracle) (d : Inputs) (t : Nat) (bt:t≤174762) (rag:d.count=64 → t=174762) (f : Frame) (s : MachineState)
     (st : Sound o d t f s) (i : Action) (valid:i.ok d.count f=true) (p : Nat) (site:listed p (i.ops (t%126))) (pc:s.pc=pcAt p) :
     ∃ u,MRun o s (i.ops (t%126)).length u ((i.ops (t%126)).length+7*i.costQ) i.costQ ∧ u.pc=pcAt (p+(i.ops (t%126)).length) ∧
       Sound o d t (i.next f) u ∧ Protect t i.out.toList s u := by
@@ -244,10 +387,10 @@ theorem applyOne (o : Oracle) (d : Inputs) (t : Nat) (bt:t≤174762) (f : Frame)
       fun x e=>(regs _ (by decide)).trans (st.dst x e),st.data.mem eqm⟩,
       fun x n _ _=>readBuffer_of_mem_eq eqm x n⟩
   | ptr5 src off=>
-    have small:off≤32:=of_decide_eq_true valid
+    obtain ⟨small,early⟩:=of_decide_eq_true valid
     have m42:(t%126)%42=t%42:=by omega
     have eqv:s.getReg .x29+signExtend12 (imm5 ((t%126)%42) off)=Z ((Addr.mk .l5 off).atTile t):=by
-      rw [m42,st.fixed.five];exact five_resolve t off small
+      rw [m42,st.fixed.five,fiveCursor,if_neg early];exact five_resolve t off small
     obtain ⟨u,go,ip,eqm,ok,regs⟩:=setPointer o s p (if src then .x10 else .x12) .x29 (imm5 ((t%126)%42) off) _ (by cases src <;> decide)
       (listHere site 0 (by simp [Action.ops])) pc eqv
     have stable : Stable s u:=by intro q h;apply regs;cases src <;> simp [stableReg] at h ⊢ <;> tauto
@@ -281,8 +424,14 @@ theorem applyOne (o : Oracle) (d : Inputs) (t : Nat) (bt:t≤174762) (f : Frame)
         fun x e=>(regs _ (by decide)).trans (st.dst x e),st.data.mem eqm⟩,
         fun x n _ _=>readBuffer_of_mem_eq eqm x n⟩
     next=>contradiction
+  | turn k=>
+    obtain ⟨small,stage,src⟩ := of_decide_eq_true valid
+    have fx : Fixed t s k := by rw [← stage]; exact st.fixed
+    obtain ⟨u,go,ip,mem,fy,x10,x12⟩ := runTurn o s t p k fx small (st.src _ src) site pc
+    exact ⟨u,go,ip,⟨fy,fun a e=>x10.trans (st.src a e),fun a e=>x12.trans (st.dst a e),
+      st.data.mem mem⟩,fun a n _ _=>readBuffer_of_mem_eq mem a n⟩
   | entry src off=>
-    obtain ⟨u,go,ip,eqm,ok,regs⟩ := entryStep o s (if src then .x10 else .x12) (by cases src <;> decide) t p off st.fixed valid
+    obtain ⟨u,go,ip,eqm,ok,regs⟩ := entryStep o s src t p off st.fixed rag valid
       (listHere site 0 (by simp [Action.ops])) pc
     have stable : Stable s u:=by intro q h;apply regs;cases src <;> simp [stableReg] at h ⊢ <;> tauto
     refine ⟨u,go,ip,?_,fun a n _ _=>readBuffer_of_mem_eq eqm a n⟩
@@ -318,7 +467,11 @@ theorem applyOne (o : Oracle) (d : Inputs) (t : Nat) (bt:t≤174762) (f : Frame)
       have v:=queryRead o.compression d t s a q legal (st.data.needs _ needs)
       cases q <;> apply BitVec.eq_of_toNat_eq <;> exact (congrArg BitVec.toNat val).trans v.symm
     have fit : (Fact.mk b q.output).fit:=by cases q <;> exact bf
-    have unset : AtPort f.src t u .x10 := fun a e=>k10.trans (st.src a e)
+    have unset : AtPort (if q.narrow then none else f.src) t u .x10 := by
+      intro a e
+      cases h:q.narrow with
+      | false => rw [h] at e; exact (k10 h).trans (st.src a e)
+      | true => rw [h] at e; cases e
     have keep : AtPort f.dst t u .x12 := by
       intro a e;rw [dst] at e;exact Option.some.inj e ▸ ptr
     have fr : MemPreservedOutside s u (b.atTile t) (b.atTile t+q.output.width) := by cases q <;> exact away

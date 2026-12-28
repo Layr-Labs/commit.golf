@@ -21,7 +21,7 @@ def fiveFacts : List Fact := [⟨⟨.l5,0⟩,.node 5 0⟩,⟨⟨.l5,32⟩,.node 
 def retained (n : Nat) := pads++validFacts n++
   (if n=64 then [⟨⟨.rows,rowSlot 64⟩,.zero32⟩,⟨⟨.rows,rowSlot 65⟩,.zero32⟩] else [])
 def finalFacts (n g : Nat) := ([Fact.mk ⟨.roots,rootSlot g⟩ (.node 6 0)]++retained n)++fiveFacts
-def initFrame (n : Nat) : Frame := ⟨none,none,initialFacts n⟩
+def initFrame (n : Nat) : Frame := ⟨none,none,initialFacts n,0⟩
 def inArea (g : Nat) (f : Fact) : Bool := match f.addr.space with
  | .mem => decide (f.addr.off+f.value.width≤4096)
  | .rows=> decide (f.addr.off+f.value.width≤8832)
@@ -32,8 +32,14 @@ def coreArea (f : Fact) := inArea 0 f && decide (f.addr.space≠.roots)
 def CheckCore (n : Nat) (xs : List Action) : Prop :=
   let out:=finalState (initFrame n) xs
   verify n (initFrame n) xs=true ∧ Good out.facts (rootInput n++retained n++fiveFacts)=true ∧ (outputs xs).all coreArea=true ∧
-  out.src=some ⟨.l5,0⟩ ∧ (instructions 0 xs).length=(if n=64 then 723 else 1002) ∧ queries xs=(if n=64 then 236 else 350)
-instance (n xs) : Decidable (CheckCore n xs) := inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _))
+  out.src=some ⟨.l5,0⟩ ∧ (instructions 0 xs).length=(if n=64 then 723 else 1002) ∧ queries xs=(if n=64 then 236 else 350) ∧
+  out.stage=(if n=64 then 0 else 3) ∧ turns xs=(if n=64 then [] else [0,1,2])
+instance (n xs) : Decidable (CheckCore n xs) := inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _))
+theorem coreLength {n xs} (ok : CheckCore n xs) (j : Nat) :
+    (instructions j xs).length=(if n=64 then 723 else 1002+turnCharge j) := by
+  obtain ⟨_,_,_,_,len,_,_,steps⟩:=ok
+  rw [instructions_length,len,steps]
+  by_cases h:n=64 <;> simp [h,turnBill,turnCharge,Nat.add_assoc]
 theorem live_initial {H d t s fs} (init : Known H d t s fs) : Live H d t s fs := by
   intro f fit e
   have member : ∀ log : List Fact,tracks log f=true → f∈log := by

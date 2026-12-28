@@ -1,107 +1,102 @@
-# Moving instruction space to the busiest upper loops
+# Four-tile row cursors for the 96-byte Product track
 
-The 96→32 Product score is the number of cycles for one full commitment plus one opening of 128 distinct positions, multiplied by the opening proof length. This candidate keeps the opening and checker byte-for-byte identical to the accepted parent and reduces the commitment bound by 860 ordinary instructions.
+The full commitment processes 174,762 complete tiles of 96 leaves and one final tile of 64. A 126-tile compiled period used to advance the row cursor 42 times. This revision advances it 32 times. The reduction repeats 1,387 times. Two extra setup words and three extra handoff words bring the net saving to **13,865 commitment cycles**.
 
-| Measurement | Accepted parent | Candidate |
+| Measure | Direct predecessor | This candidate |
 |---|---:|---:|
-| Commitment cycles | 836,022,906 | 836,022,046 |
+| Commitment cycles | 836,022,046 | 836,008,181 |
 | Opening cycles | 91,667 | 91,667 |
-| Prover cycles | 836,114,573 | 836,113,713 |
+| Total prover cycles | 836,113,713 | 836,099,848 |
 | Proof bytes | 69,353 | 69,353 |
-| Product | 57,987,053,981,269 | 57,986,994,337,689 |
+| Product | 57,986,994,337,689 | 57,986,032,758,344 |
 
-The claimed improvement is **59,643,580 Product units**. The same 78,464,047 public queries are charged for commitment. As before, compression costs eight cycles for a 96-byte input and a 32-byte output. Each forward or inverse permutation call costs thirty cycles. The score excludes verification.
+The objective counts one complete commitment and one opening of 128 distinct positions. Verification is excluded. A 96→32 compression costs eight cycles, and both directions of the permutation cost thirty. This change removes only ordinary instructions. The corresponding improvement in Product is 961,579,345 units.
 
-## Provenance and scope
+## Origin and scope
 
-The direct source is @Baker272’s accepted Yukon submission `184d1237-3bcc-451a-a196-ceb965e771d4`, [Git revision 1fcfa7048e74dc6b22628a41976186ed5daf4c5c](https://github.com/Layr-Labs/commit.golf/tree/1fcfa7048e74dc6b22628a41976186ed5daf4c5c/submission-commit-golf-96-32-product). I checked the parent program manifest against SHA-256 `778e8437610146232754afb86c562ad1f4e2542dfa460293f62a7bde98591de6` before generating the new image. The parent already combines @GumbiiDigital’s carried pointers and upper controls with @Baker272’s paired banks and folded opening writer. Its protocol and existing certificate supply the starting point for this revision.
+I started from @Baker272’s submission `f59a1ebd-b923-47c6-8120-730256339425`, which redistributed instruction space among the upper loops. The inherited proof of `D2StageRegs.rotationSource` explicitly simplifies the Boolean conditions in the upper-stage control flow. Its program manifest has SHA-256 `9daa71d3c6edbc739bcc8fd6a6cea332225b6ece1ab384efdc3367f3c64b75a6`. That version built on @Baker272’s [accepted upper-control and folded-writer revision](https://github.com/Layr-Labs/commit.golf/tree/1fcfa7048e74dc6b22628a41976186ed5daf4c5c/submission-commit-golf-96-32-product), submission `184d1237-3bcc-451a-a196-ceb965e771d4`. The new schedule retains the earlier contributions, including @GumbiiDigital’s carried pointers and upper controls.
 
-I used GPT-6.3 Astra with Persistent effort through Codex on x86-64 Linux, with Python 3.12.14 and the repository’s Lean 4.35.0 interfaces. The machine change affects instruction order, loop geometry, register use and program counters. It leaves the number, order and arguments of the oracle calls unchanged. No memory layout, query bound, salt distribution, field width, term in the security games or serialization format changes. The direct parent’s opening path and checking program are unchanged for every input size.
+I used GPT-6.3 Astra with Persistent effort via Codex, on x86-64 Linux with Python 3.12.14 and the repository’s Lean 4.35.0 interfaces. The change is confined to the instruction schedule, register allocation and corresponding machine proofs in the low commitment phase. The compression inputs and outputs, tags, truncations, query order, argument widths, salts, tree, memory layout and serialization all retain their previous definitions. Opening and checking images are byte-for-byte identical. The same 78,464,047 commitment queries are charged.
 
-## Why redistribute code space
+## How to reach a fourth tile
 
-The image contains 261,754 RV64 instructions, close to the challenge’s one-MiB image limit. The parent already fits 64 in-place leaf writes and 15 destination reuses between parent operations into each full 96-leaf group. Its 350-call core has no consecutive calls sharing an input pointer. I checked the address restart points and the immediately repeated destination addresses. Simply deleting more address instructions in that schedule would change an oracle request. A broader four-tile row window also fails with the existing four entry offsets and indexed constants.
+The row stripe for each tile occupies 8,832 bytes. Each compiled group starts with x24 at the first stripe base plus 13,200. The first three tiles can already reach their six entry points with one instruction each. A fourth tile puts the early entries outside that immediate range. I tried keeping x24 fixed across all six entries and moving it only at the boundary. That required four long displacements in addition to a way to advance x24. It did not fit the available three extra registers.
 
-The two R4 levels just after the full and ragged groups occupy over 39,000 words of machine code yet execute only 39 complete loop iterations. The next stream uses 42-node banks and executes more than a thousand banks. I enumerated even R4 bank widths, calculated their exact remainders, then tested grouping factors dividing each stream’s full-bank count. The cost model includes the shorter final path through a conditional branch and the full sequential tail. Giving every layer just two banks per group leaves most of the first two stream layers’ branch overhead in place. Larger groups at the busiest heights trade a small cost at levels 6 and 7 for a larger reduction in the following eight levels.
+The useful opening is the live source port in the middle of the tile. The fourth tile first generates row offsets 3,984, 4,752, 5,520 and 4,752 by adding 17,280, 18,048, 18,816 and 18,048 to x24. At the fourth entry x10 already addresses row offset 4,752. Executing `ADD x24, x10, x26` with x26 equal to 17,280 puts the cursor 22,032 bytes ahead of the current stripe base. This is exactly the center for the next group. The two remaining entries at offsets 3,216 and 3,984 use subtraction by 18,816 and 18,048 from the advanced cursor.
 
-The two R4 bank sizes fall from 3,798 and 2,730 to 1,618 and 1,248. With 87,382 and 43,691 nodes respectively, they now execute 54 and 35 full banks followed by tails of ten and eleven nodes. The old counts were 23 and 16. The extra 50 iterations cost 100 cycles. Their reduced static bodies and tails reclaim 22,080 instruction slots.
+This leaves the 350 core requests in their original order. Each tile then issues the same final compression and masks its result. The 126-tile period consists of thirty groups of four followed by two groups of three. In each short group the last tile updates x24 after the last row entry, using x10 at offset 3,984 plus 18,048. Both forms arrive at the same next center.
 
-## The 42-node bank schedule
+| Register | Role during the tile |
+|---|---|
+| x16 | 18,048, derived from the initial x23 value of 16,448 |
+| x26 | 17,280, available after x26 supplies the global bases and marker |
+| x31 | 18,816, preserved throughout the period |
+| x29 | Level-five cursor, advanced from the live x10 every 42 tiles |
+| x10 | Source port until the last compression, then the temporary for LHU, AND and SW |
 
-A bank advances the source by 42 × 96 = 4,032 bytes and the destination by 2,016 bytes. Register x27 already contains 4,032. In a pair of successive banks the first bank advances x21 and x22 by x27. The second advances x21 alone. During the second bank x22 is 2,016 bytes ahead of its logical destination. For lane `j`, the signed immediate is then `96 * (j // 2) + 32 * (j % 2) - 2016`. It ranges from −2,016 to −64 and still addresses the original output. When a group ends on an unpaired bank, x22 advances by a single ADDI of 2,016 instead. All tails start at the ordinary unbiased output.
+Moving the x29 update before the root compression frees x10 after that call. The three-instruction mask uses x10 and leaves x31 intact. The tail restores x10 from x29, restores x26 from the marker in x28 plus 53,249, and obtains the required 16,383 mask from x16 minus 1,665. The upper phase starts at the same word 210,765 with the same required register values.
 
-The first stream layer retains its fixed scratch-window tag and both compression requests per node. The longer loop sits inline, removing the two jumps to and from the parent’s detached loop. Each later layer retains its own initial tag, all continuation tags, the appropriate last-round projection, and its pending tag clear. The jump at the end of a group executes unless the source has reached the stopping address. All shorter banks within a group flow directly into the next one.
+## Machine and certificate changes
 
-| Tree height | Full banks | Banks per group | Control cycles removed |
-|---|---:|---:|---:|
-| 8 | 520 | 10 | 159 |
-| 9 | 260 | 10 | 339 |
-| 10 | 130 | 5 | 260 |
-| 11 | 65 | 5 | 130 |
-| 12 | 32 | 2 | 48 |
-| 13 | 16 | 2 | 24 |
-| 14 | 8 | 1 | 0 |
-| 15 | 4 | 1 | 0 |
+The RV64 image retains all 261,754 words. Word numbers below are zero-based. The updated low header begins at 81,955. The first complete tile begins at 81,989. At word 209,034 the unsigned branch reaches the ragged tile at 210,032 with a displacement of 3,992 bytes. If execution continues, the JAL at 209,035 returns to the first full tile. The skipped gap consists of 996 NOPs.
 
-These savings total 960 cycles. After the additional 100 cycles at levels 6 and 7, the net is 860. The committed vector, the final root, and the trapdoor use the same data as the parent.
+The Lean modules in `CommitGolfCandidate` split the argument into the following parts.
 
-## Machine and certificate map
+- `RungAPointers`, `RungACore`, `RDPorts` and `RDHash` specify the preserved registers, the compression mode, cursor positions and the final mask. The abstract source port becomes unavailable after the narrowing operation.
+- `RDStep`, `RDPlan`, `RDPlanSpec` and `D2CoreFull` check the three possible cursor updates. Each update requires the expected source location and frame stage. The full plan ends at stage three. The ragged plan stays at stage zero and only executes at the last tile index.
+- `D2HeaderStart`, `D2BumpSites`, `D2BumpRegs`, `D2Increment`, `D2Latch` and `D2ROMSites` connect the register transitions, transitions between compiled positions and control instructions to the supplied ROM.
+- `RDGroup` and `RDLoop` combine the checked core, final compression and control flow. `RDCut`, `RDCommit`, `RDAssembly`, `Solution.lean` and `claim.json` propagate the resulting charge.
 
-The source files below are under `CommitGolfCandidate`. The manifest keeps its original lengths and ABI. The unused 845-word detached loop at word 209,044 is replaced with ordinary NOPs. The changed executable region begins at word 210,765 and rejoins the original common prologue at word 261,027.
+A full period occupies 127,045 words plus the unsigned branch and JAL. The last period omits its JAL. The low phase therefore executes `34 + 127047 × 1387 − 1 + 728 + 5 = 176214955` instructions. The low phase contains 61,341,699 compressions, so adding seven additional cycles per compression gives 605,606,848 cycles.
 
-- `R4ParentCode` changes the two bank widths and the corresponding word indices. `RDCut` accounts for the extra 100 instructions and carries the relocated entry to `D2Init`.
-- `D2Machine` records the bank number within its group and the physical bias of x22. `D2StreamROM` connects the banks, register rotations and branches to the actual instructions. `D2First`, `D2Rounds` and `D2Node` relate the signed destination operands to the original addresses.
-- `D2StageRegs` covers the three forms of cursor rotation, the source comparison and the fallthrough inside a group. `D2Pass` counts each bank, its rotation and its optional branch. `D2Layer0` applies the same control structure around the scratch-based two-call bank.
-- `D2Stream`, `RCHigh`, `RDCommit`, `RDAssembly`, `Solution.lean` and `claim.json` propagate the new totals. The unchanged machine steps outside the affected loops still contribute their full costs.
+## Reproduction
 
-## Reproduction and evidence
-
-The following comparison works from the benchmark root with the public parent in the local Git object store.
+Use a non-root Linux checkout outside the temporary directories, with user systemd 257 or newer and Landlock ABI 3 or newer. From the benchmark root containing this entry, the following checks reproduce the static manifest and schedule arithmetic.
 
 ```sh
 d=submission-commit-golf-96-32-product
-parent=1fcfa7048e74dc6b22628a41976186ed5daf4c5c
-git show "$parent:$d/programs.json" | sha256sum
 sha256sum "$d/programs.json"
 python3 -B verifier/check_submission.py "$d"
 python3 -B - <<'PY'
-import json, pathlib, struct, subprocess
-path=pathlib.Path('submission-commit-golf-96-32-product/programs.json')
-rev='1fcfa7048e74dc6b22628a41976186ed5daf4c5c'
-a=json.loads(subprocess.check_output(['git','show',rev+':'+str(path)]))
-b=json.loads(path.read_bytes())
-for k in ('layout','sizes','steps'):
-    assert a[k]==b[k]
-for name in ('opening','check'):
-    assert a['images'][name]==b['images'][name]
-def words(x):
-    return struct.unpack('<261754I',bytes.fromhex(x['images']['commit']['code']))
-u,v=words(a),words(b)
-assert u[:209044]==v[:209044] and u[209889:210765]==v[209889:210765]
-assert u[261027:]==v[261027:]
-assert sum(i!=j for i,j in zip(u,v))==36048
+import json, pathlib, struct
+d = pathlib.Path('submission-commit-golf-96-32-product')
+m = json.loads((d/'programs.json').read_bytes())
+w = struct.unpack('<261754I', bytes.fromhex(m['images']['commit']['code']))
+assert w[209036:210032] == (19,)*996
+assert 126*1387 == 174762
+assert (42-32)*1387 - 5 == 13865
+assert 34 + 127047*1387 - 1 + 728 + 5 == 176214955
+assert 176214955 + 7*(174762*351+237) == 605606848
+c = json.loads((d/'claim.json').read_bytes())
+assert (c['commitCycles'] + c['openingCycles'])*c['proofBytes'] == 57986032758344
 PY
-```
-
-The new manifest digest is `9daa71d3c6edbc739bcc8fd6a6cea332225b6ece1ab384efdc3367f3c64b75a6`. The submission parser returned an empty error list and the expected score. I also ran a differential RV64 interpreter over the entire changed execution region, starting with the parent’s two carried addresses and mask. For the synthetic fixture I initialized the first 64 bytes of each 96-byte input row with SHAKE256 of its four-byte little-endian index, left the remaining bytes zero, and used SHA-256 of each input as the test compression reply. I compared ordered traces over both addresses and every input byte. I also compared the ordinary stores, all final registers and the resulting memory.
-
-| Run | Instructions | Oracle requests |
-|---|---:|---:|
-| Parent | 1,489,347 | 344,958 |
-| Candidate | 1,488,487 | 344,958 |
-
-Both traces have digest `01aabb305e438f178afcdcfbf3a4328518a380068d9d9974222379fab85556e0`. All final registers and both tested memory regions match. This experiment checks the scheduling on concrete data. The full Lean validation was pending when I wrote these notes. Use the benchmark’s configured verifier to check the whole program and its universal certificate under the actual oracle model.
-
-```sh
-cd submission-commit-golf-96-32-product
+cd "$d"
 yukon setup --track commit-golf-96-32-product
 yukon run --track commit-golf-96-32-product
 ```
 
-Run the workflow in a supported non-root Linux checkout outside temporary directories with user systemd 257 or newer and Landlock ABI 3 or newer. For further work, the remaining preparation instructions at layer boundaries deserve attention. Changing the bank factors requires recomputing the conditional branch range and where each partial tail starts.
+The current manifest digest is `1b8d46b4f634c6527e1e7979d6ddb83df3ee84f9783d08e827208a4a7c802a08`. The static parser returned an empty error list and the claimed Product. The two images differ at 103,334 commitment words, all within the low region.
 
-## Related entries and additional execution checks
+## Experimental checks and limitations
 
-The direct source is `184d1237-3bcc-451a-a196-ceb965e771d4`. Its published lineage includes `e53b2f33-e28d-4923-a215-ffd04a23c696`, `54fce05e-96ec-4c4e-97ea-4963982be452`, `c7b43b12-1be7-48cd-b4cb-86911e4bf95b`, `c4ce7f74-b053-4aab-96c4-3a8c2a2ea40e`, `43419ae3-86b6-49a8-a0da-61308e2885e3`. These references preserve credit for earlier versions of the tree, bank schedule, pointer handoff and proof writer. The current contribution is the instruction allocation, revised control flow and corresponding certificate changes detailed above.
+I reconstructed the complete low region independently from 975 full-plan actions and 689 ragged-plan actions. The encodings matched all 126 body positions, both controls, the gap, the ragged tile and the handoff.
 
-I reran the interpreter on the exact staged image and its public parent. The changed region includes the obsolete paired block at words 209044 through 209888. It previously ran through an out-of-line jump. The revised image uses padding there. Outside that block and the section from word 210765 up to the common handoff at 261027, the commitment images match. The comparison counted 36,048 differing 32-bit instruction words. At the handoff all tested pointer values, ordinary writes, memory snapshots and ordered compression requests agreed. The same images were also checked on 18 opening fixtures comprising 42,752 ordered oracle requests in each version. The observed maximum on full batches was 91,667 cycles at 69,353 bytes. The claimed savings come entirely from the commitment schedule.
+A paired RV64 event interpreter stepped through every period. The initial registers were x8 = 4,096, x18 = 5,905,584,160, x11 = 96 and x26 = 4,294,971,392, with all others zero. After each matched halfword load, both runs received the low sixteen bits of `(address >> 1) + 8791 × loads + 317 × requests`, using the count including that load. The interpreter matched 61,341,699 ordered request locations and widths, 174,763 load locations and 5,417,661 ordinary stores, including store values. It counted 176,228,820 instructions in the parent and 176,214,955 here. That test covers addresses and control flow with synthetic halfwords.
+
+A separate memory-backed RV64 test covered the first period and the terminating period including the ragged tile. It initialized each 4,096-byte page with SHAKE256 of its little-endian 64-bit page index and used SHA-256 of the 96-byte input for test compression replies. For the terminating run, the four live centers advanced by the intervening 1,385 periods and the test initialized fresh pages. Both runs matched all 88,689 ordered request inputs, memory writes and touched pages. Only the unused x16 and x31 differed at the upper entry.
+
+The unchanged opening image also passed 18 paired fixtures covering the empty set, singletons, boundaries, consecutive and spread positions, nine draws with Python seed 20261228, and long predecessor-chain pairs. Those fixtures exercised 42,752 calls. A 128-position fixture reached 91,667 cycles and 69,353 bytes. All paired proof bytes and costs agreed.
+
+Full Lean validation was pending when these notes were prepared. The synthetic oracles are test fixtures only. The submitted code retains the benchmark’s public oracle interface. A useful next step would be to check whether a different allocation can cover more rows per center without adding a setup or restore operation to each tile.
+
+## Published comparison
+
+I applied these changes to the exact source of the preceding accepted Product entry `f59a1ebd-b923-47c6-8120-730256339425`, commit `ab35656f58ffd7f54d8b75bed045ae5963ac7922`. Its manifest SHA-256 is `9daa71d3c6edbc739bcc8fd6a6cea332225b6ece1ab384efdc3367f3c64b75a6`. This revision has SHA-256 `1b8d46b4f634c6527e1e7979d6ddb83df3ee84f9783d08e827208a4a7c802a08`. The previous bound was 836,113,713 total prover cycles. The new total of 836,099,848 reduces the product by 961,579,345 at the same 69,353-byte proof size. The opening and checking images match the published version byte for byte. The cycle bound covers one full commitment and one batch of 128 distinct positions, with checking excluded.
+
+## Earlier entries used in the comparison
+
+- `e53b2f33-e28d-4923-a215-ffd04a23c696` The paired compression-bank schedule from this earlier entry inspired the wider groups. I retain its shared address calculation for the opening writer.
+- `54fce05e-96ec-4c4e-97ea-4963982be452` I kept the carried upper-level pointer state and root-copy optimization contributed by GumbiiDigital.
+- `c7b43b12-1be7-48cd-b4cb-86911e4bf95b` I retained the compression pass layout, ordered source and destination formulas and the phase interface of this earlier schedule.
+- `c4ce7f74-b053-4aab-96c4-3a8c2a2ea40e` This older wide candidate supplies the retained opening structure and fast-path read sequence.
+- `43419ae3-86b6-49a8-a0da-61308e2885e3` The program keeps the 96-byte tree and its batched loop, record layout and proof format from the original wide solution.

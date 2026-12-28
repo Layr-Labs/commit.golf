@@ -21,7 +21,14 @@ theorem rawInstruction (o : Oracle) (img : Image) (s : MachineState) (a b : Nat)
   DetRun.compress_eq (by rfl) (oracle:=o) (img:=img) (s:=s) fetchOp mode width kind b a src dst sa da sb db
     (o.compression (readBuffer s b 96)) (congrArg o.compression (BitVec.cast_eq _ _))
 
-theorem hash (o : Oracle) (s u : MachineState) (n k src dst : Nat) (e : Env s) (p : Assigned o s u n k dst src)
+/-- The constant x26 is an upper-layer convention. The low-level compression
+    instruction requires just the mode, kind, and input width. -/
+structure Mode (s : MachineState) : Prop where
+  mode : s.getReg .x5=0
+  kind : s.getReg .x13=0
+  width : s.getReg .x11=96
+
+theorem hash (o : Oracle) (s u : MachineState) (n k src dst : Nat) (e : Mode s) (p : Assigned o s u n k dst src)
     (raw : Late.Digest) (input : o.compression (readBuffer s src 96)=raw) (short : Bool)
     (sa : src%8=0) (da : dst%8=0) (sb : src+96≤MEMORY_BYTES) (db : dst+32≤MEMORY_BYTES)
     (op : Site (n+k) .ECALL) (sh : short=true → Site (n+k+1) (.SH .x12 .x0 30)) :
@@ -44,7 +51,7 @@ theorem hash (o : Oracle) (s u : MachineState) (n k src dst : Nat) (e : Env s) (
     refine ⟨w,⟨?_,?_,store_read u dst raw,same w raw rfl,(writeBits_register u (Z dst) raw .x12).trans p.dst,?_⟩,writeBits_register u (Z dst) raw .x10⟩
     · simpa only [Bool.false_eq_true,ite_false,Nat.add_zero, Nat.add_assoc] using p.run.trans go
     · change w.pc=pcAt (n+(k+1));simpa only [Nat.add_assoc] using ip
-    · intro q h;exact (writeBits_register u (Z dst) raw q).trans (p.stay q h.1 h.2.1)
+    · intro q h;exact (writeBits_register u (Z dst) raw q).trans (p.stay q h.1 h.2)
   | true=>
     obtain ⟨t,m,keep⟩:=maskWide o u (n+k+1) dst raw ip p.dst da db (sh rfl)
     refine ⟨t,⟨?_,?_,(readBuffer_of_mem_eq m.mem _ _).trans (store_read u dst (Trunc.padLow raw)),same t _ m.mem,
@@ -53,5 +60,5 @@ theorem hash (o : Oracle) (s u : MachineState) (n k src dst : Nat) (e : Env s) (
       change MRun o s (k+1+1) t (k+1+1+7) 1
       simpa only [show k+8+1=k+1+1+7 by omega] using f
     · change t.pc=pcAt (n+(k+1+1));simpa only [Nat.add_assoc] using m.pc
-    · intro q h;exact (keep q).trans (p.stay q h.1 h.2.1)
+    · intro q h;exact (keep q).trans (p.stay q h.1 h.2)
 end CommitGolfCandidate.RungA.Kernel

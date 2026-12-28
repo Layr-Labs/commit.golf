@@ -900,6 +900,7 @@ private def part11 : List Action := [
   .ptr true ⟨.x0, 384, ⟨.mem,384⟩⟩,
   .hash (.parent 2 5) ⟨.mem,384⟩ ⟨.mem,416⟩,
   .entry true 4752,
+  .turn 0,
   .ptr false ⟨.x0, 800, ⟨.mem,800⟩⟩,
   .hash (.parent 0 17) ⟨.rows,4752⟩ ⟨.mem,800⟩,
   .rowVia true true 4752 4536,
@@ -956,6 +957,7 @@ private def part11 : List Action := [
   .ptr5 true 0,
   .hash (.parent 2 2) ⟨.l5,0⟩ ⟨.l5,0⟩,
   .entry true 3984,
+  .turn 1,
   .ptr false ⟨.x0, 768, ⟨.mem,768⟩⟩,
   .hash (.parent 0 14) ⟨.rows,3984⟩ ⟨.mem,768⟩,
   .rowVia true true 3984 4200,
@@ -989,7 +991,8 @@ private def part12 : List Action := [
   .ptr true ⟨.x0, 384, ⟨.mem,384⟩⟩,
   .ptr5 false 32,
   .hash (.parent 4 1) ⟨.mem,384⟩ ⟨.l5,32⟩,
-  .ptr5 true 0]
+  .ptr5 true 0,
+  .turn 2]
 def fullCore : List Action := part0++part1++part2++part3++part4++part5++part6++part7++part8++part9++part10++part11++part12
 
 
@@ -1062,5 +1065,5 @@ private theorem facts_ok0 : Good available needed0 = true :=
 
 theorem fullFacts : CheckCore 96 fullCore :=
   ⟨actions_ok0, facts_ok0, by decide +kernel, by decide +kernel,
-    by decide +kernel, by decide +kernel⟩
+    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
 end CommitGolfCandidate.RungD.Tile

@@ -35,27 +35,29 @@ theorem envOk {s} (e : Env s) : Agrees envRegs s := by
   intro q v h;cases q <;> simp only [envRegs,Option.some.injEq,reduceCtorEq] at h
   all_goals subst v;first | rfl | exact e.mode | exact e.kind | exact e.width | exact e.root
 
-def regValues (t : Nat) (q : Reg) : Option Word :=
+def regStage (t k : Nat) (q : Reg) : Option Word :=
   match origin q with
   | some a=>some (Z (a.atTile t))
   | none=>match q with
-    | .x15=>some 24576 | .x16=>some 26496
+    | .x15=>some 24576
     | .x28=>some 4294918143
-    | .x29=>some (Z (5335159072+4032*(t/42)+1936))
-    | .x24=>some (Z (5905584160+26496*(t/3)+13200))
+    | .x29=>some (Z (fiveCursor t k))
+    | .x24=>some (Z (rowCursor t k))
     | _=>envRegs q
-theorem fixed_of_agrees {s t} (h : Agrees (regValues t) s) : Fixed t s :=
-  ⟨⟨h _ _ rfl,h _ _ rfl,h _ _ rfl,h _ _ rfl⟩,
-    fun _ _ e=>h _ _ (by simp [regValues,e]),
-    h _ _ rfl,h _ _ rfl,h _ _ rfl,h _ _ rfl,h _ _ rfl⟩
-theorem agrees_of_fixed {s t} (f : Fixed t s) : Agrees (regValues t) s := by
+abbrev regValues (t : Nat) := regStage t 0
+theorem fixed_of_agrees {s t} (h : Agrees (regValues t) s) : Fixed t s 0 :=
+  ⟨⟨h _ _ rfl,h _ _ rfl,h _ _ rfl⟩,
+    fun _ _ e=>h _ _ (by simp [regValues,regStage,e]),
+    h _ _ rfl,h _ _ rfl,h _ _ rfl,h _ _ rfl⟩
+theorem agrees_of_fixed {s t k} (f : Fixed t s k) : Agrees (regStage t k) s := by
   intro q v e
-  unfold regValues at e
+  unfold regStage at e
   split at e
   next a ha=>exact Option.some.inj e ▸ f.origin _ _ ha
   next ha=>
     cases q <;> simp only [envRegs,Option.some.injEq,reduceCtorEq] at e
-    all_goals subst v;first | rfl | exact f.env.mode | exact f.env.width | exact f.env.kind | exact f.env.root | exact f.stepMsg | exact f.stepRow | exact f.mask | exact f.five | exact f.cursor
+    all_goals try simp [origin] at ha
+    all_goals subst v;first | rfl | exact f.env.mode | exact f.env.width | exact f.env.kind | exact f.stepMsg | exact f.mask | exact f.five | exact f.cursor
 def envRegs8 : KnownRegs
   | .x8=>some 4096
   | .x18=>some 5905584160
@@ -73,7 +75,6 @@ def setupOps : List Instr := [
   .ADDI .x29 .x29 2224,
   .ADD .x29 .x29 .x26,
   .LUI .x15 6,
-  .ADDI .x16 .x15 1920,
   -- 0xffff3fff = x26 - 13 pages - 1.
   .LUI .x28 1048563,
   .ADD .x28 .x26 .x28,
@@ -101,12 +102,16 @@ def setupOps : List Instr := [
   .ADDI .x24 .x24 1168,
   .ADDI .x18 .x17 256,
   .LUI .x23 4,
-  .ADDI .x23 .x23 64]
+  .ADDI .x23 .x23 64,
+  -- x26 has already supplied the marker and both global centers.
+  .ADDI .x16 .x23 1600,
+  .ADDI .x26 .x16 3328,
+  .ADDI .x31 .x16 768]
 private theorem headerSites : setupOps.all setupOp = true ∧ listed 81955 setupOps = true ∧
-    setupOps.length = 32 ∧ (∀ q : Reg, setupOps.foldl knownStep envRegs8 q = regValues 0 q) := by
+    setupOps.length = 34 ∧ (∀ q : Reg, setupOps.foldl knownStep envRegs8 q = regValues 0 q) := by
   refine ⟨?_, ?_, ?_, ?_⟩ <;> first | decide +kernel | (intro q; cases q <;> decide +kernel)
 theorem setup (o : Oracle) (s : MachineState) (pc:s.pc=pcAt 81955) (x8:s.getReg .x8=4096) (x18:s.getReg .x18=5905584160) (env:Env s) :
-    ∃ u,MRun o s 32 u 32 0 ∧ u.pc=pcAt 81987 ∧ u.mem=s.mem ∧ Fixed 0 u := by
+    ∃ u,MRun o s 34 u 34 0 ∧ u.pc=pcAt 81989 ∧ u.mem=s.mem ∧ Fixed 0 u 0 := by
   obtain ⟨legal, code, len, values⟩ := headerSites
   obtain ⟨go, mem, ip⟩ := runSetup 81955 setupOps o s pc legal code
   rw [len] at go ip

@@ -3,7 +3,7 @@ set_option Elab.async false
 namespace CommitGolfCandidate.RungD.Tile
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 R4
 open RungA.Kernel (Stable stableReg)
-local instance (r : Reg) : Decidable (stableReg r) := inferInstanceAs (Decidable (_ ∧ _ ∧ _))
+local instance (r : Reg) : Decidable (stableReg r) := inferInstanceAs (Decidable (_ ∧ _))
 instance (f : Fact) : Decidable f.fit := inferInstanceAs (Decidable (Fits _ _))
 /-- One message origin; seventeen distances serve starts, hops, and row entries. -/
 def origin : Reg→Option Addr
@@ -17,6 +17,7 @@ def origin : Reg→Option Addr
  | .x20=>some ⟨.mem,10496⟩ | .x21=>some ⟨.mem,10752⟩
  | .x25=>some ⟨.mem,11008⟩ | .x27=>some ⟨.mem,11520⟩
  | .x30=>some ⟨.mem,12032⟩
+ | .x16=>some ⟨.mem,18048⟩ | .x26=>some ⟨.mem,17280⟩ | .x31=>some ⟨.mem,18816⟩
  | _=>none
 structure Port where
   reg : Reg
@@ -26,34 +27,37 @@ structure Port where
 def Port.ok (p : Port) : Bool := match origin p.reg with
   | some q=>decide (q.space=p.dest.space) && decide (Z q.off+signExtend12 p.imm=Z p.dest.off)
   | none=>false
-structure Fixed (g : Nat) (s : MachineState) : Prop where
-  env : Env s
+/-- Each compiled period has 30 groups of four tiles and two groups of three. -/
+def rowPhase (j : Nat) := if j < 120 then j % 4 else j % 3
+def rowStart (t : Nat) := 5905584160+8832*(t-rowPhase (t%126))+13200
+def rowCursor (t k : Nat) :=
+  if k<2 then 5905584160+8832*(t-rowPhase (t%126))+
+    (if k=1 ∧ rowPhase (t%126)=3 then 48528 else 13200)
+  else rowStart (t+1)
+def fiveStart (t : Nat) := 5335159072+4032*(t/42)+1936
+def fiveCursor (t k : Nat) := if k=3 then fiveStart (t+1) else fiveStart t
+
+structure Fixed (g : Nat) (s : MachineState) (stage : Nat) : Prop where
+  env : RungA.Kernel.Mode s
   origin : ∀ r a,Tile.origin r=some a → s.getReg r=Z (a.atTile g)
   stepMsg : s.getReg .x15=24576
-  stepRow : s.getReg .x16=26496
-  -- The low halfword masks LHU; the full word terminates the period loop.
   mask : s.getReg .x28=4294918143
-  five : s.getReg .x29=Z (5335159072+4032*(g/42)+1936)
-  cursor : s.getReg .x24=Z (5905584160+26496*(g/3)+13200)
-theorem Fixed.stable {t s u} (f:Fixed t s) (h:Stable s u) : Fixed t u := by
-  refine ⟨⟨(h _ (by decide)).trans f.env.mode,(h _ (by decide)).trans f.env.kind,
-    (h _ (by decide)).trans f.env.width,(h _ (by decide)).trans f.env.root⟩,?_,
-    (h _ (by decide)).trans f.stepMsg,(h _ (by decide)).trans f.stepRow,
-    (h _ (by decide)).trans f.mask,
-    (h _ (by decide)).trans f.five,(h _ (by decide)).trans f.cursor⟩
+  five : s.getReg .x29=Z (fiveCursor g stage)
+  cursor : s.getReg .x24=Z (rowCursor g stage)
+theorem Fixed.recenter {t s u i j} (f:Fixed t s i)
+    (h:∀ r : Reg,stableReg r → r≠.x24 → r≠.x29 → u.getReg r=s.getReg r)
+    (five:u.getReg .x29=Z (fiveCursor t j)) (row:u.getReg .x24=Z (rowCursor t j)) : Fixed t u j := by
+  refine ⟨⟨(h _ (by decide) (by decide) (by decide)).trans f.env.mode,
+    (h _ (by decide) (by decide) (by decide)).trans f.env.kind,
+    (h _ (by decide) (by decide) (by decide)).trans f.env.width⟩,?_,
+    (h _ (by decide) (by decide) (by decide)).trans f.stepMsg,
+    (h _ (by decide) (by decide) (by decide)).trans f.mask,five,row⟩
   intro r a v
-  have ok : stableReg r:=by cases r <;> first | decide | simp [Tile.origin] at v
-  exact (h _ ok).trans (f.origin _ _ v)
-theorem Fixed.masked {t s u} (f:Fixed t s) (h:∀ q : Reg,q≠.x31 → u.getReg q=s.getReg q) : Fixed t u := by
-  refine ⟨⟨(h _ (by decide)).trans f.env.mode,(h _ (by decide)).trans f.env.kind,
-    (h _ (by decide)).trans f.env.width,(h _ (by decide)).trans f.env.root⟩,?_,
-    (h _ (by decide)).trans f.stepMsg,(h _ (by decide)).trans f.stepRow,
-    (h _ (by decide)).trans f.mask,
-    (h _ (by decide)).trans f.five,(h _ (by decide)).trans f.cursor⟩
-  intro r a e
-  have ne:r≠.x31:=by rintro rfl;cases e
-  exact (h _ ne).trans (f.origin _ _ e)
-theorem Fixed.resolve {t s} (f : Fixed t s) (p : Port) (ok : p.ok=true) :
+  have ok : stableReg r ∧ r≠.x24 ∧ r≠.x29 := by cases r <;> first | decide | simp [Tile.origin] at v
+  exact (h _ ok.1 ok.2.1 ok.2.2).trans (f.origin _ _ v)
+theorem Fixed.stable {t s u k} (f:Fixed t s k) (h:Stable s u) : Fixed t u k :=
+  f.recenter (fun r ok _ _ => h r ok) ((h _ (by decide)).trans f.five) ((h _ (by decide)).trans f.cursor)
+theorem Fixed.resolve {t s k} (f : Fixed t s k) (p : Port) (ok : p.ok=true) :
     s.getReg p.reg+signExtend12 p.imm=Z (p.dest.atTile t) := by
   unfold Port.ok at ok
   split at ok

@@ -5,17 +5,37 @@ namespace CommitGolfCandidate.RungD.Tile
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 R4
 open Late (pcAt)
 def instructions (g : Nat) (xs : List Action) := xs.flatMap (Action.ops g)
-theorem instructions_length (g g' : Nat) (xs : List Action) : (instructions g xs).length=(instructions g' xs).length := by
+def turns (xs : List Action) := xs.flatMap (fun a=>a.turnIndex.toList)
+def turnBill (j : Nat) (ns : List Nat) := (ns.map (fun k=>(turnOps j k).length)).sum
+private theorem oneCharge (j : Nat) (a : Action) :
+    (a.ops j).length=(a.ops 0).length+turnBill j a.turnIndex.toList := by
+  cases a
+  case turn k =>
+    have zero : turnOps 0 k=[] := by
+      unfold turnOps
+      by_cases h:k=0
+      · rw [if_pos h] <;> rfl
+      · by_cases h1:k=1
+        · rw [if_neg h,if_pos h1] <;> rfl
+        · rw [if_neg h,if_neg h1] <;> rfl
+    simp [Action.ops,Action.turnIndex,turnBill,zero]
+  all_goals rfl
+
+theorem instructions_length (j : Nat) (xs : List Action) :
+    (instructions j xs).length=(instructions 0 xs).length+turnBill j (turns xs) := by
   induction xs with
   | nil=>rfl
-  | cons a xs ih=>simp only [instructions,List.flatMap_cons,List.length_append] at *;rw [ih,Action.ops_length a g g']
+  | cons a xs ih=>
+    have h:=oneCharge j a
+    simp only [instructions,turns,turnBill,List.flatMap_cons,List.length_append,List.map_append,List.sum_append] at ih h ⊢
+    omega
 def outputs (xs : List Action) := xs.filterMap Action.out
 def queries (xs : List Action) := (xs.map Action.costQ).sum
 def finalState (f : Frame) (xs : List Action) := xs.foldl (fun f a=>a.next f) f
 def verify (n : Nat) (f : Frame) : List Action→Bool
  | []=>true | a::xs=>a.ok n f && verify n (a.next f) xs
 
-theorem run (o : Oracle) (d : Inputs) (t : Nat) (bt:t≤174762) (f : Frame) (s : MachineState)
+theorem run (o : Oracle) (d : Inputs) (t : Nat) (bt:t≤174762) (rag:d.count=64 → t=174762) (f : Frame) (s : MachineState)
     (state:Sound o d t f s) (xs : List Action) (ok:verify d.count f xs=true) (p : Nat)
     (pc:s.pc=pcAt p) (listedAll:listed p (instructions (t%126) xs)) :
     ∃ u,MRun o s (instructions (t%126) xs).length u ((instructions (t%126) xs).length+7*queries xs) (queries xs) ∧
@@ -25,7 +45,7 @@ theorem run (o : Oracle) (d : Inputs) (t : Nat) (bt:t≤174762) (f : Frame) (s :
   | cons a xs ih=>
     obtain ⟨h,r⟩:=Bool.and_eq_true_iff.mp ok
     obtain ⟨i,is⟩:=RungA.Kernel.listed_take (a:=a.ops (t%126)) (b:=instructions (t%126) xs) listedAll
-    obtain ⟨y,go,ip,mid,pr⟩:=applyOne o d t bt f s state a h p i pc
+    obtain ⟨y,go,ip,mid,pr⟩:=applyOne o d t bt rag f s state a h p i pc
     obtain ⟨u,tail,tip,fin,pr'⟩:=ih _ _ mid r _ ip is
     have tot:=go.trans tail
     have len:(instructions (t%126) (a::xs)).length=(a.ops (t%126)).length+(instructions (t%126) xs).length:=by simp [instructions]
