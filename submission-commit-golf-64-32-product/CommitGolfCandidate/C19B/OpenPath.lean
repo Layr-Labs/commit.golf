@@ -113,7 +113,7 @@ def sixLoc : List Instr := [.SRLI .x3 .x19 1, .ANDI .x3 .x3 32, .SUB .x27 .x12 .
 theorem sixLoc_code : covers 3237 sixLoc = true := by decide +kernel
 
 def Six (s : MachineState) : Prop :=
-  (s.getReg .x19).toNat < 16777216 ∧ s.getReg .x4 = 92160#64 ∧ s.getReg .x8 = 4848661488#64
+  (s.getReg .x19).toNat < 16777216 ∧ s.getReg .x4 = 92160#64 ∧ s.getReg .x8 = 4848661168#64
 
 theorem shift5p (x : Word) : x <<< (5 : Nat) = bv (32*x.toNat) := by
   apply BitVec.eq_of_toNat_eq
@@ -375,36 +375,36 @@ private theorem n128 : signExtend12 (BitVec.ofNat 12 3968) = BitVec.ofNat 64 (2^
 private theorem n256 : signExtend12 (BitVec.ofNat 12 3840) = BitVec.ofNat 64 (2^64-256) := by decide
 
 /-! Rebuild only the selected 32-leaf half. The opposite half uses `pair45`. -/
-theorem s3a : Piece (ReadyK 2560) (SrcK 2560) 3115 3117 0 2 0 :=
-  chainP (p := 3115) chain3 rfl rfl (by decide +kernel) (by decide) (by decide)
-theorem s3b : Piece (SrcK 2560) (ReadyK 2624) 3117 3124 0 21 2 :=
-  levelPK (p := 3117) (n := 1) (w := 2560) (by decide +kernel) (by decide) (by decide)
-theorem sub3 : Piece (ReadyK 2560) (ReadyK 2624) 3115 3124 0 23 2 :=
+theorem s3a : Piece (ReadyK 2560) (SrcK 2560) 3117 3119 0 2 0 :=
+  chainP (p := 3117) chain3 rfl rfl (by decide +kernel) (by decide) (by decide)
+theorem s3b : Piece (SrcK 2560) (ReadyK 2624) 3119 3126 0 21 2 :=
+  levelPK (p := 3119) (n := 1) (w := 2560) (by decide +kernel) (by decide) (by decide)
+theorem sub3 : Piece (ReadyK 2560) (ReadyK 2624) 3117 3126 0 23 2 :=
   s3a.join s3b
-theorem s4a : Piece (ReadyK 2624) (SrcK 2624) 3124 3126 0 2 0 :=
-  chainP (p := 3124) chain4 rfl rfl (by decide +kernel) (by decide) (by decide)
-theorem s4b : Piece (SrcK 2624) (ReadyK 2752) 3126 3141 0 43 4 :=
-  levelPK (p := 3126) (n := 3) (w := 2624) (by decide +kernel) (by decide) (by decide)
-theorem s4c : Piece (ReadyK 2752) (SrcK 2752) 3141 3142 0 1 0 :=
-  contPK (p := 3141) (w := 2752) (k := 128) (by decide +kernel) n128 (by decide) (by decide) (by decide) (by decide)
-theorem s4d : Piece (SrcK 2752) (ReadyK 2816) 3142 3149 0 21 2 :=
-  levelPK (p := 3142) (n := 1) (w := 2752) (by decide +kernel) (by decide) (by decide)
-theorem sub4 : Piece (ReadyK 2624) (ReadyK 2816) 3124 3149 0 67 6 :=
+theorem s4a : Piece (ReadyK 2624) (SrcK 2624) 3126 3128 0 2 0 :=
+  chainP (p := 3126) chain4 rfl rfl (by decide +kernel) (by decide) (by decide)
+theorem s4b : Piece (SrcK 2624) (ReadyK 2752) 3128 3143 0 43 4 :=
+  levelPK (p := 3128) (n := 3) (w := 2624) (by decide +kernel) (by decide) (by decide)
+theorem s4c : Piece (ReadyK 2752) (SrcK 2752) 3143 3144 0 1 0 :=
+  contPK (p := 3143) (w := 2752) (k := 128) (by decide +kernel) n128 (by decide) (by decide) (by decide) (by decide)
+theorem s4d : Piece (SrcK 2752) (ReadyK 2816) 3144 3151 0 21 2 :=
+  levelPK (p := 3144) (n := 1) (w := 2752) (by decide +kernel) (by decide) (by decide)
+theorem sub4 : Piece (ReadyK 2624) (ReadyK 2816) 3126 3151 0 67 6 :=
   s4a.join (s4b.join (s4c.join s4d))
-theorem root2 : Piece (ReadyK 2816) (fun s => Low s ∧ ∃ x, RootIn x s) 3149 3151 0 2 0 :=
+theorem root2 : Piece (ReadyK 2816) (fun s => Low s ∧ ∃ x, RootIn x s) 3151 3153 0 2 0 :=
   chainRootP (by decide +kernel)
-theorem pair23 : Piece (fun s => Low s ∧ ∃ x, RootIn x s) Low 3151 3182 (48+48) 35 2 :=
+theorem pair23 : Piece (fun s => Low s ∧ ∃ x, RootIn x s) Low 3153 3184 (48+48) 35 2 :=
   rootPairP (d := 80) (c := 512) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide)
-theorem root4 : Piece Low (fun s => Low s ∧ ∃ x, RootIn x s) 3182 3183 0 1 0 :=
+theorem root4 : Piece Low (fun s => Low s ∧ ∃ x, RootIn x s) 3184 3185 0 1 0 :=
   setRootP (c := 704) (by decide +kernel) (by decide) (by decide) (by decide)
 end sub
 
 /-- All four lower fields, including the cached height-five sibling. -/
 theorem lowerPath : Piece (fun s => ReadyK 2560 s ∧ Consts s) (fun s => (Low s ∧ Consts s) ∧ BlockCursor s)
-    3115 3236 192 188 12 :=
+    3117 3236 192 186 12 :=
   Piece.join (Piece.keep (sub3.join (sub4.join (root2.join (pair23.join root4))))) pair45
 
 /-- The retained path. -/

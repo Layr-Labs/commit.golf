@@ -30,7 +30,7 @@ theorem Stable.taggedK {i : Index} {s t : MachineState} (st : Stable s t) (g : T
 
 /-- Entry of the height-6 locator: the index and the two block constants are still live. -/
 def TaggedS (i : Index) (s : MachineState) : Prop :=
-  TaggedK i s ∧ BlockCursor s ∧ s.getReg .x19 = bv i.val ∧ s.getReg .x4 = 92160#64 ∧ s.getReg .x8 = 4848661488#64 ∧
+  TaggedK i s ∧ BlockCursor s ∧ s.getReg .x19 = bv i.val ∧ s.getReg .x4 = 92160#64 ∧ s.getReg .x8 = 4848661168#64 ∧
     s.getReg .x5 = 0 ∧ s.getReg .x13 = 0
 
 theorem tag_stageK {lag : Nat} (o : Oracle) (td : TD) (i : Index) :
@@ -178,7 +178,8 @@ theorem pair_stageN {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r 
   have ptr1 : t.getReg .x27 = bv (4311744512 + nodeOff (((LENGTH+i.val)/2^h1.toNat) ^^^ 1)) := by
     change s.getReg .x12 -
       ((s.getReg .x19 >>> (1 : Nat)) &&& signExtend12 32) = _
-    rw [base,x4,x8,six_addr (by omega),iz,addr]
+    rw [base,x4,x8,show 4848661168#64 + signExtend12 320 = 4848661488#64 by decide,
+      six_addr (z := s.getReg .x19) (by omega),iz,addr]
   have st : Stable s t :=
     ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   have fr : Frame s t := ⟨st.rest,fun _ _ _ => rfl⟩

@@ -8,9 +8,9 @@ set_option maxRecDepth 16384
 set_option maxHeartbeats 2400000
 
 /-! One complete record (specialized parity-split inverse + salt copy, 59 cycles for both parities). -/
-theorem first_bytes {s : MachineState} {a b u : Nat} (pc : At 2939 s)
+theorem first_bytes {s : MachineState} {a b u : Nat} (pc : At 3012 s)
     (g : Start s ∧ Consts s) (cur : Cursor a b u s) (aw : Space a 392) :
-    Seg s 59 1 (fun v => At 2977 v ∧ (WithIndex v ∧ HoleOffset v ∧ Consts v) ∧ Rest s v ∧
+    Seg s 59 1 (fun v => At 3050 v ∧ (WithIndex v ∧ HoleOffset v ∧ Consts v) ∧ Rest s v ∧
       Cursor a b u v) := by
   obtain ⟨gs,k⟩ := g
   rw [show (59 : Nat) = 11 + (40 + 8) by decide, show (1:Nat) = 0 + (1 + 0) from rfl]
@@ -29,10 +29,10 @@ theorem record_body : RecordBody := by
   have pre : Start s ∧ Consts s := ⟨⟨tag,trap,pairs,⟨i,src,idx⟩,small⟩,consts⟩
   have space : Space b (8*((u+575)/64)) :=
     ⟨bw.1,by have := bw.2.1;omega,bw.2.2⟩
-  have tail : Piece (fun s => WithIndex s ∧ HoleOffset s ∧ Consts s) TallK 2977 3425 575 522 29 :=
+  have tail : Piece (fun s => WithIndex s ∧ HoleOffset s ∧ Consts s) TallK 3050 3425 575 519 29 :=
     Piece.join (Piece.join first_level lowerPath) upperPath
-  refine ⟨522 + 59 + 5*((u+575)/64), by omega, ?_⟩
-  rw [show 522 + 59 + 5*((u+575)/64) = 59 + (522 + 5*((u+575)/64)) by omega,
+  refine ⟨519 + 59 + 5*((u+575)/64), by omega, ?_⟩
+  rw [show 519 + 59 + 5*((u+575)/64) = 59 + (519 + 5*((u+575)/64)) by omega,
     show (30:Nat) = 1 + 29 from rfl]
   refine (first_bytes pc pre cur aw).bind ?_
   rintro t ⟨pt,gt,rt,ct⟩

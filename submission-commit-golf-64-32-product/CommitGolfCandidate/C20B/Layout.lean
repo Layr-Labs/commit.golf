@@ -89,7 +89,7 @@ theorem layout_cut (o : Oracle) {s : MachineState} {m : Message} {salts : Comple
     {r : Published} {p : Positions} {g : List Nat} (ok : Matches o m salts r)
     (pc : At 4374 s)
     (h : Scan p.card g (frontier p).length (leaves16 (frontier p)) s) :
-    FixedCut o s 22 28 0 (fun v => At 4396 v ∧ v.mem = s.mem ∧
+    FixedCut o s 22 25 0 (fun v => At 4396 v ∧ v.mem = s.mem ∧
       LiveAt p.card p.card (frontier p).length (leaves16 (frontier p)) 0 v ∧
       Streams v (slowBase (fields o r.2 p)) [] ∧
       v.getReg .x25 = bv (encodeFields (fields o r.2 p)).length) := by
@@ -104,10 +104,12 @@ theorem layout_cut (o : Oracle) {s : MachineState} {m : Message} {salts : Comple
       instructionCycles,↓reduceIte,pcPut]; simp
   let x := (((s.getReg .x16 <<< (4 : Nat)) + s.getReg .x26) +
     (((s.getReg .x16 <<< (4 : Nat)) + s.getReg .x26) <<< (1 : Nat)) + s.getReg .x16) <<< (3 : Nat)
-  let y := (s.getReg .x16 * w 575 + s.getReg .x26 * w 46 - (s.getReg .x27 <<< (3 : Nat)) + w 7) >>> (3 : Nat)
+  let y := (((((s.getReg .x16 <<< (4 : Nat)) + s.getReg .x26) <<< (1 : Nat)) +
+    s.getReg .x16 - (s.getReg .x16 <<< (3 : Nat))) * w 23 -
+    (s.getReg .x27 <<< (3 : Nat)) + w 7) >>> (3 : Nat)
   have hx : x = w (392*k+24*f) := by unfold x; rw [h.size,h.count,mulA]
   have hy : y = w ((tailBits k f l+7)/8) := by
-    unfold y; rw [h.size,h.count,h.lower,mulB _ _ _ lim cap]
+    unfold y; rw [h.size,h.count,h.lower,tailProduct _ _ lim cap.count,mulB _ _ _ lim cap]
   have len : x + y = w (wire k f l) := by rw [hx,hy]; exact BitVec.ofNat_add_ofNat _ _
   have start : s.getReg .x15 + x = w (origin k f) := by
     rw [h.out,hx]; exact BitVec.ofNat_add_ofNat 34359738368 _

@@ -41,8 +41,8 @@ private theorem fixedJump0 (o : Oracle) {s : MachineState} {p q : Nat} {off : Bi
   rw [hpc, dest]
 
 theorem saltEvenTail_cut (o : Oracle) {s : MachineState} {a b u : Nat}
-    (pc : At 2953 s) (c : Cursor a b u s) (aw : Window a) :
-    FixedCut o s 5 5 0 (fun v => At 2969 v ∧ SaltEmitted s v a b u 312 ∧
+    (pc : At 3026 s) (c : Cursor a b u s) (aw : Window a) :
+    FixedCut o s 5 5 0 (fun v => At 3042 v ∧ SaltEmitted s v a b u 312 ∧
       v.getReg .x27 = s.getReg .x27) := by
   have big := aw.2.1
   have rd0 := offset8 (i := 312) (x := 312) (show s.getReg .x0 = bv 0 from rfl) (by decide) (by decide) (by decide) (by decide)
@@ -83,7 +83,7 @@ theorem saltEvenTail_cut (o : Oracle) {s : MachineState} {a b u : Nat}
       MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,
       getReg_setMem,MachineState.getMem_setPC,MachineState.getMem_setReg,
       c.fast,add0,r320,MachineState.getMem_setMem_ne d8]
-  refine (fixedJump0 o (p := 2956) (q := 2968) (off := 48) pt (by decide +kernel)
+  refine (fixedJump0 o (p := 3029) (q := 3041) (off := 48) pt (by decide +kernel)
     (by decide +kernel)).bind (m := 1) (d := 1) (r := 0) ?_
   rintro _ ⟨pw,rfl⟩
   let w := t.setPC (t.pc + signExtend21 48)
@@ -126,8 +126,8 @@ theorem saltEvenTail_cut (o : Oracle) {s : MachineState} {a b u : Nat}
     MachineState.getReg_setPC⟩
 
 theorem saltOddTail_cut (o : Oracle) {s : MachineState} {a b u : Nat}
-    (pc : At 2965 s) (c : Cursor a b u s) (aw : Window a) :
-    FixedCut o s 4 4 0 (fun v => At 2969 v ∧ SaltEmitted s v a b u 128 ∧
+    (pc : At 3038 s) (c : Cursor a b u s) (aw : Window a) :
+    FixedCut o s 4 4 0 (fun v => At 3042 v ∧ SaltEmitted s v a b u 128 ∧
       v.getReg .x27 = s.getReg .x27) := by
   have big := aw.2.1
   have rd0 := offset8 (i := 128) (x := 128) (show s.getReg .x0 = bv 0 from rfl) (by decide) (by decide) (by decide) (by decide)
@@ -176,10 +176,10 @@ theorem SaltEmitted.below {s t : MachineState} {a b u y : Nat}
   unfold wordAt MachineState.getMem
   rw [e.mem]
 
-theorem pairWords_cut (o : Oracle) {s : MachineState} {e a b u y : Nat} (pc : At 2969 s) (c : Cursor e b u s)
+theorem pairWords_cut (o : Oracle) {s : MachineState} {e a b u y : Nat} (pc : At 3042 s) (c : Cursor e b u s)
     (src : s.getReg .x27 = bv y) (lim : y+240 ≤ 68719476736) (al : y%8=0) (aw : Window a)
     (ha : e+16 = a) (sep : y+240 ≤ a) :
-    FixedCut o s 8 8 0 (fun v => At 2977 v ∧ Copied e s v a b u (y+208) 32 ∧
+    FixedCut o s 8 8 0 (fun v => At 3050 v ∧ Copied e s v a b u (y+208) 32 ∧
       v.getReg .x6 = s.getReg .x6) := by
   have big := aw.2.1
   have ea : e%8=0 := by have := aw.2.2; omega

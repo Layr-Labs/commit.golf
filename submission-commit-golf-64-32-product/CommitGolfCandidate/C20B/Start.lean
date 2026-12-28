@@ -105,7 +105,7 @@ theorem SaltEmitted.streams {s t : MachineState} {base y : Nat} {fs : Fields} {v
 theorem salt_stage {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) (i : Index) (addr : Nat) :
     Stage 0 16 o r.2 (fun s => Incoming i addr s ∧ Consts s) (fun s => (OnPair i s ∧ HoleOffset s) ∧ Consts s)
-      2939 2969 [saltField r.2 o i] := by
+      3012 3042 [saltField r.2 o i] := by
   intro s b fs pc ⟨pre,k⟩ stored stream room
   refine (recover_record o ok pc stored pre.tag pre.trap pre.pairs pre.loc pre.valid pre.value
     stream.cursor k).bind ?_
@@ -150,7 +150,7 @@ theorem buddy_eq (i : Index) : buddyLow i + 208 = 4311744512+digestAt (mate i) :
 
 theorem buddy_stage (o : Oracle) (td : TD) (i : Index) :
     Stage 16 48 o td (fun s => OnPair i s ∧ HoleOffset s)
-      (fun s => Chosen i s ∧ HoleOffset s) 2969 2977 [sibling td o i 0] := by
+      (fun s => Chosen i s ∧ HoleOffset s) 3042 3050 [sibling td o i 0] := by
   intro s b fs pc ⟨pre,hole⟩ stored stream room
   have eq := buddy_eq i
   have limit : (mate i).val < 16777216 := (mate i).isLt

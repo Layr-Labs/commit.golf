@@ -52,7 +52,7 @@ theorem cached_target (i : Index) :
   · rw [Nat.xor_one_of_odd (Nat.odd_iff.mpr (by omega : (16777216+i.val)/32 % 2 = 1))]; split <;> omega
 
 theorem cached_emit (o : Oracle) (td : TD) (i : Index) {s : MachineState} {b : Nat} {fs : Fields}
-    (pc : At 3198 s) (low : Low s) (k : Consts s) (pick : Chosen i s)
+    (pc : At 3200 s) (low : Low s) (k : Consts s) (pick : Chosen i s)
     (stored : Stored td s) (hint : CachedPath td o i) (stream : StreamsL 152 (shadow s) b fs)
     (room : Room b (fs++[(192+48,nodes (sparse td) o.compression (((LENGTH+i.val)/2^5) ^^^ 1))])) :
     Reaches o s (fun t => At 3236 t ∧ Keep s t ∧ Frame s t ∧ BlockCursor t ∧
@@ -112,7 +112,7 @@ theorem cached_pair (o : Oracle) (td : TD) (i : Index) {w : Nat} {l : List (Nat 
     (hint : CachedPath td o i) (jA : 524288 ≤ ((LENGTH+i.val)/2^4) ^^^ 1 ∧ ((LENGTH+i.val)/2^4) ^^^ 1 < LENGTH/2) :
     StageX 8 128 176 o td (fun s => PreRoot td o i w l (((LENGTH+i.val)/2^4) ^^^ 1) s ∧ Consts s)
       (fun s => ((Chosen i s ∧ s.getReg .x11 = 64 ∧ s.getReg .x13 = 0) ∧ Consts s) ∧ BlockCursor s)
-      3183 3236 [sibling td o i 4, sibling td o i 5] := by
+      3185 3236 [sibling td o i 4, sibling td o i 5] := by
   intro s b fs pc pre stored stream room extra
   obtain ⟨⟨L,x,hx,row,xa,xb⟩,k⟩ := pre
   have top := local_top o td i (h := 4) (by decide) (by decide)
@@ -121,7 +121,7 @@ theorem cached_pair (o : Oracle) (td : TD) (i : Index) {w : Nat} {l : List (Nat 
   rw [show ∀ (u v : Nat × Digest), fs ++ [u,v] = (fs ++ [u]) ++ [v] from fun _ _ => by simp] at room extra ⊢
   rw [fastEnd_append,fastEnd_append] at extra
   simp only [widths,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil] at extra
-  refine (root_emitA o td (p := 3183) (r := 48) (j := ((LENGTH+i.val)/2^4) ^^^ 1) pc
+  refine (root_emitA o td (p := 3185) (r := 48) (j := ((LENGTH+i.val)/2^4) ^^^ 1) pc
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide) (by decide) (by decide) (by decide) stream
     ⟨L.low.tag,hx,L.low.bytes,L.low.kind,xa,xb⟩ room.left.left (by omega) jA.1 jA.2

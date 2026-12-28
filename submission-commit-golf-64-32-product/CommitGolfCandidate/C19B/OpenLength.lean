@@ -7,15 +7,15 @@ set_option maxRecDepth 16384
 set_option maxHeartbeats 2400000
 
 /-! Exact computation of both stream bases and the reported proof length by
-the five multiplies in words 4374 through 4395. -/
+words 4374 through 4395, reusing the doubled record offset for one multiply. -/
 open CommitGolf.C18
 
 def lengths : List Instr := [
   .SLLI .x1 .x16 4, .ADD .x1 .x1 .x26, .SLLI .x2 .x1 1,
   .ADD .x1 .x1 .x2, .ADD .x1 .x1 .x16, .SLLI .x1 .x1 3,
   .ADD .x22 .x15 .x1,
-  .ADDI .x2 .x0 575, .MUL .x2 .x16 .x2, .ADDI .x3 .x0 46,
-  .MUL .x3 .x26 .x3, .ADD .x2 .x2 .x3, .SLLI .x3 .x27 3,
+  .ADD .x2 .x2 .x16, .SLLI .x3 .x16 3, .SUB .x2 .x2 .x3,
+  .ADDI .x3 .x0 23, .MUL .x2 .x2 .x3, .SLLI .x3 .x27 3,
   .SUB .x2 .x2 .x3, .ADDI .x2 .x2 7,
   .SRLI .x2 .x2 3, .ADD .x25 .x1 .x2, .ADDI .x23 .x0 0,
   .ADDI .x24 .x0 0, .ADDI .x5 .x0 0, .LUI .x28 131072,
@@ -38,6 +38,20 @@ theorem mulA (k f : Nat) :
   rw [hsh3 _, hsh1 _, hsh4 _]
   unfold w
   simp only [BitVec.ofNat_mul_ofNat, BitVec.ofNat_add_ofNat]
+  congr 1; omega
+
+/-- The fast stream already left 2*(16*k+f) in x2. Subtracting 7*k lets one
+multiply by 23 compute both coefficients of the bit count. -/
+theorem tailProduct (k f : Nat) (lim : k ≤ 16777216) (cnt : f ≤ 256) :
+    ((((w k <<< (4 : Nat)) + w f) <<< (1 : Nat)) + w k - (w k <<< (3 : Nat))) * w 23 =
+      w k * w 575 + w f * w 46 := by
+  unfold w
+  simp only [BitVec.shiftLeft_eq_mul_twoPow,
+    show BitVec.twoPow 64 4 = BitVec.ofNat 64 16 from rfl,
+    show BitVec.twoPow 64 1 = BitVec.ofNat 64 2 from rfl,
+    show BitVec.twoPow 64 3 = BitVec.ofNat 64 8 from rfl,
+    BitVec.ofNat_mul_ofNat, BitVec.ofNat_add_ofNat]
+  rw [BitVec.ofNat_sub_ofNat_of_le _ _ (by omega) (by omega), BitVec.ofNat_mul_ofNat]
   congr 1; omega
 
 theorem div8 (t : Nat) (h : t < 18446744073709551616) :
@@ -83,16 +97,18 @@ abbrev Live (k f l j : Nat) (s : MachineState) : Prop := LiveAt (17179869184+8*k
 
 theorem length_block {s : MachineState} {k f l : Nat} {g : List Nat}
     (pc : At 4374 s) (h : Scan k g f l s) (cap : Caps f l) (lim : k ≤ 16777216) :
-    Seg s 28 0 (fun v => At 4396 v ∧ LiveAt k k f l 0 v) := by
+    Seg s 25 0 (fun v => At 4396 v ∧ LiveAt k k f l 0 v) := by
   have ok : linearOK s lengths := by
     simp only [lengths,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcPut]; simp
   let x := (((s.getReg .x16 <<< (4 : Nat)) + s.getReg .x26) +
     (((s.getReg .x16 <<< (4 : Nat)) + s.getReg .x26) <<< (1 : Nat)) + s.getReg .x16) <<< (3 : Nat)
-  let y := (s.getReg .x16 * w 575 + s.getReg .x26 * w 46 - (s.getReg .x27 <<< (3 : Nat)) + w 7) >>> (3 : Nat)
+  let y := (((((s.getReg .x16 <<< (4 : Nat)) + s.getReg .x26) <<< (1 : Nat)) +
+    s.getReg .x16 - (s.getReg .x16 <<< (3 : Nat))) * w 23 -
+    (s.getReg .x27 <<< (3 : Nat)) + w 7) >>> (3 : Nat)
   have hx : x = w (392*k+24*f) := by unfold x; rw [h.size,h.count,mulA]
   have hy : y = w ((tailBits k f l+7)/8) := by
-    unfold y; rw [h.size,h.count,h.lower,mulB _ _ _ lim cap]
+    unfold y; rw [h.size,h.count,h.lower,tailProduct _ _ lim cap.count,mulB _ _ _ lim cap]
   have len : x + y = w (wire k f l) := by rw [hx,hy]; exact BitVec.ofNat_add_ofNat _ _
   have start : s.getReg .x15 + x = w (origin k f) := by
     rw [h.out,hx]; exact BitVec.ofNat_add_ofNat 34359738368 _
@@ -115,11 +131,11 @@ of which there are at most as many as groups. -/
 theorem to_record {s : MachineState} {k : Nat} {gs : List Nat} (pc : At 144 s) (base : Base k s)
     (marks : WMarks s gs) (lim : k ≤ 16777216) :
     ∃ f l m, Caps f l ∧ m ≤ gs.length ∧
-      Seg s (1280 + 3*m + (3*f + l)) 0 (fun v => At 4396 v ∧ LiveAt k k f l 0 v) := by
+      Seg s (1277 + 3*m + (3*f + l)) 0 (fun v => At 4396 v ∧ LiveAt k k f l 0 v) := by
   refine ⟨_,_,mk gs 1 7,scan_caps gs,mk_top gs,?_⟩
-  have e : ∀ y x, 1280 + y + x = 1252 + y + x + 28 := by intro y x; omega
+  have e : ∀ y x, 1277 + y + x = 1252 + y + x + 25 := by intro y x; omega
   rw [e]
-  refine (scannedT pc base marks lim).bind (a := 28) (b := 0) ?_
+  refine (scannedT pc base marks lim).bind (a := 25) (b := 0) ?_
   rintro n ⟨pn,h⟩
   exact length_block pn h (scan_caps gs) lim
 
