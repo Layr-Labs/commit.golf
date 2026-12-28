@@ -31,13 +31,13 @@ theorem MemoryAt.congr {origin s t heap} (h : MemoryAt origin s heap) (same : t.
 
 def pairWord (g j : Nat) := 603980309+8192*g+256*j
 def pairOffset (g j : Nat) := 8*pairWord g j
-def cacheIndex (g j : Nat) := 65536+g+Slots.stripe g (j/4)
+def cacheIndex (g j : Nat) := 65536+g+Slots.stripe g (j/2)
 def cacheWord (g j : Nat) := treeWord (cacheIndex g j)
 def cachedVal {w : Nat} (td : BitVec w) (g j k : Nat) := td.extractLsb' (256*(cacheIndex g j+k)) 256
 
 def PairsAt (origin : MachineState) {w : Nat} (td : BitVec w) : Prop :=
   (∀ g j, g<65536 → j<32 → readBuffer origin (pairOffset g j) 64=serializedPair td (32*g+j)) ∧
-  (∀ g j k, g<65536 → (j=0 ∨ j=4) → k<2 →
+  (∀ g j k, g<65536 → (j=0 ∨ j=2 ∨ j=4 ∨ j=6) → k<2 →
     readBuffer origin (8*cacheWord g j+32*k) 32=cachedVal td g j k)
 
 def slot (k : Nat) := 16+4*k
@@ -94,16 +94,16 @@ private theorem pair_back {g j : Nat} (s : MachineState) (r : s.getReg .x10=word
 private theorem slot_imm (i : Nat) (hi : i≤6) :
     signExtend12 (BitVec.ofNat 12 (128+32*i))=wordAddress (slot i) := by interval_cases i <;> decide
 
-private theorem cache_addr {g s} (b : Pinned g s) (hg : g<65536) (j : Nat) (hj : j=0 ∨ j=4) :
+private theorem cache_addr {g s} (b : Pinned g s) (hg : g<65536) (j : Nat) (hj : j=0 ∨ j=2 ∨ j=4 ∨ j=6) :
     (seq s (cacheOps (g%2) j)).getReg .x10=wordAddress (cacheWord g j) := by
   have sh : (s.getReg .x7 >>> (3:Nat))=BitVec.ofNat 64 (32*g) := by
     rw [b.groupReg];apply BitVec.eq_of_toNat_eq
     simp only [BitVec.toNat_ushiftRight,BitVec.toNat_ofNat,Nat.shiftRight_eq_div_pow];omega
-  let off := 32*(65536+Slots.stripe g (j/4))
+  let off := 32*(65536+Slots.stripe g (j/2))
   have e := Sym.reg s (cacheOps (g%2) j) .x10
     (.plus (.plus (.val (BitVec.ofNat 64 off)) (.reg .x9)) (.shr (.reg .x7) 3)) (by
       dsimp only [off,Slots.stripe]
-      rcases hj with rfl|rfl <;> rcases (show g%2=0 ∨ g%2=1 by omega) with h|h <;> rw [h] <;> decide +kernel)
+      rcases hj with rfl|rfl|rfl|rfl <;> rcases (show g%2=0 ∨ g%2=1 by omega) with h|h <;> rw [h] <;> decide +kernel)
   change _=BitVec.ofNat 64 off + s.getReg .x9 + (s.getReg .x7 >>> (3:Nat)) at e
   rw [e,sh,b.tdBase,show (4294971424:Word)=BitVec.ofNat 64 4294971424 from rfl,wordAddress,
     ←BitVec.ofNat_add,←BitVec.ofNat_add];apply congrArg (BitVec.ofNat 64)

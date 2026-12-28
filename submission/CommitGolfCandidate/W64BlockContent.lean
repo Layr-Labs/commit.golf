@@ -12,7 +12,7 @@ set_option maxHeartbeats 800000
 attribute [local irreducible] QuartetCommit.physicalHeap readBuffer writeBits execute endLanes tailState
 
 def Built (o : Oracle) (msg : Message) (key : Key) (b : Nat) (s : MachineState) : Prop :=
-  ∀ g, 65536≤g → g<firstG b → ∀ i, i<5 →
+  ∀ g, 65536≤g → g<firstG b → ∀ i, i<9 →
     nodeDigest s (g+Slots.indexSlot g i)=QuartetCommit.physicalHeap o msg (chainSalts o key) (Slots.indexAt g (Slots.localNode i))
 
 theorem lanes_good (o : Oracle) (msg : Message) (key : Key) (b : Nat) (hb : b<1024) (s : MachineState)

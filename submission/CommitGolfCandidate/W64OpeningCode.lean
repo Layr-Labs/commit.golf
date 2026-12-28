@@ -18,7 +18,7 @@ def variantRest (v : Nat) : List Instr :=
 
 def nop : Instr := .ADDI .x0 .x0 0
 /-- Variants are 256 words apart. -/
-def variant (v : Nat) : List Instr := variantRest v ++ List.replicate 80 nop
+def variant (v : Nat) : List Instr := variantRest v ++ List.replicate 110 nop
 
 /-- Copy `c` of the unrolled loop: load the index and call the variant for its path bits. -/
 def body (c : Nat) : List Instr :=
@@ -82,11 +82,11 @@ abbrev appended := prologue ++ dispatch ++ oddOps ++ jumpTable ++ emptyTail ++ c
   pad ++ variants
 
 theorem shape : prologue.length=33 ∧ dispatch.length=1 ∧ oddOps.length=7 ∧
-    jumpTable.length=K ∧ emptyTail.length=2 ∧ (variantRest 0).count .ECALL=51 ∧
+    jumpTable.length=K ∧ emptyTail.length=2 ∧ (variantRest 0).count .ECALL=39 ∧
     latch.length=3 ∧ epilogue.length=19 ∧ appended.length=N-12329 := by
   decide +kernel
 
-theorem rest_length : ∀ v : Fin 64, (variantRest v.val).length=176 := by decide +kernel
+theorem rest_length : ∀ v : Fin 64, (variantRest v.val).length=146 := by decide +kernel
 theorem variant_length (v : Nat) (h : v<64) : (variant v).length=256 := by
   simp only [variant,List.length_append,List.length_replicate,rest_length ⟨v,h⟩]
 theorem body_length (c : Nat) : (body c).length=5 := rfl
@@ -110,7 +110,100 @@ theorem checkFrom_get : ∀ (ops : List Instr) (w : Nat), checkFrom w ops=true �
       have := checkFrom_get rest (w+1) ok.2 i (by simpa using h)
       simpa [show w+(i+1)=w+1+i by omega] using this
 
-private theorem table : checkFrom 12329 appended=true := by decide +kernel
+/-- Concatenating checked slices preserves every decoded instruction. -/
+private theorem joinCheck {w : Nat} {xs ys : List Instr}
+    (left : checkFrom w xs = true) (right : checkFrom (w+xs.length) ys = true) :
+    checkFrom w (xs ++ ys) = true := by
+  induction xs generalizing w with
+  | nil => simpa using right
+  | cons x xs ih =>
+    simp only [checkFrom,Bool.and_eq_true] at left
+    rw [List.cons_append,checkFrom,Bool.and_eq_true]
+    refine ⟨left.1, ih left.2 ?_⟩
+    rw [List.length_cons,show w+(xs.length+1)=w+1+xs.length by omega] at right
+    exact right
+
+private theorem splice {w n : Nat} {xs ys : List Instr}
+    (left : checkFrom w xs = true) (next : w+xs.length=n) (right : checkFrom n ys = true) :
+    checkFrom w (xs ++ ys) = true :=
+  joinCheck left (by rw [next];exact right)
+
+private def initSlice := prologue ++ dispatch ++ oddOps ++ jumpTable ++ emptyTail ++
+    copies ++ latch ++ epilogue ++ pad
+private theorem initOK : checkFrom 12329 initSlice=true := by decide +kernel
+private theorem initNext : 12329+initSlice.length=13312 := by decide +kernel
+
+private theorem ok0 : checkFrom 13312 ([0,1,2,3].flatMap variant)=true := by decide +kernel
+private theorem to4 : 13312+([0,1,2,3].flatMap variant).length=14336 := by decide +kernel
+private theorem ok4 : checkFrom 14336 ([4,5,6,7].flatMap variant)=true := by decide +kernel
+private theorem to8 : 14336+([4,5,6,7].flatMap variant).length=15360 := by decide +kernel
+private theorem ok8 : checkFrom 15360 ([8,9,10,11].flatMap variant)=true := by decide +kernel
+private theorem to12 : 15360+([8,9,10,11].flatMap variant).length=16384 := by decide +kernel
+private theorem ok12 : checkFrom 16384 ([12,13,14,15].flatMap variant)=true := by decide +kernel
+private theorem to16 : 16384+([12,13,14,15].flatMap variant).length=17408 := by decide +kernel
+private theorem ok16 : checkFrom 17408 ([16,17,18,19].flatMap variant)=true := by decide +kernel
+private theorem to20 : 17408+([16,17,18,19].flatMap variant).length=18432 := by decide +kernel
+private theorem ok20 : checkFrom 18432 ([20,21,22,23].flatMap variant)=true := by decide +kernel
+private theorem to24 : 18432+([20,21,22,23].flatMap variant).length=19456 := by decide +kernel
+private theorem ok24 : checkFrom 19456 ([24,25,26,27].flatMap variant)=true := by decide +kernel
+private theorem to28 : 19456+([24,25,26,27].flatMap variant).length=20480 := by decide +kernel
+private theorem ok28 : checkFrom 20480 ([28,29,30,31].flatMap variant)=true := by decide +kernel
+private theorem to32 : 20480+([28,29,30,31].flatMap variant).length=21504 := by decide +kernel
+private theorem ok32 : checkFrom 21504 ([32,33,34,35].flatMap variant)=true := by decide +kernel
+private theorem to36 : 21504+([32,33,34,35].flatMap variant).length=22528 := by decide +kernel
+private theorem ok36 : checkFrom 22528 ([36,37,38,39].flatMap variant)=true := by decide +kernel
+private theorem to40 : 22528+([36,37,38,39].flatMap variant).length=23552 := by decide +kernel
+private theorem ok40 : checkFrom 23552 ([40,41,42,43].flatMap variant)=true := by decide +kernel
+private theorem to44 : 23552+([40,41,42,43].flatMap variant).length=24576 := by decide +kernel
+private theorem ok44 : checkFrom 24576 ([44,45,46,47].flatMap variant)=true := by decide +kernel
+private theorem to48 : 24576+([44,45,46,47].flatMap variant).length=25600 := by decide +kernel
+private theorem ok48 : checkFrom 25600 ([48,49,50,51].flatMap variant)=true := by decide +kernel
+private theorem to52 : 25600+([48,49,50,51].flatMap variant).length=26624 := by decide +kernel
+private theorem ok52 : checkFrom 26624 ([52,53,54,55].flatMap variant)=true := by decide +kernel
+private theorem to56 : 26624+([52,53,54,55].flatMap variant).length=27648 := by decide +kernel
+private theorem ok56 : checkFrom 27648 ([56,57,58,59].flatMap variant)=true := by decide +kernel
+private theorem to60 : 27648+([56,57,58,59].flatMap variant).length=28672 := by decide +kernel
+private theorem ok60 : checkFrom 28672 ([60,61,62,63].flatMap variant)=true := by decide +kernel
+
+/-- The full opening table, checked in fixed slices so that the kernel
+does not have to retain the reductions for every instruction at once. -/
+private theorem table : checkFrom 12329 appended=true := by
+  change checkFrom 12329 (initSlice ++ variants)=true
+  rw [variants,show List.range 64 =
+    [0,1,2,3] ++ (
+    [4,5,6,7] ++ (
+    [8,9,10,11] ++ (
+    [12,13,14,15] ++ (
+    [16,17,18,19] ++ (
+    [20,21,22,23] ++ (
+    [24,25,26,27] ++ (
+    [28,29,30,31] ++ (
+    [32,33,34,35] ++ (
+    [36,37,38,39] ++ (
+    [40,41,42,43] ++ (
+    [44,45,46,47] ++ (
+    [48,49,50,51] ++ (
+    [52,53,54,55] ++ (
+    [56,57,58,59] ++ (
+    [60,61,62,63]))))))))))))))) by decide +kernel]
+  simp only [List.flatMap_append]
+  exact splice initOK initNext
+    (splice ok0 to4
+    (splice ok4 to8
+    (splice ok8 to12
+    (splice ok12 to16
+    (splice ok16 to20
+    (splice ok20 to24
+    (splice ok24 to28
+    (splice ok28 to32
+    (splice ok32 to36
+    (splice ok36 to40
+    (splice ok40 to44
+    (splice ok44 to48
+    (splice ok48 to52
+    (splice ok52 to56
+    (splice ok56 to60
+    ok60)))))))))))))))
 
 theorem fetchWord (w : Nat) (op : Instr) (lo : 12329≤w) (code : Manifest.decodeBase (word w)=some op)
     (s : MachineState) (pc : s.pc=wordPC w) : fetch (Artifact.submission.image .opening) s = some (.base op) := by
@@ -179,7 +272,7 @@ theorem appended_body (c k : Nat) (hc : c<K) (hk : k<5) :
   exact flat_get body 5 K (fun c _ => body_length c) c k hc hk
 
 /-- Word `V+256*v+k` holds instruction `k` of variant `v`. -/
-theorem appended_variant (v k : Nat) (hv : v<64) (hk : k<176) :
+theorem appended_variant (v k : Nat) (hv : v<64) (hk : k<146) :
     appended[V+256*v+k-12329]?=(variantRest v)[k]? := by
   have e : appended=(prologue ++ dispatch ++ oddOps ++ jumpTable ++ emptyTail ++ copies ++ latch ++ epilogue ++ pad) ++ variants := rfl
   have bv := before_variants
@@ -195,7 +288,7 @@ theorem fetchBody (c k : Nat) (hc : c<K) (hk : k<5) (s : MachineState) (pc : s.p
   · rw [appended_body c k hc hk,List.getElem?_eq_getElem (by rw [body_length];exact hk)];rfl
   · rw [pc];apply congrArg wordPC;simp only [A0];omega
 
-theorem fetchVariant (v k : Nat) (hv : v<64) (hk : k<176) (s : MachineState) (pc : s.pc=wordPC (V+256*v+k)) :
+theorem fetchVariant (v k : Nat) (hv : v<64) (hk : k<146) (s : MachineState) (pc : s.pc=wordPC (V+256*v+k)) :
     fetch (Artifact.submission.image .opening) s = some (.base ((variantRest v)[k]?.getD .EBREAK)) := by
   apply fetchAt (V+256*v+k-12329)
   · rw [appended_variant v k hv hk,List.getElem?_eq_getElem (by rw [rest_length ⟨v,hv⟩];exact hk)];rfl

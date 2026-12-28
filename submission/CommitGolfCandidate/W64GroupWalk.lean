@@ -58,10 +58,11 @@ def Apart (g l a n : Nat) : Prop := ∀ d, Space l d →
 theorem above {g l a n : Nat} (bound : g<131072) (high : 4500000000≤a) : Apart g l a n := by
   intro d hd;unfold Space stripe at hd;right;unfold treeWord;omega
 
-/-- Any later group stays off all five retained cells. Different parities
+set_option maxHeartbeats 2400000 in
+/-- Any later group stays off all nine retained cells. Different parities
     have separate stripes; same-parity groups are at least two cells apart. -/
 theorem untouched {g l u v i : Nat} (lo : 65536≤g) (hi : u<131072) (later : g<u)
-    (par : l%2=g%2) (par' : v%2=u%2) (idx : i<5) :
+    (par : l%2=g%2) (par' : v%2=u%2) (idx : i<9) :
     Apart u v (8*treeWord (g+indexSlot l i)) 32 := by
   intro d hd
   unfold Space stripe at hd

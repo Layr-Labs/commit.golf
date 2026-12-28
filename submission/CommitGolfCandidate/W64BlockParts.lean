@@ -18,8 +18,8 @@ def constOps : List Cmd := [
   .lui .x18 28, .lui .x20 29, .lui .x21 30, .lui .x22 31,
   .lui .x2 1048544, .srli .x1 .x2 50, .lui .x16 64,
   .addi .x11 .x0 64, .addi .x13 .x0 0,
-  .lui .x3 32768, .addi .x3 .x3 3840, .lui .x17 33792, .addi .x17 .x17 3840,
-  .lui .x28 34816, .lui .x31 35840]
+  .lui .x3 32768, .addi .x3 .x3 4064, .lui .x17 33408, .addi .x17 .x17 4064,
+  .lui .x28 34048, .lui .x31 34688, .lui .x15 2560]
 
 /-- Run once after the leaf loop: derive the first tile's reply cursor from the final
 message cursor `x10`, put `x12` one root below the first arena from the bound `x15`,
@@ -56,7 +56,7 @@ private theorem listed_of (ip : Nat) (cs : List Cmd) (end_ : ip+cs.length≤2613
   exact (W64.fetched (Artifact.submission.image .commit) Artifact.commitCode rfl s _ inside (by omega) pc).trans
     (decode_sound _ _ eq)
 
-theorem init_site : Listed (Artifact.submission.image .commit) (wordPC 181047) (ops initOps) :=
+theorem init_site : Listed (Artifact.submission.image .commit) (wordPC 181046) (ops initOps) :=
   listed_of _ _ (by decide) (by decide +kernel)
 theorem tail_site : Listed (Artifact.submission.image .commit) (wordPC 193639) (ops tailOps) :=
   listed_of _ _ (by decide) (by decide +kernel)

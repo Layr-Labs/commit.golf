@@ -18,7 +18,7 @@ theorem serialize (parents : MachineState) (o : Oracle) (m : Message) (k : BitVe
     (heapReg : parents.getReg .x9=4294971424) (outReg : parents.getReg .x8=4294971392)
     (lower : ∀ n, 0<n → n<131072 →
       nodeDigest parents n=QuartetCommit.physicalHeap o m (Grouped.chainSalts o k) n)
-    (cache : ∀ g, 65536≤g → g<131072 → ∀ i, i<5 →
+    (cache : ∀ g, 65536≤g → g<131072 → ∀ i, i<9 →
       nodeDigest parents (g+Slots.indexSlot g i)=
         QuartetCommit.physicalHeap o m (Grouped.chainSalts o k) (Slots.indexAt g (Slots.localNode i)))
     (ready : Grouped.TailReady o (pinnedFullLeafDigests (BiPermutation.equiv Block o.permutation) m

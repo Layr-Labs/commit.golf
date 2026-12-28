@@ -31,7 +31,7 @@ private theorem read (z : Execution) (cycles calls : Nat) :
 theorem nonempty_resources (td : TD) (p : Positions) (nz : 0< p.card) (z : Execution)
     (hit : z∈support (W64.actual.run .opening (td,p))) :
     z.exit=.success ∧ W64.actual.openingSucceeded z=true ∧
-    (p.card=BATCH → z.cycles≤135920 ∧ (W64.actual.readProof z).length≤72159) ∧ z.oracleCalls≤97*p.card := by
+    (p.card=BATCH → z.cycles≤121328 ∧ (W64.actual.readProof z).length≤72159) ∧ z.oracleCalls≤97*p.card := by
   rw [exposed td p nz] at hit
   simp only [mem_support_bind_iff,support_pure,Set.mem_singleton_iff] at hit
   obtain ⟨t,h,u,pass,x,ran,rfl⟩:=hit
@@ -54,14 +54,14 @@ theorem nonempty_resources (td : TD) (p : Positions) (nz : 0< p.card) (z : Execu
     have cost : exitCost ((p.card+3)%4)=1 := by rw [batch] <;> rfl
     have limit:=cb batch
     constructor
-    · change 57+OpeningCode.dispSteps (p.card%128)+posSteps p.card+357*p.card+loopCycles p p.card 0+
-        (exitCost ((p.card+3)%4)+cycles)≤135920
+    · change 57+OpeningCode.dispSteps (p.card%128)+posSteps p.card+273*p.card+loopCycles p p.card 0+
+        (exitCost ((p.card+3)%4)+cycles)≤121328
       rw [cost,batch,pos_steps_batch,show OpeningCode.dispSteps (128%128)=1 from rfl];omega
     · rw [read ref]
       have len : (K1Artifact.submission.readProof ref).length=(s.getReg .x11).toNat := by
         simp only [Submission.readProof,ok,ite_true,List.length_map,List.length_range] <;> rfl
       rw [len,phys.length];exact Layout2V2.scored_drop p batch
-  · change 51*p.card+loopCalls p p.card 0+0≤97*p.card;omega
+  · change 39*p.card+loopCalls p p.card 0+0≤97*p.card;omega
 
 theorem nonempty_fixed (o : Oracle) (td : TD) (p : Positions) (nz : 0< p.card) :
     fixedOracleRun o (W64.actual.scheme.opening td p)=Pure.pure (proofOf o td p) := by
@@ -70,7 +70,7 @@ theorem nonempty_fixed (o : Oracle) (td : TD) (p : Positions) (nz : 0< p.card) :
   have eq : v=virtual o td p := (EpilogueRows.virtual_setPC _ (wordPC 732)).symm.trans (Handoff.snapshot o td p nz)
   have observed:=counted o td p
   have hit : t∈support (rebuilding td p) := by
-    apply writer_support (o.world.withAddCost Oracle.callCost) _ (t,(51*p.card:Nat))
+    apply writer_support (o.world.withAddCost Oracle.callCost) _ (t,(39*p.card:Nat))
     change (_,_)∈support (o.run (rebuilding td p));rw [observed];simp [t]
   have r:=(exit td p nz t hit).2
   let a:=WriterFrame.writerStart (t.setPC (wordPC 732))

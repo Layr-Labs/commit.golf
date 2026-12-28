@@ -21,7 +21,7 @@ theorem lane_content (o : Oracle) (msg : Message) (salts : CompleteSaltTape) (g 
     (r : Entry s g l none) (stride : s.getReg .x16=262144)
     (par : l%2=g%2) (inputs : ∀ j<k, ∀ n, 32≤n → n<64 → readBuffer s (unitAddr (g+j) n) 64 =
       Replay.children (QuartetCommit.physicalHeap o msg salts) (indexAt (g+j) n)) :
-    ∀ j<k, ∀ i, i<5 → nodeDigest (laneEnd o g l k s) (g+j+indexSlot (g+j) i)=
+    ∀ j<k, ∀ i, i<9 → nodeDigest (laneEnd o g l k s) (g+j+indexSlot (g+j) i)=
       QuartetCommit.physicalHeap o msg salts (indexAt (g+j) (localNode i)) := by
   induction k generalizing g l s with
   | zero => intro j h;omega

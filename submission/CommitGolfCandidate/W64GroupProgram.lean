@@ -113,7 +113,7 @@ theorem group_root (o : Oracle) (msg : Message) (salts : CompleteSaltTape)
     (g : Nat) (l : Fin 64) (s : MachineState) (lo : 65536≤g) (hi : g<131072) (r : Entry s g l.val none)
     (pairs : ∀ n, 32≤n → n<64 → readBuffer s (unitAddr g n) 64 =
       Replay.children (QuartetCommit.physicalHeap o msg salts) (indexAt g n)) :
-    ∀ i, i<5 → nodeDigest (endState o g l.val s) (g+indexSlot l.val i)=
+    ∀ i, i<9 → nodeDigest (endState o g l.val s) (g+indexSlot l.val i)=
       QuartetCommit.physicalHeap o msg salts (indexAt g (localNode i)) := by
   intro i hi₁
   let bank := fun j => readBuffer s (cellAddr (arena g) j) 32

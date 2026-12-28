@@ -68,50 +68,54 @@ private theorem simulation {α : Type} (heap pair : Nat → α) (parent : Nat �
     · simp only [tags,update,if_neg same] at known ⊢
       simpa only [step,update,if_neg same] using agree i known
 
-/-- Two disjoint banks, each split by lane parity. Within one parity,
-    g advances by two: the first two cells persist, the third is borrowed. -/
-def stripe (l b : Nat) := 4194304 + 131072 * (2*b + l%2)
+/-- Each group keeps four pairs of 240-bit children in eight parity-specific stripes.
+The two stripes used by the left half are translated by 327680 cells. -/
+def stripe (l b : Nat) := 4194304 + 81920 * (2*(3-b) + l%2)
 def indexSlot (l i : Nat) := if i=0 then 0 else stripe l ((i-1)/2)+(i-1)%2
-def localNode (i : Nat) := if i=0 then 1 else 16+8*((i-1)/2)+(i-1)%2
+def localNode (i : Nat) := if i=0 then 1 else 16+4*((i-1)/2)+(i-1)%2
 
-def Space (l d : Nat) : Prop := d<18 ∨ (stripe l 0≤d ∧ d≤stripe l 0+2) ∨
-  (stripe l 1≤d ∧ d≤stripe l 1+2)
-instance (l d) : Decidable (Space l d) := by unfold Space;infer_instance
+def Space (l d : Nat) : Prop := d<4 ∨ (327680≤d ∧ d≤327683) ∨
+  (stripe l 0≤d ∧ d≤stripe l 0+2) ∨ (stripe l 1≤d ∧ d≤stripe l 1+2) ∨
+  (stripe l 2≤d ∧ d≤stripe l 2+2) ∨ (stripe l 3≤d ∧ d≤stripe l 3+2)
+instance (l d : Nat) : Decidable (Space l d) := by unfold Space;infer_instance
 
-/-- Produce each pair of depth-21 siblings right first. The left input
-is then one signed ADDI from the right. The tag check below also checks
-the operand order after each scratch-slot reuse. -/
+/-- Slots 0..3 and 327680..327683 form matching work areas. Each retained
+pair uses its next free cell to reduce the two depth-21 siblings in place.
+The last root is written to slot 0 in both lane parities. -/
 def schedule (l : Nat) : List Op :=
   let a:=stripe l 0
-  let b:=stripe l 1
+  let c:=stripe l 1
+  let b:=stripe l 2
+  let d:=stripe l 3
   [
   .pair 53 1, .pair 52 0, .parent 26 0 0, .pair 55 2,
   .pair 54 1, .parent 27 1 1, .parent 13 0 1, .pair 49 (b+1),
   .pair 48 b, .parent 24 b b, .pair 51 (b+2), .pair 50 (b+1),
   .parent 25 (b+1) (b+1), .parent 12 b 0, .parent 6 0 0, .pair 61 2,
   .pair 60 1, .parent 30 1 1, .pair 63 3, .pair 62 2,
-  .parent 31 2 2, .parent 15 1 2, .pair 57 8, .pair 56 7,
-  .parent 28 7 7, .pair 59 9, .pair 58 8, .parent 29 8 8,
-  .parent 14 7 1, .parent 7 1 1, .parent 3 0 1, .pair 37 9,
-  .pair 36 8, .parent 18 8 8, .pair 39 10, .pair 38 9,
-  .parent 19 9 9, .parent 9 8 9, .pair 33 (a+1), .pair 32 a,
+  .parent 31 2 2, .parent 15 1 2, .pair 57 (d+1), .pair 56 d,
+  .parent 28 d d, .pair 59 (d+2), .pair 58 (d+1), .parent 29 (d+1) (d+1),
+  .parent 14 d 1, .parent 7 1 1, .parent 3 0 1, .pair 37 327681,
+  .pair 36 327680, .parent 18 327680 327680, .pair 39 327682, .pair 38 327681,
+  .parent 19 327681 327681, .parent 9 327680 327681, .pair 33 (a+1), .pair 32 a,
   .parent 16 a a, .pair 35 (a+2), .pair 34 (a+1), .parent 17 (a+1) (a+1),
-  .parent 8 a 8, .parent 4 8 8, .pair 45 10, .pair 44 9,
-  .parent 22 9 9, .pair 47 11, .pair 46 10, .parent 23 10 10,
-  .parent 11 9 10, .pair 41 16, .pair 40 15, .parent 20 15 15,
-  .pair 43 17, .pair 42 16, .parent 21 16 16, .parent 10 15 9,
-  .parent 5 9 9, .parent 2 8 0, .parent 1 0 0]
+  .parent 8 a 327680, .parent 4 327680 327680, .pair 45 327682, .pair 44 327681,
+  .parent 22 327681 327681, .pair 47 327683, .pair 46 327682, .parent 23 327682 327682,
+  .parent 11 327681 327682, .pair 41 (c+1), .pair 40 c, .parent 20 c c,
+  .pair 43 (c+2), .pair 42 (c+1), .parent 21 (c+1) (c+1), .parent 10 c 327681,
+  .parent 5 327681 327681, .parent 2 327680 0, .parent 1 0 0]
 
 theorem schedule_valid (l : Nat) : Valid (fun _ => 0) (schedule l) := by
   unfold schedule stripe;rcases (show l%2=0 ∨ l%2=1 by omega) with h|h <;> rw [h] <;> decide +kernel
 
-theorem root_tag (l i : Nat) (hi : i<5) : (schedule l).foldl tags (fun _ => 0) (indexSlot l i) = localNode i := by
+set_option maxHeartbeats 1600000 in
+theorem root_tag (l i : Nat) (hi : i<9) : (schedule l).foldl tags (fun _ => 0) (indexSlot l i) = localNode i := by
   unfold schedule indexSlot stripe;rcases (show l%2=0 ∨ l%2=1 by omega) with h|h <;>
     rw [h] <;> interval_cases i <;> decide +kernel
 
 theorem call_count (l : Nat) : (schedule l).length = 63 := rfl
 
-theorem root_correct (l i : Nat) (hi : i<5) {α : Type} (heap pair : Nat → α) (parent : Nat → α → α → α)
+theorem root_correct (l i : Nat) (hi : i<9) {α : Type} (heap pair : Nat → α) (parent : Nat → α → α → α)
     (pairs : ∀ n, 32 ≤ n → n < 64 → pair n = heap n)
     (parents : ∀ n, 0 < n → n < 32 → parent n (heap (2*n)) (heap (2*n+1)) = heap n)
     (mem : Nat → α) :

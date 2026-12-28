@@ -58,7 +58,7 @@ theorem roll_frame {g p s m t origin heap} {xs : List Job} (hg : g<65536) (b : R
 section
 variable {w : Nat} (o : Oracle) (td : BitVec w) (g : Nat)
 
-/-- Only the height-four subtree uses the persistent pair. For invalid
+/-- Height-three and height-four subtrees consume resident pairs. For invalid
     trapdoors the two cached children need not agree with a recomputation. -/
 def value (large : Bool) : Nat → Nat → BitVec 256
   | 0,j => o.compression (serializedPair td (32*g+j))

@@ -39,10 +39,11 @@ def table (lane : Nat) (prev : Option Op) : Reg → Option Ptr
   | .x10 => prev.bind afterInput
   | .x12 => some (match prev with | none => ⟨.arena,lead⟩ | some op => output op)
   | .x14 => some ⟨.reply,BitVec.ofNat 64 (replyBias lane)⟩
-  | .x3 => some ⟨.num,134217472⟩
-  | .x17 => some ⟨.num,138411776⟩
-  | .x28 => some ⟨.num,142606336⟩
-  | .x31 => some ⟨.num,146800640⟩
+  | .x15 => some ⟨.num,10485760⟩
+  | .x3 => some ⟨.num,134217696⟩
+  | .x17 => some ⟨.num,136839136⟩
+  | .x28 => some ⟨.num,139460608⟩
+  | .x31 => some ⟨.num,142082048⟩
   | .x8 => some ⟨.num,65536⟩
   | .x19 => some ⟨.num,69632⟩
   | .x23 => some ⟨.num,73728⟩
@@ -209,16 +210,18 @@ def src (lane : Nat) (prev : Option Op) : Op → Move
       if q<31 then .logic (far (32-d)) false else .logic (far (16+d)) true
     else .regs .x14 (far d) (q<31 || d=32)
 
-/-- The two striped subtrees leave the local arena from x12 and
-    return from the pair source x10; no additional move is necessary. -/
+/-- x15 is the distance between the two four-slot work areas.
+x3/x17 and x28/x31 translate the same local positions in either area. -/
 def outMove (l : Nat) (prev : Option Op) (op : Op) : Move :=
-  let a := if l%2=0 then Reg.x3 else Reg.x17
-  let b := if l%2=0 then Reg.x28 else Reg.x31
+  let x := if l%2=0 then Reg.x3 else Reg.x17
+  let y := if l%2=0 then Reg.x28 else Reg.x31
   match node op with
-  | 33 => .regs .x12 a false
-  | 49 => .regs .x12 b false
-  | 8 => .regs .x10 a true
-  | 12 => .regs .x10 b true
+  | 33 | 49 => .regs .x12 y false
+  | 41 | 57 => .regs .x12 x false
+  | 37 => .regs .x12 .x15 false
+  | 8 | 12 => .regs .x10 y true
+  | 10 | 14 => .regs .x10 x true
+  | 2 => .regs .x10 .x15 true
   | _ => cell prev (dst op)
 
 def postSrc (tab : Reg → Option Ptr) (op : Op) (q : Reg) :=

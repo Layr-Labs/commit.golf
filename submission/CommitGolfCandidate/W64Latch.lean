@@ -18,8 +18,8 @@ private theorem decodeBaseOf (w : BitVec 32) (op : Instr) (h : Manifest.decodeBa
   | some v => cases v <;> simp_all
 
 theorem branch_fetch (s : MachineState) (pc : s.pc=wordPC 181038) :
-    fetch ci s=some (.base (.BGEU .x10 .x15 36)) := by
-  have word : Manifest.decodeBase (Artifact.commitCode.get 32 ⟨181038,by decide⟩) = some (.BGEU .x10 .x15 36) := by decide +kernel
+    fetch ci s=some (.base (.BGEU .x10 .x15 32)) := by
+  have word : Manifest.decodeBase (Artifact.commitCode.get 32 ⟨181038,by decide⟩) = some (.BGEU .x10 .x15 32) := by decide +kernel
   exact (W64.fetched ci Artifact.commitCode rfl s 181038 (by decide) (by decide) pc).trans (decodeBaseOf _ _ word)
 
 theorem back_fetch (s : MachineState) (pc : s.pc=wordPC 181039) :
@@ -43,8 +43,8 @@ private theorem block_guard (b : Nat) (hb : b<1024) :
     simp [q,h]
 
 private theorem branch_next (s : MachineState) (pc : s.pc=wordPC 181038) :
-    ordinaryStep s (.base (.BGEU .x10 .x15 36)) =
-      some (s.setPC (if (s.getReg .x10).ult (s.getReg .x15)=false then wordPC 181047 else wordPC 181039)) := by
+    ordinaryStep s (.base (.BGEU .x10 .x15 32)) =
+      some (s.setPC (if (s.getReg .x10).ult (s.getReg .x15)=false then wordPC 181046 else wordPC 181039)) := by
   cases g : (s.getReg .x10).ult (s.getReg .x15) <;>
     simp [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,g,pc,wordPC,signExtend13]
 
@@ -52,8 +52,8 @@ private theorem branch_next (s : MachineState) (pc : s.pc=wordPC 181038) :
 theorem latch (s : MachineState) (b : Nat) (bound : b<1024) (pc : s.pc=wordPC 181038)
     (msg : s.getReg .x10=BitVec.ofNat 64 (4152+4194304*(b+1)))
     (limit : s.getReg .x15=4294967296) :
-    ordinaryStep s (.base (.BGEU .x10 .x15 36)) =
-      some (s.setPC (if b=1023 then wordPC 181047 else wordPC 181039)) := by
+    ordinaryStep s (.base (.BGEU .x10 .x15 32)) =
+      some (s.setPC (if b=1023 then wordPC 181046 else wordPC 181039)) := by
   rw [branch_next s pc,msg,limit,block_guard b bound]
   by_cases finalBlock : b=1023 <;> simp [finalBlock]
 

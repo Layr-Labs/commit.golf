@@ -29,7 +29,7 @@ structure LAt (s : MachineState) (b : Nat) : Prop where
   stride : s.getReg .x16=262144
   /-- The salt base `wordAddress (qSalt 0)`, which bounds the reply cursor. -/
   bound : s.getReg .x24=W 9126809632
-  limit : s.getReg .x15=W 4294967296
+  limit : s.getReg .x15=W 10485760
   pc : s.pc=(if b=1024 then wordPC 193654 else wordPC 181079)
 
 theorem counted_lanes (o : Oracle) (b : Nat) (s : MachineState) :
@@ -126,7 +126,7 @@ private theorem read32 (a b : MachineState) (g : Nat)
 structure LanesPost (b : Nat) (s t : MachineState) : Prop where
   next : LAt t (b+1)
   frame : ParentFrame (memoryView s) (memoryView t)
-  roots : ∀ n, 65536≤n → n<firstG b → ∀ i, i<5 →
+  roots : ∀ n, 65536≤n → n<firstG b → ∀ i, i<9 →
     nodeDigest t (n+Slots.indexSlot n i)=nodeDigest s (n+Slots.indexSlot n i)
 
 theorem lanes_post (b : Nat) (hb : b<1024) (s t : MachineState) (r : LAt s b)

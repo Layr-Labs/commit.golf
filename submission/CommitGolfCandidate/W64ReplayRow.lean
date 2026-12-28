@@ -33,22 +33,19 @@ def template (h : Nat) : List (Nat × Nat × Nat × Nat) := match h with
   | 2 => [(0,1,0,2), (0,0,0,1), (1,0,1,1), (0,3,0,3), (0,2,0,2),
       (1,1,2,2), (2,0,1,0)]
   | 3 => [(0,5,0,2), (0,4,0,1), (1,2,1,1), (0,7,0,3), (0,6,0,2),
-      (1,3,2,2), (2,1,1,2), (0,1,0,4), (0,0,0,3), (1,0,3,3),
-      (0,3,0,5), (0,2,0,4), (1,1,4,4), (2,0,3,1), (3,0,1,0)]
+      (1,3,2,2), (2,1,1,2), (2,0,0,1), (3,0,1,0)]
   | 4 => [(0,5,0,2), (0,4,0,1), (1,2,1,1), (0,7,0,3), (0,6,0,2),
-      (1,3,2,2), (2,1,1,2), (2,0,0,1), (3,0,1,1),
-      (0,13,0,3), (0,12,0,2), (1,6,2,2), (0,15,0,4), (0,14,0,3),
-      (1,7,3,3), (2,3,2,3), (0,9,0,5), (0,8,0,4), (1,4,4,4),
-      (0,11,0,6), (0,10,0,5), (1,5,5,5), (2,2,4,2), (3,1,2,2),
-      (4,0,1,0)]
+      (1,3,2,2), (2,1,1,2), (2,0,0,1), (3,0,1,1), (0,13,0,3),
+      (0,12,0,2), (1,6,2,2), (0,15,0,4), (0,14,0,3), (1,7,3,3),
+      (2,3,2,3), (2,2,0,2), (3,1,2,2), (4,0,1,0)]
   | _ => []
 
 def plan (v : Nat) : List Job := (List.range 5).flatMap fun r =>
-  (template r).map fun (h,j,s,d) => ⟨h,j+sibling v r*2^(r-h),s,d,decide (v%2=1),decide (r=4)⟩
+  (template r).map fun (h,j,s,d) => ⟨h,j+sibling v r*2^(r-h),s,d,decide (v%2=1),decide (3≤r)⟩
 
-/-- A hit is internal to the largest reduction. Other subtrees with the
+/-- A hit is internal to one of the two largest reductions. Other subtrees with the
     same local number still use their own scratch pairs on arbitrary TDs. -/
-def Cached (large : Bool) (h j : Nat) := large=true ∧ h=2 ∧ (j=0 ∨ j=4)
+def Cached (large : Bool) (h j : Nat) := large=true ∧ h=2 ∧ (j=0 ∨ j=2 ∨ j=4 ∨ j=6)
 instance (l h j) : Decidable (Cached l h j) := by unfold Cached;infer_instance
 
 abbrev Tags := Nat → Option (Nat × Nat × Bool)
@@ -59,7 +56,7 @@ def put (m : Tags) (a : Job) : Tags := fun k =>
 def Good (m : Tags) (p a : Job) : Prop :=
   a.h<5 ∧ a.j<width a.h ∧ a.dst≤6 ∧
   (a.h=0 → a.j%2=0 → a.dst≠0 → p.h=0 ∧ p.j=a.j+1) ∧
-  (Cached a.large a.h a.j → a.dst=1 ∧ p.dst=2) ∧
+  (Cached a.large a.h a.j → a.dst≠0 ∧ a.dst≠p.dst) ∧
   (a.h≠0 → ¬Cached a.large a.h a.j → 1≤a.src ∧ a.src<6 ∧
     m a.src=some (a.h-1,2*a.j,a.large) ∧ m (a.src+1)=some (a.h-1,2*a.j+1,a.large))
 set_option synthInstance.maxSize 512 in
@@ -77,7 +74,7 @@ def baseReg (h : Nat) : Reg := match h with
 
 def selectPair (k : Nat) : Cmd := if k<7 then .sub .x10 .x29 (strideReg (7-k))
   else .add .x10 .x29 (strideReg (k-7))
-def page (par j : Nat) := BitVec.ofNat 20 (33280+1024*(2*(j/4)+par))
+def page (par j : Nat) := BitVec.ofNat 20 (33280+640*(2*(3-j/2)+par))
 def cacheOps (par j : Nat) : List Cmd :=
   [.lui .x10 (page par j),.add .x10 .x10 .x9,.srli .x12 .x7 3,.add .x10 .x10 .x12]
 
@@ -107,7 +104,7 @@ def code (par : Nat) (p : Job) : List Job → List Instr
   | a::xs => ops (setup par p a) ++ hashOps a.h ++ code par a xs
 
 theorem plan_ok : ∀ v : Fin 32, valid blank init (plan v)=true := by decide +kernel
-theorem plan_size : ∀ v : Fin 32, ∀ p : Fin 2, (plan v).length=51 ∧ (code p init (plan v)).length=172 := by decide +kernel
+theorem plan_size : ∀ v : Fin 32, ∀ p : Fin 2, (plan v).length=39 ∧ (code p init (plan v)).length=142 := by decide +kernel
 theorem covers : ∀ v : Fin 32, ∀ l : Fin 5,
     (plan v).any (fun a => decide (a.dst=0 ∧ a.h=l.val ∧ a.j=sibling v l.val))=true := by decide +kernel
 
