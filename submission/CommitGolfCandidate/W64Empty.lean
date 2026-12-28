@@ -13,9 +13,9 @@ attribute [local irreducible] ArtifactEncoding.decode execute
 attribute [local simp] Opening.getReg_setReg MachineState.getReg_setPC
 
 private abbrev img := Artifact.submission.image .opening
-private def pcs : List Nat := [0,12330,12498,12499,1,2,3,709,710,711,712]
+private def pcs : List Nat := [0,12329,12498,12499,1,2,3,709,710,711,712]
 private def ops : List Instr :=
-  [.JAL .x0 49320, .BEQ .x16 .x0 672, .ADDI .x20 .x15 0, .JAL .x0 2047160,
+  [.JAL .x0 49316, .BEQ .x16 .x0 676, .ADDI .x20 .x15 0, .JAL .x0 2047160,
    .ADDI .x21 .x15 0, .BNE .x16 .x0 2844, .JAL .x0 2824, .SUB .x11 .x21 .x20,
    .ADDI .x5 .x0 1, .ADDI .x10 .x0 0, .ECALL]
 

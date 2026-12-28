@@ -9,11 +9,32 @@ open CommitGolf CommitGolf.Riscv TwoPermutationPrototype.Sampling
 set_option maxRecDepth 65536
 set_option maxHeartbeats 4000000
 
+-- The layout depends on the two encoded lengths. Check the small
+-- arithmetic obligations before specializing to the concrete images.
+private theorem packed_valid {m n : Nat} (c : ArtifactEncoding.Packed m)
+    (d : ArtifactEncoding.Packed n) (bufs : List (Nat × Nat))
+    (h : 4 * m + n < MAX_PROGRAM_BYTES ∧
+      (∀ b ∈ bufs, b.1 % 8 = 0 ∧ b.1 + b.2 ≤ 16 * ((MEMORY_BYTES - n) / 16)) ∧
+      bufs.Pairwise DisjointBuffers) :
+    Image.Valid ⟨ArtifactEncoding.decode 32 c, ArtifactEncoding.decode 8 d⟩ bufs := by
+  simpa only [Image.Valid, Image.byteSize, LayoutValid, dataBase,
+    ArtifactEncoding.length_decode] using h
+
 theorem manifest_admitted : QuartetArtifact.submission.Admission := by
   intro program
-  cases program <;>
-    simp only [QuartetArtifact.submission, Image.Valid, Image.byteSize, LayoutValid,
-      dataBase, ArtifactEncoding.length_decode] <;> decide
+  cases program with
+  | commit =>
+    exact ⟨packed_valid QuartetArtifact.commitCode QuartetArtifact.commitData
+      (QuartetArtifact.submission.layout.buffers QuartetArtifact.submission.sizes)
+      (by decide +kernel), by decide +kernel, by decide +kernel⟩
+  | opening =>
+    exact ⟨packed_valid QuartetArtifact.openingCode QuartetArtifact.openingData
+      (QuartetArtifact.submission.layout.buffers QuartetArtifact.submission.sizes)
+      (by decide +kernel), by decide +kernel, by decide +kernel⟩
+  | check =>
+    exact ⟨packed_valid QuartetArtifact.checkCode QuartetArtifact.checkData
+      (QuartetArtifact.submission.layout.buffers QuartetArtifact.submission.sizes)
+      (by decide +kernel), by decide +kernel, by decide +kernel⟩
 
 def actualOpening : Image := QuartetArtifact.submission.image .opening
 
@@ -29,7 +50,7 @@ theorem cap_words :
   simp only [actualOpening, QuartetArtifact.submission]
   rw [ArtifactEncoding.getD_decode 32 _ _ (by omega)]
   revert j
-  decide
+  decide +kernel
 
 /-- Proof bytes of an opening: 534-byte records and the cap frontier in 238-byte groups of eight
 (K3-DESIGN §9.2: `30 f - 2 floor(f/8)` frontier bytes). -/

@@ -17,7 +17,7 @@ set_option maxHeartbeats 400000
 attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.decode
 
 def orig (td : TD) (p : Positions) := K1Artifact.submission.initialState .opening (td,p)
-def entered (td : TD) (p : Positions) := OpeningCode.entryState (orig td p) 33
+def entered (td : TD) (p : Positions) := OpeningCode.entryState (orig td p) 34
 /-- Where the four-way unrolled rebuild loop starts: after the prologue and the batch-size dispatch. -/
 def beginAt (td : TD) (p : Positions) := OpeningCode.dispatched (entered td p) (p.card%128)
 

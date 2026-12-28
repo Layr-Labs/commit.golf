@@ -10,14 +10,15 @@ set_option maxRecDepth 24000
 attribute [local irreducible] ArtifactEncoding.decode
 set_option maxHeartbeats 4500000
 
-/-- The pivot points at pair 15; displacements in either direction are one register add/sub. -/
+/-- The prologue folds the 32 KiB pivot offset into x28. Each variant needs only
+    one addition after scaling the position to point at pair 15. -/
 def variantRest (v : Nat) : List Instr :=
-  [.ANDI .x7 .x7 3840,.SLLI .x29 .x7 8,.ADD .x29 .x29 .x28,.ADD .x29 .x29 .x30] ++
+  [.ANDI .x7 .x7 3840,.SLLI .x29 .x7 8,.ADD .x29 .x29 .x28] ++
   ReplayRow.code (v/32) ReplayRow.init (ReplayRow.plan (v%32)) ++ [.JALR .x0 .x1 0]
 
 def nop : Instr := .ADDI .x0 .x0 0
 /-- Variants are 256 words apart. -/
-def variant (v : Nat) : List Instr := variantRest v ++ List.replicate 79 nop
+def variant (v : Nat) : List Instr := variantRest v ++ List.replicate 80 nop
 
 /-- Copy `c` of the unrolled loop: load the index and call the variant for its path bits. -/
 def body (c : Nat) : List Instr :=
@@ -43,14 +44,12 @@ def variants : List Instr := (List.range 64).flatMap variant
 
 def latch : List Instr := [.ADDI .x17 .x17 1024,.BEQ .x17 .x31 8,.JAL .x0 2094584]
 
-def deadHead : List Instr := [.BEQ .x16 .x0 1116]
-
 def prologue : List Instr :=
-  [.BEQ .x16 .x0 672,.ADDI .x9 .x12 0,.ADDI .x8 .x13 0,
+  [.BEQ .x16 .x0 676,.ADDI .x9 .x12 0,.ADDI .x8 .x13 0,
    .ADDI .x17 .x13 0,.SLLI .x25 .x16 3,.ADD .x31 .x25 .x17,
    .LUI .x30 8,.ADDI .x4 .x10 0,
    .ADDI .x11 .x0 64,.ADDI .x13 .x0 0,
-   .LUI .x6 131072,.ADD .x24 .x12 .x6,.ADDI .x28 .x24 2184,.LUI .x20 7,
+   .LUI .x6 131072,.ADD .x24 .x12 .x6,.ADDI .x28 .x24 2184,.ADD .x28 .x28 .x30,.LUI .x20 7,
    .SLLI .x6 .x6 3,.ADD .x22 .x24 .x6,
    .LUI .x19 1024,.ADD .x18 .x12 .x19,.ADD .x21 .x18 .x19,
    .LUI .x26 15360,.ADD .x26 .x26 .x18,.LUI .x27 7168,.ADD .x27 .x27 .x18,
@@ -79,15 +78,15 @@ def epilogue : List Instr := [.ADDI .x20 .x15 0,.ADDI .x21 .x15 0,.LUI .x26 1,.A
 
 def pad : List Instr := List.replicate (V-(E+19)) nop
 
-abbrev appended := deadHead ++ prologue ++ dispatch ++ oddOps ++ jumpTable ++ emptyTail ++ copies ++ latch ++ epilogue ++
+abbrev appended := prologue ++ dispatch ++ oddOps ++ jumpTable ++ emptyTail ++ copies ++ latch ++ epilogue ++
   pad ++ variants
 
-theorem shape : deadHead.length=1 ∧ prologue.length=32 ∧ dispatch.length=1 ∧ oddOps.length=7 ∧
+theorem shape : prologue.length=33 ∧ dispatch.length=1 ∧ oddOps.length=7 ∧
     jumpTable.length=K ∧ emptyTail.length=2 ∧ (variantRest 0).count .ECALL=51 ∧
     latch.length=3 ∧ epilogue.length=19 ∧ appended.length=N-12329 := by
   decide +kernel
 
-theorem rest_length : ∀ v : Fin 64, (variantRest v.val).length=177 := by decide +kernel
+theorem rest_length : ∀ v : Fin 64, (variantRest v.val).length=176 := by decide +kernel
 theorem variant_length (v : Nat) (h : v<64) : (variant v).length=256 := by
   simp only [variant,List.length_append,List.length_replicate,rest_length ⟨v,h⟩]
 theorem body_length (c : Nat) : (body c).length=5 := rfl
@@ -136,7 +135,7 @@ theorem fetchAt (j : Nat) (op : Instr) (h : appended[j]?=some op) (s : MachineSt
 
 theorem fetchAppended (j : Nat) (hj : j<N-12329) (s : MachineState) (pc : s.pc=wordPC (12329+j)) :
     fetch (Artifact.submission.image .opening) s = some (.base (appended[j]?.getD .EBREAK)) := by
-  have l : appended.length=N-12329 := shape.2.2.2.2.2.2.2.2.2
+  have l : appended.length=N-12329 := shape.2.2.2.2.2.2.2.2
   have hl : j<appended.length := by omega
   exact fetchAt j _ (by rw [List.getElem?_eq_getElem hl];rfl) s pc
 
@@ -160,17 +159,17 @@ private theorem flat_get (f : Nat → List Instr) (m : Nat) (n : Nat) (len : ∀
       rw [List.getElem?_append_right (by rw [lenp];omega),lenp,show m*c+k-m*c=k by omega]
       simp
 
-private theorem prefix_length : (deadHead ++ prologue ++ dispatch ++ oddOps ++ jumpTable ++ emptyTail).length=A0-12329 := by
+private theorem prefix_length : (prologue ++ dispatch ++ oddOps ++ jumpTable ++ emptyTail).length=A0-12329 := by
   decide +kernel
 private theorem copies_length : copies.length=5*K := by decide +kernel
 private theorem before_variants :
-    (deadHead ++ prologue ++ dispatch ++ oddOps ++ jumpTable ++ emptyTail ++ copies ++ latch ++ epilogue ++ pad).length=V-12329 := by
+    (prologue ++ dispatch ++ oddOps ++ jumpTable ++ emptyTail ++ copies ++ latch ++ epilogue ++ pad).length=V-12329 := by
   decide +kernel
 
 /-- Word `A0+5*c+k` holds instruction `k` of copy `c`. -/
 theorem appended_body (c k : Nat) (hc : c<K) (hk : k<5) :
     appended[A0+5*c+k-12329]?=(body c)[k]? := by
-  have e : appended=(deadHead ++ prologue ++ dispatch ++ oddOps ++ jumpTable ++ emptyTail) ++ (copies ++ (latch ++ epilogue ++ pad ++ variants)) := by
+  have e : appended=(prologue ++ dispatch ++ oddOps ++ jumpTable ++ emptyTail) ++ (copies ++ (latch ++ epilogue ++ pad ++ variants)) := by
     simp only [List.append_assoc]
   have pl := prefix_length
   have cl := copies_length
@@ -180,9 +179,9 @@ theorem appended_body (c k : Nat) (hc : c<K) (hk : k<5) :
   exact flat_get body 5 K (fun c _ => body_length c) c k hc hk
 
 /-- Word `V+256*v+k` holds instruction `k` of variant `v`. -/
-theorem appended_variant (v k : Nat) (hv : v<64) (hk : k<177) :
+theorem appended_variant (v k : Nat) (hv : v<64) (hk : k<176) :
     appended[V+256*v+k-12329]?=(variantRest v)[k]? := by
-  have e : appended=(deadHead ++ prologue ++ dispatch ++ oddOps ++ jumpTable ++ emptyTail ++ copies ++ latch ++ epilogue ++ pad) ++ variants := rfl
+  have e : appended=(prologue ++ dispatch ++ oddOps ++ jumpTable ++ emptyTail ++ copies ++ latch ++ epilogue ++ pad) ++ variants := rfl
   have bv := before_variants
   simp only [V] at bv ⊢
   rw [e,List.getElem?_append_right (by rw [bv];omega),bv,
@@ -196,7 +195,7 @@ theorem fetchBody (c k : Nat) (hc : c<K) (hk : k<5) (s : MachineState) (pc : s.p
   · rw [appended_body c k hc hk,List.getElem?_eq_getElem (by rw [body_length];exact hk)];rfl
   · rw [pc];apply congrArg wordPC;simp only [A0];omega
 
-theorem fetchVariant (v k : Nat) (hv : v<64) (hk : k<177) (s : MachineState) (pc : s.pc=wordPC (V+256*v+k)) :
+theorem fetchVariant (v k : Nat) (hv : v<64) (hk : k<176) (s : MachineState) (pc : s.pc=wordPC (V+256*v+k)) :
     fetch (Artifact.submission.image .opening) s = some (.base ((variantRest v)[k]?.getD .EBREAK)) := by
   apply fetchAt (V+256*v+k-12329)
   · rw [appended_variant v k hv hk,List.getElem?_eq_getElem (by rw [rest_length ⟨v,hv⟩];exact hk)];rfl

@@ -160,7 +160,7 @@ theorem counted (o : Oracle) (td : TD) (p : Positions) :
     o.run (rebuilding td p)=pure (rebuilt o td p,51*p.card) := by
   rw [rebuilding,oracle_run_bind,counted_positions,pure_bind];simp only [oracle_run_pure,pure_bind,Nat.add_zero,rebuilt]
 
-def replaySteps (p : Positions) := 44+OpeningCode.dispSteps (p.card%128)+posSteps p.card
+def replaySteps (p : Positions) := 45+OpeningCode.dispSteps (p.card%128)+posSteps p.card
 
 theorem replay_run (td : TD) (p : Positions) (nz : 0< p.card) :
     Runs image (orig td p) (rebuilding td p) (replaySteps p) (51*p.card) := by
@@ -180,7 +180,7 @@ theorem replay_run (td : TD) (p : Positions) (nz : 0< p.card) :
   have d:=compose (next:=fun _ => rebuilding td p) a (by
     intro t hit;simp only [support_pure,Set.mem_singleton_iff] at hit;subst t
     simpa only [pure_bind,entered] using d2)
-  rw [replaySteps,show 44+OpeningCode.dispSteps (p.card%128)+posSteps p.card=33+(OpeningCode.dispSteps (p.card%128)+(posSteps p.card+11)) by omega]
+  rw [replaySteps,show 45+OpeningCode.dispSteps (p.card%128)+posSteps p.card=34+(OpeningCode.dispSteps (p.card%128)+(posSteps p.card+11)) by omega]
   simpa only [pure_bind,Nat.zero_add,Nat.add_zero] using d
 
 theorem exit (td : TD) (p : Positions) (nz : 0< p.card) (t : MachineState) (hit : t∈support (rebuilding td p)) :
@@ -208,7 +208,7 @@ private theorem allowance (p : Positions) :
   have q:=GroupedOpening.Layout2F.loop_steps_bound p p.card 0
   change 549755813888=_ ∧ _;unfold rest replaySteps;omega
 
-def price (p : Positions) := 56+OpeningCode.dispSteps (p.card%128)+posSteps p.card+357*p.card+loopCycles p p.card 0
+def price (p : Positions) := 57+OpeningCode.dispSteps (p.card%128)+posSteps p.card+357*p.card+loopCycles p p.card 0
 def calls (p : Positions) := 51*p.card+loopCalls p p.card 0
 def writer (t : MachineState) (p : Positions) := loopTrace p p.card 0 (WriterFrame.writerStart (t.setPC (wordPC 732)))
 

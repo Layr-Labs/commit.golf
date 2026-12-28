@@ -12,12 +12,12 @@ attribute [local irreducible] execute ArtifactEncoding.decode
 attribute [local simp] Opening.getReg_setReg Opening.getReg_setMem MachineState.getReg_setPC
 attribute [local simp] GroupedOpening.setup_pc_setPC GroupedOpening.setup_zero
 private abbrev im := Artifact.submission.image .opening
-def entryOps := [.JAL .x0 49320] ++ prologue
+def entryOps := [.JAL .x0 49316] ++ prologue
 def entryState (s : MachineState) (n : Nat) := (entryOps.take n).foldl execInstrBr s
 
 private theorem entry_pc (s : MachineState) (initial : s.pc=4096) (nz : s.getReg .x16 ≠ 0#64)
-    (i : Nat) (bound : i≤33) :
-    (entryState s i).pc=wordPC (if i=0 then 0 else 12329+i) := by
+    (i : Nat) (bound : i≤34) :
+    (entryState s i).pc=wordPC (if i=0 then 0 else 12328+i) := by
   interval_cases i <;>
     simp [entryState,entryOps,prologue,execInstrBr,initial,nz,beq_iff_eq,wordPC,signExtend13,signExtend21] <;> rfl
 
@@ -28,12 +28,12 @@ private theorem decodedBase (w : BitVec 32) (op : Instr) (h : Manifest.decodeBas
   | none => simp [e] at h
   | some v => cases v <;> simp_all
 
-private def indexOf (i : Nat) := if i=0 then 0 else 12329+i
-private theorem entryWords : ∀ i : Fin 33, Manifest.decodeBase (Artifact.openingCode.get 32
+private def indexOf (i : Nat) := if i=0 then 0 else 12328+i
+private theorem entryWords : ∀ i : Fin 34, Manifest.decodeBase (Artifact.openingCode.get 32
     ⟨indexOf i.val,by unfold indexOf;split <;> have := i.isLt <;> omega⟩)=some (entryOps[i.val]?.getD .EBREAK) := by
   decide +kernel
 
-private theorem entryFetch (s : MachineState) (i : Nat) (hi : i<33) (pc : s.pc=wordPC (indexOf i)) :
+private theorem entryFetch (s : MachineState) (i : Nat) (hi : i<34) (pc : s.pc=wordPC (indexOf i)) :
     fetch im s=some (.base (entryOps[i]?.getD .EBREAK)) := by
   have := OpeningCode.N_eq
   have bound : indexOf i<OpeningCode.N := by unfold indexOf;split <;> omega
@@ -41,7 +41,7 @@ private theorem entryFetch (s : MachineState) (i : Nat) (hi : i<33) (pc : s.pc=w
     (decodedBase _ _ (entryWords ⟨i,hi⟩))
 
 theorem enter (s : MachineState) (initial : s.pc=4096) (nz : s.getReg .x16 ≠ 0#64) (fuel : Nat) :
-    execute im (33+fuel) s true = (do let z ← execute im fuel (entryState s 33) true;return z.charge 33 0) := by
+    execute im (34+fuel) s true = (do let z ← execute im fuel (entryState s 34) true;return z.charge 34 0) := by
   apply execute_unit_steps (states := entryState s)
   intro i h
   refine ⟨.base (entryOps[i]?.getD .EBREAK),?_,?_,?_⟩
@@ -55,8 +55,8 @@ theorem enter (s : MachineState) (initial : s.pc=4096) (nz : s.getReg .x16 ≠ 0
 
 theorem entry_regs (s : MachineState) (initial : s.pc=4096) (nz : s.getReg .x16 ≠ 0#64)
     (h10 : s.getReg .x10=4096) (h12 : s.getReg .x12=4294971424) :
-    let t := entryState s 33
-    t.pc=wordPC 12362 ∧ t.getReg .x28=4831840424 ∧ t.getReg .x20=28672 ∧
+    let t := entryState s 34
+    t.pc=wordPC 12362 ∧ t.getReg .x28=4831873192 ∧ t.getReg .x20=28672 ∧
     t.getReg .x18=4299165728 ∧ t.getReg .x26=4362080288 ∧ t.getReg .x27=4328525856 ∧
     t.getReg .x14=4311748640 ∧ t.getReg .x21=4303360032 ∧
     t.getReg .x6=8192 ∧ t.getReg .x25=12288 ∧ t.getReg .x23=16384 ∧
@@ -66,17 +66,17 @@ theorem entry_regs (s : MachineState) (initial : s.pc=4096) (nz : s.getReg .x16 
     t.getReg .x11=64 ∧ t.getReg .x13=0 ∧ t.getReg .x5=s.getReg .x5 ∧
     t.getReg .x24=4831842336 ∧ t.getReg .x22=9126809632 ∧
     t.getReg .x29=(s.getReg .x16 &&& 127#64) ∧ t.getReg .x3=wordPC V := by
-  have p := entry_pc s initial nz 33 (by decide)
+  have p := entry_pc s initial nz 34 (by decide)
   refine ⟨p,?_⟩
   have mask127 : signExtend12 (127 : BitVec 12) = 127#64 := by decide
   simp [entryState,entryOps,prologue,execInstrBr,nz,h10,h12,beq_iff_eq,signExtend12,mask127] <;> decide
 
 theorem entry_s0 (s : MachineState) (nz : s.getReg .x16 ≠ 0#64) :
-    (entryState s 33).getReg .x8=s.getReg .x13 := by
+    (entryState s 34).getReg .x8=s.getReg .x13 := by
   simp [entryState,entryOps,prologue,execInstrBr,nz,beq_iff_eq,signExtend12]
 
 theorem saved_abi (s : MachineState) (nz : s.getReg .x16 ≠ 0#64) :
-    (entryState s 33).getReg .x9=s.getReg .x12 := by
+    (entryState s 34).getReg .x9=s.getReg .x12 := by
   simp [entryState,entryOps,prologue,execInstrBr,nz,beq_iff_eq,signExtend12]
 
 /-! ### Batch-size dispatch into the unrolled loop -/

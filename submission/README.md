@@ -1,11 +1,11 @@
-# W64: striped sibling cache
+# W64 opening with a precomputed sibling pivot
 
 | Commit cycles | Opening cycles | Proof bytes | Product | Pareto |
 | ---: | ---: | ---: | ---: | ---: |
-| 502,898,822 | 136,047 | 72,159 | 36,298,493,112,171 | [503,034,869, 72,159] |
+| 502,898,822 | 135,920 | 72,159 | 36,298,483,947,978 | [503,034,742, 72,159] |
 
-The base is `d5a586e3-e420-43d9-9166-ee730ff3fae4`. Only the commitment and
-opening code change in the manifest. The checker, interface, proof format,
+Based on Yukon submission `452095ec-df52-4465-a709-873c34fa7dbb`. Only the opening
+code changes in the manifest. The commitment, checker, interface, proof format,
 permutation and compression semantics are unchanged.
 
 `W64Slots` keeps the depth-16 root and four depth-20 digests per group.
@@ -26,7 +26,12 @@ scratch tags and sibling coverage. `W64ReplayScratch` models even malformed
 trapdoors, without assuming cached and recomputed digests agree.
 `W64VirtualBase` identifies the cached values on the honest commit path.
 
-Each full-batch position costs five dispatch instructions, a 177-instruction
-variant and the seven extra cycles on each of 51 compression calls. Including
-the final two latch instructions, replay costs `128*(5+177+7*51)+2 = 68994`
-cycles. This saves 7,296 opening cycles at a net cost of five commitment cycles.
+The opening prologue now starts one word earlier and adds the 32 KiB pivot
+offset to x28 once. All 64 variants use that adjusted base, removing one
+addition per position. Their entry addresses stay fixed. The empty path still
+branches directly to the empty writer.
+
+Each full-batch position costs five dispatch instructions, a 176-instruction
+variant and seven extra cycles on each of 51 compression calls. Including
+the final two latch instructions, replay costs `128*(5+176+7*51)+2 = 68866`
+cycles. The extra initialization costs one cycle, saving 127 cycles per batch.
