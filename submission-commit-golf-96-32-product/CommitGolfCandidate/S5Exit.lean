@@ -12,8 +12,8 @@ def rootOps : List Instr := [.ADDI .x7 .x22 0]
 def rootPrepared (s : MachineState) := rootOps.foldl execInstrBr (s.setPC (pcAt 261685))
 def exited (s : MachineState) := haltState (rootCopy (rootPrepared s))
 
-private theorem root_hop : decoded 261683 = some (.base (.JAL .x0 (disp21 261683 261685))) ∧
-    pcAt 261683 + signExtend21 (disp21 261683 261685) = pcAt 261685 := by decide +kernel
+private theorem root_hop : decoded 209370 = some (.base (.JAL .x0 (disp21 209370 261685))) ∧
+    pcAt 209370 + signExtend21 (disp21 209370 261685) = pcAt 261685 := by decide +kernel
 
 private theorem root_table : ∀ i : Fin 1,
     decoded (261685 + i.val) = some (.base (rootOps.get ⟨i.val, i.isLt⟩)) := by decide +kernel
@@ -26,14 +26,14 @@ theorem root_registers (s : MachineState) (src22 : s.getReg .x22 = BitVec.ofNat 
   change s.getReg .x22 + signExtend12 0 = _
   rw [src22]; exact BitVec.add_zero _
 
-theorem root_exit (s : MachineState) (pc : s.pc = pcAt 261683) (cm : Common s)
+theorem root_exit (s : MachineState) (pc : s.pc = pcAt 209370) (cm : Common s)
     (src22 : s.getReg .x22 = BitVec.ofNat 64 rootSource) (fuel : Nat) :
     execute commitImage (fuel + 13) s true = pure ⟨.success, exited s, 13, 0⟩ := by
-  have found := decoded_site (by decide : 261683 < 261754) root_hop.1 s pc
-  have ok : ordinaryStep s (.base (.JAL .x0 (disp21 261683 261685))) = some (s.setPC (pcAt 261685)) := by
+  have found := decoded_site (by decide : 209370 < 261754) root_hop.1 s pc
+  have ok : ordinaryStep s (.base (.JAL .x0 (disp21 209370 261685))) = some (s.setPC (pcAt 261685)) := by
     change some (s.setPC (s.pc + signExtend21 _)) = _
     rw [pc, root_hop.2]
-  have hop := execute_ordinary_step commitImage (.base (.JAL .x0 (disp21 261683 261685)))
+  have hop := execute_ordinary_step commitImage (.base (.JAL .x0 (disp21 209370 261685)))
     s (s.setPC (pcAt 261685)) (fuel + 12) true found ok
   have run := execute_linear .commit true rootOps 261685 (s.setPC (pcAt 261685)) (fuel + 11) rfl
     (fun op m => header_straight op (List.all_eq_true.mp (by decide : rootOps.all setupOp) op m))
