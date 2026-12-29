@@ -1,40 +1,27 @@
-# Initial submission: commit-golf-96-32-pareto
+# 69,065-byte Pareto opening with a retiled address schedule
 
-This is a salted binary Merkle baseline over the track's 96→32-byte compression
-oracle. Compression costs eight cycles; forward and inverse permutation calls
-cost 30. The programs use compression only.
+For `commit-golf-96-32-pareto`, the commitment costs 853,194,185 cycles;
+rebuild and writing cost 45,997 and 51,978 cycles, respectively. The total
+is 853,292,160. The checker is byte-identical to the
+69,065-byte entry `5f0b740f-1103-47ff-92e0-22830d284d6c`.
 
-Each leaf absorbs eight 32-byte message blocks starting from a private 32-byte
-salt. Parent nodes combine two child digests. Each 64-byte binary encoding is
-padded with 32 zero bytes before calling the actual 96-byte oracle. The padding
-is injective, so the collision reduction retains both input digests.
+The commitment uses the one-cursor layout from
+`567511af-7008-4c4a-b551-be2ea9454b8d`, retimed for 238-bit binary parents.
+The full 126-tile period occupies 134,619 instructions. After 1,387 periods
+(the last skips one jump), 778 instructions handle the partial tile.
+At 61,341,699 calls this cache phase costs 616,109,258 cycles. The tagged
+stream still starts at word 218,369. The cache, query counts and wire widths
+are unchanged, although some calls inside a tile are reordered.
 
-The assembly adapter saves the third 32-byte block, zeroes it for the query, and
-restores it afterward. Its call and return add 16 ordinary instructions per
-compression compared with the original baseline. Those instructions are included
-in the cycle claims. Every public oracle call still consumes one query.
-
-The claimed bounds for a full commitment and an opening of 128 leaves are:
-
-| Claim | Bound |
-| --- | ---: |
-| Proof bytes | 102,400 |
-| Commitment cycles | 6,375,342,100 |
-| Opening cycles | 48,670 |
-
-The Pareto objectives are `[commitCycles + openingCycles, proofBytes]`.
-
-`programs.json` delivers the three machine images and their ABI. `Solution.lean`
-assembles the complete certificate and proves equality with the generated artifact.
-The supporting `CommitGolfCandidate/` modules prove execution, resource bounds,
-completeness, binding, and hiding for those images. `Padding96*.lean` covers the
-wider input encoding, temporary memory changes, actual instruction trace, and costs.
-
-From the repository root, on a supported Linux verifier host:
+The writer couples the 4,008-bit record with the address arithmetic and
+pre-scaled cap flags from `2b262138-372e-4b0a-b505-f80019116911`.
+It makes two passes over a 64-lane, 23,704-instruction tile. The load and
+packing offsets follow the smaller record, not the 4,026-bit product layout.
+The 171 cap slots still carry 231 bits each, with five bits handled by the
+existing trial procedure. The new 384-byte static table is in the opening
+image and changes neither the proof nor the trapdoor.
 
 ```sh
-bash scripts/setup.sh
+python3 verifier/check_submission.py submission-commit-golf-96-32-pareto
 python3 scripts/run.py --track commit-golf-96-32-pareto
 ```
-
-See [RULES.md](../RULES.md) for the trusted contract and verifier requirements.
