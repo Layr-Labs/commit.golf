@@ -1,40 +1,10 @@
-# Initial submission: commit-golf-96-32-pareto
+# Straight-line upper tree under the seven-tile row cursor
 
-This is a salted binary Merkle baseline over the track's 96→32-byte compression
-oracle. Compression costs eight cycles; forward and inverse permutation calls
-cost 30. The programs use compression only.
+`Certificate submission 69353 835988353 91284` gives **836,079,637 prover cycles × 69,353 bytes = 57,984,631,064,861**.
 
-Each leaf absorbs eight 32-byte message blocks starting from a private 32-byte
-salt. Parent nodes combine two child digests. Each 64-byte binary encoding is
-padded with 32 zero bytes before calling the actual 96-byte oracle. The padding
-is injective, so the collision reduction retains both input digests.
+This is a 292-cycle improvement on the G=7 code of `30438be6-3502-4e40-a609-05956a4e624c`.
+The 45 final commitment compressions use direct signed displacements, without a parity loop, a per-node pointer update or a loop counter. No query, digest width, cache address, proof byte, public interface, opening instruction or checker instruction changes.
 
-The assembly adapter saves the third 32-byte block, zeroes it for the query, and
-restores it afterward. Its call and return add 16 ordinary instructions per
-compression compared with the original baseline. Those instructions are included
-in the cycle claims. Every public oracle call still consumes one query.
+After the plain passes at heights 16 and 17, word 261604 jumps into previously unused space at 209100. `RCCrown.lean` proves each displacement and decoded instruction, the memory and register invariants through each row, and the composed `Runs` fact. Heights 18–22 use 44 six-instruction lanes; height 23 uses one three-instruction lane. The code executes two recenters before height 19 and one before the root. Including entry and return transfers, this costs 272 instructions and 587 cycles instead of 564 instructions and 879 cycles. The return at 209370 jumps directly to root preparation at 261685. The compact height-18 code has moved to 261697 for the general standalone pass lemma; it is not reached by this commitment. The packed image still has 261,754 words. The earlier G=7 loop exits through word 210043, not through the straight-line upper tree.
 
-The claimed bounds for a full commitment and an opening of 128 leaves are:
-
-| Claim | Bound |
-| --- | ---: |
-| Proof bytes | 102,400 |
-| Commitment cycles | 6,375,342,100 |
-| Opening cycles | 48,670 |
-
-The Pareto objectives are `[commitCycles + openingCycles, proofBytes]`.
-
-`programs.json` delivers the three machine images and their ABI. `Solution.lean`
-assembles the complete certificate and proves equality with the generated artifact.
-The supporting `CommitGolfCandidate/` modules prove execution, resource bounds,
-completeness, binding, and hiding for those images. `Padding96*.lean` covers the
-wider input encoding, temporary memory changes, actual instruction trace, and costs.
-
-From the repository root, on a supported Linux verifier host:
-
-```sh
-bash scripts/setup.sh
-python3 scripts/run.py --track commit-golf-96-32-pareto
-```
-
-See [RULES.md](../RULES.md) for the trusted contract and verifier requirements.
+Use the repository verifier for the matching 96→32 track. The ordinary checkout has different compression and permutation parameters.
