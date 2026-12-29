@@ -37,9 +37,8 @@ theorem envOk {s} (e : Env s) : Agrees envRegs s := by
 
 def regStage (t k : Nat) (q : Reg) : Option Word :=
   match origin q with
-  | some a=>some (Z (a.atTile t))
+  | some a=>some (Z (staged t k a))
   | none=>match q with
-    | .x15=>some 24576
     | .x28=>some 4294918143
     | .x29=>some (Z (fiveCursor t k))
     | .x24=>some (Z (rowCursor t k))
@@ -48,7 +47,7 @@ abbrev regValues (t : Nat) := regStage t 0
 theorem fixed_of_agrees {s t} (h : Agrees (regValues t) s) : Fixed t s 0 :=
   ⟨⟨h _ _ rfl,h _ _ rfl,h _ _ rfl⟩,
     fun _ _ e=>h _ _ (by simp [regValues,regStage,e]),
-    h _ _ rfl,h _ _ rfl,h _ _ rfl,h _ _ rfl⟩
+    h _ _ rfl,h _ _ rfl,h _ _ rfl⟩
 theorem agrees_of_fixed {s t k} (f : Fixed t s k) : Agrees (regStage t k) s := by
   intro q v e
   unfold regStage at e
@@ -57,7 +56,7 @@ theorem agrees_of_fixed {s t k} (f : Fixed t s k) : Agrees (regStage t k) s := b
   next ha=>
     cases q <;> simp only [envRegs,Option.some.injEq,reduceCtorEq] at e
     all_goals try simp [origin] at ha
-    all_goals subst v;first | rfl | exact f.env.mode | exact f.env.width | exact f.env.kind | exact f.stepMsg | exact f.mask | exact f.five | exact f.cursor
+    all_goals subst v;first | rfl | exact f.env.mode | exact f.env.width | exact f.env.kind | exact f.mask | exact f.five | exact f.cursor
 def envRegs8 : KnownRegs
   | .x8=>some 4096
   | .x18=>some 5905584160
@@ -74,7 +73,9 @@ def setupOps : List Instr := [
   .LUI .x29 253953,
   .ADDI .x29 .x29 2224,
   .ADD .x29 .x29 .x26,
-  .LUI .x15 6,
+  -- Shared by the early message advance and the five-tile turn.
+  .LUI .x15 7,
+  .ADDI .x15 .x15 2304,
   -- 0xffff3fff = x26 - 13 pages - 1.
   .LUI .x28 1048563,
   .ADD .x28 .x26 .x28,
@@ -97,9 +98,9 @@ def setupOps : List Instr := [
   .ADDI .x27 .x21 768,
   .ADDI .x30 .x21 1280,
   .ADDI .x20 .x21 3840,
-  -- The prehash kept the row base in x18. Add 12032 + 1168.
-  .ADD .x24 .x18 .x30,
-  .ADDI .x24 .x24 1168,
+  -- The prehash kept the row base in x18. Start at row offset 4368.
+  .ADD .x24 .x18 .x1,
+  .ADDI .x24 .x24 3856,
   .ADDI .x18 .x17 256,
   .LUI .x23 4,
   .ADDI .x23 .x23 64,
@@ -108,10 +109,10 @@ def setupOps : List Instr := [
   .ADDI .x26 .x16 3328,
   .ADDI .x31 .x16 768]
 private theorem headerSites : setupOps.all setupOp = true ∧ listed 81955 setupOps = true ∧
-    setupOps.length = 34 ∧ (∀ q : Reg, setupOps.foldl knownStep envRegs8 q = regValues 0 q) := by
+    setupOps.length = 35 ∧ (∀ q : Reg, setupOps.foldl knownStep envRegs8 q = regValues 0 q) := by
   refine ⟨?_, ?_, ?_, ?_⟩ <;> first | decide +kernel | (intro q; cases q <;> decide +kernel)
 theorem setup (o : Oracle) (s : MachineState) (pc:s.pc=pcAt 81955) (x8:s.getReg .x8=4096) (x18:s.getReg .x18=5905584160) (env:Env s) :
-    ∃ u,MRun o s 34 u 34 0 ∧ u.pc=pcAt 81989 ∧ u.mem=s.mem ∧ Fixed 0 u 0 := by
+    ∃ u,MRun o s 35 u 35 0 ∧ u.pc=pcAt 81990 ∧ u.mem=s.mem ∧ Fixed 0 u 0 := by
   obtain ⟨legal, code, len, values⟩ := headerSites
   obtain ⟨go, mem, ip⟩ := runSetup 81955 setupOps o s pc legal code
   rw [len] at go ip

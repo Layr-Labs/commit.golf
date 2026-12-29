@@ -8,7 +8,7 @@ set_option maxRecDepth 24000
 set_option maxHeartbeats 24000000
 namespace CommitGolfCandidate.RungD.Tile
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 R4
-theorem bulkListed (j : Fin 126) : listed (refPC j) (instructions j.val fullCore) := by
+theorem bulkListed (j : Fin 126) : listed (refPC j) (instructions j.val (coreAt j.val)) := by
   by_cases h1 : j.val < 42
   · have h := bulkBlock0 ⟨j.val, h1⟩
     simpa only [Nat.zero_add, Fin.eta] using fastSound h
@@ -23,7 +23,7 @@ theorem bulkListed (j : Fin 126) : listed (refPC j) (instructions j.val fullCore
       have feq : (⟨84 + (j.val - 84), by omega⟩ : Fin 126) = j := Fin.ext eq
       rw [feq, eq] at h
       exact fastSound h
-theorem finishListed : ∀ j : Fin 126, listed (refPC j + (1002 + turnCharge j.val)) (instructions j.val (finishOps (j.val % 84))) := by decide +kernel
+theorem finishListed : ∀ j : Fin 126, listed (refPC j + (1003 + turnCharge j.val)) (instructions j.val (finishOps (j.val % 84))) := by decide +kernel
 theorem raggedListed : listed 210032 (instructions 0 raggedCore) ∧ listed 210755 (instructions 0 (finishOps 0)) :=
   ⟨fastSound (by decide +kernel), by decide +kernel⟩
 end CommitGolfCandidate.RungD.Tile

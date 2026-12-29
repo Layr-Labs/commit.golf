@@ -7,24 +7,24 @@ set_option maxRecDepth 6000
 set_option maxHeartbeats 600000
 attribute [local irreducible] R4.DetRun R4.submission R4.listed R4.getOp execute
 def backCost (t : Nat) := incrLength t + (if t % 126 = 125 then (if t + 1 < 174762 then 2 else 1) else 0)
-private theorem branchLoop (o : Oracle) (s : MachineState) (pc : s.pc = pcAt 209034) (live : (s.getReg .x23).ult (s.getReg .x28) = true) :
-    ∃ u, MRun o s 2 u 2 0 ∧ u.pc = pcAt 81989 ∧ u.mem = s.mem ∧ ∀ q, u.getReg q = s.getReg q := by
-  let a := execInstrBr s (.BGEU .x23 .x28 3992)
+private theorem branchLoop (o : Oracle) (s : MachineState) (pc : s.pc = pcAt 209029) (live : (s.getReg .x23).ult (s.getReg .x28) = true) :
+    ∃ u, MRun o s 2 u 2 0 ∧ u.pc = pcAt 81990 ∧ u.mem = s.mem ∧ ∀ q, u.getReg q = s.getReg q := by
+  let a := execInstrBr s (.BGEU .x23 .x28 4012)
   have br : MRun o s 1 a 1 0 := DetRun.step1 (hasOp_sound loopSite.1 s pc) rfl
-  have ip : a.pc = pcAt 209035 := by simp [a, execInstrBr, live]; exact pc_step_idx s 209034 pc
-  let u := a.setPC (pcAt 81989)
+  have ip : a.pc = pcAt 209030 := by simp [a, execInstrBr, live]; exact pc_step_idx s 209029 pc
+  let u := a.setPC (pcAt 81990)
   have jump : MRun o a 1 u 1 0 := by
     apply DetRun.step1 (hasOp_sound loopSite.2 a ip)
     change some (a.setPC (a.pc + _)) = some u; rw [ip]; rfl
   have eq : a = s.setPC (s.pc + 4) := by simp [a, execInstrBr, live]
   exact ⟨u, br.trans jump, rfl, (by change a.mem = s.mem; rw [eq]; rfl), fun q => by change a.getReg q = s.getReg q; rw [eq]; rfl⟩
-private theorem branchDone (o : Oracle) (s : MachineState) (pc : s.pc = pcAt 209034) (done_ : (s.getReg .x23).ult (s.getReg .x28) = false) :
+private theorem branchDone (o : Oracle) (s : MachineState) (pc : s.pc = pcAt 209029) (done_ : (s.getReg .x23).ult (s.getReg .x28) = false) :
     ∃ u, MRun o s 1 u 1 0 ∧ u.pc = pcAt 210032 ∧ u.mem = s.mem ∧ ∀ q, u.getReg q = s.getReg q := by
-  let a := execInstrBr s (.BGEU .x23 .x28 3992)
+  let a := execInstrBr s (.BGEU .x23 .x28 4012)
   have br : MRun o s 1 a 1 0 := DetRun.step1 (hasOp_sound loopSite.1 s pc) rfl
-  have eq : a = s.setPC (s.pc + signExtend13 3992) := by simp [a, execInstrBr, done_]
+  have eq : a = s.setPC (s.pc + signExtend13 4012) := by simp [a, execInstrBr, done_]
   refine ⟨a, br, ?_, (by rw [eq]; rfl), fun q => by rw [eq]; rfl⟩
-  rw [eq]; change s.pc + signExtend13 3992 = _; rw [pc]; rfl
+  rw [eq]; change s.pc + signExtend13 4012 = _; rw [pc]; rfl
 /-- All comparisons before the last occur at least 126 tiles earlier.
     Only the final period reaches the high part of the mask register. -/
 private theorem beforeEnd (n : Nat) (lt : n + 126 ≤ 174762) :
@@ -46,9 +46,9 @@ theorem latch (o : Oracle) (s : MachineState) (t : Nat) (bt : t < 174762) (pos :
     ∃ u, MRun o s (backCost t) u (backCost t) 0 ∧ u.pc = pcAt (tilePC (t + 1)) ∧ u.mem = s.mem ∧ Fixed (t + 1) u 0 := by
   obtain ⟨u, go, ip, mem, fx⟩ := increment o s t bt pos f last
   by_cases edge126 : t % 126 = 125
-  · have len : incrLength t = 2 := by rw [incrLength,edge126] <;> rfl
+  · have len : incrLength t = 1 := by rw [incrLength,edge126] <;> rfl
     rw [len] at go ip
-    have reached : tilePC t + bodySteps (t%126) + 2 = 209034 := by
+    have reached : tilePC t + bodySteps (t%126) + 1 = 209029 := by
       rw [tilePC,if_pos bt,edge126] <;> rfl
     rw [reached] at ip
     have mod0 : (t + 1) % 126 = 0 := by omega
@@ -58,14 +58,14 @@ theorem latch (o : Oracle) (s : MachineState) (t : Nat) (bt : t < 174762) (pos :
     · have ne : (u.getReg .x23).ult (u.getReg .x28) = true := by
         rw [cursor, fx.mask]; exact beforeEnd _ (by omega)
       obtain ⟨v, back, pc', m, regs⟩ := branchLoop o u ip ne
-      have target : tilePC (t + 1) = 81989 := by rw [tilePC,if_pos more,mod0] <;> rfl
-      have bill : backCost t = 4 := by simp [backCost, len, edge126, more]
+      have target : tilePC (t + 1) = 81990 := by rw [tilePC,if_pos more,mod0] <;> rfl
+      have bill : backCost t = 3 := by simp [backCost, len, edge126, more]
       rw [bill, target]; exact ⟨v, go.trans back, pc', m.trans mem, fx.stable (fun q _ => regs q)⟩
     · have eq : (u.getReg .x23).ult (u.getReg .x28) = false := by
         rw [cursor, fx.mask, show t + 1 = 174762 by omega]; decide
       obtain ⟨v, done_, pc', m, regs⟩ := branchDone o u ip eq
       have target : tilePC (t + 1) = 210032 := by simp [tilePC, more]
-      have bill : backCost t = 3 := by simp [backCost, len, edge126, more]
+      have bill : backCost t = 2 := by simp [backCost, len, edge126, more]
       rw [bill, target]; exact ⟨v, go.trans done_, pc', m.trans mem, fx.stable (fun q _ => regs q)⟩
   · have bill : backCost t = incrLength t := by simp [backCost, edge126]
     rw [bill]

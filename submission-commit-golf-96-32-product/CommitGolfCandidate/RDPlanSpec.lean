@@ -29,14 +29,14 @@ def inArea (g : Nat) (f : Fact) : Bool := match f.addr.space with
  | .msg=>false
  | .l5=>decide (f.addr.off+f.value.width≤64)
 def coreArea (f : Fact) := inArea 0 f && decide (f.addr.space≠.roots)
-def CheckCore (n : Nat) (xs : List Action) : Prop :=
+def CheckCore (n : Nat) (far : Bool) (xs : List Action) : Prop :=
   let out:=finalState (initFrame n) xs
-  verify n (initFrame n) xs=true ∧ Good out.facts (rootInput n++retained n++fiveFacts)=true ∧ (outputs xs).all coreArea=true ∧
-  out.src=some ⟨.l5,0⟩ ∧ (instructions 0 xs).length=(if n=64 then 723 else 1002) ∧ queries xs=(if n=64 then 236 else 350) ∧
+  verify n far (initFrame n) xs=true ∧ Good out.facts (rootInput n++retained n++fiveFacts)=true ∧ (outputs xs).all coreArea=true ∧
+  out.src=some ⟨.l5,0⟩ ∧ (instructions 0 xs).length=(if n=64 then 723 else 1003) ∧ queries xs=(if n=64 then 236 else 350) ∧
   out.stage=(if n=64 then 0 else 3) ∧ turns xs=(if n=64 then [] else [0,1,2])
-instance (n xs) : Decidable (CheckCore n xs) := inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _))
-theorem coreLength {n xs} (ok : CheckCore n xs) (j : Nat) :
-    (instructions j xs).length=(if n=64 then 723 else 1002+turnCharge j) := by
+instance (n far xs) : Decidable (CheckCore n far xs) := inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _))
+theorem coreLength {n far xs} (ok : CheckCore n far xs) (j : Nat) :
+    (instructions j xs).length=(if n=64 then 723 else 1003+turnCharge j) := by
   obtain ⟨_,_,_,_,len,_,_,steps⟩:=ok
   rw [instructions_length,len,steps]
   by_cases h:n=64 <;> simp [h,turnBill,turnCharge,Nat.add_assoc]

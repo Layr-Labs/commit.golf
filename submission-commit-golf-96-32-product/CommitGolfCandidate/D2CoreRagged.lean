@@ -703,5 +703,5 @@ private def part8 : List Action := [
   .hash (.parent 4 0) ⟨.mem,640⟩ ⟨.l5,0⟩,
   .ptr5 true 0]
 def raggedCore : List Action := part0++part1++part2++part3++part4++part5++part6++part7++part8
-theorem raggedFacts : CheckCore 64 raggedCore := by decide +kernel
+theorem raggedFacts : CheckCore 64 false raggedCore := by decide +kernel
 end CommitGolfCandidate.RungD.Tile

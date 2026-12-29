@@ -12,17 +12,6 @@ set_option maxHeartbeats 1500000
 def latchRegs (t : Nat) (q : Reg) : Option Word :=
   if q = .x12 then some (Z (5351936320+(96*(t/2)+32*(t%2)))) else regStage t 3 q
 
-private theorem advance_apply (t : Nat) (q : Reg) :
-    (advance (t % 126)).foldl knownStep (latchRegs t) q =
-      match q with
-      | .x23 => regValues (t + 1) q
-      | _ => latchRegs t q := by
-  have moved (base stride off : Nat) : some (Z (base + stride * t + off) + Z stride) = some (Z (base + stride * (t + 1) + off)) := by
-    congr 1; exact (BitVec.ofNat_add ..).symm.trans (congrArg Z (by ring))
-  cases q
-  case x23 => exact moved 4096 24576 12352
-  all_goals rfl
-
 private theorem wrap42_apply (t : Nat) (st : KnownRegs) (q : Reg)
     (h22 : st .x22 = some (Z (5351936320+6048*(t/126)+4032*(t%126/84)+1968)))
     (h12 : st .x12 = some (Z (5351936320+(96*(t/2)+32*(t%2))))) :
@@ -53,16 +42,13 @@ theorem bumpValues (t : Nat) (q : Reg) (v : Word) (hv : regValues (t+1) q = some
     (rotate (t % 126)).foldl knownStep (latchRegs t) q = some v := by
   rw [← hv]
   unfold rotate
-  rw [List.foldl_append]
-  let st := (advance (t % 126)).foldl knownStep (latchRegs t)
-  have h22 : st .x22 = some (Z (5351936320+6048*(t/126)+4032*(t%126/84)+1968)) := by
-    dsimp only [st]; rw [advance_apply]; rfl
-  have h12 : st .x12 = some (Z (5351936320+(96*(t/2)+32*(t%2)))) := by
-    dsimp only [st]; rw [advance_apply]; rfl
+  let st := latchRegs t
+  have h22 : st .x22 = some (Z (5351936320+6048*(t/126)+4032*(t%126/84)+1968)) := rfl
+  have h12 : st .x12 = some (Z (5351936320+(96*(t/2)+32*(t%2)))) := rfl
   rw [wrap42_apply t st q h22 h12]
   cases q
-  case x22 => simp [regValues, regStage, origin, Addr.atTile]
+  case x22 => rfl
   case x10 => contradiction
   case x12 => contradiction
-  all_goals dsimp only [st]; rw [advance_apply] <;> rfl
+  all_goals rfl
 end CommitGolfCandidate.RungD.Tile

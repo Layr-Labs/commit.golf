@@ -3,9 +3,10 @@ set_option Elab.async false
 set_option maxHeartbeats 12000000
 set_option maxRecDepth 24000
 namespace CommitGolfCandidate.RungD.Tile
-/-- Chains feed 64 in-place leaf calls. Delayed merges at 2696 and 6376
-    bridge the two outer bands back into the central leaves. -/
-private def part0 : List Action := [
+/-- Chains feed 64 in-place leaves. On the left, leaf 42 bridges the
+    long restart to 5520; on the right it bridges the restart to 3216.
+    In both cases x12 supplies a central origin for the next x10. -/
+private def front0 : List Action := [
   .entry false 3984,
   .ptr true ⟨.x23, 2816, ⟨.msg,11072⟩⟩,
   .hash (.first 43) ⟨.msg,11072⟩ ⟨.rows,3984⟩,
@@ -86,7 +87,7 @@ private def part0 : List Action := [
   .hash (.leaf 17) ⟨.rows,1560⟩ ⟨.rows,1504⟩,
   .rowVia true false 1504 1440,
   .ptr false ⟨.x0, 672, ⟨.mem,672⟩⟩]
-private def part1 : List Action := [
+private def front1 : List Action := [
   .hash (.parent 0 5) ⟨.rows,1440⟩ ⟨.mem,672⟩,
   .rowVia false true 1440 1224,
   .index .x23 .x14 true 3392,
@@ -167,7 +168,7 @@ private def part1 : List Action := [
   .rowVia true false 2024 2024,
   .hash (.leaf 22) ⟨.rows,2024⟩ ⟨.rows,2024⟩,
   .rowVia true false 2024 2112]
-private def part2 : List Action := [
+private def front2 : List Action := [
   .rowVia false false 2024 2056,
   .hash (.leaf 23) ⟨.rows,2112⟩ ⟨.rows,2056⟩,
   .rowVia true false 2056 1992,
@@ -248,7 +249,7 @@ private def part2 : List Action := [
   .rowVia true true 120 552,
   .rowVia false true 552 672,
   .hash (.leaf 6) ⟨.rows,552⟩ ⟨.rows,672⟩]
-private def part3 : List Action := [
+private def front3 : List Action := [
   .rowVia true false 672 672,
   .ptr false ⟨.x0, 256, ⟨.mem,256⟩⟩,
   .hash (.parent 0 2) ⟨.rows,672⟩ ⟨.mem,256⟩,
@@ -329,30 +330,19 @@ private def part3 : List Action := [
   .hash (.second 37) ⟨.msg,9632⟩ ⟨.rows,3464⟩,
   .rowVia true false 3464 3400,
   .hash (.leaf 37) ⟨.rows,3400⟩ ⟨.rows,3464⟩]
-private def part4 : List Action := [
-  .rowVia false false 3464 3832,
-  .ptr true ⟨.x23, 2400, ⟨.msg,10656⟩⟩,
-  .hash (.second 41) ⟨.msg,10656⟩ ⟨.rows,3832⟩,
-  .rowVia false false 3832 3528,
-  .chain 10656 9888,
+private def front4 : List Action := [
+  .rowVia false false 3464 3864,
+  .ptr true ⟨.x23, 2560, ⟨.msg,10816⟩⟩,
+  .hash (.first 42) ⟨.msg,10816⟩ ⟨.rows,3864⟩,
+  .rowVia false false 3864 3528,
+  .chain 10816 9888,
   .hash (.second 38) ⟨.msg,9888⟩ ⟨.rows,3528⟩,
   .rowVia false false 3528 3496,
   .chain 9888 9792,
   .hash (.first 38) ⟨.msg,9792⟩ ⟨.rows,3496⟩,
   .rowVia true false 3496 3496,
   .hash (.leaf 38) ⟨.rows,3496⟩ ⟨.rows,3496⟩,
-  .rowVia false false 3496 3864,
-  .ptr true ⟨.x23, 2560, ⟨.msg,10816⟩⟩,
-  .hash (.first 42) ⟨.msg,10816⟩ ⟨.rows,3864⟩,
-  .rowVia false false 3864 3616,
-  .chain 10816 10048,
-  .hash (.first 39) ⟨.msg,10048⟩ ⟨.rows,3616⟩,
-  .rowVia false false 3616 3648,
-  .chain 10048 10144,
-  .hash (.second 39) ⟨.msg,10144⟩ ⟨.rows,3648⟩,
-  .rowVia true false 3648 3584,
-  .hash (.leaf 39) ⟨.rows,3584⟩ ⟨.rows,3648⟩,
-  .rowVia false false 3648 3680,
+  .rowVia false false 3496 3680,
   .ptr true ⟨.x23, 2048, ⟨.msg,10304⟩⟩,
   .hash (.first 40) ⟨.msg,10304⟩ ⟨.rows,3680⟩,
   .rowVia true false 3680 3680,
@@ -409,8 +399,7 @@ private def part4 : List Action := [
   .chain 7840 8096,
   .hash (.second 31) ⟨.msg,8096⟩ ⟨.rows,2912⟩,
   .rowVia true false 2912 2848,
-  .hash (.leaf 31) ⟨.rows,2848⟩ ⟨.rows,2912⟩]
-private def part5 : List Action := [
+  .hash (.leaf 31) ⟨.rows,2848⟩ ⟨.rows,2912⟩,
   .rowVia false false 2912 4016,
   .ptr true ⟨.x23, 2912, ⟨.msg,11168⟩⟩,
   .hash (.second 43) ⟨.msg,11168⟩ ⟨.rows,4016⟩,
@@ -421,7 +410,8 @@ private def part5 : List Action := [
   .hash (.first 44) ⟨.msg,11328⟩ ⟨.rows,4048⟩,
   .rowVia true false 4048 4048,
   .hash (.leaf 44) ⟨.rows,4048⟩ ⟨.rows,4048⟩,
-  .rowVia false false 4048 4200,
+  .rowVia false false 4048 4200]
+private def front5 : List Action := [
   .ptr true ⟨.x23, 3424, ⟨.msg,11680⟩⟩,
   .hash (.second 45) ⟨.msg,11680⟩ ⟨.rows,4200⟩,
   .rowVia true false 4200 4136,
@@ -431,13 +421,7 @@ private def part5 : List Action := [
   .hash (.first 46) ⟨.msg,11840⟩ ⟨.rows,4232⟩,
   .rowVia true false 4232 4232,
   .hash (.leaf 46) ⟨.rows,4232⟩ ⟨.rows,4232⟩,
-  .rowVia true false 4232 3768,
-  .rowVia false false 4232 3712,
-  .hash (.leaf 41) ⟨.rows,3768⟩ ⟨.rows,3712⟩,
-  .rowVia true false 3712 3864,
-  .rowVia false false 3712 3984,
-  .hash (.leaf 42) ⟨.rows,3864⟩ ⟨.rows,3984⟩,
-  .rowVia false false 3984 4384,
+  .rowVia false false 4232 4384,
   .ptr true ⟨.x23, 3936, ⟨.msg,12192⟩⟩,
   .hash (.second 47) ⟨.msg,12192⟩ ⟨.rows,4384⟩,
   .rowVia false false 4384 6040,
@@ -490,8 +474,7 @@ private def part5 : List Action := [
   .hash (.second 56) ⟨.msg,14496⟩ ⟨.rows,5184⟩,
   .rowVia false false 5184 5152,
   .chain 14496 14400,
-  .hash (.first 56) ⟨.msg,14400⟩ ⟨.rows,5152⟩]
-private def part6 : List Action := [
+  .hash (.first 56) ⟨.msg,14400⟩ ⟨.rows,5152⟩,
   .rowVia true false 5152 5152,
   .hash (.leaf 56) ⟨.rows,5152⟩ ⟨.rows,5152⟩,
   .rowVia false false 5152 4632,
@@ -508,7 +491,8 @@ private def part6 : List Action := [
   .rowVia false false 5304 4568,
   .ptr true ⟨.x23, 352, ⟨.msg,12704⟩⟩,
   .hash (.second 49) ⟨.msg,12704⟩ ⟨.rows,4568⟩,
-  .rowVia true false 4568 4504,
+  .rowVia true false 4568 4504]
+private def front6 : List Action := [
   .hash (.leaf 49) ⟨.rows,4504⟩ ⟨.rows,4568⟩,
   .rowVia false false 4568 4968,
   .ptr true ⟨.x23, 1536, ⟨.msg,13888⟩⟩,
@@ -571,8 +555,7 @@ private def part6 : List Action := [
   .hash (.second 80) ⟨.msg,20640⟩ ⟨.rows,7392⟩,
   .rowVia false false 7392 7360,
   .chain 20640 20544,
-  .hash (.first 80) ⟨.msg,20544⟩ ⟨.rows,7360⟩]
-private def part7 : List Action := [
+  .hash (.first 80) ⟨.msg,20544⟩ ⟨.rows,7360⟩,
   .rowVia true false 7360 7360,
   .hash (.leaf 80) ⟨.rows,7360⟩ ⟨.rows,7360⟩,
   .rowVia true false 7360 7176,
@@ -589,7 +572,8 @@ private def part7 : List Action := [
   .hash (.second 81) ⟨.msg,20896⟩ ⟨.rows,7512⟩,
   .rowVia true false 7512 7448,
   .hash (.leaf 81) ⟨.rows,7448⟩ ⟨.rows,7512⟩,
-  .rowVia false false 7512 7664,
+  .rowVia false false 7512 7664]
+private def front7 : List Action := [
   .index .x23 .x14 false 21312,
   .hash (.first 83) ⟨.msg,21312⟩ ⟨.rows,7664⟩,
   .rowVia false false 7664 7696,
@@ -652,8 +636,7 @@ private def part7 : List Action := [
   .chain 18496 18592,
   .hash (.second 72) ⟨.msg,18592⟩ ⟨.rows,6656⟩,
   .rowVia false false 6656 6840,
-  .chain 18592 19104]
-private def part8 : List Action := [
+  .chain 18592 19104,
   .hash (.second 74) ⟨.msg,19104⟩ ⟨.rows,6840⟩,
   .rowVia false false 6840 6808,
   .chain 19104 19008,
@@ -670,7 +653,8 @@ private def part8 : List Action := [
   .hash (.parent 1 12) ⟨.rows,6376⟩ ⟨.rows,6376⟩,
   .rowVia false false 6376 6408,
   .ptr true ⟨.x0, 640, ⟨.mem,640⟩⟩,
-  .hash (.parent 1 13) ⟨.mem,640⟩ ⟨.rows,6408⟩,
+  .hash (.parent 1 13) ⟨.mem,640⟩ ⟨.rows,6408⟩]
+private def front8 : List Action := [
   .rowVia false false 6408 8400,
   .index .x23 .x25 false 23360,
   .hash (.first 91) ⟨.msg,23360⟩ ⟨.rows,8400⟩,
@@ -733,8 +717,7 @@ private def part8 : List Action := [
   .rowVia false false 8032 8064,
   .chain 22336 22432,
   .hash (.second 87) ⟨.msg,22432⟩ ⟨.rows,8064⟩,
-  .rowVia true false 8064 8000]
-private def part9 : List Action := [
+  .rowVia true false 8064 8000,
   .hash (.leaf 87) ⟨.rows,8000⟩ ⟨.rows,8064⟩,
   .rowVia false false 8064 8216,
   .index .x23 .x20 false 22848,
@@ -751,7 +734,8 @@ private def part9 : List Action := [
   .rowVia true false 8096 8096,
   .hash (.leaf 88) ⟨.rows,8096⟩ ⟨.rows,8096⟩,
   .rowVia true false 8096 8184,
-  .rowVia false false 8096 8128,
+  .rowVia false false 8096 8128]
+private def front9 : List Action := [
   .hash (.leaf 89) ⟨.rows,8184⟩ ⟨.rows,8128⟩,
   .rowVia true false 8128 8064,
   .ptr false ⟨.x0, 544, ⟨.mem,544⟩⟩,
@@ -790,8 +774,19 @@ private def part9 : List Action := [
   .ptr false ⟨.x0, 544, ⟨.mem,544⟩⟩,
   .hash (.parent 1 15) ⟨.mem,640⟩ ⟨.mem,544⟩,
   .ptr true ⟨.x0, 512, ⟨.mem,512⟩⟩,
-  .hash (.parent 2 7) ⟨.mem,512⟩ ⟨.mem,544⟩,
-  .entry true 5520,
+  .hash (.parent 2 7) ⟨.mem,512⟩ ⟨.mem,544⟩]
+private def front := front0++front1++front2++front3++front4++front5++front6++front7++front8++front9
+private def bridgeLeft : List Action := [
+  .entry false 3984,
+  .rowVia true false 3984 3864,
+  .hash (.leaf 42) ⟨.rows,3864⟩ ⟨.rows,3984⟩,
+  .rowVia true false 3984 5520]
+private def bridgeRight : List Action := [
+  .entry false 3984,
+  .rowVia true false 3984 3864,
+  .hash (.leaf 42) ⟨.rows,3864⟩ ⟨.rows,3984⟩,
+  .rowVia true false 3984 3216]
+private def middle0 : List Action := [
   .rowVia false true 5520 5640,
   .hash (.leaf 60) ⟨.rows,5520⟩ ⟨.rows,5640⟩,
   .rowVia true false 5640 6376,
@@ -814,8 +809,7 @@ private def part9 : List Action := [
   .rowVia false false 4904 6560,
   .hop .x1 false 13632 18240,
   .hash (.first 71) ⟨.msg,18240⟩ ⟨.rows,6560⟩,
-  .rowVia false false 6560 6192]
-private def part10 : List Action := [
+  .rowVia false false 6560 6192,
   .chain 18240 17216,
   .hash (.first 67) ⟨.msg,17216⟩ ⟨.rows,6192⟩,
   .rowVia false false 6192 6224,
@@ -864,8 +858,24 @@ private def part10 : List Action := [
   .hash (.first 52) ⟨.msg,13376⟩ ⟨.rows,4784⟩,
   .rowVia true false 4784 4784,
   .hash (.leaf 52) ⟨.rows,4784⟩ ⟨.rows,4784⟩,
-  .rowVia true false 4784 4872,
-  .rowVia false false 4784 4816,
+  .rowVia false false 4784 3832,
+  .ptr true ⟨.x23, 2400, ⟨.msg,10656⟩⟩,
+  .hash (.second 41) ⟨.msg,10656⟩ ⟨.rows,3832⟩,
+  .rowVia false false 3832 3616,
+  .chain 10656 10048,
+  .hash (.first 39) ⟨.msg,10048⟩ ⟨.rows,3616⟩,
+  .turn 0,
+  .rowVia false false 3616 3648,
+  .chain 10048 10144]
+private def middle1 : List Action := [
+  .hash (.second 39) ⟨.msg,10144⟩ ⟨.rows,3648⟩,
+  .rowVia true false 3648 3584,
+  .hash (.leaf 39) ⟨.rows,3584⟩ ⟨.rows,3648⟩,
+  .rowVia true false 3648 3768,
+  .rowVia false false 3648 3712,
+  .hash (.leaf 41) ⟨.rows,3768⟩ ⟨.rows,3712⟩,
+  .rowVia true false 3712 4872,
+  .rowVia false false 3712 4816,
   .hash (.leaf 53) ⟨.rows,4872⟩ ⟨.rows,4816⟩,
   .rowVia true false 4816 4416,
   .rowVia false false 4816 4536,
@@ -895,12 +905,10 @@ private def part10 : List Action := [
   .hash (.parent 1 10) ⟨.mem,384⟩ ⟨.mem,384⟩,
   .ptr true ⟨.x0, 640, ⟨.mem,640⟩⟩,
   .ptr false ⟨.x0, 416, ⟨.mem,416⟩⟩,
-  .hash (.parent 1 11) ⟨.mem,640⟩ ⟨.mem,416⟩]
-private def part11 : List Action := [
+  .hash (.parent 1 11) ⟨.mem,640⟩ ⟨.mem,416⟩,
   .ptr true ⟨.x0, 384, ⟨.mem,384⟩⟩,
   .hash (.parent 2 5) ⟨.mem,384⟩ ⟨.mem,416⟩,
   .entry true 4752,
-  .turn 0,
   .ptr false ⟨.x0, 800, ⟨.mem,800⟩⟩,
   .hash (.parent 0 17) ⟨.rows,4752⟩ ⟨.mem,800⟩,
   .rowVia true true 4752 4536,
@@ -924,8 +932,9 @@ private def part11 : List Action := [
   .hash (.parent 3 2) ⟨.mem,384⟩ ⟨.mem,384⟩,
   .ptr true ⟨.x0, 512, ⟨.mem,512⟩⟩,
   .ptr false ⟨.x0, 416, ⟨.mem,416⟩⟩,
-  .hash (.parent 3 3) ⟨.mem,512⟩ ⟨.mem,416⟩,
-  .entry true 3216,
+  .hash (.parent 3 3) ⟨.mem,512⟩ ⟨.mem,416⟩]
+private def middle := middle0++middle1
+private def back0 : List Action := [
   .rowVia false true 3216 3160,
   .hash (.leaf 35) ⟨.rows,3216⟩ ⟨.rows,3160⟩,
   .rowVia true false 3160 2664,
@@ -978,8 +987,7 @@ private def part11 : List Action := [
   .ptr false ⟨.x0, 672, ⟨.mem,672⟩⟩,
   .hash (.parent 1 7) ⟨.mem,768⟩ ⟨.mem,672⟩,
   .ptr true ⟨.x0, 640, ⟨.mem,640⟩⟩,
-  .ptr5 false 32]
-private def part12 : List Action := [
+  .ptr5 false 32,
   .hash (.parent 2 3) ⟨.mem,640⟩ ⟨.l5,32⟩,
   .ptr5 true 0,
   .hash (.parent 3 1) ⟨.l5,0⟩ ⟨.l5,32⟩,
@@ -993,26 +1001,30 @@ private def part12 : List Action := [
   .hash (.parent 4 1) ⟨.mem,384⟩ ⟨.l5,32⟩,
   .ptr5 true 0,
   .turn 2]
-def fullCore : List Action := part0++part1++part2++part3++part4++part5++part6++part7++part8++part9++part10++part11++part12
+private def back := back0
 
+def fullCore (far : Bool) : List Action :=
+  front ++ (if far then [.entry true 5520] ++ middle ++ bridgeRight else bridgeLeft ++ middle ++ [.entry true 3216]) ++ back
+
+def coreAt (j : Nat) := fullCore (farSide j)
 
 -- Check disjoint intervals of the same action list, carrying the exact
 -- machine frame across every boundary.
-private theorem verify_cut (f : Frame) (xs : List Action) (k : Nat)
-    (p : verify 96 f (xs.take k) = true)
-    (q : verify 96 (finalState f (xs.take k)) (xs.drop k) = true) :
-    verify 96 f xs = true := by
+private theorem verify_cut (far : Bool) (f : Frame) (xs : List Action) (k : Nat)
+    (p : verify 96 far f (xs.take k) = true)
+    (q : verify 96 far (finalState f (xs.take k)) (xs.drop k) = true) :
+    verify 96 far f xs = true := by
   have chain (as bs : List Action) (s : Frame)
-      (a : verify 96 s as = true)
-      (b : verify 96 (finalState s as) bs = true) :
-      verify 96 s (as ++ bs) = true := by
+      (a : verify 96 far s as = true)
+      (b : verify 96 far (finalState s as) bs = true) :
+      verify 96 far s (as ++ bs) = true := by
     induction as generalizing s with
     | nil => exact b
     | cons x rest ih =>
       rw [verify, Bool.and_eq_true] at a
       rw [List.cons_append, verify, Bool.and_eq_true]
       exact ⟨a.1, ih (x.next s) a.2 b⟩
-  exact (congrArg (verify 96 f) (List.take_append_drop k xs)).symm.trans (chain _ _ f p q)
+  exact (congrArg (verify 96 far f) (List.take_append_drop k xs)).symm.trans (chain _ _ f p q)
 
 private theorem good_cut (fs xs : List Fact) (k : Nat)
     (p : Good fs (xs.take k) = true) (q : Good fs (xs.drop k) = true) :
@@ -1022,9 +1034,10 @@ private theorem good_cut (fs xs : List Fact) (k : Nat)
   rfl
 
 
+namespace LeftPlan
 -- The frame at the start of each block is the actual output of the
 -- preceding block. No summaries of its tracked words are assumed.
-private def actions0 := fullCore
+private def actions0 := fullCore false
 private def frame0 := initFrame 96
 private def actions1 := actions0.drop 196
 private def frame1 := finalState frame0 (actions0.take 196)
@@ -1034,19 +1047,19 @@ private def actions3 := actions2.drop 196
 private def frame3 := finalState frame2 (actions2.take 196)
 private def actions4 := actions3.drop 196
 private def frame4 := finalState frame3 (actions3.take 196)
-private theorem actions_ok4 : verify 96 frame4 actions4 = true :=
+private theorem actions_ok4 : verify 96 false frame4 actions4 = true :=
   by decide +kernel
-private theorem actions_ok3 : verify 96 frame3 actions3 = true :=
-  verify_cut frame3 actions3 196 (by decide +kernel) actions_ok4
-private theorem actions_ok2 : verify 96 frame2 actions2 = true :=
-  verify_cut frame2 actions2 196 (by decide +kernel) actions_ok3
-private theorem actions_ok1 : verify 96 frame1 actions1 = true :=
-  verify_cut frame1 actions1 196 (by decide +kernel) actions_ok2
-private theorem actions_ok0 : verify 96 frame0 actions0 = true :=
-  verify_cut frame0 actions0 196 (by decide +kernel) actions_ok1
+private theorem actions_ok3 : verify 96 false frame3 actions3 = true :=
+  verify_cut false frame3 actions3 196 (by decide +kernel) actions_ok4
+private theorem actions_ok2 : verify 96 false frame2 actions2 = true :=
+  verify_cut false frame2 actions2 196 (by decide +kernel) actions_ok3
+private theorem actions_ok1 : verify 96 false frame1 actions1 = true :=
+  verify_cut false frame1 actions1 196 (by decide +kernel) actions_ok2
+private theorem actions_ok0 : verify 96 false frame0 actions0 = true :=
+  verify_cut false frame0 actions0 196 (by decide +kernel) actions_ok1
 
 -- Test the final fact list in small batches as well.
-private def available := (finalState (initFrame 96) fullCore).facts
+private def available := (finalState (initFrame 96) (fullCore false)).facts
 private def needed0 := rootInput 96 ++ retained 96 ++ fiveFacts
 private def needed1 := needed0.drop 42
 private def needed2 := needed1.drop 42
@@ -1063,7 +1076,61 @@ private theorem facts_ok1 : Good available needed1 = true :=
 private theorem facts_ok0 : Good available needed0 = true :=
   good_cut available needed0 42 (by decide +kernel) facts_ok1
 
-theorem fullFacts : CheckCore 96 fullCore :=
+private theorem complete : CheckCore 96 false (fullCore false) :=
   ⟨actions_ok0, facts_ok0, by decide +kernel, by decide +kernel,
     by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
+end LeftPlan
+
+namespace RightPlan
+-- The frame at the start of each block is the actual output of the
+-- preceding block. No summaries of its tracked words are assumed.
+private def actions0 := fullCore true
+private def frame0 := initFrame 96
+private def actions1 := actions0.drop 196
+private def frame1 := finalState frame0 (actions0.take 196)
+private def actions2 := actions1.drop 196
+private def frame2 := finalState frame1 (actions1.take 196)
+private def actions3 := actions2.drop 196
+private def frame3 := finalState frame2 (actions2.take 196)
+private def actions4 := actions3.drop 196
+private def frame4 := finalState frame3 (actions3.take 196)
+private theorem actions_ok4 : verify 96 true frame4 actions4 = true :=
+  by decide +kernel
+private theorem actions_ok3 : verify 96 true frame3 actions3 = true :=
+  verify_cut true frame3 actions3 196 (by decide +kernel) actions_ok4
+private theorem actions_ok2 : verify 96 true frame2 actions2 = true :=
+  verify_cut true frame2 actions2 196 (by decide +kernel) actions_ok3
+private theorem actions_ok1 : verify 96 true frame1 actions1 = true :=
+  verify_cut true frame1 actions1 196 (by decide +kernel) actions_ok2
+private theorem actions_ok0 : verify 96 true frame0 actions0 = true :=
+  verify_cut true frame0 actions0 196 (by decide +kernel) actions_ok1
+
+-- Test the final fact list in small batches as well.
+private def available := (finalState (initFrame 96) (fullCore true)).facts
+private def needed0 := rootInput 96 ++ retained 96 ++ fiveFacts
+private def needed1 := needed0.drop 42
+private def needed2 := needed1.drop 42
+private def needed3 := needed2.drop 42
+private def needed4 := needed3.drop 42
+private theorem facts_ok4 : Good available needed4 = true :=
+  by decide +kernel
+private theorem facts_ok3 : Good available needed3 = true :=
+  good_cut available needed3 42 (by decide +kernel) facts_ok4
+private theorem facts_ok2 : Good available needed2 = true :=
+  good_cut available needed2 42 (by decide +kernel) facts_ok3
+private theorem facts_ok1 : Good available needed1 = true :=
+  good_cut available needed1 42 (by decide +kernel) facts_ok2
+private theorem facts_ok0 : Good available needed0 = true :=
+  good_cut available needed0 42 (by decide +kernel) facts_ok1
+
+private theorem complete : CheckCore 96 true (fullCore true) :=
+  ⟨actions_ok0, facts_ok0, by decide +kernel, by decide +kernel,
+    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
+end RightPlan
+
+theorem fullFacts (j : Nat) : CheckCore 96 (farSide j) (coreAt j) := by
+  unfold coreAt
+  cases farSide j
+  · exact LeftPlan.complete
+  · exact RightPlan.complete
 end CommitGolfCandidate.RungD.Tile

@@ -6,19 +6,19 @@ open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 R4
 open Late (pcAt)
 def instructions (g : Nat) (xs : List Action) := xs.flatMap (Action.ops g)
 def turns (xs : List Action) := xs.flatMap (fun a=>a.turnIndex.toList)
-def turnBill (j : Nat) (ns : List Nat) := (ns.map (fun k=>(turnOps j k).length)).sum
+def turnBill (j : Nat) (ns : List Nat) := (ns.map (fun k=>if k=0 then 0 else (turnOps j k).length)).sum
 private theorem oneCharge (j : Nat) (a : Action) :
     (a.ops j).length=(a.ops 0).length+turnBill j a.turnIndex.toList := by
   cases a
   case turn k =>
+    by_cases h:k=0
+    · subst k; rfl
     have zero : turnOps 0 k=[] := by
       unfold turnOps
-      by_cases h:k=0
-      · rw [if_pos h] <;> rfl
-      · by_cases h1:k=1
-        · rw [if_neg h,if_pos h1] <;> rfl
-        · rw [if_neg h,if_neg h1] <;> rfl
-    simp [Action.ops,Action.turnIndex,turnBill,zero]
+      by_cases h1:k=1
+      · rw [if_neg h,if_pos h1] <;> rfl
+      · rw [if_neg h,if_neg h1] <;> rfl
+    simp [Action.ops,Action.turnIndex,turnBill,zero,h]
   all_goals rfl
 
 theorem instructions_length (j : Nat) (xs : List Action) :
@@ -32,11 +32,11 @@ theorem instructions_length (j : Nat) (xs : List Action) :
 def outputs (xs : List Action) := xs.filterMap Action.out
 def queries (xs : List Action) := (xs.map Action.costQ).sum
 def finalState (f : Frame) (xs : List Action) := xs.foldl (fun f a=>a.next f) f
-def verify (n : Nat) (f : Frame) : List Action→Bool
- | []=>true | a::xs=>a.ok n f && verify n (a.next f) xs
+def verify (n : Nat) (far : Bool) (f : Frame) : List Action→Bool
+ | []=>true | a::xs=>a.ok n far f && verify n far (a.next f) xs
 
 theorem run (o : Oracle) (d : Inputs) (t : Nat) (bt:t≤174762) (rag:d.count=64 → t=174762) (f : Frame) (s : MachineState)
-    (state:Sound o d t f s) (xs : List Action) (ok:verify d.count f xs=true) (p : Nat)
+    (state:Sound o d t f s) (xs : List Action) (ok:verify d.count (farSide (t%126)) f xs=true) (p : Nat)
     (pc:s.pc=pcAt p) (listedAll:listed p (instructions (t%126) xs)) :
     ∃ u,MRun o s (instructions (t%126) xs).length u ((instructions (t%126) xs).length+7*queries xs) (queries xs) ∧
       u.pc=pcAt (p+(instructions (t%126) xs).length) ∧ Sound o d t (finalState f xs) u ∧ Protect t (outputs xs) s u := by

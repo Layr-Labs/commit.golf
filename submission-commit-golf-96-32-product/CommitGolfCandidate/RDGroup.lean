@@ -44,14 +44,14 @@ def finishOps (g : Nat) : List Action := [
   .hash (.parent 5 0) ⟨.l5,0⟩ ⟨.roots,rootSlot g⟩]
 def rootFrame (n : Nat) : Frame := ⟨some ⟨.l5,0⟩,none,rootInput n,if n=64 then 0 else 3⟩
 def rootFact (g : Nat) : Fact := ⟨⟨.roots,rootSlot g⟩,.node 6 0⟩
-private theorem rootChecks : ∀ g:Fin 84,∀ n:Fin 2,
+private theorem rootChecks : ∀ far : Bool, ∀ g:Fin 84,∀ n:Fin 2,
     let size:=if n.val=0 then 64 else 96
-    verify size (rootFrame size) (finishOps g)=true ∧
+    verify size far (rootFrame size) (finishOps g)=true ∧
     Good (finalState (rootFrame size) (finishOps g)).facts [rootFact g]=true := by decide +kernel
 private theorem keepsRetained : ∀ n:Fin 2,∀ g:Fin 84,(retained (if n.val=0 then 64 else 96)++fiveFacts).all
     (fun f=>decide f.fit && decide (Disjoint f.addr f.value.width (rootFact g).addr 32))=true := by decide +kernel
 theorem groupRun (o : Oracle) (d : Inputs) (t pc : Nat) (bt:t≤174762) (which:d.count=64 ∨ d.count=96) (rag:d.count=64 → t=174762)
-    (s : MachineState) (fixed:Fixed t s 0) (ip:s.pc=Late.pcAt pc) (xs : List Action) (ok:CheckCore d.count xs)
+    (s : MachineState) (fixed:Fixed t s 0) (ip:s.pc=Late.pcAt pc) (xs : List Action) (ok:CheckCore d.count (farSide (t%126)) xs)
     (site:listed pc (instructions (t%126) xs)) (ed:listed (pc+(instructions (t%126) xs).length) (instructions (t%126) (finishOps (t%126%84))))
     (init:Known o.compression d t s (initialFacts d.count)) :
     let n:=if d.count=64 then 728 else bodySteps (t%126)
@@ -68,7 +68,7 @@ theorem groupRun (o : Oracle) (d : Inputs) (t pc : Nat) (bt:t≤174762) (which:d
   let ix : Fin 84:=⟨t%126%84,by omega⟩
   let flag : Fin 2:=if d.count=64 then 0 else 1
   have sz:(if flag.val=0 then 64 else 96)=d.count:=by rcases which with w|w <;> simp [flag,w]
-  obtain ⟨v2,post⟩:=rootChecks ix flag
+  obtain ⟨v2,post⟩:=rootChecks (farSide (t%126)) ix flag
   rw [sz] at v2 post
   have input:Sound o d t (rootFrame d.count) v := by
     have mid : Fixed t v (if d.count=64 then 0 else 3) := by rw [← stage]; exact fin.fixed
