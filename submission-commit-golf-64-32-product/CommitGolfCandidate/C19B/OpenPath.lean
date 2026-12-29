@@ -373,24 +373,25 @@ private theorem n128 : signExtend12 (BitVec.ofNat 12 3968) = BitVec.ofNat 64 (2^
 private theorem n256 : signExtend12 (BitVec.ofNat 12 3840) = BitVec.ofNat 64 (2^64-256) := by decide
 
 /-! Rebuild only the selected 32-leaf half. The opposite half uses `pair45`. -/
-theorem s3a : Piece (ReadyK 2560) (SrcK 2560) 3117 3119 0 2 0 :=
-  chainP (p := 3117) chain3 rfl rfl (by decide +kernel) (by decide) (by decide)
-theorem s3b : Piece (SrcK 2560) (ReadyK 2624) 3119 3126 0 21 2 :=
-  levelPK (p := 3119) (n := 1) (w := 2560) (by decide +kernel) (by decide) (by decide)
-theorem sub3 : Piece (ReadyK 2560) (ReadyK 2624) 3117 3126 0 23 2 :=
+theorem s3a : Piece (ReadyK 2560) (SrcK 2560) 3118 3120 0 2 0 :=
+  chainP (p := 3118) chain3 rfl rfl (by decide +kernel) (by decide) (by decide)
+theorem s3b : Piece (SrcK 2560) (ReadyK 2624) 3120 3127 0 21 2 :=
+  levelPK (p := 3120) (n := 1) (w := 2560) (by decide +kernel) (by decide) (by decide)
+theorem sub3 : Piece (ReadyK 2560) (ReadyK 2624) 3118 3127 0 23 2 :=
   s3a.join s3b
-theorem s4a : Piece (ReadyK 2624) (SrcK 2624) 3126 3128 0 2 0 :=
-  chainP (p := 3126) chain4 rfl rfl (by decide +kernel) (by decide) (by decide)
-theorem s4b : Piece (SrcK 2624) (ReadyK 2752) 3128 3143 0 43 4 :=
-  levelPK (p := 3128) (n := 3) (w := 2624) (by decide +kernel) (by decide) (by decide)
-theorem s4c : Piece (ReadyK 2752) (SrcK 2752) 3143 3144 0 1 0 :=
-  contPK (p := 3143) (w := 2752) (k := 128) (by decide +kernel) n128 (by decide) (by decide) (by decide) (by decide)
-theorem s4d : Piece (SrcK 2752) (ReadyK 2816) 3144 3151 0 21 2 :=
-  levelPK (p := 3144) (n := 1) (w := 2752) (by decide +kernel) (by decide) (by decide)
-theorem sub4 : Piece (ReadyK 2624) (ReadyK 2816) 3126 3151 0 67 6 :=
+theorem s4a : Piece (ReadyK 2624) (SrcK 2624) 3127 3129 0 2 0 :=
+  chainP (p := 3127) chain4 rfl rfl (by decide +kernel) (by decide) (by decide)
+theorem s4b : Piece (SrcK 2624) (ReadyK 2752) 3129 3144 0 43 4 :=
+  levelPK (p := 3129) (n := 3) (w := 2624) (by decide +kernel) (by decide) (by decide)
+theorem s4c : Piece (ReadyK 2752) (SrcK 2752) 3144 3145 0 1 0 :=
+  contPK (p := 3144) (w := 2752) (k := 128) (by decide +kernel) n128 (by decide) (by decide) (by decide) (by decide)
+/-- Stop after the last trim: the root locator uses the key, not the scratch destination. -/
+theorem s4d : Piece (SrcK 2752) (fun s => Low s ∧ Keyed s) 3145 3151 0 20 2 :=
+  levelPKN (p := 3145) (n := 1) (w := 2752) (by decide +kernel) (by decide) (by decide)
+theorem sub4 : Piece (ReadyK 2624) (fun s => Low s ∧ Keyed s) 3127 3151 0 66 6 :=
   s4a.join (s4b.join (s4c.join s4d))
-theorem root2 : Piece (ReadyK 2816) (fun s => Low s ∧ ∃ x, RootIn x s) 3151 3153 0 2 0 :=
-  chainRootP (by decide +kernel)
+theorem root2 : Piece (fun s => Low s ∧ Keyed s) (fun s => Low s ∧ ∃ x, RootIn x s) 3151 3153 0 2 0 :=
+  chainRootPN (by decide +kernel)
 theorem pair23 : Piece (fun s => Low s ∧ ∃ x, RootIn x s) Low 3153 3184 (48+48) 35 2 :=
   rootPairP (d := 80) (c := 512) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
@@ -402,7 +403,7 @@ end sub
 
 /-- All four lower fields, including the cached height-five sibling. -/
 theorem lowerPath : Piece (fun s => ReadyK 2560 s ∧ Consts s) (fun s => (Low s ∧ Consts s) ∧ BlockCursor s)
-    3117 3236 192 179 12 :=
+    3118 3236 192 178 12 :=
   Piece.join (Piece.keep (sub3.join (sub4.join (root2.join (pair23.join root4))))) pair45
 
 /-- The retained path. -/

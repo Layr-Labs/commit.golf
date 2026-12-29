@@ -33,7 +33,7 @@ theorem record_words (a : Sparse) (f : Compression)
 
 theorem batch_step {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) {b len j : Nat} {ns : List Nat} {xs : List Index} {i : Index}
-    {fs : Fields} {s : MachineState} (pc : At 3012 s)
+    {fs : Fields} {s : MachineState} (pc : At 3013 s)
     (h : Batch r.2 b len ns j (i::xs) fs s) (lim : j+(i::xs).length ≤ 16777216)
     (cap : ns.length ≤ 256)
     (room : Room b (fs++record (sparse r.2) o.compression (perm o) i)) :
@@ -70,15 +70,15 @@ theorem batch_step {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r :
 theorem batch_latch (o : Oracle) {td : TD} {b len j : Nat} {ns : List Nat} {xs : List Index}
     {fs : Fields} {s : MachineState} (pc : At 3424 s) (h : Batch td b len ns j xs fs s)
     (lim : j+xs.length ≤ 16777216) :
-    Reaches o s (fun t => At (if xs.length=0 then 4863 else 3012) t ∧ Batch td b len ns j xs fs t) := by
+    Reaches o s (fun t => At (if xs.length=0 then 4863 else 3013) t ∧ Batch td b len ns j xs fs t) := by
   have eq : s.getReg .x18 = s.getReg .x16 ↔ xs.length=0 := by
     rw [h.left,h.ptr]
     constructor
     · intro e; have he := congrArg BitVec.toNat e
       unfold bv at he; rw [BitVec.toNat_ofNat,BitVec.toNat_ofNat] at he; omega
     · intro e; rw [e,Nat.add_zero]
-  refine (fixedOrd (i := .BNE .x18 .x16 6544) pc rfl (by simp)
-    (t := execInstrBr s (.BNE .x18 .x16 6544)) rfl).reaches.bind ?_
+  refine (fixedOrd (i := .BNE .x18 .x16 6548) pc rfl (by simp)
+    (t := execInstrBr s (.BNE .x18 .x16 6548)) rfl).reaches.bind ?_
   rintro _ rfl
   simp only [execInstrBr,bne_iff_ne,ne_eq,eq]
   by_cases done : xs.length=0
@@ -90,7 +90,7 @@ theorem batch_latch (o : Oracle) {td : TD} {b len j : Nat} {ns : List Nat} {xs :
     rintro _ rfl
     exact ⟨pc_branch pt (signExtend21 5752) rfl rfl,(h.pc _).pc _⟩
   · simp only [done,not_false_eq_true,↓reduceIte]
-    exact ⟨0,0,0,s.setPC (s.pc+signExtend13 6544),⟨pc_branch pc (signExtend13 6544) rfl (by decide +kernel),h.pc _⟩,
+    exact ⟨0,0,0,s.setPC (s.pc+signExtend13 6548),⟨pc_branch pc (signExtend13 6548) rfl (by decide +kernel),h.pc _⟩,
       fun _ => by simp [Execution.charge]⟩
 
 end C20B

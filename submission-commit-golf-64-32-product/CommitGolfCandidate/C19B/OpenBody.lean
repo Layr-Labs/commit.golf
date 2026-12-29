@@ -69,11 +69,11 @@ theorem Space.next {a n : Nat} (h : Space a n) (d r : Nat)
   obtain ⟨x,y,z⟩ := h; exact ⟨by omega,by omega,by omega⟩
 
 def RecordBody : Prop :=
-  ∀ {s : MachineState} {a b u i : Nat}, At 3012 s → Cursor a b u s →
+  ∀ {s : MachineState} {a b u i : Nat}, At 3013 s → Cursor a b u s →
    s.getReg .x5 = 0 → s.getReg .x9 = 4311744512 → s.getReg .x28 = 4848615424 →
    s.getReg .x18 = bv i → Readable i → (s.getMem (s.getReg .x18)).toNat < 16777216 →
    Consts s → u < 64 → Space a 392 → Space b 80 →
-   ∃ d, d ≤ 566+5*((u+575)/64) ∧ Seg s d 30 (fun v => At 3422 v ∧ Rest s v ∧
+   ∃ d, d ≤ 565+5*((u+575)/64) ∧ Seg s d 30 (fun v => At 3422 v ∧ Rest s v ∧
       Cursor a (b+8*((u+575)/64)) ((u+575)%64) v)
 
 end C19B.Op

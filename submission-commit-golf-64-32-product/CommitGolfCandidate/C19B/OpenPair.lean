@@ -38,7 +38,7 @@ theorem bvSmall {n : Nat} (h : n < 2) : (bv n).toNat = n := by
 /-- The pair's base plus `208·n` (`n = i mod 2`) in one multiply by the stride constant. -/
 def headPre : List Instr := [.LD .x19 .x18 0, .ADDI .x6 .x19 64, .SRLI .x6 .x6 7, .SLLI .x6 .x6 16,
   .MUL .x27 .x19 .x29, .ADD .x27 .x27 .x28, .ADD .x27 .x27 .x6, .ANDI .x1 .x19 1]
-theorem headPre_code : covers 3012 headPre = true := by decide +kernel
+theorem headPre_code : covers 3013 headPre = true := by decide +kernel
 
 theorem times208 {z : Word} (iz : z.toNat < 16777216) :
     z * 208#64 + 4848615424#64 + bv (65536*((z.toNat+64)/128)) =
@@ -59,9 +59,9 @@ theorem and1 {z : Word} {n : Nat} (h : z &&& signExtend12 1 = bv n) (lt : n < 2)
   have : z.toNat % 2 < 2 := Nat.mod_lt _ (by decide)
   omega
 
-theorem headPre_run {s : MachineState} {a b u : Nat} (pc : At 3012 s)
+theorem headPre_run {s : MachineState} {a b u : Nat} (pc : At 3013 s)
     (g : Start s) (k : Consts s) (cur : Cursor a b u s) :
-    Seg s 11 0 (fun v => At 3020 v ∧ Rest s v ∧ Cursor a b u v ∧
+    Seg s 11 0 (fun v => At 3021 v ∧ Rest s v ∧ Cursor a b u v ∧
       ∃ y n, Pair y v ∧ n < 2 ∧ v.getReg .x1 = bv n ∧ v.getReg .x27 = bv (y+208*n) ∧ 32 ≤ y ∧
         v.getReg .x19 = s.getMem (s.getReg .x18)) := by
   obtain ⟨tag,trap,pairs,⟨i,hi,hb,al⟩,idx⟩ := g

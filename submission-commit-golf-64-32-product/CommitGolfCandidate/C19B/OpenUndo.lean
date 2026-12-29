@@ -24,14 +24,14 @@ theorem inverseAt {s : MachineState} {p a : Nat} (pc : At p s) (op : atWord p = 
     PERMUTATION_WIDTH,oracleCycles,PERMUTATION_CYCLES]; omega
 
 def armE : List Instr := [.ADDI .x10 .x27 0]
-theorem armE_code : covers 3021 armE = true := by decide +kernel
+theorem armE_code : covers 3022 armE = true := by decide +kernel
 def armO : List Instr := [.ADDI .x10 .x27 8, .ADDI .x27 .x27 3856]
-theorem armO_code : covers 3032 armO = true := by decide +kernel
+theorem armO_code : covers 3033 armO = true := by decide +kernel
 def permArgs : List Instr := [.ADDI .x11 .x0 200, .ADDI .x12 .x0 128, .ADDI .x13 .x0 2]
-theorem permArgsE_code : covers 3022 permArgs = true := by decide +kernel
-theorem permArgsO_code : covers 3034 permArgs = true := by decide +kernel
+theorem permArgsE_code : covers 3023 permArgs = true := by decide +kernel
+theorem permArgsO_code : covers 3035 permArgs = true := by decide +kernel
 
-/-- The permutation arguments and the inverse at code address `p` (`3022` even, `3034` odd). -/
+/-- The permutation arguments and the inverse at code address `p` (`3023` even, `3035` odd). -/
 theorem inverse_run {s : MachineState} {p a b u y z w : Nat} (pc : At p s)
     (hcode : covers p permArgs = true) (hecall : atWord (p+3) = some .ECALL)
     (cur : Cursor a b u s)
@@ -53,11 +53,11 @@ theorem inverse_run {s : MachineState} {p a b u y z w : Nat} (pc : At p s)
     (sv.reg _).trans ptr,sv.reg _⟩
 
 /-- The parity branch, specialized inverse, and salt copy, costing exactly 40 cycles on both arms. -/
-theorem recoverAndSalt {s : MachineState} {a b u y n : Nat} (pc : At 3020 s)
+theorem recoverAndSalt {s : MachineState} {a b u y n : Nat} (pc : At 3021 s)
     (cur : Cursor a b u s) (g : Pair y s) (lt : n < 2)
     (sel : s.getReg .x1 = bv n) (ptr : s.getReg .x27 = bv (y+208*n)) (big : 32 ≤ y)
     (aw : Space a 392) :
-    Seg s 40 1 (fun v => At 3042 v ∧ Rest s v ∧ Cursor a b u v ∧ Pair y v ∧
+    Seg s 40 1 (fun v => At 3043 v ∧ Rest s v ∧ Cursor a b u v ∧ Pair y v ∧
       v.getReg .x27 = bv (y-32*n)) := by
   have lim := g.lim; have al := g.al
   have step := ord (i := .BNE .x1 .x0 48) (t := execInstrBr s (.BNE .x1 .x0 48)) pc (by decide +kernel) (by simp) rfl rfl
@@ -66,7 +66,7 @@ theorem recoverAndSalt {s : MachineState} {a b u y n : Nat} (pc : At 3020 s)
   rintro _ rfl
   interval_cases n
   · have eq : (s.getReg .x1 != s.getReg .x0) = false := by rw [sel]; rfl
-    have pt : At 3021 (execInstrBr s (.BNE .x1 .x0 48)) := by
+    have pt : At 3022 (execInstrBr s (.BNE .x1 .x0 48)) := by
       simp only [execInstrBr,eq,Bool.false_eq_true,↓reduceIte]; exact pc_next pc (by decide)
     have regs (r : Reg) : (execInstrBr s (.BNE .x1 .x0 48)).getReg r = s.getReg r := by
       simp only [execInstrBr,eq,Bool.false_eq_true,↓reduceIte,MachineState.getReg_setPC]
@@ -87,7 +87,7 @@ theorem recoverAndSalt {s : MachineState} {a b u y n : Nat} (pc : At 3020 s)
     have rv : Rest n v := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
     have r0 : Rest s v := sr.stable.rest.trans rv
     have cn := sr.cursor cur
-    refine (inverse_run (p := 3022) (z := y) (w := y) pv permArgsE_code (by decide +kernel)
+    refine (inverse_run (p := 3023) (z := y) (w := y) pv permArgsE_code (by decide +kernel)
       ⟨cn.fast,cn.slow,cn.used⟩
       (g.move r0 ((show v.getReg .x19 = n.getReg .x19 from rfl).trans (sr.reg .x19))
         ((show v.getReg .x6 = n.getReg .x6 from rfl).trans (sr.reg .x6)))
@@ -98,7 +98,7 @@ theorem recoverAndSalt {s : MachineState} {a b u y n : Nat} (pc : At 3020 s)
     exact ⟨pw,r0.trans (rq.trans sw.rest),cw,gq.move sw.rest sw.x19 keep,
       by simpa using kw.trans kq⟩
   · have eq : (s.getReg .x1 != s.getReg .x0) = true := by rw [sel]; rfl
-    have pt : At 3032 (execInstrBr s (.BNE .x1 .x0 48)) := by
+    have pt : At 3033 (execInstrBr s (.BNE .x1 .x0 48)) := by
       simp only [execInstrBr,eq,↓reduceIte]
       exact pc_branch pc (signExtend13 48) rfl (by decide +kernel)
     have regs (r : Reg) : (execInstrBr s (.BNE .x1 .x0 48)).getReg r = s.getReg r := by
@@ -128,7 +128,7 @@ theorem recoverAndSalt {s : MachineState} {a b u y n : Nat} (pc : At 3020 s)
     have rv : Rest n v := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
     have r0 : Rest s v := sr.stable.rest.trans rv
     have cn := sr.cursor cur
-    refine (inverse_run (p := 3034) (z := y-32) (w := y+216) pv permArgsO_code (by decide +kernel)
+    refine (inverse_run (p := 3035) (z := y-32) (w := y+216) pv permArgsO_code (by decide +kernel)
       ⟨cn.fast,cn.slow,cn.used⟩
       (g.move r0 ((show v.getReg .x19 = n.getReg .x19 from rfl).trans (sr.reg .x19))
         ((show v.getReg .x6 = n.getReg .x6 from rfl).trans (sr.reg .x6)))

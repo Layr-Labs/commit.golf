@@ -26,7 +26,7 @@ theorem asBand (low : Bottom b msg tree) {m : Mem} {q : Nat}
 
 theorem runUpper {s : MachineState} {q : Nat} (low : Bottom b msg tree) (high : Upper b tree)
     (post : ∀ m j, Final b msg tree m j → b.post m)
-    (h : Ready header7 0 0 s) (p : start b msg tree 4096 (view s) q) : Runs b s 5230445 q := by
+    (h : Ready header7 0 0 s) (p : start b msg tree 4096 (view s) q) : Runs b s 5230444 q := by
   have way := (highBands high msg).join (check_rootPath b 0 le_rfl _ _ (rootMap b msg tree))
   apply way s h q (asBand low p) 1
   intro n r hn ok
@@ -58,7 +58,7 @@ theorem jump_view0 (s : MachineState) (k : BitVec 21) :
   (view_pc (s.setReg .x0 (s.pc+4)) (s.pc + signExtend21 k)).trans (view_reg s .x0 (s.pc+4))
 
 theorem jumpR {a z : Site} {t t' c q : Nat} {off : BitVec 21} {g : F → F} {s : MachineState}
-    (h : Ready a t 0 s) (lt : a.pc < 260862) (jl : read a.pc = .JAL .x0 off)
+    (h : Ready a t 0 s) (lt : a.pc < 260861) (jl : read a.pc = .JAL .x0 off)
     (tg : tgt a.pc (signExtend21 off).toNat = some z.pc)
     (edge : link a.env z.env id g = true) (sub : substF t 0 g t' 0)
     (next : ∀ n, Ready z t' 0 n → view n = view s → Runs b n c q) : Runs b s (1+c) q := by
@@ -68,7 +68,7 @@ theorem jumpR {a z : Site} {t t' c q : Nat} {off : BitVec 21} {g : F → F} {s :
     (link_ok edge (idF t 0) sub h.2).same (fun r => by simp [execInstrBr,MachineState.setReg])⟩
 
 theorem latchGoR {E L : Site} {t t' c q : Nat} {r1 r2 : Reg} {off : BitVec 21} {g : F → F}
-    {s : MachineState} (h : Ready E t 0 s) (lt : E.pc+1 < 260862)
+    {s : MachineState} (h : Ready E t 0 s) (lt : E.pc+1 < 260861)
     (br : read E.pc = .BEQ r1 r2 8) (jl : read (E.pc+1) = .JAL .x0 off)
     (tg : tgt (E.pc+1) (signExtend21 off).toNat = some L.pc)
     (ne : s.getReg r1 ≠ s.getReg r2)
@@ -81,7 +81,7 @@ theorem latchGoR {E L : Site} {t t' c q : Nat} {r1 r2 : Reg} {off : BitVec 21} {
     (fun n hn v => next n hn (v.trans (view_pc s _)))
 
 theorem latchOutR {E X : Site} {t c q : Nat} {r1 r2 : Reg} {s : MachineState}
-    (h : Ready E t 0 s) (lt : E.pc+2 < 260862)
+    (h : Ready E t 0 s) (lt : E.pc+2 < 260861)
     (br : read E.pc = .BEQ r1 r2 8) (tg : tgt E.pc (signExtend13 8).toNat = some X.pc)
     (eq : s.getReg r1 = s.getReg r2)
     (edge : link E.env X.env id fix00 = true)
@@ -326,8 +326,8 @@ theorem groupLoopR (low : Bottom b msg tree) (k u : Nat) (e : k+u = 1023) (s : M
 theorem machine (low : Bottom b msg tree) (high : Upper b tree)
     (post : ∀ m j, Final b msg tree m j → b.post m) (m : Message)
     (initial : start b msg tree 0 (view (Artifact.submission.initialState .commit m)) 0) :
-    Runs b (Artifact.submission.initialState .commit m) 1195640389 0 := by
-  rw [show (1195640389:Nat) = 10+(1+((335547051)+(4+((50332671)+(5+((637542399)+(28+((166987775)+5230445)))))))) by rfl]
+    Runs b (Artifact.submission.initialState .commit m) 1195640388 0 := by
+  rw [show (1195640388:Nat) = 10+(1+((335547051)+(4+((50332671)+(5+((637542399)+(28+((166987775)+5230444)))))))) by rfl]
   apply check_initPath b 0 le_rfl _ _ (skip b 0 0 (start b msg tree 0))
     (Artifact.submission.initialState .commit m) (boot m) 0 initial
   intro n0 r0 h0 p0

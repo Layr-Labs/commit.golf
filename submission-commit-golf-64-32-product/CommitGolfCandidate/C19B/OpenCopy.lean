@@ -21,9 +21,9 @@ def saltEvenHead : List Instr :=
 def saltLast : List Instr := [.SD .x15 .x2 8]
 def saltOddAll : List Instr :=
   [.LD .x2 .x0 128, .SD .x15 .x2 0, .LD .x2 .x0 136, .SD .x15 .x2 8]
-theorem saltEvenHead_code : covers 3026 saltEvenHead = true := by decide +kernel
-theorem saltLast_code : covers 3041 saltLast = true := by decide +kernel
-theorem saltOddAll_code : covers 3038 saltOddAll = true := by decide +kernel
+theorem saltEvenHead_code : covers 3027 saltEvenHead = true := by decide +kernel
+theorem saltLast_code : covers 3042 saltLast = true := by decide +kernel
+theorem saltOddAll_code : covers 3039 saltOddAll = true := by decide +kernel
 
 private theorem setPC_stable (s : MachineState) (z : Word) : Stable s (s.setPC z) :=
   ⟨Protect.refl _, MachineState.getReg_setPC, MachineState.getReg_setPC, MachineState.getReg_setPC,
@@ -32,9 +32,9 @@ private theorem setPC_stable (s : MachineState) (z : Word) : Stable s (s.setPC z
    MachineState.getReg_setPC, MachineState.getReg_setPC, MachineState.getReg_setPC, MachineState.getReg_setPC,
    by simp only [Hi,MachineState.getReg_setPC]⟩
 
-theorem saltEvenTail_run {s : MachineState} {a b u : Nat} (pc : At 3026 s) (c : Cursor a b u s)
+theorem saltEvenTail_run {s : MachineState} {a b u : Nat} (pc : At 3027 s) (c : Cursor a b u s)
     (aw : Space a 392) :
-    Seg s 5 0 (fun v => At 3042 v ∧ Stable s v ∧ Cursor a b u v ∧ v.getReg .x27 = s.getReg .x27 ∧
+    Seg s 5 0 (fun v => At 3043 v ∧ Stable s v ∧ Cursor a b u v ∧ v.getReg .x27 = s.getReg .x27 ∧
       v.getReg .x6 = s.getReg .x6) := by
   have big := aw.2.1
   have rd0 := offset8 (i := 312) (x := 312) (show s.getReg .x0 = bv 0 from rfl) (by decide) (by decide) (by decide) (by decide)
@@ -59,7 +59,7 @@ theorem saltEvenTail_run {s : MachineState} {a b u : Nat} (pc : At 3026 s) (c : 
     (t := execInstrBr t (.JAL .x0 48)) rfl rfl (by decide) rfl).bind (a := 1) (b := 0) ?_
   rintro _ rfl
   let w := execInstrBr t (.JAL .x0 48)
-  have pw : At 3041 w := pc_branch pt (signExtend21 48) rfl (by decide +kernel)
+  have pw : At 3042 w := pc_branch pt (signExtend21 48) rfl (by decide +kernel)
   have sw : Stable s w := st1.trans (setPC_stable t _)
   have w15 : w.getReg .x15 = bv a := MachineState.getReg_setPC.trans c.fast
   have wr8 := offset8 (i := 8) (x := 8) w15 rfl (by omega) aw.2.2 (by decide)
@@ -81,9 +81,9 @@ theorem saltEvenTail_run {s : MachineState} {a b u : Nat} (pc : At 3026 s) (c : 
     ⟨w15, MachineState.getReg_setPC.trans c.slow, MachineState.getReg_setPC.trans c.used⟩,
     MachineState.getReg_setPC, MachineState.getReg_setPC⟩
 
-theorem saltOddTail_run {s : MachineState} {a b u : Nat} (pc : At 3038 s) (c : Cursor a b u s)
+theorem saltOddTail_run {s : MachineState} {a b u : Nat} (pc : At 3039 s) (c : Cursor a b u s)
     (aw : Space a 392) :
-    Seg s 4 0 (fun v => At 3042 v ∧ Stable s v ∧ Cursor a b u v ∧ v.getReg .x27 = s.getReg .x27 ∧
+    Seg s 4 0 (fun v => At 3043 v ∧ Stable s v ∧ Cursor a b u v ∧ v.getReg .x27 = s.getReg .x27 ∧
       v.getReg .x6 = s.getReg .x6) := by
   have big := aw.2.1
   have rd0 := offset8 (i := 128) (x := 128) (show s.getReg .x0 = bv 0 from rfl) (by decide) (by decide) (by decide) (by decide)
@@ -112,11 +112,11 @@ def pairWords : List Instr := [
   .LD .x1 .x27 208, .SD .x15 .x1 16, .LD .x1 .x27 216,
   .SD .x15 .x1 24, .LD .x1 .x27 224, .SD .x15 .x1 32,
   .LD .x1 .x27 232, .SD .x15 .x1 40]
-theorem pairWords_code : covers 3042 pairWords = true := by decide +kernel
+theorem pairWords_code : covers 3043 pairWords = true := by decide +kernel
 
-theorem pairWords_run {s : MachineState} {a b u y : Nat} (pc : At 3042 s) (c : Cursor a b u s)
+theorem pairWords_run {s : MachineState} {a b u y : Nat} (pc : At 3043 s) (c : Cursor a b u s)
     (src : s.getReg .x27 = bv y) (lim : y+240 ≤ 68719476736) (al : y%8=0) (aw : Space a 392) :
-    Seg s 8 0 (fun v => At 3050 v ∧ Stable s v ∧ Cursor a b u v ∧
+    Seg s 8 0 (fun v => At 3051 v ∧ Stable s v ∧ Cursor a b u v ∧
       v.getReg .x6 = s.getReg .x6) := by
   have big := aw.2.1
   have rd0 := offset8 (i := 208) (x := 208) src rfl (by omega) al (by decide)
@@ -149,7 +149,7 @@ def nodeWords : List Instr := [
   .LD .x1 .x27 0, .SD .x15 .x1 48, .LD .x1 .x27 8,
   .SD .x15 .x1 56, .LD .x1 .x27 16, .SD .x15 .x1 64,
   .LD .x1 .x27 24, .SD .x15 .x1 72]
-theorem nodeWords_code : covers 3109 nodeWords = true := by decide +kernel
+theorem nodeWords_code : covers 3110 nodeWords = true := by decide +kernel
 
 theorem nodeWords_run {s : MachineState} {a b u y p : Nat} (pc : At p s) (cov : covers p nodeWords = true)
     (c : Cursor a b u s)

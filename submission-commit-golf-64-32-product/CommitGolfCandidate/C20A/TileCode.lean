@@ -14,7 +14,7 @@ def Into0 (b : Ctx) (t : Nat) (a z : Site) (c : Nat) (P Q : Inv) : Prop :=
     (∀ n r, Ready z 0 0 n → Q (view n) r → Runs b n c' r) → Runs b s (c+c') q
 
 theorem enterWay0 {x t : Nat} {a z : Site} {c : Nat} {b : Ctx} {ops : List Act} {P Q : Inv}
-    (ht : t ≤ x) (k : Nat) (out : Env) (len : z.pc = a.pc+k) (bound : z.pc ≤ 260862)
+    (ht : t ≤ x) (k : Nat) (out : Env) (len : z.pc = a.pc+k) (bound : z.pc ≤ 260861)
     (ok : cert x 0 a.pc k a.env out c ops = true) (init : link out z.env id fix00 = true)
     (tr : Maps b t 0 ops P Q) : Into0 b t a z c P Q := by
   intro s hs q pre c' tail
@@ -269,7 +269,7 @@ theorem check_groupSegA : Seg 4095 0 180280 12544 groupsA.env gStep 40768 (group
 theorem check_groupPath (j : Nat) (hj : j ≤ 3) :
     Repeats 4095 0 (groupsA.sh (12544*j)) (gMid.sh (12544*j)) 40768 (groupBatch 32) :=
   unrolledSSh (a := groupsA) (z := gMid) (c := 40768) 0 12544 gStep rfl
-    (by change 192824 + 12544*j ≤ 260862; omega) (fourGroups j hj)
+    (by change 192824 + 12544*j ≤ 260861; omega) (fourGroups j hj)
     (periodic_zero 180280 12544) check_groupSegA (by decide +kernel) (by decide +kernel)
 
 end C20A

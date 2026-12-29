@@ -40,7 +40,7 @@ def configureJ : List Instr := [
   .ADD .x10 .x10 .x6,
   .ADDI .x11 .x0 64, .SLLI .x12 .x11 5, .ADDI .x13 .x0 0, .ADDI .x26 .x12 0]
 /-- The copied sibling is immediately followed by row setup. -/
-theorem configure_code : covers 3050 configureJ = true := by decide +kernel
+theorem configure_code : covers 3051 configureJ = true := by decide +kernel
 
 theorem shifted_small {x : Word} (i : Nat) (bnd : x.toNat < 16777216) :
     x >>> i = bv (x.toNat / 2^i) := by
@@ -90,9 +90,9 @@ theorem rowSource {z : Word} (bnd : z.toNat < 16777216) :
     BitVec.toNat_ofNat,BitVec.toNat_ofNat,two_pow_64]
   omega
 
-theorem setup_first {s : MachineState} {a b u : Nat} (pc : At 3050 s)
+theorem setup_first {s : MachineState} {a b u : Nat} (pc : At 3051 s)
     (g : WithIndex s) (hole : HoleOffset s) (k : Consts s) (c : Cursor a b u s) :
-    Seg s 11 0 (fun v => At 3058 v ∧ Rest s v ∧ Ready 2048 2048 v ∧ Cursor a b u v ∧
+    Seg s 11 0 (fun v => At 3059 v ∧ Rest s v ∧ Ready 2048 2048 v ∧ Cursor a b u v ∧
       ∃ x, Row x 2048 (v.getReg .x6).toNat v ∧ x%8=0 ∧ x+416*16 ≤ 68719476736) := by
   have ok : linearOK s configureJ := by
     simp only [configureJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
@@ -119,7 +119,7 @@ theorem setup_first {s : MachineState} {a b u : Nat} (pc : At 3050 s)
       show s.getReg .x0 = 0#64 from rfl]
     decide
 
-theorem first_block : covers 3058 (rowsU 416 0 15) = true := by decide +kernel
+theorem first_block : covers 3059 (rowsU 416 0 15) = true := by decide +kernel
 
 /-- The height-one sibling locator stays in `x27`: derive the starts of the
 height-two through height-four sibling subtrees from it. -/
@@ -147,12 +147,12 @@ theorem scratchK {s : MachineState} {p x a b u : Nat} (pc : At p s)
   change s.getReg .x26 + (z <<< (5 : Nat)) = _
   rw [base,shift5,val];exact BitVec.ofNat_add_ofNat _ _
 
-theorem first_level : Piece (fun s => WithIndex s ∧ HoleOffset s ∧ Consts s) (fun s => ReadyK 2560 s ∧ Consts s) 3050 3117 0 182 16 := by
+theorem first_level : Piece (fun s => WithIndex s ∧ HoleOffset s ∧ Consts s) (fun s => ReadyK 2560 s ∧ Consts s) 3051 3118 0 182 16 := by
   intro s a b u pc ⟨g,hole,k⟩ cur hu aw _
   rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu]
-  have loc : covers 3105 (locH 4 480) = true := by decide +kernel
-  have words : covers 3109 nodeWords = true := by decide +kernel
-  have h : Seg s 182 (0+(16+(0+0))) (fun v => At 3117 v ∧ ReadyK 2560 v ∧ Rest s v ∧
+  have loc : covers 3106 (locH 4 480) = true := by decide +kernel
+  have words : covers 3110 nodeWords = true := by decide +kernel
+  have h : Seg s 182 (0+(16+(0+0))) (fun v => At 3118 v ∧ ReadyK 2560 v ∧ Rest s v ∧
       Cursor a b u v) := by
     refine (setup_first pc g hole k cur).bind (a := 159+12) (b := 16+(0+0)) ?_
     rintro v ⟨pv,rv,gv,cv,x,row,al,sz⟩
@@ -161,11 +161,11 @@ theorem first_level : Piece (fun s => WithIndex s ∧ HoleOffset s ∧ Consts s)
       (row.move j1) al (by decide) (by omega) (by decide)
     refine built.bind (a := 12) (b := 0+0) ?_
     rintro t ⟨pt0,st0,dst0,ct,-,-⟩
-    have pt : At 3105 t := pt0
+    have pt : At 3106 t := pt0
     have st : Save v t := j1.stable.save.trans st0
     have dst : t.getReg .x12 = bv (2048+32*(15+1)) := dst0
     have gt := gv.saved st dst
-    refine (scratchK (p := 3105) pt loc gt.base ct).bind (a := 8) (b := 0) ?_
+    refine (scratchK (p := 3106) pt loc gt.base ct).bind (a := 8) (b := 0) ?_
     rintro z ⟨pz,sz,cz,c,hc,key⟩
     have cl : c ^^^ 1 < 32 := Nat.xor_lt_two_pow (n := 5) hc (by decide)
     apply (nodeWords_run pz words cz key (by omega) (by omega) aw).imp
@@ -173,7 +173,7 @@ theorem first_level : Piece (fun s => WithIndex s ∧ HoleOffset s ∧ Consts s)
     have keep := sz.trans sn
     exact ⟨pn,⟨gt.saved keep.save (keep.x12.trans dst),c,hc,kn.trans key⟩,
       rv.trans (st.rest.trans keep.rest),cn⟩
-  have h' : Seg s 182 (0+(16+(0+0))) (fun v => At 3117 v ∧ (ReadyK 2560 v ∧ Consts v) ∧ Rest s v ∧
+  have h' : Seg s 182 (0+(16+(0+0))) (fun v => At 3118 v ∧ (ReadyK 2560 v ∧ Consts v) ∧ Rest s v ∧
       Cursor a b u v) := h.imp (fun v ⟨pv,rk,rv,cv⟩ => ⟨pv,⟨rk,k.move rv⟩,rv,cv⟩)
   simpa using h'
 

@@ -15,15 +15,15 @@ theorem admission : Artifact.submission.Admission := by
   cases p <;> simp only [Artifact.submission,Image.Valid,Image.byteSize,LayoutValid,
     dataBase,ArtifactEncoding.length_decode] <;> decide
 
-def commitSteps : Nat := 321748556
+def commitSteps : Nat := 321748555
 
-theorem commit_ledger : commitSteps = 321748556 ∧ commitSteps ≤ 2^31 ∧
-    commitSteps + 7*50542591 + 29*16777216 + 4*8388608 = 1195640389 := by decide
+theorem commit_ledger : commitSteps = 321748555 ∧ commitSteps ≤ 2^31 ∧
+    commitSteps + 7*50542591 + 29*16777216 + 4*8388608 = 1195640388 := by decide
 
 def tailBits (k f l : Nat) := 575*k + 46*f - 8*l
 def wire (k f l : Nat) := 392*k + 24*f + (tailBits k f l + 7)/8
 -- Per index: 16 first rows, 8 internal rows, roots 2 through 4, one cached merge, height seven and one inverse.
-def openSteps (k f l : Nat) := 1431 + 338*k + 22*f + l + 5*(tailBits k f l/64)
+def openSteps (k f l : Nat) := 1431 + 337*k + 22*f + l + 5*(tailBits k f l/64)
 def openCycles (k f l : Nat) := openSteps k f l + 7*(29*k) + 29*k + 3*(1+3*k)
 def checkSteps (k f l u a : Nat) :=
   14415 + 763*k + 3*(k-u) + 24*f + l + 6*(tailBits k f l/64) + 8*a
@@ -47,14 +47,14 @@ theorem frontier_bounds {k f l u r s t : Nat} (c : Counts k f l u r s t) :
   omega
 
 theorem batch_bound {f l u r s t : Nat} (c : Counts BATCH f l u r s t) :
-    wire BATCH f l ≤ 66736 ∧ openCycles BATCH f l ≤ 87944 := by
+    wire BATCH f l ≤ 66736 ∧ openCycles BATCH f l ≤ 87816 := by
   obtain ⟨hf,hl,hw⟩ := frontier_bounds c
   unfold wire openCycles openSteps tailBits BATCH
   omega
 
 theorem attainable_counts :
     Counts 128 256 256 128 128 128 126 ∧
-    wire 128 256 256 = 66736 ∧ openCycles 128 256 256 ≤ 87944 := by
+    wire 128 256 256 = 66736 ∧ openCycles 128 256 256 ≤ 87816 := by
   refine ⟨?_,by decide,by decide⟩
   constructor <;> decide
 

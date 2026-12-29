@@ -80,7 +80,7 @@ theorem fixedJumpB (o : Oracle) {s : MachineState} {p q : Nat} {off : BitVec 21}
 
 theorem configure_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) :
     Stage lag lag o td (fun s => (Chosen i s ∧ HoleOffset s) ∧ Consts s) (fun s => Config td o i 2048 16 416 0 s ∧ Consts s)
-      3050 3058 [] := by
+      3051 3059 [] := by
   intro s b fs pc ⟨⟨pre,hole⟩,k⟩ stored stream room
   have ok : linearOK s configureJ := by
     simp only [configureJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
@@ -100,7 +100,7 @@ theorem configure_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) :
   have src := stored.first_inputs o i
   rw [← pa] at src
   have cut : FixedCut o s configureJ.length (price configureJ) 0
-      (fun t => At 3058 t ∧ t = seq s configureJ) :=
+      (fun t => At 3059 t ∧ t = seq s configureJ) :=
     fixedStraight pc configure_code ok
   apply cut.reaches.imp
   rintro _ ⟨pt,rfl⟩

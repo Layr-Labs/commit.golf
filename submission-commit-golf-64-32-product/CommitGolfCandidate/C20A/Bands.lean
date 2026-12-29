@@ -161,7 +161,7 @@ private theorem fusionMap (law : Upper b tree) (msg : MessageAt) (i : Nat) (hi :
     exact (p.done _ lo (by omega)).frame frame (by unfold nodeAt fy;omega)
 
 theorem fusedBands (law : Upper b tree) (msg : MessageAt) :
-    Way b 0 header7 header9 2492698 (Band b msg tree 262144) (Band b msg tree 65536) := by
+    Way b 0 header7 header9 2492697 (Band b msg tree 262144) (Band b msg tree 65536) := by
   have h := check_fusionLoop b (fun j => Fusion b msg tree (32*j)) (by
     intro t ht i hi
     rw [Nat.mul_succ]
@@ -221,7 +221,7 @@ private theorem way_cast {t c' : Nat} {P Q : Inv}
 
 set_option maxHeartbeats 5000000 in
 theorem highBands (law : Upper b tree) (msg : MessageAt) :
-    Way b 0 header7 exitBlock 5230434 (Band b msg tree 262144) (Band b msg tree 1) := by
+    Way b 0 header7 exitBlock 5230433 (Band b msg tree 262144) (Band b msg tree 1) := by
   have h8 := fusedBands law msg
   have h9 := hardBandJ law msg 0 128 9 3 235 127 1 2 32768 rfl rfl rfl rfl rfl (by decide) rfl check_entry9 check_loop9
   have h10 := hardBandJ law msg 1 128 10 3 235 127 0 1 16384 rfl rfl rfl rfl rfl (by decide) rfl check_entry10 check_loop10
