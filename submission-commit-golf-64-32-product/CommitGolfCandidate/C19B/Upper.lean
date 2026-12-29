@@ -6,52 +6,33 @@ set_option autoImplicit false
 set_option maxRecDepth 65536
 set_option maxHeartbeats 10000000
 
-def header9 : Site := ⟨239206,
-  [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x11,some (con 64)), (.x13,some (con 0)), (.x21,some (con 4311744512)), (.x27,some (con 70368744177663))]⟩
+def header9 : Site := ⟨239207,
+  [(.x5,some (con 0)), (.x11,some (con 64)), (.x13,some (con 0)), (.x21,some (con 4311744512)), (.x27,some (con 70368744177663))]⟩
 
-/-- A block produces 32 height-eight parents. x9 bisects the odd inputs,
-x12 always points one output before the next row. -/
-def fusionHead : Site := ⟨230458,header7.env⟩
-def fusionStart : Site := ⟨230484,[
-    (.x5, some (con 0)), (.x8, some (con 4294971392)), (.x11, some (con 64)),
-    (.x13, some (con 0)), (.x21, some (con 4311744512)), (.x28, some (con 92160)),
-    (.x27, some (con 70368744177663)), (.x18, some (con 4315938784)), (.x20, some (con 5898240)),
+/-- Six 37-row runs followed by a 34-row run form one 256-row half.
+The anchor x9 bisects each full run; the two advance constants are x20 and x8. -/
+def fusionRegs (src dst : F) : Env := [
+    (.x5, some (con 0)), (.x11, some (con 64)), (.x13, some (con 0)),
+    (.x21, some (con 4311744512)), (.x28, some (con 92160)), (.x27, some (con 70368744177663)),
+    (.x18, some (con 4315938784)), (.x20, some (con 6819840)), (.x8, some (con 6266880)),
     (.x1, some (con 184320)), (.x2, some (con 368640)), (.x3, some (con 552960)),
     (.x4, some (con 737280)), (.x6, some (con 921600)), (.x14, some (con 1105920)),
     (.x15, some (con 1290240)), (.x16, some (con 1474560)), (.x17, some (con 1658880)),
     (.x19, some (con 1843200)), (.x22, some (con 2027520)), (.x23, some (con 2211840)),
     (.x24, some (con 2396160)), (.x25, some (con 2580480)), (.x26, some (con 2764800)),
-    (.x31, some (con 2949120)), (.x9, some ⟨4851702736,0,0⟩), (.x12, some ⟨4313841632,0,0⟩)]⟩
-def fusionBody : Site := ⟨230484,[
-    (.x5, some (con 0)), (.x8, some (con 4294971392)), (.x11, some (con 64)),
-    (.x13, some (con 0)), (.x21, some (con 4311744512)), (.x28, some (con 92160)),
-    (.x27, some (con 70368744177663)), (.x18, some (con 4315938784)), (.x20, some (con 5898240)),
-    (.x1, some (con 184320)), (.x2, some (con 368640)), (.x3, some (con 552960)),
-    (.x4, some (con 737280)), (.x6, some (con 921600)), (.x14, some (con 1105920)),
-    (.x15, some (con 1290240)), (.x16, some (con 1474560)), (.x17, some (con 1658880)),
-    (.x19, some (con 1843200)), (.x22, some (con 2027520)), (.x23, some (con 2211840)),
-    (.x24, some (con 2396160)), (.x25, some (con 2580480)), (.x26, some (con 2764800)),
-    (.x31, some (con 2949120)), (.x9, some ⟨4851702736,94371840,5898240⟩), (.x12, some ⟨4313841632,16384,1024⟩)]⟩
-def fusionStep : Env := [
-    (.x5, some (con 0)), (.x8, some (con 4294971392)), (.x11, some (con 64)),
-    (.x13, some (con 0)), (.x21, some (con 4311744512)), (.x28, some (con 92160)),
-    (.x27, some (con 70368744177663)), (.x18, some (con 4315938784)), (.x20, some (con 5898240)),
-    (.x1, some (con 184320)), (.x2, some (con 368640)), (.x3, some (con 552960)),
-    (.x4, some (con 737280)), (.x6, some (con 921600)), (.x14, some (con 1105920)),
-    (.x15, some (con 1290240)), (.x16, some (con 1474560)), (.x17, some (con 1658880)),
-    (.x19, some (con 1843200)), (.x22, some (con 2027520)), (.x23, some (con 2211840)),
-    (.x24, some (con 2396160)), (.x25, some (con 2580480)), (.x26, some (con 2764800)),
-    (.x31, some (con 2949120)), (.x9, some ⟨4857600976,94371840,5898240⟩), (.x12, some ⟨4313842656,16384,1024⟩)]
-def fusionLatch : Site := ⟨239204,[
-    (.x5, some (con 0)), (.x8, some (con 4294971392)), (.x11, some (con 64)),
-    (.x13, some (con 0)), (.x21, some (con 4311744512)), (.x28, some (con 92160)),
-    (.x27, some (con 70368744177663)), (.x18, some (con 4315938784)), (.x20, some (con 5898240)),
-    (.x1, some (con 184320)), (.x2, some (con 368640)), (.x3, some (con 552960)),
-    (.x4, some (con 737280)), (.x6, some (con 921600)), (.x14, some (con 1105920)),
-    (.x15, some (con 1290240)), (.x16, some (con 1474560)), (.x17, some (con 1658880)),
-    (.x19, some (con 1843200)), (.x22, some (con 2027520)), (.x23, some (con 2211840)),
-    (.x24, some (con 2396160)), (.x25, some (con 2580480)), (.x26, some (con 2764800)),
-    (.x31, some (con 2949120)), (.x9, some ⟨4946074576,94371840,0⟩), (.x12, some ⟨4313858016,16384,0⟩)]⟩
+    (.x31, some (con 2949120)), (.x29, some (con 3133440)), (.x30, some (con 3317760)),
+    (.x9, some src), (.x12, some dst)]
+
+def fusionStart : Site := ⟨230487,fusionRegs (con 4852071376) (con 4313841632)⟩
+def fusionBody : Site := ⟨230487,fusionRegs ⟨4852071376,94371840,47185920⟩ ⟨4313841632,16384,8192⟩⟩
+def fuseMid1 : Env := fusionRegs ⟨4858891216,94371840,47185920⟩ ⟨4313842816,16384,8192⟩
+def fuseMid2 : Env := fusionRegs ⟨4865711056,94371840,47185920⟩ ⟨4313844000,16384,8192⟩
+def fuseMid3 : Env := fusionRegs ⟨4872530896,94371840,47185920⟩ ⟨4313845184,16384,8192⟩
+def fuseMid4 : Env := fusionRegs ⟨4879350736,94371840,47185920⟩ ⟨4313846368,16384,8192⟩
+def fuseMid5 : Env := fusionRegs ⟨4886170576,94371840,47185920⟩ ⟨4313847552,16384,8192⟩
+def fuseMid6 : Env := fusionRegs ⟨4892990416,94371840,47185920⟩ ⟨4313848736,16384,8192⟩
+def fusionStep : Env := fusionRegs ⟨4899257296,94371840,47185920⟩ ⟨4313849824,16384,8192⟩
+def fusionLatch : Site := ⟨239205,fusionRegs ⟨4946443216,94371840,0⟩ ⟨4313858016,16384,0⟩⟩
 
 theorem fusionTest (t : Nat) (ht : t ≤ 127) (state : MachineState) (h : Fit fusionLatch.env t 0 state) :
     regs state .x12 = regs state .x18 ↔ t = 127 := by
@@ -60,22 +41,37 @@ theorem fusionTest (t : Nat) (ht : t ≤ 127) (state : MachineState) (h : Fit fu
   rw [hr,hz]; simp only [F.val,F.raw,con,modulus]; omega
 
 /-- Load the 2 MiB stride once in x18 for both the cursor and the limit. -/
-theorem fusionEntry : Path 0 header7 fusionStart 26 0 :=
-  plain 26 rfl (by decide) (by decide +kernel)
+theorem fusionEntry : Path 0 header7 fusionStart 29 0 :=
+  plain 29 rfl (by decide) (by decide +kernel)
 
-theorem fusionInner : Path 127 fusionBody fusionLatch 19472 1536 :=
-  unroll (c := 1217) (q := 96) 15 545 fusionStep rfl (by decide) fusionPeriod
-    (by decide +kernel) (by decide +kernel) (by decide +kernel)
+private theorem fuseC0 : SegC 127 1 230487 630 fusionBody.env fuseMid1 1407 111 :=
+  SegC.of (by decide +kernel)
+private theorem fuseC1 : SegC 127 1 231117 630 fuseMid1 fuseMid2 1407 111 :=
+  SegC.of (by decide +kernel)
+private theorem fuseC2 : SegC 127 1 231747 630 fuseMid2 fuseMid3 1407 111 :=
+  SegC.of (by decide +kernel)
+private theorem fuseC3 : SegC 127 1 232377 630 fuseMid3 fuseMid4 1407 111 :=
+  SegC.of (by decide +kernel)
+private theorem fuseC4 : SegC 127 1 233007 630 fuseMid4 fuseMid5 1407 111 :=
+  SegC.of (by decide +kernel)
+private theorem fuseC5 : SegC 127 1 233637 630 fuseMid5 fuseMid6 1407 111 :=
+  SegC.of (by decide +kernel)
+private theorem fuseC6 : SegC 127 1 234267 579 fuseMid6 fusionStep 1293 102 :=
+  SegC.of (by decide +kernel)
 
-theorem fusionLoop : Path 0 fusionStart header9 2492671 196608 :=
-  outerJ (a₀ := fusionStart) (a := fusionBody) (latch := fusionLatch) (b := header9) 127 .x12 .x18 2062268
+theorem fusionInner : Path 127 fusionBody fusionLatch 19470 1536 :=
+  unrollS (c := 9735) (q := 768) 1 4359 fusionStep rfl (by decide) fusionPeriod
+    ((fuseC0.join (fuseC1.join fuseC2)).join ((fuseC3.join fuseC4).join (fuseC5.join fuseC6))) (by decide +kernel) (by decide +kernel)
+
+theorem fusionLoop : Path 0 fusionStart header9 2492415 196608 :=
+  outerJ (a₀ := fusionStart) (a := fusionBody) (latch := fusionLatch) (b := header9) 127 .x12 .x18 2062276
     rfl (by decide +kernel) fusionInner rfl (by decide) rfl rfl rfl rfl
     (by decide +kernel) (by decide +kernel) fusionTest
 
-def height9 : Site := ⟨239222,
+def height9 : Site := ⟨239224,
   [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x9,some (con 4313843712)), (.x11,some (con 64)), (.x13,some (con 0)), (.x14,some (con 4096)), (.x15,some (con 2048)), (.x17,some (con 4312795136)), (.x18,some (con 4315940864)), (.x19,some (con 10)), (.x21,some (con 4311744512)), (.x22,some (con 4313847808)), (.x23,some (con 8192)), (.x27,some (con 8796093022207))]⟩
 
-def loop9Body : Site := ⟨239222,
+def loop9Body : Site := ⟨239224,
   [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x9,some ⟨4313843712,16384,8192⟩), (.x11,some (con 64)), (.x13,some (con 0)), (.x14,some (con 4096)), (.x15,some (con 2048)), (.x17,some ⟨4312795136,8192,4096⟩), (.x18,some (con 4315940864)), (.x19,some (con 10)), (.x21,some (con 4311744512)), (.x22,some ⟨4313847808,16384,8192⟩), (.x23,some (con 8192)), (.x27,some (con 8796093022207))]⟩
 
 def loop9Mid1 : Env := [(.x5, some (con 0)), (.x8, some (con 4294971392)), (.x9, some ⟨4313843712,16384,8192⟩), (.x10, some (con 0)), (.x11, some (con 64)), (.x12, some ⟨4312794080,8192,4096⟩), (.x13, some (con 0)), (.x14, some (con 4096)), (.x15, some (con 2048)), (.x17, some ⟨4312795136,8192,4096⟩), (.x18, some (con 4315940864)), (.x19, some (con 10)), (.x21, some (con 4311744512)), (.x22, some ⟨4313847808,16384,8192⟩), (.x23, some (con 8192)), (.x27, some (con 8796093022207))]
@@ -83,19 +79,19 @@ def loop9Mid2 : Env := [(.x5, some (con 0)), (.x8, some (con 4294971392)), (.x9,
 def loop9Mid3 : Env := [(.x5, some (con 0)), (.x8, some (con 4294971392)), (.x9, some ⟨4313843712,16384,8192⟩), (.x10, some (con 0)), (.x11, some (con 64)), (.x12, some ⟨4312796128,8192,4096⟩), (.x13, some (con 0)), (.x14, some (con 4096)), (.x15, some (con 2048)), (.x17, some ⟨4312795136,8192,4096⟩), (.x18, some (con 4315940864)), (.x19, some (con 10)), (.x21, some (con 4311744512)), (.x22, some ⟨4313847808,16384,8192⟩), (.x23, some (con 8192)), (.x27, some (con 8796093022207))]
 def loop9Step : Env := [(.x5, some (con 0)), (.x8, some (con 4294971392)), (.x9, some ⟨4313851904,16384,8192⟩), (.x10, some (con 0)), (.x11, some (con 64)), (.x12, some ⟨4312797152,8192,4096⟩), (.x13, some (con 0)), (.x14, some (con 4096)), (.x15, some (con 2048)), (.x17, some ⟨4312799232,8192,4096⟩), (.x18, some (con 4315940864)), (.x19, some (con 10)), (.x21, some (con 4311744512)), (.x22, some ⟨4313856000,16384,8192⟩), (.x23, some (con 8192)), (.x27, some (con 8796093022207))]
 
-def loop9Latch : Site := ⟨242044,
+def loop9Latch : Site := ⟨242046,
   [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x9,some ⟨4313860096,16384,0⟩), (.x11,some (con 64)), (.x13,some (con 0)), (.x14,some (con 4096)), (.x15,some (con 2048)), (.x17,some ⟨4312803328,8192,0⟩), (.x18,some (con 4315940864)), (.x19,some (con 10)), (.x21,some (con 4311744512)), (.x22,some ⟨4313864192,16384,0⟩), (.x23,some (con 8192)), (.x27,some (con 8796093022207))]⟩
 
-def header10 : Site := ⟨242046,
+def header10 : Site := ⟨242048,
   [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x11,some (con 64)), (.x13,some (con 0)), (.x14,some (con 4096)), (.x15,some (con 2048)), (.x21,some (con 4311744512)), (.x23,some (con 8192)), (.x27,some (con 8796093022207))]⟩
 
-theorem entry9 : Path 0 header9 height9 16 0 :=
-  plain 16 rfl (by decide) (by decide +kernel)
+theorem entry9 : Path 0 header9 height9 17 0 :=
+  plain 17 rfl (by decide) (by decide +kernel)
 
-private theorem l9c0 : SegC 127 1 239222 352 loop9Body.env loop9Mid1 1024 96 := SegC.of (by decide +kernel)
-private theorem l9c1 : SegC 127 1 239574 352 loop9Mid1 loop9Mid2 1024 96 := SegC.of (by decide +kernel)
-private theorem l9c2 : SegC 127 1 239926 352 loop9Mid2 loop9Mid3 1024 96 := SegC.of (by decide +kernel)
-private theorem l9c3 : SegC 127 1 240278 355 loop9Mid3 loop9Step 1027 96 := SegC.of (by decide +kernel)
+private theorem l9c0 : SegC 127 1 239224 352 loop9Body.env loop9Mid1 1024 96 := SegC.of (by decide +kernel)
+private theorem l9c1 : SegC 127 1 239576 352 loop9Mid1 loop9Mid2 1024 96 := SegC.of (by decide +kernel)
+private theorem l9c2 : SegC 127 1 239928 352 loop9Mid2 loop9Mid3 1024 96 := SegC.of (by decide +kernel)
+private theorem l9c3 : SegC 127 1 240280 355 loop9Mid3 loop9Step 1027 96 := SegC.of (by decide +kernel)
 
 theorem loop9Inner : Path 127 loop9Body loop9Latch 8198 768 :=
   unrollS (c := 4099) (q := 384) 1 1411 loop9Step
@@ -111,10 +107,10 @@ theorem loop9 : Path 0 height9 header10 1049599 98304 :=
       rw [hr,hz]; simp only [F.val,F.raw,con,modulus]; omega)
 
 
-def height10 : Site := ⟨242057,
+def height10 : Site := ⟨242059,
   [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x9,some (con 4312795136)), (.x11,some (con 64)), (.x13,some (con 0)), (.x14,some (con 4096)), (.x15,some (con 2048)), (.x17,some (con 4312270848)), (.x18,some (con 4313843712)), (.x19,some (con 11)), (.x21,some (con 4311744512)), (.x22,some (con 4312799232)), (.x23,some (con 8192)), (.x27,some (con 8796093022207))]⟩
 
-def loop10Body : Site := ⟨242057,
+def loop10Body : Site := ⟨242059,
   [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x9,some ⟨4312795136,8192,8192⟩), (.x11,some (con 64)), (.x13,some (con 0)), (.x14,some (con 4096)), (.x15,some (con 2048)), (.x17,some ⟨4312270848,4096,4096⟩), (.x18,some (con 4313843712)), (.x19,some (con 11)), (.x21,some (con 4311744512)), (.x22,some ⟨4312799232,8192,8192⟩), (.x23,some (con 8192)), (.x27,some (con 8796093022207))]⟩
 
 def loop10Mid1 : Env := [(.x5, some (con 0)), (.x8, some (con 4294971392)), (.x9, some ⟨4312795136,8192,8192⟩), (.x10, some (con 0)), (.x11, some (con 64)), (.x12, some ⟨4312269792,4096,4096⟩), (.x13, some (con 0)), (.x14, some (con 4096)), (.x15, some (con 2048)), (.x17, some ⟨4312270848,4096,4096⟩), (.x18, some (con 4313843712)), (.x19, some (con 11)), (.x21, some (con 4311744512)), (.x22, some ⟨4312799232,8192,8192⟩), (.x23, some (con 8192)), (.x27, some (con 8796093022207))]
@@ -122,19 +118,19 @@ def loop10Mid2 : Env := [(.x5, some (con 0)), (.x8, some (con 4294971392)), (.x9
 def loop10Mid3 : Env := [(.x5, some (con 0)), (.x8, some (con 4294971392)), (.x9, some ⟨4312795136,8192,8192⟩), (.x10, some (con 0)), (.x11, some (con 64)), (.x12, some ⟨4312271840,4096,4096⟩), (.x13, some (con 0)), (.x14, some (con 4096)), (.x15, some (con 2048)), (.x17, some ⟨4312270848,4096,4096⟩), (.x18, some (con 4313843712)), (.x19, some (con 11)), (.x21, some (con 4311744512)), (.x22, some ⟨4312799232,8192,8192⟩), (.x23, some (con 8192)), (.x27, some (con 8796093022207))]
 def loop10Step : Env := [(.x5, some (con 0)), (.x8, some (con 4294971392)), (.x9, some ⟨4312803328,8192,8192⟩), (.x10, some (con 0)), (.x11, some (con 64)), (.x12, some ⟨4312272864,4096,4096⟩), (.x13, some (con 0)), (.x14, some (con 4096)), (.x15, some (con 2048)), (.x17, some ⟨4312274944,4096,4096⟩), (.x18, some (con 4313843712)), (.x19, some (con 11)), (.x21, some (con 4311744512)), (.x22, some ⟨4312807424,8192,8192⟩), (.x23, some (con 8192)), (.x27, some (con 8796093022207))]
 
-def loop10Latch : Site := ⟨243468,
+def loop10Latch : Site := ⟨243470,
   [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x9,some ⟨4312803328,8192,0⟩), (.x11,some (con 64)), (.x13,some (con 0)), (.x14,some (con 4096)), (.x15,some (con 2048)), (.x17,some ⟨4312274944,4096,0⟩), (.x18,some (con 4313843712)), (.x19,some (con 11)), (.x21,some (con 4311744512)), (.x22,some ⟨4312807424,8192,0⟩), (.x23,some (con 8192)), (.x27,some (con 8796093022207))]⟩
 
-def header11 : Site := ⟨243470,
+def header11 : Site := ⟨243472,
   [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x11,some (con 64)), (.x13,some (con 0)), (.x14,some (con 4096)), (.x15,some (con 2048)), (.x21,some (con 4311744512)), (.x23,some (con 8192)), (.x27,some (con 8796093022207))]⟩
 
 theorem entry10 : Path 0 header10 height10 11 0 :=
   plain 11 rfl (by decide) (by decide +kernel)
 
-private theorem l10c0 : SegC 127 0 242057 352 loop10Body.env loop10Mid1 1024 96 := SegC.of (by decide +kernel)
-private theorem l10c1 : SegC 127 0 242409 352 loop10Mid1 loop10Mid2 1024 96 := SegC.of (by decide +kernel)
-private theorem l10c2 : SegC 127 0 242761 352 loop10Mid2 loop10Mid3 1024 96 := SegC.of (by decide +kernel)
-private theorem l10c3 : SegC 127 0 243113 355 loop10Mid3 loop10Step 1027 96 := SegC.of (by decide +kernel)
+private theorem l10c0 : SegC 127 0 242059 352 loop10Body.env loop10Mid1 1024 96 := SegC.of (by decide +kernel)
+private theorem l10c1 : SegC 127 0 242411 352 loop10Mid1 loop10Mid2 1024 96 := SegC.of (by decide +kernel)
+private theorem l10c2 : SegC 127 0 242763 352 loop10Mid2 loop10Mid3 1024 96 := SegC.of (by decide +kernel)
+private theorem l10c3 : SegC 127 0 243115 355 loop10Mid3 loop10Step 1027 96 := SegC.of (by decide +kernel)
 
 theorem loop10Inner : Path 127 loop10Body loop10Latch 4099 384 :=
   unrollS (c := 4099) (q := 384) 0 1411 loop10Step
@@ -150,10 +146,10 @@ theorem loop10 : Path 0 height10 header11 524927 49152 :=
       rw [hr,hz]; simp only [F.val,F.raw,con,modulus]; omega)
 
 
-def height11 : Site := ⟨243483,
+def height11 : Site := ⟨243484,
   [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x9,some (con 4312270848)), (.x11,some (con 64)), (.x13,some (con 0)), (.x14,some (con 4096)), (.x15,some (con 2048)), (.x17,some (con 4312008704)), (.x18,some (con 4312795136)), (.x19,some (con 12)), (.x21,some (con 4311744512)), (.x22,some (con 4312274944)), (.x23,some (con 8192)), (.x27,some (con 2199023255551))]⟩
 
-def loop11Body : Site := ⟨243483,
+def loop11Body : Site := ⟨243484,
   [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x9,some ⟨4312270848,8192,8192⟩), (.x11,some (con 64)), (.x13,some (con 0)), (.x14,some (con 4096)), (.x15,some (con 2048)), (.x17,some ⟨4312008704,4096,4096⟩), (.x18,some (con 4312795136)), (.x19,some (con 12)), (.x21,some (con 4311744512)), (.x22,some ⟨4312274944,8192,8192⟩), (.x23,some (con 8192)), (.x27,some (con 2199023255551))]⟩
 
 def loop11Mid1 : Env := [(.x5, some (con 0)), (.x8, some (con 4294971392)), (.x9, some ⟨4312270848,8192,8192⟩), (.x10, some (con 0)), (.x11, some (con 64)), (.x12, some ⟨4312007648,4096,4096⟩), (.x13, some (con 0)), (.x14, some (con 4096)), (.x15, some (con 2048)), (.x17, some ⟨4312008704,4096,4096⟩), (.x18, some (con 4312795136)), (.x19, some (con 12)), (.x21, some (con 4311744512)), (.x22, some ⟨4312274944,8192,8192⟩), (.x23, some (con 8192)), (.x27, some (con 2199023255551))]
@@ -161,19 +157,19 @@ def loop11Mid2 : Env := [(.x5, some (con 0)), (.x8, some (con 4294971392)), (.x9
 def loop11Mid3 : Env := [(.x5, some (con 0)), (.x8, some (con 4294971392)), (.x9, some ⟨4312270848,8192,8192⟩), (.x10, some (con 0)), (.x11, some (con 64)), (.x12, some ⟨4312009696,4096,4096⟩), (.x13, some (con 0)), (.x14, some (con 4096)), (.x15, some (con 2048)), (.x17, some ⟨4312008704,4096,4096⟩), (.x18, some (con 4312795136)), (.x19, some (con 12)), (.x21, some (con 4311744512)), (.x22, some ⟨4312274944,8192,8192⟩), (.x23, some (con 8192)), (.x27, some (con 2199023255551))]
 def loop11Step : Env := [(.x5, some (con 0)), (.x8, some (con 4294971392)), (.x9, some ⟨4312279040,8192,8192⟩), (.x10, some (con 0)), (.x11, some (con 64)), (.x12, some ⟨4312010720,4096,4096⟩), (.x13, some (con 0)), (.x14, some (con 4096)), (.x15, some (con 2048)), (.x17, some ⟨4312012800,4096,4096⟩), (.x18, some (con 4312795136)), (.x19, some (con 12)), (.x21, some (con 4311744512)), (.x22, some ⟨4312283136,8192,8192⟩), (.x23, some (con 8192)), (.x27, some (con 2199023255551))]
 
-def loop11Latch : Site := ⟨245278,
+def loop11Latch : Site := ⟨245279,
   [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x9,some ⟨4312279040,8192,0⟩), (.x11,some (con 64)), (.x13,some (con 0)), (.x14,some (con 4096)), (.x15,some (con 2048)), (.x17,some ⟨4312012800,4096,0⟩), (.x18,some (con 4312795136)), (.x19,some (con 12)), (.x21,some (con 4311744512)), (.x22,some ⟨4312283136,8192,0⟩), (.x23,some (con 8192)), (.x27,some (con 2199023255551))]⟩
 
-def header12 : Site := ⟨245280,
+def header12 : Site := ⟨245281,
   [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x11,some (con 64)), (.x13,some (con 0)), (.x14,some (con 4096)), (.x15,some (con 2048)), (.x21,some (con 4311744512)), (.x23,some (con 8192)), (.x27,some (con 2199023255551))]⟩
 
-theorem entry11 : Path 0 header11 height11 13 0 :=
-  plain 13 rfl (by decide) (by decide +kernel)
+theorem entry11 : Path 0 header11 height11 12 0 :=
+  plain 12 rfl (by decide) (by decide +kernel)
 
-private theorem l11c0 : SegC 63 0 243483 448 loop11Body.env loop11Mid1 1792 192 := SegC.of (by decide +kernel)
-private theorem l11c1 : SegC 63 0 243931 448 loop11Mid1 loop11Mid2 1792 192 := SegC.of (by decide +kernel)
-private theorem l11c2 : SegC 63 0 244379 448 loop11Mid2 loop11Mid3 1792 192 := SegC.of (by decide +kernel)
-private theorem l11c3 : SegC 63 0 244827 451 loop11Mid3 loop11Step 1795 192 := SegC.of (by decide +kernel)
+private theorem l11c0 : SegC 63 0 243484 448 loop11Body.env loop11Mid1 1792 192 := SegC.of (by decide +kernel)
+private theorem l11c1 : SegC 63 0 243932 448 loop11Mid1 loop11Mid2 1792 192 := SegC.of (by decide +kernel)
+private theorem l11c2 : SegC 63 0 244380 448 loop11Mid2 loop11Mid3 1792 192 := SegC.of (by decide +kernel)
+private theorem l11c3 : SegC 63 0 244828 451 loop11Mid3 loop11Step 1795 192 := SegC.of (by decide +kernel)
 
 theorem loop11Inner : Path 63 loop11Body loop11Latch 7171 768 :=
   unrollS (c := 7171) (q := 768) 0 1795 loop11Step
@@ -189,10 +185,10 @@ theorem loop11 : Path 0 height11 header12 459071 49152 :=
       rw [hr,hz]; simp only [F.val,F.raw,con,modulus]; omega)
 
 
-def height12 : Site := ⟨245291,
+def height12 : Site := ⟨245292,
   [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x9,some (con 4312008704)), (.x11,some (con 64)), (.x13,some (con 0)), (.x14,some (con 4096)), (.x15,some (con 2048)), (.x17,some (con 4311877632)), (.x18,some (con 4312270848)), (.x19,some (con 13)), (.x21,some (con 4311744512)), (.x22,some (con 4312012800)), (.x23,some (con 8192)), (.x27,some (con 2199023255551))]⟩
 
-def loop12Body : Site := ⟨245291,
+def loop12Body : Site := ⟨245292,
   [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x9,some ⟨4312008704,8192,8192⟩), (.x11,some (con 64)), (.x13,some (con 0)), (.x14,some (con 4096)), (.x15,some (con 2048)), (.x17,some ⟨4311877632,4096,4096⟩), (.x18,some (con 4312270848)), (.x19,some (con 13)), (.x21,some (con 4311744512)), (.x22,some ⟨4312012800,8192,8192⟩), (.x23,some (con 8192)), (.x27,some (con 2199023255551))]⟩
 
 def loop12Mid1 : Env := [(.x5, some (con 0)), (.x8, some (con 4294971392)), (.x9, some ⟨4312008704,8192,8192⟩), (.x10, some (con 0)), (.x11, some (con 64)), (.x12, some ⟨4311876576,4096,4096⟩), (.x13, some (con 0)), (.x14, some (con 4096)), (.x15, some (con 2048)), (.x17, some ⟨4311877632,4096,4096⟩), (.x18, some (con 4312270848)), (.x19, some (con 13)), (.x21, some (con 4311744512)), (.x22, some ⟨4312012800,8192,8192⟩), (.x23, some (con 8192)), (.x27, some (con 2199023255551))]
@@ -200,19 +196,19 @@ def loop12Mid2 : Env := [(.x5, some (con 0)), (.x8, some (con 4294971392)), (.x9
 def loop12Mid3 : Env := [(.x5, some (con 0)), (.x8, some (con 4294971392)), (.x9, some ⟨4312008704,8192,8192⟩), (.x10, some (con 0)), (.x11, some (con 64)), (.x12, some ⟨4311878624,4096,4096⟩), (.x13, some (con 0)), (.x14, some (con 4096)), (.x15, some (con 2048)), (.x17, some ⟨4311877632,4096,4096⟩), (.x18, some (con 4312270848)), (.x19, some (con 13)), (.x21, some (con 4311744512)), (.x22, some ⟨4312012800,8192,8192⟩), (.x23, some (con 8192)), (.x27, some (con 2199023255551))]
 def loop12Step : Env := [(.x5, some (con 0)), (.x8, some (con 4294971392)), (.x9, some ⟨4312016896,8192,8192⟩), (.x10, some (con 0)), (.x11, some (con 64)), (.x12, some ⟨4311879648,4096,4096⟩), (.x13, some (con 0)), (.x14, some (con 4096)), (.x15, some (con 2048)), (.x17, some ⟨4311881728,4096,4096⟩), (.x18, some (con 4312270848)), (.x19, some (con 13)), (.x21, some (con 4311744512)), (.x22, some ⟨4312020992,8192,8192⟩), (.x23, some (con 8192)), (.x27, some (con 2199023255551))]
 
-def loop12Latch : Site := ⟨247086,
+def loop12Latch : Site := ⟨247087,
   [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x9,some ⟨4312016896,8192,0⟩), (.x11,some (con 64)), (.x13,some (con 0)), (.x14,some (con 4096)), (.x15,some (con 2048)), (.x17,some ⟨4311881728,4096,0⟩), (.x18,some (con 4312270848)), (.x19,some (con 13)), (.x21,some (con 4311744512)), (.x22,some ⟨4312020992,8192,0⟩), (.x23,some (con 8192)), (.x27,some (con 2199023255551))]⟩
 
-def header13 : Site := ⟨247088,
+def header13 : Site := ⟨247089,
   [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x11,some (con 64)), (.x13,some (con 0)), (.x14,some (con 4096)), (.x15,some (con 2048)), (.x21,some (con 4311744512)), (.x23,some (con 8192)), (.x27,some (con 2199023255551))]⟩
 
 theorem entry12 : Path 0 header12 height12 11 0 :=
   plain 11 rfl (by decide) (by decide +kernel)
 
-private theorem l12c0 : SegC 31 0 245291 448 loop12Body.env loop12Mid1 1792 192 := SegC.of (by decide +kernel)
-private theorem l12c1 : SegC 31 0 245739 448 loop12Mid1 loop12Mid2 1792 192 := SegC.of (by decide +kernel)
-private theorem l12c2 : SegC 31 0 246187 448 loop12Mid2 loop12Mid3 1792 192 := SegC.of (by decide +kernel)
-private theorem l12c3 : SegC 31 0 246635 451 loop12Mid3 loop12Step 1795 192 := SegC.of (by decide +kernel)
+private theorem l12c0 : SegC 31 0 245292 448 loop12Body.env loop12Mid1 1792 192 := SegC.of (by decide +kernel)
+private theorem l12c1 : SegC 31 0 245740 448 loop12Mid1 loop12Mid2 1792 192 := SegC.of (by decide +kernel)
+private theorem l12c2 : SegC 31 0 246188 448 loop12Mid2 loop12Mid3 1792 192 := SegC.of (by decide +kernel)
+private theorem l12c3 : SegC 31 0 246636 451 loop12Mid3 loop12Step 1795 192 := SegC.of (by decide +kernel)
 
 theorem loop12Inner : Path 31 loop12Body loop12Latch 7171 768 :=
   unrollS (c := 7171) (q := 768) 0 1795 loop12Step
@@ -245,8 +241,8 @@ def loop13Latch : Site := ⟨249664,
 def header14 : Site := ⟨249666,
   [(.x5,some (con 0)), (.x8,some (con 4294971392)), (.x11,some (con 64)), (.x13,some (con 0)), (.x14,some (con 4096)), (.x15,some (con 2048)), (.x21,some (con 4311744512)), (.x23,some (con 8192)), (.x27,some (con 549755813887))]⟩
 
-theorem entry13 : Path 0 header13 height13 13 0 :=
-  plain 13 rfl (by decide) (by decide +kernel)
+theorem entry13 : Path 0 header13 height13 12 0 :=
+  plain 12 rfl (by decide) (by decide +kernel)
 
 private theorem l13c0 : SegC 15 0 247101 640 loop13Body.env loop13Mid1 3328 384 := SegC.of (by decide +kernel)
 private theorem l13c1 : SegC 15 0 247741 640 loop13Mid1 loop13Mid2 3328 384 := SegC.of (by decide +kernel)
@@ -518,7 +514,7 @@ def haltSite : Site := ⟨260860,
 theorem rootPath : Path 0 exitBlock haltSite 10 0 :=
   plain 10 rfl (by decide) (by decide +kernel)
 
-theorem upperPath : Path 0 header7 haltSite 5230443 473087 :=
+theorem upperPath : Path 0 header7 haltSite 5230189 473087 :=
   ((((fusionEntry.join fusionLoop).join ((entry9.join loop9).join (entry10.join (loop10.join entry11)))).join (((loop11.join entry12).join (loop12.join entry13)).join ((loop13.join entry14).join (loop14.join (entry15.join loop15))))).join ((((entry16.join loop16).join (entry17.join loop17)).join ((entry18.join loop18).join (entry19.join (loop19.join entry20)))).join (((loop20.join entry21).join (loop21.join (entry22.join loop22))).join ((entry23.join loop23).join (entry24.join (loop24.join rootPath))))))
 
 end C19B.Prover

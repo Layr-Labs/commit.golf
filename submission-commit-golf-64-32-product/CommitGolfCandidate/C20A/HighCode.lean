@@ -20,32 +20,80 @@ def fusionRow : List Act :=
   [.hash (f7 1) (highF 65536 32), .ld7 (highF 65536 48), .mask (con 70368744177663), .sd7 (highF 65536 48),
    .hash (f7 0) (highF 65536 0), .ld7 (highF 65536 16), .mask (con 70368744177663), .sd7 (highF 65536 16),
    .hash (highF 65536 0) (highF 65536 0), .ld7 (highF 65536 16), .mask (con 70368744177663), .sd7 (highF 65536 16)]
-def fusionOps := (batchOps 32 fusionRow 32).map (subActT 16)
+def fusionOps := (batchOps 256 fusionRow 256).map (subActT 2)
 
-theorem check_fusionEntry : Connects 0 header7 fusionStart 26 [] := by
+/-- A LUI changes a tracked payload register, but not the memory or tape cursor
+in a Way invariant. Check its immediate, register update, PC and cost directly. -/
+private theorem loadOffset {a z : Site} {b : Ctx} {t : Nat} {P : Inv} (r : Reg) (u : BitVec 20)
+    (lim : a.pc < 260861) (op : C19B.Prover.read a.pc = .LUI r u) (len : z.pc = a.pc+1)
+    (ok : link ((r, some (con (luiWord u).toNat)) :: a.env) z.env id id = true) :
+    Way b t a z 1 P P := by
+  intro s hs q pre c' tail
+  apply ordinary (direct hs.1 lim op (by simp)) (by simp) (n := execInstrBr s (.LUI r u)) rfl
+  apply tail _ q
+  · constructor
+    · rw [len]; exact pc_next hs.1 (by omega)
+    · apply link_ok ok (idF t 0) (idF t 0)
+      apply hs.2.set
+      intro f e; cases e
+      exact (val_con (word_lt _) _ _).symm
+  · simp only [execInstrBr,view_pc,view_reg]; exact pre
+
+private def before17 : Site := ⟨230485, fusionStart.env.filter fun e => e.1 != .x29 && e.1 != .x30⟩
+private def before18 : Site := ⟨230486, fusionStart.env.filter fun e => e.1 != .x30⟩
+
+theorem check_fusionEntry : Connects 0 header7 fusionStart 29 [] := by
   intro b t ht P Q tr
-  exact straight (ops := []) ht 26 rfl (by decide) (by decide +kernel) tr
+  have prefixWay : Way b t header7 before17 27 P Q :=
+    straight (ops := []) ht 27 rfl (by decide) (by decide +kernel) tr
+  have off17 : Way b t before17 before18 1 Q Q :=
+    loadOffset .x29 765 (by decide) (by decide +kernel) rfl (by decide +kernel)
+  have off18 : Way b t before18 fusionStart 1 Q Q :=
+    loadOffset .x30 810 (by decide) (by decide +kernel) rfl (by decide +kernel)
+  exact (prefixWay.join off17).join off18
 
-theorem check_fusionInner : Repeats 127 15 fusionBody fusionLatch 1217 fusionOps :=
-  unrolled (c := 1217) 15 545 fusionStep rfl (by decide) fusionPeriod
-    (by decide +kernel) (by decide +kernel) (by decide +kernel)
+private def fusionPart (lo cnt : Nat) : List Act :=
+  ((List.range cnt).flatMap fun k => fusionRow.map (subAct 256 (lo+k))).map (subActT 2)
 
-theorem check_fusionLoop : OuterRepeats 127 15 fusionStart header9 1217 fusionOps :=
-  outerWayJ (a₀ := fusionStart) (a := fusionBody) (latch := fusionLatch) (z := header9) 127 15 .x12 .x18 2062268
+private theorem fuseV0 : Seg 127 1 230487 630 fusionBody.env fuseMid1 1407 (fusionPart 0 37) :=
+  Seg.of (by decide +kernel)
+private theorem fuseV1 : Seg 127 1 231117 630 fuseMid1 fuseMid2 1407 (fusionPart 37 37) :=
+  Seg.of (by decide +kernel)
+private theorem fuseV2 : Seg 127 1 231747 630 fuseMid2 fuseMid3 1407 (fusionPart 74 37) :=
+  Seg.of (by decide +kernel)
+private theorem fuseV3 : Seg 127 1 232377 630 fuseMid3 fuseMid4 1407 (fusionPart 111 37) :=
+  Seg.of (by decide +kernel)
+private theorem fuseV4 : Seg 127 1 233007 630 fuseMid4 fuseMid5 1407 (fusionPart 148 37) :=
+  Seg.of (by decide +kernel)
+private theorem fuseV5 : Seg 127 1 233637 630 fuseMid5 fuseMid6 1407 (fusionPart 185 37) :=
+  Seg.of (by decide +kernel)
+private theorem fuseV6 : Seg 127 1 234267 579 fuseMid6 fusionStep 1293 (fusionPart 222 34) :=
+  Seg.of (by decide +kernel)
+
+private theorem fuseParts :
+    (((fusionPart 0 37) ++ ((fusionPart 37 37) ++ (fusionPart 74 37))) ++ (((fusionPart 111 37) ++ (fusionPart 148 37)) ++ ((fusionPart 185 37) ++ (fusionPart 222 34)))) =
+      fusionOps := by decide +kernel
+
+theorem check_fusionInner : Repeats 127 1 fusionBody fusionLatch 9735 fusionOps :=
+  unrolledS (c := 9735) 1 4359 fusionStep rfl (by decide) fusionPeriod
+    (fuseParts ▸ ((fuseV0.join (fuseV1.join fuseV2)).join ((fuseV3.join fuseV4).join (fuseV5.join fuseV6)))) (by decide +kernel) (by decide +kernel)
+
+theorem check_fusionLoop : OuterRepeats 127 1 fusionStart header9 9735 fusionOps :=
+  outerWayJ (a₀ := fusionStart) (a := fusionBody) (latch := fusionLatch) (z := header9) 127 1 .x12 .x18 2062276
     rfl (by decide +kernel) check_fusionInner rfl (by decide) rfl rfl rfl rfl
     (by decide +kernel) (by decide +kernel) fusionTest
 
-theorem check_entry9 : Connects 0 header9 height9 16 (headerOps 9) := by
+theorem check_entry9 : Connects 0 header9 height9 17 (headerOps 9) := by
   intro b t ht P Q tr
-  exact straight (ops := (headerOps 9)) ht 16 rfl (by decide) (by decide +kernel) tr
+  exact straight (ops := (headerOps 9)) ht 17 rfl (by decide) (by decide +kernel) tr
 
 private def h9Ops (lo cnt : Nat) : List Act :=
   ((List.range cnt).flatMap fun k => (hardOps 32768 9 3 235).map (subAct 128 (lo + k))).map (subActT 2)
 
-private theorem cl9c0 : Seg 127 1 239222 352 loop9Body.env loop9Mid1 1024 (h9Ops 0 32) := Seg.of (by decide +kernel)
-private theorem cl9c1 : Seg 127 1 239574 352 loop9Mid1 loop9Mid2 1024 (h9Ops 32 32) := Seg.of (by decide +kernel)
-private theorem cl9c2 : Seg 127 1 239926 352 loop9Mid2 loop9Mid3 1024 (h9Ops 64 32) := Seg.of (by decide +kernel)
-private theorem cl9c3 : Seg 127 1 240278 355 loop9Mid3 loop9Step 1027 (h9Ops 96 32) := Seg.of (by decide +kernel)
+private theorem cl9c0 : Seg 127 1 239224 352 loop9Body.env loop9Mid1 1024 (h9Ops 0 32) := Seg.of (by decide +kernel)
+private theorem cl9c1 : Seg 127 1 239576 352 loop9Mid1 loop9Mid2 1024 (h9Ops 32 32) := Seg.of (by decide +kernel)
+private theorem cl9c2 : Seg 127 1 239928 352 loop9Mid2 loop9Mid3 1024 (h9Ops 64 32) := Seg.of (by decide +kernel)
+private theorem cl9c3 : Seg 127 1 240280 355 loop9Mid3 loop9Step 1027 (h9Ops 96 32) := Seg.of (by decide +kernel)
 
 private theorem cl9eq : (h9Ops 0 32 ++ h9Ops 32 32) ++ (h9Ops 64 32 ++ h9Ops 96 32) =
     (batchOps 128 (hardOps 32768 9 3 235) 128).map (subActT 2) := by decide +kernel
@@ -73,10 +121,10 @@ theorem check_entry10 : Connects 0 header10 height10 11 (headerOps 10) := by
 private def h10Ops (lo cnt : Nat) : List Act :=
   ((List.range cnt).flatMap fun k => (hardOps 16384 10 3 235).map (subAct 128 (lo + k))).map (subActT 1)
 
-private theorem cl10c0 : Seg 127 0 242057 352 loop10Body.env loop10Mid1 1024 (h10Ops 0 32) := Seg.of (by decide +kernel)
-private theorem cl10c1 : Seg 127 0 242409 352 loop10Mid1 loop10Mid2 1024 (h10Ops 32 32) := Seg.of (by decide +kernel)
-private theorem cl10c2 : Seg 127 0 242761 352 loop10Mid2 loop10Mid3 1024 (h10Ops 64 32) := Seg.of (by decide +kernel)
-private theorem cl10c3 : Seg 127 0 243113 355 loop10Mid3 loop10Step 1027 (h10Ops 96 32) := Seg.of (by decide +kernel)
+private theorem cl10c0 : Seg 127 0 242059 352 loop10Body.env loop10Mid1 1024 (h10Ops 0 32) := Seg.of (by decide +kernel)
+private theorem cl10c1 : Seg 127 0 242411 352 loop10Mid1 loop10Mid2 1024 (h10Ops 32 32) := Seg.of (by decide +kernel)
+private theorem cl10c2 : Seg 127 0 242763 352 loop10Mid2 loop10Mid3 1024 (h10Ops 64 32) := Seg.of (by decide +kernel)
+private theorem cl10c3 : Seg 127 0 243115 355 loop10Mid3 loop10Step 1027 (h10Ops 96 32) := Seg.of (by decide +kernel)
 
 private theorem cl10eq : (h10Ops 0 32 ++ h10Ops 32 32) ++ (h10Ops 64 32 ++ h10Ops 96 32) =
     (batchOps 128 (hardOps 16384 10 3 235) 128).map (subActT 1) := by decide +kernel
@@ -97,17 +145,17 @@ theorem check_loop10 : OuterRepeats 127 0 height10 header11 4099
       rw [hr,hz]; simp only [F.val,F.raw,con,modulus]; omega)
 
 
-theorem check_entry11 : Connects 0 header11 height11 13 (headerOps 11) := by
+theorem check_entry11 : Connects 0 header11 height11 12 (headerOps 11) := by
   intro b t ht P Q tr
-  exact straight (ops := (headerOps 11)) ht 13 rfl (by decide) (by decide +kernel) tr
+  exact straight (ops := (headerOps 11)) ht 12 rfl (by decide) (by decide +kernel) tr
 
 private def h11Ops (lo cnt : Nat) : List Act :=
   ((List.range cnt).flatMap fun k => (hardOps 8192 11 6 233).map (subAct 128 (lo + k))).map (subActT 1)
 
-private theorem cl11c0 : Seg 63 0 243483 448 loop11Body.env loop11Mid1 1792 (h11Ops 0 32) := Seg.of (by decide +kernel)
-private theorem cl11c1 : Seg 63 0 243931 448 loop11Mid1 loop11Mid2 1792 (h11Ops 32 32) := Seg.of (by decide +kernel)
-private theorem cl11c2 : Seg 63 0 244379 448 loop11Mid2 loop11Mid3 1792 (h11Ops 64 32) := Seg.of (by decide +kernel)
-private theorem cl11c3 : Seg 63 0 244827 451 loop11Mid3 loop11Step 1795 (h11Ops 96 32) := Seg.of (by decide +kernel)
+private theorem cl11c0 : Seg 63 0 243484 448 loop11Body.env loop11Mid1 1792 (h11Ops 0 32) := Seg.of (by decide +kernel)
+private theorem cl11c1 : Seg 63 0 243932 448 loop11Mid1 loop11Mid2 1792 (h11Ops 32 32) := Seg.of (by decide +kernel)
+private theorem cl11c2 : Seg 63 0 244380 448 loop11Mid2 loop11Mid3 1792 (h11Ops 64 32) := Seg.of (by decide +kernel)
+private theorem cl11c3 : Seg 63 0 244828 451 loop11Mid3 loop11Step 1795 (h11Ops 96 32) := Seg.of (by decide +kernel)
 
 private theorem cl11eq : (h11Ops 0 32 ++ h11Ops 32 32) ++ (h11Ops 64 32 ++ h11Ops 96 32) =
     (batchOps 128 (hardOps 8192 11 6 233) 128).map (subActT 1) := by decide +kernel
@@ -135,10 +183,10 @@ theorem check_entry12 : Connects 0 header12 height12 11 (headerOps 12) := by
 private def h12Ops (lo cnt : Nat) : List Act :=
   ((List.range cnt).flatMap fun k => (hardOps 4096 12 6 233).map (subAct 128 (lo + k))).map (subActT 1)
 
-private theorem cl12c0 : Seg 31 0 245291 448 loop12Body.env loop12Mid1 1792 (h12Ops 0 32) := Seg.of (by decide +kernel)
-private theorem cl12c1 : Seg 31 0 245739 448 loop12Mid1 loop12Mid2 1792 (h12Ops 32 32) := Seg.of (by decide +kernel)
-private theorem cl12c2 : Seg 31 0 246187 448 loop12Mid2 loop12Mid3 1792 (h12Ops 64 32) := Seg.of (by decide +kernel)
-private theorem cl12c3 : Seg 31 0 246635 451 loop12Mid3 loop12Step 1795 (h12Ops 96 32) := Seg.of (by decide +kernel)
+private theorem cl12c0 : Seg 31 0 245292 448 loop12Body.env loop12Mid1 1792 (h12Ops 0 32) := Seg.of (by decide +kernel)
+private theorem cl12c1 : Seg 31 0 245740 448 loop12Mid1 loop12Mid2 1792 (h12Ops 32 32) := Seg.of (by decide +kernel)
+private theorem cl12c2 : Seg 31 0 246188 448 loop12Mid2 loop12Mid3 1792 (h12Ops 64 32) := Seg.of (by decide +kernel)
+private theorem cl12c3 : Seg 31 0 246636 451 loop12Mid3 loop12Step 1795 (h12Ops 96 32) := Seg.of (by decide +kernel)
 
 private theorem cl12eq : (h12Ops 0 32 ++ h12Ops 32 32) ++ (h12Ops 64 32 ++ h12Ops 96 32) =
     (batchOps 128 (hardOps 4096 12 6 233) 128).map (subActT 1) := by decide +kernel
@@ -159,9 +207,9 @@ theorem check_loop12 : OuterRepeats 31 0 height12 header13 7171
       rw [hr,hz]; simp only [F.val,F.raw,con,modulus]; omega)
 
 
-theorem check_entry13 : Connects 0 header13 height13 13 (headerOps 13) := by
+theorem check_entry13 : Connects 0 header13 height13 12 (headerOps 13) := by
   intro b t ht P Q tr
-  exact straight (ops := (headerOps 13)) ht 13 rfl (by decide) (by decide +kernel) tr
+  exact straight (ops := (headerOps 13)) ht 12 rfl (by decide) (by decide +kernel) tr
 
 private def h13Ops (lo cnt : Nat) : List Act :=
   ((List.range cnt).flatMap fun k => (hardOps 2048 13 12 231).map (subAct 128 (lo + k))).map (subActT 1)
