@@ -31,11 +31,11 @@ theorem Stable.rest {s t : MachineState} (a : Stable s t) : Rest s t :=
   ⟨a.frame,a.x5,a.x9,a.x16,a.x18,a.x20,a.x21,a.x25,a.x28,a.x14,a.x17,a.hi⟩
 
 /-- The loop constants, set once before the record loop: the heap base offset by one
-node (`x17`, so a sibling address above height 6 is one `XOR`), the 48-bit tag mask (`x14`)
+node (`x17`, so a sibling address above height 6 is one `XOR`), the 46-bit remainder mask (`x14`)
 and `Hi`: the block stride 92160 (`x4`), the pair stride, the first digest address, the
 address of block 0's odd height-6 root (`x8`), the leaf heap offset and a shift constant. -/
 def Consts (s : MachineState) : Prop :=
-  s.getReg .x17 = 4311744544 ∧ s.getReg .x14 = 281474976710655 ∧
+  s.getReg .x17 = 4311744544 ∧ s.getReg .x14 = 70368744177663 ∧
     Hi s = (92160#64, 208#64, 4848615600#64, 4848661168#64, 16777216#64, 26#64)
 
 theorem Consts.pc {s : MachineState} (h : Consts s) (x : Word) : Consts (s.setPC x) :=
@@ -73,7 +73,7 @@ def RecordBody : Prop :=
    s.getReg .x5 = 0 → s.getReg .x9 = 4311744512 → s.getReg .x28 = 4848615424 →
    s.getReg .x18 = bv i → Readable i → (s.getMem (s.getReg .x18)).toNat < 16777216 →
    Consts s → u < 64 → Space a 392 → Space b 80 →
-   ∃ d, d ≤ 568+5*((u+575)/64) ∧ Seg s d 30 (fun v => At 3422 v ∧ Rest s v ∧
+   ∃ d, d ≤ 566+5*((u+575)/64) ∧ Seg s d 30 (fun v => At 3422 v ∧ Rest s v ∧
       Cursor a (b+8*((u+575)/64)) ((u+575)%64) v)
 
 end C19B.Op

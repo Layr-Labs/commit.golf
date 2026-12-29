@@ -116,10 +116,10 @@ theorem sibling_fits (c : Compression) (T : DigestTape) (i : Index) {h : Nat} (g
     norm_num at range
     split_ifs <;> first | omega | decide
 
-/-- The 48-bit mask agrees with the field mask on every retained sibling of an honest trapdoor. -/
+/-- The 46-bit mask agrees with the field mask on every retained sibling of an honest trapdoor. -/
 theorem sibling_mask {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) (i : Index) {s : MachineState} {h w y : Nat}
-    (ge : 8 ≤ h) (le : h ≤ 14) (width : levelWidth h = 192+w) (hr : 0 < w) (sm : w ≤ 48)
+    (ge : 8 ≤ h) (le : h ≤ 14) (width : levelWidth h = 192+w) (hr : 0 < w) (sm : w ≤ 46)
     (al : y%8=0)
     (read : readBuffer s y 32 = nodes (sparse r.2) o.compression (((LENGTH+i.val)/2^h) ^^^ 1)) :
     s.getMem (bv (y+16)) &&& tagMask = maskRemainder (s.getMem (bv (y+16))) w := by
@@ -134,7 +134,7 @@ theorem sibling_mask {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r
       simp [Nat.xor_assoc] at e
       omega
     · exact z
-  exact mask48_fit hr sm al read (read_low ok.2 _ pos)
+  exact mask46_fit hr sm al read (read_low ok.2 _ pos)
     (width ▸ sibling_fits o.compression _ i ge le)
 
 /-- The height-6 sibling of leaf `i` is the other root in the hole of its 128-leaf block. -/
@@ -184,13 +184,14 @@ private theorem streams_trim {r lag b : Nat} {t : MachineState} {fs : Fields} {v
 end
 
 theorem emitBT (o : Oracle) {s : MachineState} {lag b p y r : Nat} {fs : Fields} {val : Digest}
-    (pc : At p s) (cov : covers p (fieldBT lag r) = true) (bd : p+18 ≤ 4937)
+    (pc : At p s) (cov : covers p (fieldBT lag r) = true) (bd : p+17 ≤ 4937)
     (dal : lag%8=0) (ds : lag+24 < 2048)
-    (hr : 0 < r) (small : r < 64) (k64 : s.getReg .x11 = 64) (h : StreamsL lag (shadow s) b fs)
+    (hr : 0 < r) (small : r < 64) (k64 : s.getReg .x11 = 64) (mask : s.getReg .x14 = tagMask)
+    (h : StreamsL lag (shadow s) b fs)
     (room : Room b (fs++[(192+r,val)])) (hy : s.getReg .x0 = bv y)
     (al : y%8=0) (sep : y+32 ≤ proofBase)
     (read : GradedParent.C2.T.Rows.narrowStore (readBuffer s y 32) = val) (width : 192+r = 238) :
-    Reaches o s (fun t => At (p+18) t ∧ Stable s t ∧ StreamsL (lag+24) t b (fs++[(192+r,val)]) ∧
+    Reaches o s (fun t => At (p+17) t ∧ Stable s t ∧ StreamsL (lag+24) t b (fs++[(192+r,val)]) ∧
       ∀ z : Word, z.toNat < proofBase → t.mem z = s.mem z) := by
   have aw := room.left.fast
   have bw := room.left.slow
@@ -206,7 +207,16 @@ theorem emitBT (o : Oracle) {s : MachineState} {lag b p y r : Nat} {fs : Fields}
       ((slowBits fs).length % 64) s :=
     ⟨(shadow_reg s (by decide)).symm.trans c.fast,(shadow_reg s (by decide)).symm.trans c.slow,
       (shadow_x23 s).symm.trans c.used⟩
-  apply (field_cutBT o pc cov bd (by omega) small k64 cx back dal ds hy aw bw
+  have fit (x : Word) : x &&& s.getReg .x14 = maskRemainder x r := by
+    rw [mask,show r = 46 by omega]
+    apply BitVec.eq_of_getLsbD_eq
+    intro j hj
+    rw [BitVec.getLsbD_and,mask_remainder_bits x 46 j (by decide) (by decide)]
+    rw [Bool.and_comm]
+    have bit : tagMask.getLsbD j = decide (j < 46) := by
+      interval_cases j <;> decide
+    rw [bit]
+  apply (field_cutBT o pc cov bd (by omega) small k64 (fit _) cx back dal ds hy aw bw
     ⟨by unfold proofBase at sep;omega,al⟩ (sep.trans aw.1)).reaches.imp
   rintro t ⟨pt,e⟩
   refine ⟨pt,e.stable,?_,e.frame aw bw⟩
@@ -220,7 +230,7 @@ the block hole using the carried block base; height seven comes from the neighbo
 theorem pair_stageN {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) (i : Index) {d w1 w2 : Nat} {h1 h2 : BitVec 6}
     (code1 : covers (3237+3) (fieldA d w1) = true)
-    (code2 : covers (3237+27) (fieldBT (d+24) w2) = true)
+    (code2 : covers (3237+28) (fieldBT (d+24) w2) = true)
     (dal : d%8=0) (ds : d+48 < 2048) (e1 : h1.toNat = 6)
     (ge2 : 7 ≤ h2.toNat) (le2 : h2.toNat ≤ 7)
     (width1 : levelWidth h1.toNat = 192+w1) (width2 : levelWidth h2.toNat = 192+w2)
@@ -275,7 +285,7 @@ theorem pair_stageN {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r 
     st2.x11.trans prev.2.1,st2.rest.x17.trans prev.2.2.1,st2.rest.x14.trans prev.2.2.2.1,
     (congrArg (fun h : Word × Word × Word × Word × Word × Word => h.2.2.2.2.2) st2.rest.hi).trans prev.2.2.2.2⟩
   have width7 : 192+w2 = 238 := width2.symm.trans (by rw [h7]; rfl)
-  apply (emitBT o pw code2 (by omega) (by omega) (by omega) hr2 sm2 gw.2.1 (kw.stream wv room.left)
+  apply (emitBT o pw code2 (by omega) (by omega) (by omega) hr2 sm2 gw.2.1 gw.2.2.2.1 (kw.stream wv room.left)
     room ptr2 (by decide) (by unfold proofBase;omega) read width7).imp
   rintro z ⟨pz,sz,wz,keep2⟩
   exact ⟨pz,Stable.taggedK sz gw,(frv.trans kw.frame).trans ⟨sz.rest,fun y _ hi => keep2 y hi⟩,wz⟩
@@ -288,7 +298,7 @@ theorem pair_stageM {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r 
     (bd : p+40 ≤ 4937) (dal : d%8=0) (ds : d+48 < 2048) (ge1 : 8 ≤ h1.toNat) (le1 : h1.toNat ≤ 14)
     (ge2 : 8 ≤ h2.toNat) (le2 : h2.toNat ≤ 14)
     (width1 : levelWidth h1.toNat = 192+w1) (width2 : levelWidth h2.toNat = 192+w2)
-    (hr1 : 0 < w1) (sm1 : w1 ≤ 48) (hr2 : 0 < w2) (sm2 : w2 ≤ 48) :
+    (hr1 : 0 < w1) (sm1 : w1 ≤ 46) (hr2 : 0 < w2) (sm2 : w2 ≤ 46) :
     Stage d (d+48) o r.2 (TaggedK i) (TaggedK i) p (p+40)
       [sibling r.2 o i h1.toNat, sibling r.2 o i h2.toNat] := by
   intro s b fs pc pre stored stream room
@@ -335,7 +345,7 @@ theorem high_stageM {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r 
     (ok : Matches o m salts r) (i : Index) {d p w : Nat} {h : BitVec 6}
     (loc : covers p (highX h) = true) (code : covers (p+3) (fieldM d w) = true)
     (bd : p+21 ≤ 4937) (dal : d%8=0) (ds : d+24 < 2048) (ge : 8 ≤ h.toNat) (le : h.toNat ≤ 14) (width : levelWidth h.toNat = 192+w)
-    (hr : 0 < w) (sm : w ≤ 48) :
+    (hr : 0 < w) (sm : w ≤ 46) :
     Stage d (d+24) o r.2 (TaggedK i) (TaggedK i) p (p+21) [sibling r.2 o i h.toNat] := by
   intro s b fs pc pre stored stream room
   obtain ⟨small,ptr⟩ := high_ptr (s := s) pre (h := h) (by omega)
@@ -363,7 +373,7 @@ theorem high_stageMZ {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r
     (ok : Matches o m salts r) (i : Index) {d p w : Nat} {h : BitVec 6}
     (loc : covers p (highX h) = true) (code : covers (p+3) (fieldMZ d w) = true)
     (bd : p+20 ≤ 4937) (dal : d%8=0) (ds : d+24 < 2048) (ge : 8 ≤ h.toNat) (le : h.toNat ≤ 14) (width : levelWidth h.toNat = 192+w)
-    (hr : 0 < w) (sm : w ≤ 48) (k7 : (26#64 : Word) = bv (64-w)) :
+    (hr : 0 < w) (sm : w ≤ 46) (k7 : (26#64 : Word) = bv (64-w)) :
     Stage d (d+24) o r.2 (TaggedK i) (TaggedK i) p (p+20) [sibling r.2 o i h.toNat] := by
   intro s b fs pc pre stored stream room
   obtain ⟨small,ptr⟩ := high_ptr (s := s) pre (h := h) (by omega)

@@ -52,7 +52,7 @@ theorem cached_target (i : Index) :
   · rw [Nat.xor_one_of_odd (Nat.odd_iff.mpr (by omega : (16777216+i.val)/32 % 2 = 1))]; split <;> omega
 
 /-- The same ROM-checked paths in the fixed-oracle evaluator. -/
-private theorem cache_fixed_walk (o : Oracle) {s t : MachineState} {n : Nat}
+theorem cache_fixed_walk (o : Oracle) {s t : MachineState} {n : Nat}
     (h : CacheWalk s t n) : FixedCut o s n n 0 (· = t) := by
   induction h with
   | done => exact ⟨_,rfl,fun _ => by simp [Execution.charge]⟩

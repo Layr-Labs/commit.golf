@@ -9,13 +9,13 @@ set_option maxHeartbeats 1200000
 set_option maxRecDepth 8192
 set_option exponentiation.threshold 2048
 
-/-! Values of the `AND`-masked writers. The 48-bit mask agrees with the field's own
-remainder mask whenever bits `r..48` of the packed word are clear, which holds for a
+/-! Values of the `AND`-masked writers. The 46-bit mask agrees with the field's own
+remainder mask whenever bits `r..45` of the packed word are clear, which holds for a
 stored node whose honest value fits its field, tagged or not. -/
 
-def tagMask : Word := 281474976710655
+def tagMask : Word := 70368744177663
 
-theorem mask48_fit {s : MachineState} {y r : Nat} {val honest : Digest} (hr : 0 < r) (small : r ≤ 48)
+theorem mask46_fit {s : MachineState} {y r : Nat} {val honest : Digest} (hr : 0 < r) (small : r ≤ 46)
     (al : y%8=0) (read : readBuffer s y 32 = val)
     (low : GradedParent.C2.T.drop240 val = GradedParent.C2.T.drop240 honest)
     (top : (GradedParent.C2.T.swapW23 honest).toNat < 2^(192+r)) :
@@ -26,8 +26,8 @@ theorem mask48_fit {s : MachineState} {y r : Nat} {val honest : Digest} (hr : 0 
   rw [← w]
   apply BitVec.eq_of_toNat_eq
   have lhs : (val.extractLsb' (64*2) 64 &&& tagMask).toNat
-      = (val.extractLsb' (64*2) 64).toNat % 2^48 := by
-    rw [BitVec.toNat_and,show tagMask.toNat = 2^48-1 by decide,Nat.and_two_pow_sub_one_eq_mod]
+      = (val.extractLsb' (64*2) 64).toNat % 2^46 := by
+    rw [BitVec.toNat_and,show tagMask.toNat = 2^46-1 by decide,Nat.and_two_pow_sub_one_eq_mod]
   have rhs : (maskRemainder (val.extractLsb' (64*2) 64) r).toNat
       = (val.extractLsb' (64*2) 64).toNat % 2^r := by
     have sh : (64 - r) % 64 = 64 - r := Nat.mod_eq_of_lt (by omega)
@@ -40,8 +40,8 @@ theorem mask48_fit {s : MachineState} {y r : Nat} {val honest : Digest} (hr : 0 
   intro k
   simp only [Nat.testBit_mod_two_pow]
   by_cases k1 : k < r
-  · simp [k1,show k < 48 by omega]
-  · by_cases k2 : k < 48
+  · simp [k1,show k < 46 by omega]
+  · by_cases k2 : k < 46
     · have bit : (val.extractLsb' (64*2) 64).toNat.testBit k = false := by
         rw [← BitVec.getLsbD, BitVec.getLsbD_extractLsb']
         simp only [show k < 64 by omega, decide_true, Bool.true_and]
@@ -522,8 +522,8 @@ theorem write_first_valuesBT {s : MachineState} {e a b u y d r : Nat}
     (sep : y+32 ≤ a) (used : u < 64) :
     let t := seq s (writeFirstBT d r)
     t.mem = (storeFast s a y).mem ∧
-    t.getReg .x1 = maskRemainder (s.getMem (bv (y+16))) r ∧
-    t.getReg .x24 = (s.getReg .x24 ||| (maskRemainder (s.getMem (bv (y+16))) r <<< u)) := by
+    t.getReg .x1 = (s.getMem (bv (y+16)) &&& s.getReg .x14) ∧
+    t.getReg .x24 = (s.getReg .x24 ||| ((s.getMem (bv (y+16)) &&& s.getReg .x14) <<< u)) := by
   have addOff (base : Nat) (off : Nat) (h : off < 2048) :
       bv base + signExtend12 (BitVec.ofNat 12 off) = bv (base+off) := by
     rw [smallOff h]
@@ -553,19 +553,20 @@ theorem write_first_valuesBT {s : MachineState} {e a b u y d r : Nat}
     MachineState.getMem_setMem_ne d8, MachineState.getMem_setMem_ne d16,
     MachineState.getMem_setMem_ne d16', MachineState.getMem_setMem_ne d16'',
     MachineState.getMem_setMem_ne d24, MachineState.getMem_setMem_ne d24',
-    storeFast, maskRemainder, Nat.reducePow, and_true]
+    storeFast, Nat.reducePow, and_true]
   rfl
 
 theorem field_cutBT (o : Oracle) {p e d a b u y r : Nat} {s : MachineState}
-    (pc : At p s) (cov : covers p (fieldBT d r) = true) (bd : p+18 ≤ 4937)
+    (pc : At p s) (cov : covers p (fieldBT d r) = true) (bd : p+17 ≤ 4937)
     (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
+    (fit : s.getMem (bv (y+16)) &&& s.getReg .x14 = maskRemainder (s.getMem (bv (y+16))) r)
     (c : CursorX e b u s) (ha : e+d = a) (dal : d%8=0) (ds : d+24 < 2048)
     (hy : s.getReg .x0 = bv y) (aw : Window a) (bw : Window b)
     (yw : Readable y) (sep : y+32 ≤ a) :
-    FixedCut o s (13+5*((u+r)/64)) (13+5*((u+r)/64)) 0
-      (fun v => At (p+18) v ∧ Emitted e s v a b u y r) := by
+    FixedCut o s (12+5*((u+r)/64)) (12+5*((u+r)/64)) 0
+      (fun v => At (p+17) v ∧ Emitted e s v a b u y r) := by
   rw [fieldBT,covers_append] at cov
-  rw [show 13+5*((u+r)/64) = 12+(1+5*((u+r)/64)) by omega]
+  rw [show 12+5*((u+r)/64) = 11+(1+5*((u+r)/64)) by omega]
   have aw' : Window (e+d) := by rw [ha]; exact aw
   let t := seq s (writeFirstBT d r)
   have stable : Stable s t := ⟨frameBT r c.fast aw' ds,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
@@ -578,7 +579,7 @@ theorem field_cutBT (o : Oracle) {p e d a b u y r : Nat} {s : MachineState}
     (m := 1+5*((u+r)/64)) (d := 1+5*((u+r)/64)) (r := 0) ?_
   rintro _ ⟨pt,rfl⟩
   apply (tail_cutB o pt cov.2 (by simp only [writeFirstBT,List.length_cons,List.length_nil]; omega)
-    hu small bw stable cur num (stable.x11.trans k64) vals.1 vals.2.1 vals.2.2).imp
+    hu small bw stable cur num (stable.x11.trans k64) vals.1 (vals.2.1.trans fit) (by rw [vals.2.2,fit])).imp
   rintro v ⟨pv,ev⟩
   exact ⟨by simpa [writeFirstBT] using pv,ev⟩
 

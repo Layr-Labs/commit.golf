@@ -122,7 +122,7 @@ theorem leaf_fits (c : Compression) (T : DigestTape) {n : Nat} (lo : 256 ≤ n) 
   split_ifs <;> first | omega | decide
 
 /-- Masked frontier writer: the stored node may carry a commitment tag in its top bits,
-which the 48-bit mask left in `x14` by the record loop removes. -/
+which the 46-bit mask left in `x14` by the record loop removes. -/
 theorem front_fieldM {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {R : Published}
     (ok : Matches o m salts R) {b len a n p r : Nat} {fs : Fields} {ns : List Nat}
     {s : MachineState} (pc : At p s) (h : FrontK R.2 b len a fs ns s)
@@ -132,10 +132,10 @@ theorem front_fieldM {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {R
     (kc : s.getReg .x13 = bv (64+r))
     (cov : covers p (fieldMI 0 r .x13) = true) (covB : covers (p+17) bumpF = true) (bd : p+18 ≤ 4937) :
     Reaches o s (fun t => At (p+18) t ∧ FrontK R.2 b len a (fs++[capField R.2 o n]) ns t) := by
-  have hr : 0 < r ∧ r ≤ 48 := by unfold capWidth at size; split at size <;> omega
+  have hr : 0 < r ∧ r ≤ 46 := by unfold capWidth at size; split at size <;> omega
   have hf := h.front
   have read := hf.stored.heap o.compression n (by omega)
-  have fit := mask48_fit hr.1 hr.2 (by omega) read (read_low ok.2 _ (by omega))
+  have fit := mask46_fit hr.1 hr.2 (by omega) read (read_low ok.2 _ (by omega))
     (size ▸ leaf_fits o.compression _ ge hn)
   unfold capField at room ⊢
   rw [size] at room ⊢

@@ -215,33 +215,6 @@ private theorem getBit (z : Word) (j : Nat) :
   obtain ⟨n,hn,lt⟩ := bit1 (z >>> j)
   rw [hn,and1 hn lt,BitVec.toNat_ushiftRight,Nat.shiftRight_eq_div_pow]
 
-/-- Move bit j to the sign position and replicate it across the word. -/
-private theorem signMask (z : Word) (j n : Nat) (h : j+n=63) :
-    BitVec.sshiftRight (z <<< n) 63 = 0#64 - ((z >>> j) &&& signExtend12 1) := by
-  have bit : (z >>> j) &&& signExtend12 1 = if z.getLsbD j then 1#64 else 0#64 := by
-    rw [show signExtend12 1 = 1#64 by decide]
-    apply BitVec.eq_of_getLsbD_eq
-    intro i hi
-    cases e : z.getLsbD j <;> cases i <;>
-      simp [BitVec.getLsbD_and,BitVec.getLsbD_ushiftRight,BitVec.getLsbD_one,e]
-  rw [bit]
-  have msb : (z <<< n).msb = z.getLsbD j := by
-    rw [BitVec.msb_eq_getLsbD_last,BitVec.getLsbD_shiftLeft]
-    simp [show 64-1-n=j by omega,show n ≤ 64-1 by omega]
-  apply BitVec.eq_of_getLsbD_eq
-  intro i hi
-  rw [BitVec.getLsbD_sshiftRight,msb]
-  have eq : (if 63+i < 64 then (z <<< n).getLsbD (63+i) else z.getLsbD j) = z.getLsbD j := by
-    split
-    · have : i = 0 := by omega
-      subst i; exact msb
-    · rfl
-  rw [eq]
-  cases e : z.getLsbD j
-  · simp [Nat.not_le.mpr hi]
-  · rw [ite_eq_left rfl,show 0#64 - 1#64 = BitVec.allOnes 64 by decide,BitVec.getLsbD_allOnes]
-    simp [Nat.not_le.mpr hi,hi]
-
 theorem cache_regs {s : MachineState} (lo : Low s) (k : Consts s) :
     let i := (s.getReg .x19).toNat
     let t := cacheState s
@@ -355,17 +328,64 @@ theorem pair45 : Piece (fun s => (Low s ∧ ∃ x, RootIn x s) ∧ Consts s)
   rw [← rem,show b+8*((u+(48+48))/64) = b+8*((u+48)/64)+8*(((u+48)%64+48)/64) by omega]
   exact cw
 
-/-- Height seven is transient during commitment. Rebuild it separately
-from the other block, after emitting the two cached lower fields. Bit 7
-selects the sign of the stride relative to the block cursor still in x12. -/
-def sevenCode : List Instr := [
-  .SLLI .x1 .x19 56, .SRAI .x1 .x1 63, .XOR .x3 .x1 .x4, .SUB .x3 .x3 .x1,
-  .ADD .x10 .x12 .x3,
-  .ADDI .x10 .x10 4064,.ADDI .x12 .x0 0]
-theorem seven_code : covers 3256 sevenCode = true := by decide +kernel
-theorem seven_ok (s : MachineState) : linearOK s sevenCode := by
-  simp only [sevenCode,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
-    instructionCycles,↓reduceIte,pcSet]; simp
+/-- Reuse the cursor carried through the preceding pair. The public bit
+selects one ADD or SUB; both arms use six ordinary instructions including
+the join jump on the low arm or the padding ADDI on the high arm. -/
+private def sevenFinish (s : MachineState) (a : Word) : MachineState :=
+  let t := s.setReg .x1 (s.getReg .x19 &&& signExtend12 128)
+  let b := (t.setReg .x10 a).setPC 17144
+  let u := (b.setReg .x10 (b.getReg .x10 + signExtend12 4064)).setPC 17148
+  (u.setReg .x12 0).setPC 17152
+
+def sevenState (s : MachineState) : MachineState :=
+  sevenFinish s (if (s.getReg .x19).toNat / 128 % 2 = 0 then s.getReg .x12 + s.getReg .x4
+                 else s.getReg .x12 - s.getReg .x4)
+
+private theorem strideBit (x : Word) :
+    x &&& signExtend12 128 = bv (128 * (x.toNat / 128 % 2)) := by
+  have eq : x &&& signExtend12 128 = ((x >>> (7 : Nat)) &&& signExtend12 1) <<< (7 : Nat) := by
+    rw [show signExtend12 128 = 128#64 by decide, show signExtend12 1 = 1#64 by decide]
+    apply BitVec.eq_of_getLsbD_eq
+    intro j hj
+    simp only [BitVec.getLsbD_and,BitVec.getLsbD_shiftLeft,BitVec.getLsbD_ushiftRight,
+      BitVec.getLsbD_ofNat]
+    interval_cases j <;> simp [Nat.testBit]
+  rw [eq,getBit,show (2:Nat)^7 = 128 by decide]
+  rcases Nat.mod_two_eq_zero_or_one (x.toNat / 128) with h|h <;> rw [h] <;> decide
+
+theorem seven_walk {s : MachineState} (pc : At 3256 s) : CacheWalk s (sevenState s) 6 := by
+  have hpc : s.pc = 17120#64 := by apply BitVec.eq_of_toNat_eq; exact pc
+  let u := (s.setReg .x1 (s.getReg .x19 &&& signExtend12 128)).setPC 17124
+  have entry : ordinaryStep s (.base (.ANDI .x1 .x19 128)) = some u := by
+    simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,hpc]; rfl
+  refine CacheWalk.step (n:=5) (i:=.ANDI .x1 .x19 128) pc (by decide +kernel) (by simp) entry rfl ?_
+  have mask : u.getReg .x1 = bv (128 * ((s.getReg .x19).toNat / 128 % 2)) := strideBit _
+  rcases Nat.mod_two_eq_zero_or_one ((s.getReg .x19).toNat / 128) with h|h
+  · let v := u.setPC 17128
+    let a := (v.setReg .x10 (s.getReg .x12 + s.getReg .x4)).setPC 17132
+    let b := a.setPC 17144
+    let t := (b.setReg .x10 (b.getReg .x10 + signExtend12 4064)).setPC 17148
+    have br : ordinaryStep u (.base (.BNE .x1 .x0 12)) = some v := by
+      simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,mask,h]; rfl
+    refine CacheWalk.step (p:=3257) (n:=4) (i:=.BNE .x1 .x0 12) rfl (by decide +kernel) (by simp) br rfl ?_
+    refine CacheWalk.step (p:=3258) (n:=3) (i:=.ADD .x10 .x12 .x4) (v:=a) rfl (by decide +kernel) (by simp) rfl rfl ?_
+    refine CacheWalk.step (p:=3259) (n:=2) (i:=.JAL .x0 12) (v:=b) rfl (by decide +kernel) (by simp) rfl rfl ?_
+    refine CacheWalk.step (p:=3262) (n:=1) (i:=.ADDI .x10 .x10 4064) (v:=t) rfl (by decide +kernel) (by simp) rfl rfl ?_
+    refine CacheWalk.step (p:=3263) (n:=0) (i:=.ADDI .x12 .x0 0) (v:=sevenState s) rfl (by decide +kernel) (by simp) ?_ rfl CacheWalk.done
+    rw [sevenState,ite_eq_left h]; rfl
+  · let v := u.setPC 17136
+    let a := (v.setReg .x10 (s.getReg .x12 - s.getReg .x4)).setPC 17140
+    let b := a.setPC 17144
+    let t := (b.setReg .x10 (b.getReg .x10 + signExtend12 4064)).setPC 17148
+    have br : ordinaryStep u (.base (.BNE .x1 .x0 12)) = some v := by
+      simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,mask,h]; rfl
+    refine CacheWalk.step (p:=3257) (n:=4) (i:=.BNE .x1 .x0 12) rfl (by decide +kernel) (by simp) br rfl ?_
+    refine CacheWalk.step (p:=3260) (n:=3) (i:=.SUB .x10 .x12 .x4) (v:=a) rfl (by decide +kernel) (by simp) rfl rfl ?_
+    refine CacheWalk.step (p:=3261) (n:=2) (i:=.ADDI .x0 .x0 0) (v:=b) rfl (by decide +kernel) (by simp) rfl rfl ?_
+    refine CacheWalk.step (p:=3262) (n:=1) (i:=.ADDI .x10 .x10 4064) (v:=t) rfl (by decide +kernel) (by simp) rfl rfl ?_
+    refine CacheWalk.step (p:=3263) (n:=0) (i:=.ADDI .x12 .x0 0) (v:=sevenState s) rfl (by decide +kernel) (by simp) ?_ rfl CacheWalk.done
+    rw [sevenState,ite_eq_right (by omega)]; rfl
+
 theorem xor_parts (n : Nat) : (n ^^^ 1) / 2 = n / 2 ∧ (n ^^^ 1) % 2 = 1 - n % 2 := by
   have half : (n ^^^ 1) / 2 = n / 2 := by
     have := Nat.shiftRight_xor_distrib (a := n) (b := 1) (i := 1)
@@ -377,34 +397,33 @@ theorem xor_parts (n : Nat) : (n ^^^ 1) / 2 = n / 2 ∧ (n ^^^ 1) % 2 = 1 - n % 
 
 def sevenX (n : Nat) := 4848661456+92160*((n/128) ^^^ 1)
 
-/-- The old source was base + (block XOR 1) * stride - 32. The two's
-complement sign adjustment (stride XOR mask) - mask gives ±stride. -/
+/-- The sibling is exactly the pair in the adjacent block with bit zero flipped. -/
 theorem x_seven {s : MachineState} (base : BlockCursor s)
     (x4 : s.getReg .x4 = 92160#64) (x8 : s.getReg .x8 = 4848661168#64) :
-    (seq s sevenCode).getReg .x10 = bv (sevenX (s.getReg .x19).toNat) := by
+    (sevenState s).getReg .x10 = bv (sevenX (s.getReg .x19).toNat) := by
   let z := s.getReg .x19
-  let m := BitVec.sshiftRight (z <<< (56 : Nat)) 63
-  change s.getReg .x12 + ((m ^^^ s.getReg .x4) - m) + signExtend12 4064 = bv (sevenX z.toNat)
+  change (if z.toNat / 128 % 2 = 0 then s.getReg .x12 + s.getReg .x4
+          else s.getReg .x12 - s.getReg .x4) + signExtend12 4064 = bv (sevenX z.toNat)
   unfold BlockCursor at base
-  rw [base,x4,x8, show 4848661168#64 + signExtend12 320 = 4848661488#64 by decide]
-  have hm : m = 0#64 - bv (z.toNat/128%2) := by
-    unfold m; rw [signMask z 7 56 rfl,getBit,show (2:Nat)^7=128 by decide]
-  have hz : (s.getReg .x19 >>> (7:Nat)).toNat = z.toNat/128 := by
-    rw [BitVec.toNat_ushiftRight,Nat.shiftRight_eq_div_pow]
+  rw [base,x4,x8,show 4848661168#64 + signExtend12 320 = 4848661488#64 by decide]
+  have hz : s.getReg .x19 >>> (7:Nat) = bv (z.toNat/128) := by
+    have eq : (s.getReg .x19 >>> (7:Nat)).toNat = z.toNat/128 := by
+      rw [BitVec.toNat_ushiftRight,Nat.shiftRight_eq_div_pow]
+    rw [← eq,bv,BitVec.ofNat_toNat,BitVec.setWidth_eq]
   obtain ⟨half,low⟩ := xor_parts (z.toNat/128)
-  apply BitVec.eq_of_toNat_eq
-  rw [hm,BitVec.toNat_add,BitVec.toNat_add,BitVec.toNat_add,BitVec.toNat_mul,hz,sevenX,
-    show (92160#64).toNat = 92160 from rfl,show (4848661488#64).toNat = 4848661488 from rfl,
-    show (signExtend12 4064).toNat = 18446744073709551584 from rfl,bv,BitVec.toNat_ofNat,two_pow_64]
-  rcases Nat.mod_two_eq_zero_or_one (z.toNat/128) with h|h
-  · rw [h,show (((0#64 - bv 0) ^^^ 92160#64) - (0#64 - bv 0)).toNat = 92160 by decide]
-    omega
-  · rw [h,show (((0#64 - bv 1) ^^^ 92160#64) - (0#64 - bv 1)).toNat = 18446744073709459456 by decide]
-    omega
+  rw [hz,show signExtend12 4064 = -(bv 32) by decide,← BitVec.sub_eq_add_neg,sevenX]
+  split
+  · rw [bv,BitVec.ofNat_mul_ofNat,BitVec.ofNat_add_ofNat,BitVec.ofNat_add_ofNat,
+      BitVec.ofNat_sub_ofNat_of_le _ _ (by decide) (by omega)]
+    apply congrArg (BitVec.ofNat 64); omega
+  · rw [bv,BitVec.ofNat_mul_ofNat,BitVec.ofNat_add_ofNat,
+      BitVec.ofNat_sub_ofNat_of_le _ _ (by decide) (by omega),
+      BitVec.ofNat_sub_ofNat_of_le _ _ (by decide) (by omega)]
+    apply congrArg (BitVec.ofNat 64); omega
 
 theorem seven_row {s : MachineState} (base : BlockCursor s) (tag : s.getReg .x5 = 0) (len : s.getReg .x11 = 64)
     (kind : s.getReg .x13 = 0) (x4 : s.getReg .x4 = 92160#64) (x8 : s.getReg .x8 = 4848661168#64) :
-    Row (sevenX (s.getReg .x19).toNat) 0 (s.getReg .x6).toNat (seq s sevenCode) :=
+    Row (sevenX (s.getReg .x19).toNat) 0 (s.getReg .x6).toNat (sevenState s) :=
   ⟨tag,x_seven base x4 x8,len,rfl,kind,by rw [bv,BitVec.ofNat_toNat,BitVec.setWidth_eq];rfl⟩
 
 end C19B.Op

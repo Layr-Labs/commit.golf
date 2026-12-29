@@ -7,7 +7,7 @@ set_option maxRecDepth 16384
 set_option maxHeartbeats 2400000
 
 /-! Split-field writers that clear the commitment tag with one `AND` against the
-48-bit mask held in `x14`, instead of a shift pair. `fieldM` is the single writer;
+46-bit mask held in `x14`, instead of a shift pair. `fieldM` is the single writer;
 `fieldAM`/`fieldBM` are the paired forms (bit count left in `x2`, then back to `x23`). -/
 
 def writeFirstM (d r : Nat) : List Instr :=
@@ -311,12 +311,12 @@ the remainder in the writer itself. The spill code also consumes this x1. -/
 def writeFirstBT (d r : Nat) : List Instr :=
   [.LD .x1 .x0 0, .SD .x15 .x1 (BitVec.ofNat 12 d), .LD .x1 .x0 8, .SD .x15 .x1 (BitVec.ofNat 12 (d+8)),
    .LD .x1 .x0 24, .SD .x15 .x1 (BitVec.ofNat 12 (d+16)),
-   .LD .x1 .x0 16, .SLLI .x1 .x1 (BitVec.ofNat 6 (64-r)), .SRLI .x1 .x1 (BitVec.ofNat 6 (64-r)),
+   .LD .x1 .x0 16, .AND .x1 .x1 .x14,
    .SLL .x3 .x1 .x2, .OR .x24 .x24 .x3, .ADDI .x23 .x2 (BitVec.ofNat 12 r)]
 
 def fieldBT (d r : Nat) : List Instr := writeFirstBT d r ++ tailB
 
-theorem fieldBT_length (d r : Nat) : (fieldBT d r).length = 18 := rfl
+theorem fieldBT_length (d r : Nat) : (fieldBT d r).length = 17 := rfl
 
 theorem firstBT_ok {s : MachineState} {a d y : Nat} (r : Nat) (h : s.getReg .x15 = bv a)
     (hy : s.getReg .x0 = bv y) (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (yw : Readable y) :
@@ -349,7 +349,7 @@ theorem frameBT {s : MachineState} {a d : Nat} (r : Nat) (h : s.getReg .x15 = bv
 theorem firstBT {s : MachineState} {a d b u y r p : Nat}
     (pc : At p s) (cov : covers p (writeFirstBT d r) = true) (small : r < 64)
     (c : CursorX a b u s) (hy : s.getReg .x0 = bv y) (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (yw : Readable y) :
-    Seg s 12 0 (fun v => At (p+12) v ∧ Stable s v ∧ CursorX a b u v ∧
+    Seg s 11 0 (fun v => At (p+11) v ∧ Stable s v ∧ CursorX a b u v ∧
       v.getReg .x23 = bv (u+r)) := by
   apply (straight pc cov (firstBT_ok r c.fast hy aw dal ds yw)).imp
   rintro _ ⟨pt,rfl⟩
@@ -358,14 +358,14 @@ theorem firstBT {s : MachineState} {a d b u y r p : Nat}
   exact ⟨pt,⟨frameBT r c.fast aw ds,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨c.fast,c.slow,c.used⟩,unused⟩
 
 theorem field_stepBT {p a d b u y r : Nat} {s : MachineState}
-    (pc : At p s) (cov : covers p (fieldBT d r) = true) (bd : p+18 ≤ 4937)
+    (pc : At p s) (cov : covers p (fieldBT d r) = true) (bd : p+17 ≤ 4937)
     (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
     (c : CursorX a b u s) (hy : s.getReg .x0 = bv y) (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (bw : Window b)
     (yw : Readable y) :
-    Seg s (13+5*((u+r)/64)) 0 (fun v => At (p+18) v ∧ Stable s v ∧
+    Seg s (12+5*((u+r)/64)) 0 (fun v => At (p+17) v ∧ Stable s v ∧
       Cursor a (b+8*((u+r)/64)) ((u+r)%64) v) := by
   rw [fieldBT,covers_append] at cov
-  rw [show 13+5*((u+r)/64) = 12+(1+5*((u+r)/64)) by omega]
+  rw [show 12+5*((u+r)/64) = 11+(1+5*((u+r)/64)) by omega]
   refine (firstBT pc cov.1 small c hy aw dal ds yw).bind (a := 1+5*((u+r)/64)) (b := 0) ?_
   rintro t ⟨ht,keep,cur,x⟩
   apply (tail_stepB ht cov.2 (by omega) hu small cur x (keep.x11.trans k64) bw).imp
