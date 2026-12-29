@@ -64,20 +64,13 @@ theorem entry_regs (s : MachineState) (initial : s.pc=4096) (nz : s.getReg .x16 
     t.getReg .x30=32768 ∧ t.getReg .x4=4096 ∧
     t.getReg .x31=(s.getReg .x16 <<< (3:Nat))+s.getReg .x13 ∧ t.getReg .x17=s.getReg .x13 ∧
     t.getReg .x11=64 ∧ t.getReg .x13=0 ∧ t.getReg .x5=s.getReg .x5 ∧
-    t.getReg .x24=4831842336 ∧ t.getReg .x22=9126809632 ∧
+    t.getReg .x24=2621440 ∧ t.getReg .x22=7864320 ∧
+    t.getReg .x9=4439150624 ∧ t.getReg .x8=4441772064 ∧
     t.getReg .x29=(s.getReg .x16 &&& 127#64) ∧ t.getReg .x3=wordPC V := by
   have p := entry_pc s initial nz 34 (by decide)
   refine ⟨p,?_⟩
   have mask127 : signExtend12 (127 : BitVec 12) = 127#64 := by decide
   simp [entryState,entryOps,prologue,execInstrBr,nz,h10,h12,beq_iff_eq,signExtend12,mask127] <;> decide
-
-theorem entry_s0 (s : MachineState) (nz : s.getReg .x16 ≠ 0#64) :
-    (entryState s 34).getReg .x8=s.getReg .x13 := by
-  simp [entryState,entryOps,prologue,execInstrBr,nz,beq_iff_eq,signExtend12]
-
-theorem saved_abi (s : MachineState) (nz : s.getReg .x16 ≠ 0#64) :
-    (entryState s 34).getReg .x9=s.getReg .x12 := by
-  simp [entryState,entryOps,prologue,execInstrBr,nz,beq_iff_eq,signExtend12]
 
 /-! ### Batch-size dispatch into the unrolled loop -/
 

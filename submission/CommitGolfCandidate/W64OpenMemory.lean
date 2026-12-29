@@ -29,7 +29,7 @@ theorem entered_pc (td : TD) (p : Positions) (pos : 0< p.card) : (entered td p).
 
 theorem entered_low (td : TD) (p : Positions) (pos : 0< p.card) :
     (entered td p).getReg .x29=BitVec.ofNat 64 (p.card%128) := by
-  have h := (OpeningCode.entry_regs (orig td p) rfl (nonzero td p pos) rfl rfl).2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have h := (OpeningCode.entry_regs (orig td p) rfl (nonzero td p pos) rfl rfl).2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   change (entered td p).getReg .x29 = _ at h
   rw [h, show (orig td p).getReg .x16 = BitVec.ofNat 64 p.card from rfl]
   exact OpeningCode.low_bits p.card

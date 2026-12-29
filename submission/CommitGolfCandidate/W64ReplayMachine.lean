@@ -29,7 +29,7 @@ theorem appended_listed (w : Nat) (cs : List Cmd) (lo : 12329≤ w)
 private def restChecked (v : Fin 64) (off : Nat) (cs : List Cmd) := (List.range cs.length).all fun j =>
   (OpeningCode.variantRest v.val)[off+j]? == (ops cs)[j]?
 
-theorem rest_listed (v : Fin 64) (off : Nat) (cs : List Cmd) (fit : off+cs.length≤142)
+theorem rest_listed (v : Fin 64) (off : Nat) (cs : List Cmd) (fit : off+cs.length≤139)
     (h : restChecked v off cs=true) : Listed image (wordPC (OpeningCode.V+256*v.val+off)) (ops cs) := by
   intro j hj s pc
   have lim : j< cs.length := by simpa [ops] using hj
@@ -54,15 +54,15 @@ attribute [local irreducible] execute ArtifactEncoding.decode
 def wild : List Reg := [.x1,.x2,.x3,.x4,.x6,.x7,.x10,.x11,.x12,.x13,.x14,.x16,.x17,.x18,.x19,.x22,.x23,.x24,.x25,.x26,.x27,.x28,.x29,.x30,.x31]
 
 structure ABI (origin s : MachineState) : Prop where
-  s1 : s.getReg .x9=origin.getReg .x12
-  s0 : s.getReg .x8=origin.getReg .x13
   stable : ∀ q, q∉wild → q≠.x8 → q≠.x9 → q≠.x20 → q≠.x21 → s.getReg q=origin.getReg q
 
 /-- The original data table address is 2^36 minus 2^16. Once x4 is all
 ones, two shifts reconstruct that constant in the borrowed register. -/
 def returnOps : List Cmd := [.addi .x20 .x15 0,.addi .x21 .x15 0,.lui .x26 1,.addi .x27 .x0 256,.addi .x10 .x0 1024,
   .addi .x12 .x0 1536,.addi .x11 .x0 200,.addi .x13 .x0 1,.addi .x4 .x0 4095,.addi .x23 .x0 1,.lui .x19 1024,
-  .slli .x2 .x4 44,.srli .x2 .x2 28]
+  .slli .x2 .x4 44,.srli .x2 .x2 28,
+  .slli .x9 .x19 10,.add .x9 .x9 .x26,.addi .x9 .x9 32,.lui .x24 131072,.add .x24 .x9 .x24,
+  .slli .x22 .x19 10,.add .x22 .x22 .x24,.lui .x8 65536,.add .x8 .x22 .x8]
 
 abbrev midState (s : MachineState) := seq s returnOps
 
@@ -70,21 +70,23 @@ abbrev midState (s : MachineState) := seq s returnOps
 def returned (s : MachineState) := (midState s).setPC (wordPC 732)
 
 theorem mid_run (s : MachineState) (pc : s.pc=wordPC 13143) :
-    Runs image s (Pure.pure (midState s)) 13 0 := by
+    Runs image s (Pure.pure (midState s)) 22 0 := by
   have listed : Listed image (wordPC 13143) (ops returnOps) :=
     appended_listed _ _ (by decide) (by decide +kernel)
   exact Straight.run image s returnOps (pc ▸ listed)
 
-theorem mid_pc (s : MachineState) (pc : s.pc=wordPC 13143) : (midState s).pc=wordPC 13156 := by
+theorem mid_pc (s : MachineState) (pc : s.pc=wordPC 13143) : (midState s).pc=wordPC 13165 := by
   rw [show (midState s).pc=s.pc+BitVec.ofNat 64 (4*returnOps.length) from seq_pc ..,pc] <;> rfl
 
 theorem return_mem (s : MachineState) : (returned s).mem=s.mem :=
   noStore s returnOps (by intro r j;simp [returnOps])
 
 /-- Registers the epilogue sets to constants. -/
-abbrev newRegs : List Reg := [.x2,.x26,.x27,.x10,.x12,.x11,.x13,.x4,.x23,.x19]
+abbrev newRegs : List Reg := [.x8,.x9,.x24,.x22,.x2,.x26,.x27,.x10,.x12,.x11,.x13,.x4,.x23,.x19]
 
 private def resultExpr (q : Reg) : Sym.Expr :=
+  if q=.x8 then .val 9395245088 else if q=.x9 then .val 4294971424 else
+  if q=.x24 then .val 4831842336 else if q=.x22 then .val 9126809632 else
   if q=.x0 then .val 0 else if q=.x2 then .val 68719411200 else if q=.x20 then .plus (.reg .x15) (.val 0) else
   if q=.x21 then .plus (.reg .x15) (.val 0) else if q=.x26 then .val 4096 else if q=.x27 then .val 256 else
   if q=.x10 then .val 1024 else if q=.x12 then .val 1536 else if q=.x11 then .val 200 else
@@ -99,8 +101,9 @@ private theorem result_value (s : MachineState) (q : Reg) :
   exact Sym.reg s returnOps q (resultExpr q) (code q)
 
 def atRow732 (origin : MachineState) (q : Reg) : Word :=
-  if q=.x2 then 68719411200 else if q=.x20 ∨ q=.x21 then origin.getReg .x15 else if q=.x8 then origin.getReg .x13 else
-  if q=.x9 then origin.getReg .x12 else if q=.x26 then 4096 else if q=.x27 then 256 else
+  if q=.x2 then 68719411200 else if q=.x20 ∨ q=.x21 then origin.getReg .x15 else if q=.x8 then 9395245088 else
+  if q=.x9 then 4294971424 else if q=.x24 then 4831842336 else if q=.x22 then 9126809632 else
+  if q=.x26 then 4096 else if q=.x27 then 256 else
   if q=.x10 then 1024 else if q=.x12 then 1536 else if q=.x11 then 200 else
   if q=.x13 then 1 else if q=.x4 then 18446744073709551615 else
   if q=.x23 then 1 else if q=.x19 then 4194304 else origin.getReg q
@@ -108,35 +111,18 @@ def atRow732 (origin : MachineState) (q : Reg) : Word :=
 theorem return_other (s : MachineState) (q : Reg) (z : q≠.x0) (b : q≠.x20) (c : q≠.x21) (n : q∉newRegs) :
     (returned s).getReg q=s.getReg q := by
   apply (result_value s q).trans
-  simp only [newRegs,List.mem_cons,List.not_mem_nil,or_false,not_or] at n
-  obtain ⟨n0,n1,n2,n3,n4,n5,n6,n7,n8,n9⟩:=n
-  have e : resultExpr q=.reg q := by simp [resultExpr,z,b,c,n0,n1,n2,n3,n4,n5,n6,n7,n8,n9]
-  rw [e];rfl
+  cases q <;> first | rfl | exact absurd rfl z | exact absurd rfl b | exact absurd rfl c | exact False.elim (n (by decide))
 
 theorem return_regs (origin s : MachineState) (abi : ABI origin s) (q : Reg) (w : q∈newRegs ∨ q∉wild) :
     (returned s).getReg q=atRow732 origin q := by
   apply (result_value s q).trans
   have x15 : s.getReg .x15=origin.getReg .x15 := abi.stable .x15 (by decide) (by decide) (by decide) (by decide) (by decide)
-  by_cases z : q=.x0
-  · subst q;rfl
-  by_cases b : q=.x20
-  · subst q;show s.getReg .x15+0=origin.getReg .x15;exact (BitVec.add_zero _).trans x15
-  by_cases c : q=.x21
-  · subst q;show s.getReg .x15+0=origin.getReg .x15;exact (BitVec.add_zero _).trans x15
-  by_cases n : q∈newRegs
-  · simp only [newRegs,List.mem_cons,List.not_mem_nil,or_false] at n
-    rcases n with h|h|h|h|h|h|h|h|h|h <;> subst h <;> rfl
-  have w' : q∉wild := by rcases w with h|h;exact absurd h n;exact h
-  simp only [newRegs,List.mem_cons,List.not_mem_nil,or_false,not_or] at n
-  obtain ⟨n0,n1,n2,n3,n4,n5,n6,n7,n8,n9⟩:=n
-  have e : resultExpr q=.reg q := by simp [resultExpr,z,b,c,n0,n1,n2,n3,n4,n5,n6,n7,n8,n9]
-  rw [e]
-  by_cases a : q=.x9
-  · subst q;simp only [atRow732];exact abi.s1
-  by_cases d : q=.x8
-  · subst q;simp only [atRow732];exact abi.s0
-  · have f : atRow732 origin q=origin.getReg q := by simp [atRow732,a,b,c,d,n0,n1,n2,n3,n4,n5,n6,n7,n8,n9]
-    rw [f];exact abi.stable q w' d a b c
+  cases q <;> first
+    | rfl
+    | exact (BitVec.add_zero _).trans x15
+    | exact x15
+    | exact abi.stable .x5 (by decide) (by decide) (by decide) (by decide) (by decide)
+    | simp [newRegs,wild] at w
 
 end CommitGolfCandidate.W64.ReplayStep
 
@@ -162,7 +148,7 @@ theorem entry_outside (s : MachineState) (nz : s.getReg .x16≠0#64) (a : Word) 
   rw [entry_memory s nz];rfl
 
 theorem entry_abi (s : MachineState) (nz : s.getReg .x16≠0#64) : ABI s (entryState s 34) := by
-  refine ⟨saved_abi s nz,entry_s0 s nz,?_⟩
+  constructor
   intro q w s8 s9 s20 s21
   have ne : ∀ r ∈ wild, r ≠ q := fun r hr h => by subst h; exact w hr
   have x3 := ne .x3 (by decide)
@@ -203,8 +189,8 @@ set_option Elab.async false
 set_option maxHeartbeats 500000
 attribute [local irreducible] execute ArtifactEncoding.decode
 
-def indexOps (_ : Fin 64) : List Cmd := [.slli .x29 .x7 8,.add .x29 .x29 .x28,
-  .srli .x2 .x7 3,.add .x2 .x9 .x2]
+def indexOps (v : Fin 64) : List Cmd := [.slli .x29 .x7 8,.add .x29 .x29 .x28,
+  .srli .x2 .x7 3,.add .x2 (centerReg (v.val/32)) .x2]
 def pickOps : List Cmd := [.slli .x29 .x29 7,.add .x29 .x29 .x3]
 /-- The path variant of position `i`: its depth-21 pair within the group. -/
 def variantOf (i : Index) : Fin 64 := ⟨i.val/8%64,Nat.mod_lt _ (by decide)⟩
@@ -312,7 +298,7 @@ theorem index_run (c : Fin OpeningCode.K) (i : Index) (s : MachineState) (pc : s
   have p5 : s5.pc=wordPC (OpeningCode.V+256*v.val+1) := by
     change s4.pc+4=_;rw [p4];exact OpeningCode.wpc_succ _ 1
   have chk : ∀ u : Fin 64, restChecked u 1 (indexOps u)=true := by decide +kernel
-  have fit : (1 : Nat) + (indexOps v).length ≤ 142 := by simp [indexOps]
+  have fit : (1 : Nat) + (indexOps v).length ≤ 139 := by simp [indexOps]
   have site : Listed image (wordPC (OpeningCode.V+256*v.val+1)) (ops (indexOps v)) := rest_listed v 1 (indexOps v) fit (chk v)
   have a6:=Straight.run image s5 (indexOps v) (p5 ▸ site)
   refine ⟨chain (chain (chain (chain (chain a1 a2) a3) a4) a5) a6,?_,?_⟩
@@ -357,10 +343,11 @@ private theorem masked_keep (c : Fin OpeningCode.K) (s : MachineState) (q : Reg)
 
 theorem index_regs (c : Fin OpeningCode.K) (s : MachineState) (i : Index)
     (val : s.getMem (s.getReg .x17+BitVec.ofNat 64 (8*c.val))=BitVec.ofNat 64 i.val)
-    (base : s.getReg .x28=4831873192) (td : s.getReg .x9=4294971424) :
+    (base : s.getReg .x28=4831873192) (even : s.getReg .x9=4439150624)
+    (odd : s.getReg .x8=4441772064) :
     let v := variantOf i
     (indexed c v s).getReg .x7=BitVec.ofNat 64 (256*(i.val/256)) ∧
-    (indexed c v s).getReg .x2=4294971424+BitVec.ofNat 64 (32*(i.val/256)) ∧
+    (indexed c v s).getReg .x2=BitVec.ofNat 64 (center (i.val/256%2))+BitVec.ofNat 64 (32*(i.val/256)) ∧
     (indexed c v s).getReg .x29=wordAddress (pairWord (i.val/256) 15) := by
   let v := variantOf i
   have small: i.val<16777216 := i.isLt
@@ -379,12 +366,19 @@ theorem index_regs (c : Fin OpeningCode.K) (s : MachineState) (i : Index)
   have reg29:=Sym.reg (masked c s) (indexOps v) .x29 _ chk
   change _=((masked c s).getReg .x7 <<< (8:Nat))+(masked c s).getReg .x28 at reg29
   have reg2:=Sym.reg (masked c s) (indexOps v) .x2
-    (.plus (.reg .x9) (.shr (.reg .x7) 3)) (by rfl)
-  change _=(masked c s).getReg .x9 + ((masked c s).getReg .x7 >>> (3:Nat)) at reg2
+    (.plus (.reg (centerReg (v.val/32))) (.shr (.reg .x7) 3)) (by unfold indexOps centerReg;split <;> rfl)
+  change _=(masked c s).getReg (centerReg (v.val/32)) + ((masked c s).getReg .x7 >>> (3:Nat)) at reg2
   refine ⟨reg7.trans m7,reg2.trans ?_,reg29.trans ?_⟩
-  · rw [m7,masked_keep c s .x9 (by decide),
-        called_keep c s .x9 (by decide) (by decide) (by decide),td]
-    apply congrArg (fun w : Word => 4294971424 + w)
+  · have par : v.val/32=i.val/256%2 := by simp only [v,variantOf];omega
+    have mid : (masked c s).getReg (centerReg (v.val/32))=BitVec.ofNat 64 (center (i.val/256%2)) := by
+      rw [par]
+      rcases (show i.val/256%2=0 ∨ i.val/256%2=1 by omega) with h|h
+      · rw [h,show centerReg 0=.x9 from rfl,masked_keep c s .x9 (by decide),
+          called_keep c s .x9 (by decide) (by decide) (by decide),even];rfl
+      · rw [h,show centerReg 1=.x8 from rfl,masked_keep c s .x8 (by decide),
+          called_keep c s .x8 (by decide) (by decide) (by decide),odd];rfl
+    rw [m7,mid]
+    apply congrArg (fun w : Word => BitVec.ofNat 64 (center (i.val/256%2)) + w)
     apply BitVec.eq_of_toNat_eq
     simp only [BitVec.toNat_ushiftRight,BitVec.toNat_ofNat,Nat.shiftRight_eq_div_pow];omega
   rw [m7,masked_keep c s .x28 (by decide),

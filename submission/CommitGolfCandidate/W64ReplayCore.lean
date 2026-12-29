@@ -53,7 +53,9 @@ theorem jsmall {m p a} (ok : Good m p a) : a.j<32 := lt_of_lt_of_le ok.2.1 (Nat.
 
 structure Pinned (g : Nat) (s : MachineState) : Prop where
   groupReg : s.getReg .x7=BitVec.ofNat 64 (256*g)
-  cacheBase : s.getReg .x2=4294971424 + BitVec.ofNat 64 (32*g)
+  cacheBase : s.getReg .x2=BitVec.ofNat 64 (center (g%2)) + BitVec.ofNat 64 (32*g)
+  innerStep : s.getReg .x24=2621440
+  outerStep : s.getReg .x22=7864320
   pivot : s.getReg .x29=wordAddress (pairWord g 15)
   mode : s.getReg .x5=0
   size : s.getReg .x11=64
@@ -67,6 +69,7 @@ structure Ready (g : Nat) (p : Job) (s : MachineState) extends Pinned g s : Prop
 
 theorem Pinned.keep {g s t} (b : Pinned g s) (r : ∀ q, Reg.x10≠q → Reg.x12≠q → t.getReg q=s.getReg q) : Pinned g t := by
   refine ⟨(r _ (by decide) (by decide)).trans b.groupReg,(r _ (by decide) (by decide)).trans b.cacheBase,
+    (r _ (by decide) (by decide)).trans b.innerStep,(r _ (by decide) (by decide)).trans b.outerStep,
     (r _ (by decide) (by decide)).trans b.pivot,
     (r _ (by decide) (by decide)).trans b.mode,(r _ (by decide) (by decide)).trans b.size,
     (r _ (by decide) (by decide)).trans b.kind,?_,?_⟩
@@ -96,15 +99,23 @@ private theorem slot_imm (i : Nat) (hi : i≤6) :
 
 private theorem cache_addr {g s} (b : Pinned g s) (hg : g<65536) (j : Nat) (hj : j=0 ∨ j=2 ∨ j=4 ∨ j=6) :
     (seq s (cacheOps (g%2) j)).getReg .x10=wordAddress (cacheWord g j) := by
-  let off := 32*(65536+Slots.stripe g (j/2))
-  have e := Sym.reg s (cacheOps (g%2) j) .x10
-    (.plus (.val (BitVec.ofNat 64 off)) (.reg .x2)) (by
-      dsimp only [off,Slots.stripe]
-      rcases hj with rfl|rfl|rfl|rfl <;> rcases (show g%2=0 ∨ g%2=1 by omega) with h|h <;> rw [h] <;> decide +kernel)
-  change _=BitVec.ofNat 64 off + s.getReg .x2 at e
-  rw [e,b.cacheBase,←BitVec.add_assoc,show (4294971424:Word)=BitVec.ofNat 64 4294971424 from rfl,wordAddress,
-    ←BitVec.ofNat_add,←BitVec.ofNat_add];apply congrArg (BitVec.ofNat 64)
-  dsimp only [off,cacheWord,cacheIndex,treeWord];omega
+  rcases hj with rfl|rfl|rfl|rfl
+  · change s.getReg .x2+s.getReg .x22=_
+    rw [b.cacheBase,b.outerStep,show (7864320:Word)=BitVec.ofNat 64 7864320 from rfl]
+    rw [wordAddress,← BitVec.ofNat_add,← BitVec.ofNat_add]
+    apply congrArg (BitVec.ofNat 64); dsimp only [cacheWord,cacheIndex,treeWord,center,Slots.stripe];omega
+  · change s.getReg .x2+s.getReg .x24=_
+    rw [b.cacheBase,b.innerStep,show (2621440:Word)=BitVec.ofNat 64 2621440 from rfl]
+    rw [wordAddress,← BitVec.ofNat_add,← BitVec.ofNat_add]
+    apply congrArg (BitVec.ofNat 64); dsimp only [cacheWord,cacheIndex,treeWord,center,Slots.stripe];omega
+  · change s.getReg .x2-s.getReg .x24=_
+    rw [b.cacheBase,b.innerStep,show (2621440:Word)=BitVec.ofNat 64 2621440 from rfl,BitVec.sub_eq_iff_eq_add]
+    rw [wordAddress,← BitVec.ofNat_add,← BitVec.ofNat_add]
+    apply congrArg (BitVec.ofNat 64); dsimp only [cacheWord,cacheIndex,treeWord,center,Slots.stripe];omega
+  · change s.getReg .x2-s.getReg .x22=_
+    rw [b.cacheBase,b.outerStep,show (7864320:Word)=BitVec.ofNat 64 7864320 from rfl,BitVec.sub_eq_iff_eq_add]
+    rw [wordAddress,← BitVec.ofNat_add,← BitVec.ofNat_add]
+    apply congrArg (BitVec.ofNat 64); dsimp only [cacheWord,cacheIndex,treeWord,center,Slots.stripe];omega
 
 private theorem src_good {g s m p a} (b : Ready g p s) (hg : g<65536) (ok : Good m p a) :
     (seq s (srcOps (g%2) a)).getReg .x10=wordAddress (source g a) := by
@@ -166,8 +177,7 @@ private theorem src_dest (par : Nat) (a : Job) (c : Cmd) (h : c∈srcOps par a) 
   · rw [if_pos z] at h;left;unfold selectPair at h
     split_ifs at h <;> simp at h <;> first | (subst c;rfl) | (rcases h with rfl|rfl <;> rfl)
   rw [if_neg z] at h;split at h
-  · rename_i h₀;simp only [cacheOps,List.mem_cons,List.not_mem_nil,or_false] at h
-    rcases h with rfl|rfl <;> simp [dest,h₀]
+  · left;unfold cacheOps at h;split at h <;> simp only [List.mem_singleton] at h <;> subst c <;> rfl
   · simp only [List.mem_singleton] at h;subst c;exact Or.inl rfl
 
 private theorem dst_dest (p a : Job) (c : Cmd) (h : c∈dstOps p a) : dest c=some .x12 := by

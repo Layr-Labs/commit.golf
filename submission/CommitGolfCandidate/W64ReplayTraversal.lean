@@ -27,15 +27,15 @@ def stages (v : Fin 64) (g : Nat) := roll g init (plan (path v))
 noncomputable def fixedStages (o : Oracle) (v : Fin 64) (g : Nat) := evaluated o g init (plan (path v))
 
 private theorem run_stages (v : Fin 64) (g : Nat) (s : MachineState) (small : g<65536) (ent : StageEntry v g s) :
-    Runs image s (stages v g s) 136 39 := by
+    Runs image s (stages v g s) 133 39 := by
   have ls : Listed image s.pc (code (g%2) init (plan (path v))) := by
     intro j hj t pc
-    have size : (code (g%2) init (plan (path v))).length=136 := (plan_size (path v) (side g)).2
+    have size : (code (g%2) init (plan (path v))).length=133 := (plan_size (path v) (side g)).2
     have f:=OpeningCode.fetchVariant v.val (5+j) v.isLt (by omega) t (by
       rw [pc,ent.pc,OpeningCode.wpc_succ,Nat.add_assoc])
     have e : (OpeningCode.variantRest v.val)[5+j]?=(code (g%2) init (plan (path v)))[j]? := by
       simp only [OpeningCode.variantRest,ent.parity,path,List.append_assoc,List.getElem?_append_right (show
-        ([Instr.ANDI .x7 .x7 3840,.SLLI .x29 .x7 8,.ADD .x29 .x29 .x28,.SRLI .x2 .x7 3,.ADD .x2 .x9 .x2] : List Instr).length≤5+j by simp),
+        ([Instr.ANDI .x7 .x7 3840,.SLLI .x29 .x7 8,.ADD .x29 .x29 .x28,.SRLI .x2 .x7 3,.ADD .x2 (centerReg (g%2)) .x2] : List Instr).length≤5+j by simp),
         List.length_cons,List.length_nil,Nat.add_sub_cancel_left]
       exact List.getElem?_append_left hj
     rw [e,List.getElem?_eq_getElem hj] at f;exact f
@@ -59,7 +59,10 @@ structure LoopAt (j left : Nat) (s : MachineState) : Prop where
   bases : ∀ i : Fin 5, s.getReg (baseReg i)=wordAddress (treeWord (node 0 i 0))
   basesPlus : ∀ i : Fin 5, s.getReg (strideReg (i.val+2))=BitVec.ofNat 64 (4096*(i.val+2))
   table : s.getReg .x3=wordPC OpeningCode.V
-  tdBase : s.getReg .x9=4294971424
+  evenBase : s.getReg .x9=4439150624
+  oddBase : s.getReg .x8=4441772064
+  innerStep : s.getReg .x24=2621440
+  outerStep : s.getReg .x22=7864320
 
 def groupId (i : Index) := i.val/256
 theorem group_bound (i : Index) : groupId i<65536 := by have := i.isLt;unfold groupId;change i.val<16777216 at this;omega
@@ -90,13 +93,14 @@ private theorem at_group (i : Index) (s : MachineState) (j left : Nat) (bound : 
     StageEntry (variantOf i) (groupId i) (indexed (copyOf (left+1)) (variantOf i) s) := by
   let c:=copyOf (left+1)
   let vf:=variantOf i
-  have ⟨q,cached,a⟩:=index_regs c s i (by rw [st.indexPtr];exact v) st.pairBase st.tdBase
+  have ⟨q,cached,a⟩:=index_regs c s i (by rw [st.indexPtr];exact v) st.pairBase st.evenBase st.oddBase
   have p : s.pc=wordPC (copyPC c) := st.pc.trans (loop_copy left)
   have pc:=(index_run c i s p (valid_at s j left bound st) (by rw [st.indexPtr];exact v) st.table).2.1
   have keep (r : Reg) (h : r∉[Reg.x7,.x2,.x29,.x1]) : (indexed c vf s).getReg r=s.getReg r := by
     simp only [List.mem_cons,List.not_mem_nil,or_false,not_or] at h
     exact index_keep c vf s r (Ne.symm h.1) (Ne.symm h.2.1) (Ne.symm h.2.2.1) (Ne.symm h.2.2.2)
-  refine ⟨by simp only [variantOf,groupId];omega,⟨⟨q,cached,a,(keep _ (by decide)).trans st.mode,(keep _ (by decide)).trans st.size,
+  refine ⟨by simp only [variantOf,groupId];omega,⟨⟨q,cached,
+    (keep _ (by decide)).trans st.innerStep,(keep _ (by decide)).trans st.outerStep,a,(keep _ (by decide)).trans st.mode,(keep _ (by decide)).trans st.size,
     (keep _ (by decide)).trans st.kind,?_,?_⟩,by simp [init],by simp [init]⟩,pc⟩
   · intro k hk;exact (keep _ (by interval_cases k <;> decide)).trans (st.bases ⟨k,hk⟩)
   · intro k hk;apply (keep _ (by interval_cases k <;> decide)).trans
@@ -111,15 +115,15 @@ private theorem at_group (i : Index) (s : MachineState) (j left : Nat) (bound : 
     · exact st.pairBase1
     · exact st.stride
 
-/-- The variant's last word (141) returns to the next copy (or, from copy `K-1`, to the latch). -/
+/-- The variant's last word (138) returns to the next copy (or, from copy `K-1`, to the latch). -/
 def ret (t : MachineState) := execInstrBr t (.JALR .x0 .x1 0)
 
-private theorem back_code : ∀ u : Fin 64, (OpeningCode.variantRest u.val)[141]?.getD .EBREAK=.JALR .x0 .x1 0 := by
+private theorem back_code : ∀ u : Fin 64, (OpeningCode.variantRest u.val)[138]?.getD .EBREAK=.JALR .x0 .x1 0 := by
   decide +kernel
 
-private theorem back_run (v : Fin 64) (t : MachineState) (pc : t.pc=wordPC (OpeningCode.V+256*v.val+141)) :
+private theorem back_run (v : Fin 64) (t : MachineState) (pc : t.pc=wordPC (OpeningCode.V+256*v.val+138)) :
     Runs image t (Pure.pure (ret t)) 1 0 := by
-  have code := OpeningCode.fetchVariant v.val 141 v.isLt (by decide) t pc
+  have code := OpeningCode.fetchVariant v.val 138 v.isLt (by decide) t pc
   rw [back_code v] at code
   apply deterministic;intro fuel
   rw [Nat.add_comm 1 fuel,execute_ordinary_step _ _ _ _ _ true code rfl] <;> rfl
@@ -138,7 +142,7 @@ def one (i : Index) (left : Nat) (s : MachineState) : Trace := do
 noncomputable def fixedOne (o : Oracle) (i : Index) (left : Nat) (s : MachineState) :=
   finishCopy (copyOf left) (ret (fixedStages o (variantOf i) (groupId i) (indexed (copyOf left) (variantOf i) s))) left
 
-def stepCost (left : Nat) := if left%128=1 then 147+latchSteps left else 147
+def stepCost (left : Nat) := if left%128=1 then 144+latchSteps left else 144
 
 theorem one_counted (o : Oracle) (i : Index) (left : Nat) (s : MachineState) :
     o.run (one i left s)=pure (fixedOne o i left s,39) := by
@@ -150,12 +154,12 @@ theorem finish_mem (c : Fin OpeningCode.K) (t : MachineState) (left : Nat) : (fi
 private theorem link_after (i : Index) (s t : MachineState) (j left : Nat) (bound : j+(left+1)≤16777216)
     (st : LoopAt j (left+1) s) (v : s.getMem (indexAt j)=BitVec.ofNat 64 i.val)
     (hit : t∈support (stages (variantOf i) (groupId i) (indexed (copyOf (left+1)) (variantOf i) s))) :
-    t.pc=wordPC (OpeningCode.V+256*(variantOf i).val+141) ∧ (ret t).pc=wordPC (copyPC (copyOf (left+1))+5) ∧
+    t.pc=wordPC (OpeningCode.V+256*(variantOf i).val+138) ∧ (ret t).pc=wordPC (copyPC (copyOf (left+1))+5) ∧
       ∀ q, q∉modified → t.getReg q=(indexed (copyOf (left+1)) (variantOf i) s).getReg q := by
   let c:=copyOf (left+1)
   have ent:=at_group i s j left bound st v
   have ⟨last,reg⟩:=roll_post (group_bound i) ent.regs (plan_ok (path (variantOf i))) hit
-  have size : (code (groupId i%2) init (plan (path (variantOf i)))).length=136 := (plan_size (path (variantOf i)) (side (groupId i))).2
+  have size : (code (groupId i%2) init (plan (path (variantOf i)))).length=133 := (plan_size (path (variantOf i)) (side (groupId i))).2
   rw [ent.pc,size,OpeningCode.wpc_succ] at last
   have p : s.pc=wordPC (copyPC c) := st.pc.trans (loop_copy left)
   have link:=(index_run c i s p (valid_at s j left bound st) (by rw [st.indexPtr];exact v) st.table).2.2
@@ -192,7 +196,7 @@ theorem one_run (i : Index) (s : MachineState) (j left : Nat) (bound : j+(left+1
       simpa only [finishCopy,three,ite_true,pure_bind] using both)
     have d:=compose (next:=fun _ => one i (left+1) s) a (by
       intro u hit;simp only [support_pure,Set.mem_singleton_iff] at hit;subst u;exact cc)
-    have e : stepCost (left+1)=10+(136+(1+latchSteps (left+1))) := by
+    have e : stepCost (left+1)=10+(133+(1+latchSteps (left+1))) := by
       unfold stepCost;rw [if_pos (copy_last left three).1];omega
     rw [e];simpa only [one,pure_bind,Nat.zero_add,Nat.add_zero] using d
   · have cc:= compose (next:=fun t => Pure.pure (finishCopy c (ret t) (left+1))) b (by
@@ -202,7 +206,7 @@ theorem one_run (i : Index) (s : MachineState) (j left : Nat) (bound : j+(left+1
       exact back_run _ t last)
     have d:=compose (next:=fun _ => one i (left+1) s) a (by
       intro u hit;simp only [support_pure,Set.mem_singleton_iff] at hit;subst u;exact cc)
-    have e : stepCost (left+1)=10+(136+1) := by
+    have e : stepCost (left+1)=10+(133+1) := by
       unfold stepCost;apply if_neg;intro h;apply three;show (copyOf (left+1)).val=127;simp only [copyOf];omega
     rw [e];simpa only [one,pure_bind,Nat.zero_add,Nat.add_zero] using d
 
@@ -251,7 +255,9 @@ theorem one_post (i : Index) (s t : MachineState) (j left : Nat) (bound : j+(lef
     (keepEnd _ (by decide)).trans st.mode,(keepEnd _ (by decide)).trans st.size,(keepEnd _ (by decide)).trans st.kind,
     fun k => (keepEnd _ (by fin_cases k <;> decide)).trans (st.bases k),
     fun k => (keepEnd _ (by fin_cases k <;> decide)).trans (st.basesPlus k),
-    (keepEnd _ (by decide)).trans st.table,(keepEnd _ (by decide)).trans st.tdBase⟩,keepEnd⟩
+    (keepEnd _ (by decide)).trans st.table,(keepEnd _ (by decide)).trans st.evenBase,
+    (keepEnd _ (by decide)).trans st.oddBase,(keepEnd _ (by decide)).trans st.innerStep,
+    (keepEnd _ (by decide)).trans st.outerStep⟩,keepEnd⟩
   rw [keepEnd _ (by decide),st.endPtr,show j+(left+1)=j+1+left by omega]
 
 theorem one_frame (origin s t : MachineState) (i : Index) (j left : Nat) (bound : j+(left+1)≤16777216) (st : LoopAt j (left+1) s)
