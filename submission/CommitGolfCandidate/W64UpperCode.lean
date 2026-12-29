@@ -16,29 +16,31 @@ def setup : Nat → List Instr
   | 13 => [.ADDI .x20 .x12 4064]
   | 12 => [.ADDI .x20 .x12 4064]
   | 11 => [.ADDI .x20 .x12 4064]
+  | 10 => [.ADDI .x20 .x12 4064]
+  | 9 => [.ADDI .x20 .x12 4064]
   | _ => []
 
 def start : Nat → Nat
-  | 15 => 193659
-  | 14 => 218238
-  | 13 => 230529
-  | 12 => 236676
-  | 11 => 242823
-  | 10 => 248970
-  | 9 => 255114
-  | 8 => 258186
-  | 7 => 259722
-  | 6 => 260490
-  | 5 => 260874
-  | 4 => 261066
-  | 3 => 261162
-  | 2 => 261210
-  | 1 => 261234
-  | 0 => 261246
+  | 15 => 231326
+  | 14 => 237473
+  | 13 => 243620
+  | 12 => 249767
+  | 11 => 252842
+  | 10 => 255917
+  | 9 => 257456
+  | 8 => 258995
+  | 7 => 260531
+  | 6 => 261299
+  | 5 => 261683
+  | 4 => 261875
+  | 3 => 261971
+  | 2 => 262019
+  | 1 => 262043
+  | 0 => 262055
   | _ => 0
 
 def count (d : Nat) := 2^d
-def width (d : Nat) := if d=15 then 4096 else if d=14 then 2048 else min 1024 (count d)
+def width (d : Nat) := if 13 ≤ d then 1024 else if 11 ≤ d then 512 else min 256 (count d)
 def groups (d : Nat) := count d / width d
 def head (d : Nat) := start d+(setup d).length
 def backImm (d : Nat) : BitVec 21 := BitVec.ofNat 21 (2097152 - 4*(6*width d+1))
@@ -47,7 +49,7 @@ def body : List Instr := [.ECALL,.LHU .x31 .x12 28,.AND .x31 .x31 .x1,.SW .x12 .
     .ADDI .x10 .x10 4032,.ADDI .x12 .x12 4064]
 def edge (d : Nat) : List Instr := [.BEQ .x10 .x20 8,.JAL .x0 (backImm d)]
 
-def raw (i : Nat) := if h : i < 261375 then Artifact.commitCode.get 32 ⟨i,h⟩ else 0
+def raw (i : Nat) := if h : i < 262072 then Artifact.commitCode.get 32 ⟨i,h⟩ else 0
 
 def testedSetup (d : Nat) := (List.range (setup d).length).all fun j =>
   Manifest.decodeBase (raw (start d+j)) == some ((setup d)[j]?.getD .EBREAK)
@@ -90,78 +92,6 @@ private theorem s15_20 : checkSlice 15 5120 256=true := by decide +kernel
 private theorem s15_21 : checkSlice 15 5376 256=true := by decide +kernel
 private theorem s15_22 : checkSlice 15 5632 256=true := by decide +kernel
 private theorem s15_23 : checkSlice 15 5888 256=true := by decide +kernel
-private theorem s15_24 : checkSlice 15 6144 256=true := by decide +kernel
-private theorem s15_25 : checkSlice 15 6400 256=true := by decide +kernel
-private theorem s15_26 : checkSlice 15 6656 256=true := by decide +kernel
-private theorem s15_27 : checkSlice 15 6912 256=true := by decide +kernel
-private theorem s15_28 : checkSlice 15 7168 256=true := by decide +kernel
-private theorem s15_29 : checkSlice 15 7424 256=true := by decide +kernel
-private theorem s15_30 : checkSlice 15 7680 256=true := by decide +kernel
-private theorem s15_31 : checkSlice 15 7936 256=true := by decide +kernel
-private theorem s15_32 : checkSlice 15 8192 256=true := by decide +kernel
-private theorem s15_33 : checkSlice 15 8448 256=true := by decide +kernel
-private theorem s15_34 : checkSlice 15 8704 256=true := by decide +kernel
-private theorem s15_35 : checkSlice 15 8960 256=true := by decide +kernel
-private theorem s15_36 : checkSlice 15 9216 256=true := by decide +kernel
-private theorem s15_37 : checkSlice 15 9472 256=true := by decide +kernel
-private theorem s15_38 : checkSlice 15 9728 256=true := by decide +kernel
-private theorem s15_39 : checkSlice 15 9984 256=true := by decide +kernel
-private theorem s15_40 : checkSlice 15 10240 256=true := by decide +kernel
-private theorem s15_41 : checkSlice 15 10496 256=true := by decide +kernel
-private theorem s15_42 : checkSlice 15 10752 256=true := by decide +kernel
-private theorem s15_43 : checkSlice 15 11008 256=true := by decide +kernel
-private theorem s15_44 : checkSlice 15 11264 256=true := by decide +kernel
-private theorem s15_45 : checkSlice 15 11520 256=true := by decide +kernel
-private theorem s15_46 : checkSlice 15 11776 256=true := by decide +kernel
-private theorem s15_47 : checkSlice 15 12032 256=true := by decide +kernel
-private theorem s15_48 : checkSlice 15 12288 256=true := by decide +kernel
-private theorem s15_49 : checkSlice 15 12544 256=true := by decide +kernel
-private theorem s15_50 : checkSlice 15 12800 256=true := by decide +kernel
-private theorem s15_51 : checkSlice 15 13056 256=true := by decide +kernel
-private theorem s15_52 : checkSlice 15 13312 256=true := by decide +kernel
-private theorem s15_53 : checkSlice 15 13568 256=true := by decide +kernel
-private theorem s15_54 : checkSlice 15 13824 256=true := by decide +kernel
-private theorem s15_55 : checkSlice 15 14080 256=true := by decide +kernel
-private theorem s15_56 : checkSlice 15 14336 256=true := by decide +kernel
-private theorem s15_57 : checkSlice 15 14592 256=true := by decide +kernel
-private theorem s15_58 : checkSlice 15 14848 256=true := by decide +kernel
-private theorem s15_59 : checkSlice 15 15104 256=true := by decide +kernel
-private theorem s15_60 : checkSlice 15 15360 256=true := by decide +kernel
-private theorem s15_61 : checkSlice 15 15616 256=true := by decide +kernel
-private theorem s15_62 : checkSlice 15 15872 256=true := by decide +kernel
-private theorem s15_63 : checkSlice 15 16128 256=true := by decide +kernel
-private theorem s15_64 : checkSlice 15 16384 256=true := by decide +kernel
-private theorem s15_65 : checkSlice 15 16640 256=true := by decide +kernel
-private theorem s15_66 : checkSlice 15 16896 256=true := by decide +kernel
-private theorem s15_67 : checkSlice 15 17152 256=true := by decide +kernel
-private theorem s15_68 : checkSlice 15 17408 256=true := by decide +kernel
-private theorem s15_69 : checkSlice 15 17664 256=true := by decide +kernel
-private theorem s15_70 : checkSlice 15 17920 256=true := by decide +kernel
-private theorem s15_71 : checkSlice 15 18176 256=true := by decide +kernel
-private theorem s15_72 : checkSlice 15 18432 256=true := by decide +kernel
-private theorem s15_73 : checkSlice 15 18688 256=true := by decide +kernel
-private theorem s15_74 : checkSlice 15 18944 256=true := by decide +kernel
-private theorem s15_75 : checkSlice 15 19200 256=true := by decide +kernel
-private theorem s15_76 : checkSlice 15 19456 256=true := by decide +kernel
-private theorem s15_77 : checkSlice 15 19712 256=true := by decide +kernel
-private theorem s15_78 : checkSlice 15 19968 256=true := by decide +kernel
-private theorem s15_79 : checkSlice 15 20224 256=true := by decide +kernel
-private theorem s15_80 : checkSlice 15 20480 256=true := by decide +kernel
-private theorem s15_81 : checkSlice 15 20736 256=true := by decide +kernel
-private theorem s15_82 : checkSlice 15 20992 256=true := by decide +kernel
-private theorem s15_83 : checkSlice 15 21248 256=true := by decide +kernel
-private theorem s15_84 : checkSlice 15 21504 256=true := by decide +kernel
-private theorem s15_85 : checkSlice 15 21760 256=true := by decide +kernel
-private theorem s15_86 : checkSlice 15 22016 256=true := by decide +kernel
-private theorem s15_87 : checkSlice 15 22272 256=true := by decide +kernel
-private theorem s15_88 : checkSlice 15 22528 256=true := by decide +kernel
-private theorem s15_89 : checkSlice 15 22784 256=true := by decide +kernel
-private theorem s15_90 : checkSlice 15 23040 256=true := by decide +kernel
-private theorem s15_91 : checkSlice 15 23296 256=true := by decide +kernel
-private theorem s15_92 : checkSlice 15 23552 256=true := by decide +kernel
-private theorem s15_93 : checkSlice 15 23808 256=true := by decide +kernel
-private theorem s15_94 : checkSlice 15 24064 256=true := by decide +kernel
-private theorem s15_95 : checkSlice 15 24320 256=true := by decide +kernel
 private theorem s14_0 : checkSlice 14 0 256=true := by decide +kernel
 private theorem s14_1 : checkSlice 14 256 256=true := by decide +kernel
 private theorem s14_2 : checkSlice 14 512 256=true := by decide +kernel
@@ -186,30 +116,6 @@ private theorem s14_20 : checkSlice 14 5120 256=true := by decide +kernel
 private theorem s14_21 : checkSlice 14 5376 256=true := by decide +kernel
 private theorem s14_22 : checkSlice 14 5632 256=true := by decide +kernel
 private theorem s14_23 : checkSlice 14 5888 256=true := by decide +kernel
-private theorem s14_24 : checkSlice 14 6144 256=true := by decide +kernel
-private theorem s14_25 : checkSlice 14 6400 256=true := by decide +kernel
-private theorem s14_26 : checkSlice 14 6656 256=true := by decide +kernel
-private theorem s14_27 : checkSlice 14 6912 256=true := by decide +kernel
-private theorem s14_28 : checkSlice 14 7168 256=true := by decide +kernel
-private theorem s14_29 : checkSlice 14 7424 256=true := by decide +kernel
-private theorem s14_30 : checkSlice 14 7680 256=true := by decide +kernel
-private theorem s14_31 : checkSlice 14 7936 256=true := by decide +kernel
-private theorem s14_32 : checkSlice 14 8192 256=true := by decide +kernel
-private theorem s14_33 : checkSlice 14 8448 256=true := by decide +kernel
-private theorem s14_34 : checkSlice 14 8704 256=true := by decide +kernel
-private theorem s14_35 : checkSlice 14 8960 256=true := by decide +kernel
-private theorem s14_36 : checkSlice 14 9216 256=true := by decide +kernel
-private theorem s14_37 : checkSlice 14 9472 256=true := by decide +kernel
-private theorem s14_38 : checkSlice 14 9728 256=true := by decide +kernel
-private theorem s14_39 : checkSlice 14 9984 256=true := by decide +kernel
-private theorem s14_40 : checkSlice 14 10240 256=true := by decide +kernel
-private theorem s14_41 : checkSlice 14 10496 256=true := by decide +kernel
-private theorem s14_42 : checkSlice 14 10752 256=true := by decide +kernel
-private theorem s14_43 : checkSlice 14 11008 256=true := by decide +kernel
-private theorem s14_44 : checkSlice 14 11264 256=true := by decide +kernel
-private theorem s14_45 : checkSlice 14 11520 256=true := by decide +kernel
-private theorem s14_46 : checkSlice 14 11776 256=true := by decide +kernel
-private theorem s14_47 : checkSlice 14 12032 256=true := by decide +kernel
 private theorem s13_0 : checkSlice 13 0 256=true := by decide +kernel
 private theorem s13_1 : checkSlice 13 256 256=true := by decide +kernel
 private theorem s13_2 : checkSlice 13 512 256=true := by decide +kernel
@@ -246,18 +152,6 @@ private theorem s12_8 : checkSlice 12 2048 256=true := by decide +kernel
 private theorem s12_9 : checkSlice 12 2304 256=true := by decide +kernel
 private theorem s12_10 : checkSlice 12 2560 256=true := by decide +kernel
 private theorem s12_11 : checkSlice 12 2816 256=true := by decide +kernel
-private theorem s12_12 : checkSlice 12 3072 256=true := by decide +kernel
-private theorem s12_13 : checkSlice 12 3328 256=true := by decide +kernel
-private theorem s12_14 : checkSlice 12 3584 256=true := by decide +kernel
-private theorem s12_15 : checkSlice 12 3840 256=true := by decide +kernel
-private theorem s12_16 : checkSlice 12 4096 256=true := by decide +kernel
-private theorem s12_17 : checkSlice 12 4352 256=true := by decide +kernel
-private theorem s12_18 : checkSlice 12 4608 256=true := by decide +kernel
-private theorem s12_19 : checkSlice 12 4864 256=true := by decide +kernel
-private theorem s12_20 : checkSlice 12 5120 256=true := by decide +kernel
-private theorem s12_21 : checkSlice 12 5376 256=true := by decide +kernel
-private theorem s12_22 : checkSlice 12 5632 256=true := by decide +kernel
-private theorem s12_23 : checkSlice 12 5888 256=true := by decide +kernel
 private theorem s11_0 : checkSlice 11 0 256=true := by decide +kernel
 private theorem s11_1 : checkSlice 11 256 256=true := by decide +kernel
 private theorem s11_2 : checkSlice 11 512 256=true := by decide +kernel
@@ -270,54 +164,18 @@ private theorem s11_8 : checkSlice 11 2048 256=true := by decide +kernel
 private theorem s11_9 : checkSlice 11 2304 256=true := by decide +kernel
 private theorem s11_10 : checkSlice 11 2560 256=true := by decide +kernel
 private theorem s11_11 : checkSlice 11 2816 256=true := by decide +kernel
-private theorem s11_12 : checkSlice 11 3072 256=true := by decide +kernel
-private theorem s11_13 : checkSlice 11 3328 256=true := by decide +kernel
-private theorem s11_14 : checkSlice 11 3584 256=true := by decide +kernel
-private theorem s11_15 : checkSlice 11 3840 256=true := by decide +kernel
-private theorem s11_16 : checkSlice 11 4096 256=true := by decide +kernel
-private theorem s11_17 : checkSlice 11 4352 256=true := by decide +kernel
-private theorem s11_18 : checkSlice 11 4608 256=true := by decide +kernel
-private theorem s11_19 : checkSlice 11 4864 256=true := by decide +kernel
-private theorem s11_20 : checkSlice 11 5120 256=true := by decide +kernel
-private theorem s11_21 : checkSlice 11 5376 256=true := by decide +kernel
-private theorem s11_22 : checkSlice 11 5632 256=true := by decide +kernel
-private theorem s11_23 : checkSlice 11 5888 256=true := by decide +kernel
 private theorem s10_0 : checkSlice 10 0 256=true := by decide +kernel
 private theorem s10_1 : checkSlice 10 256 256=true := by decide +kernel
 private theorem s10_2 : checkSlice 10 512 256=true := by decide +kernel
 private theorem s10_3 : checkSlice 10 768 256=true := by decide +kernel
 private theorem s10_4 : checkSlice 10 1024 256=true := by decide +kernel
 private theorem s10_5 : checkSlice 10 1280 256=true := by decide +kernel
-private theorem s10_6 : checkSlice 10 1536 256=true := by decide +kernel
-private theorem s10_7 : checkSlice 10 1792 256=true := by decide +kernel
-private theorem s10_8 : checkSlice 10 2048 256=true := by decide +kernel
-private theorem s10_9 : checkSlice 10 2304 256=true := by decide +kernel
-private theorem s10_10 : checkSlice 10 2560 256=true := by decide +kernel
-private theorem s10_11 : checkSlice 10 2816 256=true := by decide +kernel
-private theorem s10_12 : checkSlice 10 3072 256=true := by decide +kernel
-private theorem s10_13 : checkSlice 10 3328 256=true := by decide +kernel
-private theorem s10_14 : checkSlice 10 3584 256=true := by decide +kernel
-private theorem s10_15 : checkSlice 10 3840 256=true := by decide +kernel
-private theorem s10_16 : checkSlice 10 4096 256=true := by decide +kernel
-private theorem s10_17 : checkSlice 10 4352 256=true := by decide +kernel
-private theorem s10_18 : checkSlice 10 4608 256=true := by decide +kernel
-private theorem s10_19 : checkSlice 10 4864 256=true := by decide +kernel
-private theorem s10_20 : checkSlice 10 5120 256=true := by decide +kernel
-private theorem s10_21 : checkSlice 10 5376 256=true := by decide +kernel
-private theorem s10_22 : checkSlice 10 5632 256=true := by decide +kernel
-private theorem s10_23 : checkSlice 10 5888 256=true := by decide +kernel
 private theorem s9_0 : checkSlice 9 0 256=true := by decide +kernel
 private theorem s9_1 : checkSlice 9 256 256=true := by decide +kernel
 private theorem s9_2 : checkSlice 9 512 256=true := by decide +kernel
 private theorem s9_3 : checkSlice 9 768 256=true := by decide +kernel
 private theorem s9_4 : checkSlice 9 1024 256=true := by decide +kernel
 private theorem s9_5 : checkSlice 9 1280 256=true := by decide +kernel
-private theorem s9_6 : checkSlice 9 1536 256=true := by decide +kernel
-private theorem s9_7 : checkSlice 9 1792 256=true := by decide +kernel
-private theorem s9_8 : checkSlice 9 2048 256=true := by decide +kernel
-private theorem s9_9 : checkSlice 9 2304 256=true := by decide +kernel
-private theorem s9_10 : checkSlice 9 2560 256=true := by decide +kernel
-private theorem s9_11 : checkSlice 9 2816 256=true := by decide +kernel
 private theorem s8_0 : checkSlice 8 0 256=true := by decide +kernel
 private theorem s8_1 : checkSlice 8 256 256=true := by decide +kernel
 private theorem s8_2 : checkSlice 8 512 256=true := by decide +kernel
@@ -344,294 +202,102 @@ private theorem sliceWord (d first len j : Nat) (ok : checkSlice d first len=tru
   have hit := ok (j-first) (List.mem_range.mpr (by omega))
   simpa only [wordOk,show first+(j-first)=j by omega] using hit
 
-private theorem stage15 (j : Nat) (h : j<24576) : wordOk 15 j := by
-  by_cases h_12288 : j<12288
-  · by_cases h_6144 : j<6144
-    · by_cases h_3072 : j<3072
-      · by_cases h_1536 : j<1536
-        · by_cases h_768 : j<768
-          · by_cases h_256 : j<256
-            · exact sliceWord _ _ _ _ s15_0 (by omega) (by omega)
-            · by_cases h_512 : j<512
-              · exact sliceWord _ _ _ _ s15_1 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_2 (by omega) (by omega)
-          · by_cases h_1024 : j<1024
-            · exact sliceWord _ _ _ _ s15_3 (by omega) (by omega)
-            · by_cases h_1280 : j<1280
-              · exact sliceWord _ _ _ _ s15_4 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_5 (by omega) (by omega)
-        · by_cases h_2304 : j<2304
-          · by_cases h_1792 : j<1792
-            · exact sliceWord _ _ _ _ s15_6 (by omega) (by omega)
-            · by_cases h_2048 : j<2048
-              · exact sliceWord _ _ _ _ s15_7 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_8 (by omega) (by omega)
-          · by_cases h_2560 : j<2560
-            · exact sliceWord _ _ _ _ s15_9 (by omega) (by omega)
-            · by_cases h_2816 : j<2816
-              · exact sliceWord _ _ _ _ s15_10 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_11 (by omega) (by omega)
-      · by_cases h_4608 : j<4608
-        · by_cases h_3840 : j<3840
-          · by_cases h_3328 : j<3328
-            · exact sliceWord _ _ _ _ s15_12 (by omega) (by omega)
-            · by_cases h_3584 : j<3584
-              · exact sliceWord _ _ _ _ s15_13 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_14 (by omega) (by omega)
-          · by_cases h_4096 : j<4096
-            · exact sliceWord _ _ _ _ s15_15 (by omega) (by omega)
-            · by_cases h_4352 : j<4352
-              · exact sliceWord _ _ _ _ s15_16 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_17 (by omega) (by omega)
-        · by_cases h_5376 : j<5376
-          · by_cases h_4864 : j<4864
-            · exact sliceWord _ _ _ _ s15_18 (by omega) (by omega)
-            · by_cases h_5120 : j<5120
-              · exact sliceWord _ _ _ _ s15_19 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_20 (by omega) (by omega)
-          · by_cases h_5632 : j<5632
-            · exact sliceWord _ _ _ _ s15_21 (by omega) (by omega)
-            · by_cases h_5888 : j<5888
-              · exact sliceWord _ _ _ _ s15_22 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_23 (by omega) (by omega)
-    · by_cases h_9216 : j<9216
-      · by_cases h_7680 : j<7680
-        · by_cases h_6912 : j<6912
-          · by_cases h_6400 : j<6400
-            · exact sliceWord _ _ _ _ s15_24 (by omega) (by omega)
-            · by_cases h_6656 : j<6656
-              · exact sliceWord _ _ _ _ s15_25 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_26 (by omega) (by omega)
-          · by_cases h_7168 : j<7168
-            · exact sliceWord _ _ _ _ s15_27 (by omega) (by omega)
-            · by_cases h_7424 : j<7424
-              · exact sliceWord _ _ _ _ s15_28 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_29 (by omega) (by omega)
-        · by_cases h_8448 : j<8448
-          · by_cases h_7936 : j<7936
-            · exact sliceWord _ _ _ _ s15_30 (by omega) (by omega)
-            · by_cases h_8192 : j<8192
-              · exact sliceWord _ _ _ _ s15_31 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_32 (by omega) (by omega)
-          · by_cases h_8704 : j<8704
-            · exact sliceWord _ _ _ _ s15_33 (by omega) (by omega)
-            · by_cases h_8960 : j<8960
-              · exact sliceWord _ _ _ _ s15_34 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_35 (by omega) (by omega)
-      · by_cases h_10752 : j<10752
-        · by_cases h_9984 : j<9984
-          · by_cases h_9472 : j<9472
-            · exact sliceWord _ _ _ _ s15_36 (by omega) (by omega)
-            · by_cases h_9728 : j<9728
-              · exact sliceWord _ _ _ _ s15_37 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_38 (by omega) (by omega)
-          · by_cases h_10240 : j<10240
-            · exact sliceWord _ _ _ _ s15_39 (by omega) (by omega)
-            · by_cases h_10496 : j<10496
-              · exact sliceWord _ _ _ _ s15_40 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_41 (by omega) (by omega)
-        · by_cases h_11520 : j<11520
-          · by_cases h_11008 : j<11008
-            · exact sliceWord _ _ _ _ s15_42 (by omega) (by omega)
-            · by_cases h_11264 : j<11264
-              · exact sliceWord _ _ _ _ s15_43 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_44 (by omega) (by omega)
-          · by_cases h_11776 : j<11776
-            · exact sliceWord _ _ _ _ s15_45 (by omega) (by omega)
-            · by_cases h_12032 : j<12032
-              · exact sliceWord _ _ _ _ s15_46 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_47 (by omega) (by omega)
-  · by_cases h_18432 : j<18432
-    · by_cases h_15360 : j<15360
-      · by_cases h_13824 : j<13824
-        · by_cases h_13056 : j<13056
-          · by_cases h_12544 : j<12544
-            · exact sliceWord _ _ _ _ s15_48 (by omega) (by omega)
-            · by_cases h_12800 : j<12800
-              · exact sliceWord _ _ _ _ s15_49 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_50 (by omega) (by omega)
-          · by_cases h_13312 : j<13312
-            · exact sliceWord _ _ _ _ s15_51 (by omega) (by omega)
-            · by_cases h_13568 : j<13568
-              · exact sliceWord _ _ _ _ s15_52 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_53 (by omega) (by omega)
-        · by_cases h_14592 : j<14592
-          · by_cases h_14080 : j<14080
-            · exact sliceWord _ _ _ _ s15_54 (by omega) (by omega)
-            · by_cases h_14336 : j<14336
-              · exact sliceWord _ _ _ _ s15_55 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_56 (by omega) (by omega)
-          · by_cases h_14848 : j<14848
-            · exact sliceWord _ _ _ _ s15_57 (by omega) (by omega)
-            · by_cases h_15104 : j<15104
-              · exact sliceWord _ _ _ _ s15_58 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_59 (by omega) (by omega)
-      · by_cases h_16896 : j<16896
-        · by_cases h_16128 : j<16128
-          · by_cases h_15616 : j<15616
-            · exact sliceWord _ _ _ _ s15_60 (by omega) (by omega)
-            · by_cases h_15872 : j<15872
-              · exact sliceWord _ _ _ _ s15_61 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_62 (by omega) (by omega)
-          · by_cases h_16384 : j<16384
-            · exact sliceWord _ _ _ _ s15_63 (by omega) (by omega)
-            · by_cases h_16640 : j<16640
-              · exact sliceWord _ _ _ _ s15_64 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_65 (by omega) (by omega)
-        · by_cases h_17664 : j<17664
-          · by_cases h_17152 : j<17152
-            · exact sliceWord _ _ _ _ s15_66 (by omega) (by omega)
-            · by_cases h_17408 : j<17408
-              · exact sliceWord _ _ _ _ s15_67 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_68 (by omega) (by omega)
-          · by_cases h_17920 : j<17920
-            · exact sliceWord _ _ _ _ s15_69 (by omega) (by omega)
-            · by_cases h_18176 : j<18176
-              · exact sliceWord _ _ _ _ s15_70 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_71 (by omega) (by omega)
-    · by_cases h_21504 : j<21504
-      · by_cases h_19968 : j<19968
-        · by_cases h_19200 : j<19200
-          · by_cases h_18688 : j<18688
-            · exact sliceWord _ _ _ _ s15_72 (by omega) (by omega)
-            · by_cases h_18944 : j<18944
-              · exact sliceWord _ _ _ _ s15_73 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_74 (by omega) (by omega)
-          · by_cases h_19456 : j<19456
-            · exact sliceWord _ _ _ _ s15_75 (by omega) (by omega)
-            · by_cases h_19712 : j<19712
-              · exact sliceWord _ _ _ _ s15_76 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_77 (by omega) (by omega)
-        · by_cases h_20736 : j<20736
-          · by_cases h_20224 : j<20224
-            · exact sliceWord _ _ _ _ s15_78 (by omega) (by omega)
-            · by_cases h_20480 : j<20480
-              · exact sliceWord _ _ _ _ s15_79 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_80 (by omega) (by omega)
-          · by_cases h_20992 : j<20992
-            · exact sliceWord _ _ _ _ s15_81 (by omega) (by omega)
-            · by_cases h_21248 : j<21248
-              · exact sliceWord _ _ _ _ s15_82 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_83 (by omega) (by omega)
-      · by_cases h_23040 : j<23040
-        · by_cases h_22272 : j<22272
-          · by_cases h_21760 : j<21760
-            · exact sliceWord _ _ _ _ s15_84 (by omega) (by omega)
-            · by_cases h_22016 : j<22016
-              · exact sliceWord _ _ _ _ s15_85 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_86 (by omega) (by omega)
-          · by_cases h_22528 : j<22528
-            · exact sliceWord _ _ _ _ s15_87 (by omega) (by omega)
-            · by_cases h_22784 : j<22784
-              · exact sliceWord _ _ _ _ s15_88 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_89 (by omega) (by omega)
-        · by_cases h_23808 : j<23808
-          · by_cases h_23296 : j<23296
-            · exact sliceWord _ _ _ _ s15_90 (by omega) (by omega)
-            · by_cases h_23552 : j<23552
-              · exact sliceWord _ _ _ _ s15_91 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_92 (by omega) (by omega)
-          · by_cases h_24064 : j<24064
-            · exact sliceWord _ _ _ _ s15_93 (by omega) (by omega)
-            · by_cases h_24320 : j<24320
-              · exact sliceWord _ _ _ _ s15_94 (by omega) (by omega)
-              · exact sliceWord _ _ _ _ s15_95 (by omega) (by omega)
-private theorem stage14 (j : Nat) (h : j<12288) : wordOk 14 j := by
-  by_cases h_6144 : j<6144
-  · by_cases h_3072 : j<3072
-    · by_cases h_1536 : j<1536
-      · by_cases h_768 : j<768
-        · by_cases h_256 : j<256
-          · exact sliceWord _ _ _ _ s14_0 (by omega) (by omega)
-          · by_cases h_512 : j<512
-            · exact sliceWord _ _ _ _ s14_1 (by omega) (by omega)
-            · exact sliceWord _ _ _ _ s14_2 (by omega) (by omega)
-        · by_cases h_1024 : j<1024
-          · exact sliceWord _ _ _ _ s14_3 (by omega) (by omega)
-          · by_cases h_1280 : j<1280
-            · exact sliceWord _ _ _ _ s14_4 (by omega) (by omega)
-            · exact sliceWord _ _ _ _ s14_5 (by omega) (by omega)
-      · by_cases h_2304 : j<2304
-        · by_cases h_1792 : j<1792
-          · exact sliceWord _ _ _ _ s14_6 (by omega) (by omega)
-          · by_cases h_2048 : j<2048
-            · exact sliceWord _ _ _ _ s14_7 (by omega) (by omega)
-            · exact sliceWord _ _ _ _ s14_8 (by omega) (by omega)
-        · by_cases h_2560 : j<2560
-          · exact sliceWord _ _ _ _ s14_9 (by omega) (by omega)
-          · by_cases h_2816 : j<2816
-            · exact sliceWord _ _ _ _ s14_10 (by omega) (by omega)
-            · exact sliceWord _ _ _ _ s14_11 (by omega) (by omega)
-    · by_cases h_4608 : j<4608
-      · by_cases h_3840 : j<3840
-        · by_cases h_3328 : j<3328
-          · exact sliceWord _ _ _ _ s14_12 (by omega) (by omega)
-          · by_cases h_3584 : j<3584
-            · exact sliceWord _ _ _ _ s14_13 (by omega) (by omega)
-            · exact sliceWord _ _ _ _ s14_14 (by omega) (by omega)
-        · by_cases h_4096 : j<4096
-          · exact sliceWord _ _ _ _ s14_15 (by omega) (by omega)
-          · by_cases h_4352 : j<4352
-            · exact sliceWord _ _ _ _ s14_16 (by omega) (by omega)
-            · exact sliceWord _ _ _ _ s14_17 (by omega) (by omega)
-      · by_cases h_5376 : j<5376
-        · by_cases h_4864 : j<4864
-          · exact sliceWord _ _ _ _ s14_18 (by omega) (by omega)
-          · by_cases h_5120 : j<5120
-            · exact sliceWord _ _ _ _ s14_19 (by omega) (by omega)
-            · exact sliceWord _ _ _ _ s14_20 (by omega) (by omega)
-        · by_cases h_5632 : j<5632
-          · exact sliceWord _ _ _ _ s14_21 (by omega) (by omega)
-          · by_cases h_5888 : j<5888
-            · exact sliceWord _ _ _ _ s14_22 (by omega) (by omega)
-            · exact sliceWord _ _ _ _ s14_23 (by omega) (by omega)
-  · by_cases h_9216 : j<9216
-    · by_cases h_7680 : j<7680
-      · by_cases h_6912 : j<6912
-        · by_cases h_6400 : j<6400
-          · exact sliceWord _ _ _ _ s14_24 (by omega) (by omega)
-          · by_cases h_6656 : j<6656
-            · exact sliceWord _ _ _ _ s14_25 (by omega) (by omega)
-            · exact sliceWord _ _ _ _ s14_26 (by omega) (by omega)
-        · by_cases h_7168 : j<7168
-          · exact sliceWord _ _ _ _ s14_27 (by omega) (by omega)
-          · by_cases h_7424 : j<7424
-            · exact sliceWord _ _ _ _ s14_28 (by omega) (by omega)
-            · exact sliceWord _ _ _ _ s14_29 (by omega) (by omega)
-      · by_cases h_8448 : j<8448
-        · by_cases h_7936 : j<7936
-          · exact sliceWord _ _ _ _ s14_30 (by omega) (by omega)
-          · by_cases h_8192 : j<8192
-            · exact sliceWord _ _ _ _ s14_31 (by omega) (by omega)
-            · exact sliceWord _ _ _ _ s14_32 (by omega) (by omega)
-        · by_cases h_8704 : j<8704
-          · exact sliceWord _ _ _ _ s14_33 (by omega) (by omega)
-          · by_cases h_8960 : j<8960
-            · exact sliceWord _ _ _ _ s14_34 (by omega) (by omega)
-            · exact sliceWord _ _ _ _ s14_35 (by omega) (by omega)
-    · by_cases h_10752 : j<10752
-      · by_cases h_9984 : j<9984
-        · by_cases h_9472 : j<9472
-          · exact sliceWord _ _ _ _ s14_36 (by omega) (by omega)
-          · by_cases h_9728 : j<9728
-            · exact sliceWord _ _ _ _ s14_37 (by omega) (by omega)
-            · exact sliceWord _ _ _ _ s14_38 (by omega) (by omega)
-        · by_cases h_10240 : j<10240
-          · exact sliceWord _ _ _ _ s14_39 (by omega) (by omega)
-          · by_cases h_10496 : j<10496
-            · exact sliceWord _ _ _ _ s14_40 (by omega) (by omega)
-            · exact sliceWord _ _ _ _ s14_41 (by omega) (by omega)
-      · by_cases h_11520 : j<11520
-        · by_cases h_11008 : j<11008
-          · exact sliceWord _ _ _ _ s14_42 (by omega) (by omega)
-          · by_cases h_11264 : j<11264
-            · exact sliceWord _ _ _ _ s14_43 (by omega) (by omega)
-            · exact sliceWord _ _ _ _ s14_44 (by omega) (by omega)
-        · by_cases h_11776 : j<11776
-          · exact sliceWord _ _ _ _ s14_45 (by omega) (by omega)
-          · by_cases h_12032 : j<12032
-            · exact sliceWord _ _ _ _ s14_46 (by omega) (by omega)
-            · exact sliceWord _ _ _ _ s14_47 (by omega) (by omega)
+private theorem stage15 (j : Nat) (h : j<6144) : wordOk 15 j := by
+  by_cases h_3072 : j<3072
+  · by_cases h_1536 : j<1536
+    · by_cases h_768 : j<768
+      · by_cases h_256 : j<256
+        · exact sliceWord _ _ _ _ s15_0 (by omega) (by omega)
+        · by_cases h_512 : j<512
+          · exact sliceWord _ _ _ _ s15_1 (by omega) (by omega)
+          · exact sliceWord _ _ _ _ s15_2 (by omega) (by omega)
+      · by_cases h_1024 : j<1024
+        · exact sliceWord _ _ _ _ s15_3 (by omega) (by omega)
+        · by_cases h_1280 : j<1280
+          · exact sliceWord _ _ _ _ s15_4 (by omega) (by omega)
+          · exact sliceWord _ _ _ _ s15_5 (by omega) (by omega)
+    · by_cases h_2304 : j<2304
+      · by_cases h_1792 : j<1792
+        · exact sliceWord _ _ _ _ s15_6 (by omega) (by omega)
+        · by_cases h_2048 : j<2048
+          · exact sliceWord _ _ _ _ s15_7 (by omega) (by omega)
+          · exact sliceWord _ _ _ _ s15_8 (by omega) (by omega)
+      · by_cases h_2560 : j<2560
+        · exact sliceWord _ _ _ _ s15_9 (by omega) (by omega)
+        · by_cases h_2816 : j<2816
+          · exact sliceWord _ _ _ _ s15_10 (by omega) (by omega)
+          · exact sliceWord _ _ _ _ s15_11 (by omega) (by omega)
+  · by_cases h_4608 : j<4608
+    · by_cases h_3840 : j<3840
+      · by_cases h_3328 : j<3328
+        · exact sliceWord _ _ _ _ s15_12 (by omega) (by omega)
+        · by_cases h_3584 : j<3584
+          · exact sliceWord _ _ _ _ s15_13 (by omega) (by omega)
+          · exact sliceWord _ _ _ _ s15_14 (by omega) (by omega)
+      · by_cases h_4096 : j<4096
+        · exact sliceWord _ _ _ _ s15_15 (by omega) (by omega)
+        · by_cases h_4352 : j<4352
+          · exact sliceWord _ _ _ _ s15_16 (by omega) (by omega)
+          · exact sliceWord _ _ _ _ s15_17 (by omega) (by omega)
+    · by_cases h_5376 : j<5376
+      · by_cases h_4864 : j<4864
+        · exact sliceWord _ _ _ _ s15_18 (by omega) (by omega)
+        · by_cases h_5120 : j<5120
+          · exact sliceWord _ _ _ _ s15_19 (by omega) (by omega)
+          · exact sliceWord _ _ _ _ s15_20 (by omega) (by omega)
+      · by_cases h_5632 : j<5632
+        · exact sliceWord _ _ _ _ s15_21 (by omega) (by omega)
+        · by_cases h_5888 : j<5888
+          · exact sliceWord _ _ _ _ s15_22 (by omega) (by omega)
+          · exact sliceWord _ _ _ _ s15_23 (by omega) (by omega)
+private theorem stage14 (j : Nat) (h : j<6144) : wordOk 14 j := by
+  by_cases h_3072 : j<3072
+  · by_cases h_1536 : j<1536
+    · by_cases h_768 : j<768
+      · by_cases h_256 : j<256
+        · exact sliceWord _ _ _ _ s14_0 (by omega) (by omega)
+        · by_cases h_512 : j<512
+          · exact sliceWord _ _ _ _ s14_1 (by omega) (by omega)
+          · exact sliceWord _ _ _ _ s14_2 (by omega) (by omega)
+      · by_cases h_1024 : j<1024
+        · exact sliceWord _ _ _ _ s14_3 (by omega) (by omega)
+        · by_cases h_1280 : j<1280
+          · exact sliceWord _ _ _ _ s14_4 (by omega) (by omega)
+          · exact sliceWord _ _ _ _ s14_5 (by omega) (by omega)
+    · by_cases h_2304 : j<2304
+      · by_cases h_1792 : j<1792
+        · exact sliceWord _ _ _ _ s14_6 (by omega) (by omega)
+        · by_cases h_2048 : j<2048
+          · exact sliceWord _ _ _ _ s14_7 (by omega) (by omega)
+          · exact sliceWord _ _ _ _ s14_8 (by omega) (by omega)
+      · by_cases h_2560 : j<2560
+        · exact sliceWord _ _ _ _ s14_9 (by omega) (by omega)
+        · by_cases h_2816 : j<2816
+          · exact sliceWord _ _ _ _ s14_10 (by omega) (by omega)
+          · exact sliceWord _ _ _ _ s14_11 (by omega) (by omega)
+  · by_cases h_4608 : j<4608
+    · by_cases h_3840 : j<3840
+      · by_cases h_3328 : j<3328
+        · exact sliceWord _ _ _ _ s14_12 (by omega) (by omega)
+        · by_cases h_3584 : j<3584
+          · exact sliceWord _ _ _ _ s14_13 (by omega) (by omega)
+          · exact sliceWord _ _ _ _ s14_14 (by omega) (by omega)
+      · by_cases h_4096 : j<4096
+        · exact sliceWord _ _ _ _ s14_15 (by omega) (by omega)
+        · by_cases h_4352 : j<4352
+          · exact sliceWord _ _ _ _ s14_16 (by omega) (by omega)
+          · exact sliceWord _ _ _ _ s14_17 (by omega) (by omega)
+    · by_cases h_5376 : j<5376
+      · by_cases h_4864 : j<4864
+        · exact sliceWord _ _ _ _ s14_18 (by omega) (by omega)
+        · by_cases h_5120 : j<5120
+          · exact sliceWord _ _ _ _ s14_19 (by omega) (by omega)
+          · exact sliceWord _ _ _ _ s14_20 (by omega) (by omega)
+      · by_cases h_5632 : j<5632
+        · exact sliceWord _ _ _ _ s14_21 (by omega) (by omega)
+        · by_cases h_5888 : j<5888
+          · exact sliceWord _ _ _ _ s14_22 (by omega) (by omega)
+          · exact sliceWord _ _ _ _ s14_23 (by omega) (by omega)
 private theorem stage13 (j : Nat) (h : j<6144) : wordOk 13 j := by
   by_cases h_3072 : j<3072
   · by_cases h_1536 : j<1536
@@ -680,174 +346,78 @@ private theorem stage13 (j : Nat) (h : j<6144) : wordOk 13 j := by
         · by_cases h_5888 : j<5888
           · exact sliceWord _ _ _ _ s13_22 (by omega) (by omega)
           · exact sliceWord _ _ _ _ s13_23 (by omega) (by omega)
-private theorem stage12 (j : Nat) (h : j<6144) : wordOk 12 j := by
-  by_cases h_3072 : j<3072
-  · by_cases h_1536 : j<1536
-    · by_cases h_768 : j<768
-      · by_cases h_256 : j<256
-        · exact sliceWord _ _ _ _ s12_0 (by omega) (by omega)
-        · by_cases h_512 : j<512
-          · exact sliceWord _ _ _ _ s12_1 (by omega) (by omega)
-          · exact sliceWord _ _ _ _ s12_2 (by omega) (by omega)
-      · by_cases h_1024 : j<1024
-        · exact sliceWord _ _ _ _ s12_3 (by omega) (by omega)
-        · by_cases h_1280 : j<1280
-          · exact sliceWord _ _ _ _ s12_4 (by omega) (by omega)
-          · exact sliceWord _ _ _ _ s12_5 (by omega) (by omega)
-    · by_cases h_2304 : j<2304
-      · by_cases h_1792 : j<1792
-        · exact sliceWord _ _ _ _ s12_6 (by omega) (by omega)
-        · by_cases h_2048 : j<2048
-          · exact sliceWord _ _ _ _ s12_7 (by omega) (by omega)
-          · exact sliceWord _ _ _ _ s12_8 (by omega) (by omega)
-      · by_cases h_2560 : j<2560
-        · exact sliceWord _ _ _ _ s12_9 (by omega) (by omega)
-        · by_cases h_2816 : j<2816
-          · exact sliceWord _ _ _ _ s12_10 (by omega) (by omega)
-          · exact sliceWord _ _ _ _ s12_11 (by omega) (by omega)
-  · by_cases h_4608 : j<4608
-    · by_cases h_3840 : j<3840
-      · by_cases h_3328 : j<3328
-        · exact sliceWord _ _ _ _ s12_12 (by omega) (by omega)
-        · by_cases h_3584 : j<3584
-          · exact sliceWord _ _ _ _ s12_13 (by omega) (by omega)
-          · exact sliceWord _ _ _ _ s12_14 (by omega) (by omega)
-      · by_cases h_4096 : j<4096
-        · exact sliceWord _ _ _ _ s12_15 (by omega) (by omega)
-        · by_cases h_4352 : j<4352
-          · exact sliceWord _ _ _ _ s12_16 (by omega) (by omega)
-          · exact sliceWord _ _ _ _ s12_17 (by omega) (by omega)
-    · by_cases h_5376 : j<5376
-      · by_cases h_4864 : j<4864
-        · exact sliceWord _ _ _ _ s12_18 (by omega) (by omega)
-        · by_cases h_5120 : j<5120
-          · exact sliceWord _ _ _ _ s12_19 (by omega) (by omega)
-          · exact sliceWord _ _ _ _ s12_20 (by omega) (by omega)
-      · by_cases h_5632 : j<5632
-        · exact sliceWord _ _ _ _ s12_21 (by omega) (by omega)
-        · by_cases h_5888 : j<5888
-          · exact sliceWord _ _ _ _ s12_22 (by omega) (by omega)
-          · exact sliceWord _ _ _ _ s12_23 (by omega) (by omega)
-private theorem stage11 (j : Nat) (h : j<6144) : wordOk 11 j := by
-  by_cases h_3072 : j<3072
-  · by_cases h_1536 : j<1536
-    · by_cases h_768 : j<768
-      · by_cases h_256 : j<256
-        · exact sliceWord _ _ _ _ s11_0 (by omega) (by omega)
-        · by_cases h_512 : j<512
-          · exact sliceWord _ _ _ _ s11_1 (by omega) (by omega)
-          · exact sliceWord _ _ _ _ s11_2 (by omega) (by omega)
-      · by_cases h_1024 : j<1024
-        · exact sliceWord _ _ _ _ s11_3 (by omega) (by omega)
-        · by_cases h_1280 : j<1280
-          · exact sliceWord _ _ _ _ s11_4 (by omega) (by omega)
-          · exact sliceWord _ _ _ _ s11_5 (by omega) (by omega)
-    · by_cases h_2304 : j<2304
-      · by_cases h_1792 : j<1792
-        · exact sliceWord _ _ _ _ s11_6 (by omega) (by omega)
-        · by_cases h_2048 : j<2048
-          · exact sliceWord _ _ _ _ s11_7 (by omega) (by omega)
-          · exact sliceWord _ _ _ _ s11_8 (by omega) (by omega)
-      · by_cases h_2560 : j<2560
-        · exact sliceWord _ _ _ _ s11_9 (by omega) (by omega)
-        · by_cases h_2816 : j<2816
-          · exact sliceWord _ _ _ _ s11_10 (by omega) (by omega)
-          · exact sliceWord _ _ _ _ s11_11 (by omega) (by omega)
-  · by_cases h_4608 : j<4608
-    · by_cases h_3840 : j<3840
-      · by_cases h_3328 : j<3328
-        · exact sliceWord _ _ _ _ s11_12 (by omega) (by omega)
-        · by_cases h_3584 : j<3584
-          · exact sliceWord _ _ _ _ s11_13 (by omega) (by omega)
-          · exact sliceWord _ _ _ _ s11_14 (by omega) (by omega)
-      · by_cases h_4096 : j<4096
-        · exact sliceWord _ _ _ _ s11_15 (by omega) (by omega)
-        · by_cases h_4352 : j<4352
-          · exact sliceWord _ _ _ _ s11_16 (by omega) (by omega)
-          · exact sliceWord _ _ _ _ s11_17 (by omega) (by omega)
-    · by_cases h_5376 : j<5376
-      · by_cases h_4864 : j<4864
-        · exact sliceWord _ _ _ _ s11_18 (by omega) (by omega)
-        · by_cases h_5120 : j<5120
-          · exact sliceWord _ _ _ _ s11_19 (by omega) (by omega)
-          · exact sliceWord _ _ _ _ s11_20 (by omega) (by omega)
-      · by_cases h_5632 : j<5632
-        · exact sliceWord _ _ _ _ s11_21 (by omega) (by omega)
-        · by_cases h_5888 : j<5888
-          · exact sliceWord _ _ _ _ s11_22 (by omega) (by omega)
-          · exact sliceWord _ _ _ _ s11_23 (by omega) (by omega)
-private theorem stage10 (j : Nat) (h : j<6144) : wordOk 10 j := by
-  by_cases h_3072 : j<3072
-  · by_cases h_1536 : j<1536
-    · by_cases h_768 : j<768
-      · by_cases h_256 : j<256
-        · exact sliceWord _ _ _ _ s10_0 (by omega) (by omega)
-        · by_cases h_512 : j<512
-          · exact sliceWord _ _ _ _ s10_1 (by omega) (by omega)
-          · exact sliceWord _ _ _ _ s10_2 (by omega) (by omega)
-      · by_cases h_1024 : j<1024
-        · exact sliceWord _ _ _ _ s10_3 (by omega) (by omega)
-        · by_cases h_1280 : j<1280
-          · exact sliceWord _ _ _ _ s10_4 (by omega) (by omega)
-          · exact sliceWord _ _ _ _ s10_5 (by omega) (by omega)
-    · by_cases h_2304 : j<2304
-      · by_cases h_1792 : j<1792
-        · exact sliceWord _ _ _ _ s10_6 (by omega) (by omega)
-        · by_cases h_2048 : j<2048
-          · exact sliceWord _ _ _ _ s10_7 (by omega) (by omega)
-          · exact sliceWord _ _ _ _ s10_8 (by omega) (by omega)
-      · by_cases h_2560 : j<2560
-        · exact sliceWord _ _ _ _ s10_9 (by omega) (by omega)
-        · by_cases h_2816 : j<2816
-          · exact sliceWord _ _ _ _ s10_10 (by omega) (by omega)
-          · exact sliceWord _ _ _ _ s10_11 (by omega) (by omega)
-  · by_cases h_4608 : j<4608
-    · by_cases h_3840 : j<3840
-      · by_cases h_3328 : j<3328
-        · exact sliceWord _ _ _ _ s10_12 (by omega) (by omega)
-        · by_cases h_3584 : j<3584
-          · exact sliceWord _ _ _ _ s10_13 (by omega) (by omega)
-          · exact sliceWord _ _ _ _ s10_14 (by omega) (by omega)
-      · by_cases h_4096 : j<4096
-        · exact sliceWord _ _ _ _ s10_15 (by omega) (by omega)
-        · by_cases h_4352 : j<4352
-          · exact sliceWord _ _ _ _ s10_16 (by omega) (by omega)
-          · exact sliceWord _ _ _ _ s10_17 (by omega) (by omega)
-    · by_cases h_5376 : j<5376
-      · by_cases h_4864 : j<4864
-        · exact sliceWord _ _ _ _ s10_18 (by omega) (by omega)
-        · by_cases h_5120 : j<5120
-          · exact sliceWord _ _ _ _ s10_19 (by omega) (by omega)
-          · exact sliceWord _ _ _ _ s10_20 (by omega) (by omega)
-      · by_cases h_5632 : j<5632
-        · exact sliceWord _ _ _ _ s10_21 (by omega) (by omega)
-        · by_cases h_5888 : j<5888
-          · exact sliceWord _ _ _ _ s10_22 (by omega) (by omega)
-          · exact sliceWord _ _ _ _ s10_23 (by omega) (by omega)
-private theorem stage9 (j : Nat) (h : j<3072) : wordOk 9 j := by
+private theorem stage12 (j : Nat) (h : j<3072) : wordOk 12 j := by
   by_cases h_1536 : j<1536
   · by_cases h_768 : j<768
     · by_cases h_256 : j<256
-      · exact sliceWord _ _ _ _ s9_0 (by omega) (by omega)
+      · exact sliceWord _ _ _ _ s12_0 (by omega) (by omega)
       · by_cases h_512 : j<512
-        · exact sliceWord _ _ _ _ s9_1 (by omega) (by omega)
-        · exact sliceWord _ _ _ _ s9_2 (by omega) (by omega)
+        · exact sliceWord _ _ _ _ s12_1 (by omega) (by omega)
+        · exact sliceWord _ _ _ _ s12_2 (by omega) (by omega)
     · by_cases h_1024 : j<1024
-      · exact sliceWord _ _ _ _ s9_3 (by omega) (by omega)
+      · exact sliceWord _ _ _ _ s12_3 (by omega) (by omega)
       · by_cases h_1280 : j<1280
-        · exact sliceWord _ _ _ _ s9_4 (by omega) (by omega)
-        · exact sliceWord _ _ _ _ s9_5 (by omega) (by omega)
+        · exact sliceWord _ _ _ _ s12_4 (by omega) (by omega)
+        · exact sliceWord _ _ _ _ s12_5 (by omega) (by omega)
   · by_cases h_2304 : j<2304
     · by_cases h_1792 : j<1792
-      · exact sliceWord _ _ _ _ s9_6 (by omega) (by omega)
+      · exact sliceWord _ _ _ _ s12_6 (by omega) (by omega)
       · by_cases h_2048 : j<2048
-        · exact sliceWord _ _ _ _ s9_7 (by omega) (by omega)
-        · exact sliceWord _ _ _ _ s9_8 (by omega) (by omega)
+        · exact sliceWord _ _ _ _ s12_7 (by omega) (by omega)
+        · exact sliceWord _ _ _ _ s12_8 (by omega) (by omega)
     · by_cases h_2560 : j<2560
-      · exact sliceWord _ _ _ _ s9_9 (by omega) (by omega)
+      · exact sliceWord _ _ _ _ s12_9 (by omega) (by omega)
       · by_cases h_2816 : j<2816
-        · exact sliceWord _ _ _ _ s9_10 (by omega) (by omega)
-        · exact sliceWord _ _ _ _ s9_11 (by omega) (by omega)
+        · exact sliceWord _ _ _ _ s12_10 (by omega) (by omega)
+        · exact sliceWord _ _ _ _ s12_11 (by omega) (by omega)
+private theorem stage11 (j : Nat) (h : j<3072) : wordOk 11 j := by
+  by_cases h_1536 : j<1536
+  · by_cases h_768 : j<768
+    · by_cases h_256 : j<256
+      · exact sliceWord _ _ _ _ s11_0 (by omega) (by omega)
+      · by_cases h_512 : j<512
+        · exact sliceWord _ _ _ _ s11_1 (by omega) (by omega)
+        · exact sliceWord _ _ _ _ s11_2 (by omega) (by omega)
+    · by_cases h_1024 : j<1024
+      · exact sliceWord _ _ _ _ s11_3 (by omega) (by omega)
+      · by_cases h_1280 : j<1280
+        · exact sliceWord _ _ _ _ s11_4 (by omega) (by omega)
+        · exact sliceWord _ _ _ _ s11_5 (by omega) (by omega)
+  · by_cases h_2304 : j<2304
+    · by_cases h_1792 : j<1792
+      · exact sliceWord _ _ _ _ s11_6 (by omega) (by omega)
+      · by_cases h_2048 : j<2048
+        · exact sliceWord _ _ _ _ s11_7 (by omega) (by omega)
+        · exact sliceWord _ _ _ _ s11_8 (by omega) (by omega)
+    · by_cases h_2560 : j<2560
+      · exact sliceWord _ _ _ _ s11_9 (by omega) (by omega)
+      · by_cases h_2816 : j<2816
+        · exact sliceWord _ _ _ _ s11_10 (by omega) (by omega)
+        · exact sliceWord _ _ _ _ s11_11 (by omega) (by omega)
+private theorem stage10 (j : Nat) (h : j<1536) : wordOk 10 j := by
+  by_cases h_768 : j<768
+  · by_cases h_256 : j<256
+    · exact sliceWord _ _ _ _ s10_0 (by omega) (by omega)
+    · by_cases h_512 : j<512
+      · exact sliceWord _ _ _ _ s10_1 (by omega) (by omega)
+      · exact sliceWord _ _ _ _ s10_2 (by omega) (by omega)
+  · by_cases h_1024 : j<1024
+    · exact sliceWord _ _ _ _ s10_3 (by omega) (by omega)
+    · by_cases h_1280 : j<1280
+      · exact sliceWord _ _ _ _ s10_4 (by omega) (by omega)
+      · exact sliceWord _ _ _ _ s10_5 (by omega) (by omega)
+private theorem stage9 (j : Nat) (h : j<1536) : wordOk 9 j := by
+  by_cases h_768 : j<768
+  · by_cases h_256 : j<256
+    · exact sliceWord _ _ _ _ s9_0 (by omega) (by omega)
+    · by_cases h_512 : j<512
+      · exact sliceWord _ _ _ _ s9_1 (by omega) (by omega)
+      · exact sliceWord _ _ _ _ s9_2 (by omega) (by omega)
+  · by_cases h_1024 : j<1024
+    · exact sliceWord _ _ _ _ s9_3 (by omega) (by omega)
+    · by_cases h_1280 : j<1280
+      · exact sliceWord _ _ _ _ s9_4 (by omega) (by omega)
+      · exact sliceWord _ _ _ _ s9_5 (by omega) (by omega)
 private theorem stage8 (j : Nat) (h : j<1536) : wordOk 8 j := by
   by_cases h_768 : j<768
   · by_cases h_256 : j<256

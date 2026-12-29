@@ -13,7 +13,7 @@ attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.deco
 def levelTrace (d : Nat) (s : MachineState) := passes d (2*count d-1) (groups d) (seq s (cmds d))
 def fixedLevel (o : Oracle) (d : Nat) (s : MachineState) := fixedPasses o d (2*count d-1) (groups d) (seq s (cmds d))
 def levelSteps (d : Nat) := (cmds d).length+passSteps d (groups d)
-def pcBefore (k : Nat) := wordPC (if k=0 then 261252 else start (k-1))
+def pcBefore (k : Nat) := wordPC (if k=0 then 262061 else start (k-1))
 
 private theorem exit_ref (d : Fin 16) : wordPC (exitWord d.val)=pcBefore d.val :=
   congrArg wordPC (geometry d).2.2.2.2.2.2.2.2.2
@@ -80,7 +80,7 @@ def finalState (o : Oracle) : Nat → MachineState → MachineState
 def stepTotal : Nat → Nat | 0 => 0 | k+1 => levelSteps k+stepTotal k
 def callTotal : Nat → Nat | 0 => 0 | k+1 => count k+callTotal k
 
-theorem totals : stepTotal 16=393270 ∧ callTotal 16=65535 := by decide +kernel
+theorem totals : stepTotal 16=393358 ∧ callTotal 16=65535 := by decide +kernel
 
 private theorem cur_shift (k : Nat) (t : MachineState) (small : k+1≤16) (c : Cursor t (count k-1)) :
     0<k → Cursor t (2^k-1) := fun _ => c
@@ -105,7 +105,7 @@ theorem run_all (k : Nat) (s : MachineState) (small : k≤16) (r : BaseRegs s) (
 
 theorem post_all (k : Nat) (s t : MachineState) (small : k≤16) (r : BaseRegs s) (cur : 0<k → Cursor s (2^k-1))
     (pc : s.pc=pcBefore k)
-    (hit : t∈support (levels k s)) : BaseRegs t ∧ t.pc=wordPC 261252 := by
+    (hit : t∈support (levels k s)) : BaseRegs t ∧ t.pc=wordPC 262061 := by
   induction k generalizing s with
   | zero => simp only [levels,support_pure,Set.mem_singleton_iff] at hit;subst t;exact ⟨r,pc⟩
   | succ k ih =>

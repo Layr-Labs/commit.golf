@@ -152,28 +152,35 @@ theorem walk_run (im : Image) (g l : Nat) (prev : Option Op) (ops : List Op) (s 
     rw [response_pc]
     exact c.2
 
-theorem listed_schedule (lane : Fin 64) :
-    Listed (Artifact.submission.image .commit) (wordPC (GroupCode.startWord lane.val))
+theorem listed_schedule_copy (c : Fin 4) (lane : Fin 64) :
+    Listed (Artifact.submission.image .commit) (wordPC (GroupCode.startWordCopy c.val lane.val))
       (instructions lane.val none (schedule lane.val)) := by
   have length : ∀ l : Fin 64, (instructions l.val none (schedule l.val)).length=GroupCode.width l.val := by decide +kernel
   intro j bound s pc
   have hj : j<GroupCode.width lane.val := length lane ▸ bound
-  let ix := GroupCode.startWord lane.val+j
-  have inside : ix<261375 := by
+  let ix := GroupCode.startWordCopy c.val lane.val+j
+  have inside : ix<262072 := by
     have := lane.isLt
+    have := c.isLt
     have bump_bound : GroupCode.bump lane.val ≤ 1 := by
       unfold GroupCode.bump
       split <;> omega
     unfold GroupCode.width at hj
-    dsimp [ix,GroupCode.startWord];omega
+    dsimp [ix,GroupCode.startWordCopy];omega
   have addr : s.pc=wordPC ix := by
     rw [pc,wordPC,wordPC,←BitVec.ofNat_add];apply congrArg;dsimp [ix];omega
   rw [W64.fetched (Artifact.submission.image .commit) Artifact.commitCode rfl s ix inside (by omega) addr]
   have dec := decoded lane j hj
-  change Manifest.decodeBase (if h : ix<261375 then Artifact.commitCode.get 32 ⟨ix,h⟩ else 0)=_ at dec
+  rw [←GroupCode.copy_delivered c lane.val j lane.isLt hj] at dec
+  change Manifest.decodeBase (if h : ix<262072 then Artifact.commitCode.get 32 ⟨ix,h⟩ else 0)=_ at dec
   simp only [dite_eq_left inside,List.getElem?_eq_getElem bound,Option.getD_some,Manifest.decodeBase] at dec
   cases e : decodeInstruction (Artifact.commitCode.get 32 ⟨ix,inside⟩) with
   | none => simp [e] at dec
   | some a => cases a <;> simp_all
+
+theorem listed_schedule (lane : Fin 64) :
+    Listed (Artifact.submission.image .commit) (wordPC (GroupCode.startWord lane.val))
+      (instructions lane.val none (schedule lane.val)) :=
+  listed_schedule_copy ⟨0,by decide⟩ lane
 
 end CommitGolfCandidate.W64.Group
