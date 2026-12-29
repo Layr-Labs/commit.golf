@@ -1,6 +1,98 @@
 import CommitGolfCandidate.W64GroupRow
 import CommitGolfCandidate.GroupedEval
 
+import CommitGolfCandidate.W64GroupBytesLo
+import CommitGolfCandidate.W64GroupBytesMid
+import CommitGolfCandidate.W64GroupBytesHi
+
+namespace CommitGolfCandidate.W64.Pointers
+open CommitGolf RiscvZkvm.Rv64 TwoPermutationPrototype.RV64 W64.Slots
+set_option Elab.async false
+set_option autoImplicit false
+set_option maxRecDepth 8192
+set_option maxHeartbeats 1800000
+
+theorem decoded (copy : Fin 4) (l : Fin 64) (j : Nat) (hj : j<GroupCode.width l.val) :
+    Manifest.decodeBase (GroupCode.delivered copy l.val j) =
+      some ((instructions l.val none (schedule l.val))[j]?.getD .EBREAK) := by
+  have yes : testedLane l.val=true := by
+    have bound:=l.isLt
+    generalize l.val=n at *
+    interval_cases n
+    · exact lane0
+    · exact lane1
+    · exact lane2
+    · exact lane3
+    · exact lane4
+    · exact lane5
+    · exact lane6
+    · exact lane7
+    · exact lane8
+    · exact lane9
+    · exact lane10
+    · exact lane11
+    · exact lane12
+    · exact lane13
+    · exact lane14
+    · exact lane15
+    · exact lane16
+    · exact lane17
+    · exact lane18
+    · exact lane19
+    · exact lane20
+    · exact lane21
+    · exact lane22
+    · exact lane23
+    · exact lane24
+    · exact lane25
+    · exact lane26
+    · exact lane27
+    · exact lane28
+    · exact lane29
+    · exact lane30
+    · exact lane31
+    · exact lane32
+    · exact lane33
+    · exact lane34
+    · exact lane35
+    · exact lane36
+    · exact lane37
+    · exact lane38
+    · exact lane39
+    · exact lane40
+    · exact lane41
+    · exact lane42
+    · exact lane43
+    · exact lane44
+    · exact lane45
+    · exact lane46
+    · exact lane47
+    · exact lane48
+    · exact lane49
+    · exact lane50
+    · exact lane51
+    · exact lane52
+    · exact lane53
+    · exact lane54
+    · exact lane55
+    · exact lane56
+    · exact lane57
+    · exact lane58
+    · exact lane59
+    · exact lane60
+    · exact lane61
+    · exact lane62
+    · exact lane63
+  simp only [testedLane,Bool.and_eq_true,List.all_eq_true,beq_iff_eq] at yes
+  obtain ⟨⟨⟨dec,one⟩,two⟩,three⟩ := yes.2 j (List.mem_range.mpr hj)
+  fin_cases copy
+  · exact dec
+  · exact (congrArg Manifest.decodeBase one).trans dec
+  · exact (congrArg Manifest.decodeBase two).trans dec
+  · exact (congrArg Manifest.decodeBase three).trans dec
+
+end CommitGolfCandidate.W64.Pointers
+
 namespace CommitGolfCandidate.W64.Group
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp TwoPermutationPrototype
 open TwoPermutationPrototype.RV64 TwoPermutationPrototype.Grouped TwoPermutationPrototype.Sampling
@@ -152,35 +244,29 @@ theorem walk_run (im : Image) (g l : Nat) (prev : Option Op) (ops : List Op) (s 
     rw [response_pc]
     exact c.2
 
-theorem listed_schedule_copy (c : Fin 4) (lane : Fin 64) :
-    Listed (Artifact.submission.image .commit) (wordPC (GroupCode.startWordCopy c.val lane.val))
+theorem listed_schedule (copy : Fin 4) (lane : Fin 64) :
+    Listed (Artifact.submission.image .commit) (wordPC (GroupCode.startWord copy lane.val))
       (instructions lane.val none (schedule lane.val)) := by
   have length : ∀ l : Fin 64, (instructions l.val none (schedule l.val)).length=GroupCode.width l.val := by decide +kernel
   intro j bound s pc
   have hj : j<GroupCode.width lane.val := length lane ▸ bound
-  let ix := GroupCode.startWordCopy c.val lane.val+j
-  have inside : ix<262072 := by
+  let ix := GroupCode.startWord copy lane.val+j
+  have inside : ix<262066 := by
+    have copyLt := copy.isLt
     have := lane.isLt
-    have := c.isLt
     have bump_bound : GroupCode.bump lane.val ≤ 1 := by
       unfold GroupCode.bump
       split <;> omega
     unfold GroupCode.width at hj
-    dsimp [ix,GroupCode.startWordCopy];omega
+    dsimp [ix,GroupCode.startWord];omega
   have addr : s.pc=wordPC ix := by
     rw [pc,wordPC,wordPC,←BitVec.ofNat_add];apply congrArg;dsimp [ix];omega
   rw [W64.fetched (Artifact.submission.image .commit) Artifact.commitCode rfl s ix inside (by omega) addr]
-  have dec := decoded lane j hj
-  rw [←GroupCode.copy_delivered c lane.val j lane.isLt hj] at dec
-  change Manifest.decodeBase (if h : ix<262072 then Artifact.commitCode.get 32 ⟨ix,h⟩ else 0)=_ at dec
+  have dec := decoded copy lane j hj
+  change Manifest.decodeBase (if h : ix<262066 then Artifact.commitCode.get 32 ⟨ix,h⟩ else 0)=_ at dec
   simp only [dite_eq_left inside,List.getElem?_eq_getElem bound,Option.getD_some,Manifest.decodeBase] at dec
   cases e : decodeInstruction (Artifact.commitCode.get 32 ⟨ix,inside⟩) with
   | none => simp [e] at dec
   | some a => cases a <;> simp_all
-
-theorem listed_schedule (lane : Fin 64) :
-    Listed (Artifact.submission.image .commit) (wordPC (GroupCode.startWord lane.val))
-      (instructions lane.val none (schedule lane.val)) :=
-  listed_schedule_copy ⟨0,by decide⟩ lane
 
 end CommitGolfCandidate.W64.Group

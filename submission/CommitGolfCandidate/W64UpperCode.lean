@@ -21,26 +21,26 @@ def setup : Nat → List Instr
   | _ => []
 
 def start : Nat → Nat
-  | 15 => 231326
-  | 14 => 237473
-  | 13 => 243620
-  | 12 => 249767
-  | 11 => 252842
-  | 10 => 255917
-  | 9 => 257456
-  | 8 => 258995
-  | 7 => 260531
-  | 6 => 261299
-  | 5 => 261683
-  | 4 => 261875
-  | 3 => 261971
-  | 2 => 262019
-  | 1 => 262043
-  | 0 => 262055
+  | 15 => 231320
+  | 14 => 237467
+  | 13 => 243614
+  | 12 => 249761
+  | 11 => 252836
+  | 10 => 255911
+  | 9 => 257450
+  | 8 => 258989
+  | 7 => 260525
+  | 6 => 261293
+  | 5 => 261677
+  | 4 => 261869
+  | 3 => 261965
+  | 2 => 262013
+  | 1 => 262037
+  | 0 => 262049
   | _ => 0
 
 def count (d : Nat) := 2^d
-def width (d : Nat) := if 13 ≤ d then 1024 else if 11 ≤ d then 512 else min 256 (count d)
+def width (d : Nat) := if 13≤d then 1024 else if 11≤d then 512 else if 9≤d then 256 else count d
 def groups (d : Nat) := count d / width d
 def head (d : Nat) := start d+(setup d).length
 def backImm (d : Nat) : BitVec 21 := BitVec.ofNat 21 (2097152 - 4*(6*width d+1))
@@ -49,7 +49,7 @@ def body : List Instr := [.ECALL,.LHU .x31 .x12 28,.AND .x31 .x31 .x1,.SW .x12 .
     .ADDI .x10 .x10 4032,.ADDI .x12 .x12 4064]
 def edge (d : Nat) : List Instr := [.BEQ .x10 .x20 8,.JAL .x0 (backImm d)]
 
-def raw (i : Nat) := if h : i < 262072 then Artifact.commitCode.get 32 ⟨i,h⟩ else 0
+def raw (i : Nat) := if h : i < 262066 then Artifact.commitCode.get 32 ⟨i,h⟩ else 0
 
 def testedSetup (d : Nat) := (List.range (setup d).length).all fun j =>
   Manifest.decodeBase (raw (start d+j)) == some ((setup d)[j]?.getD .EBREAK)
@@ -170,30 +170,29 @@ private theorem s10_2 : checkSlice 10 512 256=true := by decide +kernel
 private theorem s10_3 : checkSlice 10 768 256=true := by decide +kernel
 private theorem s10_4 : checkSlice 10 1024 256=true := by decide +kernel
 private theorem s10_5 : checkSlice 10 1280 256=true := by decide +kernel
-private theorem s9_0 : checkSlice 9 0 256=true := by decide +kernel
-private theorem s9_1 : checkSlice 9 256 256=true := by decide +kernel
-private theorem s9_2 : checkSlice 9 512 256=true := by decide +kernel
-private theorem s9_3 : checkSlice 9 768 256=true := by decide +kernel
-private theorem s9_4 : checkSlice 9 1024 256=true := by decide +kernel
-private theorem s9_5 : checkSlice 9 1280 256=true := by decide +kernel
+private theorem s0_0 : checkSlice 0 0 6=true := by decide +kernel
+private theorem s1_0 : checkSlice 1 0 12=true := by decide +kernel
+private theorem s2_0 : checkSlice 2 0 24=true := by decide +kernel
+private theorem s3_0 : checkSlice 3 0 48=true := by decide +kernel
+private theorem s4_0 : checkSlice 4 0 96=true := by decide +kernel
+private theorem s5_0 : checkSlice 5 0 192=true := by decide +kernel
+private theorem s6_0 : checkSlice 6 0 256=true := by decide +kernel
+private theorem s6_1 : checkSlice 6 256 128=true := by decide +kernel
+private theorem s7_0 : checkSlice 7 0 256=true := by decide +kernel
+private theorem s7_1 : checkSlice 7 256 256=true := by decide +kernel
+private theorem s7_2 : checkSlice 7 512 256=true := by decide +kernel
 private theorem s8_0 : checkSlice 8 0 256=true := by decide +kernel
 private theorem s8_1 : checkSlice 8 256 256=true := by decide +kernel
 private theorem s8_2 : checkSlice 8 512 256=true := by decide +kernel
 private theorem s8_3 : checkSlice 8 768 256=true := by decide +kernel
 private theorem s8_4 : checkSlice 8 1024 256=true := by decide +kernel
 private theorem s8_5 : checkSlice 8 1280 256=true := by decide +kernel
-private theorem s7_0 : checkSlice 7 0 256=true := by decide +kernel
-private theorem s7_1 : checkSlice 7 256 256=true := by decide +kernel
-private theorem s7_2 : checkSlice 7 512 256=true := by decide +kernel
-private theorem s6_0 : checkSlice 6 0 256=true := by decide +kernel
-private theorem s6_1 : checkSlice 6 256 128=true := by decide +kernel
-private theorem s5_0 : checkSlice 5 0 192=true := by decide +kernel
-private theorem s4_0 : checkSlice 4 0 96=true := by decide +kernel
-private theorem s3_0 : checkSlice 3 0 48=true := by decide +kernel
-private theorem s2_0 : checkSlice 2 0 24=true := by decide +kernel
-private theorem s1_0 : checkSlice 1 0 12=true := by decide +kernel
-private theorem s0_0 : checkSlice 0 0 6=true := by decide +kernel
-
+private theorem s9_0 : checkSlice 9 0 256=true := by decide +kernel
+private theorem s9_1 : checkSlice 9 256 256=true := by decide +kernel
+private theorem s9_2 : checkSlice 9 512 256=true := by decide +kernel
+private theorem s9_3 : checkSlice 9 768 256=true := by decide +kernel
+private theorem s9_4 : checkSlice 9 1024 256=true := by decide +kernel
+private theorem s9_5 : checkSlice 9 1280 256=true := by decide +kernel
 private def wordOk (d j : Nat) : Prop := raw (head d + j) = pattern j
 
 private theorem sliceWord (d first len j : Nat) (ok : checkSlice d first len=true)
@@ -250,6 +249,7 @@ private theorem stage15 (j : Nat) (h : j<6144) : wordOk 15 j := by
         · by_cases h_5888 : j<5888
           · exact sliceWord _ _ _ _ s15_22 (by omega) (by omega)
           · exact sliceWord _ _ _ _ s15_23 (by omega) (by omega)
+
 private theorem stage14 (j : Nat) (h : j<6144) : wordOk 14 j := by
   by_cases h_3072 : j<3072
   · by_cases h_1536 : j<1536
@@ -298,6 +298,7 @@ private theorem stage14 (j : Nat) (h : j<6144) : wordOk 14 j := by
         · by_cases h_5888 : j<5888
           · exact sliceWord _ _ _ _ s14_22 (by omega) (by omega)
           · exact sliceWord _ _ _ _ s14_23 (by omega) (by omega)
+
 private theorem stage13 (j : Nat) (h : j<6144) : wordOk 13 j := by
   by_cases h_3072 : j<3072
   · by_cases h_1536 : j<1536
@@ -346,6 +347,7 @@ private theorem stage13 (j : Nat) (h : j<6144) : wordOk 13 j := by
         · by_cases h_5888 : j<5888
           · exact sliceWord _ _ _ _ s13_22 (by omega) (by omega)
           · exact sliceWord _ _ _ _ s13_23 (by omega) (by omega)
+
 private theorem stage12 (j : Nat) (h : j<3072) : wordOk 12 j := by
   by_cases h_1536 : j<1536
   · by_cases h_768 : j<768
@@ -370,6 +372,7 @@ private theorem stage12 (j : Nat) (h : j<3072) : wordOk 12 j := by
       · by_cases h_2816 : j<2816
         · exact sliceWord _ _ _ _ s12_10 (by omega) (by omega)
         · exact sliceWord _ _ _ _ s12_11 (by omega) (by omega)
+
 private theorem stage11 (j : Nat) (h : j<3072) : wordOk 11 j := by
   by_cases h_1536 : j<1536
   · by_cases h_768 : j<768
@@ -394,6 +397,7 @@ private theorem stage11 (j : Nat) (h : j<3072) : wordOk 11 j := by
       · by_cases h_2816 : j<2816
         · exact sliceWord _ _ _ _ s11_10 (by omega) (by omega)
         · exact sliceWord _ _ _ _ s11_11 (by omega) (by omega)
+
 private theorem stage10 (j : Nat) (h : j<1536) : wordOk 10 j := by
   by_cases h_768 : j<768
   · by_cases h_256 : j<256
@@ -406,18 +410,37 @@ private theorem stage10 (j : Nat) (h : j<1536) : wordOk 10 j := by
     · by_cases h_1280 : j<1280
       · exact sliceWord _ _ _ _ s10_4 (by omega) (by omega)
       · exact sliceWord _ _ _ _ s10_5 (by omega) (by omega)
-private theorem stage9 (j : Nat) (h : j<1536) : wordOk 9 j := by
-  by_cases h_768 : j<768
-  · by_cases h_256 : j<256
-    · exact sliceWord _ _ _ _ s9_0 (by omega) (by omega)
-    · by_cases h_512 : j<512
-      · exact sliceWord _ _ _ _ s9_1 (by omega) (by omega)
-      · exact sliceWord _ _ _ _ s9_2 (by omega) (by omega)
-  · by_cases h_1024 : j<1024
-    · exact sliceWord _ _ _ _ s9_3 (by omega) (by omega)
-    · by_cases h_1280 : j<1280
-      · exact sliceWord _ _ _ _ s9_4 (by omega) (by omega)
-      · exact sliceWord _ _ _ _ s9_5 (by omega) (by omega)
+
+private theorem stage0 (j : Nat) (h : j<6) : wordOk 0 j := by
+  exact sliceWord _ _ _ _ s0_0 (by omega) (by omega)
+
+private theorem stage1 (j : Nat) (h : j<12) : wordOk 1 j := by
+  exact sliceWord _ _ _ _ s1_0 (by omega) (by omega)
+
+private theorem stage2 (j : Nat) (h : j<24) : wordOk 2 j := by
+  exact sliceWord _ _ _ _ s2_0 (by omega) (by omega)
+
+private theorem stage3 (j : Nat) (h : j<48) : wordOk 3 j := by
+  exact sliceWord _ _ _ _ s3_0 (by omega) (by omega)
+
+private theorem stage4 (j : Nat) (h : j<96) : wordOk 4 j := by
+  exact sliceWord _ _ _ _ s4_0 (by omega) (by omega)
+
+private theorem stage5 (j : Nat) (h : j<192) : wordOk 5 j := by
+  exact sliceWord _ _ _ _ s5_0 (by omega) (by omega)
+
+private theorem stage6 (j : Nat) (h : j<384) : wordOk 6 j := by
+  by_cases h_256 : j<256
+  · exact sliceWord _ _ _ _ s6_0 (by omega) (by omega)
+  · exact sliceWord _ _ _ _ s6_1 (by omega) (by omega)
+
+private theorem stage7 (j : Nat) (h : j<768) : wordOk 7 j := by
+  by_cases h_256 : j<256
+  · exact sliceWord _ _ _ _ s7_0 (by omega) (by omega)
+  · by_cases h_512 : j<512
+    · exact sliceWord _ _ _ _ s7_1 (by omega) (by omega)
+    · exact sliceWord _ _ _ _ s7_2 (by omega) (by omega)
+
 private theorem stage8 (j : Nat) (h : j<1536) : wordOk 8 j := by
   by_cases h_768 : j<768
   · by_cases h_256 : j<256
@@ -430,28 +453,19 @@ private theorem stage8 (j : Nat) (h : j<1536) : wordOk 8 j := by
     · by_cases h_1280 : j<1280
       · exact sliceWord _ _ _ _ s8_4 (by omega) (by omega)
       · exact sliceWord _ _ _ _ s8_5 (by omega) (by omega)
-private theorem stage7 (j : Nat) (h : j<768) : wordOk 7 j := by
-  by_cases h_256 : j<256
-  · exact sliceWord _ _ _ _ s7_0 (by omega) (by omega)
-  · by_cases h_512 : j<512
-    · exact sliceWord _ _ _ _ s7_1 (by omega) (by omega)
-    · exact sliceWord _ _ _ _ s7_2 (by omega) (by omega)
-private theorem stage6 (j : Nat) (h : j<384) : wordOk 6 j := by
-  by_cases h_256 : j<256
-  · exact sliceWord _ _ _ _ s6_0 (by omega) (by omega)
-  · exact sliceWord _ _ _ _ s6_1 (by omega) (by omega)
-private theorem stage5 (j : Nat) (h : j<192) : wordOk 5 j := by
-  exact sliceWord _ _ _ _ s5_0 (by omega) (by omega)
-private theorem stage4 (j : Nat) (h : j<96) : wordOk 4 j := by
-  exact sliceWord _ _ _ _ s4_0 (by omega) (by omega)
-private theorem stage3 (j : Nat) (h : j<48) : wordOk 3 j := by
-  exact sliceWord _ _ _ _ s3_0 (by omega) (by omega)
-private theorem stage2 (j : Nat) (h : j<24) : wordOk 2 j := by
-  exact sliceWord _ _ _ _ s2_0 (by omega) (by omega)
-private theorem stage1 (j : Nat) (h : j<12) : wordOk 1 j := by
-  exact sliceWord _ _ _ _ s1_0 (by omega) (by omega)
-private theorem stage0 (j : Nat) (h : j<6) : wordOk 0 j := by
-  exact sliceWord _ _ _ _ s0_0 (by omega) (by omega)
+
+private theorem stage9 (j : Nat) (h : j<1536) : wordOk 9 j := by
+  by_cases h_768 : j<768
+  · by_cases h_256 : j<256
+    · exact sliceWord _ _ _ _ s9_0 (by omega) (by omega)
+    · by_cases h_512 : j<512
+      · exact sliceWord _ _ _ _ s9_1 (by omega) (by omega)
+      · exact sliceWord _ _ _ _ s9_2 (by omega) (by omega)
+  · by_cases h_1024 : j<1024
+    · exact sliceWord _ _ _ _ s9_3 (by omega) (by omega)
+    · by_cases h_1280 : j<1280
+      · exact sliceWord _ _ _ _ s9_4 (by omega) (by omega)
+      · exact sliceWord _ _ _ _ s9_5 (by omega) (by omega)
 
 theorem body_sites (d : Fin 16) (j : Nat) (hj : j<6*width d.val) : wordOk d.val j := by
   have hd:=d.isLt

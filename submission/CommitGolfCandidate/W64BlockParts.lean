@@ -33,7 +33,7 @@ def tailOps : List Cmd := []
 
 def upInit : List Cmd := [.addi .x10 .x12 4064, .lui .x20 1048064, .add .x12 .x12 .x20, .add .x8 .x12 .x20, .addi .x9 .x8 32]
 
-private def raw (n : Nat) := if h : n<262072 then Artifact.commitCode.get 32 ⟨n,h⟩ else 0
+private def raw (n : Nat) := if h : n<262066 then Artifact.commitCode.get 32 ⟨n,h⟩ else 0
 private def checked (ip : Nat) (cs : List Cmd) := (List.range cs.length).all fun j =>
   Manifest.decodeBase (raw (ip+j)) == (ops cs)[j]?
 
@@ -44,11 +44,11 @@ private theorem decode_sound (w : BitVec 32) (i : Instr) (d : Manifest.decodeBas
   | none => simp [e] at d
   | some op => cases op <;> simp_all
 
-private theorem listed_of (ip : Nat) (cs : List Cmd) (end_ : ip+cs.length≤262072) (ck : checked ip cs=true) :
+private theorem listed_of (ip : Nat) (cs : List Cmd) (end_ : ip+cs.length≤262066) (ck : checked ip cs=true) :
     Listed (Artifact.submission.image .commit) (wordPC ip) (ops cs) := by
   intro j hj s p
   have small : j<cs.length := by simpa [ops] using hj
-  have inside : ip+j<262072 := by omega
+  have inside : ip+j<262066 := by omega
   have pc : s.pc=wordPC (ip+j) := by rw [p,wordPC,wordPC,←BitVec.ofNat_add];apply congrArg;omega
   simp only [checked,List.all_eq_true,beq_iff_eq] at ck
   have eq := ck j (List.mem_range.mpr small)
@@ -56,11 +56,11 @@ private theorem listed_of (ip : Nat) (cs : List Cmd) (end_ : ip+cs.length≤2620
   exact (W64.fetched (Artifact.submission.image .commit) Artifact.commitCode rfl s _ inside (by omega) pc).trans
     (decode_sound _ _ eq)
 
-theorem init_site : Listed (Artifact.submission.image .commit) (wordPC 181046) (ops initOps) :=
+theorem init_site : Listed (Artifact.submission.image .commit) (wordPC 181040) (ops initOps) :=
   listed_of _ _ (by decide) (by decide +kernel)
-theorem tail_site : Listed (Artifact.submission.image .commit) (wordPC 231319) (ops tailOps) :=
+theorem tail_site : Listed (Artifact.submission.image .commit) (wordPC 231313) (ops tailOps) :=
   listed_of _ _ (by decide) (by decide +kernel)
-theorem upInit_site : Listed (Artifact.submission.image .commit) (wordPC 231321) (ops upInit) :=
+theorem upInit_site : Listed (Artifact.submission.image .commit) (wordPC 231315) (ops upInit) :=
   listed_of _ _ (by decide) (by decide +kernel)
 
 end CommitGolfCandidate.W64.Block

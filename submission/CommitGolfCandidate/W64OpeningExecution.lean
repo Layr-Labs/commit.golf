@@ -18,8 +18,8 @@ def rowsFrom : Nat → List Instr → List Row
   | _,[] => []
   | i,op::ops => (i,op)::rowsFrom (i+1) ops
 
-/-- The epilogue's last eight words (13165..13172) and donor rows 4096..4099. -/
-def epiRows : List Row := rowsFrom 13165 keyOps++[(13172,.JAL .x0 2060848),(4096,.SRLI .x19 .x19 1),(4097,.ADDI .x19 .x19 132),(4098,.ADDI .x25 .x9 0),(4099,.SUB .x9 .x9 .x26)]
+/-- The epilogue's last eight words (13164..13171) and donor rows 4096..4099. -/
+def epiRows : List Row := rowsFrom 13164 keyOps++[(13171,.JAL .x0 2060852),(4096,.SRLI .x19 .x19 1),(4097,.ADDI .x19 .x19 132),(4098,.ADDI .x25 .x9 0),(4099,.SUB .x9 .x9 .x26)]
 
 theorem tail_eq : WriterFrame.tailRows=rowsFrom 732 keyOps++[(739,.JAL .x0 13428),(4096,.SRLI .x19 .x19 1),(4097,.ADDI .x19 .x19 132),(4098,.ADDI .x25 .x9 0),(4099,.SUB .x9 .x9 .x26)] := rfl
 
@@ -79,26 +79,26 @@ theorem legal_join (s : MachineState) (xs ys : List Row) (a : legal xs s) (b : l
   | cons x xs ih => obtain ⟨p,q,r⟩:=a;exact ⟨p,q,ih _ r b⟩
 
 private theorem jump (u : MachineState) (upc : u.pc=address 739) :
-    execInstrBr (u.setPC (address 13165+BitVec.ofNat 64 28)) (.JAL .x0 2060848)=execInstrBr u (.JAL .x0 13428) := by
-  change (u.setPC _).setPC (address 13165+BitVec.ofNat 64 28+signExtend21 2060848)=u.setPC (u.pc+signExtend21 13428)
-  rw [upc,show address 13165+BitVec.ofNat 64 28+signExtend21 2060848=address 4096 by decide,
+    execInstrBr (u.setPC (address 13164+BitVec.ofNat 64 28)) (.JAL .x0 2060852)=execInstrBr u (.JAL .x0 13428) := by
+  change (u.setPC _).setPC (address 13164+BitVec.ofNat 64 28+signExtend21 2060852)=u.setPC (u.pc+signExtend21 13428)
+  rw [upc,show address 13164+BitVec.ofNat 64 28+signExtend21 2060852=address 4096 by decide,
     show address 739+signExtend21 13428=address 4096 by decide];rfl
 
-/-- From the epilogue's word 13165, its last eight words and row 4096 reach the donor writer's start. -/
+/-- From the epilogue's word 13164, its last eight words and row 4096 reach the donor writer's start. -/
 theorem shifted (v : MachineState) (l : legal WriterFrame.tailRows v) :
-    legal epiRows (v.setPC (address 13165)) ∧ walkRows (v.setPC (address 13165)) epiRows=WriterFrame.writerStart v := by
+    legal epiRows (v.setPC (address 13164)) ∧ walkRows (v.setPC (address 13164)) epiRows=WriterFrame.writerStart v := by
   rw [tail_eq] at l
   obtain ⟨l1,l2⟩:=WriterFrame.legal_split v _ _ l
   obtain ⟨upc,ordJ,l3⟩:=l2
-  have w:=walk_shift v 732 13165
+  have w:=walk_shift v 732 13164
   constructor
-  · apply legal_join _ _ _ (legal_shift keyOps key_shiftable key_valid v 732 13165 l1)
+  · apply legal_join _ _ _ (legal_shift keyOps key_shiftable key_valid v 732 13164 l1)
     rw [w]
     refine ⟨by rw [pc_of_set];decide,(ord_iff _ _ rfl).2 rfl,?_⟩
     rw [jump _ upc];exact l3
   · unfold WriterFrame.writerStart
     rw [tail_eq,epiRows,walkRows,walkRows,List.foldl_append,List.foldl_append]
-    change List.foldl _ (walkRows (v.setPC (address 13165)) (rowsFrom 13165 keyOps)) _=
+    change List.foldl _ (walkRows (v.setPC (address 13164)) (rowsFrom 13164 keyOps)) _=
       List.foldl _ (walkRows v (rowsFrom 732 keyOps)) _
     rw [w]
     simp only [List.foldl_cons,List.foldl_nil]
@@ -109,11 +109,12 @@ theorem present : WriterImage.present epiRows := by
   have c4096 := WriterImage.transfer_rows Layout2F.cursorRows Layout2F.cursor_fetch
     (by intro q hq;simp only [Layout2F.cursorRows,List.mem_cons,List.not_mem_nil,or_false] at hq;rcases hq with rfl|rfl|rfl|rfl <;> decide)
   intro q hq st pc
-  rw [show epiRows=[(13165,.SRLI .x1 .x4 48),(13166,.LD .x31 .x22 8),(13167,.SD .x10 .x31 8),(13168,.LD .x31 .x22 16),
-    (13169,.SD .x10 .x31 16),(13170,.LD .x31 .x22 24),(13171,.SD .x10 .x31 24),(13172,.JAL .x0 2060848),
+  rw [show epiRows=[(13164,.SRLI .x1 .x4 48),(13165,.LD .x31 .x22 8),(13166,.SD .x10 .x31 8),(13167,.LD .x31 .x22 16),
+    (13168,.SD .x10 .x31 16),(13169,.LD .x31 .x22 24),(13170,.SD .x10 .x31 24),(13171,.JAL .x0 2060852),
     (4096,.SRLI .x19 .x19 1),(4097,.ADDI .x19 .x19 132),(4098,.ADDI .x25 .x9 0),(4099,.SUB .x9 .x9 .x26)] from rfl] at hq
   simp only [List.mem_cons,List.not_mem_nil,or_false] at hq
   rcases hq with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
+  · exact OpeningCode.fetchAt 835 _ (by decide +kernel) st pc
   · exact OpeningCode.fetchAt 836 _ (by decide +kernel) st pc
   · exact OpeningCode.fetchAt 837 _ (by decide +kernel) st pc
   · exact OpeningCode.fetchAt 838 _ (by decide +kernel) st pc
@@ -121,14 +122,13 @@ theorem present : WriterImage.present epiRows := by
   · exact OpeningCode.fetchAt 840 _ (by decide +kernel) st pc
   · exact OpeningCode.fetchAt 841 _ (by decide +kernel) st pc
   · exact OpeningCode.fetchAt 842 _ (by decide +kernel) st pc
-  · exact OpeningCode.fetchAt 843 _ (by decide +kernel) st pc
   all_goals exact c4096 _ (by simp [Layout2F.cursorRows]) st pc
 
-theorem run (s : MachineState) (pc : s.pc=wordPC 13165) (l : legal WriterFrame.tailRows (s.setPC (wordPC 732))) (fuel : Nat) :
+theorem run (s : MachineState) (pc : s.pc=wordPC 13164) (l : legal WriterFrame.tailRows (s.setPC (wordPC 732))) (fuel : Nat) :
     execute WriterImage.im (12+fuel) s true =
       (do let z ← execute WriterImage.im fuel (WriterFrame.writerStart (s.setPC (wordPC 732))) true;return z.charge 12 0) := by
-  have es : (s.setPC (wordPC 732)).setPC (address 13165)=s := by
-    rw [show (s.setPC (wordPC 732)).setPC (address 13165)=s.setPC s.pc by rw [pc];rfl];rfl
+  have es : (s.setPC (wordPC 732)).setPC (address 13164)=s := by
+    rw [show (s.setPC (wordPC 732)).setPC (address 13164)=s.setPC s.pc by rw [pc];rfl];rfl
   obtain ⟨leg,walk⟩:=shifted _ l
   rw [es] at leg walk
   rw [show 12+fuel=epiRows.length+fuel from rfl,w64_walk_rows_run s epiRows leg present fuel true,walk]
@@ -160,7 +160,7 @@ theorem counted (o : Oracle) (td : TD) (p : Positions) :
     o.run (rebuilding td p)=pure (rebuilt o td p,39*p.card) := by
   rw [rebuilding,oracle_run_bind,counted_positions,pure_bind];simp only [oracle_run_pure,pure_bind,Nat.add_zero,rebuilt]
 
-def replaySteps (p : Positions) := 56+OpeningCode.dispSteps (p.card%128)+posSteps p.card
+def replaySteps (p : Positions) := 55+OpeningCode.dispSteps (p.card%128)+posSteps p.card
 
 theorem replay_run (td : TD) (p : Positions) (nz : 0< p.card) :
     Runs image (orig td p) (rebuilding td p) (replaySteps p) (39*p.card) := by
@@ -180,7 +180,7 @@ theorem replay_run (td : TD) (p : Positions) (nz : 0< p.card) :
   have d:=compose (next:=fun _ => rebuilding td p) a (by
     intro t hit;simp only [support_pure,Set.mem_singleton_iff] at hit;subst t
     simpa only [pure_bind,entered] using d2)
-  rw [replaySteps,show 56+OpeningCode.dispSteps (p.card%128)+posSteps p.card=34+(OpeningCode.dispSteps (p.card%128)+(posSteps p.card+22)) by omega]
+  rw [replaySteps,show 55+OpeningCode.dispSteps (p.card%128)+posSteps p.card=34+(OpeningCode.dispSteps (p.card%128)+(posSteps p.card+21)) by omega]
   simpa only [pure_bind,Nat.zero_add,Nat.add_zero] using d
 
 theorem exit (td : TD) (p : Positions) (nz : 0< p.card) (t : MachineState) (hit : t∈support (rebuilding td p)) :
@@ -194,7 +194,7 @@ theorem exit (td : TD) (p : Positions) (nz : 0< p.card) (t : MachineState) (hit 
   exact h
 
 theorem exit_pc (td : TD) (p : Positions) (nz : 0< p.card) (t : MachineState) (hit : t∈support (rebuilding td p)) :
-    t.pc=wordPC 13165 := by
+    t.pc=wordPC 13164 := by
   simp only [rebuilding,mem_support_bind_iff,support_pure,Set.mem_singleton_iff] at hit
   obtain ⟨u,ran,rfl⟩:=hit
   exact mid_pc u (post_positions _ _ u p p.card 0 (by omega) (Handoff.start td p nz) _ (cells td p nz) (index td p nz) ran).1.pc
@@ -208,7 +208,7 @@ private theorem allowance (p : Positions) :
   have q:=GroupedOpening.Layout2F.loop_steps_bound p p.card 0
   change 549755813888=_ ∧ _;unfold rest replaySteps;omega
 
-def price (p : Positions) := 68+OpeningCode.dispSteps (p.card%128)+posSteps p.card+273*p.card+loopCycles p p.card 0
+def price (p : Positions) := 67+OpeningCode.dispSteps (p.card%128)+posSteps p.card+273*p.card+loopCycles p p.card 0
 def calls (p : Positions) := 39*p.card+loopCalls p p.card 0
 def writer (t : MachineState) (p : Positions) := loopTrace p p.card 0 (WriterFrame.writerStart (t.setPC (wordPC 732)))
 

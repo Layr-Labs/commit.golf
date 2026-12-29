@@ -48,10 +48,10 @@ theorem supported (o : Oracle) (g lane : Nat) (s : MachineState) :
 
 theorem body_length : ∀ l : Fin 64, (body l.val none (schedule l.val)).length=196 := by decide +kernel
 
-theorem execute_group_copy (c : Fin 4) (g : Nat) (l : Fin 64) (s : MachineState) (hi : g<131072)
-    (entry : Entry s g l.val none) (pc : s.pc=wordPC (GroupCode.startWordCopy c.val l.val)) :
+theorem execute_group (copy : Fin 4) (g : Nat) (l : Fin 64) (s : MachineState) (hi : g<131072)
+    (entry : Entry s g l.val none) (pc : s.pc=wordPC (GroupCode.startWord copy l.val)) :
     Runs img s (groupTrace g l.val s) (GroupCode.width l.val) 63 := by
-  have code := listed_schedule_copy c l
+  have code := listed_schedule copy l
   rw [instructions_split,←pc] at code
   have both := listed_append code
   have a := walk_run img g l.val none (schedule l.val) s hi (bounds l.val) entry (live_addresses l) both.1
@@ -61,11 +61,6 @@ theorem execute_group_copy (c : Fin 4) (g : Nat) (l : Fin 64) (s : MachineState)
     have e := walk_effect g l.val none (schedule l.val) s t hi (bounds l.val) entry (spread l.val) (live_addresses l) h
     exact advance_run l.val t _ e.pc both.2
   simpa only [body_length,Slots.call_count,GroupCode.width] using segment
-
-theorem execute_group (g : Nat) (l : Fin 64) (s : MachineState) (hi : g<131072)
-    (entry : Entry s g l.val none) (pc : s.pc=wordPC (GroupCode.startWord l.val)) :
-    Runs img s (groupTrace g l.val s) (GroupCode.width l.val) 63 :=
-  execute_group_copy ⟨0,by decide⟩ g l s hi entry pc
 
 structure Post (g lane : Nat) (s t : MachineState) : Prop where
   pc : t.pc=s.pc+BitVec.ofNat 64 (4*GroupCode.width lane)

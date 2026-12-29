@@ -50,7 +50,7 @@ theorem upper_cursor (s : MachineState) (r : Block.LAt s 1024) : Upper.Cursor (u
   rw [x12] at src dst
   exact ⟨src.trans (by decide +kernel),dst.trans (by decide +kernel)⟩
 
-theorem upper_pc (s : MachineState) (r : Block.LAt s 1024) : (upperStart s).pc=wordPC 231326 := by
+theorem upper_pc (s : MachineState) (r : Block.LAt s 1024) : (upperStart s).pc=wordPC 231320 := by
   rw [upperStart,seq_pc,r.pc];rfl
 
 theorem run_init (s : MachineState) (r : Block.LAt s 1024) :

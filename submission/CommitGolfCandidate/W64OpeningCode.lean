@@ -74,19 +74,19 @@ def emptyTail : List Instr := [.ADDI .x20 .x15 0,.JAL .x0 2047160]
 def epilogue : List Instr := [.ADDI .x20 .x15 0,.ADDI .x21 .x15 0,.LUI .x26 1,.ADDI .x27 .x0 256,.ADDI .x10 .x0 1024,
   .ADDI .x12 .x0 1536,.ADDI .x11 .x0 200,.ADDI .x13 .x0 1,.ADDI .x4 .x0 4095,.ADDI .x23 .x0 1,.LUI .x19 1024,
   .SLLI .x2 .x4 44,.SRLI .x2 .x2 28,
-  .SLLI .x9 .x19 10,.ADD .x9 .x9 .x26,.ADDI .x9 .x9 32,.LUI .x24 131072,.ADD .x24 .x9 .x24,
-  .SLLI .x22 .x19 10,.ADD .x22 .x22 .x24,.LUI .x8 65536,.ADD .x8 .x22 .x8,
+  .SLLI .x22 .x19 10,.ADD .x9 .x22 .x26,.ADDI .x9 .x9 32,.LUI .x24 131072,.ADD .x24 .x9 .x24,
+  .ADD .x22 .x22 .x24,.LUI .x8 65536,.ADD .x8 .x22 .x8,
   .SRLI .x1 .x4 48,.LD .x31 .x22 8,.SD .x10 .x31 8,.LD .x31 .x22 16,.SD .x10 .x31 16,.LD .x31 .x22 24,.SD .x10 .x31 24,
-  .JAL .x0 2060848]
+  .JAL .x0 2060852]
 
-def pad : List Instr := List.replicate (V-(E+30)) nop
+def pad : List Instr := List.replicate (V-(E+29)) nop
 
 abbrev appended := prologue ++ dispatch ++ oddOps ++ jumpTable ++ emptyTail ++ copies ++ latch ++ epilogue ++
   pad ++ variants
 
 theorem shape : prologue.length=33 ∧ dispatch.length=1 ∧ oddOps.length=7 ∧
     jumpTable.length=K ∧ emptyTail.length=2 ∧ (variantRest 0).count .ECALL=39 ∧
-    latch.length=3 ∧ epilogue.length=30 ∧ appended.length=N-12329 := by
+    latch.length=3 ∧ epilogue.length=29 ∧ appended.length=N-12329 := by
   decide +kernel
 
 theorem rest_length : ∀ v : Fin 64, (variantRest v.val).length=139 := by decide +kernel

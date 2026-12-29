@@ -61,8 +61,8 @@ ones, two shifts reconstruct that constant in the borrowed register. -/
 def returnOps : List Cmd := [.addi .x20 .x15 0,.addi .x21 .x15 0,.lui .x26 1,.addi .x27 .x0 256,.addi .x10 .x0 1024,
   .addi .x12 .x0 1536,.addi .x11 .x0 200,.addi .x13 .x0 1,.addi .x4 .x0 4095,.addi .x23 .x0 1,.lui .x19 1024,
   .slli .x2 .x4 44,.srli .x2 .x2 28,
-  .slli .x9 .x19 10,.add .x9 .x9 .x26,.addi .x9 .x9 32,.lui .x24 131072,.add .x24 .x9 .x24,
-  .slli .x22 .x19 10,.add .x22 .x22 .x24,.lui .x8 65536,.add .x8 .x22 .x8]
+  .slli .x22 .x19 10,.add .x9 .x22 .x26,.addi .x9 .x9 32,.lui .x24 131072,.add .x24 .x9 .x24,
+  .add .x22 .x22 .x24,.lui .x8 65536,.add .x8 .x22 .x8]
 
 abbrev midState (s : MachineState) := seq s returnOps
 
@@ -70,12 +70,12 @@ abbrev midState (s : MachineState) := seq s returnOps
 def returned (s : MachineState) := (midState s).setPC (wordPC 732)
 
 theorem mid_run (s : MachineState) (pc : s.pc=wordPC 13143) :
-    Runs image s (Pure.pure (midState s)) 22 0 := by
+    Runs image s (Pure.pure (midState s)) 21 0 := by
   have listed : Listed image (wordPC 13143) (ops returnOps) :=
     appended_listed _ _ (by decide) (by decide +kernel)
   exact Straight.run image s returnOps (pc ▸ listed)
 
-theorem mid_pc (s : MachineState) (pc : s.pc=wordPC 13143) : (midState s).pc=wordPC 13165 := by
+theorem mid_pc (s : MachineState) (pc : s.pc=wordPC 13143) : (midState s).pc=wordPC 13164 := by
   rw [show (midState s).pc=s.pc+BitVec.ofNat 64 (4*returnOps.length) from seq_pc ..,pc] <;> rfl
 
 theorem return_mem (s : MachineState) : (returned s).mem=s.mem :=

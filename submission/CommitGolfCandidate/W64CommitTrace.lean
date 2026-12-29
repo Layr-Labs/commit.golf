@@ -33,7 +33,7 @@ theorem init_lat (s : MachineState) (r : Outer.At s 1024) : Block.LAt (seq s Blo
 
 theorem init_run (s : MachineState) (r : Outer.At s 1024) :
     Runs Group.img s (Pure.pure (seq s Block.initOps)) 33 0 := by
-  have pc : s.pc=wordPC 181046 := by rw [r.pc];rfl
+  have pc : s.pc=wordPC 181040 := by rw [r.pc];rfl
   exact Straight.run Group.img s Block.initOps (show Listed Group.img s.pc (ops Block.initOps) from pc ▸ Block.init_site)
 
 private theorem phase_run (s : MachineState) (r : Block.LAt s 1024) :
@@ -62,7 +62,7 @@ theorem body_run (m : Message) (k : Key) :
   exact b
 
 theorem body_post (m : Message) (k : Key) (t : MachineState) (hit : t∈support (body m k)) :
-    Upper.BaseRegs t ∧ t.pc=wordPC 262061 := by
+    Upper.BaseRegs t ∧ t.pc=wordPC 262055 := by
   rw [body,mem_support_bind_iff] at hit
   obtain ⟨s,hs,h⟩:=hit
   have r:=Outer.outer_post 0 1024 (start m k) s (by decide) (begin_regs m k) hs

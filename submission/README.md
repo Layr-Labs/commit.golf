@@ -1,37 +1,28 @@
-# W64 commitment 4x lane-loop unroll with compressed upper Merkle schedule ( plus parity-midpoint opening )
+# W64: one back edge for four lane tiles
 
-This builds on product submissions `98b47203-ee48-4b1c-a511-ca40fd3856c9` (`24857ee`)
-and `94c3aad6-9c34-4e14-a8bd-af382f426080`. The opening image, checker image,
-message layout, proof representation, oracle call counts (`43,470,847` commitment
-calls, `97` calls per opened leaf), and track parameters (`64`-byte compression
-input, `8`-cycle permutation cost) are unchanged.
+Starting from product `98b47203-ee48-4b1c-a511-ca40fd3856c9`, the two original
+tracks use the same machine images, 64-byte compression, eight-cycle primitives
+and 72,159-byte opening format. Neither the oracle schedule nor the retained
+cells, projection widths, checker or security assumptions change.
 
 | Full commitment | Batch opening | Prover cycles | Proof bytes | Product |
 | ---: | ---: | ---: | ---: | ---: |
-| 502,897,375 | 120,443 | 503,017,818 | 72,159 | 36,297,262,729,062 |
+| 502,897,375 | 120,442 | 503,017,817 | 72,159 | 36,297,262,656,903 |
 
-## Summary of the `-1,448`-cycle (`-104,486,232` product) commitment reduction
+The commitment image has 262,066 words. Remove two unreachable gaps and a
+dead post-halt suffix. Reuse the space and fold the upper passes at depths
+15 through 9 to widths 1,024, 1,024, 1,024, 512, 512, 256, 256. This costs 88
+cycles including both new loop setups. Four consecutive 12,560-word tiles
+now run with one latch, saving 1,536 cycles. `W64GroupBytesLo`, `Mid` and `Hi`
+check the words in all four copies. `W64GroupWalk` through `W64BlockContent`
+connect them to the tile semantics and account for fallthroughs and exits.
+`W64UpperCode` and `W64UpperLevels` certify the new upper layout and totals.
 
-In `24857ee`, `Artifact.commitCode` executed the `12,560`-word 64-lane subtree
-builder `1,024` times with a 2-word `BGEU`/`JAL` loop edge (`2,047` latch cycles),
-followed by `67,593` words of upper Merkle levels `d = 15..0` (`60` loop-overhead
-cycles) and `125` unused `NOP` padding words.
-
-Under the `262,144`-word (`1 MiB`) program image ceiling, exact dynamic programming
-over unroll factors `K >= 1` and per-level upper Merkle pass widths `w_d | 2^d`
-(`groups_d = 2^d / w_d <= 32`) identifies `K = 4` (`1,024 / 4 = 256` exact trips,
-zero remainder dispatch) as the global cycle minimum:
-
-1. **4x `lane_loop` unroll (`-1,536` cycles):** Replicating the `12,560`-word
-   64-lane body four times (`[181079..231318]`, `50,240` words) plus a direct
-   2-word latch (`BGEU x14, x24, 8; JAL x0, -200964` at `[231319..231320]`) cuts
-   lane-loop trips from `1,024` to `256` (`2,047 -> 511` latch cycles).
-2. **Compressed `upper(15..9)` pass widths (`+88` cycles, `-36,858` words):**
-   Using widths `(1024, 1024, 1024, 512, 512, 256, 256)` for `d = 15..9` and
-   full single-pass unrolling `w_d = 2^d` for `d = 8..0` fits the entire
-   commitment program in `262,072 / 262,144` words (`72` words spare) at `148`
-   upper-loop overhead cycles (`+88` vs `60`), yielding a net certified saving
-   of `1,536 - 88 = 1,448` commitment cycles.
+The opening epilogue shifts x19 once into x22. It uses the result twice,
+first in reconstructing the heap pointer x9, then in computing the salt
+pointer x22. `W64ReplayMachine` and `W64OpeningExecution` certify the saved
+instruction and relocated key-copy sequence. `W64OpenEntry` factors the
+unchanged dispatch arithmetic out of the register and execution proofs.
 
 Run `python3 verifier/check_submission.py submission` and `python3 scripts/run.py`
-for `product`, or `submission-pareto` and `--track pareto` for `pareto`.
+for product, or use `submission-pareto` and `--track pareto` for Pareto.

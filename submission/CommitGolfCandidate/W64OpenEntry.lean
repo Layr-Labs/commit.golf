@@ -109,7 +109,22 @@ theorem low_bits (n : Nat) : BitVec.ofNat 64 n &&& 127#64=BitVec.ofNat 64 (n%128
   rw [BitVec.toNat_and,t,Nat.and_two_pow_sub_one_eq_mod,BitVec.toNat_ofNat,BitVec.toNat_ofNat]
   omega
 
-set_option maxHeartbeats 40000000 in
+/-- Dispatch arithmetic depends only on the masked ordinal, not the input state. -/
+private def tablePC (m : Nat) : Word :=
+  (53248#64 + (BitVec.ofNat 64 m <<< (2:Nat)) + 328#64) &&& ~~~1#64
+
+private theorem addresses : ∀ m : Fin 128,
+    tablePC m.val = wordPC (12370+m.val) ∧
+    tablePC m.val + signExtend21 (jumpOff m.val) = wordPC (dispTarget m.val) ∧
+    (BitVec.ofNat 64 m.val <<< (3:Nat)) + signExtend12 3072 +
+      BitVec.ofNat 64 (8*entryCopy m.val) = (if m.val=0 then signExtend12 3072 else 0) := by
+  decide +kernel
+
+private theorem mask_ne (m : Nat) (hm : m<128) (nz : m≠0) : BitVec.ofNat 64 m≠0#64 := by
+  intro h
+  have v:=congrArg BitVec.toNat h
+  rw [BitVec.toNat_ofNat,BitVec.toNat_zero] at v;omega
+
 private theorem disp_pc (s : MachineState) (m : Nat) (hm : m<128) (pc : s.pc=wordPC 12362)
     (low : s.getReg .x29=BitVec.ofNat 64 m) (i : Nat) (hi : i<(dispOps m).length) :
     (dispPrefix s m i).pc=wordPC ((dispPCs m)[i]?.getD 0) := by
@@ -120,13 +135,10 @@ private theorem disp_pc (s : MachineState) (m : Nat) (hm : m<128) (pc : s.pc=wor
     subst hi0
     simp [dispPrefix,dispPCs,pc]
   · have hi9 : i < 9 := by simpa [dispOps,oddSeq,hm0] using hi
-    interval_cases m
-    · contradiction
-    all_goals interval_cases i <;>
-      simp [dispPrefix,dispOps,oddSeq,jumpOff,dispPCs,execInstrBr,wordPC,signExtend12,signExtend13,signExtend21,
-        Opening.getReg_setReg,pc,zero,low,beq_iff_eq] <;> rfl
+    interval_cases i <;>
+      simp [dispPrefix,dispOps,oddSeq,dispPCs,execInstrBr,hm0,pc,zero,low,beq_iff_eq,mask_ne m hm hm0] <;>
+      first | rfl | exact (addresses ⟨m,hm⟩).1
 
-set_option maxHeartbeats 40000000 in
 theorem dispatch_run (s : MachineState) (m : Nat) (hm : m<128) (pc : s.pc=wordPC 12362)
     (low : s.getReg .x29=BitVec.ofNat 64 m) (fuel : Nat) :
     execute im (dispSteps m+fuel) s true=(do let z ← execute im fuel (dispatched s m) true;return z.charge (dispSteps m) 0) := by
@@ -140,13 +152,9 @@ theorem dispatch_run (s : MachineState) (m : Nat) (hm : m<128) (pc : s.pc=wordPC
       simp [dispPrefix,dispOps,ordinaryStep,memoryArgumentsValid,memAccess]
     · have hi9 : i < 9 := by simpa [dispSteps,dispOps,oddSeq,hm0] using hi
       have valid : memoryArgumentsValid (dispPrefix s m i) ((dispOps m)[i]?.getD .EBREAK)=true := by
-        interval_cases m
-        · contradiction
-        all_goals interval_cases i <;> simp [dispOps,oddSeq,memoryArgumentsValid,memAccess]
-      interval_cases m
-      · contradiction
-      all_goals interval_cases i <;>
-        simp only [dispOps,oddSeq,Nat.succ_ne_zero,ite_false,List.cons_append,List.nil_append,
+        interval_cases i <;> simp [dispOps,oddSeq,hm0,memoryArgumentsValid,memAccess]
+      interval_cases i <;>
+        simp only [dispPrefix,dispOps,oddSeq,hm0,ite_false,List.cons_append,List.nil_append,
           List.getElem?_cons_zero,List.getElem?_cons_succ,Option.getD_some] at valid ⊢ <;>
         simp only [ordinaryStep,valid,ite_true] <;> rfl
   · by_cases hm0 : m = 0
@@ -154,44 +162,43 @@ theorem dispatch_run (s : MachineState) (m : Nat) (hm : m<128) (pc : s.pc=wordPC
       have hi0 : i = 0 := by simpa [dispSteps,dispOps] using hi
       subst hi0; rfl
     · have hi9 : i < 9 := by simpa [dispSteps,dispOps,oddSeq,hm0] using hi
-      interval_cases m
-      · contradiction
-      all_goals interval_cases i <;> rfl
+      interval_cases i <;> simp only [dispOps,oddSeq,hm0,ite_false] <;> rfl
 
-set_option maxHeartbeats 40000000 in
 theorem dispatched_pc (s : MachineState) (m : Nat) (hm : m<128) (pc : s.pc=wordPC 12362)
     (low : s.getReg .x29=BitVec.ofNat 64 m) :
     (dispatched s m).pc=wordPC (dispTarget m) := by
   have zero (t : MachineState) : t.getReg .x0=0 := rfl
-  interval_cases m <;>
-    simp [dispatched,dispSteps,dispPrefix,dispOps,oddSeq,jumpOff,dispTarget,entryCopy,execInstrBr,wordPC,signExtend12,signExtend13,signExtend21,
-      Opening.getReg_setReg,pc,zero,low,beq_iff_eq] <;> rfl
+  by_cases z : m=0
+  · subst m;simp [dispatched,dispSteps,dispPrefix,dispOps,execInstrBr,low,zero,pc];rfl
+  · simp [dispatched,dispSteps,dispPrefix,dispOps,oddSeq,execInstrBr,z,low,zero,pc,beq_iff_eq,mask_ne m hm z]
+    exact (addresses ⟨m,hm⟩).2.1
 
-set_option maxHeartbeats 40000000 in
 theorem dispatched_cursor (s : MachineState) (m : Nat) (hm : m<128) (pc : s.pc=wordPC 12362)
     (low : s.getReg .x29=BitVec.ofNat 64 m) :
     (dispatched s m).getReg .x17+BitVec.ofNat 64 (8*entryCopy m)=s.getReg .x17 := by
   have zero (t : MachineState) : t.getReg .x0=0 := rfl
-  interval_cases m <;>
-    simp [dispatched,dispSteps,dispPrefix,dispOps,oddSeq,jumpOff,entryCopy,execInstrBr,wordPC,signExtend12,signExtend13,signExtend21,
-      Opening.getReg_setReg,MachineState.getReg_setPC,pc,zero,low,beq_iff_eq] <;> bv_omega
+  by_cases z : m=0
+  · subst m;simp [dispatched,dispSteps,dispPrefix,dispOps,execInstrBr,low,zero,entryCopy]
+  · have off := (addresses ⟨m,hm⟩).2.2
+    simp only [ite_eq_right z] at off
+    simp [dispatched,dispSteps,dispPrefix,dispOps,oddSeq,execInstrBr,z,low,zero,beq_iff_eq,mask_ne m hm z]
+    rw [BitVec.add_assoc,BitVec.add_assoc,←BitVec.add_assoc (BitVec.ofNat 64 m <<< (3:Nat))]
+    exact (congrArg (s.getReg .x17 + ·) off).trans (BitVec.add_zero _)
 
-set_option maxHeartbeats 40000000 in
 theorem dispatched_reg (s : MachineState) (m : Nat) (hm : m<128) (pc : s.pc=wordPC 12362)
     (low : s.getReg .x29=BitVec.ofNat 64 m) (q : Reg) (a : q≠.x7) (b : q≠.x17) (c : q≠.x29) :
     (dispatched s m).getReg q=s.getReg q := by
   have zero (t : MachineState) : t.getReg .x0=0 := rfl
-  interval_cases m <;>
-    simp [dispatched,dispSteps,dispPrefix,dispOps,oddSeq,jumpOff,execInstrBr,wordPC,signExtend12,signExtend13,signExtend21,
-      Opening.getReg_setReg,MachineState.getReg_setPC,pc,zero,low,beq_iff_eq,Ne.symm a,Ne.symm b,Ne.symm c]
+  by_cases z : m=0 <;>
+    simp [z,dispatched,dispSteps,dispPrefix,dispOps,oddSeq,jumpOff,execInstrBr,wordPC,signExtend12,signExtend13,signExtend21,
+      Opening.getReg_setReg,MachineState.getReg_setPC,pc,zero,low,beq_iff_eq,Ne.symm a,Ne.symm b,Ne.symm c] <;> split <;> rfl
 
-set_option maxHeartbeats 40000000 in
 theorem dispatched_mem (s : MachineState) (m : Nat) (hm : m<128) (pc : s.pc=wordPC 12362)
     (low : s.getReg .x29=BitVec.ofNat 64 m) : (dispatched s m).mem=s.mem := by
   have zero (t : MachineState) : t.getReg .x0=0 := rfl
-  interval_cases m <;>
-    simp [dispatched,dispSteps,dispPrefix,dispOps,oddSeq,jumpOff,execInstrBr,wordPC,signExtend12,signExtend13,signExtend21,
-      Opening.getReg_setReg,MachineState.getReg_setPC,pc,zero,low,beq_iff_eq] <;> rfl
+  by_cases z : m=0 <;>
+    simp [z,dispatched,dispSteps,dispPrefix,dispOps,oddSeq,jumpOff,execInstrBr,wordPC,signExtend12,signExtend13,signExtend21,
+      Opening.getReg_setReg,MachineState.getReg_setPC,pc,zero,low,beq_iff_eq] <;> first | rfl | (split <;> rfl)
 
 theorem disp_le (m : Nat) : dispSteps m≤9 := by
   unfold dispSteps;rw [disp_len];split <;> omega

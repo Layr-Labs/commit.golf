@@ -125,26 +125,20 @@ theorem lane_post (g l k : Nat) (s t : MachineState) (lo : 65536≤g) (hi : g+k�
         exact apart _ (by omega))).trans (p.outside _ _ fit (apart 0 (by omega)))
     · simpa only [show g+1+k=g+(k+1) by omega,show l+1+k=l+(k+1) by omega] using q.entry
 
-theorem lane_run_copy (c : Fin 4) (g l k : Nat) (s : MachineState) (lo : 65536≤g) (hi : g+k≤131072)
-    (bound : l+k≤64) (r : Entry s g l none) (stride : s.getReg .x16=262144)
-    (pc : s.pc=wordPC (GroupCode.startWordCopy c.val l)) :
+theorem lane_run (copy : Fin 4) (g l k : Nat) (s : MachineState) (lo : 65536≤g) (hi : g+k≤131072)
+    (bound : l+k≤64) (r : Entry s g l none) (stride : s.getReg .x16=262144) (pc : s.pc=wordPC (GroupCode.startWord copy l)) :
     Runs img s (laneTrace g l k s) (laneSteps l k) (63*k) := by
   induction k generalizing g l s with
   | zero => simp [Runs,laneTrace,laneSteps,Execution.charge]
   | succ k ih =>
     rw [laneSteps_succ,show 63*(k+1)=63+63*k by omega,laneTrace]
-    apply compose (execute_group_copy c g ⟨l,by omega⟩ s (by omega) r pc)
+    apply compose (execute_group copy g ⟨l,by omega⟩ s (by omega) r pc)
     intro u hit
     have post := group_post g ⟨l,by omega⟩ s u (by omega) r hit
     apply ih _ _ _ (by omega) (by omega) (by omega) (next_entry _ _ _ _ lo r stride post (by omega))
       ((post.regs .x16 (by decide) (by decide) (by decide)).trans stride)
     rw [post.pc,pc]
     change BitVec.ofNat 64 _ + BitVec.ofNat 64 (4*GroupCode.width l) = BitVec.ofNat 64 _
-    rw [←BitVec.ofNat_add];apply congrArg;unfold GroupCode.startWordCopy GroupCode.width GroupCode.bump; split_ifs <;> omega
-
-theorem lane_run (g l k : Nat) (s : MachineState) (lo : 65536≤g) (hi : g+k≤131072)
-    (bound : l+k≤64) (r : Entry s g l none) (stride : s.getReg .x16=262144) (pc : s.pc=wordPC (GroupCode.startWord l)) :
-    Runs img s (laneTrace g l k s) (laneSteps l k) (63*k) :=
-  lane_run_copy ⟨0,by decide⟩ g l k s lo hi bound r stride pc
+    rw [←BitVec.ofNat_add];apply congrArg;unfold GroupCode.startWord GroupCode.width GroupCode.bump; split_ifs <;> omega
 
 end CommitGolfCandidate.W64.Group

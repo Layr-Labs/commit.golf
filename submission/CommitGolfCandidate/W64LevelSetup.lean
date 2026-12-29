@@ -25,10 +25,10 @@ def flag (d : Nat) := decide (1<groups d)
 theorem geometry : ∀ d : Fin 16,
     0<count d.val ∧ 2*count d.val≤65536 ∧ 0<width d.val ∧ width d.val≤4096 ∧
     0<groups d.val ∧ groups d.val≤32 ∧ count d.val=groups d.val*width d.val ∧
-    (1<groups d.val → 256≤width d.val) ∧ exitWord d.val≤262061 ∧
-    exitWord d.val=(if d.val=0 then 262061 else start (d.val-1)) := by decide +kernel
+    (1<groups d.val → 256≤width d.val) ∧ exitWord d.val≤262055 ∧
+    exitWord d.val=(if d.val=0 then 262055 else start (d.val-1)) := by decide +kernel
 
-theorem word_site (i : Nat) (op : Instr) (h : i<262072) (dec : Manifest.decodeBase (raw i)=some op)
+theorem word_site (i : Nat) (op : Instr) (h : i<262066) (dec : Manifest.decodeBase (raw i)=some op)
     (s : MachineState) (pc : s.pc=wordPC i) : fetch Group.img s=some (.base op) := by
   have same := W64.fetched Group.img Artifact.commitCode rfl s i h (by omega) pc
   apply same.trans
@@ -100,7 +100,7 @@ theorem edge_listed (d : Fin 16) (big : 1<groups d.val) :
   intro j hj s pc
   have h := (edge_sites d).resolve_left (by omega)
   have index := h ⟨j,by change j<2 at hj;omega⟩
-  have top:exitWord d.val≤262061 := (geometry d).2.2.2.2.2.2.2.2.1
+  have top:exitWord d.val≤262055 := (geometry d).2.2.2.2.2.2.2.2.1
   simp only [Fin.val_mk,List.getElem?_eq_getElem hj] at index
   apply word_site _ _ (by unfold exitWord at top;change j<2 at hj;omega) index s
   rw [pc,wordPC,wordPC,←BitVec.ofNat_add];apply congrArg;omega
