@@ -1,40 +1,21 @@
-# Initial submission: commit-golf-96-32-pareto
+# A 31-byte leaf field on 96→32 Pareto
 
-This is a salted binary Merkle baseline over the track's 96→32-byte compression
-oracle. Compression costs eight cycles; forward and inverse permutation calls
-cost 30. The programs use compression only.
+Target: **[869,982,610 prover cycles, 68,809 proof bytes]**. The starting
+point is `3f115be4-0017-4f60-bda4-63f3d65c9ea3` (69,065 bytes).
 
-Each leaf absorbs eight 32-byte message blocks starting from a private 32-byte
-salt. Parent nodes combine two child digests. Each 64-byte binary encoding is
-padded with 32 zero bytes before calling the actual 96-byte oracle. The padding
-is injective, so the collision reduction retains both input digests.
+Only the fourth, salted leaf response is projected: the low 248 bits are
+kept, and byte 31 is set to zero before that digest is used in any parent.
+The RV64 program charges one SB per logical leaf, including the last 64.
+This keeps the ternary input, cache and ordinary-mode slots at their old
+physical widths. The batch writer instead serializes two 248-bit leaf
+siblings per record and charges 64 fewer cycles over the two writer tiles.
+There are 128 records of 3,992 bits and 171 cap entries of 231 bits.
+As before, the five residual bits are covered by the checker's 32 trials.
 
-The assembly adapter saves the third 32-byte block, zeroes it for the query, and
-restores it afterward. Its call and return add 16 ordinary instructions per
-compression compared with the original baseline. Those instructions are included
-in the cycle claims. Every public oracle call still consumes one query.
-
-The claimed bounds for a full commitment and an opening of 128 leaves are:
-
-| Claim | Bound |
-| --- | ---: |
-| Proof bytes | 102,400 |
-| Commitment cycles | 6,375,342,100 |
-| Opening cycles | 48,670 |
-
-The Pareto objectives are `[commitCycles + openingCycles, proofBytes]`.
-
-`programs.json` delivers the three machine images and their ABI. `Solution.lean`
-assembles the complete certificate and proves equality with the generated artifact.
-The supporting `CommitGolfCandidate/` modules prove execution, resource bounds,
-completeness, binding, and hiding for those images. `Padding96*.lean` covers the
-wider input encoding, temporary memory changes, actual instruction trace, and costs.
-
-From the repository root, on a supported Linux verifier host:
-
-```sh
-bash scripts/setup.sh
-python3 scripts/run.py --track commit-golf-96-32-pareto
-```
-
-See [RULES.md](../RULES.md) for the trusted contract and verifier requirements.
+`ChainedQueryGraph` and `ChainedGraphHazard` use injectivity of retained
+prefixes on the sampled graph. `ChainedReserve` pays for this stronger
+invariant. `S5Witness` relates a projected tie to the stored final queries.
+`S5HidingTree`, `S5HidingStage` and `S5HidingIdeal` project after the same
+full-width draws. `Leaf31` proves the byte-store memory equality used in
+both the commit and check refinements. `S10ROM` and `S10Sites` bind the
+repacked writer, and `Solution.lean` links the certificate to the manifest.
