@@ -1,40 +1,28 @@
-# Initial submission: commit-golf-96-32-pareto
+# Byte-aligned tagged replies, 96→32 Pareto
 
-This is a salted binary Merkle baseline over the track's 96→32-byte compression
-oracle. Compression costs eight cycles; forward and inverse permutation calls
-cost 30. The programs use compression only.
+The certified pair is **[853,205,458 prover cycles, 69,065 proof bytes]**:
+853,107,483 commitment cycles and 97,975 opening cycles for 128 leaves.
+This is a change to the commitment image of the 69,065-byte Pareto entry
+`61824226-015b-4eb4-92a2-55964c4ef058`. The opening and checker images,
+cache layout, query schedule, and wire format are unchanged.
 
-Each leaf absorbs eight 32-byte message blocks starting from a private 32-byte
-salt. Parent nodes combine two child digests. Each 64-byte binary encoding is
-padded with 32 zero bytes before calling the actual 96-byte oracle. The padding
-is injective, so the collision reduction retains both input digests.
+`D2Machine` specializes the last reply at heights 7 through 13. At these
+heights `wireWidth` is 232 bits. In the last aligned word of the digest,
+only byte 28 survives: `LBU x31, 28(x12); SW x31, 28(x12)` reads and
+zero-extends that byte, then stores it with three zeros. `keepByte` and
+`byteMem` relate the two instructions to the same masked-word operation
+used by the general path. This is not a change of digest width. Heights
+6, 14 and 15 still use the halfword load, mask and word store.
 
-The assembly adapter saves the third 32-byte block, zeroes it for the query, and
-restores it afterward. Its call and return add 16 ordinary instructions per
-compression compared with the original baseline. Those instructions are included
-in the cycle claims. Every public oracle call still consumes one query.
-
-The claimed bounds for a full commitment and an opening of 128 leaves are:
-
-| Claim | Bound |
-| --- | ---: |
-| Proof bytes | 102,400 |
-| Commitment cycles | 6,375,342,100 |
-| Opening cycles | 48,670 |
-
-The Pareto objectives are `[commitCycles + openingCycles, proofBytes]`.
-
-`programs.json` delivers the three machine images and their ABI. `Solution.lean`
-assembles the complete certificate and proves equality with the generated artifact.
-The supporting `CommitGolfCandidate/` modules prove execution, resource bounds,
-completeness, binding, and hiding for those images. `Padding96*.lean` covers the
-wider input encoding, temporary memory changes, actual instruction trace, and costs.
-
-From the repository root, on a supported Linux verifier host:
+One instruction is removed per affected node, or 86,702 cycles. In the
+42-lane loop bodies and their remainders, this removes 350 static words;
+the commitment image is 230,513 words. `D2StreamROM` locates each stage
+and checks the relocated instructions. `D2Rounds`, `D2Node`, `D2Pass`
+and `D2Stream` account for the actual execution, including partial tiles.
+The low phase retains the 126-tile one-cursor loop and the writer retains
+the 4,008-bit records, 171 cap slots, and five-bit trial procedure.
 
 ```sh
-bash scripts/setup.sh
+python3 verifier/check_submission.py submission-commit-golf-96-32-pareto
 python3 scripts/run.py --track commit-golf-96-32-pareto
 ```
-
-See [RULES.md](../RULES.md) for the trusted contract and verifier requirements.
