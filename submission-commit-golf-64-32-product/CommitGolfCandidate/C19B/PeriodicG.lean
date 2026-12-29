@@ -20,199 +20,206 @@ private def p1Template : Nat → Nat
   | 11 => 0xc05051300000073020506130405051300000073fe0506130405051300000073000506130c05051300000073000506130c05051300000073020506130405051300000073fe0506130405051300000073000506130c05051300000073000506130c05051300000073020506130405051300000073fe0506130405051300000073000506130c05051300000073000506130c05051300000073020506130405051300000073fe0506130405051300000073000506130c05051300000073000506130c05051300000073020506130405051300000073fe0506130405051300000073000506130c05051300000073000506130c050513000000730205061304050513
   | _ => 0
 
-private theorem p1OK : templateOK 31 12 p1Template := by
+private theorem p1OK : templateOK 11 12 p1Template := by
   unfold templateOK; decide +kernel
 
-theorem p1Period : Periodic 31 12 4095 :=
+theorem p1Period : Periodic 11 12 6143 :=
   from_chunks (by decide) (by decide) p1OK (by decide +kernel)
+
+theorem p1FirstPeriod : Periodic 49163 12 2047 := by
+  intro j hj i hi
+  rw [show 49163 + 12 * j + i = 11 + 12 * (4096 + j) + i by omega,
+      p1Period (4096 + j) (by omega) i hi,
+      show 49163 + i = 11 + 12 * 4096 + i by omega,
+      p1Period 4096 (by omega) i hi]
 
 private def drawGTemplate : Nat → Nat
   | 0 => 0x20050513000000732005051300000073200505130000007320050513000000732005051300000073200505130000007320050513000000732005051300000073200505130000007320050513000000732005051300000073200505130000007320050513000000732005051300000073200505130000007320050513000000732005051300000073200505130000007320050513000000732005051300000073200505130000007320050513000000732005051300000073200505130000007320050513000000732005051300000073200505130000007320050513000000732005051300000073200505130000007320050513000000732005051300000073
   | 1 => 0x73200505130000007320050513000000732005051300000073200505130000007320050513000000732005051300000073200505130000007320050513000000732005051300000073200505130000007320050513000000732005051300000073200505130000007320050513000000732005051300000073200505130000007320050513000000732005051300000073200505130000007320050513000000732005051300000073200505130000007320050513000000732005051300000073200505130000007320050513000000732005051300000073200505130000007320050513000000732005051300000073200505130000007320050513
   | _ => 0
 
-private theorem drawGOK : templateOK 49189 2 drawGTemplate := by
+private theorem drawGOK : templateOK 73745 2 drawGTemplate := by
   unfold templateOK; decide +kernel
 
-theorem drawGPeriod : Periodic 49189 2 16383 :=
+theorem drawGPeriod : Periodic 73745 2 16383 :=
   from_chunks (by decide) (by decide) drawGOK (by decide +kernel)
 
-private theorem permAs0 : ∀ i, i < 3300 → read (83116+i) = read (81964+i) :=
+private theorem permAs0 : ∀ i, i < 3300 → read (107672+i) = read (106520+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem permAs1 : ∀ i, i < 3300 → read (86416+i) = read (85264+i) :=
+private theorem permAs1 : ∀ i, i < 3300 → read (110972+i) = read (109820+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem permAs2 : ∀ i, i < 3300 → read (89716+i) = read (88564+i) :=
+private theorem permAs2 : ∀ i, i < 3300 → read (114272+i) = read (113120+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem permAs3 : ∀ i, i < 3300 → read (93016+i) = read (91864+i) :=
+private theorem permAs3 : ∀ i, i < 3300 → read (117572+i) = read (116420+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem permAs4 : ∀ i, i < 3300 → read (96316+i) = read (95164+i) :=
+private theorem permAs4 : ∀ i, i < 3300 → read (120872+i) = read (119720+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem permAs5 : ∀ i, i < 3300 → read (99616+i) = read (98464+i) :=
+private theorem permAs5 : ∀ i, i < 3300 → read (124172+i) = read (123020+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem permAs6 : ∀ i, i < 3300 → read (102916+i) = read (101764+i) :=
+private theorem permAs6 : ∀ i, i < 3300 → read (127472+i) = read (126320+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem permAs7 : ∀ i, i < 3300 → read (106216+i) = read (105064+i) :=
+private theorem permAs7 : ∀ i, i < 3300 → read (130772+i) = read (129620+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem permAs8 : ∀ i, i < 3300 → read (109516+i) = read (108364+i) :=
+private theorem permAs8 : ∀ i, i < 3300 → read (134072+i) = read (132920+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem permAs9 : ∀ i, i < 3300 → read (112816+i) = read (111664+i) :=
+private theorem permAs9 : ∀ i, i < 3300 → read (137372+i) = read (136220+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem permAs10 : ∀ i, i < 2712 → read (116116+i) = read (114964+i) :=
+private theorem permAs10 : ∀ i, i < 2712 → read (140672+i) = read (139520+i) :=
   from_slice (by decide) (by decide +kernel)
-theorem permAPeriod : Periodic 81964 1152 31 := by
+theorem permAPeriod : Periodic 106520 1152 31 := by
   apply periodic_of_shift
   intro k hk
   by_cases h0 : k < 3300
   · exact permAs0 k h0
   by_cases h1 : k < 6600
-  · simpa [show 81964+1152+k = 86416+(k-3300) by omega,
-           show 81964+k = 85264+(k-3300) by omega] using permAs1 (k-3300) (by omega)
+  · simpa [show 106520+1152+k = 110972+(k-3300) by omega,
+           show 106520+k = 109820+(k-3300) by omega] using permAs1 (k-3300) (by omega)
   by_cases h2 : k < 9900
-  · simpa [show 81964+1152+k = 89716+(k-6600) by omega,
-           show 81964+k = 88564+(k-6600) by omega] using permAs2 (k-6600) (by omega)
+  · simpa [show 106520+1152+k = 114272+(k-6600) by omega,
+           show 106520+k = 113120+(k-6600) by omega] using permAs2 (k-6600) (by omega)
   by_cases h3 : k < 13200
-  · simpa [show 81964+1152+k = 93016+(k-9900) by omega,
-           show 81964+k = 91864+(k-9900) by omega] using permAs3 (k-9900) (by omega)
+  · simpa [show 106520+1152+k = 117572+(k-9900) by omega,
+           show 106520+k = 116420+(k-9900) by omega] using permAs3 (k-9900) (by omega)
   by_cases h4 : k < 16500
-  · simpa [show 81964+1152+k = 96316+(k-13200) by omega,
-           show 81964+k = 95164+(k-13200) by omega] using permAs4 (k-13200) (by omega)
+  · simpa [show 106520+1152+k = 120872+(k-13200) by omega,
+           show 106520+k = 119720+(k-13200) by omega] using permAs4 (k-13200) (by omega)
   by_cases h5 : k < 19800
-  · simpa [show 81964+1152+k = 99616+(k-16500) by omega,
-           show 81964+k = 98464+(k-16500) by omega] using permAs5 (k-16500) (by omega)
+  · simpa [show 106520+1152+k = 124172+(k-16500) by omega,
+           show 106520+k = 123020+(k-16500) by omega] using permAs5 (k-16500) (by omega)
   by_cases h6 : k < 23100
-  · simpa [show 81964+1152+k = 102916+(k-19800) by omega,
-           show 81964+k = 101764+(k-19800) by omega] using permAs6 (k-19800) (by omega)
+  · simpa [show 106520+1152+k = 127472+(k-19800) by omega,
+           show 106520+k = 126320+(k-19800) by omega] using permAs6 (k-19800) (by omega)
   by_cases h7 : k < 26400
-  · simpa [show 81964+1152+k = 106216+(k-23100) by omega,
-           show 81964+k = 105064+(k-23100) by omega] using permAs7 (k-23100) (by omega)
+  · simpa [show 106520+1152+k = 130772+(k-23100) by omega,
+           show 106520+k = 129620+(k-23100) by omega] using permAs7 (k-23100) (by omega)
   by_cases h8 : k < 29700
-  · simpa [show 81964+1152+k = 109516+(k-26400) by omega,
-           show 81964+k = 108364+(k-26400) by omega] using permAs8 (k-26400) (by omega)
+  · simpa [show 106520+1152+k = 134072+(k-26400) by omega,
+           show 106520+k = 132920+(k-26400) by omega] using permAs8 (k-26400) (by omega)
   by_cases h9 : k < 33000
-  · simpa [show 81964+1152+k = 112816+(k-29700) by omega,
-           show 81964+k = 111664+(k-29700) by omega] using permAs9 (k-29700) (by omega)
-  · simpa [show 81964+1152+k = 116116+(k-33000) by omega,
-           show 81964+k = 114964+(k-33000) by omega] using permAs10 (k-33000) (by omega)
+  · simpa [show 106520+1152+k = 137372+(k-29700) by omega,
+           show 106520+k = 136220+(k-29700) by omega] using permAs9 (k-29700) (by omega)
+  · simpa [show 106520+1152+k = 140672+(k-33000) by omega,
+           show 106520+k = 139520+(k-33000) by omega] using permAs10 (k-33000) (by omega)
 
-private theorem permBs0 : ∀ i, i < 3300 → read (119981+i) = read (118829+i) :=
+private theorem permBs0 : ∀ i, i < 3300 → read (144537+i) = read (143385+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem permBs1 : ∀ i, i < 3300 → read (123281+i) = read (122129+i) :=
+private theorem permBs1 : ∀ i, i < 3300 → read (147837+i) = read (146685+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem permBs2 : ∀ i, i < 3300 → read (126581+i) = read (125429+i) :=
+private theorem permBs2 : ∀ i, i < 3300 → read (151137+i) = read (149985+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem permBs3 : ∀ i, i < 3300 → read (129881+i) = read (128729+i) :=
+private theorem permBs3 : ∀ i, i < 3300 → read (154437+i) = read (153285+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem permBs4 : ∀ i, i < 3300 → read (133181+i) = read (132029+i) :=
+private theorem permBs4 : ∀ i, i < 3300 → read (157737+i) = read (156585+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem permBs5 : ∀ i, i < 3300 → read (136481+i) = read (135329+i) :=
+private theorem permBs5 : ∀ i, i < 3300 → read (161037+i) = read (159885+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem permBs6 : ∀ i, i < 3300 → read (139781+i) = read (138629+i) :=
+private theorem permBs6 : ∀ i, i < 3300 → read (164337+i) = read (163185+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem permBs7 : ∀ i, i < 3300 → read (143081+i) = read (141929+i) :=
+private theorem permBs7 : ∀ i, i < 3300 → read (167637+i) = read (166485+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem permBs8 : ∀ i, i < 3300 → read (146381+i) = read (145229+i) :=
+private theorem permBs8 : ∀ i, i < 3300 → read (170937+i) = read (169785+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem permBs9 : ∀ i, i < 3300 → read (149681+i) = read (148529+i) :=
+private theorem permBs9 : ∀ i, i < 3300 → read (174237+i) = read (173085+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem permBs10 : ∀ i, i < 2712 → read (152981+i) = read (151829+i) :=
+private theorem permBs10 : ∀ i, i < 2712 → read (177537+i) = read (176385+i) :=
   from_slice (by decide) (by decide +kernel)
-theorem permBPeriod : Periodic 118829 1152 31 := by
+theorem permBPeriod : Periodic 143385 1152 31 := by
   apply periodic_of_shift
   intro k hk
   by_cases h0 : k < 3300
   · exact permBs0 k h0
   by_cases h1 : k < 6600
-  · simpa [show 118829+1152+k = 123281+(k-3300) by omega,
-           show 118829+k = 122129+(k-3300) by omega] using permBs1 (k-3300) (by omega)
+  · simpa [show 143385+1152+k = 147837+(k-3300) by omega,
+           show 143385+k = 146685+(k-3300) by omega] using permBs1 (k-3300) (by omega)
   by_cases h2 : k < 9900
-  · simpa [show 118829+1152+k = 126581+(k-6600) by omega,
-           show 118829+k = 125429+(k-6600) by omega] using permBs2 (k-6600) (by omega)
+  · simpa [show 143385+1152+k = 151137+(k-6600) by omega,
+           show 143385+k = 149985+(k-6600) by omega] using permBs2 (k-6600) (by omega)
   by_cases h3 : k < 13200
-  · simpa [show 118829+1152+k = 129881+(k-9900) by omega,
-           show 118829+k = 128729+(k-9900) by omega] using permBs3 (k-9900) (by omega)
+  · simpa [show 143385+1152+k = 154437+(k-9900) by omega,
+           show 143385+k = 153285+(k-9900) by omega] using permBs3 (k-9900) (by omega)
   by_cases h4 : k < 16500
-  · simpa [show 118829+1152+k = 133181+(k-13200) by omega,
-           show 118829+k = 132029+(k-13200) by omega] using permBs4 (k-13200) (by omega)
+  · simpa [show 143385+1152+k = 157737+(k-13200) by omega,
+           show 143385+k = 156585+(k-13200) by omega] using permBs4 (k-13200) (by omega)
   by_cases h5 : k < 19800
-  · simpa [show 118829+1152+k = 136481+(k-16500) by omega,
-           show 118829+k = 135329+(k-16500) by omega] using permBs5 (k-16500) (by omega)
+  · simpa [show 143385+1152+k = 161037+(k-16500) by omega,
+           show 143385+k = 159885+(k-16500) by omega] using permBs5 (k-16500) (by omega)
   by_cases h6 : k < 23100
-  · simpa [show 118829+1152+k = 139781+(k-19800) by omega,
-           show 118829+k = 138629+(k-19800) by omega] using permBs6 (k-19800) (by omega)
+  · simpa [show 143385+1152+k = 164337+(k-19800) by omega,
+           show 143385+k = 163185+(k-19800) by omega] using permBs6 (k-19800) (by omega)
   by_cases h7 : k < 26400
-  · simpa [show 118829+1152+k = 143081+(k-23100) by omega,
-           show 118829+k = 141929+(k-23100) by omega] using permBs7 (k-23100) (by omega)
+  · simpa [show 143385+1152+k = 167637+(k-23100) by omega,
+           show 143385+k = 166485+(k-23100) by omega] using permBs7 (k-23100) (by omega)
   by_cases h8 : k < 29700
-  · simpa [show 118829+1152+k = 146381+(k-26400) by omega,
-           show 118829+k = 145229+(k-26400) by omega] using permBs8 (k-26400) (by omega)
+  · simpa [show 143385+1152+k = 170937+(k-26400) by omega,
+           show 143385+k = 169785+(k-26400) by omega] using permBs8 (k-26400) (by omega)
   by_cases h9 : k < 33000
-  · simpa [show 118829+1152+k = 149681+(k-29700) by omega,
-           show 118829+k = 148529+(k-29700) by omega] using permBs9 (k-29700) (by omega)
-  · simpa [show 118829+1152+k = 152981+(k-33000) by omega,
-           show 118829+k = 151829+(k-33000) by omega] using permBs10 (k-33000) (by omega)
+  · simpa [show 143385+1152+k = 174237+(k-29700) by omega,
+           show 143385+k = 173085+(k-29700) by omega] using permBs9 (k-29700) (by omega)
+  · simpa [show 143385+1152+k = 177537+(k-33000) by omega,
+           show 143385+k = 176385+(k-33000) by omega] using permBs10 (k-33000) (by omega)
 
 /-- Four copies of the mirrored tile share one latch. Compare adjacent code slices. -/
-private theorem groupSlice0 : ∀ i, i < 3200 → read (168241+i) = read (155697+i) :=
+private theorem groupSlice0 : ∀ i, i < 3200 → read (192824+i) = read (180280+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem groupSlice1 : ∀ i, i < 3200 → read (171441+i) = read (158897+i) :=
+private theorem groupSlice1 : ∀ i, i < 3200 → read (196024+i) = read (183480+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem groupSlice2 : ∀ i, i < 3200 → read (174641+i) = read (162097+i) :=
+private theorem groupSlice2 : ∀ i, i < 3200 → read (199224+i) = read (186680+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem groupSlice3 : ∀ i, i < 3200 → read (177841+i) = read (165297+i) :=
+private theorem groupSlice3 : ∀ i, i < 3200 → read (202424+i) = read (189880+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem groupSlice4 : ∀ i, i < 3200 → read (181041+i) = read (168497+i) :=
+private theorem groupSlice4 : ∀ i, i < 3200 → read (205624+i) = read (193080+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem groupSlice5 : ∀ i, i < 3200 → read (184241+i) = read (171697+i) :=
+private theorem groupSlice5 : ∀ i, i < 3200 → read (208824+i) = read (196280+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem groupSlice6 : ∀ i, i < 3200 → read (187441+i) = read (174897+i) :=
+private theorem groupSlice6 : ∀ i, i < 3200 → read (212024+i) = read (199480+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem groupSlice7 : ∀ i, i < 3200 → read (190641+i) = read (178097+i) :=
+private theorem groupSlice7 : ∀ i, i < 3200 → read (215224+i) = read (202680+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem groupSlice8 : ∀ i, i < 3200 → read (193841+i) = read (181297+i) :=
+private theorem groupSlice8 : ∀ i, i < 3200 → read (218424+i) = read (205880+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem groupSlice9 : ∀ i, i < 3200 → read (197041+i) = read (184497+i) :=
+private theorem groupSlice9 : ∀ i, i < 3200 → read (221624+i) = read (209080+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem groupSlice10 : ∀ i, i < 3200 → read (200241+i) = read (187697+i) :=
+private theorem groupSlice10 : ∀ i, i < 3200 → read (224824+i) = read (212280+i) :=
   from_slice (by decide) (by decide +kernel)
-private theorem groupSlice11 : ∀ i, i < 2432 → read (203441+i) = read (190897+i) :=
+private theorem groupSlice11 : ∀ i, i < 2432 → read (228024+i) = read (215480+i) :=
   from_slice (by decide) (by decide +kernel)
 
-theorem fourGroups : Periodic 155697 12544 3 := by
+theorem fourGroups : Periodic 180280 12544 3 := by
   apply periodic_of_shift
   intro k hk
   by_cases h0 : k < 3200
   · exact groupSlice0 k h0
   by_cases h1 : k < 6400
-  · simpa [show 155697+12544+k = 171441+(k-3200) by omega,
-           show 155697+k = 158897+(k-3200) by omega] using groupSlice1 (k-3200) (by omega)
+  · simpa [show 180280+12544+k = 196024+(k-3200) by omega,
+           show 180280+k = 183480+(k-3200) by omega] using groupSlice1 (k-3200) (by omega)
   by_cases h2 : k < 9600
-  · simpa [show 155697+12544+k = 174641+(k-6400) by omega,
-           show 155697+k = 162097+(k-6400) by omega] using groupSlice2 (k-6400) (by omega)
+  · simpa [show 180280+12544+k = 199224+(k-6400) by omega,
+           show 180280+k = 186680+(k-6400) by omega] using groupSlice2 (k-6400) (by omega)
   by_cases h3 : k < 12800
-  · simpa [show 155697+12544+k = 177841+(k-9600) by omega,
-           show 155697+k = 165297+(k-9600) by omega] using groupSlice3 (k-9600) (by omega)
+  · simpa [show 180280+12544+k = 202424+(k-9600) by omega,
+           show 180280+k = 189880+(k-9600) by omega] using groupSlice3 (k-9600) (by omega)
   by_cases h4 : k < 16000
-  · simpa [show 155697+12544+k = 181041+(k-12800) by omega,
-           show 155697+k = 168497+(k-12800) by omega] using groupSlice4 (k-12800) (by omega)
+  · simpa [show 180280+12544+k = 205624+(k-12800) by omega,
+           show 180280+k = 193080+(k-12800) by omega] using groupSlice4 (k-12800) (by omega)
   by_cases h5 : k < 19200
-  · simpa [show 155697+12544+k = 184241+(k-16000) by omega,
-           show 155697+k = 171697+(k-16000) by omega] using groupSlice5 (k-16000) (by omega)
+  · simpa [show 180280+12544+k = 208824+(k-16000) by omega,
+           show 180280+k = 196280+(k-16000) by omega] using groupSlice5 (k-16000) (by omega)
   by_cases h6 : k < 22400
-  · simpa [show 155697+12544+k = 187441+(k-19200) by omega,
-           show 155697+k = 174897+(k-19200) by omega] using groupSlice6 (k-19200) (by omega)
+  · simpa [show 180280+12544+k = 212024+(k-19200) by omega,
+           show 180280+k = 199480+(k-19200) by omega] using groupSlice6 (k-19200) (by omega)
   by_cases h7 : k < 25600
-  · simpa [show 155697+12544+k = 190641+(k-22400) by omega,
-           show 155697+k = 178097+(k-22400) by omega] using groupSlice7 (k-22400) (by omega)
+  · simpa [show 180280+12544+k = 215224+(k-22400) by omega,
+           show 180280+k = 202680+(k-22400) by omega] using groupSlice7 (k-22400) (by omega)
   by_cases h8 : k < 28800
-  · simpa [show 155697+12544+k = 193841+(k-25600) by omega,
-           show 155697+k = 181297+(k-25600) by omega] using groupSlice8 (k-25600) (by omega)
+  · simpa [show 180280+12544+k = 218424+(k-25600) by omega,
+           show 180280+k = 205880+(k-25600) by omega] using groupSlice8 (k-25600) (by omega)
   by_cases h9 : k < 32000
-  · simpa [show 155697+12544+k = 197041+(k-28800) by omega,
-           show 155697+k = 184497+(k-28800) by omega] using groupSlice9 (k-28800) (by omega)
+  · simpa [show 180280+12544+k = 221624+(k-28800) by omega,
+           show 180280+k = 209080+(k-28800) by omega] using groupSlice9 (k-28800) (by omega)
   by_cases h10 : k < 35200
-  · simpa [show 155697+12544+k = 200241+(k-32000) by omega,
-           show 155697+k = 187697+(k-32000) by omega] using groupSlice10 (k-32000) (by omega)
-  · simpa [show 155697+12544+k = 203441+(k-35200) by omega,
-           show 155697+k = 190897+(k-35200) by omega] using groupSlice11 (k-35200) (by omega)
+  · simpa [show 180280+12544+k = 224824+(k-32000) by omega,
+           show 180280+k = 212280+(k-32000) by omega] using groupSlice10 (k-32000) (by omega)
+  · simpa [show 180280+12544+k = 228024+(k-35200) by omega,
+           show 180280+k = 215480+(k-35200) by omega] using groupSlice11 (k-35200) (by omega)
 
 end C19B.Prover

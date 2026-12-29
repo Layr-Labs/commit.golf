@@ -13,7 +13,7 @@ theorem pairAddr {t j : Nat} (ht : t ≤ 4095) (hj : j ≤ 16383) (a : Nat) (ha 
     (pairF a).val t j = msgAt (4096*t+2*j)+a := by
   unfold pairF F.val F.raw modulus msgAt;dsimp;omega
 
-theorem pairFirstStep (b : Ctx) (msg : MessageAt) (t j : Nat) (ht : t ≤ 4095) (hj : j ≤ 4095)
+theorem pairFirstStep (b : Ctx) (msg : MessageAt) (t j : Nat) (ht : t ≤ 4095) (hj : j ≤ 6143)
     (d : Data) (lit0 : Literal msg d.m (4096*t+2*j)) (lit1 : Literal msg d.m (4096*t+2*j+1)) :
     let n := 4096*t+2*j
     let e := play b t j d pairFirstOps

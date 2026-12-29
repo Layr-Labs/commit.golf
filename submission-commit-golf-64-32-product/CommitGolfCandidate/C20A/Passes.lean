@@ -76,7 +76,7 @@ theorem tailMap {b : Ctx} {t r : Nat} {ops : List Act} {P Q : Inv}
   exact h d hd
 
 theorem firstMapG (b : Ctx) (msg : MessageAt) (tree : Tree) (t j : Nat)
-    (ht : t ≤ 4094) (hj : j ≤ 4095) :
+    (ht : t ≤ 4093) (hj : j ≤ 6143) :
     Maps b t j pairFirstOps (gPass1 b msg tree t (2*j)) (gPass1 b msg tree t (2*(j+1))) := by
   rintro d ⟨eq,p,prev⟩
   obtain ⟨q,own0,own1,e⟩ := pairFirstStep b msg t j (by omega) hj d
