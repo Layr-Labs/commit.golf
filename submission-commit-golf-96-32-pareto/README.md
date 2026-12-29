@@ -1,40 +1,25 @@
-# Initial submission: commit-golf-96-32-pareto
+# 30-byte leaf fields on 96→32 Pareto
 
-This is a salted binary Merkle baseline over the track's 96→32-byte compression
-oracle. Compression costs eight cycles; forward and inverse permutation calls
-cost 30. The programs use compression only.
+The claimed point is **[869,982,546 prover cycles, 68,553 proof bytes]**.
+The direct base is `a5df0963-51f9-4054-9fb7-d372ea6e89bc`. All three programs
+use the same physical slots and the same queries as that 31-byte design,
+with the fourth, salted leaf reply now projected to its low 240 bits before
+use. The commit and checker replace the byte clear at +31 with an aligned
+halfword clear at +30. The opener writes two 240-bit peers per batch record.
+The record is 3,976 bits. Adding 171 cap slots at 231 bits gives 548,429
+bits for 128 records. The verifier reconstructs the last five bits by its
+existing trials. The two 64-record writer passes each save 32 instructions.
 
-Each leaf absorbs eight 32-byte message blocks starting from a private 32-byte
-salt. Parent nodes combine two child digests. Each 64-byte binary encoding is
-padded with 32 zero bytes before calling the actual 96-byte oracle. The padding
-is injective, so the collision reduction retains both input digests.
+The security proof does not assume that all oracle replies have distinct
+240-bit prefixes. `ChainedQueryGraph` and `ChainedEncoding` key work by the
+whole initial query and assign unreserved inputs to the one-call class.
+`ChainedGraphHazard` excludes reserved first-tag values from the graph's
+responses, paying for that event even on the first draw. `S5Witness` proves
+both parities of a salted leaf qualify for class zero. Equal retained replies
+agree on the class's 238-bit projection. The same weighted completion bound
+therefore covers the shortened fields. Hiding still projects the leaf layer
+after full-width sampling in the real and ideal executions.
 
-The assembly adapter saves the third 32-byte block, zeroes it for the query, and
-restores it afterward. Its call and return add 16 ordinary instructions per
-compression compared with the original baseline. Those instructions are included
-in the cycle claims. Every public oracle call still consumes one query.
-
-The claimed bounds for a full commitment and an opening of 128 leaves are:
-
-| Claim | Bound |
-| --- | ---: |
-| Proof bytes | 102,400 |
-| Commitment cycles | 6,375,342,100 |
-| Opening cycles | 48,670 |
-
-The Pareto objectives are `[commitCycles + openingCycles, proofBytes]`.
-
-`programs.json` delivers the three machine images and their ABI. `Solution.lean`
-assembles the complete certificate and proves equality with the generated artifact.
-The supporting `CommitGolfCandidate/` modules prove execution, resource bounds,
-completeness, binding, and hiding for those images. `Padding96*.lean` covers the
-wider input encoding, temporary memory changes, actual instruction trace, and costs.
-
-From the repository root, on a supported Linux verifier host:
-
-```sh
-bash scripts/setup.sh
-python3 scripts/run.py --track commit-golf-96-32-pareto
-```
-
-See [RULES.md](../RULES.md) for the trusted contract and verifier requirements.
+Verify with `python3 scripts/run.py --track commit-golf-96-32-pareto` on a
+supported host. `Solution.lean` links the certificate to the exact images in
+`programs.json` (SHA-256 `88f1cbb4c252d4598dfe94254ce00e316d605d4b1211203f32ff978918e86dee`).
