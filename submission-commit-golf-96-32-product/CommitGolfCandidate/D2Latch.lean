@@ -7,23 +7,23 @@ set_option maxRecDepth 6000
 set_option maxHeartbeats 600000
 attribute [local irreducible] R4.DetRun R4.submission R4.listed R4.getOp execute
 def backCost (t : Nat) := incrLength t + (if t % 126 = 125 then 2 else 0)
-private theorem branchLoop (o : Oracle) (s : MachineState) (pc : s.pc = pcAt 209020) (live : (s.getReg .x23).ult (s.getReg .x28) = true) :
+private theorem branchLoop (o : Oracle) (s : MachineState) (pc : s.pc = pcAt 209016) (live : (s.getReg .x23).ult (s.getReg .x28) = true) :
     ∃ u, MRun o s 2 u 2 0 ∧ u.pc = pcAt 81989 ∧ u.mem = s.mem ∧ ∀ q, u.getReg q = s.getReg q := by
   let a := execInstrBr s (.BGEU .x23 .x28 4092)
   have br : MRun o s 1 a 1 0 := DetRun.step1 (hasOp_sound loopSite.1 s pc) rfl
-  have ip : a.pc = pcAt 209021 := by simp [a, execInstrBr, live]; exact pc_step_idx s 209020 pc
+  have ip : a.pc = pcAt 209017 := by simp [a, execInstrBr, live]; exact pc_step_idx s 209016 pc
   let u := a.setPC (pcAt 81989)
   have jump : MRun o a 1 u 1 0 := by
     apply DetRun.step1 (hasOp_sound loopSite.2.1 a ip)
     change some (a.setPC (a.pc + _)) = some u; rw [ip]; rfl
   have eq : a = s.setPC (s.pc + 4) := by simp [a, execInstrBr, live]
   exact ⟨u, br.trans jump, rfl, (by change a.mem = s.mem; rw [eq]; rfl), fun q => by change a.getReg q = s.getReg q; rw [eq]; rfl⟩
-private theorem branchDone (o : Oracle) (s : MachineState) (pc : s.pc = pcAt 209020) (done_ : (s.getReg .x23).ult (s.getReg .x28) = false) :
+private theorem branchDone (o : Oracle) (s : MachineState) (pc : s.pc = pcAt 209016) (done_ : (s.getReg .x23).ult (s.getReg .x28) = false) :
     ∃ u, MRun o s 2 u 2 0 ∧ u.pc = pcAt 210060 ∧ u.mem = s.mem ∧ ∀ q, u.getReg q = s.getReg q := by
   let a := execInstrBr s (.BGEU .x23 .x28 4092)
   have br : MRun o s 1 a 1 0 := DetRun.step1 (hasOp_sound loopSite.1 s pc) rfl
   have eq : a = s.setPC (s.pc + signExtend13 4092) := by simp [a, execInstrBr, done_]
-  have ipa : a.pc = pcAt 210043 := by rw [eq]; change s.pc + signExtend13 4092 = _; rw [pc]; rfl
+  have ipa : a.pc = pcAt 210039 := by rw [eq]; change s.pc + signExtend13 4092 = _; rw [pc]; rfl
   let u := a.setPC (pcAt 210060)
   have jump : MRun o a 1 u 1 0 := by
     apply DetRun.step1 (hasOp_sound loopSite.2.2 a ipa)
@@ -50,7 +50,7 @@ theorem latch (o : Oracle) (s : MachineState) (t : Nat) (bt : t < 174762) (pos :
   by_cases edge126 : t % 126 = 125
   · have len : incrLength t = 1 := by rw [incrLength,edge126] <;> rfl
     rw [len] at go ip
-    have reached : tilePC t + bodySteps (t%126) + 1 = 209020 := by
+    have reached : tilePC t + bodySteps (t%126) + 1 = 209016 := by
       rw [tilePC,if_pos bt,edge126] <;> rfl
     rw [reached] at ip
     have mod0 : (t + 1) % 126 = 0 := by omega

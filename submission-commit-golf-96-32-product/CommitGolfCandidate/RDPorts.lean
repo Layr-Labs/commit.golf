@@ -5,15 +5,15 @@ open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 R4
 open RungA.Kernel (Stable stableReg)
 local instance (r : Reg) : Decidable (stableReg r) := inferInstanceAs (Decidable (_ ∧ _))
 instance (f : Fact) : Decidable f.fit := inferInstanceAs (Decidable (Fits _ _))
-/-- One message origin; seventeen distances serve starts, hops, and row entries. -/
+/-- One message origin; twenty-one distances serve starts, hops, and row entries. -/
 def origin : Reg→Option Addr
  | .x0=>some ⟨.mem,0⟩ | .x22=>some ⟨.roots,1968⟩ | .x23=>some ⟨.msg,12864⟩
- | .x1=>some ⟨.mem,4608⟩ | .x2=>some ⟨.mem,6144⟩
+ | .x1=>some ⟨.mem,4608⟩ | .x2=>some ⟨.mem,34944⟩
  | .x3=>some ⟨.mem,26112⟩ | .x4=>some ⟨.mem,6912⟩
  | .x6=>some ⟨.mem,2816⟩ | .x7=>some ⟨.mem,7680⟩
  | .x8=>some ⟨.mem,5376⟩ | .x9=>some ⟨.mem,8448⟩
  | .x14=>some ⟨.mem,8960⟩ | .x17=>some ⟨.mem,9216⟩
- | .x18=>some ⟨.mem,9728⟩ | .x19=>some ⟨.mem,10240⟩
+ | .x18=>some ⟨.mem,9728⟩ | .x19=>some ⟨.mem,44544⟩
  | .x20=>some ⟨.mem,10496⟩ | .x21=>some ⟨.mem,10752⟩
  | .x25=>some ⟨.mem,11008⟩ | .x27=>some ⟨.mem,11264⟩
  | .x30=>some ⟨.mem,11520⟩
@@ -27,12 +27,12 @@ structure Port where
 def Port.ok (p : Port) : Bool := match origin p.reg with
   | some q=>decide (q.space=p.dest.space) && decide (Z q.off+signExtend12 p.imm=Z p.dest.off)
   | none=>false
-/-- The first and final three tiles flank twenty-four groups of five.
-    The partial block after the loop therefore uses the immediate phase. -/
-def rowPhase (j : Nat) := (j+3)%7
+/-- Fourteen nine-stripe groups fit the 126-tile period. Both the first
+    full tile and the ragged tile use the center phase. -/
+def rowPhase (j : Nat) := (j+4)%9
 def farSide (_ : Nat) := false
 def rowOrigin (t : Nat) := 5905584160+8832*t-8832*rowPhase (t%126)
-def rowStart (t : Nat) := rowOrigin t+32520
+def rowStart (t : Nat) := rowOrigin t+41352
 def rowCursor (t k : Nat) := if k<2 then rowStart t else rowStart (t+1)
 /-- After turn 0 the last message chain only uses x10-relative hops. -/
 def staged (t k : Nat) (a : Addr) :=

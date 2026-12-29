@@ -10,7 +10,7 @@ set_option maxHeartbeats 4000000
 def wrap42Ops (j : Nat) : List Instr :=
   if j = 83 then [.ADDI .x22 .x12 2032] else if j = 125 then [.ADDI .x22 .x22 2016] else []
 def rotate (j : Nat) : List Instr := wrap42Ops j
-def rowsBefore (j : Nat) := (j+3)/7
+def rowsBefore (j : Nat) := (j+4)/9
 def lineBefore (j : Nat) := 1008*j + rowsBefore j + j/42 + j/84
 def refPC (j : Fin 126) : Nat := 81989 + lineBefore j.val
 def tilePC (t : Nat) : Nat :=
@@ -19,14 +19,14 @@ def incAt (j : Nat) := if j=83 ∨ j=125 then 1 else 0
 def incrLength (t : Nat) := incAt (t%126)
 theorem widthLaw : ∀ j : Fin 126,
     lineBefore j.val + (bodySteps j.val + incAt j.val) =
-      if j.val=125 then 127031 else lineBefore (j.val+1) := by decide +kernel
+      if j.val=125 then 127027 else lineBefore (j.val+1) := by decide +kernel
 private theorem bumpSite : ∀ j : Fin 126,
     let p := refPC j + bodySteps j.val
     (rotate j.val).all setupOp = true ∧ listed p (rotate j.val) = true ∧
     (rotate j.val).length = incAt j.val := by decide +kernel
-theorem loopSite : hasOp 209020 (.BGEU .x23 .x28 4092) ∧
-    hasOp 209021 (.JAL .x0 (BitVec.ofInt 21 (4 * (81989 - 209021 : Int)))) ∧
-    hasOp 210043 (.JAL .x0 (BitVec.ofInt 21 (4 * (210060 - 210043 : Int)))) := by decide +kernel
+theorem loopSite : hasOp 209016 (.BGEU .x23 .x28 4092) ∧
+    hasOp 209017 (.JAL .x0 (BitVec.ofInt 21 (4 * (81989 - 209017 : Int)))) ∧
+    hasOp 210039 (.JAL .x0 (BitVec.ofInt 21 (4 * (210060 - 210039 : Int)))) := by decide +kernel
 attribute [local irreducible] R4.getOp R4.listed rotate
 theorem bumps (t : Nat) (bt : t < 174762) :
     (rotate (t % 126)).all setupOp = true ∧ listed (tilePC t + bodySteps (t%126)) (rotate (t % 126)) = true ∧

@@ -11,9 +11,9 @@ def required (i : Nat) : List Fact :=
 def pads : List Fact := [2,3,4,5,6].map (fun h=>⟨⟨.mem,128*h+64⟩,.zero32⟩)
 def leavesOf (n : Nat) := List.range n
 def fiveZero : Fact := ⟨⟨.l5,64⟩,.zero32⟩
-/-- Two digest slots are still blank when used as third lanes.
-    The full plan consumes both scratch pairs before writing the digests. -/
-def rowZeros : List Fact := [⟨⟨.rows,2760⟩,.zero32⟩,⟨⟨.rows,6440⟩,.zero32⟩]
+/-- The full plan uses 2608 and 6440 as blank third lanes. The ragged
+    plan still uses 2760. The pairs are consumed before their digest writes. -/
+def rowZeros : List Fact := [⟨⟨.rows,2760⟩,.zero32⟩,⟨⟨.rows,6440⟩,.zero32⟩,⟨⟨.rows,2608⟩,.zero32⟩]
 def initialFacts (n : Nat) := (leavesOf n).flatMap required ++ pads ++ [fiveZero] ++ rowZeros
 def validFacts (n : Nat) := (leavesOf n).flatMap (fun i=>[Fact.mk ⟨.rows,rowSlot i⟩ (.node 0 i),⟨⟨.rows,saltSlot i⟩,.salt i⟩])
 def rootInput (n : Nat) := (Query.parent 5 0).needs n ⟨.l5,0⟩

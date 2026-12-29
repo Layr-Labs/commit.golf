@@ -16,11 +16,11 @@ private def shortPhase : Action → Bool
   | .turn k => decide (k≤1)
   | _ => true
 private theorem onlyRow : frontActions.all shortPhase = true := by decide +kernel
-private theorem phaseEq (j : Nat) : rowPhase j = rowPhase (j%7) ∧ rowPhase j = rowPhase (j%42) := by
+private theorem phaseEq (j : Nat) : rowPhase j = rowPhase (j%9) := by
   unfold rowPhase; omega
 
-theorem frontEq (j : Nat) : instructions j frontActions = instructions (j%7) frontActions := by
-  suffices ∀ xs : List Action, xs.all shortPhase = true → instructions j xs = instructions (j%7) xs from
+theorem frontEq (j : Nat) : instructions j frontActions = instructions (j%9) frontActions := by
+  suffices ∀ xs : List Action, xs.all shortPhase = true → instructions j xs = instructions (j%9) xs from
     this _ onlyRow
   intro xs ok
   induction xs with
@@ -28,24 +28,16 @@ theorem frontEq (j : Nat) : instructions j frontActions = instructions (j%7) fro
   | cons a xs ih =>
     rw [List.all_cons] at ok
     obtain ⟨one,rest⟩:=Bool.and_eq_true_iff.mp ok
-    have eq : a.ops j = a.ops (j%7) := by
+    have eq : a.ops j = a.ops (j%9) := by
       cases a
-      case entry => simp only [Action.ops,entryOp,(phaseEq j).1]
+      case entry => simp only [Action.ops,entryOp,phaseEq j]
       case ptr5 => simp [shortPhase] at one
       case turn k =>
         have b : k≤1 := of_decide_eq_true one
-        interval_cases k <;> simp [Action.ops,turnOps,(phaseEq j).1]
+        interval_cases k <;> simp [Action.ops,turnOps,phaseEq j]
       all_goals rfl
     exact congrArg₂ List.append eq (ih rest)
 
-theorem backEq (j : Nat) (xs : List Action) : instructions j xs = instructions (j%42) xs := by
-  induction xs with
-  | nil => rfl
-  | cons a xs ih =>
-    have eq : a.ops j = a.ops (j%42) := by
-      cases a <;> simp only [Action.ops,entryOp,turnOps,(phaseEq j).2,Nat.mod_mod]
-    exact congrArg₂ List.append eq ih
-
-theorem fronts : ∀ j : Fin 7, (instructions j.val frontActions).length = 862 ∧
+theorem fronts : ∀ j : Fin 9, (instructions j.val frontActions).length = 862 ∧
     listedFast (refPC ⟨j.val, by omega⟩) (instructions j.val frontActions) = true := by decide +kernel
 end CommitGolfCandidate.RungD.Tile

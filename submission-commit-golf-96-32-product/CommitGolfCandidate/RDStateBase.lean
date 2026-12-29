@@ -11,7 +11,7 @@ structure State (o : Oracle) (m : Message) (r : Tape) (k : Nat) (s : MachineStat
   message : ∀ i : Index,readBuffer s (4096+256*i.val+64) 96=msgFirst o (m i) ∧ readBuffer s (4096+256*i.val+160) 96=leafBInput (m i)
   salts : ∀ i : Index,readBuffer s (Late.sharedSaltAddr i.val) 24=pairSalts r i
   pad : ∀ i : Index,96*k ≤ i.val → readBuffer s (padAddr i.val) 8=0
-  fresh : ∀ j, k≤j → j≤174762 → ∀ a, a=2760 ∨ a=6440 → readBuffer s (stripe j+a) 32=0
+  fresh : ∀ j, k≤j → j≤174762 → ∀ a, a=2760 ∨ a=6440 ∨ a=2608 → readBuffer s (stripe j+a) 32=0
   scratch : ∀ h,2≤h → h≤6 → readBuffer s (128*h+64) 32=0
   leaves : ∀ i,i<LENGTH+2 → i<96*k → readBuffer s (cache i) 32=model o m r 0 i
   roots : ∀ j,j<k → readBuffer s (root j) 32=model o m r 6 j
@@ -44,9 +44,10 @@ theorem startGroup {o m r t s} (bt:t≤174762) (st:State o m r t s) :
   rcases List.mem_append.mp e0 with original|slots
   rotate_left
   · simp only [rowZeros,List.mem_cons,List.not_mem_nil,or_false] at slots
-    rcases slots with rfl|rfl
+    rcases slots with rfl|rfl|rfl
     · exact st.fresh t le_rfl bt 2760 (Or.inl rfl)
-    · exact st.fresh t le_rfl bt 6440 (Or.inr rfl)
+    · exact st.fresh t le_rfl bt 6440 (Or.inr (Or.inl rfl))
+    · exact st.fresh t le_rfl bt 2608 (Or.inr (Or.inr rfl))
   rcases List.mem_append.mp original with e|z
   rotate_left
   · have fz:f=fiveZero:=List.mem_singleton.mp z

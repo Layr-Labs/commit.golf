@@ -64,7 +64,7 @@ def envRegs8 : KnownRegs
 theorem envOk8 {s} (e : Env s) (x8 : s.getReg .x8=4096) (x18 : s.getReg .x18=5905584160) : Agrees envRegs8 s := by
   intro q v h;cases q <;> simp only [envRegs8,envRegs,Option.some.injEq,reduceCtorEq] at h
   all_goals subst v;first | rfl | exact x8 | exact x18 | exact e.mode | exact e.kind | exact e.width | exact e.root
-/-- The header shares seventeen invariant distances between the message
+/-- The header shares twenty-one invariant distances between the message
     center, long hops on x10, and the outer row stripes. -/
 def setupOps : List Instr := [
   .LUI .x22 258049,
@@ -78,28 +78,28 @@ def setupOps : List Instr := [
   .ADDI .x28 .x28 4095,
   .ADDI .x6 .x8 2816,
   .ADDI .x1 .x8 512,
-  .ADDI .x2 .x1 1536,
-  .ADD .x24 .x18 .x2,
-  .ADDI .x24 .x24 3976,
   .ADDI .x8 .x1 768,
-  .ADDI .x4 .x2 768,
-  .ADDI .x7 .x2 1536,
+  .ADD .x24 .x18 .x8,
+  .ADDI .x24 .x24 648,
+  .ADDI .x4 .x8 1536,
+  .ADDI .x7 .x4 768,
   .ADDI .x9 .x4 1536,
   .ADDI .x14 .x7 1280,
   .ADDI .x17 .x7 1536,
   .ADDI .x18 .x17 512,
-  .ADDI .x19 .x17 1024,
   .ADDI .x20 .x17 1280,
   .ADDI .x21 .x17 1536,
   .ADDI .x25 .x17 1792,
-  .ADDI .x27 .x19 1024,
-  .ADDI .x30 .x19 1280,
+  .ADDI .x27 .x20 768,
+  .ADDI .x30 .x20 1024,
   .ADD .x26 .x9 .x17,
   .ADDI .x23 .x26 3392,
   .ADDI .x16 .x26 384,
   .ADD .x3 .x26 .x9,
   .ADD .x15 .x26 .x17,
   .ADD .x31 .x16 .x26,
+  .ADDI .x2 .x31 3328,
+  .ADD .x19 .x15 .x26,
   .ADDI .x26 .x26 3712]
 private theorem headerSites : setupOps.all setupOp = true ∧ listed 81955 setupOps = true ∧
     setupOps.length = 34 ∧ (∀ q : Reg, setupOps.foldl knownStep envRegs8 q = regValues 0 q) := by

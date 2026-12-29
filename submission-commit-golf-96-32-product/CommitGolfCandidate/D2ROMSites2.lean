@@ -20,10 +20,7 @@ def Matches (a b n : Nat) : Prop :=
 instance (a b n) : Decidable (Matches a b n) := by unfold Matches; infer_instance
 
 theorem frontMatch : ∀ j : Fin 126,
-    Matches (refPC j) (refPC ⟨j.val%7,by omega⟩) 862 := by decide +kernel
-
-theorem backMatch : ∀ j : Fin 126,
-    Matches (refPC j + 862) (refPC ⟨j.val%42,by omega⟩ + 862) (141 + turnCharge j.val) := by decide +kernel
+    Matches (refPC j) (refPC ⟨j.val%9,by omega⟩) 862 := by decide +kernel
 
 theorem Matches.transfer {a b n : Nat} {xs : List Instr} (m : Matches a b n) (len : xs.length=n)
     (h : listed b xs = true) : listed a xs = true := by

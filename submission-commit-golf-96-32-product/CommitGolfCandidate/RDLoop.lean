@@ -8,9 +8,9 @@ set_option maxHeartbeats 900000
 namespace CommitGolfCandidate.RungD.Tile
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 R4
 attribute [local irreducible] R4.DetRun readBuffer Late.treeNode
-/-- One complete period executes 127039 ordinary words followed by
-    two controls. The last period takes the branch and omits the JAL. -/
-def bulkSteps (k : Nat) := 127033*(k/126)+lineBefore (k%126)
+/-- One complete period executes 127027 body words followed by
+    two controls. On final exit the trampoline replaces the back jump. -/
+def bulkSteps (k : Nat) := 127029*(k/126)+lineBefore (k%126)
 def bulkCycles (k : Nat) := bulkSteps k+2457*k
 private theorem clocks (t : Nat) (b : t < 174762) :
     bulkSteps t + (bodySteps (t%126) + backCost t) = bulkSteps (t+1) ∧
@@ -18,7 +18,7 @@ private theorem clocks (t : Nat) (b : t < 174762) :
   have next : bulkSteps t + (bodySteps (t%126) + backCost t) = bulkSteps (t+1) := by
     have w := widthLaw ⟨t%126,Nat.mod_lt _ (by decide)⟩
     change lineBefore (t%126) + (bodySteps (t%126) + incAt (t%126)) =
-      (if t%126=125 then 127031 else lineBefore (t%126+1)) at w
+      (if t%126=125 then 127027 else lineBefore (t%126+1)) at w
     unfold bulkSteps backCost incrLength
     by_cases edge:t%126=125
     · have reset : lineBefore ((t+1)%126)=0 := by rw [show (t+1)%126=0 by omega] <;> rfl
@@ -59,7 +59,7 @@ theorem tiles (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip : s.p
     rw [steps, cycles] at run
     exact ⟨v, by simpa only [Nat.mul_succ] using run, vp, vf, next.same mem⟩
 theorem cacheLoop (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip : s.pc = Late.pcAt 81955) (x8 : s.getReg .x8 = 4096) (x18 : s.getReg .x18 = 5905584160) (e : Env s)
-    (st : State o m r 0 s) : ∃ u, MRun o s 176195510 u 605587403 61341699 ∧ u.pc = Late.pcAt 210765 ∧ Env u ∧
+    (st : State o m r 0 s) : ∃ u, MRun o s 176189962 u 605581855 61341699 ∧ u.pc = Late.pcAt 210765 ∧ Env u ∧
       u.getReg .x28 = 16383 ∧ u.getReg .x10 = Z 5351936224 ∧ u.getReg .x12 = Z 5360324896 ∧ State o m r 174763 u := by
   obtain ⟨v, head, pc, mem, fx⟩ := setup o s ip x8 x18 e
   obtain ⟨a, bulk, pa, fa, sa⟩ := tiles o m r v pc fx (st.same mem) 174762 le_rfl

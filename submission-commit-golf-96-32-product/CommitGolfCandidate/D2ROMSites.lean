@@ -24,21 +24,17 @@ private theorem joinListed {p : Nat} {xs ys : List Instr} (left : listed p xs = 
     repeated runs by equality of the packed slices at their actual PCs. -/
 theorem bulkListed (j : Fin 126) : listed (refPC j) (instructions j.val (coreAt j.val)) := by
   have split : instructions j.val (coreAt j.val) =
-      instructions (j.val%7) frontActions ++ instructions (j.val%42) backActions := by
-    rw [←frontEq, ←backEq]
+      instructions (j.val%9) frontActions ++ instructions j.val backActions := by
+    rw [←frontEq]
     change instructions j.val unifiedCore = _
     rw [instructions,instructions,instructions,←List.flatMap_append]
     unfold frontActions backActions
     rw [List.take_append_drop]
-  obtain ⟨len,front⟩ := fronts ⟨j.val%7,by omega⟩
-  have tailLen : (instructions (j.val%42) backActions).length=141+turnCharge j.val := by
-    have h : (instructions j.val (coreAt j.val)).length=1003+turnCharge j.val := coreLength (fullFacts _) _
-    rw [split,List.length_append,len] at h
-    omega
+  obtain ⟨len,front⟩ := fronts ⟨j.val%9,by omega⟩
   rw [split]
   apply joinListed ((frontMatch j).transfer len (fastSound front))
   rw [len]
-  exact (backMatch j).transfer tailLen (fastSound (backs ⟨j.val%42,by omega⟩))
+  exact fastSound (backs j)
 
 theorem finishListed : ∀ j : Fin 126, listed (refPC j + (1003 + turnCharge j.val)) (instructions j.val (finishOps (j.val % 84))) := by decide +kernel
 theorem raggedListed : listed 210060 (instructions 0 raggedCore) ∧ listed 210755 (instructions 0 (finishOps 0)) :=
