@@ -10,7 +10,7 @@ open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 R4
 attribute [local irreducible] R4.DetRun readBuffer Late.treeNode
 /-- One complete period executes 127039 ordinary words followed by
     two controls. The last period takes the branch and omits the JAL. -/
-def bulkSteps (k : Nat) := 127041*(k/126)+lineBefore (k%126) - (if 174762≤k then 1 else 0)
+def bulkSteps (k : Nat) := 127033*(k/126)+lineBefore (k%126)
 def bulkCycles (k : Nat) := bulkSteps k+2457*k
 private theorem clocks (t : Nat) (b : t < 174762) :
     bulkSteps t + (bodySteps (t%126) + backCost t) = bulkSteps (t+1) ∧
@@ -18,19 +18,16 @@ private theorem clocks (t : Nat) (b : t < 174762) :
   have next : bulkSteps t + (bodySteps (t%126) + backCost t) = bulkSteps (t+1) := by
     have w := widthLaw ⟨t%126,Nat.mod_lt _ (by decide)⟩
     change lineBefore (t%126) + (bodySteps (t%126) + incAt (t%126)) =
-      (if t%126=125 then 127039 else lineBefore (t%126+1)) at w
+      (if t%126=125 then 127031 else lineBefore (t%126+1)) at w
     unfold bulkSteps backCost incrLength
-    rw [if_neg (Nat.not_le.mpr b)]
-    apply Nat.eq_sub_of_add_eq
     by_cases edge:t%126=125
     · have reset : lineBefore ((t+1)%126)=0 := by rw [show (t+1)%126=0 by omega] <;> rfl
       rw [if_pos edge] at w
       rw [if_pos edge,reset]
-      split_ifs <;> omega
+      omega
     · have ix : (t+1)%126=t%126+1:=by omega
-      have more : ¬174762≤t+1:=by omega
       rw [if_neg edge] at w
-      rw [if_neg edge,if_neg more,ix]
+      rw [if_neg edge,ix]
       omega
   refine ⟨next,?_⟩
   unfold bulkCycles;omega
@@ -41,7 +38,7 @@ private theorem here (t : Nat) (b : t < 174762) :
   have matchPC : refPC j = tilePC t := by simp [j, refPC, tilePC, b]
   rw [len, ← matchPC]
   exact ⟨bulkListed j, finishListed j⟩
-theorem tiles (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip : s.pc = Late.pcAt 81990) (fx : Fixed 0 s 0)
+theorem tiles (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip : s.pc = Late.pcAt 81989) (fx : Fixed 0 s 0)
     (st : State o m r 0 s) (k : Nat) (bk : k ≤ 174762) :
     ∃ u, MRun o s (bulkSteps k) u (bulkCycles k) (351 * k) ∧ u.pc = Late.pcAt (tilePC k) ∧ Fixed k u 0 ∧ State o m r k u := by
   induction k with
@@ -62,14 +59,14 @@ theorem tiles (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip : s.p
     rw [steps, cycles] at run
     exact ⟨v, by simpa only [Nat.mul_succ] using run, vp, vf, next.same mem⟩
 theorem cacheLoop (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip : s.pc = Late.pcAt 81955) (x8 : s.getReg .x8 = 4096) (x18 : s.getReg .x18 = 5905584160) (e : Env s)
-    (st : State o m r 0 s) : ∃ u, MRun o s 176206634 u 605598527 61341699 ∧ u.pc = Late.pcAt 210765 ∧ Env u ∧
+    (st : State o m r 0 s) : ∃ u, MRun o s 176195510 u 605587403 61341699 ∧ u.pc = Late.pcAt 210765 ∧ Env u ∧
       u.getReg .x28 = 16383 ∧ u.getReg .x10 = Z 5351936224 ∧ u.getReg .x12 = Z 5360324896 ∧ State o m r 174763 u := by
   obtain ⟨v, head, pc, mem, fx⟩ := setup o s ip x8 x18 e
   obtain ⟨a, bulk, pa, fa, sa⟩ := tiles o m r v pc fx (st.same mem) 174762 le_rfl
   obtain ⟨site, tail⟩ := raggedListed
-  have len : (instructions (174762 % 126) raggedCore).length = 723 := coreLength raggedFacts _
-  have end_ : listed (210032 + (instructions (174762 % 126) raggedCore).length) (instructions (174762 % 126) (finishOps (174762 % 126 % 84))) := by rw [len]; exact tail
-  obtain ⟨b, body, pb, fb, data, out, bx12⟩ := groupRun o (inputs o m r 174762) 174762 210032 le_rfl (Or.inl rfl) (fun _=>rfl) a fa pa raggedCore raggedFacts site end_ (startGroup le_rfl sa)
+  have len : (instructions (174762 % 126) raggedCore).length = 695 := coreLength raggedFacts _
+  have end_ : listed (210060 + (instructions (174762 % 126) raggedCore).length) (instructions (174762 % 126) (finishOps (174762 % 126 % 84))) := by rw [len]; exact tail
+  obtain ⟨b, body, pb, fb, data, out, bx12⟩ := groupRun o (inputs o m r 174762) 174762 210060 le_rfl (Or.inl rfl) (fun _=>rfl) a fa pa raggedCore raggedFacts site end_ (startGroup le_rfl sa)
   let restore : List Instr := [
     .ADDI .x10 .x29 2160, .LUI .x26 13, .ADD .x26 .x26 .x28,
     .ADDI .x26 .x26 1, .ADDI .x28 .x16 2431]

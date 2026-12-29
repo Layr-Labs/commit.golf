@@ -33,35 +33,36 @@ def viaImm (a b : Nat) := BitVec.ofNat 12 (b+4096-a)
 
 /-- On the two outer stripes, x31 reaches 3216 on the left or 5520
     on the right. A delayed leaf 42 supplies the other restart. -/
-def entryReg : Nat → Reg
- | 3216 => .x19 | 3984 => .x17 | 4752 => .x9 | _ => .x7
-def outerReg : Nat → Reg
- | 3984 => .x16 | 4752 => .x26 | _ => .x31
+def regK1 (off : Nat) : Reg := if off = 5640 then .x17 else .x9
+def regK2 (off : Nat) : Reg := if off = 5640 then .x16 else .x26
+def regK3 (off : Nat) : Reg := if off = 5640 then .x15 else .x3
 def entryOp (src : Bool) (j off : Nat) : Instr :=
   let rd:=if src then Reg.x10 else Reg.x12
   match rowPhase j with
-  | 0 => rowIndexOp rd (outerReg off) true
-  | 1 => rowIndexOp rd (entryReg off) true
-  | 2 => .ADDI rd .x24 (viaImm 4368 off)
-  | 3 => rowIndexOp rd (entryReg (8736-off)) false
-  | _ => rowIndexOp rd (outerReg (8736-off)) false
+  | 0 => rowIndexOp rd (regK3 off) true
+  | 1 => rowIndexOp rd (regK2 off) true
+  | 2 => rowIndexOp rd (regK1 off) true
+  | 3 => .ADDI rd .x24 (viaImm 6024 off)
+  | 4 => rowIndexOp rd (regK1 (12048-off)) false
+  | 5 => rowIndexOp rd (regK2 (12048-off)) false
+  | _ => rowIndexOp rd (regK3 (12048-off)) false
 
-def entryOK (count k : Nat) (far : Bool) (off : Nat) : Bool :=
+def entryOK (count k : Nat) (_far : Bool) (off : Nat) : Bool :=
   decide (k<2) &&
-  (rowIndexOK 22032 (entryReg off) true (8832+off) &&
-  (decide (Z 22032 + signExtend12 (viaImm 4368 off) = Z (17664+off)) &&
-  (rowIndexOK 22032 (entryReg (8736-off)) false (26496+off) &&
-    (decide (count=64) || (if far then rowIndexOK 22032 (outerReg (8736-off)) false (35328+off)
-      else rowIndexOK 22032 (outerReg off) true off)))))
+  (decide (Z 32520 + signExtend12 (viaImm 6024 off) = Z (26496+off)) &&
+  (decide (count=64) ||
+    (rowIndexOK 32520 (regK3 off) true off &&
+    (rowIndexOK 32520 (regK2 off) true (8832+off) &&
+    (rowIndexOK 32520 (regK1 off) true (17664+off) &&
+    (rowIndexOK 32520 (regK1 (12048-off)) false (35328+off) &&
+    (rowIndexOK 32520 (regK2 (12048-off)) false (44160+off) &&
+     rowIndexOK 32520 (regK3 (12048-off)) false (52992+off))))))))
 
-/-- x23 advances while the first half of message 39 is still in x10.
-    Only the second half, reached by a relative hop, remains to read. -/
 def turnSrc : Nat → Addr
- | 0 => ⟨.msg,10048⟩ | 1 => ⟨.rows,3984⟩ | _ => ⟨.l5,0⟩
+ | 0 => ⟨.msg,10560⟩ | 1 => ⟨.rows,5640⟩ | _ => ⟨.l5,0⟩
 def turnOps (j k : Nat) : List Instr :=
   if k=0 then [.ADD .x23 .x10 .x15]
-  else if k=1 then (if rowPhase j=4 then [.ADD .x24 .x10 .x15]
-    else if j=125 then [.ADD .x24 .x10 .x17] else [])
+  else if k=1 then (if rowPhase j=6 then [.ADD .x24 .x10 .x31] else [])
   else if j%42=41 then [.ADDI .x29 .x10 2032] else []
 def turnCharge (j : Nat) := (turnOps j 1).length + (turnOps j 2).length
 def bodySteps (j : Nat) := 1008 + turnCharge j
@@ -234,47 +235,55 @@ private theorem entryStep (o : Oracle) (s : MachineState) (src : Bool) (t p off 
   intro rd
   have nz : rd≠.x0 := by unfold rd; split <;> decide
   obtain ⟨early,rest⟩ := Bool.and_eq_true_iff.mp ok
-  obtain ⟨lo,rest⟩ := Bool.and_eq_true_iff.mp rest
-  obtain ⟨mid,rest⟩ := Bool.and_eq_true_iff.mp rest
-  obtain ⟨hi,far⟩ := Bool.and_eq_true_iff.mp rest
+  obtain ⟨mid,outer⟩ := Bool.and_eq_true_iff.mp rest
   have bk : k<2 := of_decide_eq_true early
   let base := rowOrigin t
-  have cur : rowCursor t k=base+22032 := by rw [rowCursor,if_pos bk];rfl
-  have small : rowPhase (t%126)<5 := Nat.mod_lt _ (by decide)
+  have cur : rowCursor t k=base+32520 := by rw [rowCursor,if_pos bk];rfl
+  have small : rowPhase (t%126)<7 := Nat.mod_lt _ (by decide)
   have atRow : (Addr.mk .rows off).atTile t=base+(8832*rowPhase (t%126)+off) := by
     change 5905584160+8832*t+off=_
     dsimp only [base,rowOrigin]; omega
-  have reg : rowPhase (t%126)≠2 → count≠64 := by
+  have reg : rowPhase (t%126)≠3 → count≠64 := by
     intro ne e;apply ne;rw [rag e];rfl
   rw [atRow]
   dsimp only [entryOp] at site
-  rcases (show rowPhase (t%126)=0 ∨ rowPhase (t%126)=1 ∨ rowPhase (t%126)=2 ∨ rowPhase (t%126)=3 ∨ rowPhase (t%126)=4 by omega) with h|h|h|h|h
-  · rw [h] at site ⊢
-    simp [farSide,h,reg (by omega)] at far
-    simp only [Nat.mul_zero,Nat.zero_add]
-    exact rowIndexStep o s rd nz t p _ _ _ fx base 22032 cur far site pc
-  · rw [h] at site ⊢
-    exact rowIndexStep o s rd nz t p _ _ _ fx base 22032 cur lo site pc
+  rcases (show rowPhase (t%126)=0 ∨ rowPhase (t%126)=1 ∨ rowPhase (t%126)=2 ∨ rowPhase (t%126)=3 ∨ rowPhase (t%126)=4 ∨ rowPhase (t%126)=5 ∨ rowPhase (t%126)=6 by omega) with h|h|h|h|h|h|h
+  · have ne64 := reg (by omega)
+    simp only [ne64, decide_false, Bool.false_or, Bool.and_eq_true_iff] at outer
+    rw [h] at site ⊢; simp only [Nat.mul_zero,Nat.zero_add]
+    exact rowIndexStep o s rd nz t p _ _ _ fx base 32520 cur outer.1 site pc
+  · have ne64 := reg (by omega)
+    simp only [ne64, decide_false, Bool.false_or, Bool.and_eq_true_iff] at outer
+    rw [h] at site ⊢; simp only [Nat.mul_one]
+    exact rowIndexStep o s rd nz t p _ _ _ fx base 32520 cur outer.2.1 site pc
+  · have ne64 := reg (by omega)
+    simp only [ne64, decide_false, Bool.false_or, Bool.and_eq_true_iff] at outer
+    rw [h] at site ⊢
+    exact rowIndexStep o s rd nz t p _ _ _ fx base 32520 cur outer.2.2.1 site pc
   · rw [h] at site ⊢
     have v:=of_decide_eq_true mid
-    have eq : s.getReg .x24+signExtend12 (viaImm 4368 off)=Z (base+(17664+off)) := by
+    have eq : s.getReg .x24+signExtend12 (viaImm 6024 off)=Z (base+(26496+off)) := by
       rw [fx.cursor,cur]
       simp only [Z,BitVec.ofNat_add,BitVec.add_assoc] at v ⊢
       rw [v]
     exact setPointer o s p rd .x24 _ _ nz site pc eq
-  · rw [h] at site ⊢
-    exact rowIndexStep o s rd nz t p _ _ _ fx base 22032 cur hi site pc
-  · rw [h] at site ⊢
-    simp [farSide,h,reg (by omega)] at far
-    exact rowIndexStep o s rd nz t p _ _ _ fx base 22032 cur far site pc
+  · have ne64 := reg (by omega)
+    simp only [ne64, decide_false, Bool.false_or, Bool.and_eq_true_iff] at outer
+    rw [h] at site ⊢
+    exact rowIndexStep o s rd nz t p _ _ _ fx base 32520 cur outer.2.2.2.1 site pc
+  · have ne64 := reg (by omega)
+    simp only [ne64, decide_false, Bool.false_or, Bool.and_eq_true_iff] at outer
+    rw [h] at site ⊢
+    exact rowIndexStep o s rd nz t p _ _ _ fx base 32520 cur outer.2.2.2.2.1 site pc
+  · have ne64 := reg (by omega)
+    simp only [ne64, decide_false, Bool.false_or, Bool.and_eq_true_iff] at outer
+    rw [h] at site ⊢
+    exact rowIndexStep o s rd nz t p _ _ _ fx base 32520 cur outer.2.2.2.2.2 site pc
 
 private theorem nextPhase (t : Nat) :
-    rowPhase ((t+1)%126) =
-      (if t%126=125 then 2 else if rowPhase (t%126)=4 then 0 else rowPhase (t%126)+1) := by
-  by_cases e : t%126=125
-  · rw [if_pos e,show (t+1)%126=0 by omega];rfl
-  · rw [if_neg e,show (t+1)%126=t%126+1 by omega]
-    exact (show ∀ n : Fin 126, rowPhase (n.val+1)=(if rowPhase n.val=4 then 0 else rowPhase n.val+1) by decide) ⟨t%126,by omega⟩
+    rowPhase ((t+1)%126) = (if rowPhase (t%126)=6 then 0 else rowPhase (t%126)+1) := by
+  rw [show (t+1)%126 = (t%126+1)%126 by omega]
+  exact (show ∀ n : Fin 126, rowPhase ((n.val+1)%126)=(if rowPhase n.val=6 then 0 else rowPhase n.val+1) by decide) ⟨t%126,by omega⟩
 
 private theorem rowTurn (o : Oracle) (s : MachineState) (t p k : Nat)
     (fx : Fixed t s k) (ne : k≠0) (delta : Reg)
@@ -300,10 +309,10 @@ private theorem runTurn (o : Oracle) (s : MachineState) (t p k : Nat)
   rcases (show k=0 ∨ k=1 ∨ k=2 by omega) with rfl|rfl|rfl
   · let u := execInstrBr s (.ADD .x23 .x10 .x15)
     have regs (r : Reg) (ne:r≠.x23) : u.getReg r=s.getReg r := MachineState.getReg_setReg_ne _ _ _ _ ne.symm
-    have inc : u.getReg .x23=Z (4096+24576*(t+1)+12352) := by
+    have inc : u.getReg .x23=Z (4096+24576*(t+1)+12864) := by
       change s.getReg .x10+s.getReg .x15=_
       have delta : s.getReg .x15=Z 26880:=fx.origin _ ⟨.mem,26880⟩ rfl
-      change s.getReg .x10=Z (4096+24576*t+10048) at src
+      change s.getReg .x10=Z (4096+24576*t+10560) at src
       rw [src,delta]
       exact (BitVec.ofNat_add ..).symm.trans (congrArg Z (by omega))
     have fixed : Fixed t u 1 := by
@@ -314,34 +323,23 @@ private theorem runTurn (o : Oracle) (s : MachineState) (t p k : Nat)
       cases r <;> cases v <;> first | exact inc | exact (regs _ (by decide)).trans (fx.origin _ _ rfl)
     have op : Site p (.ADD .x23 .x10 .x15) := listHere site 0 (by simp [turnOps])
     exact ⟨u,DetRun.step1 (op s pc) rfl rfl,pc_step_idx s p pc,rfl,fixed,regs _ (by decide),regs _ (by decide)⟩
-  · change s.getReg .x10=Z (5905584160+8832*t+3984) at src
-    by_cases hi : rowPhase (t%126)=4
-    · have ops : turnOps (t%126) 1=[.ADD .x24 .x10 .x15] := by simp [turnOps,hi]
+  · change s.getReg .x10=Z (5905584160+8832*t+5640) at src
+    by_cases hi : rowPhase (t%126)=6
+    · have ops : turnOps (t%126) 1=[.ADD .x24 .x10 .x31] := by simp [turnOps,hi]
       rw [ops] at site ⊢
-      have dst : s.getReg .x10+s.getReg .x15=Z (rowCursor t (1+1)) := by
-        have delta : s.getReg .x15=Z 26880:=fx.origin _ ⟨.mem,26880⟩ rfl
-        rw [src,delta]
-        refine (BitVec.ofNat_add ..).symm.trans (congrArg Z ?_)
-        have ne : t%126≠125:=by intro e;rw [e] at hi;contradiction
-        change _=rowStart (t+1)
-        rw [rowStart,rowOrigin,nextPhase,if_neg ne,if_pos hi];omega
-      exact rowTurn o s t p 1 fx (by decide) _ dst rfl (listHere site 0 (by decide)) pc
-    by_cases edge : t%126=125
-    · have ops : turnOps (t%126) 1=[.ADD .x24 .x10 .x17] := by rw [edge];rfl
-      rw [ops] at site ⊢
-      have dst : s.getReg .x10+s.getReg .x17=Z (rowCursor t (1+1)) := by
-        have delta : s.getReg .x17=Z 9216:=fx.origin _ ⟨.mem,9216⟩ rfl
+      have dst : s.getReg .x10+s.getReg .x31=Z (rowCursor t (1+1)) := by
+        have delta : s.getReg .x31=Z 35712:=fx.origin _ ⟨.mem,35712⟩ rfl
         rw [src,delta]
         refine (BitVec.ofNat_add ..).symm.trans (congrArg Z ?_)
         change _=rowStart (t+1)
-        rw [rowStart,rowOrigin,nextPhase,if_pos edge];omega
+        rw [rowStart,rowOrigin,nextPhase,if_pos hi];omega
       exact rowTurn o s t p 1 fx (by decide) _ dst rfl (listHere site 0 (by decide)) pc
-    · rw [show turnOps (t%126) 1=[] by simp [turnOps,hi,edge]]
+    · rw [show turnOps (t%126) 1=[] by simp [turnOps,hi]]
       have same : rowCursor t 2=rowCursor t 1 := by
         change rowStart (t+1)=rowStart t
         unfold rowStart rowOrigin
-        rw [nextPhase,if_neg edge,if_neg hi]
-        have small : rowPhase (t%126)<5 := Nat.mod_lt _ (by decide)
+        rw [nextPhase,if_neg hi]
+        have small : rowPhase (t%126)<7 := Nat.mod_lt _ (by decide)
         omega
       exact ⟨s,DetRun.refl o _ s,pc,rfl,fx.recenter (fun _ _ _ _=>rfl) (by decide) fx.five
         (by change s.getReg .x24=Z (rowCursor t 2); rw [same]; exact fx.cursor),rfl,rfl⟩

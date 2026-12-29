@@ -73,46 +73,39 @@ def setupOps : List Instr := [
   .LUI .x29 253953,
   .ADDI .x29 .x29 2224,
   .ADD .x29 .x29 .x26,
-  -- Shared by the early message advance and the five-tile turn.
-  .LUI .x15 7,
-  .ADDI .x15 .x15 2304,
-  -- 0xffff3fff = x26 - 13 pages - 1.
   .LUI .x28 1048563,
   .ADD .x28 .x26 .x28,
   .ADDI .x28 .x28 4095,
+  .ADDI .x6 .x8 2816,
   .ADDI .x1 .x8 512,
   .ADDI .x2 .x1 1536,
-  -- Build the distances directly from 6144, then 7936 and 9216.
-  .ADDI .x3 .x2 256,
+  .ADD .x24 .x18 .x2,
+  .ADDI .x24 .x24 3976,
+  .ADDI .x8 .x1 768,
   .ADDI .x4 .x2 768,
-  .ADDI .x6 .x2 1280,
   .ADDI .x7 .x2 1536,
-  .ADDI .x8 .x2 1792,
-  .ADDI .x9 .x8 512,
-  .ADDI .x14 .x8 1024,
-  .ADDI .x17 .x8 1280,
-  .ADDI .x19 .x17 768,
-  -- A sum of two live distances replaces the third LUI seed.
-  .ADD .x21 .x1 .x2,
-  .ADDI .x25 .x21 256,
-  .ADDI .x27 .x21 768,
-  .ADDI .x30 .x21 1280,
-  .ADDI .x20 .x21 3840,
-  -- The prehash kept the row base in x18. Start at row offset 4368.
-  .ADD .x24 .x18 .x1,
-  .ADDI .x24 .x24 3856,
-  .ADDI .x18 .x17 256,
-  .LUI .x23 4,
-  .ADDI .x23 .x23 64,
-  -- x26 has already supplied the marker and both global centers.
-  .ADDI .x16 .x23 1600,
-  .ADDI .x26 .x16 3328,
-  .ADDI .x31 .x16 768]
+  .ADDI .x9 .x4 1536,
+  .ADDI .x14 .x7 1280,
+  .ADDI .x17 .x7 1536,
+  .ADDI .x18 .x17 512,
+  .ADDI .x19 .x17 1024,
+  .ADDI .x20 .x17 1280,
+  .ADDI .x21 .x17 1536,
+  .ADDI .x25 .x17 1792,
+  .ADDI .x27 .x19 1024,
+  .ADDI .x30 .x19 1280,
+  .ADD .x26 .x9 .x17,
+  .ADDI .x23 .x26 3392,
+  .ADDI .x16 .x26 384,
+  .ADD .x3 .x26 .x9,
+  .ADD .x15 .x26 .x17,
+  .ADD .x31 .x16 .x26,
+  .ADDI .x26 .x26 3712]
 private theorem headerSites : setupOps.all setupOp = true ∧ listed 81955 setupOps = true ∧
-    setupOps.length = 35 ∧ (∀ q : Reg, setupOps.foldl knownStep envRegs8 q = regValues 0 q) := by
+    setupOps.length = 34 ∧ (∀ q : Reg, setupOps.foldl knownStep envRegs8 q = regValues 0 q) := by
   refine ⟨?_, ?_, ?_, ?_⟩ <;> first | decide +kernel | (intro q; cases q <;> decide +kernel)
 theorem setup (o : Oracle) (s : MachineState) (pc:s.pc=pcAt 81955) (x8:s.getReg .x8=4096) (x18:s.getReg .x18=5905584160) (env:Env s) :
-    ∃ u,MRun o s 35 u 35 0 ∧ u.pc=pcAt 81990 ∧ u.mem=s.mem ∧ Fixed 0 u 0 := by
+    ∃ u,MRun o s 34 u 34 0 ∧ u.pc=pcAt 81989 ∧ u.mem=s.mem ∧ Fixed 0 u 0 := by
   obtain ⟨legal, code, len, values⟩ := headerSites
   obtain ⟨go, mem, ip⟩ := runSetup 81955 setupOps o s pc legal code
   rw [len] at go ip

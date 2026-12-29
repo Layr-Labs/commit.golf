@@ -24,6 +24,6 @@ theorem bulkListed (j : Fin 126) : listed (refPC j) (instructions j.val (coreAt 
       rw [feq, eq] at h
       exact fastSound h
 theorem finishListed : ∀ j : Fin 126, listed (refPC j + (1003 + turnCharge j.val)) (instructions j.val (finishOps (j.val % 84))) := by decide +kernel
-theorem raggedListed : listed 210032 (instructions 0 raggedCore) ∧ listed 210755 (instructions 0 (finishOps 0)) :=
+theorem raggedListed : listed 210060 (instructions 0 raggedCore) ∧ listed 210755 (instructions 0 (finishOps 0)) :=
   ⟨fastSound (by decide +kernel), by decide +kernel⟩
 end CommitGolfCandidate.RungD.Tile
