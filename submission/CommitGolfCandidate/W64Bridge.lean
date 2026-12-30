@@ -12,14 +12,14 @@ set_option Elab.async false
 set_option maxHeartbeats 1200000
 attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.decode
 
-def moving (s : MachineState) (j n : Nat) := ((transfer j).take n).foldl execInstrBr s
+def moving (s : MachineState) (j dstIdx n : Nat) := ((transfer j dstIdx).take n).foldl execInstrBr s
 
-theorem moving_keeps (s : MachineState) (j : Nat) (r : Reg) (h : Reg.x10≠r) :
-    (moving s j 8).getReg r=s.getReg r := by
-  simp [moving,transfer,execInstrBr,Opening.getReg_setMem,Opening.getReg_setReg,h]
+theorem moving_keeps (s : MachineState) (j dstIdx : Nat) (r : Reg) (h : Reg.x10≠r) :
+    (moving s j dstIdx 8).getReg r=s.getReg r := by
+  by_cases hd : dstIdx=0 <;> simp [moving,transfer,hd,execInstrBr,Opening.getReg_setMem,Opening.getReg_setReg,h]
 
-theorem moving_pc (s : MachineState) (j : Nat) : (moving s j 8).pc=s.pc+32 := by
-  simp [moving,transfer,execInstrBr,MachineState.setPC,BitVec.add_assoc]
+theorem moving_pc (s : MachineState) (j dstIdx : Nat) : (moving s j dstIdx 8).pc=s.pc+32 := by
+  by_cases hd : dstIdx=0 <;> simp [moving,transfer,hd,execInstrBr,MachineState.setPC,BitVec.add_assoc]
 
 theorem bank_limit {a : Job} (h : takeBank a) : a.j<2 := by
   unfold takeBank Stored at h;omega
@@ -34,23 +34,45 @@ theorem bridge_range {g j : Nat} (hg : g<65536) (hj : j<2) :
     treeWord 4194304≤bridgeWord g j ∧ bridgeWord g j+4≤2^33 := by
   unfold bridgeWord treeWord bridgeIndex Slots.bridge;omega
 
-theorem moving_run (s : MachineState) (j src dst : Nat) (hj : j<2)
+private theorem dst_base_addr (s : MachineState) (dstIdx dst : Nat) (hdst : dstIdx≤6)
+    (dest0 : dstIdx=0 → s.getReg .x12=wordAddress dst)
+    (destS : dstIdx≠0 → dst=slot dstIdx) (k : Fin 4) :
+    s.getReg (if dstIdx=0 then .x12 else .x0) +
+      signExtend12 (BitVec.ofNat 12 ((if dstIdx=0 then 0 else 128+32*dstIdx)+8*k.val)) =
+      wordAddress dst + BitVec.ofNat 64 (8*k.val) := by
+  by_cases hd : dstIdx=0
+  · subst hd
+    have imm : signExtend12 (BitVec.ofNat 12 (0+8*k.val))=BitVec.ofNat 64 (8*k.val) := by
+      fin_cases k <;> decide
+    simp only [ite_true,dest0 rfl,imm]
+  · rw [if_neg hd,if_neg hd,destS hd,show s.getReg .x0=0#64 from rfl,BitVec.zero_add]
+    interval_cases dstIdx
+    · contradiction
+    all_goals (fin_cases k <;> decide)
+
+theorem moving_run (s : MachineState) (j dstIdx src dst : Nat) (hj : j<2) (hdst : dstIdx≤6)
     (source : s.getReg .x2+BitVec.ofNat 64 (32*j)=wordAddress src)
-    (dest : s.getReg .x12=wordAddress dst) (lo : src+4≤2^33) (hi : dst+4≤2^33)
-    (ls : Listed image s.pc (transfer j)) : Runs image s (pure (moving s j 8)) 8 0 := by
+    (dest0 : dstIdx=0 → s.getReg .x12=wordAddress dst)
+    (destS : dstIdx≠0 → dst=slot dstIdx) (lo : src+4≤2^33) (hi : dst+4≤2^33)
+    (ls : Listed image s.pc (transfer j dstIdx)) : Runs image s (pure (moving s j dstIdx 8)) 8 0 := by
   apply deterministic;intro fuel
-  apply execute_unit_steps (states:=moving s j)
+  apply execute_unit_steps (states:=moving s j dstIdx)
   intro i h
-  have fit : i<(transfer j).length := h
-  refine ⟨.base (transfer j)[i],ls i fit _ ?_,?_,?_⟩
-  · interval_cases i <;> simp [moving,transfer,execInstrBr,MachineState.setPC,BitVec.add_assoc]
+  have fit : i<(transfer j dstIdx).length := h
+  refine ⟨.base (transfer j dstIdx)[i],ls i fit _ ?_,?_,?_⟩
+  · interval_cases i <;> (by_cases hd : dstIdx=0 <;> simp [moving,transfer,hd,execInstrBr,MachineState.setPC,BitVec.add_assoc])
   · have from_ (k : Fin 4) : accessValid (s.getReg .x2+signExtend12 (BitVec.ofNat 12 (32*j+8*k.val))) 8=true := by
       have imm : signExtend12 (BitVec.ofNat 12 (32*j+8*k.val))=BitVec.ofNat 64 (32*j)+BitVec.ofNat 64 (8*k.val) := by
         interval_cases j <;> fin_cases k <;> decide
       rw [imm,←BitVec.add_assoc,source];exact leaf_word_access _ _ (by omega)
-    have to_ (k : Fin 4) : accessValid (s.getReg .x12+BitVec.ofNat 64 (8*k.val)) 8=true := by
-      rw [dest];exact leaf_word_access _ _ (by omega)
-    have valid : memoryArgumentsValid (moving s j i) (transfer j)[i]=true := by
+    have to_ (k : Fin 4) : accessValid ((moving s j dstIdx (2*k.val+1)).getReg (if dstIdx=0 then .x12 else .x0)+
+        signExtend12 (BitVec.ofNat 12 ((if dstIdx=0 then 0 else 128+32*dstIdx)+8*k.val))) 8=true := by
+      have reg_eq : (moving s j dstIdx (2*k.val+1)).getReg (if dstIdx=0 then .x12 else .x0) =
+          s.getReg (if dstIdx=0 then .x12 else .x0) := by
+        fin_cases k <;> by_cases hd : dstIdx=0 <;> simp [moving,transfer,hd,execInstrBr,Opening.getReg_setReg,Opening.getReg_setMem]
+      rw [reg_eq,dst_base_addr s dstIdx dst hdst dest0 destS k]
+      exact leaf_word_access _ _ (by omega)
+    have valid : memoryArgumentsValid (moving s j dstIdx i) (transfer j dstIdx)[i]=true := by
       interval_cases i
       · exact from_ 0
       · exact to_ 0
@@ -76,10 +98,11 @@ private theorem mem_set_mem (s : MachineState) (address value : Word) :
   funext address
   simp [MachineState.setMem]
 
-private theorem as_store (s : MachineState) (j src dst : Nat) (hj : j<2)
+private theorem as_store (s : MachineState) (j dstIdx src dst : Nat) (hj : j<2) (hdst : dstIdx≤6)
     (source : s.getReg .x2+BitVec.ofNat 64 (32*j)=wordAddress src)
-    (dest : s.getReg .x12=wordAddress dst) (lo : src+4≤2^33) (sep : dst+4≤src) :
-    (moving s j 8).mem=(Opening.fourWordStore s (wordAddress src) (wordAddress dst)).mem := by
+    (dest0 : dstIdx=0 → s.getReg .x12=wordAddress dst)
+    (destS : dstIdx≠0 → dst=slot dstIdx) (lo : src+4≤2^33) (sep : dst+4≤src) :
+    (moving s j dstIdx 8).mem=(Opening.fourWordStore s (wordAddress src) (wordAddress dst)).mem := by
   have offset (k : Fin 4) : s.getReg .x2+signExtend12 (BitVec.ofNat 12 (32*j+8*k.val))=
       wordAddress src+BitVec.ofNat 64 (8*k.val) := by
     rw [←source,BitVec.add_assoc];congr 1
@@ -88,6 +111,10 @@ private theorem as_store (s : MachineState) (j src dst : Nat) (hj : j<2)
   have h1 : s.getReg .x2+signExtend12 (BitVec.ofNat 12 (32*j+8))=wordAddress src+8#64 := offset 1
   have h2 : s.getReg .x2+signExtend12 (BitVec.ofNat 12 (32*j+16))=wordAddress src+16#64 := offset 2
   have h3 : s.getReg .x2+signExtend12 (BitVec.ofNat 12 (32*j+24))=wordAddress src+24#64 := offset 3
+  have d0 := (dst_base_addr s dstIdx dst hdst dest0 destS 0).trans (BitVec.add_zero _)
+  have d1 := dst_base_addr s dstIdx dst hdst dest0 destS 1
+  have d2 := dst_base_addr s dstIdx dst hdst dest0 destS 2
+  have d3 := dst_base_addr s dstIdx dst hdst dest0 destS 3
   have dis (i k : Fin 4) : wordAddress src+BitVec.ofNat 64 (8*i.val) ≠ wordAddress dst+BitVec.ofNat 64 (8*k.val) :=
     Checker.distinct_word_offset _ _ _ _ (by omega) (by omega) (by omega)
   have h10 : wordAddress src+8#64≠wordAddress dst := by simpa using dis 1 0
@@ -96,9 +123,16 @@ private theorem as_store (s : MachineState) (j src dst : Nat) (hj : j<2)
   have h30 : wordAddress src+24#64≠wordAddress dst := by simpa using dis 3 0
   have h31 : wordAddress src+24#64≠wordAddress dst+8#64 := dis 3 1
   have h32 : wordAddress src+24#64≠wordAddress dst+16#64 := dis 3 2
-  simp [moving,transfer,execInstrBr,Opening.getReg_setReg,Opening.getReg_setMem,
-    Opening.fourWordStore,dest,h0,h1,h2,h3,mem_set_pc,mem_set_reg,mem_set_mem,MachineState.getMem]
-  simp [signExtend12,h10,h20,h21,h30,h31,h32]
+  by_cases hd : dstIdx=0
+  · simp [hd] at d0 d1 d2 d3
+    simp [moving,transfer,hd,execInstrBr,Opening.getReg_setReg,Opening.getReg_setMem,
+      Opening.fourWordStore,d0,d1,d2,d3,h0,h1,h2,h3,mem_set_pc,mem_set_reg,mem_set_mem,MachineState.getMem]
+    simp [h10,h20,h21,h30,h31,h32]
+  · have z0 (t : MachineState) : t.getReg .x0 = 0#64 := rfl
+    simp [hd,z0] at d0 d1 d2 d3
+    simp [moving,transfer,hd,execInstrBr,Opening.getReg_setReg,Opening.getReg_setMem,
+      Opening.fourWordStore,z0,BitVec.zero_add,d0,d1,d2,d3,h0,h1,h2,h3,mem_set_pc,mem_set_reg,mem_set_mem,MachineState.getMem]
+    simp [h10,h20,h21,h30,h31,h32]
 
 private theorem byte_offset (a : Word) : byteOffset a = a.toNat % 8 := by
   unfold byteOffset
@@ -131,11 +165,12 @@ private theorem word_address (base i : Nat) (aligned : base % 8 = 0) :
 
 /-- Relate the concrete stores to the same memory update as an arbitrary
 256-bit node write, not a projected hash of the source contents. -/
-theorem moving_mem (s : MachineState) (j src dst : Nat) (hj : j<2)
+theorem moving_mem (s : MachineState) (j dstIdx src dst : Nat) (hj : j<2) (hdst : dstIdx≤6)
     (source : s.getReg .x2+BitVec.ofNat 64 (32*j)=wordAddress src)
-    (dest : s.getReg .x12=wordAddress dst) (lo : src+4≤2^33) (sep : dst+4≤src) :
-    (moving s j 8).mem=(writeBits s (wordAddress dst) (readBuffer s (8*src) 32)).mem := by
-  rw [as_store s j src dst hj source dest lo sep]
+    (dest0 : dstIdx=0 → s.getReg .x12=wordAddress dst)
+    (destS : dstIdx≠0 → dst=slot dstIdx) (lo : src+4≤2^33) (sep : dst+4≤src) :
+    (moving s j dstIdx 8).mem=(writeBits s (wordAddress dst) (readBuffer s (8*src) 32)).mem := by
+  rw [as_store s j dstIdx src dst hj hdst source dest0 destS lo sep]
   funext q
   change (Opening.fourWordStore s (wordAddress src) (wordAddress dst)).getMem q=
     (writeBits s (wordAddress dst) (readBuffer s (8*src) 32)).getMem q

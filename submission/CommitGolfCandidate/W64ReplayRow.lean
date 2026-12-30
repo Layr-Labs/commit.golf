@@ -99,8 +99,8 @@ def centerReg (par : Nat) : Reg := if par=0 then .x9 else .x8
 def center (par : Nat) := 4294971424+4096*(34688+640*par)
 def cacheOps (_par j : Nat) : List Cmd := match j with
   | 2 => [.add .x10 .x2 .x22]
-  | 4 => [.sub .x10 .x2 .x24,.sub .x10 .x10 .x24]
-  | _ => [.add .x10 .x2 .x24,.add .x10 .x10 .x24]
+  | 4 => [.sub .x10 .x2 .x24]
+  | _ => [.add .x10 .x2 .x24]
 
 def srcOps (par : Nat) (a : Job) : List Cmd :=
   if a.h=0 then
@@ -120,25 +120,29 @@ def rootOps (h : Nat) : List Cmd := match h with
 def dstOps (p a : Job) : List Cmd :=
   if a.dst=0 then rootOps a.h ++
     (if a.fast ∧ a.j=0 then [] else [.addi .x12 .x12 (BitVec.ofNat 12 (32*a.j))])
-  else if a.dst=p.dst then [] else [.addi .x12 .x0 (BitVec.ofNat 12 (128+32*a.dst))]
+  else if takeBank a then []
+  else if ¬takeBank p ∧ a.dst=p.dst then []
+  else [.addi .x12 .x0 (BitVec.ofNat 12 (128+32*a.dst))]
 
 def setup (par : Nat) (p a : Job) := srcOps par a ++ dstOps p a
 def hashOps (h : Nat) : List Instr := if h=0 then [.ECALL] else [.ECALL,.SH .x12 .x0 30]
 /-- All four doublewords are copied verbatim, even on arbitrary trapdoors. -/
-def transfer (j : Nat) : List Instr :=
-  [.LD .x10 .x2 (BitVec.ofNat 12 (32*j)), .SD .x12 .x10 0,
-   .LD .x10 .x2 (BitVec.ofNat 12 (32*j+8)), .SD .x12 .x10 8,
-   .LD .x10 .x2 (BitVec.ofNat 12 (32*j+16)), .SD .x12 .x10 16,
-   .LD .x10 .x2 (BitVec.ofNat 12 (32*j+24)), .SD .x12 .x10 24]
+def transfer (j dst : Nat) : List Instr :=
+  let base : Reg := if dst=0 then .x12 else .x0
+  let off : Nat := if dst=0 then 0 else 128+32*dst
+  [.LD .x10 .x2 (BitVec.ofNat 12 (32*j)), .SD base .x10 (BitVec.ofNat 12 off),
+   .LD .x10 .x2 (BitVec.ofNat 12 (32*j+8)), .SD base .x10 (BitVec.ofNat 12 (off+8)),
+   .LD .x10 .x2 (BitVec.ofNat 12 (32*j+16)), .SD base .x10 (BitVec.ofNat 12 (off+16)),
+   .LD .x10 .x2 (BitVec.ofNat 12 (32*j+24)), .SD base .x10 (BitVec.ofNat 12 (off+24))]
 
-def work (a : Job) := if takeBank a then transfer a.j else hashOps a.h
+def work (a : Job) := if takeBank a then transfer a.j a.dst else hashOps a.h
 
 def code (par : Nat) (p : Job) : List Job → List Instr
   | [] => []
   | a::xs => ops (setup par p a) ++ work a ++ code par a xs
 
 theorem plan_ok : ∀ v : Fin 32, valid blank init (plan v)=true := by decide +kernel
-theorem plan_size : ∀ v : Fin 32, ∀ p : Fin 2, queries (plan v)=30 ∧ (code p init (plan v)).length=115 := by decide +kernel
+theorem plan_size : ∀ v : Fin 32, ∀ p : Fin 2, queries (plan v)=30 ∧ (code p init (plan v)).length=113 := by decide +kernel
 theorem covers : ∀ v : Fin 32, ∀ l : Fin 5,
     (plan v).any (fun a => decide (a.dst=0 ∧ a.h=l.val ∧ a.j=sibling v l.val))=true := by decide +kernel
 

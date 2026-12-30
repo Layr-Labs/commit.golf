@@ -29,7 +29,7 @@ theorem appended_listed (w : Nat) (cs : List Cmd) (lo : 12329≤ w)
 private def restChecked (v : Fin 64) (off : Nat) (cs : List Cmd) := (List.range cs.length).all fun j =>
   (OpeningCode.variantRest v.val)[off+j]? == (ops cs)[j]?
 
-theorem rest_listed (v : Fin 64) (off : Nat) (cs : List Cmd) (fit : off+cs.length≤121)
+theorem rest_listed (v : Fin 64) (off : Nat) (cs : List Cmd) (fit : off+cs.length≤119)
     (h : restChecked v off cs=true) : Listed image (wordPC (OpeningCode.V+256*v.val+off)) (ops cs) := by
   intro j hj s pc
   have lim : j< cs.length := by simpa [ops] using hj
@@ -69,13 +69,13 @@ abbrev midState (s : MachineState) := seq s returnOps
 /-- The donor-equivalent state at row 732 (the epilogue's state before its copies of rows 732..738). -/
 def returned (s : MachineState) := (midState s).setPC (wordPC 732)
 
-theorem mid_run (s : MachineState) (pc : s.pc=wordPC 13143) :
+theorem mid_run (s : MachineState) (pc : s.pc=wordPC 13144) :
     Runs image s (Pure.pure (midState s)) 21 0 := by
-  have listed : Listed image (wordPC 13143) (ops returnOps) :=
+  have listed : Listed image (wordPC 13144) (ops returnOps) :=
     appended_listed _ _ (by decide) (by decide +kernel)
   exact Straight.run image s returnOps (pc ▸ listed)
 
-theorem mid_pc (s : MachineState) (pc : s.pc=wordPC 13143) : (midState s).pc=wordPC 13164 := by
+theorem mid_pc (s : MachineState) (pc : s.pc=wordPC 13144) : (midState s).pc=wordPC 13165 := by
   rw [show (midState s).pc=s.pc+BitVec.ofNat 64 (4*returnOps.length) from seq_pc ..,pc] <;> rfl
 
 theorem return_mem (s : MachineState) : (returned s).mem=s.mem :=
@@ -139,15 +139,15 @@ attribute [local irreducible] execute ArtifactEncoding.decode
 attribute [local simp] Opening.getReg_setReg Opening.getReg_setMem MachineState.getReg_setPC
 attribute [local simp] GroupedOpening.setup_pc_setPC GroupedOpening.setup_zero GroupedOpening.mem_of_set GroupedOpening.mem_of_reg
 
-theorem entry_memory (s : MachineState) (nz : s.getReg .x16≠0#64) : (entryState s 34).mem=s.mem := by
+theorem entry_memory (s : MachineState) (nz : s.getReg .x16≠0#64) : (entryState s 35).mem=s.mem := by
   simp [entryState,entryOps,prologue,execInstrBr,nz,beq_iff_eq,signExtend12]
 
 theorem entry_outside (s : MachineState) (nz : s.getReg .x16≠0#64) (a : Word) (_h : a≠96) :
-    (entryState s 34).getMem a=s.getMem a := by
-  change (entryState s 34).mem a=_
+    (entryState s 35).getMem a=s.getMem a := by
+  change (entryState s 35).mem a=_
   rw [entry_memory s nz];rfl
 
-theorem entry_abi (s : MachineState) (nz : s.getReg .x16≠0#64) : ABI s (entryState s 34) := by
+theorem entry_abi (s : MachineState) (nz : s.getReg .x16≠0#64) : ABI s (entryState s 35) := by
   constructor
   intro q w s8 s9 s20 s21
   have ne : ∀ r ∈ wild, r ≠ q := fun r hr h => by subst h; exact w hr
@@ -175,7 +175,7 @@ theorem entry_abi (s : MachineState) (nz : s.getReg .x16≠0#64) : ABI s (entryS
     Ne.symm s8,Ne.symm s9,Ne.symm s20,Ne.symm s21]
 
 theorem run_enter (s : MachineState) (pc : s.pc=4096) (nz : s.getReg .x16≠0#64) :
-    Runs image s (Pure.pure (entryState s 34)) 34 0 := deterministic (enter s pc nz)
+    Runs image s (Pure.pure (entryState s 35)) 35 0 := deterministic (enter s pc nz)
 
 end CommitGolfCandidate.W64.ReplayStep
 
@@ -298,7 +298,7 @@ theorem index_run (c : Fin OpeningCode.K) (i : Index) (s : MachineState) (pc : s
   have p5 : s5.pc=wordPC (OpeningCode.V+256*v.val+1) := by
     change s4.pc+4=_;rw [p4];exact OpeningCode.wpc_succ _ 1
   have chk : ∀ u : Fin 64, restChecked u 1 (indexOps u)=true := by decide +kernel
-  have fit : (1 : Nat) + (indexOps v).length ≤ 121 := by simp [indexOps]
+  have fit : (1 : Nat) + (indexOps v).length ≤ 119 := by simp [indexOps]
   have site : Listed image (wordPC (OpeningCode.V+256*v.val+1)) (ops (indexOps v)) := rest_listed v 1 (indexOps v) fit (chk v)
   have a6:=Straight.run image s5 (indexOps v) (p5 ▸ site)
   refine ⟨chain (chain (chain (chain (chain a1 a2) a3) a4) a5) a6,?_,?_⟩
@@ -411,22 +411,22 @@ attribute [local irreducible] execute ArtifactEncoding.decode
 
 /-- The copy that processes the position with `left` positions to go (counting it): copy `K-1` ends each group. -/
 def copyOf (left : Nat) : Fin OpeningCode.K := ⟨(128-left%128)%128,Nat.mod_lt _ (by decide)⟩
-def loopPC (left : Nat) := wordPC (if left=0 then 13143 else copyPC (copyOf left))
+def loopPC (left : Nat) := wordPC (if left=0 then 13144 else copyPC (copyOf left))
 def bumped (s : MachineState) := execInstrBr s (.ADDI .x17 .x17 1024)
 def latched (s : MachineState) (left : Nat) := (bumped s).setPC (loopPC (left-1))
 /-- The latch exits after two instructions on the last group and loops back after three otherwise. -/
 def latchSteps (left : Nat) := if left=1 then 2 else 3
 
-theorem latch_run (s : MachineState) (j left : Nat) (pc : s.pc=wordPC 13140)
+theorem latch_run (s : MachineState) (j left : Nat) (pc : s.pc=wordPC 13141)
     (idx : (bumped s).getReg .x17=GroupedOpening.indexAt (j+1)) (endp : s.getReg .x31=GroupedOpening.indexAt (j+left))
     (nz : 0< left) (lim : j+left≤16777216) (three : left%128=1) : Runs image s (Pure.pure (latched s left)) (latchSteps left) 0 := by
-  have code0 : fetch image s=some (.base (.ADDI .x17 .x17 1024)) := OpeningCode.fetchAt 811 _ (by decide +kernel) s pc
+  have code0 : fetch image s=some (.base (.ADDI .x17 .x17 1024)) := OpeningCode.fetchAt 812 _ (by decide +kernel) s pc
   have a : Runs image s (Pure.pure (bumped s)) 1 0 := by
     apply deterministic;intro fuel
     rw [Nat.add_comm 1 fuel,execute_ordinary_step _ _ _ _ _ true code0 rfl] <;> rfl
   let t:=bumped s
-  have tp : t.pc=wordPC 13141 := by change s.pc+4=_;rw [pc] <;> rfl
-  have code : fetch image t=some (.base (.BEQ .x17 .x31 8)) := OpeningCode.fetchAt 812 _ (by decide +kernel) t tp
+  have tp : t.pc=wordPC 13142 := by change s.pc+4=_;rw [pc] <;> rfl
+  have code : fetch image t=some (.base (.BEQ .x17 .x31 8)) := OpeningCode.fetchAt 813 _ (by decide +kernel) t tp
   have t31 : t.getReg .x31=s.getReg .x31 := rfl
   have eqiff : t.getReg .x17=t.getReg .x31 ↔ left-1=0 := by
     rw [idx,t31,endp];unfold GroupedOpening.indexAt;constructor
@@ -452,8 +452,8 @@ theorem latch_run (s : MachineState) (j left : Nat) (pc : s.pc=wordPC 13140)
       change some (if t.getReg .x17 == t.getReg .x31 then t.setPC (t.pc+signExtend13 8) else t.setPC (t.pc+4))=_
       have test : (t.getReg .x17 == t.getReg .x31)=false := by simp [beq_iff_eq,neq]
       rw [test];rfl
-    have up : u.pc=wordPC 13142 := by change t.pc+4=_;rw [tp] <;> rfl
-    have code2 : fetch image u=some (.base (.JAL .x0 2094584)) := OpeningCode.fetchAt 813 _ (by decide +kernel) u up
+    have up : u.pc=wordPC 13143 := by change t.pc+4=_;rw [tp] <;> rfl
+    have code2 : fetch image u=some (.base (.JAL .x0 2094584)) := OpeningCode.fetchAt 814 _ (by decide +kernel) u up
     have jump : ordinaryStep u (.base (.JAL .x0 2094584))=some (latched s left) := by
       change some ((u.setReg .x0 (u.pc+4)).setPC (u.pc+signExtend21 2094584))=_
       rw [show u.setReg .x0 (u.pc+4)=u from rfl,up]

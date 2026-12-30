@@ -40,7 +40,7 @@ theorem pos_steps_le (k : Nat) : posSteps k≤212*k := by
   | zero => simp [posSteps]
   | succ k ih => simp only [posSteps,stepCost,latchSteps];split_ifs <;> omega
 
-theorem pos_steps_batch : posSteps 128=16130 := by decide +kernel
+theorem pos_steps_batch : posSteps 128=15874 := by decide +kernel
 
 theorem run_positions (origin s : MachineState) (p : Positions) (k j : Nat) (room : j+k≤ p.card)
     (st : LoopAt j k s) (heap : Heap) (mem : MemoryAt origin s heap) (indices : IndexWords origin p) :

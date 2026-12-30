@@ -15,12 +15,12 @@ def saved (h : Nat) (y : BitVec 256) := if h=0 then y else projectReply y
 
 def after (g : Nat) (p a : Job) (s : MachineState) (y : BitVec 256) :=
   let t := seq s (setup (g%2) p a)
-  if takeBank a then moving t a.j 8 else raw t (target g a) a.h y
+  if takeBank a then moving t a.j a.dst 8 else raw t (target g a) a.h y
 
 def ask (g : Nat) (a : Job) (s : MachineState) := readBuffer s (8*source g a) 64
 
 def cell (g : Nat) (p a : Job) (s : MachineState) : Trace :=
-  if takeBank a then pure (moving (seq s (setup (g%2) p a)) a.j 8)
+  if takeBank a then pure (moving (seq s (setup (g%2) p a)) a.j a.dst 8)
   else do
     let y ← World.query (.inr (.inl (ask g a s)))
     return after g p a s y
@@ -57,7 +57,7 @@ theorem cell_hit {g p a s t} (hit : t∈support (cell g p a s)) : ∃ y, t=after
 theorem after_regs (g p a s y) (q : Reg) (ne : Reg.x10≠q) :
     (after g p a s y).getReg q=(seq s (setup (g%2) p a)).getReg q := by
   unfold after;dsimp only;split
-  · exact moving_keeps _ _ _ ne
+  · exact moving_keeps _ _ _ _ ne
   · unfold raw;split <;> exact writeBits_register _ _ _ _
 
 theorem after_ready {g p a s m} (hg : g<65536) (b : Ready g p s) (ok : Good m p a) (y : BitVec 256) :
@@ -67,7 +67,7 @@ theorem after_ready {g p a s m} (hg : g<65536) (b : Ready g p s) (ok : Good m p 
     have miss : ¬takeBank a := by unfold takeBank Stored;omega
     have r:=inputs miss b hg ok
     simp only [after,miss,ite_false,raw,h,ite_true,writeBits_register,r.source,source]
-  · intro h;rw [after_regs _ _ _ _ _ _ (by decide),setup_target b hg ok,target,ite_eq_right h]
+  · intro nb h;rw [after_regs _ _ _ _ _ _ (by decide),setup_target b (Or.inl nb) hg ok,target,ite_eq_right h]
 
 private theorem hash_run (s : MachineState) (src dst h : Nat) (r : Hash.Inputs s src dst)
     (ls : Listed image s.pc (hashOps h)) :
@@ -94,7 +94,8 @@ theorem cell_run {g p a s m} (hg : g<65536) (b : Ready g p s) (ok : Good m p a)
       have dst:=target_below hg ok
       have src:=bridge_range hg (bank_limit hit)
       have reg := b.toPinned.keep (setup_keeps (g%2) s p a)
-      exact moving_run t a.j _ _ (bank_limit hit) (bridge_addr reg _) (setup_target b hg ok)
+      exact moving_run t a.j a.dst _ (target g a) (bank_limit hit) ok.2.2.1 (bridge_addr reg _)
+        (fun hd => setup_target b (Or.inr hd) hg ok) (fun hd => by simp [target,hd])
         src.2 (by omega) listed
     · simp only [cell,work,charge,after,hit,ite_false] at listed ⊢
       have hr:=hash_run t _ _ a.h (inputs hit b hg ok) listed

@@ -18,7 +18,7 @@ def variantRest (v : Nat) : List Instr :=
 
 def nop : Instr := .ADDI .x0 .x0 0
 /-- Variants are 256 words apart. -/
-def variant (v : Nat) : List Instr := variantRest v ++ List.replicate 135 nop
+def variant (v : Nat) : List Instr := variantRest v ++ List.replicate 137 nop
 
 /-- Copy `c` of the unrolled loop: load the index and call the variant for its path bits. -/
 def body (c : Nat) : List Instr :=
@@ -27,7 +27,7 @@ def body (c : Nat) : List Instr :=
 /-- Unroll factor of the rebuild loop. -/
 abbrev K : Nat := 128
 /-- Word index of copy 0 of the loop body; copy `c` starts `5*c` words later. -/
-abbrev A0 : Nat := 12500
+abbrev A0 : Nat := 12501
 /-- Words of the latch (`ADDI x17`, `BEQ` exit, `JAL` back) and of the epilogue. -/
 abbrev L : Nat := A0+5*K
 abbrev E : Nat := L+3
@@ -37,7 +37,7 @@ abbrev V : Nat := 13312
 abbrev N : Nat := V+256*64
 
 theorem N_eq : N=29696 := rfl
-theorem A0_eq : A0=12500 := rfl
+theorem A0_eq : A0=12501 := rfl
 
 def copies : List Instr := (List.range K).flatMap body
 def variants : List Instr := (List.range 64).flatMap variant
@@ -45,12 +45,12 @@ def variants : List Instr := (List.range 64).flatMap variant
 def latch : List Instr := [.ADDI .x17 .x17 1024,.BEQ .x17 .x31 8,.JAL .x0 2094584]
 
 def prologue : List Instr :=
-  [.BEQ .x16 .x0 676,.LUI .x9 34688,.ADD .x9 .x9 .x12,
+  [.BEQ .x16 .x0 680,.LUI .x9 34688,.ADD .x9 .x9 .x12,
    .ADDI .x17 .x13 0,.SLLI .x25 .x16 3,.ADD .x31 .x25 .x17,
    .LUI .x30 8,.ADDI .x4 .x10 0,
    .ADDI .x11 .x0 64,.ADDI .x13 .x0 0,
    .LUI .x6 131080,.ADD .x28 .x12 .x6,.ADDI .x28 .x28 2184,.LUI .x20 7,
-   .LUI .x24 640,.LUI .x22 35456,.ADD .x8 .x9 .x24,
+   .LUI .x24 640,.LUI .x22 35456,.ADD .x8 .x9 .x24,.ADD .x24 .x24 .x24,
    .LUI .x19 1024,.ADD .x18 .x12 .x19,.ADD .x21 .x18 .x19,
    .LUI .x26 15360,.ADD .x26 .x26 .x18,.LUI .x27 7168,.ADD .x27 .x27 .x18,
    .LUI .x14 3072,.ADD .x14 .x14 .x18,.ANDI .x29 .x16 127,
@@ -62,14 +62,14 @@ def dispatch : List Instr := [.BEQ .x29 .x0 552]
 
 def oddOps : List Instr :=
   [.SLLI .x7 .x29 3,.ADD .x17 .x17 .x7,.ADDI .x17 .x17 3072,
-   .SLLI .x29 .x29 2,.LUI .x7 13,.ADD .x7 .x7 .x29,.JALR .x0 .x7 328]
+   .SLLI .x29 .x29 2,.LUI .x7 13,.ADD .x7 .x7 .x29,.JALR .x0 .x7 332]
 
 /-- Word index of the jump table; entry `m` jumps to copy `(K-m)%K`. -/
-abbrev T : Nat := 12370
+abbrev T : Nat := 12371
 def jumpOff (m : Nat) : BitVec 21 := BitVec.ofNat 21 (4*(A0+5*((K-m)%K))+2^21-4*(T+m))
 def jumpTable : List Instr := (List.range K).map fun m => .JAL .x0 (jumpOff m)
 
-def emptyTail : List Instr := [.ADDI .x20 .x15 0,.JAL .x0 2047160]
+def emptyTail : List Instr := [.ADDI .x20 .x15 0,.JAL .x0 2047156]
 
 def epilogue : List Instr := [.ADDI .x20 .x15 0,.ADDI .x21 .x15 0,.LUI .x26 1,.ADDI .x27 .x0 256,.ADDI .x10 .x0 1024,
   .ADDI .x12 .x0 1536,.ADDI .x11 .x0 200,.ADDI .x13 .x0 1,.ADDI .x4 .x0 4095,.ADDI .x23 .x0 1,.LUI .x19 1024,
@@ -77,19 +77,19 @@ def epilogue : List Instr := [.ADDI .x20 .x15 0,.ADDI .x21 .x15 0,.LUI .x26 1,.A
   .SLLI .x22 .x19 10,.ADD .x9 .x22 .x26,.ADDI .x9 .x9 32,.LUI .x24 131072,.ADD .x24 .x9 .x24,
   .ADD .x22 .x22 .x24,.LUI .x8 65536,.ADD .x8 .x22 .x8,
   .SRLI .x1 .x4 48,.LD .x31 .x22 8,.SD .x10 .x31 8,.LD .x31 .x22 16,.SD .x10 .x31 16,.LD .x31 .x22 24,.SD .x10 .x31 24,
-  .JAL .x0 2060852]
+  .JAL .x0 2060848]
 
 def pad : List Instr := List.replicate (V-(E+29)) nop
 
 abbrev appended := prologue ++ dispatch ++ oddOps ++ jumpTable ++ emptyTail ++ copies ++ latch ++ epilogue ++
   pad ++ variants
 
-theorem shape : prologue.length=33 ∧ dispatch.length=1 ∧ oddOps.length=7 ∧
+theorem shape : prologue.length=34 ∧ dispatch.length=1 ∧ oddOps.length=7 ∧
     jumpTable.length=K ∧ emptyTail.length=2 ∧ (variantRest 0).count .ECALL=30 ∧
     latch.length=3 ∧ epilogue.length=29 ∧ appended.length=N-12329 := by
   decide +kernel
 
-theorem rest_length : ∀ v : Fin 64, (variantRest v.val).length=121 := by decide +kernel
+theorem rest_length : ∀ v : Fin 64, (variantRest v.val).length=119 := by decide +kernel
 theorem variant_length (v : Nat) (h : v<64) : (variant v).length=256 := by
   simp only [variant,List.length_append,List.length_replicate,rest_length ⟨v,h⟩]
 theorem body_length (c : Nat) : (body c).length=5 := rfl
@@ -271,11 +271,11 @@ theorem appended_body (c k : Nat) (hc : c<K) (hk : k<5) :
   have cl := copies_length
   simp only [A0,K] at hc pl cl ⊢
   rw [e,List.getElem?_append_right (by rw [pl];omega),pl,
-    show 12500+5*c+k-12329-(12500-12329)=5*c+k by omega,List.getElem?_append_left (by rw [cl];omega)]
+    show 12501+5*c+k-12329-(12501-12329)=5*c+k by omega,List.getElem?_append_left (by rw [cl];omega)]
   exact flat_get body 5 K (fun c _ => body_length c) c k hc hk
 
 /-- Word `V+256*v+k` holds instruction `k` of variant `v`. -/
-theorem appended_variant (v k : Nat) (hv : v<64) (hk : k<121) :
+theorem appended_variant (v k : Nat) (hv : v<64) (hk : k<119) :
     appended[V+256*v+k-12329]?=(variantRest v)[k]? := by
   have e : appended=(prologue ++ dispatch ++ oddOps ++ jumpTable ++ emptyTail ++ copies ++ latch ++ epilogue ++ pad) ++ variants := rfl
   have bv := before_variants
@@ -291,7 +291,7 @@ theorem fetchBody (c k : Nat) (hc : c<K) (hk : k<5) (s : MachineState) (pc : s.p
   · rw [appended_body c k hc hk,List.getElem?_eq_getElem (by rw [body_length];exact hk)];rfl
   · rw [pc];apply congrArg wordPC;simp only [A0];omega
 
-theorem fetchVariant (v k : Nat) (hv : v<64) (hk : k<121) (s : MachineState) (pc : s.pc=wordPC (V+256*v+k)) :
+theorem fetchVariant (v k : Nat) (hv : v<64) (hk : k<119) (s : MachineState) (pc : s.pc=wordPC (V+256*v+k)) :
     fetch (Artifact.submission.image .opening) s = some (.base ((variantRest v)[k]?.getD .EBREAK)) := by
   apply fetchAt (V+256*v+k-12329)
   · rw [appended_variant v k hv hk,List.getElem?_eq_getElem (by rw [rest_length ⟨v,hv⟩];exact hk)];rfl

@@ -10,11 +10,15 @@ change. The upper tree and the checker are unchanged.
 At opening time every path uses one of these nodes. The machine either copies
 the height-three sibling into the writer heap, or copies the left child of the
 height-four sibling into scratch and computes its right child. Each copy uses
-four aligned LD/SD pairs. All 64 variants execute 115 instructions in the replay
-body, with 30 public calls. The selected digest is copied verbatim even for an
-arbitrary trapdoor; only the honest-input theorem uses its tree interpretation.
+four aligned LD/SD pairs. All 64 variants execute 113 instructions in the replay
+body, with 30 public calls (doubling the inner stripe stride `x24 = 5,242,880`
+in the prologue so `cacheOps` uses a single add/sub on `j = 4, 6`, and storing
+the height-three scratch bank transfer directly via `x0`-relative `SD` offsets
+`160..184` without materializing `x12`). The selected digest is copied verbatim
+even for an arbitrary trapdoor; only the honest-input theorem uses its tree
+interpretation.
 
 Commitment: 262,068 words, 198,601,700 steps, 43,470,847 public calls,
-502,897,632 cycles including private sampling. Opening bound: 110,074 cycles.
-With the same 72,159-byte proof bound this gives 503,007,706 prover cycles and
-product 36,296,533,057,254. The two track directories are identical.
+502,897,632 cycles including private sampling. Opening bound: 109,819 cycles.
+With the same 72,159-byte proof bound this gives 503,007,451 prover cycles and
+product 36,296,514,656,709. The two track directories are identical.

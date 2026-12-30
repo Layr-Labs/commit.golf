@@ -24,7 +24,8 @@ theorem written {g p a s m} (hg : g<65536) (b : Ready g p s) (ok : Good m p a) (
     · have src:=bridge_range hg (bank_limit hit)
       have dst:=target_below hg ok
       have reg := b.toPinned.keep (setup_keeps (g%2) s p a)
-      have e:=moving_mem t a.j _ _ (bank_limit hit) (bridge_addr reg _) (setup_target b hg ok) src.2 (by omega)
+      have e:=moving_mem t a.j a.dst _ (target g a) (bank_limit hit) ok.2.2.1 (bridge_addr reg _)
+        (fun hd => setup_target b (Or.inr hd) hg ok) (fun hd => by simp [target,hd]) src.2 (by omega)
       rw [read_buffer_memory_congr t s (setup_mem ..)] at e
       simpa only [after,stored,hit,ite_true] using e
     · have r:=inputs hit b hg ok
