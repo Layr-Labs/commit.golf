@@ -161,15 +161,15 @@ private theorem fusionMap (law : Upper b tree) (msg : MessageAt) (i : Nat) (hi :
     exact (p.done _ lo (by omega)).frame frame (by unfold nodeAt fy;omega)
 
 theorem fusedBands (law : Upper b tree) (msg : MessageAt) :
-    Way b 0 header7 header9 2492444 (Band b msg tree 262144) (Band b msg tree 65536) := by
-  have h := check_fusionLoop b (fun j => Fusion b msg tree (256*j)) (by
+    Way b 0 header7 header9 2492317 (Band b msg tree 262144) (Band b msg tree 65536) := by
+  have h := check_fusionLoop b (fun j => Fusion b msg tree (512*j)) (by
     intro t ht i hi
     rw [Nat.mul_succ]
     unfold fusionOps
-    refine map_subActT (u:=2) (ops:=batchOps 256 fusionRow 256) ?_
-    refine batchMap (u:=256) (ops:=fusionRow) (P:=Fusion b msg tree) 256 (fun k hk => ?_)
+    refine map_subActT (u:=1) (ops:=batchOps 512 fusionRow 512) ?_
+    refine batchMap (u:=512) (ops:=fusionRow) (P:=Fusion b msg tree) 512 (fun k hk => ?_)
     exact maps_zeroActT (ops:=fusionRow) rfl (fusionMap law msg _ (by omega)))
-  have e := check_fusionEntry b 0 le_rfl (Band b msg tree 262144) (Fusion b msg tree (256*0))
+  have e := check_fusionEntry b 0 le_rfl (Band b msg tree 262144) (Fusion b msg tree (512*0))
     (fun _ p => ⟨p,by intro j lo hi;omega⟩)
   intro s hs q pre c' tail
   apply (e.join h) s hs q pre c'
@@ -221,7 +221,7 @@ private theorem way_cast {t c' : Nat} {P Q : Inv}
 
 set_option maxHeartbeats 5000000 in
 theorem highBands (law : Upper b tree) (msg : MessageAt) :
-    Way b 0 header7 exitBlock 5230179 (Band b msg tree 262144) (Band b msg tree 1) := by
+    Way b 0 header7 exitBlock 5230053 (Band b msg tree 262144) (Band b msg tree 1) := by
   have h8 := fusedBands law msg
   have h9 := hardBandJ law msg 0 128 9 3 235 127 1 2 32768 rfl rfl rfl rfl rfl (by decide) rfl check_entry9 check_loop9
   have h10 := hardBandJ law msg 1 128 10 3 235 127 0 1 16384 rfl rfl rfl rfl rfl (by decide) rfl check_entry10 check_loop10

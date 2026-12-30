@@ -1,34 +1,26 @@
-# 64→32: finish the scratch row at the last trim
+# 64→32: 20-Register Stride-41 Single-Body Height-7/8 Fusion
 
 Both 64→32 tracks use the same certificate, 512-bit compression inputs and
-30-cycle permutations. The starting product image is `82637605-d020-4a02-a025-18ad3e83d9a2`.
+30-cycle permutations. The base promoted image is `8a82be08-c700-4ae8-9395-205f2a29591a`
+(commit `a671e7226ef490cf626e35e98bb7914864acc104`).
 
-The final two outputs of the height-four reconstruction are complete once
-the last trim runs. The following locator uses x27 and sets the next
-destination from x15, so no instruction needs to advance x12 to 2816.
-The record enters at word 3013. `C19B/OpenPath` uses `levelPKN` and
-`chainRootPN`; `C20B/SubPath` uses the corresponding `level_stageN` and
-`root2_stageN`. The latter retains the row values and bounds, without
-asserting that x12 points past the row. This saves one cycle per record.
+By reclaiming `x21` (dead inside `fusionInner` and reconstructed from `x18` and
+`x20 = 2,097,152` in `entry9`) as $r_{19}$ and reusing $r_{20}$ (`x8 = 20 * 184,320`)
+simultaneously as the 20-row tail stride, the height-7-to-8 `fusionInner` body
+expands from 18 to 20 signed distance registers (41 rows per full run), tiling
+all 512 rows in 13 runs (`12 * 41 + 20 = 512`) instead of 14 runs. This saves
+128 loop cycles at a one-time setup/teardown cost of 2 cycles (net `-126`
+commitment cycles). No oracle, wire format, opening program, checker or ABI
+change is needed.
 
-In the commitment, the fusion prologue shares a single 2 MiB constant
-between the start and end calculations, saving one word and one cycle.
-The fusion loop now uses two 256-row halves, each with six 37-row runs and
-one 34-row run. Its 14 anchor advances per trip save 256 cycles in 128 trips.
-The prologue loads two new signed offsets and a second stride. Height nine
-restores x8 in two instructions. Heights nine, eleven and thirteen shift the
-previous mask instead of rebuilding it, saving three instructions. Net saving
-from the retile and headers: 254 cycles beyond the shared constant.
-No oracle, wire format, checker or ABI change is needed.
-
-| Quantity | Base | Candidate |
+| Quantity | Base (`8a82be08`) | Candidate |
 |---|---:|---:|
-| Commitment cycles | 1,195,640,389 | 1,195,640,134 |
-| Opening cycles | 87,944 | 87,816 |
-| Total prover cycles | 1,195,728,333 | 1,195,727,950 |
+| Commitment cycles | 1,195,640,134 | 1,195,640,008 |
+| Opening cycles | 87,816 | 87,816 |
+| Total prover cycles | 1,195,727,950 | 1,195,727,824 |
 | Proof bytes | 66,736 | 66,736 |
-| Product | 79,798,126,031,088 | 79,798,100,471,200 |
-| Commitment words | 260,862 | 260,861 |
+| Product | 79,798,100,471,200 | 79,798,092,062,464 |
+| Commitment words | 260,861 | 260,862 |
 
 `Solution.lean` binds both programs and the checker to the generated artifact.
 Run `python3 scripts/run.py --track commit-golf-64-32-product` or use

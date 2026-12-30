@@ -43,7 +43,7 @@ def Into (x : Nat) (a b : Site) (c q : Nat) : Prop :=
 
 /-- A straight segment whose output is pinned at tile 0. -/
 theorem enter0 {x : Nat} {a b : Site} {c q : Nat} (k : Nat) (out : Env)
-    (len : b.pc = a.pc+k) (bound : b.pc ≤ 260861)
+    (len : b.pc = a.pc+k) (bound : b.pc ≤ 260862)
     (ok : claims x 0 a.pc k a.env out c q = true)
     (init : link out b.env id fix00 = true) : Into x a b c q := by
   intro t ht s hs c' q' tail
@@ -53,7 +53,7 @@ theorem enter0 {x : Nat} {a b : Site} {c q : Nat} (k : Nat) (out : Env)
   exact tail n ⟨by rw [len]; exact hn,link_ok init (idF t 0) (fix00_ok t 0) f⟩
 
 theorem jumpTo {a b : Site} {t t' c q : Nat} {off : BitVec 21} {g : F → F} {s : MachineState}
-    (h : Ready a t 0 s) (lt : a.pc < 260861) (jl : read a.pc = .JAL .x0 off)
+    (h : Ready a t 0 s) (lt : a.pc < 260862) (jl : read a.pc = .JAL .x0 off)
     (tg : tgt a.pc (signExtend21 off).toNat = some b.pc)
     (edge : link a.env b.env id g = true) (sub : substF t 0 g t' 0)
     (next : ∀ n, Ready b t' 0 n → Good n c q) : Good s (1+c) q := by
@@ -64,7 +64,7 @@ theorem jumpTo {a b : Site} {t t' c q : Nat} {off : BitVec 21} {g : F → F} {s 
     (link_ok edge (idF t 0) sub h.2).same (fun r => by simp [execInstrBr,MachineState.setReg])⟩
 
 theorem latchGo {E L : Site} {t t' c q : Nat} {r1 r2 : Reg} {off : BitVec 21} {g : F → F}
-    {s : MachineState} (h : Ready E t 0 s) (lt : E.pc+1 < 260861)
+    {s : MachineState} (h : Ready E t 0 s) (lt : E.pc+1 < 260862)
     (br : read E.pc = .BEQ r1 r2 8) (jl : read (E.pc+1) = .JAL .x0 off)
     (tg : tgt (E.pc+1) (signExtend21 off).toNat = some L.pc)
     (ne : s.getReg r1 ≠ s.getReg r2)
@@ -76,7 +76,7 @@ theorem latchGo {E L : Site} {t t' c q : Nat} {r1 r2 : Reg} {off : BitVec 21} {g
   exact jumpTo (a := ⟨E.pc+1,E.env⟩) ⟨jumpPC,h.2.same (fun r => by simp)⟩ lt jl tg edge sub next
 
 theorem latchOut {E X : Site} {t c q : Nat} {r1 r2 : Reg} {s : MachineState}
-    (h : Ready E t 0 s) (lt : E.pc+2 < 260861)
+    (h : Ready E t 0 s) (lt : E.pc+2 < 260862)
     (br : read E.pc = .BEQ r1 r2 8) (tg : tgt E.pc (signExtend13 8).toNat = some X.pc)
     (eq : s.getReg r1 = s.getReg r2)
     (edge : link E.env X.env id fix00 = true)
@@ -402,7 +402,7 @@ theorem groupSegA : SegC 4095 0 180280 12544 groupsA.env gStep 40768 4032 :=
 theorem groupPath (j : Nat) (hj : j ≤ 3) :
     Path 4095 (groupsA.sh (12544*j)) (gMid.sh (12544*j)) 40768 4032 :=
   unrollSSh (a := groupsA) (b := gMid) (c := 40768) (q := 4032) 0 12544 gStep rfl
-    (by change 192824 + 12544*j ≤ 260861; omega) (fourGroups j hj)
+    (by change 192824 + 12544*j ≤ 260862; omega) (fourGroups j hj)
     (periodic_zero 180280 12544) groupSegA (by decide +kernel) (by decide +kernel)
 
 theorem permLink : link permBump.env permsB.env id lift = true := by decide +kernel
