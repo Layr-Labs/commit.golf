@@ -108,9 +108,11 @@ theorem capBumpRun (w : MachineState) (p : Nat) (bp : p<171)
       z.getReg .x28=W (capBase+1680*(min (p+1) 170/35)) ∧ ∀ r,r≠.x19 → r≠.x28 → z.getReg r=w.getReg r := by
   by_cases last : p=170
   · subst last
-    obtain ⟨adv,mem1,next,other1⟩:=addImm w .x19 _ (capOut 171-capOut 170) (by decide) (by decide) o19
-    refine ⟨_,by simpa only [capBump,if_pos] using adv,mem1,next.trans (congrArg W (by decide)),
-      (other1 _ (by decide)).trans (o28.trans (congrArg W (by decide))),fun r a _=>other1 r a⟩
+    have hb : capBump 170=[] := by decide
+    have hout : capOut 171=capOut 170 := by unfold capOut; decide
+    have hlook : 1680*(min 171 170/35)=1680*(min 170 170/35) := by decide
+    refine ⟨w,by rw [hb]; exact .nil _,rfl,o19.trans (congrArg W (by rw [hout])),
+      o28.trans (congrArg W (by rw [hlook])),fun _ _ _=>rfl⟩
   by_cases edge : p%35=34
   · have g : capOut p≤capOut (p+1) ∧ capOut (p+1)-capOut p<2048:=by
       have : p=34 ∨ p=69 ∨ p=104 ∨ p=139:=by omega
@@ -118,11 +120,14 @@ theorem capBumpRun (w : MachineState) (p : Nat) (bp : p<171)
     obtain ⟨adv,mem1,next,other1⟩:=addImm w .x19 _ (capOut (p+1)-capOut p) (by omega) (by decide) o19
     let u:=alu w .x19 (W ((proofBase+capOut p)+(capOut (p+1)-capOut p)))
     obtain ⟨bump,mem2,look,other2⟩:=addImm u .x28 _ 1680 (by decide) (by decide) ((other1 _ (by decide)).trans o28)
-    refine ⟨_,by simp only [capBump,if_neg last,if_pos edge];exact adv.append bump,mem2.trans mem1,
+    refine ⟨_,by simp only [capBump,if_pos edge];exact adv.append bump,mem2.trans mem1,
       (other2 _ (by decide)).trans (next.trans (congrArg W (by omega))),look.trans (congrArg W ?_),
       fun r a b=>(other2 r b).trans (other1 r a)⟩
     rw [Nat.min_eq_left (by omega : p≤170),Nat.min_eq_left (by omega : p+1≤170)];omega
-  · have same : capOut (p+1)=capOut p:=by unfold capOut;rw [if_neg (by omega),if_neg (by omega)];congr 3;omega
+  · have same : capOut (p+1)=capOut p:=by
+      unfold capOut
+      have hp : 35*(p/35)=35*((p+1)/35):=by omega
+      rw [hp]
     refine ⟨w,by simp only [capBump,if_neg last,if_neg edge];exact .nil _,rfl,o19.trans (congrArg W (by rw [same])),
       o28.trans (congrArg W ?_),fun _ _ _=>rfl⟩
     rw [Nat.min_eq_left (by omega : p≤170),Nat.min_eq_left (by omega : p+1≤170)];omega
@@ -142,7 +147,7 @@ theorem capStep (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTap
     simpa only [k,Nat.add_assoc,BitVec.testBit_toNat] using h.trans e.symm
   have sz := geom.2.2
   have loc : proofBase+capOut p+8*(capOff p/64)=proofBase+8*(k/64):=by
-    unfold capOut capOff;rw [if_neg (by omega)];dsimp [k]
+    unfold capOut capOff;dsimp [k]
     have key : 231*p=231*(35*(p/35))+231*(p-35*(p/35)):=by omega
     rw [key];generalize 231*(35*(p/35))=X;generalize 231*(p-35*(p/35))=Y;omega
   obtain ⟨w,copy,frame,saved,cur⟩:=emit v (tape tree salt ps) k 231 (capAddr p tag) _ (capOff p)
