@@ -90,9 +90,9 @@ theorem tileShape : tileCode.length=24138 ∧ clocks tileCode=24522 ∧ Machine.
   change 21279+tileCode.length=45417 at e
   change clocks tileCode=tileCode.length+6*64 at c
   exact ⟨by omega,by omega,scanSound _ _ s⟩
-theorem capShape : capProg.length=3772 ∧ clocks capProg=3772 ∧ Machine.Matches .opening 46861 capProg := by
+theorem capShape : capProg.length=3770 ∧ clocks capProg=3770 ∧ Machine.Matches .opening 46861 capProg := by
   obtain ⟨e,c,s⟩:=groups 171 capSite capCode 0 (allCaps)
-  change 46861+capProg.length=50633 at e
+  change 46861+capProg.length=50631 at e
   change clocks capProg=capProg.length+0*171 at c
   exact ⟨by omega,by omega,scanSound _ _ s⟩
 end CommitGolfCandidate.S10
