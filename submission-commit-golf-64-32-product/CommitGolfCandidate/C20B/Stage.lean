@@ -68,7 +68,7 @@ theorem Chosen.stable {s v : MachineState} {i : Index} (h : Chosen i s) (f : Sta
     Chosen i v := ⟨h.env.stable f,f.x19.trans h.idx⟩
 
 def OnPair (i : Index) (s : MachineState) : Prop :=
-  Chosen i s ∧ s.getReg .x27 = bv (4311744512+pairAt i-32*(i.val%2))
+  Chosen i s ∧ s.getReg .x27 = bv (4311744512+pairAt i+176-32*(i.val%2))
 
 structure Incoming (i : Index) (addr : Nat) (s : MachineState) : Prop where
   tag : s.getReg .x5 = 0

@@ -55,7 +55,8 @@ theorem chain3 : ChainCode (chainH 3999 128) 128 4 := chainH_code chainBits3
 theorem chain4 : ChainCode (chainH 3871 256) 256 8 := chainH_code chainBits4
 theorem chain5 : ChainCode (chainH 3615 512) 512 16 := chainH_code chainBits5
 
-def SrcK (w : Nat) (s : MachineState) : Prop := Src w s ∧ Keyed s
+def SrcK (w : Nat) (s : MachineState) : Prop :=
+  (Ready 2080 w s ∧ ∃ x, s.getReg .x10 = bv x ∧ x%8=0 ∧ x ≤ 8192) ∧ Keyed s
 
 theorem Piece.pre {P P' Q : MachineState → Prop} {p q bits cost calls : Nat}
     (h : Piece P Q p q bits cost calls) (f : ∀ s, P' s → P s) :

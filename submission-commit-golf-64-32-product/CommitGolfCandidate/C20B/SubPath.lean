@@ -36,15 +36,15 @@ def l0 : List (Nat × Nat × Nat) := [(2048,groupBase i 16,16)]
 def l3 : List (Nat × Nat × Nat) := (2560,2*T i 3,2) :: l0 i
 def l4 : List (Nat × Nat × Nat) := (2752,2*T i 4,2) :: (2624,4*T i 4,4) :: l3 i
 
-theorem sub3_stage : Stage 80 80 o td (fun s => Built td o i 2560 (l0 i) s ∧ KeyV i s)
-    (fun s => Built td o i 2624 (l3 i) s ∧ KeyV i s) 3118 3127 [] :=
+theorem sub3_stage : Stage 80 80 o td (fun s => Built 2080 td o i 2560 (l0 i) s ∧ KeyV i s)
+    (fun s => Built 2080 td o i 2624 (l3 i) s ∧ KeyV i s) 3118 3127 [] :=
   Stage.join (l := []) (chain_stage o td i (p := 3118) (K := 128) (C := 2) (nn := 4) (D := 4) 3 chain3
     rfl (by decide +kernel) (by decide) (by decide) (by decide) (fun v => by simp only [Nat.reducePow]; omega)
     (by decide) (by decide) (by decide) (by simp [l0]) (by decide))
   (level_stage o td i (p := 3120) (n := 1) (w := 2560) (j := 2*T i 3) (by decide +kernel) (by unfold T; ring) (by decide)
     (by decide) (by have := tgt3 i; unfold T; omega) (by have := tgt3 i; unfold T; have := len; omega))
 
-theorem sub4_stage : Stage 80 80 o td (fun s => Built td o i 2624 (l3 i) s ∧ KeyV i s)
+theorem sub4_stage : Stage 80 80 o td (fun s => Built 2080 td o i 2624 (l3 i) s ∧ KeyV i s)
     (fun s => Lowered td o i 2816 (l4 i) s ∧ KeyV i s) 3127 3151 [] :=
   Stage.join (l := []) (chain_stage o td i (p := 3127) (K := 256) (C := 4) (nn := 2) (D := 8) 4 chain4
     rfl (by decide +kernel) (by decide) (by decide) (by decide) (fun v => by simp only [Nat.reducePow]; omega)
@@ -62,7 +62,7 @@ theorem root2_at : Stage 80 80 o td (fun s => Lowered td o i 2816 (l4 i) s ∧ K
 
 theorem pair23_stage : StageX 8 80 128 o td (PreRoot td o i 2816 (l4 i) (((LENGTH+i.val)/2^2) ^^^ 1))
     (Lowered td o i 2816 (l4 i)) 3153 3184 [sibling td o i 2, sibling td o i 3] :=
-  root_pair o td i (p := 3153) (d := 80) (c := 512) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  root_pair o td i (p := 3153) (d := 80) (c := 480) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) (by decide)
@@ -70,7 +70,7 @@ theorem pair23_stage : StageX 8 80 128 o td (PreRoot td o i 2816 (l4 i) (((LENGT
 
 theorem root4_at : Stage 128 128 o td (Lowered td o i 2816 (l4 i))
     (PreRoot td o i 2816 (l4 i) (((LENGTH+i.val)/2^4) ^^^ 1)) 3184 3185 [] :=
-  set_stage o td i (c := 704) (by decide +kernel) (by decide) (by decide) (by decide) (by simp [l4,T])
+  set_stage o td i (c := 672) (by decide +kernel) (by decide) (by decide) (by decide) (by simp [l4,T])
 
 theorem sibling_wide (td : TD) (o : Oracle) (i : Index) (hs : List Nat) (h : Nat) :
     8 ≤ 8*widths (· / 64) ((h::hs).map (sibling td o i)) := by
@@ -81,14 +81,14 @@ theorem sibling_wide (td : TD) (o : Oracle) (i : Index) (hs : List Nat) (h : Nat
 
 /-- The paired writers preserve both streams and all loop constants. -/
 theorem lower_stage (hint : CachedPath td o i) :
-    StageX 8 80 176 o td (fun s => (Layer td o i 2048 16 s ∧ KeyV i s) ∧ Consts s)
-    (fun s => ((Chosen i s ∧ s.getReg .x11 = 64 ∧ s.getReg .x13 = 0) ∧ Consts s) ∧ BlockCursor s) 3118 3236
+    StageX 8 80 176 o td (fun s => (Layer td o i 2048 16 2080 s ∧ KeyV i s) ∧ Consts s)
+    (fun s => ((Chosen i s ∧ s.getReg .x11 = 64 ∧ s.getReg .x13 = 0) ∧ Consts s) ∧ CachedCursors s) 3118 3239
     [sibling td o i 2, sibling td o i 3, sibling td o i 4, sibling td o i 5] :=
   StageX.mono (Stage.joinX (Stage.keep (sub3_stage o td i)) (Stage.joinX (Stage.keep (sub4_stage o td i))
     (Stage.joinX (Stage.keep (root2_at o td i)) (StageX.joinX (StageX.keep (pair23_stage o td i))
       (Stage.joinX (Stage.keep (root4_at o td i)) (cached_pair o td i hint (by have := tgt4 i; have := len; omega)))
       (sibling_wide td o i [5] 4)))))
-    (fun s (h : (Layer td o i 2048 16 s ∧ KeyV i s) ∧ Consts s) =>
+    (fun s (h : (Layer td o i 2048 16 2080 s ∧ KeyV i s) ∧ Consts s) =>
       ⟨⟨built_entry h.1.1,h.1.2⟩,h.2⟩) (fun _ h => h)
 
 end

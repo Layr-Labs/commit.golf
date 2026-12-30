@@ -35,20 +35,20 @@ theorem sh3 (x : Word) : x <<< (3 : Nat) = bv (8*x.toNat) := by
 theorem bvSmall {n : Nat} (h : n < 2) : (bv n).toNat = n := by
   rw [bv,BitVec.toNat_ofNat,two_pow_64,Nat.mod_eq_of_lt (by omega)]
 
-/-- The pair's base plus `208·n` (`n = i mod 2`) in one multiply by the stride constant. -/
+/-- The biased pair base plus `208·n` (`n = i mod 2`) in one multiply by the stride constant. -/
 def headPre : List Instr := [.LD .x19 .x18 0, .ADDI .x6 .x19 64, .SRLI .x6 .x6 7, .SLLI .x6 .x6 16,
-  .MUL .x27 .x19 .x29, .ADD .x27 .x27 .x28, .ADD .x27 .x27 .x6, .ANDI .x1 .x19 1]
+  .MUL .x27 .x19 .x29, .ADD .x6 .x31 .x6, .ADD .x27 .x27 .x6, .ANDI .x1 .x19 1]
 theorem headPre_code : covers 3013 headPre = true := by decide +kernel
 
 theorem times208 {z : Word} (iz : z.toNat < 16777216) :
-    z * 208#64 + 4848615424#64 + bv (65536*((z.toNat+64)/128)) =
-      bv (4848615424 + z.toNat / 2 * 416 + 65536*((z.toNat+64)/128) + 208 * (z.toNat % 2)) := by
+    z * 208#64 + 4848615600#64 + bv (65536*((z.toNat+64)/128)) =
+      bv (4848615424 + z.toNat / 2 * 416 + 65536*((z.toNat+64)/128) + 176 + 208 * (z.toNat % 2)) := by
   have q : (z.toNat+64)/128 ≤ 131072 := by omega
   have h1 : (z * 208#64).toNat = z.toNat * 208 := by
     rw [BitVec.toNat_mul,show (208#64).toNat = 208 from rfl,two_pow_64,Nat.mod_eq_of_lt (by omega)]
   have m : z.toNat / 2 * 416 + 208 * (z.toNat % 2) = z.toNat * 208 := by omega
   apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_add,BitVec.toNat_add,h1,show (4848615424#64).toNat = 4848615424 from rfl,bv,
+  rw [BitVec.toNat_add,BitVec.toNat_add,h1,show (4848615600#64).toNat = 4848615600 from rfl,bv,
     BitVec.toNat_ofNat,BitVec.toNat_ofNat,two_pow_64]
   omega
 
@@ -62,7 +62,7 @@ theorem and1 {z : Word} {n : Nat} (h : z &&& signExtend12 1 = bv n) (lt : n < 2)
 theorem headPre_run {s : MachineState} {a b u : Nat} (pc : At 3013 s)
     (g : Start s) (k : Consts s) (cur : Cursor a b u s) :
     Seg s 11 0 (fun v => At 3021 v ∧ Rest s v ∧ Cursor a b u v ∧
-      ∃ y n, Pair y v ∧ n < 2 ∧ v.getReg .x1 = bv n ∧ v.getReg .x27 = bv (y+208*n) ∧ 32 ≤ y ∧
+      ∃ y n, Pair y v ∧ n < 2 ∧ v.getReg .x1 = bv n ∧ v.getReg .x27 = bv (y+176+208*n) ∧ 32 ≤ y ∧
         v.getReg .x19 = s.getMem (s.getReg .x18)) := by
   obtain ⟨tag,trap,pairs,⟨i,hi,hb,al⟩,idx⟩ := g
   have load := offset8 (i := 0) (x := 0) hi rfl (by omega) al (by decide)
@@ -75,13 +75,37 @@ theorem headPre_run {s : MachineState} {a b u : Nat} (pc : At 3013 s)
   let y := 4848615424 + z.toNat / 2 * 416 + 65536*((z.toNat+64)/128)
   obtain ⟨n,hn,lt⟩ := bit1 z
   have nz := and1 hn lt
-  have ptr : z * s.getReg .x29 + s.getReg .x28 +
-      (((z + signExtend12 64) >>> (7 : Nat)) <<< (16 : Nat)) = bv (y+208*n) := by
-    rw [k.x29,show s.getReg .x28 = 4848615424#64 from pairs,holeOff iz,times208 iz,nz]
+  have off : s.getReg .x31 + (((z + signExtend12 64) >>> (7 : Nat)) <<< (16 : Nat)) =
+      4848615600#64 + bv (65536*((z.toNat+64)/128)) := by
+    rw [k.x31,holeOff iz]
+  have ptr : z * s.getReg .x29 +
+      (s.getReg .x31 + (((z + signExtend12 64) >>> (7 : Nat)) <<< (16 : Nat))) = bv (y+176+208*n) := by
+    rw [k.x29,off,← BitVec.add_assoc,times208 iz,nz]
   apply (straight pc headPre_code ok).imp
   rintro _ ⟨pt,rfl⟩
   exact ⟨pt,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨cur.fast,cur.slow,cur.used⟩,y,n,
-    ⟨⟨tag,trap,pairs,iz⟩,holeOff iz,by unfold y;omega,by unfold y;omega⟩,lt,hn,ptr,by unfold y;omega,
+    ⟨⟨tag,trap,pairs,iz⟩,off,by unfold y;omega,by unfold y;omega⟩,lt,hn,ptr,by unfold y;omega,
     by change s.getMem (s.getReg .x18 + signExtend12 0) = _; rw [show signExtend12 0 = 0#64 by rfl, BitVec.add_zero]⟩
+
+/-- The two inverse-source immediates undo the bias. For odd indices the buddy pointer
+is adjusted by 240 so both branches use a 32-byte load displacement. -/
+theorem biased_even (y : Nat) :
+    bv (y+176) + signExtend12 3920 = bv y := by
+  unfold bv
+  rw [← BitVec.ofNat_add_ofNat,BitVec.add_assoc,
+    show 176#64 + signExtend12 3920 = 0#64 by decide,BitVec.add_zero]
+
+theorem biased_odd (y : Nat) :
+    bv (y+176+208) + signExtend12 3928 = bv (y+216) := by
+  unfold bv
+  rw [show y+176+208 = y+384 by omega,← BitVec.ofNat_add_ofNat,BitVec.add_assoc,
+    show 384#64 + signExtend12 3928 = 216#64 by decide,BitVec.ofNat_add_ofNat]
+
+theorem biased_buddy (y : Nat) :
+    bv (y+176+208) + signExtend12 3856 = bv (y+176-32) := by
+  unfold bv
+  rw [show y+176+208 = y+384 by omega,show y+176-32 = y+144 by omega,
+    ← BitVec.ofNat_add_ofNat,BitVec.add_assoc,
+    show 384#64 + signExtend12 3856 = 144#64 by decide,BitVec.ofNat_add_ofNat]
 
 end C19B.Op

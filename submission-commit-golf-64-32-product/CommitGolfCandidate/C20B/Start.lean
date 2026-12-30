@@ -105,7 +105,7 @@ theorem SaltEmitted.streams {s t : MachineState} {base y : Nat} {fs : Fields} {v
 theorem salt_stage {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) (i : Index) (addr : Nat) :
     Stage 0 16 o r.2 (fun s => Incoming i addr s ∧ Consts s) (fun s => (OnPair i s ∧ HoleOffset s) ∧ Consts s)
-      3013 3043 [saltField r.2 o i] := by
+      3013 3045 [saltField r.2 o i] := by
   intro s b fs pc ⟨pre,k⟩ stored stream room
   refine (recover_record o ok pc stored pre.tag pre.trap pre.pairs pre.loc pre.valid pre.value
     stream.cursor k).bind ?_
@@ -137,10 +137,10 @@ theorem salt_stage {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r :
     exact ct.streams sv room (by rw [salt_extract0, rs]; exact salt.1)
       (by rw [salt_extract1, rs]; exact salt.2)
 
-/-- x27 after parity selection. Adding 208 addresses the buddy digest. -/
-def buddyLow (i : Index) := 4311744512+pairAt i-32*(i.val%2)
+/-- x27 after parity selection. Adding 32 addresses the buddy digest. -/
+def buddyLow (i : Index) := 4311744512+pairAt i+176-32*(i.val%2)
 
-theorem buddy_eq (i : Index) : buddyLow i + 208 = 4311744512+digestAt (mate i) := by
+theorem buddy_eq (i : Index) : buddyLow i + 32 = 4311744512+digestAt (mate i) := by
   unfold buddyLow digestAt pairAt mate
   dsimp only
   by_cases e : i.val%2=0
@@ -150,12 +150,12 @@ theorem buddy_eq (i : Index) : buddyLow i + 208 = 4311744512+digestAt (mate i) :
 
 theorem buddy_stage (o : Oracle) (td : TD) (i : Index) :
     Stage 16 48 o td (fun s => OnPair i s ∧ HoleOffset s)
-      (fun s => Chosen i s ∧ HoleOffset s) 3043 3051 [sibling td o i 0] := by
+      (fun s => Chosen i s ∧ HoleOffset s) 3045 3053 [sibling td o i 0] := by
   intro s b fs pc ⟨pre,hole⟩ stored stream room
   have eq := buddy_eq i
   have limit : (mate i).val < 16777216 := (mate i).isLt
   have al : buddyLow i%8=0 := by unfold buddyLow pairAt;omega
-  have hi : buddyLow i+240 ≤ proofBase := by
+  have hi : buddyLow i+64 ≤ proofBase := by
     have lim2 : i.val < 16777216 := i.isLt
     unfold buddyLow pairAt; unfold proofBase; omega
   have aw := room.left.fast

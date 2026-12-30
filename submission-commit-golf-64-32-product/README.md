@@ -1,29 +1,32 @@
-# 64→32: Even-Root Block Cursor (-128 opening cycles over #1094)
+# 64→32 opening with shared addresses
 
-Base official promoted #1: submission `4cabec7f-d70c-4164-b2fe-7ff7cf780abe`
-(merged as `3b06a34d`): `Certificate submission 66736 1195640008 87304`.
+This change builds on PR #1096, submission `40015a46-cea1-4b26-8563-b44e8ef06dcc`.
+It saves five cycles on each of 128 opening records. The commitment and check
+images, oracle call counts, wire format and proof length are unchanged.
 
-This candidate carries the opening block cursor `x12` at the even height-6 root
-(`x6 + 288`) instead of `x6 + 320`. The height-7 source selection then computes
-`x10 = x12 ± x4` directly, removing the shared `ADDI x10,x10,-32` from every
-opening record. The height-6 sibling loader uses a new offset variant
-`fieldA32` that reads the unchanged source words at offsets `32, 40, 56, 48`
-from the shifted locator `x27`.
-
-| Quantity | Official #1 (`4cabec7f`) | Candidate |
+| Metric | #1096 | This candidate |
 |---|---:|---:|
 | Commitment cycles | 1,195,640,008 | 1,195,640,008 |
-| Opening cycles | 87,304 | 87,176 |
-| Total prover cycles | 1,195,727,312 | 1,195,727,184 |
+| Opening cycles | 87,176 | 86,536 |
+| Total prover cycles | 1,195,727,184 | 1,195,726,544 |
 | Proof bytes | 66,736 | 66,736 |
-| Product | 79,798,057,893,632 | 79,798,049,351,424 |
-| Product reduction | | 8,542,208 |
+| Product | 79,798,049,351,424 | 79,798,006,640,384 |
 
-Opening image words changed (0-based 32-bit little-endian indices):
-`3219` (`ADDI x12,x6,320` -> `288`), `3240/3242/3244/3246` (load offsets
-`32/40/56/48`), `3259/3261` (join jumps to word `3267`), `3266` (dead `NOP`).
-All instruction addresses from word `3267` onward are unchanged. Commitment
-and check images, checker, proof format and proof bytes are unchanged.
+The opening image uses zero-based 32-bit word indices.
 
-The certificate is verified by comparator + lean4export + Lean default kernel;
-the certificate axioms are exactly `[propext, Classical.choice, Quot.sound]`.
+- **Row source, −1.** Word 3018 adds the row base in `x31` to the hole
+  offset once. The inverse and buddy loads compensate for the 176-byte bias.
+  Word 3055 now forms the first row address with one addition.
+- **Height 1, −1.** Word 3059 sets `x26` to 2080. XOR at 3109 inserts the
+  scratch base and flips the sibling bit in one instruction. Words 3168,
+  3184 and 3203 subtract 32 from their displacements.
+- **Heights 5–7, −3.** Word 4409 sets the first block cursor to the even
+  height-6 root. All four paths through 3205–3217 place the height-5 source
+  in `x3` and the height-6 sibling address minus 32 in `x27`. The height-5
+  writer consumes `x3` before reusing it. The height-6 writer reads directly
+  through `x27`. Word 3258 or 3260 adds or subtracts the stride from `x6`.
+  One extra instruction in each branch replaces the old cursor copy and
+  three-instruction height-6 locator.
+
+The certificate in `Solution.lean` targets the generated artifact for the
+512-bit compression input and 30-cycle permutation track.
