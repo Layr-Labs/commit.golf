@@ -20,16 +20,16 @@ structure Reads where
 inductive Op where
   | add (d a b : Reg) | sub (d a b : Reg) | mul (d a b : Reg)
   | shl (d a : Reg) (k : Nat) | shr (d a : Reg) (k : Nat)
-  | mask (d a : Reg) (k : Nat) | lane (d a : Reg) | slot0 (d a : Reg) | clear13 (d a : Reg)
+  | mask (d a : Reg) (k : Nat) | lane (d a : Reg) | align64 (d a : Reg) | slot0 (d a : Reg) | clear13 (d a : Reg)
   | div3 (d a : Reg) | mod3 (d a : Reg)
   | div6 (d a : Reg) | mod6 (d a : Reg)
   | ld (d a : Reg) (off key : Nat)
 deriving DecidableEq
 def Op.dest : Op→Reg
-  | .add d .. | .sub d .. | .mul d .. | .shl d .. | .shr d .. | .mask d .. | .lane d .. | .slot0 d .. | .clear13 d .. | .div3 d .. | .mod3 d .. | .div6 d .. | .mod6 d .. | .ld d ..=>d
+  | .add d .. | .sub d .. | .mul d .. | .shl d .. | .shr d .. | .mask d .. | .lane d .. | .align64 d .. | .slot0 d .. | .clear13 d .. | .div3 d .. | .mod3 d .. | .div6 d .. | .mod6 d .. | .ld d ..=>d
 def Op.inputs : Op→List Reg
   | .add _ a b | .sub _ a b | .mul _ a b=>[a,b]
-  | .shl _ a _ | .shr _ a _ | .mask _ a _ | .lane _ a | .ld _ a ..=>[a]
+  | .shl _ a _ | .shr _ a _ | .mask _ a _ | .lane _ a | .align64 _ a | .ld _ a ..=>[a]
   | .slot0 _ a=>[a,.x3]
   | .clear13 _ a=>[a,.x5]
   | .div3 _ a | .mod3 _ a=>[a,.x27]
@@ -38,6 +38,7 @@ def Op.code : Op→Instr
   | .add d a b=>.ADD d a b | .sub d a b=>.SUB d a b | .mul d a b=>.MUL d a b
   | .shl d a k=>.SLLI d a (imm6 k) | .shr d a k=>.SRLI d a (imm6 k)
   | .lane d a=>.ANDI d a (imm12 112)
+  | .align64 d a=>.ANDI d a (imm12 4032)
   | .slot0 d a=>.AND d a .x3
   | .clear13 d a=>.AND d a .x5
   | .mask d a k=>.ANDI d a (imm12 (2^k-1))
@@ -48,6 +49,7 @@ def Op.val (op : Op) (x : Reads) (v : NRegs) : Nat := match op with
   | .add _ a b=>number v a+number v b | .sub _ a b=>number v a-number v b | .mul _ a b=>number v a*number v b
   | .shl _ a k=>number v a*2^k | .shr _ a k=>number v a/2^k | .mask _ a k=>number v a%2^k
   | .lane _ a=>16*(number v a/16%8)
+  | .align64 _ a=>64*(number v a/64)
   | .slot0 _ a=>64*(number v a/64%128)
   | .clear13 _ a=>8192*(number v a/8192)
   | .div3 _ a=>number v a/3 | .mod3 _ a=>number v a%3 | .div6 _ a=>number v a/6 | .mod6 _ a=>number v a%6 | .ld _ _ _ k=>x.value k
@@ -61,6 +63,7 @@ def Op.ok (op : Op) (x : Reads) (v : NRegs) : Prop :=
   | .clear13 _ a=>number v .x5=clear13Mask ∧ number v a<2^64
   | .shl _ _ k=>k<64
   | .shr _ a k=>k<64 ∧ number v a<2^64
+  | .align64 _ a=>number v a<2^64
   | .mask _ a k=>(k=1 ∨ k=7) ∧ number v a<2^64
   | .div3 _ a | .mod3 _ a=>number v .x27=3 ∧ number v a<2^64
   | .div6 _ a | .mod6 _ a=>number v .x4=6 ∧ number v a<2^64
@@ -91,6 +94,22 @@ private theorem laneW (a : Nat) :
   exact (small ⟨a%128, Nat.mod_lt _ (by decide)⟩).trans (congrArg W (by
     change 16*(a%128/16%8) = 16*(a/16%8)
     omega))
+
+private theorem align64BitVec (x : BitVec 64) :
+    x &&& signExtend12 (imm12 4032) = (x >>> 6) <<< 6 := by
+  have h64 : ∀ k : Fin 64, (signExtend12 (imm12 4032))[k.val] = decide (¬k.val < 6) := by
+    decide +kernel
+  ext i hi
+  rw [BitVec.getElem_and, h64 ⟨i, hi⟩, BitVec.getElem_shiftLeft]
+  by_cases hlt : i < 6
+  · simp [hlt]
+  · simp [hlt, BitVec.getElem_ushiftRight, show 6 + (i - 6) = i by omega,
+      BitVec.getLsbD_eq_getElem hi]
+
+private theorem align64W (a : Nat) (small : a < 2^64) :
+    W a &&& signExtend12 (imm12 4032) = W (64 * (a / 64)) := by
+  rw [align64BitVec, Machine.shr _ _ small, Machine.shifted, Nat.mul_comm]
+  rfl
 
 private theorem clear13BitVec (x : BitVec 64) :
     x &&& W 18446744073709543424 = (x >>> 13) <<< 13 := by
@@ -169,6 +188,11 @@ theorem oneOp (s : MachineState) (op : Op) (x : Reads) (v : NRegs) (a : Agree v 
       apply Straight.one _ rfl
       change some (alu s d (s.getReg i &&& signExtend12 (imm12 112)))=_
       rw [get i (by simp [Op.inputs]),laneW]
+      rfl
+    | align64 d i =>
+      apply Straight.one _ rfl
+      change some (alu s d (s.getReg i &&& signExtend12 (imm12 4032)))=_
+      rw [get i (by simp [Op.inputs]),align64W _ condition]
       rfl
     | slot0 d i =>
       apply Straight.one _ rfl

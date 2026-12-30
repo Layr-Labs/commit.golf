@@ -93,7 +93,7 @@ private theorem prepCap (td : Trapdoor) (ps : Positions) (tree : Levels) (salt :
   have read (k : Nat) : Safe (x.address k) 8 ∧ v.getMem (W (x.address k))=W (x.value k):=by
     have ba : bitN a<2:=by unfold bitN;split <;> omega
     have bb : bitN b<2:=by unfold bitN;split <;> omega
-    have c:=f.table (6*p+bitN a+256*bitN b) (by omega)
+    have c:=f.table.1 (6*p+bitN a+256*bitN b) (by omega)
     rw [dataWord,if_pos (by omega),capWordAt p bp a b] at c
     exact ⟨⟨by change capBase+8*(6*p+bitN a+256*bitN b)+8≤68719476736;unfold capBase tableBase;omega,by change (capBase+8*_)%8=0;unfold capBase tableBase;omega⟩,c⟩
   obtain ⟨z,math,mem,regs,keep⟩:=runAddress v (capMath p) x val ag ok read

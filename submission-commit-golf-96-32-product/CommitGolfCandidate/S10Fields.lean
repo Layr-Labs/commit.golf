@@ -10,7 +10,7 @@ open Late (Levels SaltTape)
 open Machine (W proofBase)
 
 def temporary : Reg→Bool
-  | .x6 | .x7 | .x8 | .x12 | .x14 | .x20 | .x21 | .x22 | .x28=>true
+  | .x6 | .x7 | .x8 | .x12 | .x14 | .x18 | .x20 | .x21 | .x22 | .x28=>true
   | _=>false
 def Kept (s t : MachineState) := ∀ r,temporary r=false → t.getReg r=s.getReg r
 theorem Kept.trans {s t u : MachineState} (h : Kept s t) (k : Kept t u) : Kept s u :=

@@ -92,7 +92,7 @@ theorem recordRun (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltT
     have ne : ix≠.x19:=by rintro rfl;cases h
     exact (other _ ne).trans (pres.fixed f.consts ix n h)
   have frameS : Sources td ps z := fun q lo hi=>(away q (by unfold tdBase at lo;omega) (by unfold Machine.valueBase at hi;omega)).trans (ss q lo hi)
-  have frameT : TableMem z:=tableOfBytes ts (fun q lo hi=>away q (by unfold capBase tableBase at lo;omega) (by unfold capBase tableBase at hi;omega))
+  have frameT : TableMem z:=tableOfBytes ts (fun q lo hi=>away q (by unfold topBase at lo;omega) (by unfold capBase tableBase at hi;omega))
   have mk := markChanged inside (protectMarks frame f.flags) wr
   refine ⟨w,body.append (mark.append add),⟨cb,dest,(other .x9 (by decide)).trans ((pres _ rfl).trans f.count),
     (other .x24 (by decide)).trans ((pres _ rfl).trans f.flagBase),(other .x25 (by decide)).trans ((pres _ rfl).trans f.one),

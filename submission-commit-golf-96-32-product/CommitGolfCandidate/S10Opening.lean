@@ -19,7 +19,7 @@ private theorem startCap (td : Trapdoor) (ps : Positions) (tree : Levels) (salt 
   refine ⟨t,run,ip,⟨(saved _ (by decide)).trans frame.out,regs _ _ capConst,(saved _ (by decide)).trans frame.flagBase,
     ?_,?_,?_,?_⟩⟩
   · intro q lo hi;exact (mem _ (by unfold Machine.valueBase at hi;omega) (Or.inr (by unfold tdBase at lo;omega))).trans (frame.sources q lo hi)
-  · exact tableOfBytes frame.table (fun a lo hi=>mem _ (by unfold capBase tableBase at hi;omega) (Or.inr (by unfold capBase tableBase at lo;omega)))
+  · exact tableOfBytes frame.table (fun a lo hi=>mem _ (by unfold capBase tableBase at hi;omega) (Or.inr (by unfold topBase at lo;omega)))
   · intro q h;exact (mem _ (by omega) (Or.inl (by omega))).trans (frame.flags q h)
   · intro g;refine ⟨fun j hj=>?_,fun nz=>False.elim (nz rfl)⟩
     unfold outBit;rw [mem _ (by change j<515328 at hj;unfold proofBase;omega) (Or.inr (by unfold proofBase;omega))]
@@ -43,7 +43,7 @@ private theorem capRun (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : 
 private theorem fullPath (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape)
     (agreement : Storage td tree salt) (batch : ps.card=128)
     (s0 : MachineState) (ready : S4.Open.ReadyAtOne td ps s0) :
-    ∃ w,Runs .opening s0 w 52967 53735 ∧ w.pc=pcAt 50634 ∧ CapFrame td ps tree salt 171 w := by
+    ∃ w,Runs .opening s0 w 52074 52842 ∧ w.pc=pcAt 50634 ∧ CapFrame td ps tree salt 171 w := by
   obtain ⟨s,firstPart,ip,rows⟩:=enter td ps batch tree salt s0 ready
   obtain ⟨u,mid,capPC,marked⟩:=runTiles td ps tree salt agreement batch s ip rows
   obtain ⟨w,last,endPC,frame⟩:=capRun td ps tree salt agreement batch u capPC marked
@@ -52,16 +52,16 @@ private theorem fullPath (td : Trapdoor) (ps : Positions) (tree : Levels) (salt 
 attribute [local irreducible] execute List.range S5.encode S5.opening
 theorem batchResumed (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape)
     (agreement : Storage td tree salt) (batch : ps.card=BATCH) (s0 : MachineState)
-    (ready : S4.Open.ReadyAtOne td ps s0) (fuel : Nat) (enough : 52973≤fuel) :
+    (ready : S4.Open.ReadyAtOne td ps s0) (fuel : Nat) (enough : 52080≤fuel) :
     ∃ e : Execution,execute Machine.Code.opening.image fuel s0 true=pure e ∧ e.exit=.success ∧
-      Artifact.submission.openingSucceeded e=true ∧ e.oracleCalls=0 ∧ e.cycles=53741 ∧
+      Artifact.submission.openingSucceeded e=true ∧ e.oracleCalls=0 ∧ e.cycles=52848 ∧
       (Good tree salt ps → Artifact.submission.readProof e=S5.opening tree salt ps) := by
   obtain ⟨w,run,endPC,endState⟩:=fullPath td ps tree salt agreement batch s0 ready
-  let slack:=fuel-52973
+  let slack:=fuel-52080
   obtain ⟨z,stop,len,bytes⟩:=finish td ps tree salt batch w endPC endState slack
-  let e : Execution:=⟨.success,z,53741,0⟩
+  let e : Execution:=⟨.success,z,52848,0⟩
   refine ⟨e,?_,rfl,?_,rfl,rfl,fun g=>returned td ps tree salt batch z len _ (bytes g)⟩
-  · rw [show fuel=(slack+6)+52967 by dsimp [slack];omega,run (slack+6) true,stop,pure_bind];rfl
+  · rw [show fuel=(slack+6)+52074 by dsimp [slack];omega,run (slack+6) true,stop,pure_bind];rfl
   · change (true && decide ((z.getReg .x11).toNat≤17179869184))=true;rw [len];decide
 
 end CommitGolfCandidate.S10

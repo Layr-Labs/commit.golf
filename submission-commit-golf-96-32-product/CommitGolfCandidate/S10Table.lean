@@ -1,23 +1,17 @@
-import CommitGolfCandidate.S10Inputs
+import CommitGolfCandidate.S10Top0
+import CommitGolfCandidate.S10Top1
+import CommitGolfCandidate.S10Top2
+import CommitGolfCandidate.S10Top3
 set_option Elab.async false
 namespace CommitGolfCandidate.S10
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 open CommitGolfCandidate.S4 (nodeIndex span childPos radix)
-
 open Machine (W byte proofBase indexBase)
 
-def tableBase : Nat := 68719460304
-/-- Unused `j=7` words: salt offsets (`m<6`) and the two sibling-leaf offsets (`6≤m<18`), relative to `rowBase-440+92*i`
-for `m%6=i%6`. -/
 def holeWord (m : Nat) : Nat :=
   if m<6 then 184*(m/2)+16*(m%2)+512-92*(m%6) else if m<18 then 48+216*((m%6)/3)+32*(((m%6)%3+m/6)%3)+512-92*(m%6) else 0
-/-- Three rows of eight table holes encode six residues each. -/
 def decodeHole (m : Nat) := m%8 - m%8/4 + 6*(m/8)
-
-/-- The second group keeps shifting the first group's offset. The table
-subtracts the part attributable to this row's low seven bits. -/
 def shiftBias (g lo j : Nat) := if g=0 then 0 else 48*lo/2^j
-
 def slotWord (k : Nat) : Nat :=
   if k<2048 then
     let g:=k/1024
@@ -27,8 +21,6 @@ def slotWord (k : Nat) : Nat :=
         shiftBias g (k%1024/8) j
   else ([32,64,0,64,0,32] : List Nat)[k-2048]?.getD 0
 
-def holeBase : Nat := tableBase-384
-def capBase := tableBase-10608
 def capAddr (p tag : Nat) := if tag=0 then S4.nodeAddr 16 p else rowAddress 15 p+(if tag=1 then 32 else 0)
 def capWord (k : Nat) := if k%6<2 ∧ k/6<171 then capAddr (k/6) (k%6) else if 4≤k%6 ∧ 256≤k then capAddr ((k-256)/6) (k%6-2) else 0
 def holeTableWord (h : Nat) : Nat := rowBase-440 + holeWord (decodeHole ((h/2)%8 + 8*(h/16)))
@@ -36,27 +28,24 @@ def dataWord (k : Nat) := if k<1278 then capWord k else if k<1326 then holeTable
 private theorem basePacked {n m : Nat} (code : ArtifactEncoding.Packed n) (bytes : ArtifactEncoding.Packed m) :
     dataBase ⟨ArtifactEncoding.decode 32 code,ArtifactEncoding.decode 8 bytes⟩=16*((MEMORY_BYTES-m)/16) := by simp only [dataBase,ArtifactEncoding.length_decode]
 attribute [local irreducible] dataBase ArtifactEncoding.decode in
-theorem openingDataBase : dataBase (Artifact.submission.image .opening)=68719449696 := basePacked Artifact.openingCode Artifact.openingData
-private def packedByte (n : Nat) : Byte :=
-  if h:n<27040 then Artifact.openingData.get 8 ⟨n,h⟩ else 0
-private def packedWord (k : Nat) : Word := BitVec.ofNat 64 (∑ j ∈ Finset.range 8,
-    (packedByte (8*k+j)).toNat*2^(8*j))
+theorem openingDataBase : dataBase (Artifact.submission.image .opening)=68718747648 := basePacked Artifact.openingCode Artifact.openingData
+private def packedWord (k : Nat) : Word := packedTopWord (87756 + k)
 private theorem byteLookup {m : Nat} (a : ArtifactEncoding.Packed m) (k : Nat) (h : k<m) :
     (ArtifactEncoding.decode 8 a)[k]?=some (a.get 8 ⟨k,h⟩) := by
   simp only [ArtifactEncoding.decode,List.getElem?_ofFn,dif_pos h]
 attribute [local irreducible] ArtifactEncoding.decode
-private theorem dataByte (td : Trapdoor) (ps : Positions) (k : Nat) (hk : k<27040) :
-    byte (initial td ps) (capBase+k)=packedByte k := by
-  rw [show byte (initial td ps) (capBase+k)=inputByte Artifact.submission .opening (td,ps) (capBase+k) from
-    initial_input_byte _ _ _ _ (by unfold capBase tableBase;omega)]
-  let a:=capBase+k
+private theorem fullDataByte (td : Trapdoor) (ps : Positions) (k : Nat) (hk : k<729088) :
+    byte (initial td ps) (topBase+k)=packedTopByte k := by
+  rw [show byte (initial td ps) (topBase+k)=inputByte Artifact.submission .opening (td,ps) (topBase+k) from
+    initial_input_byte _ _ _ _ (by unfold topBase;omega)]
+  let a:=topBase+k
   let f:=fixedBuffer tdBase td
   let p:=positionsBuffer indexBase ps
   have hlen : ps.card≤16777216 := by change ps.card≤LENGTH;simpa using Finset.card_le_univ ps
-  have noF : ¬(f.address≤a ∧ a<f.address+f.length):=by change ¬(4294971424≤a ∧ a<4294971424+3355443200);dsimp [a,capBase,tableBase];omega
+  have noF : ¬(f.address≤a ∧ a<f.address+f.length):=by change ¬(4294971424≤a ∧ a<4294971424+3355443200);dsimp [a,topBase];omega
   have noP : ¬(p.address≤a ∧ a<p.address+p.length):=by
     change ¬(7650414624≤a ∧ a<7650414624+8*(ps.sort (·≤·)).length)
-    rw [Finset.length_sort];dsimp [a,capBase,tableBase];omega
+    rw [Finset.length_sort];dsimp [a,topBase];omega
   have absent : [f,p].find? (fun b=>decide (b.address≤a ∧ a<b.address+b.length))=none:=by
     simp [List.find?_cons,noF,noP]
   unfold inputByte
@@ -64,12 +53,14 @@ private theorem dataByte (td : Trapdoor) (ps : Positions) (k : Nat) (hk : k<2704
     | some buf=>buf.byteAt (a-buf.address)
     | none=>if dataBase (Artifact.submission.image .opening)≤a then
         (Artifact.submission.image .opening).data[a-dataBase (Artifact.submission.image .opening)]?.getD 0 else 0)=_
-  rw [absent,openingDataBase,if_pos (by dsimp [a,capBase,tableBase];omega)]
-  change ((ArtifactEncoding.decode 8 Artifact.openingData)[capBase+k-capBase]?).getD 0=_
+  rw [absent,openingDataBase,if_pos (by dsimp [a,topBase];omega)]
+  change ((ArtifactEncoding.decode 8 Artifact.openingData)[topBase+k-topBase]?).getD 0=_
   rw [Nat.add_sub_cancel_left]
-  rw [byteLookup _ _ hk];simp only [packedByte,dif_pos hk,Option.getD_some]
+  rw [byteLookup _ _ hk];simp only [packedTopByte,dif_pos hk,Option.getD_some]
 
-def TableMem (s : MachineState) := ∀ k,k<3380 → s.getMem (W (capBase+8*k))=W (dataWord k)
+def TableMem (s : MachineState) :=
+  (∀ k,k<3380 → s.getMem (W (capBase+8*k))=W (dataWord k)) ∧
+  (∀ k,k<87384 → s.getMem (W (topBase+8*k))=W (topWord k))
 
 set_option maxRecDepth 6000
 set_option maxHeartbeats 4000000
@@ -154,38 +145,69 @@ private theorem wordValue (k : Nat) (h : k<3380) : packedWord k=W (dataWord k) :
   by_cases b25 : k<3328
   · simpa only [show 3200+(k-3200)=k by omega] using block25 ⟨k-3200,by omega⟩
   simpa only [show 3328+(k-3328)=k by omega] using block26 ⟨k-3328,by omega⟩
+private theorem topWordValue (k : Nat) (h : k<87384) : packedTopWord k=W (topWord k) := by
+  by_cases p0 : k < 22016
+  · exact topPart0 k (by omega) p0
+  by_cases p1 : k < 44032
+  · exact topPart1 k (by omega) p1
+  by_cases p2 : k < 66048
+  · exact topPart2 k (by omega) p2
+  exact topPart3 k (by omega) (by omega)
 
 theorem initialTable (td : Trapdoor) (ps : Positions) : TableMem (initial td ps) := by
-  intro k h
-  change (initial td ps).getMem (W (capBase+8*k))=_
-  rw [←wordValue k h,wordExact _ _ (by unfold capBase tableBase;omega)]
-  unfold readBuffer packedWord
-  apply congrArg (BitVec.ofNat 64);apply Finset.sum_congr rfl;intro j hj
-  have bound:=Finset.mem_range.mp hj
-  have eqv:=dataByte td ps (8*k+j) (by omega)
-  rw [←Nat.add_assoc] at eqv
-  exact congrArg (fun x : Byte=>x.toNat*2^(8*j)) eqv
+  constructor
+  · intro k h
+    change (initial td ps).getMem (W (capBase+8*k))= _
+    rw [←wordValue k h,wordExact _ _ (by unfold capBase tableBase;omega)]
+    unfold readBuffer packedWord packedTopWord
+    apply congrArg (BitVec.ofNat 64);apply Finset.sum_congr rfl;intro j hj
+    have bound:=Finset.mem_range.mp hj
+    have addrEq : capBase + (8*k+j) = topBase + (8*(87756+k)+j) := by unfold capBase tableBase topBase; omega
+    have eqv:=fullDataByte td ps (8*(87756+k)+j) (by omega)
+    rw [←addrEq,←Nat.add_assoc] at eqv
+    exact congrArg (fun x : Byte=>x.toNat*2^(8*j)) eqv
+  · intro k h
+    change (initial td ps).getMem (W (topBase+8*k))= _
+    rw [←topWordValue k h,wordExact _ _ (by unfold topBase;omega)]
+    unfold readBuffer packedTopWord
+    apply congrArg (BitVec.ofNat 64);apply Finset.sum_congr rfl;intro j hj
+    have bound:=Finset.mem_range.mp hj
+    have eqv:=fullDataByte td ps (8*k+j) (by omega)
+    rw [←Nat.add_assoc] at eqv
+    exact congrArg (fun x : Byte=>x.toNat*2^(8*j)) eqv
 
 theorem tableOfBytes {s t : MachineState} (h : TableMem s)
-    (eqv : ∀ a,capBase≤a → a<capBase+27040 → byte t a=byte s a) : TableMem t := by
-  intro k hk
-  have al : (capBase+8*k)%8=0:=by unfold capBase tableBase;omega
-  change t.getMem (W (capBase+8*k))=_
-  have e : s.getMem (W (capBase+8*k))=_:=h k hk
-  rw [wordExact _ _ al,←e,wordExact _ _ al]
-  unfold readBuffer;apply congrArg (BitVec.ofNat 64);apply Finset.sum_congr rfl;intro j hj
-  have:=Finset.mem_range.mp hj
-  exact congrArg (fun x : Byte=>x.toNat*2^(8*j)) (eqv _ (by omega) (by omega))
+    (eqv : ∀ a,topBase≤a → a<capBase+27040 → byte t a=byte s a) : TableMem t := by
+  constructor
+  · intro k hk
+    have al : (capBase+8*k)%8=0:=by unfold capBase tableBase;omega
+    change t.getMem (W (capBase+8*k))= _
+    have e : s.getMem (W (capBase+8*k))= _:=h.1 k hk
+    rw [wordExact _ _ al,←e,wordExact _ _ al]
+    unfold readBuffer;apply congrArg (BitVec.ofNat 64);apply Finset.sum_congr rfl;intro j hj
+    have:=Finset.mem_range.mp hj
+    exact congrArg (fun x : Byte=>x.toNat*2^(8*j)) (eqv _ (by unfold topBase capBase tableBase;omega) (by omega))
+  · intro k hk
+    have al : (topBase+8*k)%8=0:=by unfold topBase;omega
+    change t.getMem (W (topBase+8*k))= _
+    have e : s.getMem (W (topBase+8*k))= _:=h.2 k hk
+    rw [wordExact _ _ al,←e,wordExact _ _ al]
+    unfold readBuffer;apply congrArg (BitVec.ofNat 64);apply Finset.sum_congr rfl;intro j hj
+    have:=Finset.mem_range.mp hj
+    exact congrArg (fun x : Byte=>x.toNat*2^(8*j)) (eqv _ (by omega) (by unfold topBase capBase tableBase;omega))
 
 theorem TableMem.hole {s : MachineState} (m : TableMem s) (h : Nat) (hh : h<48) :
     s.getMem (W (holeBase+8*h))=W (holeTableWord h) := by
-  have a:=m (1278+h) (by omega)
+  have a:=m.1 (1278+h) (by omega)
   rw [dataWord,if_neg (by omega),if_pos (by omega),Nat.add_sub_cancel_left] at a
   exact (show capBase+8*(1278+h)=holeBase+8*h by unfold capBase holeBase tableBase;omega) ▸ a
 
 theorem TableMem.binary {s : MachineState} (m : TableMem s) (k : Nat) (hk : k<2054) :
     s.getMem (W (tableBase+8*k))=W (slotWord k) := by
-  have a:=m (1326+k) (by omega)
+  have a:=m.1 (1326+k) (by omega)
   rw [dataWord,if_neg (by omega),if_neg (by omega),Nat.add_sub_cancel_left] at a
   exact (show capBase+8*(1326+k)=tableBase+8*k by unfold capBase tableBase;omega) ▸ a
+
+theorem TableMem.top {s : MachineState} (m : TableMem s) (k : Nat) (hk : k<87384) :
+    s.getMem (W (topBase+8*k))=W (topWord k) := m.2 k hk
 end CommitGolfCandidate.S10

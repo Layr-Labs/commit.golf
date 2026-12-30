@@ -67,16 +67,25 @@ theorem sourceEq (i : Index) (q : Nat) (bq : q<17) : logicalSource i.val q=targe
       have sp : ∀ x,rowBase-440+92*i.val+(x+512-92*(i.val%6))=rowBase+72+552*(i.val/6)+x:=by intro x;unfold rowBase;omega
       simp only [e1]
       split_ifs <;> (try rw [sp]) <;> omega
-  let h:=q-3
-  have b:h<14:=by dsimp [h];omega
-  have e:q=h+3:=by dsimp [h];omega
-  rw [logicalSource,if_neg z,if_neg bottom]
-  change slotWord (virtualSlot i.val q) + high i.val h = targetAddr i q
-  rw [e,highSplit i.val h b,← Nat.add_assoc,bigWord _ _ b]
-  let u : Fin 14:=⟨h,b⟩
-  change rowAddress (u.val+1) ((blockIndex i.val (group u.val)%128)/2^(part u.val+1))+
-    32*(1-((blockIndex i.val (group u.val)%128)/2^(part u.val))%2)+bankOffset i.val u.val=targetAddr i (u.val+3)
-  clear_value u
-  fin_cases u <;> simp [rowAddress,targetAddr,peerLane,nodeIndex,childPos,span,radix,bankOffset,part,group,blockIndex] <;> omega
+  by_cases mid : q < 12
+  · let h:=q-3
+    have b:h<14:=by dsimp [h];omega
+    have b9:h<9:=by dsimp [h];omega
+    have e:q=h+3:=by dsimp [h];omega
+    rw [logicalSource,if_neg z,if_neg bottom,if_pos mid]
+    change slotWord (virtualSlot i.val q) + high i.val h = targetAddr i q
+    rw [e,highSplit i.val h b,← Nat.add_assoc,bigWord _ _ b]
+    let u : Fin 9:=⟨h,b9⟩
+    change rowAddress (u.val+1) ((blockIndex i.val (group u.val)%128)/2^(part u.val+1))+
+      32*(1-((blockIndex i.val (group u.val)%128)/2^(part u.val))%2)+bankOffset i.val u.val=targetAddr i (u.val+3)
+    clear_value u
+    fin_cases u <;> simp [rowAddress,targetAddr,peerLane,nodeIndex,childPos,span,radix,bankOffset,part,group,blockIndex] <;> omega
+  · have hi : i.val < 16777216 := i.isLt
+    rw [logicalSource,if_neg z,if_neg bottom,if_neg mid]
+    let u : Fin 5 := ⟨q-12, by omega⟩
+    have eqq : q = u.val + 12 := by dsimp [u]; omega
+    rw [eqq]
+    clear_value u
+    fin_cases u <;> simp [topWord,topSlot,rowAddress,targetAddr,peerLane,nodeIndex,childPos,span,radix] <;> split_ifs <;> omega
 
 end CommitGolfCandidate.S10

@@ -24,7 +24,7 @@ theorem Protect.sources {td : Trapdoor} {ps : Positions} {s t : MachineState} (h
   intro q lo hi;rw [h q (by unfold Machine.valueBase at hi;omega) (Or.inl (by unfold Machine.valueBase proofBase at *;omega))]
   exact known q lo hi
 theorem Protect.table {s t : MachineState} (h : Protect s t) (known : TableMem s) : TableMem t :=
-  tableOfBytes known (fun a lo hi=>h a (by unfold capBase tableBase at hi;omega) (Or.inr (by unfold proofBase capBase tableBase at *;omega)))
+  tableOfBytes known (fun a lo hi=>h a (by unfold capBase tableBase at hi;omega) (Or.inr (by unfold proofBase topBase capBase tableBase at *;omega)))
 
 theorem advanceProtect {s t : MachineState} (k n : Nat) (v p : Word) (fit : k+n≤554829)
     (stored : if 64≤k%64+n then Wrote s t (proofBase+8*(k/64)) 8 (extractByte (mergeWord (k%64) v p)) else t.mem=s.mem) :
