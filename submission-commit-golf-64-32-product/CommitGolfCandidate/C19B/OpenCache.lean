@@ -330,12 +330,12 @@ theorem pair45 : Piece (fun s => (Low s ∧ ∃ x, RootIn x s) ∧ Consts s)
 
 /-- Reuse the cursor carried through the preceding pair. The public bit
 selects one ADD or SUB; both arms use six ordinary instructions including
-the join jump on the low arm or the padding ADDI on the high arm. -/
+the join jump of its arm; both jumps land on the shared ADDI at word 3266. -/
 private def sevenFinish (s : MachineState) (a : Word) : MachineState :=
   let t := s.setReg .x1 (s.getReg .x19 &&& signExtend12 128)
-  let b := (t.setReg .x10 a).setPC 17144
-  let u := (b.setReg .x10 (b.getReg .x10 + signExtend12 4064)).setPC 17148
-  (u.setReg .x12 (u.getReg .x15 + signExtend12 200)).setPC 17152
+  let b := (t.setReg .x10 a).setPC 17160
+  let u := (b.setReg .x10 (b.getReg .x10 + signExtend12 4064)).setPC 17164
+  (u.setReg .x12 (u.getReg .x15 + signExtend12 200)).setPC 17168
 
 def sevenState (s : MachineState) : MachineState :=
   sevenFinish s (if (s.getReg .x19).toNat / 128 % 2 = 0 then s.getReg .x12 + s.getReg .x4
@@ -363,27 +363,27 @@ theorem seven_walk {s : MachineState} (pc : At 3256 s) : CacheWalk s (sevenState
   rcases Nat.mod_two_eq_zero_or_one ((s.getReg .x19).toNat / 128) with h|h
   · let v := u.setPC 17128
     let a := (v.setReg .x10 (s.getReg .x12 + s.getReg .x4)).setPC 17132
-    let b := a.setPC 17144
-    let t := (b.setReg .x10 (b.getReg .x10 + signExtend12 4064)).setPC 17148
+    let b := a.setPC 17160
+    let t := (b.setReg .x10 (b.getReg .x10 + signExtend12 4064)).setPC 17164
     have br : ordinaryStep u (.base (.BNE .x1 .x0 12)) = some v := by
       simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,mask,h]; rfl
     refine CacheWalk.step (p:=3257) (n:=4) (i:=.BNE .x1 .x0 12) rfl (by decide +kernel) (by simp) br rfl ?_
     refine CacheWalk.step (p:=3258) (n:=3) (i:=.ADD .x10 .x12 .x4) (v:=a) rfl (by decide +kernel) (by simp) rfl rfl ?_
-    refine CacheWalk.step (p:=3259) (n:=2) (i:=.JAL .x0 12) (v:=b) rfl (by decide +kernel) (by simp) rfl rfl ?_
-    refine CacheWalk.step (p:=3262) (n:=1) (i:=.ADDI .x10 .x10 4064) (v:=t) rfl (by decide +kernel) (by simp) rfl rfl ?_
-    refine CacheWalk.step (p:=3263) (n:=0) (i:=.ADDI .x12 .x15 200) (v:=sevenState s) rfl (by decide +kernel) (by simp) ?_ rfl CacheWalk.done
+    refine CacheWalk.step (p:=3259) (n:=2) (i:=.JAL .x0 28) (v:=b) rfl (by decide +kernel) (by simp) rfl rfl ?_
+    refine CacheWalk.step (p:=3266) (n:=1) (i:=.ADDI .x10 .x10 4064) (v:=t) rfl (by decide +kernel) (by simp) rfl rfl ?_
+    refine CacheWalk.step (p:=3267) (n:=0) (i:=.ADDI .x12 .x15 200) (v:=sevenState s) rfl (by decide +kernel) (by simp) ?_ rfl CacheWalk.done
     rw [sevenState,ite_eq_left h]; rfl
   · let v := u.setPC 17136
     let a := (v.setReg .x10 (s.getReg .x12 - s.getReg .x4)).setPC 17140
-    let b := a.setPC 17144
-    let t := (b.setReg .x10 (b.getReg .x10 + signExtend12 4064)).setPC 17148
+    let b := a.setPC 17160
+    let t := (b.setReg .x10 (b.getReg .x10 + signExtend12 4064)).setPC 17164
     have br : ordinaryStep u (.base (.BNE .x1 .x0 12)) = some v := by
       simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,mask,h]; rfl
     refine CacheWalk.step (p:=3257) (n:=4) (i:=.BNE .x1 .x0 12) rfl (by decide +kernel) (by simp) br rfl ?_
     refine CacheWalk.step (p:=3260) (n:=3) (i:=.SUB .x10 .x12 .x4) (v:=a) rfl (by decide +kernel) (by simp) rfl rfl ?_
-    refine CacheWalk.step (p:=3261) (n:=2) (i:=.ADDI .x0 .x0 0) (v:=b) rfl (by decide +kernel) (by simp) rfl rfl ?_
-    refine CacheWalk.step (p:=3262) (n:=1) (i:=.ADDI .x10 .x10 4064) (v:=t) rfl (by decide +kernel) (by simp) rfl rfl ?_
-    refine CacheWalk.step (p:=3263) (n:=0) (i:=.ADDI .x12 .x15 200) (v:=sevenState s) rfl (by decide +kernel) (by simp) ?_ rfl CacheWalk.done
+    refine CacheWalk.step (p:=3261) (n:=2) (i:=.JAL .x0 20) (v:=b) rfl (by decide +kernel) (by simp) rfl rfl ?_
+    refine CacheWalk.step (p:=3266) (n:=1) (i:=.ADDI .x10 .x10 4064) (v:=t) rfl (by decide +kernel) (by simp) rfl rfl ?_
+    refine CacheWalk.step (p:=3267) (n:=0) (i:=.ADDI .x12 .x15 200) (v:=sevenState s) rfl (by decide +kernel) (by simp) ?_ rfl CacheWalk.done
     rw [sevenState,ite_eq_right (by omega)]; rfl
 
 theorem xor_parts (n : Nat) : (n ^^^ 1) / 2 = n / 2 ∧ (n ^^^ 1) % 2 = 1 - n % 2 := by

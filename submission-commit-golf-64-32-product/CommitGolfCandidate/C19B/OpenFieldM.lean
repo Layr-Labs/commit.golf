@@ -308,20 +308,18 @@ theorem field_stepMZ {p a d b u y r : Nat} {s : MachineState}
 
 /-- The direct-to-proof writer: the compression answer is written at the field
 address itself, so its three stored words already sit in place except for the
-swap of the second and fourth words. A jump skips three dead padding words so
-all later addresses remain unchanged. -/
+swap of the second and fourth words. The writer falls straight into its tail:
+the dead padding words sit before the shared height-seven source adjustment,
+where both arms already end in a jump. -/
 def coreBT (r : Nat) : List Instr :=
   [.LD .x1 .x12 16, .LD .x3 .x12 24, .SD .x12 .x3 16, .AND .x1 .x1 .x14,
    .SLL .x3 .x1 .x2, .OR .x24 .x24 .x3, .ADDI .x23 .x2 (BitVec.ofNat 12 r)]
 
-def skipBT : List Instr :=
-  [.JAL .x0 16, .ADDI .x0 .x0 0, .ADDI .x0 .x0 0, .ADDI .x0 .x0 0]
-
-def writeFirstBT (d r : Nat) : List Instr := coreBT r ++ skipBT
+def writeFirstBT (_d r : Nat) : List Instr := coreBT r
 
 def fieldBT (d r : Nat) : List Instr := writeFirstBT d r ++ tailB
 
-theorem fieldBT_length (d r : Nat) : (fieldBT d r).length = 17 := rfl
+theorem fieldBT_length (d r : Nat) : (fieldBT d r).length = 13 := rfl
 
 theorem coreBT_ok {s : MachineState} {A : Nat} (r : Nat)
     (dst : s.getReg .x12 = bv A) (aw : Window A) :
@@ -355,77 +353,26 @@ theorem frameCoreBT {s : MachineState} {A : Nat} (r : Nat)
 theorem firstBT {s : MachineState} {a d b u r p : Nat}
     (pc : At p s) (cov : covers p (writeFirstBT d r) = true) (small : r < 64)
     (c : CursorX a b u s) (dst : s.getReg .x12 = bv (a+d)) (aw : Window (a+d)) :
-    Seg s 8 0 (fun v => At (p+11) v ∧ Stable s v ∧ CursorX a b u v ∧
+    Seg s 7 0 (fun v => At (p+7) v ∧ Stable s v ∧ CursorX a b u v ∧
       v.getReg .x23 = bv (u+r)) := by
-  rw [writeFirstBT,covers_append] at cov
-  obtain ⟨opJal,_⟩ := covers_at cov.2
-  rw [show (coreBT r).length = 7 from rfl] at opJal
-  have hp7 : p+7 < 10819 := by by_contra h; simp [atWord,h] at opJal
-  have dest : tgt (p+7) (signExtend21 16).toNat = some (p+11) := by
-    unfold tgt
-    have hmod : (4096 + 4 * (p+7) + 16) % 18446744073709551616 = 4096 + 4 * (p+11) := by
-      rw [Nat.mod_eq_of_lt (by omega)]; omega
-    rw [show (signExtend21 16).toNat = 16 by decide,hmod]
-    rw [ite_eq_left (by constructor <;> omega)]
-    congr 1; omega
   have unused : s.getReg .x2 + signExtend12 (BitVec.ofNat 12 r) = bv (u+r) := by
     rw [c.used,smallOff (by omega)]; exact BitVec.ofNat_add_ofNat _ _
-  have stU : Stable s (seq s (coreBT r)) :=
-    ⟨frameCoreBT r dst aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
-  have curU : CursorX a b u (seq s (coreBT r)) := ⟨c.fast,c.slow,c.used⟩
-  have x23U : (seq s (coreBT r)).getReg .x23 = bv (u+r) := unused
-  have coreSeg := straight pc cov.1 (coreBT_ok r dst aw)
+  have coreSeg := straight pc (l := coreBT r) cov (coreBT_ok r dst aw)
   rw [show (coreBT r).length = 7 by rfl] at coreSeg
-  refine coreSeg.bind (a := 1) (b := 0) ?_
-  rintro _ ⟨pu0,rfl⟩
-  let u0 := seq s (coreBT r)
-  let z := u0.pc + signExtend21 16
-  let w := u0.setPC z
-  have pu0' : At (p+7) u0 := pu0
-  have jseg : Seg u0 1 0 (fun v => At (p+11) v ∧ v = w) := by
-    apply ord (s := u0) (i := .JAL .x0 16) pu0' opJal (by simp)
-      (t := execInstrBr u0 (.JAL .x0 16)) rfl rfl (by exact Nat.le_refl 1)
-    exact ⟨pc_branch pu0' (signExtend21 16) rfl dest,rfl⟩
-  refine jseg.bind (a := 0) (b := 0) ?_
-  rintro v ⟨pv,hv⟩
-  subst v
-  apply Seg.refl
-  have stV : Stable s w :=
-    ⟨fun a lo hi => stU.frame a lo hi,
-     MachineState.getReg_setPC.trans stU.x5,
-     MachineState.getReg_setPC.trans stU.x9,
-     MachineState.getReg_setPC.trans stU.x11,
-     MachineState.getReg_setPC.trans stU.x12,
-     MachineState.getReg_setPC.trans stU.x13,
-     MachineState.getReg_setPC.trans stU.x14,
-     MachineState.getReg_setPC.trans stU.x16,
-     MachineState.getReg_setPC.trans stU.x17,
-     MachineState.getReg_setPC.trans stU.x18,
-     MachineState.getReg_setPC.trans stU.x19,
-     MachineState.getReg_setPC.trans stU.x20,
-     MachineState.getReg_setPC.trans stU.x21,
-     MachineState.getReg_setPC.trans stU.x25,
-     MachineState.getReg_setPC.trans stU.x26,
-     MachineState.getReg_setPC.trans stU.x28,
-     by dsimp only [Hi,w,u0]; simp only [MachineState.getReg_setPC]; exact stU.hi⟩
-  have curV : CursorX a b u w :=
-    ⟨MachineState.getReg_setPC.trans curU.fast,
-     MachineState.getReg_setPC.trans curU.slow,
-     MachineState.getReg_setPC.trans curU.used⟩
-  have x23V : w.getReg .x23 = bv (u+r) := MachineState.getReg_setPC.trans x23U
-  exact ⟨pv,stV,curV,x23V⟩
+  apply coreSeg.imp
+  rintro _ ⟨pt,rfl⟩
+  exact ⟨pt,⟨frameCoreBT r dst aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+    ⟨c.fast,c.slow,c.used⟩,unused⟩
 
 theorem field_stepBT {p a d b u r : Nat} {s : MachineState}
-    (pc : At p s) (cov : covers p (fieldBT d r) = true) (bd : p+17 ≤ 4937)
+    (pc : At p s) (cov : covers p (fieldBT d r) = true) (bd : p+13 ≤ 4937)
     (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
     (c : CursorX a b u s) (dst : s.getReg .x12 = bv (a+d)) (aw : Window (a+d)) (bw : Window b) :
-    Seg s (9+5*((u+r)/64)) 0 (fun v => At (p+17) v ∧ Stable s v ∧
+    Seg s (8+5*((u+r)/64)) 0 (fun v => At (p+13) v ∧ Stable s v ∧
       Cursor a (b+8*((u+r)/64)) ((u+r)%64) v) := by
   rw [fieldBT,covers_append] at cov
-  have covTail : covers (p+11) tailB = true := by
-    simpa only [writeFirstBT,coreBT,skipBT,List.append_assoc,List.length_append,List.length_cons,
-      List.length_nil] using cov.2
-  rw [show 9+5*((u+r)/64) = 8+(1+5*((u+r)/64)) by omega]
+  have covTail : covers (p+7) tailB = true := cov.2
+  rw [show 8+5*((u+r)/64) = 7+(1+5*((u+r)/64)) by omega]
   refine (firstBT pc cov.1 small c dst aw).bind (a := 1+5*((u+r)/64)) (b := 0) ?_
   rintro t ⟨ht,keep,cur,x⟩
   apply (tail_stepB ht covTail (by omega) hu small cur x (keep.x11.trans k64) bw).imp

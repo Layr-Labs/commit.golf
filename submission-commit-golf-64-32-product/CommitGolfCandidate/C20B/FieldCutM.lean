@@ -529,13 +529,6 @@ theorem storeFast_selfBT (s : MachineState) (a : Nat) :
       · subst h1; simp [h3,h2]
       · simp [h3,h2,h1]
 
-private theorem stable_setPCBT (s : MachineState) (z : Word) : Stable s (s.setPC z) :=
-  ⟨Protect.refl _, MachineState.getReg_setPC, MachineState.getReg_setPC, MachineState.getReg_setPC,
-   MachineState.getReg_setPC, MachineState.getReg_setPC, MachineState.getReg_setPC, MachineState.getReg_setPC,
-   MachineState.getReg_setPC, MachineState.getReg_setPC, MachineState.getReg_setPC, MachineState.getReg_setPC,
-   MachineState.getReg_setPC, MachineState.getReg_setPC, MachineState.getReg_setPC, MachineState.getReg_setPC,
-   by simp only [Hi,MachineState.getReg_setPC]⟩
-
 theorem coreBT_values {s : MachineState} {e a b u r : Nat}
     (c : CursorX e b u s) (dst : s.getReg .x12 = bv a) (aw : Window a)
     (small : r < 64) (used : u < 64) :
@@ -589,28 +582,17 @@ theorem coreBT_values {s : MachineState} {e a b u r : Nat}
   exact ⟨memeq.trans (storeFast_selfBT s a).symm,x1eq,x24eq,x23eq⟩
 
 theorem field_cutBT (o : Oracle) {p e d a b u r : Nat} {s : MachineState}
-    (pc : At p s) (cov : covers p (fieldBT d r) = true) (bd : p+17 ≤ 4937)
+    (pc : At p s) (cov : covers p (fieldBT d r) = true) (bd : p+13 ≤ 4937)
     (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
     (fit : s.getMem (bv (a+16)) &&& s.getReg .x14 = maskRemainder (s.getMem (bv (a+16))) r)
     (c : CursorX e b u s) (ha : e+d = a)
     (dst : s.getReg .x12 = bv a) (aw : Window a) (bw : Window b) :
-    FixedCut o s (9+5*((u+r)/64)) (9+5*((u+r)/64)) 0
-      (fun v => At (p+17) v ∧ Emitted e s v a b u a r) := by
-  rw [fieldBT,writeFirstBT,List.append_assoc,covers_append] at cov
-  rw [show (coreBT r).length = 7 from rfl] at cov
-  obtain ⟨covCore,covSkipTail⟩ := cov
-  rw [covers_append] at covSkipTail
-  obtain ⟨covSkip,covTail⟩ := covSkipTail
-  rw [show skipBT.length = 4 from rfl] at covTail
-  obtain ⟨opJal,_⟩ := covers_at covSkip
-  have hp7 : p+7 < 10819 := by by_contra h; simp [atWord,h] at opJal
-  have dest : tgt (p+7) (signExtend21 16).toNat = some (p+11) := by
-    unfold tgt
-    have hmod : (4096 + 4 * (p+7) + 16) % 18446744073709551616 = 4096 + 4 * (p+11) := by
-      rw [Nat.mod_eq_of_lt (by omega)]; omega
-    rw [show (signExtend21 16).toNat = 16 by decide,hmod]
-    rw [ite_eq_left (by constructor <;> omega)]
-    congr 1; omega
+    FixedCut o s (8+5*((u+r)/64)) (8+5*((u+r)/64)) 0
+      (fun v => At (p+13) v ∧ Emitted e s v a b u a r) := by
+  rw [fieldBT,covers_append] at cov
+  obtain ⟨covCore,covTail⟩ := cov
+  have covCore' : covers p (coreBT r) = true := covCore
+  have covTail' : covers (p+7) tailB = true := covTail
   let t0 := seq s (coreBT r)
   have stable0 : Stable s t0 :=
     ⟨frameCoreBT r dst aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
@@ -622,34 +604,13 @@ theorem field_cutBT (o : Oracle) {p e d a b u r : Nat} {s : MachineState}
     rw [vals.2.2.1,fit]
   have num0 : t0.getReg .x23 = bv (u+r) := vals.2.2.2
   have size0 : t0.getReg .x11 = 64 := stable0.x11.trans k64
-  rw [show 9+5*((u+r)/64) = 7+(1+(1+5*((u+r)/64))) by omega]
-  refine (fixedStraight pc covCore (coreBT_ok r dst aw)).bind
-    (m := 1+(1+5*((u+r)/64))) (d := 1+(1+5*((u+r)/64))) (r := 0) ?_
+  rw [show 8+5*((u+r)/64) = 7+(1+5*((u+r)/64)) by omega]
+  refine (fixedStraight pc covCore' (coreBT_ok r dst aw)).bind
+    (m := 1+5*((u+r)/64)) (d := 1+5*((u+r)/64)) (r := 0) ?_
   rintro _ ⟨pt0,rfl⟩
-  have jalStep : FixedCut o (seq s (coreBT r)) 1 1 0
-      (fun v => At (p+11) v ∧ v = (seq s (coreBT r)).setPC ((seq s (coreBT r)).pc + signExtend21 16)) := by
-    apply (fixedOrd (o:=o) pt0 opJal (by simp)
-      (t := execInstrBr (seq s (coreBT r)) (.JAL .x0 16)) rfl).imp
-    rintro _ rfl
-    exact ⟨pc_branch pt0 (signExtend21 16) rfl dest,rfl⟩
-  refine jalStep.bind (m := 1+5*((u+r)/64)) (d := 1+5*((u+r)/64)) (r := 0) ?_
-  rintro _ ⟨pt1,rfl⟩
-  let z := (seq s (coreBT r)).pc + signExtend21 16
-  let w := (seq s (coreBT r)).setPC z
-  have st1 : Stable s w := stable0.trans (stable_setPCBT (seq s (coreBT r)) z)
-  have cur1 : CursorX e b u w :=
-    ⟨MachineState.getReg_setPC.trans cur0.fast,
-     MachineState.getReg_setPC.trans cur0.slow,
-     MachineState.getReg_setPC.trans cur0.used⟩
-  have mem1 : w.mem = (storeFast s a a).mem := mem0
-  have x1_1 : w.getReg .x1 = maskRemainder (s.getMem (bv (a+16))) r :=
-    MachineState.getReg_setPC.trans x1_0
-  have x24_1 : w.getReg .x24 = s.getReg .x24 ||| (maskRemainder (s.getMem (bv (a+16))) r <<< u) :=
-    MachineState.getReg_setPC.trans x24_0
-  have num1 : w.getReg .x23 = bv (u+r) := MachineState.getReg_setPC.trans num0
-  have size1 : w.getReg .x11 = 64 := MachineState.getReg_setPC.trans size0
+  have pt0' : At (p+7) (seq s (coreBT r)) := pt0
   apply (tail_cutB (o:=o) (s:=s) (a:=a) (y:=a) (e:=e) (b:=b) (u:=u) (r:=r)
-    pt1 covTail (by omega) hu small bw st1 cur1 num1 size1 mem1 x1_1 x24_1).imp
+    pt0' covTail' (by omega) hu small bw stable0 cur0 num0 size0 mem0 x1_0 x24_0).imp
   rintro v ⟨pv,ev⟩
   exact ⟨pv,ev⟩
 

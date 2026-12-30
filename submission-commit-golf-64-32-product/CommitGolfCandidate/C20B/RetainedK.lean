@@ -184,14 +184,14 @@ private theorem streams_trim {r lag b : Nat} {t : MachineState} {fs : Fields} {v
 end
 
 theorem emitBT (o : Oracle) {s : MachineState} {lag b p r : Nat} {fs : Fields} {val : Digest}
-    (pc : At p s) (cov : covers p (fieldBT lag r) = true) (bd : p+17 ≤ 4937)
+    (pc : At p s) (cov : covers p (fieldBT lag r) = true) (bd : p+13 ≤ 4937)
     (dal : lag%8=0) (ds : lag+24 < 2048)
     (hr : 0 < r) (small : r < 64) (k64 : s.getReg .x11 = 64) (mask : s.getReg .x14 = tagMask)
     (h : StreamsL lag (shadow s) b fs)
     (room : Room b (fs++[(192+r,val)]))
     (dst : s.getReg .x12 = bv (fastEnd fs))
     (read : GradedParent.C2.T.Rows.narrowStore (readBuffer s (fastEnd fs) 32) = val) (width : 192+r = 238) :
-    Reaches o s (fun t => At (p+17) t ∧ Stable s t ∧ StreamsL (lag+24) t b (fs++[(192+r,val)]) ∧
+    Reaches o s (fun t => At (p+13) t ∧ Stable s t ∧ StreamsL (lag+24) t b (fs++[(192+r,val)]) ∧
       ∀ z : Word, z.toNat < proofBase → t.mem z = s.mem z) := by
   have aw := room.left.fast
   have bw := room.left.slow
@@ -229,7 +229,7 @@ the block hole using the carried block base; height seven comes from the neighbo
 theorem pair_stageN {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) (i : Index) {d w1 w2 : Nat} {h1 h2 : BitVec 6}
     (code1 : covers (3237+3) (fieldA d w1) = true)
-    (code2 : covers (3237+28) (fieldBT (d+24) w2) = true)
+    (code2 : covers (3237+32) (fieldBT (d+24) w2) = true)
     (dal : d%8=0) (ds : d+48 < 2048) (e1 : h1.toNat = 6)
     (ge2 : 7 ≤ h2.toNat) (le2 : h2.toNat ≤ 7)
     (width1 : levelWidth h1.toNat = 192+w1) (width2 : levelWidth h2.toNat = 192+w2)

@@ -16,18 +16,25 @@ change is needed.
 | Quantity | Base (`8a82be08`) | Candidate |
 |---|---:|---:|
 | Commitment cycles | 1,195,640,134 | 1,195,640,008 |
-| Opening cycles | 87,816 | 87,432 |
-| Total prover cycles | 1,195,727,950 | 1,195,727,440 |
+| Opening cycles | 87,816 | 87,304 |
+| Total prover cycles | 1,195,727,950 | 1,195,727,312 |
 | Proof bytes | 66,736 | 66,736 |
-| Product | 79,798,100,471,200 | 79,798,066,435,840 |
+| Product | 79,798,100,471,200 | 79,798,057,893,632 |
 | Commitment words | 260,861 | 260,862 |
 
 The sibling opening program also writes each height-7 field reply directly to
 its proof address (`x12 = x15 + 200`) instead of staging at address zero and
-copying three words back. The writer only swaps word 24 into word 16 and jumps
-over three padding words, shortening each of the 128 record writes by 3 cycles
-(384 opening cycles net, `87,816 -> 87,432`). All instruction addresses and
-program lengths are unchanged.
+copying three words back. The writer only swaps word 24 into word 16,
+shortening each of the 128 record writes by 3 cycles (`87,816 -> 87,432`).
+
+The padding left by that shortening no longer sits behind the writer, where a
+`JAL` had to skip it on every record. The nine words `ADDI x12,x15,200; ECALL`
+and the seven-word writer core are moved down so the core falls straight into
+its unchanged spill tail at word 3276, and the four dead words now sit between
+the two arms of the height-7 source selection (words 3262..3265), where each
+arm already ends in a jump. Every record therefore executes one instruction
+less (128 opening cycles, `87,432 -> 87,304`). Only opening words 3259..3275
+change; every address from 3276 on and both program lengths are unchanged.
 
 `Solution.lean` binds both programs and the checker to the generated artifact.
 Run `python3 scripts/run.py --track commit-golf-64-32-product` or use

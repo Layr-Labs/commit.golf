@@ -107,14 +107,14 @@ theorem reload_seven {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r
     (tag : s.getReg .x5 = 0) (len : s.getReg .x11 = 64) (kind : s.getReg .x13 = 0)
     (x4 : s.getReg .x4 = 92160#64) (x8 : s.getReg .x8 = 4848661168#64) (idx : s.getReg .x19 = bv i.val)
     {e : Nat} (h15 : s.getReg .x15 = bv e) (aw : Window (e+200)) :
-    Reaches o s (fun t => At 3265 t ∧ Reload s t (e+200) ∧ t.getReg .x0 = bv 0 ∧
+    Reaches o s (fun t => At 3269 t ∧ Reload s t (e+200) ∧ t.getReg .x0 = bv 0 ∧
       t.getReg .x12 = bv (e+200) ∧
       GradedParent.C2.T.Rows.narrowStore (readBuffer t (e+200) 32) = nodes (sparse r.2) o.compression (((LENGTH+i.val)/2^7) ^^^ 1)) := by
   let j := s
   refine (cache_fixed_walk o (seven_walk pc)).reaches.bind ?_
   rintro _ rfl
   let t := sevenState j
-  have pt : At 3264 t := rfl
+  have pt : At 3268 t := rfl
   have rr := seven_row (s:=j) h15 base tag len kind x4 x8
   have il : i.val < 16777216 := i.isLt
   have half := (xor_parts (i.val/128)).1
