@@ -18,7 +18,7 @@ the height-three scratch bank transfer directly via `x0`-relative `SD` offsets
 even for an arbitrary trapdoor; only the honest-input theorem uses its tree
 interpretation.
 
-Commitment: 262,068 words, 198,601,700 steps, 43,470,847 public calls,
-502,897,632 cycles including private sampling. Opening bound: 109,819 cycles.
-With the same 72,159-byte proof bound this gives 503,007,451 prover cycles and
-product 36,296,514,656,709. The two track directories are identical.
+Commitment: 262,068 words, 198,601,582 steps (`15 × 4,369 = 65,535` unified upper-tree sweep, `-118` cycles), 43,470,847 public calls,
+502,897,514 cycles including private sampling. Opening bound: 109,816 cycles.
+With the same 72,159-byte proof bound this gives 503,007,330 prover cycles and
+product 36,296,505,925,470. The two track directories are identical.

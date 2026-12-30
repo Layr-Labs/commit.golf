@@ -6,150 +6,152 @@ open TwoPermutationPrototype.RV64 TwoPermutationPrototype.Grouped TwoPermutation
 open Seg
 set_option autoImplicit false
 set_option Elab.async false
-set_option maxHeartbeats 750000
-set_option maxRecDepth 6000
-attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.decode QuartetCommit.physicalHeap
+set_option maxHeartbeats 1500000
+set_option maxRecDepth 12000
+attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.decode QuartetCommit.physicalHeap uWidth rows fixedRows
 
-structure PassEntry (d n k : Nat) (s : MachineState) : Prop where
+structure PassEntry (n k : Nat) (s : MachineState) : Prop where
   base : BaseRegs s
-  pc : s.pc=wordPC (if k=0 then exitWord d else head d)
+  pc : s.pc = wordPC (if k = 0 then exitWord else headWord)
   cur : Cursor s n
-  live : 0<k → RowRegs s (flag d) n (count d-1)
 
-def turn (d n left : Nat) (s : MachineState) : Trace := do
-  let t ← rows (width d) n s
-  return passEndState d left t
+def turn (n left : Nat) (s : MachineState) : Trace := do
+  let t ← rows uWidth n s
+  return passEndState left t
 
-def fixedTurn (o : Oracle) (d n left : Nat) (s : MachineState) :=
-  passEndState d left (fixedRows o (width d) n s)
+def fixedTurn (o : Oracle) (n left : Nat) (s : MachineState) :=
+  passEndState left (fixedRows o uWidth n s)
 
-theorem counted_turn (o : Oracle) (d n left : Nat) (s : MachineState) :
-    o.run (turn d n left s)=pure (fixedTurn o d n left s,width d) := by
-  rw [turn,oracle_run_bind,counted_rows,pure_bind];simp only [oracle_run_pure,pure_bind,fixedTurn,Nat.add_zero]
+theorem counted_turn (o : Oracle) (n left : Nat) (s : MachineState) :
+    o.run (turn n left s) = pure (fixedTurn o n left s, uWidth) := by
+  rw [turn, oracle_run_bind, counted_rows, pure_bind]; simp only [oracle_run_pure, pure_bind, fixedTurn, Nat.add_zero]
 
-theorem turn_run (d : Fin 16) (n k : Nat) (s : MachineState) (lim : k+1≤groups d.val)
-    (inv : n+1=count d.val+(k+1)*width d.val)
-    (ent : PassEntry d.val n (k+1) s) :
-    Runs Group.img s (turn d.val n (k+1) s) (6*width d.val+edgeSteps d.val (k+1)) (width d.val) := by
-  have gm := geometry d
-  have ec := gm.2.2.2.2.2.2.1
-  have cb := gm.2.1
-  have hc := gm.1
-  have wp := gm.2.2.1
-  have le : (k+1)*width d.val≤groups d.val*width d.val := Nat.mul_le_mul_right _ lim
-  rw [Nat.succ_mul] at inv le
-  have pc : s.pc=wordPC (head d.val) := by simpa only [Nat.succ_ne_zero,ite_false] using ent.pc
-  have regs := ent.live (by omega)
-  have a : Runs Group.img s (rows (width d.val) n s) (6*width d.val) (width d.val) := by
+theorem turn_run (w : Nat) (hw : w = uWidth) (n k : Nat) (s : MachineState) (lim : k + 1 ≤ uGroups)
+    (inv : n = (k + 1) * w)
+    (ent : PassEntry n (k + 1) s) :
+    Runs Group.img s (turn n (k + 1) s) (6 * w + edgeSteps (k + 1)) w := by
+  have hbounds : w ≤ n ∧ n < 65536 := by subst hw; unfold uGroups uWidth at *; omega
+  have pc : s.pc = wordPC headWord := by simpa only [Nat.succ_ne_zero, ite_false] using ent.pc
+  have regs := base_cursor_row s ent.base ent.cur
+  have a : Runs Group.img s (rows w n s) (6 * w) w := by
     intro fuel
-    rw [run_rows d 0 n (width d.val) fuel s (by omega) (by omega) (by omega) regs.toParentRegs regs.mask (by simpa using pc)]
-    rw [show 13*width d.val=6*width d.val+7*width d.val by omega]
-  change Runs _ _ _ _ (width d.val+0)
+    rw [run_rows 0 n w fuel s (by subst hw; omega) (by omega) hbounds.1 regs.toParentRegs regs.mask (by simpa using pc)]
+    rw [show 13 * w = 6 * w + 7 * w by omega]
+  rw [show turn n (k + 1) s = (do let t ← rows w n s; return passEndState (k + 1) t) by subst hw; rfl]
+  change Runs _ _ _ _ (w + 0)
   apply compose a
   intro t ht
-  obtain ⟨r,p⟩ := rows_post (flag d.val) _ n _ _ s t regs pc (by omega) ht
-  exact edge_run d t (n-width d.val) (k+1) (by omega) lim (by rw [Nat.add_sub_cancel];omega) p r
+  obtain ⟨r, p⟩ := rows_post false w n 0 headWord s t regs pc hbounds.1 ht
+  have p' : t.pc = wordPC (headWord + 6 * uWidth) := by subst hw; exact p
+  exact edge_run t (n - w) (k + 1) (by omega) lim (by subst hw; unfold uWidth at *; omega) p' r
 
-theorem turn_post (d : Fin 16) (n k : Nat) (s t : MachineState) (lim : k+1≤groups d.val)
-    (inv : n+1=count d.val+(k+1)*width d.val)
-    (ent : PassEntry d.val n (k+1) s) (h : t∈support (turn d.val n (k+1) s)) :
-    PassEntry d.val (n-width d.val) k t := by
-  have hc := (geometry d).1
-  rw [Nat.succ_mul] at inv
-  simp only [turn,mem_support_bind_iff,support_pure,Set.mem_singleton_iff] at h
-  obtain ⟨v,ran,rfl⟩:=h
-  have sp : s.pc=wordPC (head d.val) := by simpa only [Nat.succ_ne_zero,ite_false] using ent.pc
-  obtain ⟨endRegs,endPc⟩ := rows_post (flag d.val) _ n _ _ s v (ent.live (by omega)) sp (by omega) ran
-  obtain ⟨pc,_,base,cur,next⟩ := edge_post d _ _ v (by omega) lim endRegs endPc
-  exact ⟨base,by simpa [edgePC] using pc,cur,fun pos => next (by omega)⟩
+theorem turn_post (w : Nat) (hw : w = uWidth) (n k : Nat) (s t : MachineState) (lim : k + 1 ≤ uGroups)
+    (inv : n = (k + 1) * w)
+    (ent : PassEntry n (k + 1) s) (h : t ∈ support (turn n (k + 1) s)) :
+    PassEntry (n - w) k t := by
+  have hbounds : w ≤ n ∧ n < 65536 := by subst hw; unfold uGroups uWidth at *; omega
+  rw [show turn n (k + 1) s = (do let v ← rows w n s; return passEndState (k + 1) v) by subst hw; rfl] at h
+  simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at h
+  obtain ⟨v, ran, rfl⟩ := h
+  have sp : s.pc = wordPC headWord := by simpa only [Nat.succ_ne_zero, ite_false] using ent.pc
+  have regs := base_cursor_row s ent.base ent.cur
+  obtain ⟨endRegs, _⟩ := rows_post false w n 0 headWord s v regs sp hbounds.1 ran
+  obtain ⟨pc, _, base, cur, _⟩ := edge_post (n - w) (k + 1) v endRegs
+  exact ⟨base, by simpa [edgePC] using pc, cur⟩
 
-def passes (d n : Nat) : Nat → MachineState → Trace
-  | 0,s => pure s
-  | k+1,s => turn d n (k+1) s >>= passes d (n-width d) k
+def passes (n : Nat) : Nat → MachineState → Trace
+  | 0, s => pure s
+  | k + 1, s => turn n (k + 1) s >>= passes (n - uWidth) k
 
-def fixedPasses (o : Oracle) (d n : Nat) : Nat → MachineState → MachineState
-  | 0,s => s
-  | k+1,s => fixedPasses o d (n-width d) k (fixedTurn o d n (k+1) s)
+def fixedPasses (o : Oracle) (n : Nat) : Nat → MachineState → MachineState
+  | 0, s => s
+  | k + 1, s => fixedPasses o (n - uWidth) k (fixedTurn o n (k + 1) s)
 
-def passSteps (d : Nat) : Nat → Nat
+def passSteps : Nat → Nat
   | 0 => 0
-  | k+1 => (6*width d+edgeSteps d (k+1))+passSteps d k
+  | k + 1 => (6 * uWidth + edgeSteps (k + 1)) + passSteps k
 
-theorem passes_run (d : Fin 16) (n k : Nat) (s : MachineState) (lim : k≤groups d.val)
-    (inv : n+1=count d.val+k*width d.val) (ent : PassEntry d.val n k s) :
-    Runs Group.img s (passes d.val n k s) (passSteps d.val k) (k*width d.val) := by
-  have hc := (geometry d).1
+private theorem passes_run_gen (w : Nat) (hw : w = uWidth) (n k : Nat) (s : MachineState) (lim : k ≤ uGroups)
+    (inv : n = k * w) (ent : PassEntry n k s) :
+    Runs Group.img s (passes n k s) (passSteps k) (k * w) := by
   induction k generalizing n s with
-  | zero => simp [Runs,passes,passSteps,Execution.charge]
+  | zero => simp [Runs, passes, passSteps, Execution.charge]
   | succ k ih =>
-    have inv1 := inv
-    rw [Nat.succ_mul] at inv1 ⊢
-    rw [Nat.add_comm (k*width d.val) _,passSteps,passes]
-    apply compose (turn_run d n k s lim inv ent)
+    have sub_eq : n - uWidth = n - w := by rw [hw]
+    have step_eq : passSteps (k + 1) = (6 * w + edgeSteps (k + 1)) + passSteps k := by
+      rw [passSteps, hw]
+    rw [Nat.succ_mul, Nat.add_comm (k * w) _, step_eq, passes, sub_eq]
+    apply compose (turn_run w hw n k s lim inv ent)
     intro t hit
-    exact ih (n-width d.val) t (by omega) (by omega) (turn_post d _ _ _ _ lim inv ent hit)
+    exact ih (n - w) t (by omega) (by rw [Nat.succ_mul] at inv; omega) (turn_post w hw n k s t lim inv ent hit)
 
-theorem passes_post (d : Fin 16) (n k : Nat) (s t : MachineState) (lim : k≤groups d.val)
-    (inv : n+1=count d.val+k*width d.val)
-    (ent : PassEntry d.val n k s) (reach : t∈support (passes d.val n k s)) :
-    BaseRegs t ∧ Cursor t (count d.val-1) ∧ t.pc=wordPC (exitWord d.val) := by
-  have hc := (geometry d).1
+theorem passes_run (n k : Nat) (s : MachineState) (lim : k ≤ uGroups)
+    (inv : n = k * uWidth) (ent : PassEntry n k s) :
+    Runs Group.img s (passes n k s) (passSteps k) (k * uWidth) :=
+  passes_run_gen uWidth rfl n k s lim inv ent
+
+private theorem passes_post_gen (w : Nat) (hw : w = uWidth) (n k : Nat) (s t : MachineState) (lim : k ≤ uGroups)
+    (inv : n = k * w)
+    (ent : PassEntry n k s) (reach : t ∈ support (passes n k s)) :
+    BaseRegs t ∧ Cursor t 0 ∧ t.pc = wordPC exitWord := by
   induction k generalizing s n with
   | zero =>
-    simp only [passes,support_pure,Set.mem_singleton_iff] at reach;subst t
-    simp only [Nat.zero_mul,Nat.add_zero] at inv
-    exact ⟨ent.base,by simpa [show n=count d.val-1 by omega] using ent.cur,ent.pc⟩
+    simp only [passes, support_pure, Set.mem_singleton_iff] at reach; subst t
+    simp only [Nat.zero_mul] at inv
+    exact ⟨ent.base, by simpa [inv] using ent.cur, ent.pc⟩
   | succ k ih =>
-    rw [passes,mem_support_bind_iff] at reach
-    obtain ⟨u,h,next⟩ := reach
-    have inv1 := inv
-    rw [Nat.succ_mul] at inv1
-    exact ih (n-width d.val) u (by omega) (by omega) (turn_post d _ _ _ _ lim inv ent h) next
+    rw [passes, show n - uWidth = n - w by rw [hw], mem_support_bind_iff] at reach
+    obtain ⟨u, h, next⟩ := reach
+    exact ih (n - w) u (by omega) (by rw [Nat.succ_mul] at inv; omega) (turn_post w hw n k s u lim inv ent h) next
 
-theorem counted_passes (o : Oracle) (d n k : Nat) (s : MachineState) :
-    o.run (passes d n k s)=pure (fixedPasses o d n k s,k*width d) := by
-  induction k generalizing n s with
-  | zero => simpa only [passes,fixedPasses,Nat.zero_mul] using oracle_run_pure o s
-  | succ k ih =>
-    rw [passes,oracle_run_bind,counted_turn,pure_bind];dsimp only;rw [ih,pure_bind]
-    rw [Nat.succ_mul,Nat.add_comm (k*width d)];rfl
+theorem passes_post (n k : Nat) (s t : MachineState) (lim : k ≤ uGroups)
+    (inv : n = k * uWidth)
+    (ent : PassEntry n k s) (reach : t ∈ support (passes n k s)) :
+    BaseRegs t ∧ Cursor t 0 ∧ t.pc = wordPC exitWord :=
+  passes_post_gen uWidth rfl n k s t lim inv ent reach
 
-theorem passes_content (o : Oracle) (msg : Message) (salts : CompleteSaltTape) (before : Memory)
-    (d : Fin 16) (n k : Nat) (s : MachineState) (ent : PassEntry d.val n k s)
-    (lim : k≤groups d.val) (inv : n+1=count d.val+k*width d.val)
+theorem counted_passes (o : Oracle) (n k : Nat) (s : MachineState) :
+    o.run (passes n k s) = pure (fixedPasses o n k s, k * uWidth) := by
+  have gen (w : Nat) (hw : w = uWidth) (n k : Nat) (s : MachineState) :
+      o.run (passes n k s) = pure (fixedPasses o n k s, k * w) := by
+    induction k generalizing n s with
+    | zero => simpa only [passes, fixedPasses, Nat.zero_mul] using oracle_run_pure o s
+    | succ k ih =>
+      have ct : o.run (turn n (k + 1) s) = pure (fixedTurn o n (k + 1) s, w) := by
+        rw [hw]; exact counted_turn o n (k + 1) s
+      rw [passes, fixedPasses, oracle_run_bind, ct, pure_bind]; dsimp only
+      rw [ih (n - uWidth), pure_bind, Nat.succ_mul, Nat.add_comm (k * w)]
+  exact gen uWidth rfl n k s
+
+private theorem passes_content_gen (w : Nat) (hw : w = uWidth) (o : Oracle) (msg : Message) (salts : CompleteSaltTape) (before : Memory)
+    (n k : Nat) (s : MachineState) (ent : PassEntry n k s)
+    (lim : k ≤ uGroups) (inv : n = k * w)
     (m : LevelMem (QuartetCommit.physicalHeap o msg salts) before n s) :
-    LevelMem (QuartetCommit.physicalHeap o msg salts) before (count d.val-1)
-      (fixedPasses o d.val n k s) := by
-  have gm := geometry d
-  have ec := gm.2.2.2.2.2.2.1
-  have cb := gm.2.1
-  have hc := gm.1
-  have wp := gm.2.2.1
+    LevelMem (QuartetCommit.physicalHeap o msg salts) before 0 (fixedPasses o n k s) := by
   induction k generalizing n s with
   | zero =>
-    simp only [Nat.zero_mul,Nat.add_zero] at inv
-    simpa [fixedPasses,show n=count d.val-1 by omega] using m
+    simp only [Nat.zero_mul] at inv
+    simpa [fixedPasses, inv] using m
   | succ k ih =>
-    have inv1 := inv
-    rw [Nat.succ_mul] at inv1
-    have le : (k+1)*width d.val≤groups d.val*width d.val := Nat.mul_le_mul_right _ lim
-    rw [Nat.succ_mul] at le
-    let w:=width d.val
-    let rowsEnd:=fixedRows o w n s
-    let u:=fixedTurn o d.val n (k+1) s
-    have rowsHit : rowsEnd∈support (rows w n s) := by
-      apply writer_support (o.world.withAddCost Oracle.callCost) _ (rowsEnd,w)
-      change (_,_)∈support (o.run (rows w n s));rw [counted_rows];simp [rowsEnd]
-    have hit : u∈support (turn d.val n (k+1) s) := by
-      apply writer_support (o.world.withAddCost Oracle.callCost) _ (u,w)
-      change (_,_)∈support (o.run (turn d.val n (k+1) s));rw [counted_turn];simp [u,w]
-    have pc : s.pc=wordPC (head d.val) := by simpa only [Nat.succ_ne_zero,ite_false] using ent.pc
-    have regs:=ent.live (by omega)
-    obtain ⟨r',p'⟩:= rows_post (flag d.val) w n _ _ s rowsEnd regs pc (by dsimp [w];omega) rowsHit
-    have rowM := rows_content o msg salts before (flag d.val) n w _ (by dsimp [w];omega) (by omega) s regs m
-    have endM : u.mem=rowsEnd.mem := (edge_post d _ _ rowsEnd (by omega) lim r' p').2.1
-    have result := ih (n-w) u (turn_post d _ _ _ _ lim inv ent hit) (by omega)
-      (by dsimp [w];omega) (level_mem_congr endM rowM)
-    simpa only [fixedPasses] using result
+    have hbounds : w ≤ n ∧ n < 65536 := by subst hw; unfold uGroups uWidth at *; omega
+    let rowsEnd := fixedRows o w n s
+    let u := fixedTurn o n (k + 1) s
+    have hit : u ∈ support (turn n (k + 1) s) := by
+      apply writer_support (o.world.withAddCost Oracle.callCost) _ (u, uWidth)
+      change (_, _) ∈ support (o.run (turn n (k + 1) s)); rw [counted_turn]; simp [u]
+    have regs := base_cursor_row s ent.base ent.cur
+    have rowM := rows_content o msg salts before false n w 0 hbounds.1 hbounds.2 s regs m
+    have endM : u.mem = rowsEnd.mem := by dsimp [u, rowsEnd, fixedTurn, passEndState]; subst hw; rfl
+    have sub_eq : n - uWidth = n - w := by rw [hw]
+    have result := ih (n - w) u (turn_post w hw n k s u lim inv ent hit) (by omega)
+      (by rw [Nat.succ_mul] at inv; omega) (level_mem_congr endM rowM)
+    simpa only [fixedPasses, sub_eq] using result
+
+theorem passes_content (o : Oracle) (msg : Message) (salts : CompleteSaltTape) (before : Memory)
+    (n k : Nat) (s : MachineState) (ent : PassEntry n k s)
+    (lim : k ≤ uGroups) (inv : n = k * uWidth)
+    (m : LevelMem (QuartetCommit.physicalHeap o msg salts) before n s) :
+    LevelMem (QuartetCommit.physicalHeap o msg salts) before 0 (fixedPasses o n k s) :=
+  passes_content_gen uWidth rfl o msg salts before n k s ent lim inv m
 
 end CommitGolfCandidate.W64.Upper
