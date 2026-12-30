@@ -157,13 +157,13 @@ def rebuilding (td : TD) (p : Positions) : Trace := do
 noncomputable def rebuilt (o : Oracle) (td : TD) (p : Positions) := midState (fixedPositions o p p.card 0 (beginAt td p))
 
 theorem counted (o : Oracle) (td : TD) (p : Positions) :
-    o.run (rebuilding td p)=pure (rebuilt o td p,39*p.card) := by
+    o.run (rebuilding td p)=pure (rebuilt o td p,30*p.card) := by
   rw [rebuilding,oracle_run_bind,counted_positions,pure_bind];simp only [oracle_run_pure,pure_bind,Nat.add_zero,rebuilt]
 
 def replaySteps (p : Positions) := 55+OpeningCode.dispSteps (p.card%128)+posSteps p.card
 
 theorem replay_run (td : TD) (p : Positions) (nz : 0< p.card) :
-    Runs image (orig td p) (rebuilding td p) (replaySteps p) (39*p.card) := by
+    Runs image (orig td p) (rebuilding td p) (replaySteps p) (30*p.card) := by
   let st:=Handoff.start td p nz
   have cm:=cells td p nz
   have ind : IndexWords (beginAt td p) p:=index td p nz
@@ -208,8 +208,8 @@ private theorem allowance (p : Positions) :
   have q:=GroupedOpening.Layout2F.loop_steps_bound p p.card 0
   change 549755813888=_ ∧ _;unfold rest replaySteps;omega
 
-def price (p : Positions) := 67+OpeningCode.dispSteps (p.card%128)+posSteps p.card+273*p.card+loopCycles p p.card 0
-def calls (p : Positions) := 39*p.card+loopCalls p p.card 0
+def price (p : Positions) := 67+OpeningCode.dispSteps (p.card%128)+posSteps p.card+210*p.card+loopCycles p p.card 0
+def calls (p : Positions) := 30*p.card+loopCalls p p.card 0
 def writer (t : MachineState) (p : Positions) := loopTrace p p.card 0 (WriterFrame.writerStart (t.setPC (wordPC 732)))
 
 private theorem hand (td : TD) (p : Positions) (nz : 0< p.card) (s : MachineState) (h : s∈support (rebuilding td p)) :

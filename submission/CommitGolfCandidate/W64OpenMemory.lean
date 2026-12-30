@@ -73,10 +73,20 @@ theorem pairs (td : TD) (p : Positions) (pos : 0< p.card) : PairsAt (beginAt td 
     let off:=536870912+2048*(32*g+j)+136
     have eq : pairOffset g j=trapdoorBase+off := by dsimp [off,pairOffset,pairWord,trapdoorBase];omega
     rw [eq];exact input_trapdoor_slice _ actual_layout td p off 64 (by change off+64≤5100273664;dsimp [off];omega)
-  · intro g j k hg hj hk
+  · constructor
+    · intro g j hg hj
+      have length : LENGTH=16777216 := rfl
+      let n:=bridgeIndex g+j
+      have bound : n<9400000 := by unfold n bridgeIndex Slots.bridge;omega
+      rw [above td p pos _ 32 (by unfold bridgeWord treeWord;omega) (by unfold bridgeWord treeWord;omega),
+        show 8*bridgeWord g j=trapdoorBase+32*n by unfold n bridgeWord treeWord trapdoorBase;omega]
+      have h:=input_trapdoor_slice _ actual_layout td p (32*n) 32 (by change 32*n+32≤5100273664;omega)
+      rw [show 8*(32*n)=256*n by omega] at h
+      exact h
+    intro g j k hg hj hk
     have length : LENGTH=16777216 := rfl
     let n:=cacheIndex g j+k
-    have bound : n<5200000 := by unfold n cacheIndex Slots.stripe;omega
+    have bound : n<9400000 := by unfold n cacheIndex Slots.stripe;omega
     rw [show 8*cacheWord g j+32*k=8*treeWord n by unfold n cacheWord treeWord;omega,
       above td p pos _ 32 (by unfold treeWord;omega) (by unfold treeWord;omega),
       show 8*treeWord n=trapdoorBase+32*n by unfold treeWord trapdoorBase;omega]

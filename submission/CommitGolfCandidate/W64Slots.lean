@@ -20,8 +20,8 @@ def update {α : Type} (s : Nat → α) (i : Nat) (x : α) (j : Nat) : α :=
 def tags (s : Nat → Nat) (op : Op) := update s (dst op) (node op)
 
 def Safe (s : Nat → Nat) : Op → Prop
-  | .pair n d => 32 ≤ n ∧ n < 64 ∧ d < 5000000
-  | .parent n r d => 0 < n ∧ n < 32 ∧ s r = 2*n ∧ s (r+1) = 2*n+1 ∧ d < 5000000
+  | .pair n d => 32 ≤ n ∧ n < 64 ∧ d < 9200000
+  | .parent n r d => 0 < n ∧ n < 32 ∧ s r = 2*n ∧ s (r+1) = 2*n+1 ∧ d < 9200000
 
 def Valid (s : Nat → Nat) : List Op → Prop
   | [] => True
@@ -68,21 +68,21 @@ private theorem simulation {α : Type} (heap pair : Nat → α) (parent : Nat �
     · simp only [tags,update,if_neg same] at known ⊢
       simpa only [step,update,if_neg same] using agree i known
 
-/-- Each group keeps four pairs of 240-bit children in eight parity-specific stripes.
-The two stripes used by the left half are translated by 327680 cells. -/
-def stripe (l b : Nat) := 4194304 + 81920 * (2*(3-b) + l%2)
-def indexSlot (l i : Nat) := if i=0 then 0 else stripe l ((i-1)/2)+(i-1)%2
-def localNode (i : Nat) := if i=0 then 1 else 16+4*((i-1)/2)+(i-1)%2
+/-- The four height-one pairs sit in parity-specific banks. The left
+half adds the bridge displacement to the two even-bank distances. -/
+def stripe (l b : Nat) := 4210688 + 327680*(b%2) + 4374528*(1-b/2) + 81920*(l%2)
+def bridge (l : Nat) := 4374528 + 81920*(l%2)
+def indexSlot (l i : Nat) := if i=0 then 0 else if i<9 then stripe l ((i-1)/2)+(i-1)%2 else bridge l+(i-9)%2
+def localNode (i : Nat) := if i=0 then 1 else if i<9 then 16+4*((i-1)/2)+(i-1)%2 else 4+(i-9)%2
 
-def Space (l d : Nat) : Prop := d<4 ∨ (327680≤d ∧ d≤327683) ∨
+def Space (l d : Nat) : Prop := d<4 ∨ (bridge l≤d ∧ d≤bridge l+3) ∨
   (stripe l 0≤d ∧ d≤stripe l 0+2) ∨ (stripe l 1≤d ∧ d≤stripe l 1+2) ∨
   (stripe l 2≤d ∧ d≤stripe l 2+2) ∨ (stripe l 3≤d ∧ d≤stripe l 3+2)
 instance (l d : Nat) : Decidable (Space l d) := by unfold Space;infer_instance
 
-/-- Slots 0..3 and 327680..327683 form matching work areas. Each retained
-pair uses its next free cell to reduce the two depth-21 siblings in place.
-The last root is written to slot 0 in both lane parities. -/
+/-- Nodes 4 and 5 survive in the bridge since node 2 writes to the main arena. -/
 def schedule (l : Nat) : List Op :=
+  let e:=bridge l
   let a:=stripe l 0
   let c:=stripe l 1
   let b:=stripe l 2
@@ -95,33 +95,33 @@ def schedule (l : Nat) : List Op :=
   .pair 60 1, .parent 30 1 1, .pair 63 3, .pair 62 2,
   .parent 31 2 2, .parent 15 1 2, .pair 57 (d+1), .pair 56 d,
   .parent 28 d d, .pair 59 (d+2), .pair 58 (d+1), .parent 29 (d+1) (d+1),
-  .parent 14 d 1, .parent 7 1 1, .parent 3 0 1, .pair 37 327681,
-  .pair 36 327680, .parent 18 327680 327680, .pair 39 327682, .pair 38 327681,
-  .parent 19 327681 327681, .parent 9 327680 327681, .pair 33 (a+1), .pair 32 a,
+  .parent 14 d 1, .parent 7 1 1, .parent 3 0 1, .pair 37 (e+1),
+  .pair 36 e, .parent 18 e e, .pair 39 (e+2), .pair 38 (e+1),
+  .parent 19 (e+1) (e+1), .parent 9 e (e+1), .pair 33 (a+1), .pair 32 a,
   .parent 16 a a, .pair 35 (a+2), .pair 34 (a+1), .parent 17 (a+1) (a+1),
-  .parent 8 a 327680, .parent 4 327680 327680, .pair 45 327682, .pair 44 327681,
-  .parent 22 327681 327681, .pair 47 327683, .pair 46 327682, .parent 23 327682 327682,
-  .parent 11 327681 327682, .pair 41 (c+1), .pair 40 c, .parent 20 c c,
-  .pair 43 (c+2), .pair 42 (c+1), .parent 21 (c+1) (c+1), .parent 10 c 327681,
-  .parent 5 327681 327681, .parent 2 327680 0, .parent 1 0 0]
+  .parent 8 a e, .parent 4 e e, .pair 45 (e+2), .pair 44 (e+1),
+  .parent 22 (e+1) (e+1), .pair 47 (e+3), .pair 46 (e+2), .parent 23 (e+2) (e+2),
+  .parent 11 (e+1) (e+2), .pair 41 (c+1), .pair 40 c, .parent 20 c c,
+  .pair 43 (c+2), .pair 42 (c+1), .parent 21 (c+1) (c+1), .parent 10 c (e+1),
+  .parent 5 (e+1) (e+1), .parent 2 e 0, .parent 1 0 0]
 
 theorem schedule_valid (l : Nat) : Valid (fun _ => 0) (schedule l) := by
-  unfold schedule stripe;rcases (show l%2=0 ∨ l%2=1 by omega) with h|h <;> rw [h] <;> decide +kernel
+  unfold schedule stripe bridge;rcases (show l%2=0 ∨ l%2=1 by omega) with h|h <;> rw [h] <;> decide +kernel
 
 set_option maxHeartbeats 1600000 in
-theorem root_tag (l i : Nat) (hi : i<9) : (schedule l).foldl tags (fun _ => 0) (indexSlot l i) = localNode i := by
-  unfold schedule indexSlot stripe;rcases (show l%2=0 ∨ l%2=1 by omega) with h|h <;>
+theorem root_tag (l i : Nat) (hi : i<11) : (schedule l).foldl tags (fun _ => 0) (indexSlot l i) = localNode i := by
+  unfold schedule indexSlot stripe bridge;rcases (show l%2=0 ∨ l%2=1 by omega) with h|h <;>
     rw [h] <;> interval_cases i <;> decide +kernel
 
 theorem call_count (l : Nat) : (schedule l).length = 63 := rfl
 
-theorem root_correct (l i : Nat) (hi : i<9) {α : Type} (heap pair : Nat → α) (parent : Nat → α → α → α)
+theorem root_correct (l i : Nat) (hi : i<11) {α : Type} (heap pair : Nat → α) (parent : Nat → α → α → α)
     (pairs : ∀ n, 32 ≤ n → n < 64 → pair n = heap n)
     (parents : ∀ n, 0 < n → n < 32 → parent n (heap (2*n)) (heap (2*n+1)) = heap n)
     (mem : Nat → α) :
     (schedule l).foldl (step pair parent) mem (indexSlot l i) = heap (localNode i) := by
   have h := simulation heap pair parent pairs parents (schedule l) _ mem (schedule_valid l)
-    (by intro _ h; exact False.elim (h rfl)) (indexSlot l i) (by rw [root_tag l i hi];unfold localNode;split <;> omega)
+    (by intro _ h; exact False.elim (h rfl)) (indexSlot l i) (by rw [root_tag l i hi];unfold localNode;split_ifs <;> omega)
   rwa [root_tag l i hi] at h
 
 end CommitGolfCandidate.W64.Slots

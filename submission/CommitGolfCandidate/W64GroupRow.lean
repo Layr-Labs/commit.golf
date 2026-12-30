@@ -18,18 +18,18 @@ def sourceWord (g : Nat) : Op → Nat
   | .parent _ r _ => treeWord (g+r)
 
 def inRange : Op → Prop
-  | .pair n d => 32≤n ∧ n<64 ∧ d<5000000
-  | .parent n r d => 0<n ∧ n<32 ∧ r+1<5000000 ∧ d<5000000
+  | .pair n d => 32≤n ∧ n<64 ∧ d<9200000
+  | .parent n r d => 0<n ∧ n<32 ∧ r+1<9200000 ∧ d<9200000
 instance (op : Op) : Decidable (inRange op) := by cases op <;> unfold inRange <;> infer_instance
 
 theorem bounds (l : Nat) : ∀ op∈schedule l, inRange op := by
-  unfold schedule stripe;rcases (show l%2=0 ∨ l%2=1 by omega) with h|h <;> rw [h] <;> decide +kernel
+  unfold schedule stripe bridge;rcases (show l%2=0 ∨ l%2=1 by omega) with h|h <;> rw [h] <;> decide +kernel
 
 theorem spread (l : Nat) : ∀ op∈schedule l, Space l (dst op) := by
   unfold schedule
   have test : ∀ v : Fin 2, ∀ op∈schedule v.val, Space v.val (dst op) := by decide +kernel
   have e := test ⟨l%2,by omega⟩
-  simp only [schedule,Space,stripe,Fin.val_mk,Nat.mod_mod] at e ⊢
+  simp only [schedule,Space,stripe,bridge,Fin.val_mk,Nat.mod_mod] at e ⊢
   exact e
 
 structure Entry (s : MachineState) (g lane : Nat) (prev : Option Op) : Prop where
@@ -55,7 +55,7 @@ private theorem outWord (g : Nat) (op : Op) :
   change BitVec.ofNat 64 (8*treeWord g)+BitVec.ofNat 64 (32*dst op)=BitVec.ofNat 64 _
   rw [←BitVec.ofNat_add];apply congrArg;unfold treeWord;omega
 
-theorem dst_lt (op : Op) (h : inRange op) : dst op<5000000 := by cases op <;> simp_all [inRange,dst]
+theorem dst_lt (op : Op) (h : inRange op) : dst op<9200000 := by cases op <;> simp_all [inRange,dst]
 
 theorem inputs (s : MachineState) (g l : Nat) (prev : Option Op) (op : Op)
     (bound : g<131072) (shape : inRange op) (r : Entry s g l prev) (ok : valid l prev op=true) :

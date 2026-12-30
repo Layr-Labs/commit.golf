@@ -28,10 +28,10 @@ theorem tail_readonly : ∀ r j, Cmd.save r j ∉ tailOps := by
   intro r j;simp [tailOps]
 
 theorem init_regs (s : MachineState) (msg : s.getReg .x10=W 4294971448) (sel : s.getReg .x5=0)
-    (limit : s.getReg .x15=W 4294967296) (counter : s.getReg .x24=W 9126809632) :
+    (limit : s.getReg .x15=W 4294967296) (_counter : s.getReg .x24=W 9126809632) :
     let t := seq s initOps
-    Entry t (firstG 0) 0 none ∧ t.getReg .x16=262144 ∧ t.getReg .x24=W 9126809632 ∧
-      t.getReg .x15=W 10485760 := by
+    Entry t (firstG 0) 0 none ∧ t.getReg .x16=262144 ∧ t.getReg .x24=W 142606336 ∧
+      t.getReg .x15=W 139984896 := by
   let t := seq s initOps
   have reply0 : t.getReg .x14=W 536934512+s.getReg .x10 :=
     Sym.reg s initOps .x14 (.plus (.val 536934512) (.reg .x10)) (by decide +kernel)
@@ -51,18 +51,18 @@ theorem init_regs (s : MachineState) (msg : s.getReg .x10=W 4294971448) (sel : s
     rw [arena0]
     decide +kernel
   have constant (q : Reg) (v : Word) (check : (Sym.sym initOps).reg q=.val v) : t.getReg q=v := Sym.reg s initOps q (.val v) check
-  have same (q : Reg) (check : (Sym.sym initOps).reg q=.reg q) : t.getReg q=s.getReg q := Sym.reg s initOps q (.reg q) check
-  refine ⟨⟨?_,?_,?_,?_,?_,?_⟩,?_,(same .x24 (by decide +kernel)).trans counter,constant .x15 10485760 (by decide +kernel)⟩
+  refine ⟨⟨?_,?_,?_,?_,?_,?_⟩,?_,constant .x24 142606336 (by decide +kernel),constant .x15 139984896 (by decide +kernel)⟩
   · intro r v hit
     cases r <;> simp only [table,Option.bind_none,Option.map_none,Option.some.injEq,reduceCtorEq] at hit
     all_goals subst v
     case x14 => exact reply
     case x12 => exact arena'
-    case x15 => exact constant .x15 10485760 (by decide +kernel)
-    case x3 => exact constant .x3 134217696 (by decide +kernel)
-    case x17 => exact constant .x17 136839136 (by decide +kernel)
-    case x28 => exact constant .x28 139460608 (by decide +kernel)
-    case x31 => exact constant .x31 142082048 (by decide +kernel)
+    case x24 => exact constant .x24 142606336 (by decide +kernel)
+    case x15 => exact constant .x15 139984896 (by decide +kernel)
+    case x3 => exact constant .x3 145227744 (by decide +kernel)
+    case x17 => exact constant .x17 147849184 (by decide +kernel)
+    case x28 => exact constant .x28 134742016 (by decide +kernel)
+    case x31 => exact constant .x31 137363456 (by decide +kernel)
     case x8 => exact constant .x8 65536 (by decide +kernel)
     case x19 => exact constant .x19 69632 (by decide +kernel)
     case x23 => exact constant .x23 73728 (by decide +kernel)

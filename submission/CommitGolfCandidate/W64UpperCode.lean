@@ -21,22 +21,22 @@ def setup : Nat → List Instr
   | _ => []
 
 def start : Nat → Nat
-  | 15 => 231320
-  | 14 => 237467
-  | 13 => 243614
-  | 12 => 249761
-  | 11 => 252836
-  | 10 => 255911
-  | 9 => 257450
-  | 8 => 258989
-  | 7 => 260525
-  | 6 => 261293
-  | 5 => 261677
-  | 4 => 261869
-  | 3 => 261965
-  | 2 => 262013
-  | 1 => 262037
-  | 0 => 262049
+  | 15 => 231322
+  | 14 => 237469
+  | 13 => 243616
+  | 12 => 249763
+  | 11 => 252838
+  | 10 => 255913
+  | 9 => 257452
+  | 8 => 258991
+  | 7 => 260527
+  | 6 => 261295
+  | 5 => 261679
+  | 4 => 261871
+  | 3 => 261967
+  | 2 => 262015
+  | 1 => 262039
+  | 0 => 262051
   | _ => 0
 
 def count (d : Nat) := 2^d
@@ -49,7 +49,7 @@ def body : List Instr := [.ECALL,.LHU .x31 .x12 28,.AND .x31 .x31 .x1,.SW .x12 .
     .ADDI .x10 .x10 4032,.ADDI .x12 .x12 4064]
 def edge (d : Nat) : List Instr := [.BEQ .x10 .x20 8,.JAL .x0 (backImm d)]
 
-def raw (i : Nat) := if h : i < 262066 then Artifact.commitCode.get 32 ⟨i,h⟩ else 0
+def raw (i : Nat) := if h : i < 262068 then Artifact.commitCode.get 32 ⟨i,h⟩ else 0
 
 def testedSetup (d : Nat) := (List.range (setup d).length).all fun j =>
   Manifest.decodeBase (raw (start d+j)) == some ((setup d)[j]?.getD .EBREAK)

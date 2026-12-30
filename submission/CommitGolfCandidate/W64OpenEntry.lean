@@ -64,8 +64,8 @@ theorem entry_regs (s : MachineState) (initial : s.pc=4096) (nz : s.getReg .x16 
     t.getReg .x30=32768 ∧ t.getReg .x4=4096 ∧
     t.getReg .x31=(s.getReg .x16 <<< (3:Nat))+s.getReg .x13 ∧ t.getReg .x17=s.getReg .x13 ∧
     t.getReg .x11=64 ∧ t.getReg .x13=0 ∧ t.getReg .x5=s.getReg .x5 ∧
-    t.getReg .x24=2621440 ∧ t.getReg .x22=7864320 ∧
-    t.getReg .x9=4439150624 ∧ t.getReg .x8=4441772064 ∧
+    t.getReg .x24=2621440 ∧ t.getReg .x22=145227776 ∧
+    t.getReg .x9=4437053472 ∧ t.getReg .x8=4439674912 ∧
     t.getReg .x29=(s.getReg .x16 &&& 127#64) ∧ t.getReg .x3=wordPC V := by
   have p := entry_pc s initial nz 34 (by decide)
   refine ⟨p,?_⟩

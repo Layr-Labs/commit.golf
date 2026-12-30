@@ -19,15 +19,15 @@ theorem pairRead (s : MachineState) (a : Nat) :
 def cellAddr (base j : Nat) := base+32*j
 
 structure CellView (s : MachineState) (base : Nat) (bank : Nat → BitVec 256) : Prop where
-  small : base+32*5000000 ≤ 2^64
-  live : ∀ j<5000000, readBuffer s (cellAddr base j) 32=bank j
+  small : base+32*9200000 ≤ 2^64
+  live : ∀ j<9200000, readBuffer s (cellAddr base j) 32=bank j
 
-theorem CellView.pair {s base bank} (h : CellView s base bank) {j : Nat} (hj : j+1<5000000) :
+theorem CellView.pair {s base bank} (h : CellView s base bank) {j : Nat} (hj : j+1<9200000) :
     readBuffer s (cellAddr base j) 64=bank (j+1) ++ bank j := by
   rw [pairRead,show cellAddr base j+32=cellAddr base (j+1) by unfold cellAddr;omega,h.live _ hj,h.live _ (by omega)]
 
 theorem CellView.update {s base bank} (h : CellView s base bank) {t : MachineState}
-    (j : Nat) (hj : j<5000000) (x : BitVec 256)
+    (j : Nat) (hj : j<9200000) (x : BitVec 256)
     (write : t.mem=(writeBits s (BitVec.ofNat 64 (cellAddr base j)) x).mem) :
     CellView t base (fun k=>if k=j then x else bank k) := by
   refine ⟨h.small,?_⟩
@@ -45,7 +45,7 @@ theorem CellView.update {s base bank} (h : CellView s base bank) {t : MachineSta
 The caller supplies the actual write effect after the appropriate width projection. -/
 theorem record_step {s t : MachineState} {base : Nat} {bank : Nat → BitVec 256}
     {q : Nat → BitVec 256} {join : Nat → BitVec 256 → BitVec 256 → BitVec 256}
-    (v : CellView s base bank) (op : Slots.Op) (room : Slots.dst op < 5000000)
+    (v : CellView s base bank) (op : Slots.Op) (room : Slots.dst op < 9200000)
     (wrote : t.mem = (writeBits s (BitVec.ofNat 64 (cellAddr base (Slots.dst op)))
       (match op with | .pair n _ => q n | .parent n r _ => join n (bank r) (bank (r+1)))).mem) :
     CellView t base (Slots.step q join bank op) :=

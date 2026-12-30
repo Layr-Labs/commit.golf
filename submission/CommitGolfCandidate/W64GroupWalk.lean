@@ -147,22 +147,22 @@ private theorem witness {s g l prev op t} (hit : t ∈ support (row s g l prev o
 def Apart (g l a n : Nat) : Prop := ∀ d, Space l d →
   a+n≤8*treeWord (g+d) ∨ 8*treeWord (g+d)+32≤a
 
-theorem above {g l a n : Nat} (bound : g<131072) (high : 4500000000≤a) : Apart g l a n := by
-  intro d hd;unfold Space stripe at hd;right;unfold treeWord;omega
+theorem above {g l a n : Nat} (bound : g<131072) (high : 4700000000≤a) : Apart g l a n := by
+  intro d hd;unfold Space stripe bridge at hd;right;unfold treeWord;omega
 
 set_option maxHeartbeats 2400000 in
-/-- Any later group stays off all nine retained cells. Different parities
+/-- Any later group stays off all eleven retained cells. Different parities
     have separate stripes; same-parity groups are at least two cells apart. -/
 theorem untouched {g l u v i : Nat} (lo : 65536≤g) (hi : u<131072) (later : g<u)
-    (par : l%2=g%2) (par' : v%2=u%2) (idx : i<9) :
+    (par : l%2=g%2) (par' : v%2=u%2) (idx : i<11) :
     Apart u v (8*treeWord (g+indexSlot l i)) 32 := by
   intro d hd
-  unfold Space stripe at hd
-  unfold indexSlot stripe treeWord
+  unfold Space stripe bridge at hd
+  unfold indexSlot stripe bridge treeWord
   have far : l%2=v%2 → g+2≤u := by omega
   rcases (show l%2=0 ∨ l%2=1 by omega) with a|a <;>
     rcases (show v%2=0 ∨ v%2=1 by omega) with b|b <;>
-    interval_cases i <;> simp only [a,b] at hd ⊢ <;> split <;> omega
+    interval_cases i <;> simp only [a,b] at hd ⊢ <;> split_ifs <;> omega
 
 structure Effect (g l : Nat) (s t : MachineState) (steps : Nat) : Prop where
   pc : t.pc=s.pc+BitVec.ofNat 64 (4*steps)
@@ -251,7 +251,7 @@ theorem listed_schedule (copy : Fin 4) (lane : Fin 64) :
   intro j bound s pc
   have hj : j<GroupCode.width lane.val := length lane ▸ bound
   let ix := GroupCode.startWord copy lane.val+j
-  have inside : ix<262066 := by
+  have inside : ix<262068 := by
     have copyLt := copy.isLt
     have := lane.isLt
     have bump_bound : GroupCode.bump lane.val ≤ 1 := by
@@ -263,7 +263,7 @@ theorem listed_schedule (copy : Fin 4) (lane : Fin 64) :
     rw [pc,wordPC,wordPC,←BitVec.ofNat_add];apply congrArg;dsimp [ix];omega
   rw [W64.fetched (Artifact.submission.image .commit) Artifact.commitCode rfl s ix inside (by omega) addr]
   have dec := decoded copy lane j hj
-  change Manifest.decodeBase (if h : ix<262066 then Artifact.commitCode.get 32 ⟨ix,h⟩ else 0)=_ at dec
+  change Manifest.decodeBase (if h : ix<262068 then Artifact.commitCode.get 32 ⟨ix,h⟩ else 0)=_ at dec
   simp only [dite_eq_left inside,List.getElem?_eq_getElem bound,Option.getD_some,Manifest.decodeBase] at dec
   cases e : decodeInstruction (Artifact.commitCode.get 32 ⟨ix,inside⟩) with
   | none => simp [e] at dec

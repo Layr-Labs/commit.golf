@@ -21,7 +21,7 @@ theorem lane_content (o : Oracle) (msg : Message) (salts : CompleteSaltTape) (g 
     (r : Entry s g l none) (stride : s.getReg .x16=262144)
     (par : l%2=g%2) (inputs : ∀ j<k, ∀ n, 32≤n → n<64 → readBuffer s (unitAddr (g+j) n) 64 =
       Replay.children (QuartetCommit.physicalHeap o msg salts) (indexAt (g+j) n)) :
-    ∀ j<k, ∀ i, i<9 → nodeDigest (laneEnd o g l k s) (g+j+indexSlot (g+j) i)=
+    ∀ j<k, ∀ i, i<11 → nodeDigest (laneEnd o g l k s) (g+j+indexSlot (g+j) i)=
       QuartetCommit.physicalHeap o msg salts (indexAt (g+j) (localNode i)) := by
   induction k generalizing g l s with
   | zero => intro j h;omega
@@ -43,9 +43,9 @@ theorem lane_content (o : Oracle) (msg : Message) (salts : CompleteSaltTape) (g 
     | zero =>
       simp only [Nat.add_zero]
       have core := group_root o msg salts g ⟨l,by omega⟩ s lo (by omega) r (inputs 0 (by omega)) i hi₁
-      rw [show indexSlot g i=indexSlot l i by unfold indexSlot stripe;rw [par]]
+      rw [show indexSlot g i=indexSlot l i by unfold indexSlot stripe bridge;rw [par]]
       have later := lane_post (g+1) (l+1) k u _ (by omega) (by omega) (by omega) ne st (lane_supported o _ _ _ u)
-      exact (later.outside _ 32 (by unfold treeWord indexSlot stripe;split <;> omega)
+      exact (later.outside _ 32 (by unfold treeWord indexSlot stripe bridge;split_ifs <;> omega)
         (fun j hj => untouched lo (by omega) (by omega) par (by omega) hi₁)).trans core
     | succ j =>
       rw [show g+(j+1)=g+1+j by omega]

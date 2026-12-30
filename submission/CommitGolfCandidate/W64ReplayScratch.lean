@@ -13,13 +13,24 @@ attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.deco
 def place (g : Nat) (a : Job) (v : BitVec 256) (heap : Heap) : Heap :=
   fun i => if a.dst=0 ∧ i=node g a.h a.j then v else heap i
 
+def stored (g : Nat) (a : Job) (s : MachineState) (y : BitVec 256) :=
+  if takeBank a then readBuffer s (8*bridgeWord g a.j) 32 else saved a.h y
+
 theorem written {g p a s m} (hg : g<65536) (b : Ready g p s) (ok : Good m p a) (y : BitVec 256) :
-    (after g p a s y).mem=(writeBits s (wordAddress (target g a)) (saved a.h y)).mem := by
-  have r:=inputs b hg ok
-  have update : (after g p a s y).mem=(writeBits (Straight.seq s (setup (g%2) p a)) (wordAddress (target g a)) (saved a.h y)).mem := by
-    unfold after raw saved;split
-    · rfl
-    · exact Hash.masked_memory _ _ _ r.target r.dstRange
+    (after g p a s y).mem=(writeBits s (wordAddress (target g a)) (stored g a s y)).mem := by
+  let t:=Straight.seq s (setup (g%2) p a)
+  have update : (after g p a s y).mem=(writeBits t (wordAddress (target g a)) (stored g a s y)).mem := by
+    by_cases hit : takeBank a
+    · have src:=bridge_range hg (bank_limit hit)
+      have dst:=target_below hg ok
+      have reg := b.toPinned.keep (setup_keeps (g%2) s p a)
+      have e:=moving_mem t a.j _ _ (bank_limit hit) (bridge_addr reg _) (setup_target b hg ok) src.2 (by omega)
+      rw [read_buffer_memory_congr t s (setup_mem ..)] at e
+      simpa only [after,stored,hit,ite_true] using e
+    · have r:=inputs hit b hg ok
+      simp only [after,stored,hit,ite_false,raw,saved];split
+      · rfl
+      · exact Hash.masked_memory _ _ _ r.target r.dstRange
   rw [update]
   exact write_bits_memory_congr _ _ _ _ (setup_mem ..)
 
@@ -29,7 +40,7 @@ private theorem read_here (s : MachineState) (n : Nat) (y : BitVec 256) :
     write_bits_digest (bits:=256) s (8*n) 0 y (by decide) (by decide)
 
 theorem store {g p a s m origin heap} (hg : g<65536) (b : Ready g p s) (ok : Good m p a) (y : BitVec 256)
-    (old : MemoryAt origin s heap) : MemoryAt origin (after g p a s y) (place g a (saved a.h y) heap) := by
+    (old : MemoryAt origin s heap) : MemoryAt origin (after g p a s y) (place g a (stored g a s y) heap) := by
   have nb:=range_node hg ok.1 ok.2.1
   have sm:=ok.2.2.1
   have upd:=written hg b ok y
@@ -62,7 +73,7 @@ variable {w : Nat} (o : Oracle) (td : BitVec w) (g : Nat)
     trapdoors the two cached children need not agree with a recomputation. -/
 def value (large : Bool) : Nat → Nat → BitVec 256
   | 0,j => o.compression (serializedPair td (32*g+j))
-  | h+1,j => projectReply (o.compression (if Cached large (h+1) j then
+  | h+1,j => if Stored large (h+1) j then bridgeVal td g j else projectReply (o.compression (if Cached large (h+1) j then
       cachedVal td g j 1 ++ cachedVal td g j 0
     else value large h (2*j+1) ++ value large h (2*j)))
 
@@ -75,7 +86,17 @@ def Scratch (s : MachineState) (m : Tags) := ∀ k, 1≤k → k≤6 → ∀ h j 
 
 theorem query_value {p a s m origin heap} (hg : g<65536) (ok : Good m p a) (old : MemoryAt origin s heap)
     (pairs : PairsAt origin td) (sc : Scratch o td g s m) :
-    saved a.h (o.compression (ask g a s))=value o td g a.large a.h a.j := by
+    stored g a s (o.compression (ask g a s))=value o td g a.large a.h a.j := by
+  unfold stored
+  by_cases resident : takeBank a
+  · have hj:=bank_limit resident
+    have bound:=bridge_range hg hj
+    have hx:=resident.1
+    have bank : Stored a.large (2+1) a.j := by rw [←show a.h=2+1 from hx];exact resident
+    rw [ite_eq_left resident,hx,value,ite_eq_left bank]
+    exact (old.outside (8*bridgeWord g a.j) 32 (by omega) (Or.inr (by omega)) (Or.inr (by unfold bridgeWord treeWord;omega))).trans
+      (pairs.2.1 g a.j hg hj)
+  rw [ite_eq_right resident]
   unfold ask source saved
   cases e : a.h with
   | zero =>
@@ -85,11 +106,11 @@ theorem query_value {p a s m origin heap} (hg : g<65536) (ok : Good m p a) (old 
         (Or.inr (by unfold pairWord;omega))).trans (pairs.1 g a.j hg j)
     rw [if_pos rfl,eq,value];rfl
   | succ h =>
-    rw [if_neg (by omega),value]
+    rw [if_neg (by omega),value,ite_eq_right (show ¬Stored a.large (h+1) a.j by rw [←e];exact resident)]
     by_cases hit : Cached a.large a.h a.j
     · have get (k : Nat) (hk : k<2) : readBuffer s (8*cacheWord g a.j+32*k) 32=cachedVal td g a.j k := by
         have j := hit.2.2
-        apply Eq.trans _ (pairs.2 g a.j k hg j hk)
+        apply Eq.trans _ (pairs.2.2 g a.j k hg j hk)
         apply old.outside
         · unfold cacheWord cacheIndex Slots.stripe treeWord;omega
         · right;unfold cacheWord cacheIndex Slots.stripe treeWord;omega
@@ -102,7 +123,7 @@ theorem query_value {p a s m origin heap} (hg : g<65536) (ok : Good m p a) (old 
       rw [x,y]
       apply congrArg (fun z : BitVec 512 => projectReply (o.compression z))
       symm;apply ite_eq_left;rwa [←e]
-    · obtain ⟨lo,hi,l,r⟩:=ok.2.2.2.2.2 (by omega) hit
+    · obtain ⟨lo,hi,l,r⟩:=ok.2.2.2.2.2 (by omega) resident hit
       rw [e,Nat.add_sub_cancel] at l r
       simp only [ite_eq_right (show ¬Cached a.large (h+1) a.j by rwa [←e])]
       rw [read_compression_halves _ _ (by unfold slot;omega),
@@ -112,7 +133,7 @@ theorem query_value {p a s m origin heap} (hg : g<65536) (ok : Good m p a) (old 
       symm;apply ite_eq_right;rwa [←e]
 
 theorem update_scratch {p a s m} (hg : g<65536) (b : Ready g p s) (ok : Good m p a) (y : BitVec 256)
-    (sc : Scratch o td g s m) (eq : saved a.h y=value o td g a.large a.h a.j) : Scratch o td g (after g p a s y) (put m a) := by
+    (sc : Scratch o td g s m) (eq : stored g a s y=value o td g a.large a.h a.j) : Scratch o td g (after g p a s y) (put m a) := by
   intro k lo hi h j b₀ tag
   rw [read_buffer_memory_congr _ _ (written hg b ok y),eq]
   unfold put at tag
@@ -136,7 +157,7 @@ theorem roll_memory {p s m origin heap} {xs : List Job} (hg : g<65536) (b : Read
     have val:=query_value o td g hg ok.1 old pairs sc
     let y:=o.compression (ask g a s)
     have mem:=store hg b ok.1 y old
-    rw [show saved a.h y=_ from val] at mem
+    rw [show stored g a s y=_ from val] at mem
     exact ih (after_ready hg b ok.1 y) ok.2 mem (update_scratch o td g hg b ok.1 y sc val)
 end
 end CommitGolfCandidate.W64.ReplayStep

@@ -1,28 +1,20 @@
-# W64: one back edge for four lane tiles
+# W64: retain a height-three pair for the opening pass
 
-Starting from product `98b47203-ee48-4b1c-a511-ca40fd3856c9`, the two original
-tracks use the same machine images, 64-byte compression, eight-cycle primitives
-and 72,159-byte opening format. Neither the oracle schedule nor the retained
-cells, projection widths, checker or security assumptions change.
+The original-track RV64 commitment uses a 181,000-word first pass and four
+unrolled copies of the 64-group tile. For each group, the left reduction
+already produces nodes 4 and 5 side by side. Now they survive in parity-specific
+bands instead of being overwritten by the next group. The high bank base doubles
+as the scaled loop end. One setup word and one shift per 256 groups pay for the
+change. The upper tree and the checker are unchanged.
 
-| Full commitment | Batch opening | Prover cycles | Proof bytes | Product |
-| ---: | ---: | ---: | ---: | ---: |
-| 502,897,375 | 120,442 | 503,017,817 | 72,159 | 36,297,262,656,903 |
+At opening time every path uses one of these nodes. The machine either copies
+the height-three sibling into the writer heap, or copies the left child of the
+height-four sibling into scratch and computes its right child. Each copy uses
+four aligned LD/SD pairs. All 64 variants execute 115 instructions in the replay
+body, with 30 public calls. The selected digest is copied verbatim even for an
+arbitrary trapdoor; only the honest-input theorem uses its tree interpretation.
 
-The commitment image has 262,066 words. Remove two unreachable gaps and a
-dead post-halt suffix. Reuse the space and fold the upper passes at depths
-15 through 9 to widths 1,024, 1,024, 1,024, 512, 512, 256, 256. This costs 88
-cycles including both new loop setups. Four consecutive 12,560-word tiles
-now run with one latch, saving 1,536 cycles. `W64GroupBytesLo`, `Mid` and `Hi`
-check the words in all four copies. `W64GroupWalk` through `W64BlockContent`
-connect them to the tile semantics and account for fallthroughs and exits.
-`W64UpperCode` and `W64UpperLevels` certify the new upper layout and totals.
-
-The opening epilogue shifts x19 once into x22. It uses the result twice,
-first in reconstructing the heap pointer x9, then in computing the salt
-pointer x22. `W64ReplayMachine` and `W64OpeningExecution` certify the saved
-instruction and relocated key-copy sequence. `W64OpenEntry` factors the
-unchanged dispatch arithmetic out of the register and execution proofs.
-
-Run `python3 verifier/check_submission.py submission` and `python3 scripts/run.py`
-for product, or use `submission-pareto` and `--track pareto` for Pareto.
+Commitment: 262,068 words, 198,601,700 steps, 43,470,847 public calls,
+502,897,632 cycles including private sampling. Opening bound: 110,074 cycles.
+With the same 72,159-byte proof bound this gives 503,007,706 prover cycles and
+product 36,296,533,057,254. The two track directories are identical.

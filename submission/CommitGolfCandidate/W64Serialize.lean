@@ -18,7 +18,7 @@ theorem serialize (parents : MachineState) (o : Oracle) (m : Message) (k : BitVe
     (heapReg : parents.getReg .x9=4294971424) (outReg : parents.getReg .x8=4294971392)
     (lower : ∀ n, 0<n → n<131072 →
       nodeDigest parents n=QuartetCommit.physicalHeap o m (Grouped.chainSalts o k) n)
-    (cache : ∀ g, 65536≤g → g<131072 → ∀ i, i<9 →
+    (cache : ∀ g, 65536≤g → g<131072 → ∀ i, i<11 →
       nodeDigest parents (g+Slots.indexSlot g i)=
         QuartetCommit.physicalHeap o m (Grouped.chainSalts o k) (Slots.indexAt g (Slots.localNode i)))
     (ready : Grouped.TailReady o (pinnedFullLeafDigests (BiPermutation.equiv Block o.permutation) m
@@ -42,7 +42,7 @@ theorem serialize (parents : MachineState) (o : Oracle) (m : Message) (k : BitVe
   refine ⟨?_,node,facts.2.2.1,facts.2.2.2⟩
   intro g lo hi i h
   let n:=g+Slots.indexSlot g i
-  have bound : n<5200000 := by unfold n Slots.indexSlot Slots.stripe;split <;> omega
+  have bound : n<9400000 := by unfold n Slots.indexSlot Slots.stripe Slots.bridge;split_ifs <;> omega
   have slice := read_buffer_slice (rootPrefix parents 10) 4294971424 Grouped.actual.sizes.trapdoor (32*n) 32
     (by change 32*n+32≤5100273664;omega)
   rw [show 8*(32*n)=256*n by omega,show 4294971424+32*n=8*treeWord n by unfold treeWord;omega] at slice

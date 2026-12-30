@@ -52,7 +52,7 @@ theorem physical (o : Oracle) (m : Message) (k : Key) :
   · intro n pos hi;exact value.nodes n pos hi
   · intro g lo hi i h
     let n:=g+Slots.indexSlot g i
-    have cap : 65536≤n ∧ n<5200000 := by unfold n Slots.indexSlot Slots.stripe;split <;> omega
+    have cap : 65536≤n ∧ n<9400000 := by unfold n Slots.indexSlot Slots.stripe Slots.bridge;split_ifs <;> omega
     apply Eq.trans _ (nodes g lo hi i h)
     change readBuffer (terminal o m k) (8*treeWord n) 32 = readBuffer s (8*treeWord n) 32
     apply aligned_buffer_eq _ _ _ (by decide)

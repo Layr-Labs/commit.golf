@@ -113,7 +113,7 @@ theorem group_root (o : Oracle) (msg : Message) (salts : CompleteSaltTape)
     (g : Nat) (l : Fin 64) (s : MachineState) (lo : 65536≤g) (hi : g<131072) (r : Entry s g l.val none)
     (pairs : ∀ n, 32≤n → n<64 → readBuffer s (unitAddr g n) 64 =
       Replay.children (QuartetCommit.physicalHeap o msg salts) (indexAt g n)) :
-    ∀ i, i<9 → nodeDigest (endState o g l.val s) (g+indexSlot l.val i)=
+    ∀ i, i<11 → nodeDigest (endState o g l.val s) (g+indexSlot l.val i)=
       QuartetCommit.physicalHeap o msg salts (indexAt g (localNode i)) := by
   intro i hi₁
   let bank := fun j => readBuffer s (cellAddr (arena g) j) 32
@@ -121,7 +121,7 @@ theorem group_root (o : Oracle) (msg : Message) (salts : CompleteSaltTape)
   have v : View s g inp bank := ⟨⟨by unfold arena treeWord;omega,fun _ _ => rfl⟩,fun _ _ _ => rfl⟩
   have view := walk_view o g l.val none (schedule l.val) s inp bank lo hi r (live_addresses l) (bounds l.val) (spread l.val) v
   let t := fixed o g l.val none (schedule l.val) s
-  have root := view.cells.live (indexSlot l.val i) (by unfold indexSlot stripe;split <;> omega)
+  have root := view.cells.live (indexSlot l.val i) (by unfold indexSlot stripe bridge;split_ifs <;> omega)
   have physical := physical_root l.val i hi₁ o msg salts g lo hi bank inp pairs
   have loc : cellAddr (arena g) (indexSlot l.val i)=8*treeWord (g+indexSlot l.val i) := by unfold cellAddr arena treeWord;omega
   unfold nodeDigest

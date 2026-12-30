@@ -39,11 +39,12 @@ def table (lane : Nat) (prev : Option Op) : Reg → Option Ptr
   | .x10 => prev.bind afterInput
   | .x12 => some (match prev with | none => ⟨.arena,lead⟩ | some op => output op)
   | .x14 => some ⟨.reply,BitVec.ofNat 64 (replyBias lane)⟩
-  | .x15 => some ⟨.num,10485760⟩
-  | .x3 => some ⟨.num,134217696⟩
-  | .x17 => some ⟨.num,136839136⟩
-  | .x28 => some ⟨.num,139460608⟩
-  | .x31 => some ⟨.num,142082048⟩
+  | .x24 => some ⟨.num,142606336⟩
+  | .x15 => some ⟨.num,139984896⟩
+  | .x3 => some ⟨.num,145227744⟩
+  | .x17 => some ⟨.num,147849184⟩
+  | .x28 => some ⟨.num,134742016⟩
+  | .x31 => some ⟨.num,137363456⟩
   | .x8 => some ⟨.num,65536⟩
   | .x19 => some ⟨.num,69632⟩
   | .x23 => some ⟨.num,73728⟩
@@ -210,18 +211,23 @@ def src (lane : Nat) (prev : Option Op) : Op → Move
       if q<31 then .logic (far (32-d)) false else .logic (far (16+d)) true
     else .regs .x14 (far d) (q<31 || d=32)
 
-/-- x15 is the distance between the two four-slot work areas.
-x3/x17 and x28/x31 translate the same local positions in either area. -/
+/-- x15 and x24 address the even and odd bridge banks respectively.
+Both left subtrees use fixed offsets from the selected bridge. -/
 def outMove (l : Nat) (prev : Option Op) (op : Op) : Move :=
   let x := if l%2=0 then Reg.x3 else Reg.x17
   let y := if l%2=0 then Reg.x28 else Reg.x31
+  let z := if l%2=0 then Reg.x15 else Reg.x24
   match node op with
-  | 33 | 49 => .regs .x12 y false
-  | 41 | 57 => .regs .x12 x false
-  | 37 => .regs .x12 .x15 false
-  | 8 | 12 => .regs .x10 y true
-  | 10 | 14 => .regs .x10 x true
-  | 2 => .regs .x10 .x15 true
+  | 33 => .regs .x12 .x28 false
+  | 49 => .regs .x12 y false
+  | 41 => .regs .x12 .x3 false
+  | 57 => .regs .x12 x false
+  | 37 => .regs .x12 z false
+  | 8 => .regs .x10 .x28 true
+  | 12 => .regs .x10 y true
+  | 10 => .regs .x10 .x3 true
+  | 14 => .regs .x10 x true
+  | 2 => .regs .x10 z true
   | _ => cell prev (dst op)
 
 def postSrc (tab : Reg → Option Ptr) (op : Op) (q : Reg) :=

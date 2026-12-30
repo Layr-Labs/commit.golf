@@ -18,7 +18,7 @@ private theorem index_children (g n : Nat) (pos : 0<n) (small : n<32) :
   unfold indexAt
   split_ifs <;> dsimp only <;> omega
 
-theorem physical_root (l i : Nat) (hi₁ : i<9) (o : Oracle) (msg : Message) (salts : CompleteSaltTape)
+theorem physical_root (l i : Nat) (hi₁ : i<11) (o : Oracle) (msg : Message) (salts : CompleteSaltTape)
     (g : Nat) (lo : 65536 ≤ g) (hi : g < 131072) (mem : Nat → BitVec 256)
     (pairInput : Nat → BitVec 512)
     (pairs : ∀ n, 32 ≤ n → n < 64 →
