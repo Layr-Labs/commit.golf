@@ -43,7 +43,7 @@ def exitRegs : List HOp := [
   .addi .x11 .x11 3817,
   .addi .x5 .x0 1,
   .addi .x10 .x0 0]
-theorem exitRegsFacts : hValid (emptyRegs) exitRegs ∧ scan 50632 (exitRegs.map HOp.code) ∧ (exitRegs.map HOp.code).length=4 ∧ clocks (exitRegs.map HOp.code)=4 := by decide +kernel
+theorem exitRegsFacts : hValid (emptyRegs) exitRegs ∧ scan 50634 (exitRegs.map HOp.code) ∧ (exitRegs.map HOp.code).length=4 ∧ clocks (exitRegs.map HOp.code)=4 := by decide +kernel
 def bootRegs:=hFinal abiRegs fastSetup
 def expected (r : Reg) : Option Word := match r with
   | .x9=>some (W (indexBase+1024)) | .x19 | .x15=>some (W proofBase) | .x24=>some 512 | .x25=>some 8 | .x20=>none

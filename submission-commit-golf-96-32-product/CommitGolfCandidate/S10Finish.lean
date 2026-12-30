@@ -12,8 +12,8 @@ private theorem lowBits (old v : Word) (j : Nat) (h : j<32) :
   interval_cases j <;> simp (config:={decide:=true}) [replaceWord32]
 
 theorem flush (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (s : MachineState)
-    (ip : s.pc=pcAt 50631) (frame : CapFrame td ps tree salt 171 s) :
-    ∃ z,Runs .opening s z 1 1 ∧ z.pc=pcAt 50632 ∧
+    (ip : s.pc=pcAt 50633) (frame : CapFrame td ps tree salt 171 s) :
+    ∃ z,Runs .opening s z 1 1 ∧ z.pc=pcAt 50634 ∧
       (Good tree salt ps → ∀ j,j<554824 → outBit z j=tape tree salt ps j) := by
   let a:=proofBase+69352
   have hsum : (proofBase+capOut 171)+896=proofBase+69352:=by unfold proofBase capOut;decide
@@ -25,12 +25,12 @@ theorem flush (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape)
   have valid : memoryArgumentsValid s (.SW .x19 .x20 896)=true:=by
     change accessValid _ 4=true;rw [addr];decide
   let z:=execInstrBr s (.SW .x19 .x20 896)
-  have step:=Machine.one (c:=.opening) (by decide : 50631<Machine.Code.opening.count) ip (.SW .x19 .x20 896)
-    (Machine.stood (by decide : Machine.stands .opening 50631 (.SW .x19 .x20 896))) (show ordinaryStep s (.base (.SW .x19 .x20 896))=some z by simp only [ordinaryStep,if_pos valid];rfl)
+  have step:=Machine.one (c:=.opening) (by decide : 50633<Machine.Code.opening.count) ip (.SW .x19 .x20 896)
+    (Machine.stood (by decide : Machine.stands .opening 50633 (.SW .x19 .x20 896))) (show ordinaryStep s (.base (.SW .x19 .x20 896))=some z by simp only [ordinaryStep,if_pos valid];rfl)
   let newWord:=replaceWord32 (s.getMem (W a)) 0 ((s.getReg .x20).truncate 32)
   have mem : z.mem=(s.setMem (W a) newWord).mem:=by
     simp only [z,execInstrBr,addr,MachineState.setWord32,show alignToDword (W a)=W a by decide +kernel,show byteOffset (W a)/4=0 by decide +kernel];rfl
-  refine ⟨z,step,(congrArg (·+4) ip).trans (pc_succ 50631).symm,?_⟩
+  refine ⟨z,step,(congrArg (·+4) ip).trans (pc_succ 50633).symm,?_⟩
   intro g j lim
   have cur : Cursor (tape tree salt ps) 554829 s:=frame.cursor g
   by_cases first:j<554816
@@ -59,14 +59,14 @@ private theorem halt {s : MachineState} {n : Nat} (small : n<Machine.Code.openin
   rw [execute,(Machine.fetched _ _ small _ ip).trans enc,mode,value];rfl
 
 theorem finish (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (batch : ps.card=128) (s : MachineState)
-    (ip : s.pc=pcAt 50631) (frame : CapFrame td ps tree salt 171 s) (fuel : Nat) :
+    (ip : s.pc=pcAt 50633) (frame : CapFrame td ps tree salt 171 s) (fuel : Nat) :
     ∃ z,execute Machine.Code.opening.image (fuel+6) s true=pure ⟨.success,z,6,0⟩ ∧ z.getReg .x11=W 69353 ∧
       (Good tree salt ps → ∀ j,j<69353 → byte z (proofBase+j)=BitVec.ofNat 8 (wire tree salt ps/2^(8*j))) := by
   obtain ⟨u,sw,after,bits⟩:=flush td ps tree salt s ip frame
   have ag : HAgree emptyRegs u:=by intro r v h;cases r <;> cases h;rfl
-  obtain ⟨z,footer,last,regs,frameEnd,_⟩:=runHeader 50632 4 u _ exitRegs after ag exitRegsFacts (by decide)
+  obtain ⟨z,footer,last,regs,frameEnd,_⟩:=runHeader 50634 4 u _ exitRegs after ag exitRegsFacts (by decide)
   obtain ⟨a,b,c⟩:=exitKnown
-  have stop:=halt (by decide : 50636<Machine.Code.opening.count) last (Machine.stood (by decide : Machine.stands .opening 50636 .ECALL)) (regs _ _ a) (regs _ _ b) fuel
+  have stop:=halt (by decide : 50638<Machine.Code.opening.count) last (Machine.stood (by decide : Machine.stands .opening 50638 .ECALL)) (regs _ _ a) (regs _ _ b) fuel
   refine ⟨z,?_,regs _ _ c,?_⟩
   · have run:=(sw.trans footer) (fuel+1) true
     rw [show fuel+6=(fuel+1)+(1+4) by omega,run,stop,pure_bind];rfl
