@@ -7,33 +7,13 @@ namespace CommitGolfCandidate.S4.Open
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 open Machine (W Runs proofBase indexBase)
 open Late (Trapdoor pcAt)
-def modePC (k : Nat) := if k=128 then 3 else 5275
-def modeSteps (k : Nat) := if k=128 then 2 else 3
-/-- Control flow from the restored register file, at the displaced instruction's successor. -/
-def resumeState (s : MachineState) (k : Nat) := s.setPC (pcAt (modePC k))
-def resumeSteps (k : Nat) := if k=128 then 1 else 2
-
-theorem resumeMode (ps : Positions) (s : MachineState) (pc : s.pc=pcAt 1)
-    (count : s.getReg .x16=W ps.card) (sentinel : s.getReg .x6=128) :
-    Runs .opening s (resumeState s ps.card) (resumeSteps ps.card) (resumeSteps ps.card) := by
-  have test:=Machine.alternate .opening 1 3 5275 .x16 .x6 true (by decide) (by decide) rfl s pc
-  rw [count,sentinel] at test
-  have size : ps.card≤LENGTH:=by simpa using Finset.card_le_univ ps
-  change ps.card≤16777216 at size
-  have check : ((W ps.card==W 128)==true)=decide (ps.card=128):=by
-    rw [Machine.eqNatural _ _ (by omega) (by decide)];simp
-  change Runs .opening s (s.setPC (pcAt (if (W ps.card==W 128)==true then 3 else 5275))) (if (W ps.card==W 128)==true then 1 else 2) (if (W ps.card==W 128)==true then 1 else 2) at test
-  rw [check] at test
-  by_cases b : ps.card=128
-  · simpa only [resumeState,modePC,resumeSteps,if_pos b,decide_eq_true b,ite_true] using test
-  · simpa only [resumeState,modePC,resumeSteps,if_neg b,decide_eq_false b,Bool.false_eq_true,ite_false] using test
-
-/-- The writers' handoff state. The rebuild prelude performs the mode test of word 1 itself and enters at the mode
-entry (39451: the S10 batch writer's register setup; 5275: the ordinary writer). The writers read only x12, x13, x15 and x16 of the
-registers the prelude may change; the other registers are left as the prelude leaves them. -/
+/-- The prelude selects the writer and leaves the input pointers live.
+The batch writer also reuses the index end pointer and the original data base. -/
 structure ReadyAtOne (td : Trapdoor) (ps : Positions) (s : MachineState) : Prop where
-  pc : s.pc=pcAt (if ps.card=128 then 39451 else 5275)
-  regs : ∀ r,r=.x12 ∨ r=.x13 ∨ r=.x15 ∨ r=.x16 → s.getReg r=(initial td ps).getReg r
+  pc : s.pc=pcAt (if ps.card=128 then 39456 else 5275)
+  regs : ∀ r,r=.x13 ∨ r=.x15 ∨ r=.x16 → s.getReg r=(initial td ps).getReg r
+  endptr : ps.card=128 → s.getReg .x9=W (indexBase+1024)
+  topPtr : s.getReg .x2=W 68718747648
   bytes : ∀ q,q<2^36 → Machine.byte s q=Machine.byte (initial td ps) q
 theorem ReadyAtOne.sources {td ps s} (r : ReadyAtOne td ps s) : Sources td ps s :=
   fun q _ hi=>r.bytes q (by unfold Machine.valueBase at hi;omega)

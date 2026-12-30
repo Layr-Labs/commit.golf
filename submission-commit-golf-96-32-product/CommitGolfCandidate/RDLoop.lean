@@ -86,7 +86,7 @@ theorem lowPhase : RungD.LowPhase := by
   intro o m r s draw
   obtain ⟨a, pre, pc, x8, x18, env, initial⟩ := prehash o m r s draw
   obtain ⟨u, run, pos, env', mask, x10u, x12u, st⟩ := cacheLoop o m r a pc x8 x18 env initial
-  refine ⟨u, pre.trans run, pos, env', mask, x10u, x12u, ⟨?_, st.salts, ?_, st.omitted, st.gaps⟩, ?_, st.blank⟩
+  refine ⟨u, pre.trans run, pos, env', mask, x10u, x12u, ⟨?_, st.salts, ?_, st.omitted, st.gaps, st.pristine⟩, ?_, st.blank⟩
   · intro i b
     have e := st.leaves i b (by change i < 16777218 at b; omega)
     exact e.trans ((R5.low_node _ _ 0 i (by decide)).trans (RungC.refNode o m r 0 i (by decide)).symm)

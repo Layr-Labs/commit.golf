@@ -24,7 +24,6 @@ structure Frame (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTap
   consts : Agree (fixed t) s
   out : s.getReg .x19=W (proofBase+8*((4026*(64*t+lead l))/64))
   count : s.getReg .x9=W (indexBase+1024)
-  flagBase : s.getReg .x24=512
   one : s.getReg .x25=8
   buffer : s.getReg .x15=W proofBase
   sources : Sources td ps s
@@ -95,7 +94,7 @@ theorem recordRun (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltT
   have frameT : TableMem z:=tableOfBytes ts (fun q lo hi=>away q (by unfold topBase at lo;omega) (by unfold capBase tableBase at hi;omega))
   have mk := markChanged inside (protectMarks frame f.flags) wr
   refine ⟨w,body.append (mark.append add),⟨cb,dest,(other .x9 (by decide)).trans ((pres _ rfl).trans f.count),
-    (other .x24 (by decide)).trans ((pres _ rfl).trans f.flagBase),(other .x25 (by decide)).trans ((pres _ rfl).trans f.one),
+    (other .x25 (by decide)).trans ((pres _ rfl).trans f.one),
     (other .x15 (by decide)).trans ((pres _ rfl).trans f.buffer),(Protect.ofMem mem).sources frameS,
     (Protect.ofMem mem).table frameT,protectMarks (Protect.ofMem mem) mk,fun g=>(cur g).mem mem (other _ (by decide))⟩⟩
 

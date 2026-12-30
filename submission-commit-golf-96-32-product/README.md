@@ -1,7 +1,15 @@
-# 96→32 product · five fewer prover cycles
+# 96→32 product V2
 
-The certificate targets **57,984,183,946,070** with 69,353 proof bytes, 835,982,803 commitment cycles and 90,387 opening cycles. The base is Yukon submission `58610826-1c5f-4c1d-8016-66026eb9a008` at commit `072186b2039b1fb92257b5465c56dab82cb89eba`.
+The target is **57,984,178,813,948**, a reduction of **5,132,122** from Yukon submission `a8204587-85a0-4426-ba25-702fe8b56066`. The certificate claims 69,353 bytes, 835,982,737 commitment cycles and 90,379 opening cycles.
 
-The commitment falls through into the root copy at instruction 209370. Loading from x22 directly removes the jump and register move, saving two cycles.
+## Commitment saves 66 cycles
 
-Opening setup reuses the alternate bases in x17 and x22 to derive the next level's base with a single upper immediate and an add. Lane dispatch computes `(lane + 552) << 9`, so it no longer needs to initialize x27. Together these changes save three setup cycles. The checker, embedded data, ABI, proof format and oracle calls are unchanged.
+* The lower passes preserve the zero-initialized 96-byte scratch region. The stream can omit seven stores and one setup jump.
+* The first stream header derives its high tag bit from the compression length and reuses nearby addresses, saving six instructions. Seven subsequent headers now follow their predecessors directly.
+* The last eight levels execute 174 calls in straight-line groups. The first 86 use two source windows and one destination window. The final output pointer doubles as the root copy source. This replaces 1,102 instructions with 1,057.
+
+## Opening saves eight cycles
+
+The prelude starts at word zero, compares the scaled group offset against a threshold formed from a shared constant and skips a redundant register restore. It preserves the top table pointer in x2 and leaves the end pointer in x9. The writer reuses both, loads the cap flags relative to x0, and computes the low mask with XOR. Setup takes 12 instructions. The prelude and writer bounds are 37,537 and 52,842 cycles.
+
+The checker, embedded data, ABI, proof format and oracle calls are unchanged.

@@ -19,6 +19,8 @@ structure State (o : Oracle) (m : Message) (r : Tape) (k : Nat) (s : MachineStat
   omitted : ∀ h,h<5 → ∀ j,j<Late.levelCount h → readBuffer s (Late.nodeAddress h j) 32=0
   gaps : Late.Gaps s
   blank : ∀ a n,5360324992≤a → a+n≤5905584160 → readBuffer s a n=0
+  /-- The streaming scratch window lies above every cache stripe. -/
+  pristine : ∀ a n,7650410528≤a → a+n≤7650410624 → readBuffer s a n=0
 attribute [local irreducible] readBuffer Late.treeNode
 theorem State.same {o m r s u k} (st:State o m r k s) (eqm:u.mem=s.mem) : State o m r k u := by
   have e:=fun a n=>readBuffer_of_mem_eq eqm a n
@@ -34,6 +36,7 @@ theorem State.same {o m r s u k} (st:State o m r k s) (eqm:u.mem=s.mem) : State 
   · intro h l j b;exact (e _ _).trans (st.omitted h l j b)
   · intro h p k a;exact (e _ _).trans (st.gaps h p k a)
   · intro a n lo hi;exact (e _ _).trans (st.blank _ _ lo hi)
+  · intro a n lo hi;exact (e _ _).trans (st.pristine _ _ lo hi)
 theorem fiveRowAt (t off : Nat) : (Addr.mk .l5 off).atTile t=Late.rowAddress 5 t+off := by
   have e:Late.levelOffset 5=1040187648:=rfl
   simp only [Addr.atTile,Late.rowAddress,e]

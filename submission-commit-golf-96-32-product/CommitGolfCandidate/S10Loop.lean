@@ -44,7 +44,7 @@ theorem latch (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape)
     · exact (keep r (Ne.symm i)).trans (f.consts _ _ ((fixedOther t r i).trans e))
   have rr : 64*(t+1)+0=64*t+64:=by omega
   refine ⟨z,last,rfl,⟨constants,?_,(keep _ (by decide)).trans f.count,
-    (keep _ (by decide)).trans f.flagBase,(keep _ (by decide)).trans f.one,
+    (keep _ (by decide)).trans f.one,
     (keep _ (by decide)).trans f.buffer,(Protect.ofMem same).sources f.sources,
     (Protect.ofMem same).table f.table,?_,?_⟩⟩
   · rw [show 64*(t+1)+lead 0=64*t+lead 64 by unfold lead;omega];exact (keep _ (by decide)).trans f.out

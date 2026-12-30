@@ -71,7 +71,7 @@ private theorem moveTree {o : Oracle} {base salt d g u} (old:TreeState o.compres
     have lim:=S5Machine.padValid h p k pad
     obtain ⟨hi,lo⟩:=old.pads h p k pad
     refine ⟨(same _ _ (by change _+32≤5905584160 at lim;omega)).trans hi,fun b=>(same _ _ (by change _+32≤5905584160 at lim;omega)).trans (lo b)⟩
-def stageSteps (l : Layer) := let d:=height l;(header l).length+1+loopSteps l (count d/42)+span d (count d%42)+1
+def stageSteps (l : Layer) := let d:=height l;(header l).length+loopSteps l (count d/42)+span d (count d%42)+1
 theorem stage (o : Oracle) (l : Layer) (nz:l.val≠0) (s salt : MachineState) (base : Nat→Output) (ip:s.pc=pcAt (entry l)) (mode:Mode s)
     (x27:s.getReg .x27=4032) (x24:s.getReg .x24=W 7650410528) (known:TreeState o.compression base salt (height l).val s) (blank:Fresh (words s) (floorAt (height l) 0))
     (carry:CarryOut (prevHeight l) s) :
@@ -82,18 +82,9 @@ theorem stage (o : Oracle) (l : Layer) (nz:l.val≠0) (s salt : MachineState) (b
   let full:=count d/42;let tail:=count d%42
   have sum:42*full+tail=count d:=Nat.div_add_mod (count d) 42
   have non:0<tail:=(shape l).2.1
-  obtain ⟨jb,jd,jt⟩:=hops l nz
-  have found:=S5Machine.decoded_site jb jd s ip
-  let s1:=s.setPC (pcAt (headerStart l))
-  have jmp:Run o s s1 1 1 0:=S5Machine.runs_step found (by change some (s.setPC (s.pc+signExtend21 _))=_;rw [ip,jt])
-  obtain ⟨a,head0,p00,m0,r00,_⟩:=enter o l s1 rfl ⟨mode.compress,mode.length,mode.kind⟩ (fun _=>x27) x24 (fun _=>⟨carry.tag0,carry.mask,carry.src,carry.dst⟩)
+  obtain ⟨a,head,p00,m0',r0,_⟩:=enter o l s ip mode (fun _=>x27) x24 (fun _=>carry)
   have e:=(headers l).2.2.1;rw [show prelude l=0 from if_neg nz] at e
   have p0:a.pc=pcAt (loop l):=p00.trans (congrArg pcAt (by omega))
-  have head:Run o s a ((header l).length+1) ((header l).length+1) 0:=by
-    have h:=S5Machine.runs_comp jmp head0
-    convert h using 1 <;> omega
-  have m0':a.mem=s.mem:=m0
-  have r0:LaneRegs (height l) 0 a:=r00
   have init:State o base salt d 0 s:=⟨⟨s,0,known,fun _ bad=>by omega,blank,Models.start s⟩⟩
   obtain ⟨b,blocks,p1,r1,s1⟩:=bulk o l nz full le_rfl a salt base p0 r0 (init.same m0')
   rw [nextBank,if_neg (by dsimp [full,d];omega : ¬full<count (height l)/42)] at p1
@@ -131,10 +122,10 @@ theorem stage (o : Oracle) (l : Layer) (nz:l.val≠0) (s salt : MachineState) (b
       (regs .x21).trans rc.src, (regs .x22).trans cdst⟩⟩
   · have run:=S5Machine.runs_comp (S5Machine.runs_comp (S5Machine.runs_comp head blocks) body) done_
     have queries:42*full*calls d+tail*calls d=q:=by dsimp [q];rw [←Nat.add_mul,sum]
-    change Run o s t ((header l).length+1+loopSteps l full+span d tail+1)
-      ((header l).length+1+(loopSteps l full+7*(42*full*calls d))+(span d tail+7*(tail*calls d))+1)
+    change Run o s t ((header l).length+loopSteps l full+span d tail+1)
+      ((header l).length+(loopSteps l full+7*(42*full*calls d))+(span d tail+7*(tail*calls d))+1)
       (0+42*full*calls d+tail*calls d+0) at run
-    change Run o s t ((header l).length+1+loopSteps l full+span d tail+1) (((header l).length+1+loopSteps l full+span d tail+1)+7*q) q
+    change Run o s t ((header l).length+loopSteps l full+span d tail+1) (((header l).length+loopSteps l full+span d tail+1)+7*q) q
     convert run using 1 <;> omega
   · intro i lo hi;rw [zero _ (by unfold Ceiling at hi;omega)]
     exact fresh _ ((end_floor d (chained l)).trans lo) hi

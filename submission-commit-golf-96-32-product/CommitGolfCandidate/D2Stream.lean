@@ -13,12 +13,13 @@ def charged (f : Layer→Nat) : Nat→Nat | 0=>0 | k+1=>charged f k+f (layer (k+
 def totalQ (l : Layer) := count (height l)*calls (height l)
 def gate (k : Nat) := if k=8 then 261027 else entry (layer k)
 private theorem link : ∀ l:Layer,gate l.val=entry l ∧ ending l=gate (l.val+1) := by decide +kernel
-private theorem sums : charged stageSteps 7=482402 ∧ charged totalQ 7=170193 ∧ stage0Steps=219365 ∧
+private theorem sums : charged stageSteps 7=482395 ∧ charged totalQ 7=170193 ∧ stage0Steps=219359 ∧
     count (height 0)*calls (height 0)=43692 := by decide +kernel
 theorem high (o : Oracle) (base : Nat→Output) (s : MachineState) (pc:s.pc=pcAt 228116) (md:Mode s)
-    (low:TreeState o.compression base s 8 s) (blank:∀ a n,5366616544≤a → a+n≤5905584160 → readBuffer s a n=0) :
-    ∃ u,Run o s u 701779 2198974 213885 ∧ u.pc=pcAt 261027 ∧ Mode u ∧ u.getReg .x27=4032 ∧ u.getReg .x24=7650410528 ∧ TreeState o.compression base s 16 u := by
-  obtain ⟨a,start,pa,mode,x24,frame,lo,hi⟩:=init o s pc md
+    (low:TreeState o.compression base s 8 s) (blank:∀ a n,5366616544≤a → a+n≤5905584160 → readBuffer s a n=0)
+    (pristine:∀ a n,7650410528≤a → a+n≤7650410624 → readBuffer s a n=0) :
+    ∃ u,Run o s u 701758 2198953 213885 ∧ u.pc=pcAt 261027 ∧ Mode u ∧ u.getReg .x27=4032 ∧ u.getReg .x24=7650410528 ∧ TreeState o.compression base s 16 u := by
+  obtain ⟨a,start,pa,mode,x24,frame,lo,hi⟩:=init o s pc md pristine
   have st:=lowFrame low frame
   have fresh:Fresh (words a) (floorAt 8 0):=by
     intro i lo hi

@@ -29,12 +29,14 @@ def closeOps (back next : Bool) : List Instr :=
   else [.ADD .x21 .x21 .x27,.ADDI .x22 .x22 2016]
 def rotateBank (d : Height) (b : Nat) := closeOps (ahead d b) (ahead d (b+1))
 
-def entry (l : Layer) : Nat := ([228289, 232588, 238761, 244843, 250896, 254804, 258310, 259712] : List Nat)[l.val]?.getD 0
-def loop (l : Layer) : Nat := ([228311, 232610, 238790, 244872, 250929, 254837, 258339, 259740] : List Nat)[l.val]?.getD 0
-def latch (l : Layer) : Nat := ([232526, 238715, 244783, 250865, 253998, 257906, 259538, 260939] : List Nat)[l.val]?.getD 0
-def ending (l : Layer) : Nat := ([232588, 238761, 244843, 250896, 254804, 258310, 259712, 261027] : List Nat)[l.val]?.getD 0
+def entry (l : Layer) : Nat := ([228394, 232687, 238846, 244914, 250952, 254846, 258338, 259726] : List Nat)[l.val]?.getD 0
+def loop (l : Layer) : Nat := ([228410, 232695, 238861, 244928, 250971, 254865, 258353, 259740] : List Nat)[l.val]?.getD 0
+def latch (l : Layer) : Nat := ([232625, 238800, 244854, 250921, 254040, 257934, 259552, 260939] : List Nat)[l.val]?.getD 0
+def ending (l : Layer) : Nat := ([232687, 238846, 244914, 250952, 254846, 258338, 259726, 261027] : List Nat)[l.val]?.getD 0
+-- At layer zero, shifting the compression length left 58 gives the high tag bit.
+-- The destination and loop boundary are both within one ADDI of x21 + 2^21.
 def header (l : Layer) : List Instr := ([
-[.ADDI .x29 .x0 1,.SLLI .x29 .x29 63,.LUI .x6 1,.ADDI .x6 .x6 2304,.OR .x29 .x29 .x6,.ADDI .x1 .x29 1,.LUI .x30 1,.ADDI .x30 .x30 4095,.LUI .x21 320,.ADDI .x21 .x21 3074,.SLLI .x21 .x21 12,.ADDI .x21 .x21 2464,.LUI .x22 320,.ADDI .x22 .x22 3585,.SLLI .x22 .x22 12,.ADDI .x22 .x22 480,.LUI .x10 512,.ADDI .x10 .x10 3584,.ADD .x20 .x21 .x10,.LUI .x27 1,.ADDI .x27 .x27 4032],
+[.SLLI .x29 .x11 58,.ADDI .x29 .x29 1152,.ADDI .x29 .x29 1152,.ADDI .x1 .x29 1,.LUI .x30 1,.ADDI .x30 .x30 4095,.LUI .x21 320,.ADDI .x21 .x21 3074,.SLLI .x21 .x21 12,.ADDI .x21 .x21 2464,.LUI .x10 512,.ADD .x22 .x21 .x10,.ADDI .x22 .x22 2112,.ADDI .x20 .x22 1472,.ADDI .x27 .x30 4033],
 [.ADDI .x29 .x29 256,.ADDI .x1 .x29 1,.ADDI .x3 .x29 2,.ADDI .x4 .x29 3,.ADDI .x30 .x0 1023,.ADDI .x21 .x21 576,.ADDI .x22 .x22 288,.ADDI .x20 .x22 1760],
 [.ADDI .x29 .x29 256,.ADDI .x1 .x29 1,.ADDI .x3 .x29 2,.ADDI .x4 .x29 3,.ADDI .x6 .x29 4,.ADDI .x7 .x29 5,.ADDI .x28 .x29 6,.ADDI .x8 .x29 7,.ADDI .x9 .x29 8,.ADDI .x19 .x29 9,.ADDI .x14 .x29 10,.ADDI .x30 .x0 127,.ADDI .x21 .x21 288,.ADDI .x22 .x22 192,.ADDI .x20 .x22 1856],
 [.ADDI .x29 .x29 256,.ADDI .x1 .x29 1,.ADDI .x3 .x29 2,.ADDI .x4 .x29 3,.ADDI .x6 .x29 4,.ADDI .x7 .x29 5,.ADDI .x28 .x29 6,.ADDI .x8 .x29 7,.ADDI .x9 .x29 8,.ADDI .x19 .x29 9,.ADDI .x14 .x29 10,.ADDI .x21 .x21 192,.ADDI .x22 .x22 96,.ADDI .x20 .x22 1952],
@@ -57,7 +59,7 @@ def inputRegs : KnownRegs | .x0 | .x5 | .x13=>some 0 | .x11=>some 96 | _=>none
 def scratchRegs : KnownRegs | .x24=>some (W 7650410528) | q=>inputRegs q
 def strideRegs : KnownRegs | .x27=>some 4032 | q=>scratchRegs q
 -- Layers 1..7 inherit the stride x27=4032 and the carried tag/mask/pointers of the previous layer.
-def headerStart (l : Layer) : Nat := if l.val=0 then entry 0 else loop l-(header l).length
+def headerStart (l : Layer) : Nat := entry l
 def prevHeight (l : Layer) : Height := ⟨7+l.val,by have:=l.isLt;omega⟩
 def carryRegs (d : Height) : KnownRegs
   | .x29=>some (tagWord d ⟨0,by decide⟩)
@@ -68,7 +70,7 @@ def carryRegs (d : Height) : KnownRegs
 def inputRegsL (l : Layer) : KnownRegs := if l.val=0 then scratchRegs else carryRegs (prevHeight l)
 def headerRegs (l : Layer) := (header l).foldl S5Machine.knownStep (inputRegsL l)
 -- Layer 0 has one store (the scratch window's constant tag) between its header and its loop;
--- layers 1..7 jump straight into their header.
+-- layers 1..7 fall through directly into their header.
 def prelude (l : Layer) : Nat := if l.val=0 then 1 else 0
 def HeaderCheck (l : Layer) : Prop :=
     let d:=height l;let q:=headerRegs l
@@ -79,11 +81,6 @@ def HeaderCheck (l : Layer) : Prop :=
     q .x27=some 4032 ∧ q .x24=some (W 7650410528) ∧ ∀ j:Fin 16,j.val<calls d → q (tagReg j)=some (tagWord d j)
 instance (l : Layer) : Decidable (HeaderCheck l):=inferInstanceAs (Decidable (_∧_∧_∧_∧_∧_∧_∧_∧_∧_∧_∧_∧_))
 theorem headers : ∀ l,HeaderCheck l := by decide +kernel
-def HopSite (l : Layer) : Prop :=
-  l.val≠0 → entry l<261754 ∧ S5Machine.decoded (entry l)=some (.base (.JAL .x0 (S5Machine.disp21 (entry l) (headerStart l)))) ∧
-    pcAt (entry l)+signExtend21 (S5Machine.disp21 (entry l) (headerStart l))=pcAt (headerStart l)
-instance (l : Layer) : Decidable (HopSite l) := by unfold HopSite;infer_instance
-theorem hops : ∀ l,HopSite l := by decide +kernel
 def PtrGate (l : Layer) : Prop :=
   let n:=latch l;let target:=loop l
   n+1<261754 ∧ S5Machine.decoded n=some (.base (.BEQ .x21 .x20 8)) ∧

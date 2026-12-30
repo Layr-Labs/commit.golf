@@ -4,23 +4,27 @@ namespace CommitGolfCandidate.S10
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 open Machine (W byte Safe)
 inductive HOp where
-  | addi (d a : Reg) (v : BitVec 12) | slli (d a : Reg) (v : BitVec 6)
+  | addi (d a : Reg) (v : BitVec 12) | xori (d a : Reg) (v : BitVec 12)
+  | slli (d a : Reg) (v : BitVec 6)
   | lui (d : Reg) (v : BitVec 20) | add (d a b : Reg)
   | sd (r : Reg) (k : Nat)
 deriving DecidableEq
 def HOp.code : HOp→Instr
-  | .addi d a v=>.ADDI d a v | .slli d a v=>.SLLI d a v | .lui d v=>.LUI d v | .add d a b=>.ADD d a b
+  | .addi d a v=>.ADDI d a v | .xori d a v=>.XORI d a v
+  | .slli d a v=>.SLLI d a v | .lui d v=>.LUI d v | .add d a b=>.ADD d a b
   | .sd r k=>.SD .x3 r (imm12 k)
 abbrev HMap := Reg→Option Word
 def HAgree (v : HMap) (s : MachineState) := ∀ r w,v r=some w → s.getReg r=w
 def HOp.val (op : HOp) (v : HMap) : Word := match op with
-  | .addi _ a x=>(v a).getD 0+signExtend12 x | .slli _ a k=>(v a).getD 0 <<< k.toNat
+  | .addi _ a x=>(v a).getD 0+signExtend12 x
+  | .xori _ a x=>(v a).getD 0 ^^^ signExtend12 x
+  | .slli _ a k=>(v a).getD 0 <<< k.toNat
   | .lui _ x=>(x.zeroExtend 32 <<< 12).signExtend 64 | .add _ a b=>(v a).getD 0+(v b).getD 0
   | .sd ..=>0
 def HOp.dst : HOp→Option Reg
-  | .addi d .. | .slli d .. | .lui d .. | .add d ..=>some d | .sd ..=>none
+  | .addi d .. | .xori d .. | .slli d .. | .lui d .. | .add d ..=>some d | .sd ..=>none
 def HOp.ok (op : HOp) (v : HMap) : Bool := match op with
-  | .addi d a _ | .slli d a _=>d != .x0 && (v a).isSome
+  | .addi d a _ | .xori d a _ | .slli d a _=>d != .x0 && (v a).isSome
   | .lui d _=>d != .x0 | .add d a b=>d != .x0 && (v a).isSome && (v b).isSome
   | .sd _ k=>decide (v .x3=some (W 2048) ∧ k%8=0 ∧ k≤192)
 def HOp.next (op : HOp) (v : HMap) : HMap :=
@@ -50,6 +54,10 @@ private theorem headerOne (s : MachineState) (op : HOp) (v : HMap) (ag : HAgree 
       | addi rd a x=>
         have known:=hRead ag a (Bool.and_eq_true_iff.mp ok).2
         change some (alu s rd (s.getReg a+signExtend12 x))=_
+        rw [known];rfl
+      | xori rd a x=>
+        have known:=hRead ag a (Bool.and_eq_true_iff.mp ok).2
+        change some (alu s rd (s.getReg a ^^^ signExtend12 x))=_
         rw [known];rfl
       | slli rd a x=>
         have known:=hRead ag a (Bool.and_eq_true_iff.mp ok).2

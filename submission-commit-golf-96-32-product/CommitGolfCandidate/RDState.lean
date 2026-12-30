@@ -160,4 +160,7 @@ theorem finishGroup {o m r t s u} (bt:t≤174762)
       (Late.node_pad 6 t h p z (by decide) rootValid pad).symm (by unfold Apart;omega)).trans (st.gaps h p z pad)
   · intro a n lo hi
     exact (kept _ _ (by omega) (by omega) (Or.inl (by unfold stripe Late.rowBase;omega)) (Or.inr (by omega)) (Or.inr (by unfold fiveRow;omega))).trans (st.blank _ _ lo hi)
+  · intro a n lo hi
+    exact (kept a n (by omega) (by omega) (Or.inr (by unfold stripe Late.rowBase;omega))
+      (Or.inr (by omega)) (Or.inr (by unfold fiveRow;omega))).trans (st.pristine a n lo hi)
 end CommitGolfCandidate.RungD.Tile

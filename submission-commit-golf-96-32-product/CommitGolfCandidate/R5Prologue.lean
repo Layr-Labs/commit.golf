@@ -8,7 +8,7 @@ namespace CommitGolfCandidate.R5
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 open S5Machine
 
--- Words 261027..261032 (6 contiguous ops), then a JAL at 261033 jumping to 261038.
+-- Words 261027..261032 (6 contiguous ops), then a JAL at 261033 jumping to 209018.
 def prologueOps : List Instr := [
   .LUI .x9 256,
   .ADDI .x9 .x9 1,
@@ -17,7 +17,7 @@ def prologueOps : List Instr := [
   .ADDI .x25 .x27 0,
   .ADDI .x26 .x27 0]
 
-def prologueState (s : MachineState) := (prologueOps.foldl execInstrBr s).setPC (pcAt 261038)
+def prologueState (s : MachineState) := (prologueOps.foldl execInstrBr s).setPC (pcAt 209018)
 
 private theorem prologue_setup : prologueOps.all setupOp = true := by decide
 
@@ -26,8 +26,8 @@ private theorem prologue_table : ∀ j : Fin 6,
       some (.base (prologueOps[j.val]'(j.isLt))) := by
   decide +kernel
 
-private theorem prologue_hop : decoded 261033=some (.base (.JAL .x0 (disp21 261033 261038))) ∧
-    pcAt 261033+signExtend21 (disp21 261033 261038)=pcAt 261038 := by decide +kernel
+private theorem prologue_hop : decoded 261033=some (.base (.JAL .x0 (disp21 261033 209018))) ∧
+    pcAt 261033+signExtend21 (disp21 261033 209018)=pcAt 209018 := by decide +kernel
 
 private def prologueSeed : KnownRegs
   | .x0 | .x5 | .x13 => some 0
@@ -55,7 +55,7 @@ theorem prologue_runs (o : Oracle) (s : MachineState) (pc : s.pc = pcAt 261027) 
     change (prologueOps.foldl execInstrBr s).pc = _
     first | (rw [ipc, pc]; rfl) | rw [ipc, pc]
   have found := decoded_site (by decide : 261033<261754) prologue_hop.1 a apc
-  have st : ordinaryStep a (.base (.JAL .x0 (disp21 261033 261038)))=some (prologueState s) := by
+  have st : ordinaryStep a (.base (.JAL .x0 (disp21 261033 209018)))=some (prologueState s) := by
     change some (a.setPC (a.pc+signExtend21 _))=_
     first | (rw [apc, prologue_hop.2]; rfl) | rw [apc, prologue_hop.2]
   have rj : Runs .commit true o a (prologueState s) 1 1 0 := runs_step found st
@@ -63,7 +63,7 @@ theorem prologue_runs (o : Oracle) (s : MachineState) (pc : s.pc = pcAt 261027) 
 
 theorem prologue_common (s : MachineState) (pc : s.pc = pcAt 261027) (mode : RungD.Stream.Mode s)
     (x24 : s.getReg .x24 = 7650410528) (x27 : s.getReg .x27 = 4032) :
-    Common (prologueState s) ∧ (prologueState s).mem = s.mem ∧ (prologueState s).pc = pcAt 261038 := by
+    Common (prologueState s) ∧ (prologueState s).mem = s.mem ∧ (prologueState s).pc = pcAt 209018 := by
   have sane : ∀ op ∈ prologueOps, setupOp op :=
     fun op mem => List.all_eq_true.mp prologue_setup op mem
   have agrees : Agrees prologueSeed s := by

@@ -19,7 +19,7 @@ theorem root_registers (s : MachineState) (src22 : s.getReg .x22 = BitVec.ofNat 
     (rootPrepared s).getReg .x9 = BitVec.ofNat 64 rootDestination :=
   ⟨src22, root⟩
 
-theorem root_exit (s : MachineState) (pc : s.pc = pcAt 209370) (cm : Common s)
+theorem root_exit (s : MachineState) (pc : s.pc = pcAt 228277) (cm : Common s)
     (src22 : s.getReg .x22 = BitVec.ofNat 64 rootSource) (fuel : Nat) :
     execute commitImage (fuel + 11) s true = pure ⟨.success, exited s, 11, 0⟩ :=
   commit_exit s pc src22 cm.root fuel

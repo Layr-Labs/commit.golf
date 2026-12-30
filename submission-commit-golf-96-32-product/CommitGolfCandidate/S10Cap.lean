@@ -24,10 +24,11 @@ theorem tagBound (ps : Positions) (p : Nat) : tagAt ps p<4:=by
   unfold tagAt;cases markLeft ps p <;> cases markRight ps p <;> decide
 
 private theorem loadFlags (s : MachineState) (p : Nat) (a b : Bool) (bound : 2*p+1<342)
-    (ptr : s.getReg .x24=512) (vl : Machine.byte s (512+2*p)=if a then 8 else 0) (vr : Machine.byte s (512+(2*p+1))=if b then 8 else 0) :
-    Straight s [.LHU .x6 .x24 (imm12 (2*p))] (alu s .x6 (W (8*bitN a+2048*bitN b))) := by
-  have addr:=smallAddr s .x24 512 (2*p) ptr (by omega)
-  have ok : memoryArgumentsValid s (.LHU .x6 .x24 (imm12 (2*p)))=true:=by
+    (vl : Machine.byte s (512+2*p)=if a then 8 else 0) (vr : Machine.byte s (512+(2*p+1))=if b then 8 else 0) :
+    Straight s [.LHU .x6 .x0 (imm12 (512+2*p))] (alu s .x6 (W (8*bitN a+2048*bitN b))) := by
+  have addr : s.getReg .x0+signExtend12 (imm12 (512+2*p))=W (512+2*p) :=
+    (smallAddr s .x0 0 (512+2*p) rfl (by omega)).trans (congrArg W (Nat.zero_add _))
+  have ok : memoryArgumentsValid s (.LHU .x6 .x0 (imm12 (512+2*p)))=true:=by
     change accessValid _ 2=true;rw [addr];apply Safe.valid;exact ⟨by change _≤68719476736;omega,by omega⟩
   apply Straight.one _ rfl
   simp only [ordinaryStep,if_pos ok,execInstrBr,addr]
@@ -63,7 +64,6 @@ theorem capWordAt (p : Nat) (bp : p<171) (a b : Bool) :
 structure CapFrame (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (p : Nat) (s : MachineState) : Prop where
   out : s.getReg .x19=W (proofBase+capOut p)
   lookup : s.getReg .x28=W (capBase+1680*(min p 170/35))
-  base : s.getReg .x24=512
   sources : Sources td ps s
   table : TableMem s
   marks : Marked ps 128 s
@@ -77,7 +77,7 @@ private theorem prepCap (td : Trapdoor) (ps : Positions) (tree : Levels) (salt :
   have len:(indices ps).length=128:=(Finset.length_sort ..).trans batch
   have mark (i : Nat) (bi:i<342) := f.marks i bi
   simp only [List.take_of_length_le len.le] at mark
-  have l:=loadFlags s p a b (by omega) f.base (mark _ (by omega)) (mark _ (by omega))
+  have l:=loadFlags s p a b (by omega) (mark _ (by omega)) (mark _ (by omega))
   let v:=alu s .x6 (W (8*bitN a+2048*bitN b))
   let x : Reads:=⟨fun _=>capBase+8*(6*p+bitN a+256*bitN b),fun _=>capAddr p tag⟩
   let val : NRegs := fun j=>match j with | .x6=>some (8*bitN a+2048*bitN b) | .x28=>some (capBase+1680*(p/35)) | _=>none
@@ -161,9 +161,7 @@ theorem capStep (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTap
   obtain ⟨z,bump,zmem,z19,z28,zo⟩:=capBumpRun w p bp ((saved _ (by decide) (by decide) (by decide)).trans base)
     ((saved _ (by decide) (by decide) (by decide)).trans ((keep _ (by decide) (by decide) (by decide)).trans f.lookup))
   have endEq : k+231=515328+231*(p+1):=by dsimp [k];omega
-  refine ⟨z,(prep.append copy).append bump,⟨z19,z28,?_,?_,?_,?_,?_⟩⟩
-  · exact (zo _ (by decide) (by decide)).trans ((saved _ (by decide) (by decide) (by decide)).trans
-      ((keep _ (by decide) (by decide) (by decide)).trans f.base))
+  refine ⟨z,(prep.append copy).append bump,⟨z19,z28,?_,?_,?_,?_⟩⟩
   · exact (same.trans (Protect.ofMem zmem)).sources f.sources
   · exact (same.trans (Protect.ofMem zmem)).table f.table
   · exact protectMarks (same.trans (Protect.ofMem zmem)) f.marks

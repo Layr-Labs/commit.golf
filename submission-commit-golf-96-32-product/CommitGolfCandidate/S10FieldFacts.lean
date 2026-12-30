@@ -19,11 +19,11 @@ private theorem indexProduct (i : Nat) (bi : i < 16777216) :
 /-- Keep the multiplier symbolic while simplifying the address program.
     The byte-level proof needs only a range, a quotient, and a residue. -/
 private def altFixed (k : Nat) (tile : Nat) : NRegs
-  | .x1=>some tableBase | .x2=>some (tableBase+8192)
+  | .x1=>some tableBase | .x11=>some (tableBase+8192)
   | .x3=>some 8128
   | .x4=>some k
   | .x5=>some clear13Mask
-  | .x10=>some 92 | .x11=>some topBase | .x13=>some (Machine.indexBase+512*tile)
+  | .x10=>some 92 | .x2=>some topBase | .x13=>some (Machine.indexBase+512*tile)
   | .x16=>some holeBase | _=>none
 private def altRowQuotient (rq i q : Nat) :=
   if q≤3 then rq else if q≤10 then 8192*(i/3/128) else i/3/128/128

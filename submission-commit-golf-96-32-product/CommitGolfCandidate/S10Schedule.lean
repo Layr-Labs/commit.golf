@@ -76,11 +76,11 @@ theorem memoryReads {s : MachineState} {td : Trapdoor} {ps : Positions} (r : Nat
     exact ⟨⟨by change tableBase+8*key+8≤68719476736;unfold tableBase;omega,by unfold tableBase;omega⟩,table.binary key h⟩
 
 def fixed (tile : Nat) : NRegs
-  | .x1=>some tableBase | .x2=>some (tableBase+8192)
+  | .x1=>some tableBase | .x11=>some (tableBase+8192)
   | .x3=>some 8128
   | .x4=>some 44739243
   | .x5=>some clear13Mask
-  | .x10=>some 92 | .x11=>some topBase | .x13=>some (indexBase+512*tile)
+  | .x10=>some 92 | .x2=>some topBase | .x13=>some (indexBase+512*tile)
   | .x16=>some holeBase | _=>none
 def high (i h : Nat) := (i/3/128)*6144/2^h
 def pointer (i h : Nat) := tableBase+8192*group h+64*(blockIndex i (group h)%128)
@@ -107,8 +107,8 @@ def addressOps (lane q : Nat) : List Op :=
     (if j=0 then [Op.slot0 .x6 .x28,.add .x14 .x1 .x6,.clear13 .x28 .x28,.shr .x21 .x28 2,.sub .x21 .x28 .x21] else [])++
     [.ld .x12 .x14 (8*j) q,.add .x12 .x12 .x21,.shr .x21 .x21 1]
   else if q=10 then
-    [.shr .x28 .x28 7,Op.slot0 .x6 .x28,.add .x14 .x2 .x6,
-     .shr .x18 .x28 2,.align64 .x18 .x18,.add .x18 .x11 .x18,.shr .x28 .x28 13,
+    [.shr .x28 .x28 7,Op.slot0 .x6 .x28,.add .x14 .x11 .x6,
+     .shr .x18 .x28 2,.align64 .x18 .x18,.add .x18 .x2 .x18,.shr .x28 .x28 13,
      .ld .x12 .x14 0 10,.add .x12 .x12 .x21,.shr .x21 .x21 1]
   else if q=11 then
     [.ld .x12 .x14 8 11,.add .x12 .x12 .x21]
