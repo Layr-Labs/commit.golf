@@ -15,9 +15,9 @@ result if bits 5 and 6 agree, or the surviving height-five node otherwise.
 sibling minus 32 into `x27` before the merge. All addresses depend only on the public index, not on trapdoor contents. -/
 def cacheCode : List Instr := [
   .SRLI .x6 .x19 7, .MUL .x6 .x6 .x4, .ADD .x6 .x6 .x8,
-  .ADDI .x12 .x26 736, .ANDI .x1 .x19 96]
+  .ADDI .x12 .x0 1792, .ANDI .x1 .x19 96]
 
-def chosenAt (i : Nat) := if i/32%2 = i/64%2 then 2816 else spare (i/64)
+def chosenAt (i : Nat) := if i/32%2 = i/64%2 then 1792 else spare (i/64)
 
 theorem cache_code : covers 3200 cacheCode = true := by decide +kernel
 theorem cache_hash : atWord 3221 = some .ECALL := by decide +kernel
@@ -250,11 +250,11 @@ private theorem getBit (z : Word) (j : Nat) :
 theorem cache_regs {s : MachineState} (lo : Low s) (k : Consts s) :
     let i := (s.getReg .x19).toNat
     let t := cacheState s
-    t.getReg .x10 = bv (twins (i/64)) ∧ t.getReg .x12 = bv 2816 ∧
+    t.getReg .x10 = bv (twins (i/64)) ∧ t.getReg .x12 = bv 1792 ∧
       t.getReg .x3 = bv (chosenAt i) := by
   let z := s.getReg .x19
   let base := (z >>> (7 : Nat)) * s.getReg .x4 + s.getReg .x8
-  have d : s.getReg .x26 + signExtend12 736 = bv 2816 := by rw [lo.base];rfl
+  have d : s.getReg .x0 + signExtend12 1792 = bv 1792 := by rw [lo.base];rfl
   have sz : z.toNat < 16777216 := lo.idx
   have e : (z >>> (7 : Nat)).toNat = z.toNat/128 := by
     rw [BitVec.toNat_ushiftRight,Nat.shiftRight_eq_div_pow]
@@ -282,7 +282,7 @@ theorem cache_regs {s : MachineState} (lo : Low s) (k : Consts s) :
       omega
     · rw [h,ite_eq_right (by decide : (1:Nat) ≠ 0),show (signExtend12 288).toNat = 288 by decide]
       omega
-  · change (if z.toNat/32%2 = z.toNat/64%2 then s.getReg .x26 + signExtend12 736 + signExtend12 0
+  · change (if z.toNat/32%2 = z.toNat/64%2 then s.getReg .x0 + signExtend12 1792 + signExtend12 0
         else base + (if z.toNat/64%2 = 0 then signExtend12 4064 else signExtend12 64)) =
           bv (chosenAt z.toNat)
     rw [d,sp,show signExtend12 0 = 0#64 by decide,BitVec.add_zero,chosenAt]
@@ -337,7 +337,7 @@ theorem cachedB {s : MachineState} {a b u : Nat} (pc : At 3200 s) (lo : Low s) (
   let t := cacheState s
   have hi : i < 16777216 := lo.idx
   obtain ⟨x,y,r⟩ := cache_regs lo k
-  have row : Row (twins (i/64)) 2816 (t.getReg .x6).toNat t := row_any _ _ lo.tag x lo.bytes y lo.kind
+  have row : Row (twins (i/64)) 1792 (t.getReg .x6).toNat t := row_any _ _ lo.tag x lo.bytes y lo.kind
   have code := cache_seg pc lo.bytes
   rw [show 34+5*((u+48)/64)=14+(8+(1+(11+5*((u+48)/64)))) by omega]
   refine code.bind (a := 8+(1+(11+5*((u+48)/64)))) (b := 1) ?_

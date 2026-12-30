@@ -40,7 +40,7 @@ def Located (td : TD) (o : Oracle) (i : Index) (x n h regBase : Nat) (s : Machin
 
 theorem locate_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {x n p : Nat} {h : BitVec 6}
     (cov : covers p (scratchAt h (n-1)) = true) (lo : 1 ≤ h.toNat) (hi : h.toNat ≤ 4)
-    (width : n = 2^(5-h.toNat)) (al : x%8=0) (lim : x+32*n ≤ 8192) :
+    (width : n = 2^(5-h.toNat)) (hx : x ≠ 0) (al : x%8=0) (lim : x+32*n ≤ 8192) :
     Stage lag lag o td (Layer td o i x n x) (Located td o i x n h.toNat x) p (p+5) [] := by
   intro s b fs pc pre _ stream _
   have ok : linearOK s (scratchAt h (n-1)) := by
@@ -61,7 +61,7 @@ theorem locate_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {x n p : Nat
     rw [width];rfl
   have pointer : t.getReg .x27 = bv (x+32*j) := by
     change s.getReg .x26 + (z <<< (5 : Nat)) = _
-    rw [pre.ready.base,shift5,val];exact BitVec.ofNat_add_ofNat _ _
+    rw [pre.ready.base26 hx,shift5,val];exact BitVec.ofNat_add_ofNat _ _
   have st : Stable s t := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   have post := pre.move st al lim (fun _ _ => rfl)
   obtain ⟨below,eq⟩ := local_address i lo hi width
@@ -79,7 +79,7 @@ theorem locate_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {x n p : Nat
 theorem locate_stageL {lag : Nat} (o : Oracle) (td : TD) (i : Index) {x n p L : Nat} {h : BitVec 6}
     {code : List Instr} (lc : LocCode code h (n-1)) (ln : code.length = L)
     (cov : covers p code = true) (lo : 1 ≤ h.toNat) (hi : h.toNat ≤ 4)
-    (width : n = 2^(5-h.toNat)) (al : x%8=0) (lim : x+32*n ≤ 8192) :
+    (width : n = 2^(5-h.toNat)) (hx : x ≠ 0) (al : x%8=0) (lim : x+32*n ≤ 8192) :
     Stage lag lag o td (Layer td o i x n x) (fun s => Located td o i x n h.toNat x s ∧
       s.getReg .x27 = bv (x+32*localIndex i h.toNat n)) p (p+L) [] := by
   intro s b fs pc pre _ stream room
@@ -99,7 +99,7 @@ theorem locate_stageL {lag : Nat} (o : Oracle) (td : TD) (i : Index) {x n p L : 
   have pointer : t.getReg .x27 = bv (x+32*j) := by
     rw [lc.ptr s]
     change s.getReg .x26 + (z <<< (5 : Nat)) = _
-    rw [pre.ready.base,shift5,val];exact BitVec.ofNat_add_ofNat _ _
+    rw [pre.ready.base26 hx,shift5,val];exact BitVec.ofNat_add_ofNat _ _
   have st : Stable s t := lc.stable s
   have post := pre.move st al lim (fun z _ => congrFun (lc.mem s) z)
   obtain ⟨below,eq⟩ := local_address i lo hi width
@@ -116,16 +116,16 @@ theorem locate_stageL {lag : Nat} (o : Oracle) (td : TD) (i : Index) {x n p L : 
   rw [← eq]
   exact post.row j lt
 
-/-- The first rebuilt row uses a cursor offset by one digest. -/
+/-- The first locator folds the base and sibling flip into a single immediate. -/
 theorem locate_stageK {lag p : Nat} (o : Oracle) (td : TD) (i : Index)
     (cov : covers p locOne = true) :
-    Stage lag lag o td (Layer td o i 2048 16 2080)
-      (fun s => Located td o i 2048 16 1 2080 s ∧
-        s.getReg .x27 = bv (2048+32*localIndex i 1 16)) p (p+3) [] := by
+    Stage lag lag o td (Layer td o i 1024 16 0)
+      (fun s => Located td o i 1024 16 1 0 s ∧
+        s.getReg .x27 = bv (1024+32*localIndex i 1 16)) p (p+3) [] := by
   intro s b fs pc pre _ stream _
   let t := seq s locOne
   let j := localIndex i 1 16
-  have pointer : t.getReg .x27 = bv (2048+32*j) := by
+  have pointer : t.getReg .x27 = bv (1024+32*j) := by
     have lt : i.val < 16777216 := i.isLt
     unfold t
     rw [locOne_ptr s pre.ready.base,pre.pick.idx,bv,BitVec.toNat_ofNat,
@@ -140,7 +140,7 @@ theorem locate_stageK {lag p : Nat} (o : Oracle) (td : TD) (i : Index)
   apply (fixedStraight pc cov (locOne_ok s)).reaches.imp
   rintro _ ⟨pt,rfl⟩
   rw [List.append_nil]
-  refine ⟨pt,⟨⟨post,2048+32*j,pointer,by omega,by omega,?_⟩,pointer⟩,
+  refine ⟨pt,⟨⟨post,1024+32*j,pointer,by omega,by omega,?_⟩,pointer⟩,
     ⟨st.rest,fun _ _ _ => rfl⟩,stream.fast,stream.slow,stream.carry,c.fast,c.slow,c.used⟩
   rw [← eq]
   exact post.row j lt

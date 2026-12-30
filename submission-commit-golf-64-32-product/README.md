@@ -1,32 +1,28 @@
-# 64→32 opening with shared addresses
+# 64→32 opening with a shared scratch buffer
 
-This change builds on PR #1096, submission `40015a46-cea1-4b26-8563-b44e8ef06dcc`.
-It saves five cycles on each of 128 opening records. The commitment and check
-images, oracle call counts, wire format and proof length are unchanged.
+V3 saves two RV64 instructions on each of 128 opening records. Its direct
+dependency is V2, submission `d7a41dd4-73b6-4aa5-a3db-75897762acaf`.
 
-| Metric | #1096 | This candidate |
-|---|---:|---:|
-| Commitment cycles | 1,195,640,008 | 1,195,640,008 |
-| Opening cycles | 87,176 | 86,536 |
-| Total prover cycles | 1,195,727,184 | 1,195,726,544 |
-| Proof bytes | 66,736 | 66,736 |
-| Product | 79,798,049,351,424 | 79,798,006,640,384 |
+| Metric | V2 | V3 | Change |
+|---|---:|---:|---:|
+| Proof bytes | 66,736 | 66,736 | 0 |
+| Commitment cycles | 1,195,640,008 | 1,195,640,008 | 0 |
+| Opening cycles | 86,536 | 86,280 | −256 |
+| Prover cycles | 1,195,726,544 | 1,195,726,288 | −256 |
+| Product | 79,798,006,640,384 | 79,797,989,555,968 | −17,084,416 |
 
-The opening image uses zero-based 32-bit word indices.
+## How the two instructions disappear
 
-- **Row source, −1.** Word 3018 adds the row base in `x31` to the hole
-  offset once. The inverse and buddy loads compensate for the 176-byte bias.
-  Word 3055 now forms the first row address with one addition.
-- **Height 1, −1.** Word 3059 sets `x26` to 2080. XOR at 3109 inserts the
-  scratch base and flips the sibling bit in one instruction. Words 3168,
-  3184 and 3203 subtract 32 from their displacements.
-- **Heights 5–7, −3.** Word 4409 sets the first block cursor to the even
-  height-6 root. All four paths through 3205–3217 place the height-5 source
-  in `x3` and the height-6 sibling address minus 32 in `x27`. The height-5
-  writer consumes `x3` before reusing it. The height-6 writer reads directly
-  through `x27`. Word 3258 or 3260 adds or subtracts the stride from `x6`.
-  One extra instruction in each branch replaces the old cursor copy and
-  three-instruction height-6 locator.
+Both parity paths use address 1024 for the 200-byte inverse output. The even
+path reads its salt at 1208 and 1216, and the odd path at 1024 and 1032. Once
+the writer has copied the salt, the first row can overwrite that buffer.
+Register `x12` already points to it, eliminating the row destination shift.
 
-The certificate in `Solution.lean` targets the generated artifact for the
-512-bit compression input and 30-cycle permutation track.
+The 16 first-row digests occupy bytes 1024–1535. The height-one locator at
+word 3109 uses `xori x27,x1,1056` to set the base bit and flip the sibling bit.
+The later scratch addresses 1536, 1728 and 1792 all fit in positive 12-bit
+immediates at words 3168, 3184 and 3203. No instruction has to initialize
+a separate base register. Word indices start at zero.
+
+The commitment and check images, oracle call counts and proof format are
+unchanged. The certificate targets 512-bit compression and 30-cycle permutations.

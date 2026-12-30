@@ -90,7 +90,7 @@ theorem cached_emit (o : Oracle) (td : TD) (i : Index) {s : MachineState} {b : N
   refine (cache_fixed o pc low.bytes).reaches.bind ?_
   rintro _ ⟨pt,rfl⟩
   let t := cacheState s
-  have row : Row (twins g) 2816 (t.getReg .x6).toNat t :=
+  have row : Row (twins g) 1792 (t.getReg .x6).toNat t :=
     row_any _ _ low.tag args.1 low.bytes args.2.1 low.kind
   have st : Stored td t := stored
   have l := st.hint (twins g) (by unfold twins; omega) (by unfold twins; omega) (by unfold twins; omega)

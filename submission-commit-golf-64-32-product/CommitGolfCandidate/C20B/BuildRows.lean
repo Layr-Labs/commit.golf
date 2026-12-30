@@ -11,7 +11,7 @@ set_option exponentiation.threshold 2048
 
 def groupBase (i : Index) (n : Nat) := (524288+i.val/32)*n
 
-/-- The scratch row starts at x. The locator register x26 may include a sibling bit. -/
+/-- The scratch row starts at x. An absolute scratch address uses the zero register as its base. -/
 structure Layer (td : TD) (o : Oracle) (i : Index) (x n regBase : Nat) (s : MachineState) : Prop where
   pick : Chosen i s
   ready : Ready regBase (x+32*n) s
@@ -80,9 +80,9 @@ theorem fixedJumpB (o : Oracle) {s : MachineState} {p q : Nat} {off : BitVec 21}
   rw [hpc, dest]
 
 theorem configure_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) :
-    Stage lag lag o td (fun s => (Chosen i s ∧ HoleOffset s) ∧ Consts s) (fun s => Config td o i 2048 16 416 0 2080 s ∧ Consts s)
-      3053 3060 [] := by
-  intro s b fs pc ⟨⟨pre,hole⟩,k⟩ stored stream room
+    Stage lag lag o td (fun s => (Chosen i s ∧ HoleOffset s ∧ s.getReg .x12 = bv 1024) ∧ Consts s) (fun s => Config td o i 1024 16 416 0 0 s ∧ Consts s)
+      3055 3060 [] := by
+  intro s b fs pc ⟨⟨pre,hole,dst⟩,k⟩ stored stream room
   have ok : linearOK s configureJ := by
     simp only [configureJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
@@ -106,17 +106,12 @@ theorem configure_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) :
   rintro _ ⟨pt,rfl⟩
   rw [List.append_nil]
   have tagv : v.getReg .x5 = 0 := g.tag
-  refine ⟨pt,⟨⟨⟨⟨g.tag,g.trap,g.pairs,g.idx⟩,pre.idx⟩,⟨g.tag,g.trap,g.idx,rfl,rfl,?_,?_⟩,
-    firstSource i,_,row_any (firstSource i) 2048 (s := v) tagv srcv rfl ?_ rfl,src⟩,⟨k.1,k.2.1,k.2.2⟩⟩,
+  refine ⟨pt,⟨⟨⟨⟨g.tag,g.trap,g.pairs,g.idx⟩,pre.idx⟩,⟨g.tag,g.trap,g.idx,rfl,rfl,rfl,dst⟩,
+    firstSource i,_,row_any (firstSource i) 1024 (s := v) tagv srcv rfl dst rfl,src⟩,⟨k.1,k.2.1,k.2.2⟩⟩,
     ⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,fun _ _ _ => rfl⟩,
     stream.fast,stream.slow,stream.carry,c.fast,c.slow,c.used⟩
-  all_goals
-    simp (disch := decide) only [v,seq,configureJ,List.foldl_cons,List.foldl_nil,execInstrBr,
-      MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,
-      show s.getReg .x0 = 0#64 from rfl]
-    decide
 
-theorem prepare_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {x y p n : Nat}
+theorem prepare_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {x y p n : Nat} (hx : x ≠ 0)
     (cov : covers p prepJ = true) (size : n ≤ 8) (nlo : 2 ≤ n) (al : x%8=0)
     (adj : x+64*n=y) (lim : y ≤ 8192) :
     Stage lag lag o td (Layer td o i x (2*n) x) (Config td o i y n 64 1 y) p (p+2) [] := by
@@ -125,7 +120,7 @@ theorem prepare_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {x y p n : 
     simp only [prepJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
   have h : Ready x y s := by rw [← adj,show x+64*n=x+32*(2*n) by omega]; exact pre.ready
-  have X : s.getReg .x26 + signExtend12 0 = bv x := by rw [show signExtend12 0=0#64 by rfl,BitVec.add_zero,h.base]
+  have X : s.getReg .x26 + signExtend12 0 = bv x := by rw [show signExtend12 0=0#64 by rfl,BitVec.add_zero,h.base26 hx]
   have Y : s.getReg .x12 + signExtend12 0 = bv y := by rw [show signExtend12 0=0#64 by rfl,BitVec.add_zero,h.dst]
   have N : s.getReg .x0 + signExtend12 (BitVec.ofNat 12 n) = bv n := by
     rw [smallOff (by omega),show s.getReg .x0 = 0#64 by rfl,BitVec.zero_add]
@@ -141,7 +136,7 @@ theorem prepare_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {x y p n : 
   apply (fixedStraight pc cov ok).reaches.imp
   rintro _ ⟨pt,rfl⟩
   rw [List.append_nil]
-  exact ⟨pt,⟨⟨⟨h.tag,h.trap,ch.env.pairs,h.idx⟩,ch.idx⟩,⟨h.tag,h.trap,h.idx,h.bytes,h.kind,Y,h.dst⟩,
+  exact ⟨pt,⟨⟨⟨h.tag,h.trap,ch.env.pairs,h.idx⟩,ch.idx⟩,⟨h.tag,h.trap,h.idx,h.bytes,h.kind,Ready.mkBase (s := seq s prepJ) (x := y) Y,h.dst⟩,
     x,_,row_any _ _ h.tag X h.bytes h.dst h.kind,ins⟩,⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
     fun _ _ _ => rfl⟩,stream.fast,stream.slow,stream.carry,c.fast,c.slow,c.used⟩
 end C20B

@@ -22,7 +22,7 @@ theorem Stored.leaf_node {s : MachineState} {td : TD} (h : Stored td s) (o : Ora
 
 theorem Stored.first_inputs {s : MachineState} {td : TD} (h : Stored td s)
     (o : Oracle) (i : Index) :
-    Inputs td o s (firstSource i) 2048 416 (firstParent i) 16 0 := by
+    Inputs td o s (firstSource i) 1024 416 (firstParent i) 16 0 := by
   have len : LENGTH = 16777216 := rfl
   intro k hk
   have ub : i.val < 16777216 := i.isLt

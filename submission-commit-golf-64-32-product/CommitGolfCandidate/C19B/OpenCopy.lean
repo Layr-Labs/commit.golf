@@ -7,7 +7,7 @@ set_option maxRecDepth 16384
 set_option maxHeartbeats 2400000
 
 /-! Fixed-width 128-bit parity-selected salt copy and two full sibling copies, with a memory
-frame for each store. All widths and offsets are checked against the Win #2 opening image. -/
+frame for each store. The inverse result occupies bytes 1024 through 1223. -/
 theorem apart {p r : Word} {i : BitVec 12} {a d : Nat}
     (h : r = bv a) (imm : signExtend12 i = bv d)
     (aw : Space a 392) (sm : d ≤ 392) (u : p.toNat < 34359738368) :
@@ -17,13 +17,13 @@ theorem apart {p r : Word} {i : BitVec 12} {a d : Nat}
   obtain ⟨lo,hi,_⟩ := aw;omega
 
 def saltEvenHead : List Instr :=
-  [.LD .x2 .x0 312, .SD .x15 .x2 0, .LD .x2 .x0 320]
+  [.LD .x2 .x0 1208, .SD .x15 .x2 0, .LD .x2 .x0 1216]
 def saltLast : List Instr := [.SD .x15 .x2 8]
 def saltOddAll : List Instr :=
-  [.LD .x2 .x0 128, .SD .x15 .x2 0, .LD .x2 .x0 136, .SD .x15 .x2 8]
+  [.LD .x2 .x0 1024, .SD .x15 .x2 0, .LD .x2 .x0 1032, .SD .x15 .x2 8]
 theorem saltEvenHead_code : covers 3027 saltEvenHead = true := by decide +kernel
-theorem saltLast_code : covers 3044 saltLast = true := by decide +kernel
-theorem saltOddAll_code : covers 3041 saltOddAll = true := by decide +kernel
+theorem saltLast_code : covers 3046 saltLast = true := by decide +kernel
+theorem saltOddAll_code : covers 3043 saltOddAll = true := by decide +kernel
 
 private theorem setPC_stable (s : MachineState) (z : Word) : Stable s (s.setPC z) :=
   ⟨Protect.refl _, MachineState.getReg_setPC, MachineState.getReg_setPC, MachineState.getReg_setPC,
@@ -34,12 +34,12 @@ private theorem setPC_stable (s : MachineState) (z : Word) : Stable s (s.setPC z
 
 theorem saltEvenTail_run {s : MachineState} {a b u : Nat} (pc : At 3027 s) (c : Cursor a b u s)
     (aw : Space a 392) :
-    Seg s 5 0 (fun v => At 3045 v ∧ Stable s v ∧ Cursor a b u v ∧ v.getReg .x27 = s.getReg .x27 ∧
+    Seg s 5 0 (fun v => At 3047 v ∧ Stable s v ∧ Cursor a b u v ∧ v.getReg .x27 = s.getReg .x27 ∧
       v.getReg .x6 = s.getReg .x6) := by
   have big := aw.2.1
-  have rd0 := offset8 (i := 312) (x := 312) (show s.getReg .x0 = bv 0 from rfl) (by decide) (by decide) (by decide) (by decide)
+  have rd0 := offset8 (i := 1208) (x := 1208) (show s.getReg .x0 = bv 0 from rfl) (by decide) (by decide) (by decide) (by decide)
   have wr0 := offset8 (i := 0) (x := 0) c.fast rfl (by omega) aw.2.2 (by decide)
-  have rd8 := offset8 (i := 320) (x := 320) (show s.getReg .x0 = bv 0 from rfl) (by decide) (by decide) (by decide) (by decide)
+  have rd8 := offset8 (i := 1216) (x := 1216) (show s.getReg .x0 = bv 0 from rfl) (by decide) (by decide) (by decide) (by decide)
   have ok1 : linearOK s saltEvenHead := by
     simp (disch := decide) only [saltEvenHead,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
       execInstrBr,pcSet,instructionCycles,MachineState.getReg_setPC,MachineState.getReg_setReg_ne,
@@ -55,11 +55,11 @@ theorem saltEvenTail_run {s : MachineState} {a b u : Nat} (pc : At 3027 s) (c : 
   rintro _ ⟨pt,rfl⟩
   let t := seq s saltEvenHead
   have st1 : Stable s t := ⟨frame1,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
-  refine (ord (i := .JAL .x0 56) pt (by decide +kernel) (by simp)
-    (t := execInstrBr t (.JAL .x0 56)) rfl rfl (by decide) rfl).bind (a := 1) (b := 0) ?_
+  refine (ord (i := .JAL .x0 64) pt (by decide +kernel) (by simp)
+    (t := execInstrBr t (.JAL .x0 64)) rfl rfl (by decide) rfl).bind (a := 1) (b := 0) ?_
   rintro _ rfl
-  let w := execInstrBr t (.JAL .x0 56)
-  have pw : At 3044 w := pc_branch pt (signExtend21 56) rfl (by decide +kernel)
+  let w := execInstrBr t (.JAL .x0 64)
+  have pw : At 3046 w := pc_branch pt (signExtend21 64) rfl (by decide +kernel)
   have sw : Stable s w := st1.trans (setPC_stable t _)
   have w15 : w.getReg .x15 = bv a := MachineState.getReg_setPC.trans c.fast
   have wr8 := offset8 (i := 8) (x := 8) w15 rfl (by omega) aw.2.2 (by decide)
@@ -81,14 +81,14 @@ theorem saltEvenTail_run {s : MachineState} {a b u : Nat} (pc : At 3027 s) (c : 
     ⟨w15, MachineState.getReg_setPC.trans c.slow, MachineState.getReg_setPC.trans c.used⟩,
     MachineState.getReg_setPC, MachineState.getReg_setPC⟩
 
-theorem saltOddTail_run {s : MachineState} {a b u : Nat} (pc : At 3041 s) (c : Cursor a b u s)
+theorem saltOddTail_run {s : MachineState} {a b u : Nat} (pc : At 3043 s) (c : Cursor a b u s)
     (aw : Space a 392) :
-    Seg s 4 0 (fun v => At 3045 v ∧ Stable s v ∧ Cursor a b u v ∧ v.getReg .x27 = s.getReg .x27 ∧
+    Seg s 4 0 (fun v => At 3047 v ∧ Stable s v ∧ Cursor a b u v ∧ v.getReg .x27 = s.getReg .x27 ∧
       v.getReg .x6 = s.getReg .x6) := by
   have big := aw.2.1
-  have rd0 := offset8 (i := 128) (x := 128) (show s.getReg .x0 = bv 0 from rfl) (by decide) (by decide) (by decide) (by decide)
+  have rd0 := offset8 (i := 1024) (x := 1024) (show s.getReg .x0 = bv 0 from rfl) (by decide) (by decide) (by decide) (by decide)
   have wr0 := offset8 (i := 0) (x := 0) c.fast rfl (by omega) aw.2.2 (by decide)
-  have rd8 := offset8 (i := 136) (x := 136) (show s.getReg .x0 = bv 0 from rfl) (by decide) (by decide) (by decide) (by decide)
+  have rd8 := offset8 (i := 1032) (x := 1032) (show s.getReg .x0 = bv 0 from rfl) (by decide) (by decide) (by decide) (by decide)
   have wr8 := offset8 (i := 8) (x := 8) c.fast rfl (by omega) aw.2.2 (by decide)
   have ok : linearOK s saltOddAll := by
     simp (disch := decide) only [saltOddAll,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
@@ -112,11 +112,11 @@ def pairWords : List Instr := [
   .LD .x1 .x27 32, .SD .x15 .x1 16, .LD .x1 .x27 40,
   .SD .x15 .x1 24, .LD .x1 .x27 48, .SD .x15 .x1 32,
   .LD .x1 .x27 56, .SD .x15 .x1 40]
-theorem pairWords_code : covers 3045 pairWords = true := by decide +kernel
+theorem pairWords_code : covers 3047 pairWords = true := by decide +kernel
 
-theorem pairWords_run {s : MachineState} {a b u y : Nat} (pc : At 3045 s) (c : Cursor a b u s)
+theorem pairWords_run {s : MachineState} {a b u y : Nat} (pc : At 3047 s) (c : Cursor a b u s)
     (src : s.getReg .x27 = bv y) (lim : y+64 ≤ 68719476736) (al : y%8=0) (aw : Space a 392) :
-    Seg s 8 0 (fun v => At 3053 v ∧ Stable s v ∧ Cursor a b u v ∧
+    Seg s 8 0 (fun v => At 3055 v ∧ Stable s v ∧ Cursor a b u v ∧
       v.getReg .x6 = s.getReg .x6) := by
   have big := aw.2.1
   have rd0 := offset8 (i := 32) (x := 32) src rfl (by omega) al (by decide)

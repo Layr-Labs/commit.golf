@@ -8,23 +8,23 @@ set_option autoImplicit false
 set_option maxRecDepth 16384
 set_option maxHeartbeats 2400000
 
-/-! Chained subtree starts. The height-one locator `x27 = 2048 + 32·L` (with
-`L = ((i >> 1) & 31) ^ 1`) is kept through every unrolled row, and the start of the
-sibling subtree at height `h` is `2048 + 2^(h+4)·(((i >> h) & (2^(6-h)-1)) ^ 1)`:
+/-! Chained subtree starts. The height-one locator `x27 = 1024 + 32·L` (with
+`L = ((i >> 1) & 15) ^ 1`) is kept through every unrolled row, and the start of the
+sibling subtree at height `h` is `1024 + 2^(h+4)·(((i >> h) & (2^(5-h)-1)) ^ 1)`:
 clear bits `5..h+3` of `x27` and flip bit `h+4`, two instructions
 `andi x10,x27,M; xori x10,x10,2^(h+4)`. -/
 
 def chainH (m c : Nat) : List Instr :=
   [.ANDI .x10 .x27 (BitVec.ofNat 12 m), .XORI .x10 .x10 (BitVec.ofNat 12 c)]
 
-theorem chainBits2 : ∀ a : Fin 32, (bv (2048+32*(a.val ^^^ 1)) &&& signExtend12 (BitVec.ofNat 12 4063)) ^^^
-    signExtend12 (BitVec.ofNat 12 64) = bv (2048+64*((a.val/2) ^^^ 1)) := by decide
-theorem chainBits3 : ∀ a : Fin 32, (bv (2048+32*(a.val ^^^ 1)) &&& signExtend12 (BitVec.ofNat 12 3999)) ^^^
-    signExtend12 (BitVec.ofNat 12 128) = bv (2048+128*((a.val/4) ^^^ 1)) := by decide
-theorem chainBits4 : ∀ a : Fin 32, (bv (2048+32*(a.val ^^^ 1)) &&& signExtend12 (BitVec.ofNat 12 3871)) ^^^
-    signExtend12 (BitVec.ofNat 12 256) = bv (2048+256*((a.val/8) ^^^ 1)) := by decide
-theorem chainBits5 : ∀ a : Fin 32, (bv (2048+32*(a.val ^^^ 1)) &&& signExtend12 (BitVec.ofNat 12 3615)) ^^^
-    signExtend12 (BitVec.ofNat 12 512) = bv (2048+512*((a.val/16) ^^^ 1)) := by decide
+theorem chainBits2 : ∀ a : Fin 32, (bv (1024+32*(a.val ^^^ 1)) &&& signExtend12 (BitVec.ofNat 12 4063)) ^^^
+    signExtend12 (BitVec.ofNat 12 64) = bv (1024+64*((a.val/2) ^^^ 1)) := by decide
+theorem chainBits3 : ∀ a : Fin 32, (bv (1024+32*(a.val ^^^ 1)) &&& signExtend12 (BitVec.ofNat 12 3999)) ^^^
+    signExtend12 (BitVec.ofNat 12 128) = bv (1024+128*((a.val/4) ^^^ 1)) := by decide
+theorem chainBits4 : ∀ a : Fin 32, (bv (1024+32*(a.val ^^^ 1)) &&& signExtend12 (BitVec.ofNat 12 3871)) ^^^
+    signExtend12 (BitVec.ofNat 12 256) = bv (1024+256*((a.val/8) ^^^ 1)) := by decide
+theorem chainBits5 : ∀ a : Fin 32, (bv (1024+32*(a.val ^^^ 1)) &&& signExtend12 (BitVec.ofNat 12 3615)) ^^^
+    signExtend12 (BitVec.ofNat 12 512) = bv (1024+512*((a.val/16) ^^^ 1)) := by decide
 
 /-- What a chained start does: only `x10` changes, to the subtree start. -/
 structure ChainCode (code : List Instr) (K D : Nat) : Prop where
@@ -36,12 +36,12 @@ structure ChainCode (code : List Instr) (K D : Nat) : Prop where
   x23 : ∀ s, (seq s code).getReg .x23 = s.getReg .x23
   x24 : ∀ s, (seq s code).getReg .x24 = s.getReg .x24
   x27 : ∀ s, (seq s code).getReg .x27 = s.getReg .x27
-  val : ∀ s a, a < 32 → s.getReg .x27 = bv (2048+32*(a ^^^ 1)) →
-    (seq s code).getReg .x10 = bv (2048+K*((a/D) ^^^ 1))
+  val : ∀ s a, a < 32 → s.getReg .x27 = bv (1024+32*(a ^^^ 1)) →
+    (seq s code).getReg .x10 = bv (1024+K*((a/D) ^^^ 1))
 
 theorem chainH_code {m c K D : Nat}
-    (bits : ∀ a : Fin 32, (bv (2048+32*(a.val ^^^ 1)) &&& signExtend12 (BitVec.ofNat 12 m)) ^^^
-      signExtend12 (BitVec.ofNat 12 c) = bv (2048+K*((a.val/D) ^^^ 1))) :
+    (bits : ∀ a : Fin 32, (bv (1024+32*(a.val ^^^ 1)) &&& signExtend12 (BitVec.ofNat 12 m)) ^^^
+      signExtend12 (BitVec.ofNat 12 c) = bv (1024+K*((a.val/D) ^^^ 1))) :
     ChainCode (chainH m c) K D := by
   refine ⟨fun s => ?_,fun s => ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
     fun _ => rfl,fun _ => rfl,fun _ => rfl,fun _ => rfl,fun _ => rfl,fun _ => rfl,fun s a ha h => ?_⟩
@@ -56,7 +56,7 @@ theorem chain4 : ChainCode (chainH 3871 256) 256 8 := chainH_code chainBits4
 theorem chain5 : ChainCode (chainH 3615 512) 512 16 := chainH_code chainBits5
 
 def SrcK (w : Nat) (s : MachineState) : Prop :=
-  (Ready 2080 w s ∧ ∃ x, s.getReg .x10 = bv x ∧ x%8=0 ∧ x ≤ 8192) ∧ Keyed s
+  (Ready 0 w s ∧ ∃ x, s.getReg .x10 = bv x ∧ x%8=0 ∧ x ≤ 8192) ∧ Keyed s
 
 theorem Piece.pre {P P' Q : MachineState → Prop} {p q bits cost calls : Nat}
     (h : Piece P Q p q bits cost calls) (f : ∀ s, P' s → P s) :
@@ -66,7 +66,7 @@ theorem Piece.pre {P P' Q : MachineState → Prop} {p q bits cost calls : Nat}
 
 theorem chainP {code : List Instr} {K D p w : Nat} (cc : ChainCode code K D)
     (ln : code.length = 2) (pr : price code = 2) (cov : covers p code = true)
-    (bnd : ∀ a : Fin 32, 2048+K*((a.val/D) ^^^ 1) ≤ 8192) (ka : K%8=0) :
+    (bnd : ∀ a : Fin 32, 1024+K*((a.val/D) ^^^ 1) ≤ 8192) (ka : K%8=0) :
     Piece (ReadyK w) (SrcK w) p (p+2) 0 2 0 := by
   intro s a b u pc g cur hu aw bw
   rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu,Nat.mul_zero,Nat.add_zero]
@@ -79,7 +79,7 @@ theorem chainP {code : List Instr} {K D p w : Nat} (cc : ChainCode code K D)
   have st := cc.stable s
   have bd := bnd ⟨c,hc⟩
   dsimp only at bd
-  refine ⟨pt,⟨⟨r.saved st.save (st.x12.trans r.dst),2048+K*((c/D) ^^^ 1),cc.val s c hc key,
+  refine ⟨pt,⟨⟨r.saved st.save (st.x12.trans r.dst),1024+K*((c/D) ^^^ 1),cc.val s c hc key,
     by rw [Nat.add_mod,Nat.mul_mod,ka];simp,bd⟩,c,hc,(cc.x27 s).trans key⟩,st.rest,?_⟩
   exact ⟨(cc.x15 s).trans cur.fast,(cc.x22 s).trans cur.slow,(cc.x23 s).trans cur.used⟩
 

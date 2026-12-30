@@ -91,8 +91,8 @@ theorem trimP {s : MachineState} {p y : Nat} (pc : At p s) (op : atWord p = some
 
 def slotA (d : Nat) : List Instr := [.ADDI .x12 .x15 (BitVec.ofNat 12 d)]
 def slotB (c d : Nat) : List Instr :=
-  [.ADDI .x10 .x26 (BitVec.ofNat 12 c), .ADDI .x12 .x15 (BitVec.ofNat 12 d)]
-def setX (c : Nat) : List Instr := [.ADDI .x10 .x26 (BitVec.ofNat 12 c)]
+  [.ADDI .x10 .x0 (BitVec.ofNat 12 c), .ADDI .x12 .x15 (BitVec.ofNat 12 d)]
+def setX (c : Nat) : List Instr := [.ADDI .x10 .x0 (BitVec.ofNat 12 c)]
 def topA (r : Nat) : List Instr :=
   [.LD .x1 .x12 16, .LD .x3 .x12 24, .SD .x12 .x3 16,
    .SLL .x2 .x1 .x23, .OR .x24 .x24 .x2, .ADDI .x2 .x23 (BitVec.ofNat 12 r)]
@@ -214,7 +214,7 @@ theorem rootB_seg {s : MachineState} {p a b u c d r : Nat}
     (c3 : covers (p+10) tailB = true) (bd : p+16 ≤ 4937)
     (hu : u < 64) (small : r < 64) (cur : CursorX a b u s)
     (tag : s.getReg .x5 = 0) (bytes : s.getReg .x11 = 64) (kind : s.getReg .x13 = 0)
-    (base : s.getReg .x26 = bv 2080) (cs : c%8=0) (cb : 2080+c+64 ≤ 8192) (cl : c < 2048)
+    (base : s.getReg .x0 = bv 0) (cs : c%8=0) (cb : 0+c+64 ≤ 8192) (cl : c < 2048)
     (aw : Window (a+d)) (ds : d < 2048) (bw : Window b) :
     Seg s (18+5*((u+r)/64)) 1 (fun v => At (p+16) v ∧ Keep s v ∧
       Cursor a (b+8*((u+r)/64)) ((u+r)%64) v) := by
@@ -226,11 +226,11 @@ theorem rootB_seg {s : MachineState} {p a b u c d r : Nat}
   refine (straight pc c1 ok1).bind ?_
   rintro t ⟨pt,rfl⟩
   have y12 : (seq s (slotB c d)).getReg .x12 = bv (a+d) := slot_value cur.fast ds
-  have x10 : (seq s (slotB c d)).getReg .x10 = bv (2080+c) := by
-    change s.getReg .x26 + signExtend12 (BitVec.ofNat 12 c) = _
+  have x10 : (seq s (slotB c d)).getReg .x10 = bv (0+c) := by
+    change s.getReg .x0 + signExtend12 (BitVec.ofNat 12 c) = _
     rw [base,smallOff (by omega)]; exact BitVec.ofNat_add_ofNat _ _
   obtain ⟨wlo,whi,wal⟩ := aw
-  refine (compressP (x := 2080+c) (y := a+d) pt op tag x10 bytes y12 kind (by omega) wal
+  refine (compressP (x := 0+c) (y := a+d) pt op tag x10 bytes y12 kind (by omega) wal
     (by omega) wlo (by omega)).bind ?_
   rintro t' ⟨pt',g1⟩
   have y12' : t'.getReg .x12 = bv (a+d) := (g1.reg _).trans y12
@@ -261,13 +261,13 @@ structure Low (s : MachineState) : Prop where
   idx : (s.getReg .x19).toNat < 16777216
   bytes : s.getReg .x11 = 64
   kind : s.getReg .x13 = 0
-  base : s.getReg .x26 = bv 2080
+  base : s.getReg .x0 = bv 0
 
 theorem Low.keep {s t : MachineState} (h : Low s) (k : Keep s t) : Low t :=
   ⟨k.x5.trans h.tag,k.save.rest.x9.trans h.trap,by rw [k.save.x19];exact h.idx,
-   k.save.x11.trans h.bytes,k.save.x13.trans h.kind,k.save.x26.trans h.base⟩
+   k.save.x11.trans h.bytes,k.save.x13.trans h.kind,rfl⟩
 
-theorem Ready.low {w : Nat} {s : MachineState} (h : Ready 2080 w s) : Low s :=
+theorem Ready.low {w : Nat} {s : MachineState} (h : Ready 0 w s) : Low s :=
   ⟨h.tag,h.trap,h.idx,h.bytes,h.kind,h.base⟩
 
 /-- Two sibling roots: field A from the children at `x10`, field B from the children at
@@ -280,7 +280,7 @@ theorem rootPairP {p c d r1 r2 : Nat}
     (tr2 : atWord (p+18) = some (.SH .x12 .x0 22)) (c5 : covers (p+19) (topB r2) = true)
     (c6 : covers (p+25) tailB = true) (bd : p+31 ≤ 4937)
     (dd : d+48 ≤ 392) (dal : d%8=0) (s1 : r1 < 64) (s2 : r2 < 64)
-    (cs : c%8=0) (cb : 2080+c+64 ≤ 8192) (cl : c < 2048) :
+    (cs : c%8=0) (cb : 0+c+64 ≤ 8192) (cl : c < 2048) :
     Piece (fun s => Low s ∧ ∃ x, RootIn x s) Low p (p+31) (r1+r2) 35 2 := by
   intro s a b u pc g cur hu aw bw
   obtain ⟨lo,x,inp⟩ := g
@@ -304,8 +304,8 @@ theorem rootPairP {p c d r1 r2 : Nat}
     show b+8*((u+(r1+r2))/64) = b+8*((u+r1)/64)+8*(((u+r1)%64+r2)/64) by omega]
   exact cw
 
-theorem chain2_bound : ∀ a : Fin 32, 2048+64*((a.val/2) ^^^ 1)+64 ≤ 8192 ∧
-    (2048+64*((a.val/2) ^^^ 1))%8 = 0 := by decide
+theorem chain2_bound : ∀ a : Fin 32, 1024+64*((a.val/2) ^^^ 1)+64 ≤ 8192 ∧
+    (1024+64*((a.val/2) ^^^ 1))%8 = 0 := by decide
 
 /-- The height-two sibling: its two level-one children, located from the key. -/
 theorem chainRootP {p w : Nat} (cov : covers p (chainH 4063 64) = true) :
@@ -355,7 +355,7 @@ theorem chainRootPN {p : Nat} (cov : covers p (chainH 4063 64) = true) :
   exact ⟨(chain2.x15 s).trans cur.fast,(chain2.x22 s).trans cur.slow,(chain2.x23 s).trans cur.used⟩
 
 /-- A sibling whose children sit at the fixed scratch offset `c` from the level-one base. -/
-theorem setRootP {p c : Nat} (cov : covers p (setX c) = true) (cs : c%8=0) (cb : 2080+c+64 ≤ 8192)
+theorem setRootP {p c : Nat} (cov : covers p (setX c) = true) (cs : c%8=0) (cb : 0+c+64 ≤ 8192)
     (cl : c < 2048) :
     Piece Low (fun s => Low s ∧ ∃ x, RootIn x s) p (p+1) 0 1 0 := by
   intro s a b u pc g cur hu aw bw
@@ -367,8 +367,8 @@ theorem setRootP {p c : Nat} (cov : covers p (setX c) = true) (cs : c%8=0) (cb :
   rintro _ ⟨pt,rfl⟩
   have st : Stable s (seq s (setX c)) :=
     ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
-  have x10 : (seq s (setX c)).getReg .x10 = bv (2080+c) := by
-    change s.getReg .x26 + signExtend12 (BitVec.ofNat 12 c) = _
+  have x10 : (seq s (setX c)).getReg .x10 = bv (0+c) := by
+    change s.getReg .x0 + signExtend12 (BitVec.ofNat 12 c) = _
     rw [g.base,smallOff (by omega)]; exact BitVec.ofNat_add_ofNat _ _
   exact ⟨pt,⟨g.keep st.keepR,_,⟨st.x5.trans g.tag,x10,st.x11.trans g.bytes,st.x13.trans g.kind,
     by omega,by omega⟩⟩,st.rest,cur.fast,cur.slow,cur.used⟩

@@ -85,9 +85,9 @@ theorem prefE_cut (o : Oracle) {s : MachineState} {i : Index} (pc : At 3022 s) (
   cases r <;> first | (simp at hr; done) | rfl
 
 /-- The odd arm's two pointer adjustments: the reply 168 bytes back and the buddy's base minus 32. -/
-theorem prefO_cut (o : Oracle) {s : MachineState} {i : Index} (pc : At 3035 s) (odd : i.val%2 = 1)
+theorem prefO_cut (o : Oracle) {s : MachineState} {i : Index} (pc : At 3037 s) (odd : i.val%2 = 1)
     (ptr : s.getReg .x27 = bv (4311744512+pairAt i+176+208)) :
-    FixedCut o s 2 2 0 (fun v => At 3037 v ∧ v.mem = s.mem ∧
+    FixedCut o s 2 2 0 (fun v => At 3039 v ∧ v.mem = s.mem ∧
       v.getReg .x27 = bv (4311744512+pairAt i+176-32) ∧ v.getReg .x10 = bv (4311744512+replyAt i) ∧
       ∀ r : Reg, r ∉ [Reg.x10, .x27] → v.getReg r = s.getReg r) := by
   have limit : i.val < 16777216 := i.isLt

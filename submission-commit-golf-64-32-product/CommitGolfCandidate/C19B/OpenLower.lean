@@ -227,41 +227,44 @@ def prep (n : Nat) : List Instr :=
   [.ADDI .x10 .x26 0,.ADDI .x26 .x12 0,.ADDI .x6 .x0 (BitVec.ofNat 12 n)]
 
 theorem prepare_row {s : MachineState} {x y p n a b u : Nat}
-    (pc : At p s) (cov : covers p (prep n) = true) (size : n ≤ 32) (h : Ready x y s)
+    (pc : At p s) (cov : covers p (prep n) = true) (size : n ≤ 32) (h : Ready x y s) (hx : x ≠ 0)
     (cur : Cursor a b u s) :
     Seg s 3 0 (fun v => At (p+3) v ∧ Rest s v ∧ Ready y y v ∧ Row x y n v ∧ Cursor a b u v) := by
   have ok : linearOK s (prep n) := by
     simp only [prep,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
-  have X : s.getReg .x26 + signExtend12 0 = bv x := by rw [show signExtend12 0=0#64 by rfl,BitVec.add_zero,h.base]
+  have X : s.getReg .x26 + signExtend12 0 = bv x := by rw [show signExtend12 0=0#64 by rfl,BitVec.add_zero,h.base26 hx]
   have Y : s.getReg .x12 + signExtend12 0 = bv y := by rw [show signExtend12 0=0#64 by rfl,BitVec.add_zero,h.dst]
   have N : s.getReg .x0 + signExtend12 (BitVec.ofNat 12 n) = bv n := by
     rw [smallOff (by omega),show s.getReg .x0 = 0#64 by rfl,BitVec.zero_add]
   apply (straight pc cov ok).imp
   rintro _ ⟨pt,rfl⟩
-  exact ⟨pt,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨h.tag,h.trap,h.idx,h.bytes,h.kind,Y,h.dst⟩,
+  exact ⟨pt,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨h.tag,h.trap,h.idx,h.bytes,h.kind,Ready.mkBase (s := seq s (prep n)) Y,h.dst⟩,
     ⟨h.tag,X,h.bytes,h.dst,h.kind,N⟩,cur.fast,cur.slow,cur.used⟩
 
 theorem Ready.saved {x y z : Nat} {s t : MachineState} (a : Ready x y s)
     (h : Save s t) (new : t.getReg .x12 = bv z) : Ready x z t :=
   ⟨h.rest.x5.trans a.tag,h.rest.x9.trans a.trap,by rw [h.x19];exact a.idx,
-    h.x11.trans a.bytes,h.x13.trans a.kind,h.x26.trans a.base,new⟩
+    h.x11.trans a.bytes,h.x13.trans a.kind,by
+      by_cases hx : x = 0
+      · subst x; rfl
+      · rw [if_neg hx]; exact h.x26.trans (a.base26 hx),new⟩
 
 def prepJ : List Instr := [.ADDI .x10 .x26 0,.ADDI .x26 .x12 0]
 
 theorem prepare_rowJ {s : MachineState} {x y p a b u : Nat}
-    (pc : At p s) (cov : covers p prepJ = true) (h : Ready x y s)
+    (pc : At p s) (cov : covers p prepJ = true) (h : Ready x y s) (hx : x ≠ 0)
     (cur : Cursor a b u s) :
     Seg s 2 0 (fun v => At (p+2) v ∧ Rest s v ∧ Ready y y v ∧ Row x y (v.getReg .x6).toNat v ∧
       Cursor a b u v) := by
   have ok : linearOK s prepJ := by
     simp only [prepJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
-  have X : s.getReg .x26 + signExtend12 0 = bv x := by rw [show signExtend12 0=0#64 by rfl,BitVec.add_zero,h.base]
+  have X : s.getReg .x26 + signExtend12 0 = bv x := by rw [show signExtend12 0=0#64 by rfl,BitVec.add_zero,h.base26 hx]
   have Y : s.getReg .x12 + signExtend12 0 = bv y := by rw [show signExtend12 0=0#64 by rfl,BitVec.add_zero,h.dst]
   apply (straight pc cov ok).imp
   rintro _ ⟨pt,rfl⟩
-  exact ⟨pt,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨h.tag,h.trap,h.idx,h.bytes,h.kind,Y,h.dst⟩,
+  exact ⟨pt,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨h.tag,h.trap,h.idx,h.bytes,h.kind,Ready.mkBase (s := seq s prepJ) Y,h.dst⟩,
     row_any x y h.tag X h.bytes h.dst h.kind,cur.fast,cur.slow,cur.used⟩
 
 end C19B.Op

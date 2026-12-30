@@ -42,12 +42,12 @@ private theorem fixedJump0 (o : Oracle) {s : MachineState} {p q : Nat} {off : Bi
 
 theorem saltEvenTail_cut (o : Oracle) {s : MachineState} {a b u : Nat}
     (pc : At 3027 s) (c : Cursor a b u s) (aw : Window a) :
-    FixedCut o s 5 5 0 (fun v => At 3045 v ∧ SaltEmitted s v a b u 312 ∧
+    FixedCut o s 5 5 0 (fun v => At 3047 v ∧ SaltEmitted s v a b u 1208 ∧
       v.getReg .x27 = s.getReg .x27) := by
   have big := aw.2.1
-  have rd0 := offset8 (i := 312) (x := 312) (show s.getReg .x0 = bv 0 from rfl) (by decide) (by decide) (by decide) (by decide)
+  have rd0 := offset8 (i := 1208) (x := 1208) (show s.getReg .x0 = bv 0 from rfl) (by decide) (by decide) (by decide) (by decide)
   have wr0 := offset8 (i := 0) (x := 0) c.fast rfl (by omega) aw.2.2 (by decide)
-  have rd8 := offset8 (i := 320) (x := 320) (show s.getReg .x0 = bv 0 from rfl) (by decide) (by decide) (by decide) (by decide)
+  have rd8 := offset8 (i := 1216) (x := 1216) (show s.getReg .x0 = bv 0 from rfl) (by decide) (by decide) (by decide) (by decide)
   have ok1 : linearOK s saltEvenHead := by
     simp (disch := decide) only [saltEvenHead,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
       execInstrBr,pcSet,instructionCycles,MachineState.getReg_setPC,MachineState.getReg_setReg_ne,
@@ -55,12 +55,12 @@ theorem saltEvenTail_cut (o : Oracle) {s : MachineState} {a b u : Nat}
     simp
   have add0 : bv a + signExtend12 0 = bv a := by simpa using add_small a 0 (by decide)
   have add8 : bv a + signExtend12 8 = bv (a+8) := add_small a 8 (by decide)
-  have r312 : s.getReg .x0 + signExtend12 312 = bv 312 := by
+  have r1208 : s.getReg .x0 + signExtend12 1208 = bv 1208 := by
     rw [show s.getReg .x0 = 0#64 from rfl]; decide
-  have r320 : s.getReg .x0 + signExtend12 320 = bv 320 := by
+  have r1216 : s.getReg .x0 + signExtend12 1216 = bv 1216 := by
     rw [show s.getReg .x0 = 0#64 from rfl]; decide
-  have sep : 312 + 16 ≤ a := le_trans (by decide : 312 + 16 ≤ proofBase) aw.1
-  have d8 : bv 320 ≠ bv a := address_ne (by omega) (by omega) (by omega)
+  have sep : 1208 + 16 ≤ a := le_trans (by decide : 1208 + 16 ≤ proofBase) aw.1
+  have d8 : bv 1216 ≠ bv a := address_ne (by omega) (by omega) (by omega)
   have frame1 : Protect s (seq s saltEvenHead) := by
     intro p _ hi
     have ne0 : p ≠ s.getReg .x15 + signExtend12 0 :=
@@ -72,21 +72,21 @@ theorem saltEvenTail_cut (o : Oracle) {s : MachineState} {a b u : Nat}
   rintro _ ⟨pt,rfl⟩
   let t := seq s saltEvenHead
   have st1 : Stable s t := ⟨frame1,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
-  have tmem : t.mem = (s.setMem (bv a) (s.getMem (bv 312))).mem := by
+  have tmem : t.mem = (s.setMem (bv a) (s.getMem (bv 1208))).mem := by
     simp (disch := decide) only [t,seq,saltEvenHead,List.foldl_cons,List.foldl_nil,execInstrBr,
       MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,
       getReg_setMem,MachineState.getMem_setPC,MachineState.getMem_setReg,memPC,memReg,
-      c.fast,add0,r312]
+      c.fast,add0,r1208]
     rfl
-  have tx2 : t.getReg .x2 = s.getMem (bv 320) := by
+  have tx2 : t.getReg .x2 = s.getMem (bv 1216) := by
     simp (disch := decide) only [t,seq,saltEvenHead,List.foldl_cons,List.foldl_nil,execInstrBr,
       MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,
       getReg_setMem,MachineState.getMem_setPC,MachineState.getMem_setReg,
-      c.fast,add0,r320,MachineState.getMem_setMem_ne d8]
-  refine (fixedJump0 o (p := 3030) (q := 3044) (off := 56) pt (by decide +kernel)
+      c.fast,add0,r1216,MachineState.getMem_setMem_ne d8]
+  refine (fixedJump0 o (p := 3030) (q := 3046) (off := 64) pt (by decide +kernel)
     (by decide +kernel)).bind (m := 1) (d := 1) (r := 0) ?_
   rintro _ ⟨pw,rfl⟩
-  let w := t.setPC (t.pc + signExtend21 56)
+  let w := t.setPC (t.pc + signExtend21 64)
   have sw : Stable s w := st1.trans (setPC_stable_c t _)
   have w15 : w.getReg .x15 = bv a := MachineState.getReg_setPC.trans c.fast
   have wr8 := offset8 (i := 8) (x := 8) w15 rfl (by omega) aw.2.2 (by decide)
@@ -102,17 +102,17 @@ theorem saltEvenTail_cut (o : Oracle) {s : MachineState} {a b u : Nat}
     simp (disch := decide) only [seq,saltLast,List.foldl_cons,List.foldl_nil,execInstrBr,memPC,memReg,
       MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,getReg_setMem]
     simp only [memPC,memReg,memFar _ _ ne8]
-  have vals : (seq w saltLast).mem = (storeSalt s a 312).mem := by
+  have vals : (seq w saltLast).mem = (storeSalt s a 1208).mem := by
     simp (disch := decide) only [seq,saltLast,List.foldl_cons,List.foldl_nil,execInstrBr,
       MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,
       getReg_setMem,MachineState.getMem_setPC,MachineState.getMem_setReg,memPC,memReg,
       w15,add8]
-    change (w.setMem (bv (a+8)) (w.getReg .x2)).mem = (storeSalt s a 312).mem
-    have wx2 : w.getReg .x2 = s.getMem (bv 320) := MachineState.getReg_setPC.trans tx2
+    change (w.setMem (bv (a+8)) (w.getReg .x2)).mem = (storeSalt s a 1208).mem
+    have wx2 : w.getReg .x2 = s.getMem (bv 1216) := MachineState.getReg_setPC.trans tx2
     rw [wx2]
     funext x
-    change (w.setMem (bv (a+8)) (s.getMem (bv 320))).getMem x =
-      ((s.setMem (bv a) (s.getMem (bv 312))).setMem (bv (a+8)) (s.getMem (bv 320))).getMem x
+    change (w.setMem (bv (a+8)) (s.getMem (bv 1216))).getMem x =
+      ((s.setMem (bv a) (s.getMem (bv 1208))).setMem (bv (a+8)) (s.getMem (bv 1216))).getMem x
     by_cases hx : x = bv (a+8)
     · subst hx; rw [MachineState.getMem_setMem_eq, MachineState.getMem_setMem_eq]
     · rw [MachineState.getMem_setMem_ne hx, MachineState.getMem_setMem_ne hx]
@@ -126,13 +126,13 @@ theorem saltEvenTail_cut (o : Oracle) {s : MachineState} {a b u : Nat}
     MachineState.getReg_setPC⟩
 
 theorem saltOddTail_cut (o : Oracle) {s : MachineState} {a b u : Nat}
-    (pc : At 3041 s) (c : Cursor a b u s) (aw : Window a) :
-    FixedCut o s 4 4 0 (fun v => At 3045 v ∧ SaltEmitted s v a b u 128 ∧
+    (pc : At 3043 s) (c : Cursor a b u s) (aw : Window a) :
+    FixedCut o s 4 4 0 (fun v => At 3047 v ∧ SaltEmitted s v a b u 1024 ∧
       v.getReg .x27 = s.getReg .x27) := by
   have big := aw.2.1
-  have rd0 := offset8 (i := 128) (x := 128) (show s.getReg .x0 = bv 0 from rfl) (by decide) (by decide) (by decide) (by decide)
+  have rd0 := offset8 (i := 1024) (x := 1024) (show s.getReg .x0 = bv 0 from rfl) (by decide) (by decide) (by decide) (by decide)
   have wr0 := offset8 (i := 0) (x := 0) c.fast rfl (by omega) aw.2.2 (by decide)
-  have rd8 := offset8 (i := 136) (x := 136) (show s.getReg .x0 = bv 0 from rfl) (by decide) (by decide) (by decide) (by decide)
+  have rd8 := offset8 (i := 1032) (x := 1032) (show s.getReg .x0 = bv 0 from rfl) (by decide) (by decide) (by decide) (by decide)
   have wr8 := offset8 (i := 8) (x := 8) c.fast rfl (by omega) aw.2.2 (by decide)
   have ok : linearOK s saltOddAll := by
     simp (disch := decide) only [saltOddAll,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
@@ -141,12 +141,12 @@ theorem saltOddTail_cut (o : Oracle) {s : MachineState} {a b u : Nat}
     simp
   have add0 : bv a + signExtend12 0 = bv a := by simpa using add_small a 0 (by decide)
   have add8 : bv a + signExtend12 8 = bv (a+8) := add_small a 8 (by decide)
-  have r128 : s.getReg .x0 + signExtend12 128 = bv 128 := by
+  have r1024 : s.getReg .x0 + signExtend12 1024 = bv 1024 := by
     rw [show s.getReg .x0 = 0#64 from rfl]; decide
-  have r136 : s.getReg .x0 + signExtend12 136 = bv 136 := by
+  have r1032 : s.getReg .x0 + signExtend12 1032 = bv 1032 := by
     rw [show s.getReg .x0 = 0#64 from rfl]; decide
-  have sep : 128 + 16 ≤ a := le_trans (by decide : 128 + 16 ≤ proofBase) aw.1
-  have d8 : bv 136 ≠ bv a := address_ne (by omega) (by omega) (by omega)
+  have sep : 1024 + 16 ≤ a := le_trans (by decide : 1024 + 16 ≤ proofBase) aw.1
+  have d8 : bv 1032 ≠ bv a := address_ne (by omega) (by omega) (by omega)
   have frame : Protect s (seq s saltOddAll) := by
     intro p _ hi
     have ne0 : p ≠ s.getReg .x15 + signExtend12 0 :=
@@ -156,11 +156,11 @@ theorem saltOddTail_cut (o : Oracle) {s : MachineState} {a b u : Nat}
     simp (disch := decide) only [seq,saltOddAll,List.foldl_cons,List.foldl_nil,execInstrBr,memPC,memReg,
       MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,getReg_setMem]
     simp only [memPC,memReg,memFar _ _ ne0,memFar _ _ ne8]
-  have vals : (seq s saltOddAll).mem = (storeSalt s a 128).mem := by
+  have vals : (seq s saltOddAll).mem = (storeSalt s a 1024).mem := by
     simp (disch := decide) only [seq,saltOddAll,List.foldl_cons,List.foldl_nil,execInstrBr,
       MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,
       getReg_setMem,MachineState.getMem_setPC,MachineState.getMem_setReg,memPC,memReg,
-      c.fast,add0,add8,r128,r136,MachineState.getMem_setMem_ne d8,storeSalt]
+      c.fast,add0,add8,r1024,r1032,MachineState.getMem_setMem_ne d8,storeSalt]
     rfl
   apply (fixedStraight pc saltOddAll_code ok).imp
   rintro _ ⟨pq,rfl⟩
@@ -176,10 +176,10 @@ theorem SaltEmitted.below {s t : MachineState} {a b u y : Nat}
   unfold wordAt MachineState.getMem
   rw [e.mem]
 
-theorem pairWords_cut (o : Oracle) {s : MachineState} {e a b u y : Nat} (pc : At 3045 s) (c : Cursor e b u s)
+theorem pairWords_cut (o : Oracle) {s : MachineState} {e a b u y : Nat} (pc : At 3047 s) (c : Cursor e b u s)
     (src : s.getReg .x27 = bv y) (lim : y+64 ≤ 68719476736) (al : y%8=0) (aw : Window a)
     (ha : e+16 = a) (sep : y+64 ≤ a) :
-    FixedCut o s 8 8 0 (fun v => At 3053 v ∧ Copied e s v a b u (y+32) 32 ∧
+    FixedCut o s 8 8 0 (fun v => At 3055 v ∧ Copied e s v a b u (y+32) 32 ∧
       v.getReg .x6 = s.getReg .x6) := by
   have big := aw.2.1
   have ea : e%8=0 := by have := aw.2.2; omega

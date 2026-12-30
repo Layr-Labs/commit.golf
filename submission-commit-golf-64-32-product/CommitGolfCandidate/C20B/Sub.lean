@@ -81,7 +81,7 @@ theorem Stage.mono {l₁ l₂ : Nat} {o : Oracle} {td : TD} {P Q P' Q' : Machine
   exact ⟨pt,g t qt,fr,wt⟩
 
 theorem built_entry {td : TD} {o : Oracle} {i : Index} {s : MachineState}
-    (h : Layer td o i 2048 16 2080 s) : Built 2080 td o i 2560 [(2048,groupBase i 16,16)] s := by
+    (h : Layer td o i 1024 16 0 s) : Built 0 td o i 1536 [(1024,groupBase i 16,16)] s := by
   refine ⟨h.pick,h.ready,?_,by decide,by decide⟩
   intro r hr
   simp only [List.mem_singleton] at hr
@@ -121,7 +121,7 @@ theorem index_val {code : List Instr} {h : BitVec 6} {m : Nat} {s : MachineState
   rfl
 
 /-- The height-one locator, kept in `x27` below height six. -/
-def KeyV (i : Index) (s : MachineState) : Prop := s.getReg .x27 = bv (2048+32*localIndex i 1 16)
+def KeyV (i : Index) (s : MachineState) : Prop := s.getReg .x27 = bv (1024+32*localIndex i 1 16)
 
 /-- Chained start of the sibling subtree at height `h`, from the height-one locator. -/
 theorem chain_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p L K C nn D w : Nat} (h : Nat)
@@ -130,12 +130,12 @@ theorem chain_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p L K C nn D
     (lo : 2 ≤ h) (hi : h ≤ 4) (width : nn = 2^(5-h))
     (hidx : ∀ v : Nat, (v/2^1 % 16)/D = v/2^h % nn)
     (hK : 2^(h+4) = K) (KC : K = 64*C) (Cn : C*nn = 8)
-    (mem1 : (2048,groupBase i 16,16) ∈ l) (room : 2560 ≤ w) :
-    Stage lag lag o td (fun s => Built 2080 td o i w l s ∧ KeyV i s) (fun s => (Built 2080 td o i w l s ∧ KeyV i s) ∧
-      s.getReg .x10 = bv (2048+K*localIndex i h nn) ∧
-      HeapRow td o s (2048+K*localIndex i h nn)
+    (mem1 : (1024,groupBase i 16,16) ∈ l) (room : 1536 ≤ w) :
+    Stage lag lag o td (fun s => Built 0 td o i w l s ∧ KeyV i s) (fun s => (Built 0 td o i w l s ∧ KeyV i s) ∧
+      s.getReg .x10 = bv (1024+K*localIndex i h nn) ∧
+      HeapRow td o s (1024+K*localIndex i h nn)
         (2*(C*(((LENGTH+i.val)/2^h) ^^^ 1))) (2*C) ∧
-      (2048+K*localIndex i h nn)%8=0 ∧ 2048+K*localIndex i h nn+64*C ≤ w) p (p+L) [] := by
+      (1024+K*localIndex i h nn)%8=0 ∧ 1024+K*localIndex i h nn+64*C ≤ w) p (p+L) [] := by
   intro s b fs pc ⟨pre,key⟩ stored stream room'
   rw [List.append_nil] at room' ⊢
   obtain ⟨below,eq⟩ := local_address i (by omega) hi width
@@ -146,20 +146,20 @@ theorem chain_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p L K C nn D
   rw [hidx] at val
   obtain ⟨row1,_,_⟩ := pre.rows _ mem1
   set Lx := localIndex i h nn with hLx
-  have vx : (seq s code).getReg .x10 = bv (2048+K*Lx) := val
+  have vx : (seq s code).getReg .x10 = bv (1024+K*Lx) := val
   have m1 : C*(Lx+1) ≤ 8 := Cn ▸ Nat.mul_le_mul_left C (by omega : Lx+1 ≤ nn)
   have m2 : 2*C*Lx + 2*C = 2*(C*(Lx+1)) := by ring
   have m3 : K*Lx + 64*C = 32*(2*(C*(Lx+1))) := by rw [KC]; ring
   have m4 : K*Lx = 8*(8*C*Lx) := by rw [KC]; ring
   have sub := (row1.keep (by norm_num) (by norm_num) keep).sub (a := 2*C*Lx) (m := 2*C) (by omega)
-  rw [show 2048+32*(2*C*Lx) = 2048+K*Lx by rw [KC]; ring,
+  rw [show 1024+32*(2*C*Lx) = 1024+K*Lx by rw [KC]; ring,
     show groupBase i 16 + 2*C*Lx = 2*(C*(((LENGTH+i.val)/2^h) ^^^ 1)) by
       rw [← eq]; unfold groupBase; rw [show (16:Nat) = 2*(C*nn) by omega]; ring] at sub
   have c := stream.cursor
   have ts : StreamsL lag (seq s code) b fs :=
     stream.move room' (fun z _ => congrFun (cc.mem s) z)
       ⟨(cc.x15 s).trans c.fast,(cc.x22 s).trans c.slow,(cc.x23 s).trans c.used⟩ (cc.x24 s)
-  have bound : 2048+K*Lx+64*C ≤ w := by omega
+  have bound : 1024+K*Lx+64*C ≤ w := by omega
   apply (fixedStraight pc cov (cc.ok s)).reaches.imp
   rintro _ ⟨pt,rfl⟩
   rw [ln] at pt
@@ -212,9 +212,9 @@ theorem level_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p n w x j jj
     {l : List (Nat × Nat × Nat)} (block : covers p (rowsU 64 1 n) = true)
     (hj : jj = 2*j) (hc : cnt = 2*(n+1)) (lim : w+32*(n+1) ≤ 8192)
     (lo : 524288 ≤ j) (hi : j+(n+1) ≤ LENGTH/2) :
-    Stage lag lag o td (fun s => (Built 2080 td o i w l s ∧ KeyV i s) ∧ s.getReg .x10 = bv x ∧ HeapRow td o s x jj cnt ∧
+    Stage lag lag o td (fun s => (Built 0 td o i w l s ∧ KeyV i s) ∧ s.getReg .x10 = bv x ∧ HeapRow td o s x jj cnt ∧
       x%8=0 ∧ x+64*(n+1) ≤ w)
-      (fun s => Built 2080 td o i (w+32*(n+1)) ((w,j,n+1)::l) s ∧ KeyV i s) p (p+4*n+3) [] := by
+      (fun s => Built 0 td o i (w+32*(n+1)) ((w,j,n+1)::l) s ∧ KeyV i s) p (p+4*n+3) [] := by
   intro s b fs pc pre stored stream room
   obtain ⟨⟨B,key⟩,hx,row,xa,xb⟩ := pre
   subst hj hc
@@ -239,7 +239,7 @@ theorem cont_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p w k c y jj 
     {l : List (Nat × Nat × Nat)} (cov : covers p (contJ c) = true)
     (hc : signExtend12 (BitVec.ofNat 12 c) = BitVec.ofNat 64 (2^64-k)) (hy : y+k = w)
     (mem : (y,jj,cnt) ∈ l) :
-    Stage lag lag o td (fun s => Built 2080 td o i w l s ∧ KeyV i s) (fun s => (Built 2080 td o i w l s ∧ KeyV i s) ∧
+    Stage lag lag o td (fun s => Built 0 td o i w l s ∧ KeyV i s) (fun s => (Built 0 td o i w l s ∧ KeyV i s) ∧
       s.getReg .x10 = bv y ∧ HeapRow td o s y jj cnt ∧ y%8=0 ∧ y+32*cnt ≤ w) p (p+1) [] := by
   intro s b fs pc ⟨pre,key⟩ stored stream room
   rw [List.append_nil] at room ⊢
