@@ -275,37 +275,39 @@ theorem pair_pieceM {p d r1 r2 : Nat} {i j : BitVec 6} (loc1 : covers p (highX i
     show b+8*((u+(r1+r2))/64) = b+8*((u+r1)/64)+8*(((u+r1)%64+r2)/64) by omega]
   exact cz
 
-theorem seven_run {s : MachineState} (pc : At 3256 s) (g : TallK s) (ix : Six s) (base : BlockCursor s)
-    (tag : s.getReg .x5 = 0) (kind : s.getReg .x13 = 0) :
+theorem seven_run {s : MachineState} {a : Nat} (pc : At 3256 s) (g : TallK s) (ix : Six s) (base : BlockCursor s)
+    (tag : s.getReg .x5 = 0) (kind : s.getReg .x13 = 0)
+    (h15 : s.getReg .x15 = bv a) (aw : Window (a+200)) :
     Seg s 14 1 (fun t => At 3265 t ∧ TallK t ∧ Rest s t ∧ t.getReg .x0 = bv 0 ∧
+      t.getReg .x12 = bv (a+200) ∧
       t.getReg .x2 = s.getReg .x2 ∧ t.getReg .x15 = s.getReg .x15 ∧ t.getReg .x22 = s.getReg .x22) := by
   let j := s
   refine (seven_walk pc).seg.bind (a:=8) (b:=1) ?_
   rintro _ rfl
   have pt : At 3264 (sevenState s) := rfl
-  have rr := seven_row (s:=j) base tag g.2.1 kind ix.2.1 ix.2.2
+  have rr := seven_row (s:=j) h15 base tag g.2.1 kind ix.2.1 ix.2.2
   have lt : (j.getReg .x19).toNat < 16777216 := ix.1
   have half := (xor_parts ((j.getReg .x19).toNat/128)).1
-  apply (compress pt (by decide +kernel) rr (by unfold sevenX;omega) (by decide)
-    (by unfold sevenX;omega) (by decide)).imp
+  apply (compressP pt (by decide +kernel) rr.tag rr.source rr.bytes rr.dst rr.kind
+    (by unfold sevenX;omega) aw.2.2 (by unfold sevenX;omega) aw.1 aw.2.1).imp
   rintro v ⟨pv,keep⟩
   have h := keep.stable
   have g0 : TallK (sevenState j) := ⟨⟨g.1.trap,g.1.idx⟩,g.2.1,g.2.2.1,g.2.2.2.1,g.2.2.2.2⟩
   have r0 : Rest s (sevenState j) := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
-  exact ⟨pv,h.tallK g0,r0.trans h.rest,rfl,
+  exact ⟨pv,h.tallK g0,r0.trans h.rest,rfl,(keep.reg .x12).trans rr.dst,
     (keep.reg .x2),(keep.reg .x15),(keep.reg .x22)⟩
 
 /-- Height six is retained; height seven is reconstructed from the opposite block. -/
-theorem pathP6 : Piece (fun s => TallK s ∧ Six s ∧ BlockCursor s ∧ s.getReg .x5 = 0 ∧ s.getReg .x13 = 0) TallK 3237 3282 (46+46) 40 1 := by
+theorem pathP6 : Piece (fun s => TallK s ∧ Six s ∧ BlockCursor s ∧ s.getReg .x5 = 0 ∧ s.getReg .x13 = 0) TallK 3237 3282 (46+46) 37 1 := by
   have code1 : covers 3240 (fieldA 176 46) = true := by decide +kernel
   have code2 : covers 3265 (fieldBT (176+24) 46) = true := by decide +kernel
   intro s a b u pc gx cur hu aw bw
   obtain ⟨g,six,base,tag,kind⟩ := gx
   have sum : (u+46)/64 + ((u+46)%64+46)/64 = (u+(46+46))/64 := by omega
   have rem : ((u+46)%64+46)%64 = (u+(46+46))%64 := by omega
-  rw [show 40+5*((u+(46+46))/64) =
-    3+((11+5*((u+46)/64))+(14+(12+5*(((u+46)%64+46)/64)))) by omega]
-  refine (six_locate pc six base).bind (a := (11+5*((u+46)/64))+(14+(12+5*(((u+46)%64+46)/64))))
+  rw [show 37+5*((u+(46+46))/64) =
+    3+((11+5*((u+46)/64))+(14+(9+5*(((u+46)%64+46)/64)))) by omega]
+  refine (six_locate pc six base).bind (a := (11+5*((u+46)/64))+(14+(9+5*(((u+46)%64+46)/64))))
     (b := 1) ?_
   rintro t ⟨pt,st,_,f1,l1,u1,y,hy,yr⟩
   have ct : Cursor a b u t := ⟨f1.trans cur.fast,l1.trans cur.slow,u1.trans cur.used⟩
@@ -314,7 +316,7 @@ theorem pathP6 : Piece (fun s => TallK s ∧ Six s ∧ BlockCursor s ∧ s.getRe
     (bw.next (8*((u+46)/64)) (8*(((u+46)%64+46)/64)) (by omega) (by omega)).front
   refine (field_stepA (p := 3240) (d := 176) pt code1 (by omega) hu (by decide) gt.2.1 ct hy
     (aw.field (by omega) (by decide)) (by decide) (by omega) bw.front yr).bind
-    (a := 14+(12+5*(((u+46)%64+46)/64))) (b := 1) ?_
+    (a := 14+(9+5*(((u+46)%64+46)/64))) (b := 1) ?_
   rintro v ⟨pv,sv,cv⟩
   have pv : At 3256 v := pv
   have gv : TallK v := sv.tallK gt
@@ -322,14 +324,17 @@ theorem pathP6 : Piece (fun s => TallK s ∧ Six s ∧ BlockCursor s ∧ s.getRe
   have ix : Six v := ⟨by rw [both.x19]; exact six.1,
     (congrArg (fun w : Word × Word × Word × Word × Word × Word => w.1) both.hi).trans six.2.1,
     (congrArg (fun w : Word × Word × Word × Word × Word × Word => w.2.2.2.1) both.hi).trans six.2.2⟩
-  refine (seven_run pv gv ix (base.move both) (both.x5.trans tag) (both.x13.trans kind)).bind
-    (a:=12+5*(((u+46)%64+46)/64)) (b:=0) ?_
-  rintro w ⟨pw,gw,rw',hy2,x2w,f2,l2⟩
-  have yr2 : Readable 0 := by constructor <;> decide
+  have alo := aw.1
+  have ahi := aw.2.1
+  have aal := aw.2.2
+  have aw200 : Window (a+200) := ⟨by omega,by omega,by omega⟩
+  refine (seven_run pv gv ix (base.move both) (both.x5.trans tag) (both.x13.trans kind) cv.fast aw200).bind
+    (a:=9+5*(((u+46)%64+46)/64)) (b:=0) ?_
+  rintro w ⟨pw,gw,rw',h0w,h12w,x2w,f2,l2⟩
   have cw : CursorX a (b+8*((u+46)/64)) ((u+46)%64) w :=
     ⟨f2.trans cv.fast,l2.trans cv.slow,x2w.trans cv.used⟩
-  apply (field_stepBT (p := 3265) (d := 176+24) pw code2 (by omega) (by omega) (by decide) gw.2.1 cw hy2
-    (aw.field (by omega) (by omega)) (by omega) (by omega) bw1 yr2).imp
+  apply (field_stepBT (p := 3265) (d := 176+24) pw code2 (by omega) (by omega) (by decide) gw.2.1 cw h12w
+    aw200 bw1).imp
   rintro z ⟨pz,sz,cz⟩
   have pz : At 3282 z := pz
   refine ⟨pz,sz.tallK gw,both.rest.trans (rw'.trans sz.rest),?_⟩
@@ -365,7 +370,7 @@ theorem high_pieceMZ {p d : Nat} {i : BitVec 6} (loc : covers p (highX i) = true
 theorem pathM14 : Piece TallK TallK 3402 3422 38 15 0 :=
   high_pieceMZ (d := 368) (i := 14) (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide)
 
-theorem path_tailN : Piece (fun s => TallK s ∧ Six s ∧ BlockCursor s ∧ s.getReg .x5 = 0 ∧ s.getReg .x13 = 0) TallK 3237 3422 383 145 1 :=
+theorem path_tailN : Piece (fun s => TallK s ∧ Six s ∧ BlockCursor s ∧ s.getReg .x5 = 0 ∧ s.getReg .x13 = 0) TallK 3237 3422 383 142 1 :=
   pathP6.join (pathM8.join (pathM10.join (pathM12.join pathM14)))
 
 section sub
@@ -407,7 +412,7 @@ theorem lowerPath : Piece (fun s => ReadyK 2560 s ∧ Consts s) (fun s => (Low s
   Piece.join (Piece.keep (sub3.join (sub4.join (root2.join (pair23.join root4))))) pair45
 
 /-- The retained path. -/
-theorem upperPath : Piece (fun s => (Low s ∧ Consts s) ∧ BlockCursor s) TallK 3236 3422 383 146 1 :=
+theorem upperPath : Piece (fun s => (Low s ∧ Consts s) ∧ BlockCursor s) TallK 3236 3422 383 143 1 :=
   Piece.join start_pathK path_tailN
 
 end C19B.Op

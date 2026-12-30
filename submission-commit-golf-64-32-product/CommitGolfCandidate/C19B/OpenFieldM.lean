@@ -306,69 +306,129 @@ theorem field_stepMZ {p a d b u y r : Nat} {s : MachineState}
   rintro v ⟨pv,sv,cv⟩
   exact ⟨by simpa [Nat.add_assoc] using pv,keep.trans sv,cv⟩
 
-/-- The transient digest is at address zero. Use x0 as its base, then mask
-the remainder in the writer itself. The spill code also consumes this x1. -/
-def writeFirstBT (d r : Nat) : List Instr :=
-  [.LD .x1 .x0 0, .SD .x15 .x1 (BitVec.ofNat 12 d), .LD .x1 .x0 8, .SD .x15 .x1 (BitVec.ofNat 12 (d+8)),
-   .LD .x1 .x0 24, .SD .x15 .x1 (BitVec.ofNat 12 (d+16)),
-   .LD .x1 .x0 16, .AND .x1 .x1 .x14,
+/-- The direct-to-proof writer: the compression answer is written at the field
+address itself, so its three stored words already sit in place except for the
+swap of the second and fourth words. A jump skips three dead padding words so
+all later addresses remain unchanged. -/
+def coreBT (r : Nat) : List Instr :=
+  [.LD .x1 .x12 16, .LD .x3 .x12 24, .SD .x12 .x3 16, .AND .x1 .x1 .x14,
    .SLL .x3 .x1 .x2, .OR .x24 .x24 .x3, .ADDI .x23 .x2 (BitVec.ofNat 12 r)]
+
+def skipBT : List Instr :=
+  [.JAL .x0 16, .ADDI .x0 .x0 0, .ADDI .x0 .x0 0, .ADDI .x0 .x0 0]
+
+def writeFirstBT (d r : Nat) : List Instr := coreBT r ++ skipBT
 
 def fieldBT (d r : Nat) : List Instr := writeFirstBT d r ++ tailB
 
 theorem fieldBT_length (d r : Nat) : (fieldBT d r).length = 17 := rfl
 
-theorem firstBT_ok {s : MachineState} {a d y : Nat} (r : Nat) (h : s.getReg .x15 = bv a)
-    (hy : s.getReg .x0 = bv y) (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (yw : Readable y) :
-    linearOK s (writeFirstBT d r) := by
-  obtain ⟨hl,yl⟩ := yw
-  have r0 := offset8 (i := 0) (x := 0) hy rfl (by omega) yl (by decide)
-  have r8 := offset8 (i := 8) (x := 8) hy rfl (by omega) yl (by decide)
-  have r16 := offset8 (i := 16) (x := 16) hy rfl (by omega) yl (by decide)
-  have r24 := offset8 (i := 24) (x := 24) hy rfl (by omega) yl (by decide)
-  have w0 : accessValid (s.getReg .x15 + signExtend12 (BitVec.ofNat 12 d)) 8 = true :=
-    fastOk (k := 0) h aw dal ds (by decide) (by decide)
-  have w8 := fastOk (k := 8) h aw dal ds (by decide) (by decide)
-  have w16 := fastOk (k := 16) h aw dal ds (by decide) (by decide)
-  simp (disch := decide) only [writeFirstBT,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
+theorem coreBT_ok {s : MachineState} {A : Nat} (r : Nat)
+    (dst : s.getReg .x12 = bv A) (aw : Window A) :
+    linearOK s (coreBT r) := by
+  obtain ⟨_, hi, al⟩ := aw
+  have r16 := offset8 (i := 16) (x := 16) dst rfl (by omega) al (by decide)
+  have r24 := offset8 (i := 24) (x := 24) dst rfl (by omega) al (by decide)
+  simp (disch := decide) only [coreBT,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
     execInstrBr,pcSet,instructionCycles,MachineState.getReg_setPC,MachineState.getReg_setReg_ne,
-    MachineState.getReg_setReg_eq,getReg_setMem,r0,r8,r16,r24,w0,w8,w16,↓reduceIte]
+    MachineState.getReg_setReg_eq,getReg_setMem,r16,r24,↓reduceIte]
   simp
 
-theorem frameBT {s : MachineState} {a d : Nat} (r : Nat) (h : s.getReg .x15 = bv a)
-    (aw : Window (a+d)) (ds : d+24 < 2048) : Protect s (seq s (writeFirstBT d r)) := by
-  intro p _ u
-  have ne0 : p ≠ s.getReg .x15 + signExtend12 (BitVec.ofNat 12 d) :=
-    fastNe (k := 0) h aw ds (by decide) u
-  have ne8 := fastNe (k := 8) h aw ds (by decide) u
-  have ne16 := fastNe (k := 16) h aw ds (by decide) u
-  simp (disch := decide) only [seq,writeFirstBT,List.foldl_cons,List.foldl_nil,execInstrBr,memPC,memReg,
+theorem frameCoreBT {s : MachineState} {A : Nat} (r : Nat)
+    (dst : s.getReg .x12 = bv A) (aw : Window A) :
+    Protect s (seq s (coreBT r)) := by
+  intro p lo hi
+  have hlo : 34359738368 ≤ A := aw.1
+  have hhi : A + 40 ≤ 68719476736 := aw.2.1
+  have add16 : bv A + signExtend12 (BitVec.ofNat 12 16) = bv (A+16) := by
+    rw [smallOff (by decide)]; exact BitVec.ofNat_add_ofNat _ _
+  have ne : p ≠ s.getReg .x12 + signExtend12 (BitVec.ofNat 12 16) := by
+    intro e
+    rw [dst,add16] at e
+    have h := congrArg BitVec.toNat e
+    simp only [bv,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega : A+16 < 2^64)] at h
+    omega
+  simp (disch := decide) only [seq,coreBT,List.foldl_cons,List.foldl_nil,execInstrBr,memPC,memReg,
     MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,getReg_setMem]
-  simp only [memPC,memReg,memFar _ _ ne16,memFar _ _ ne8,memFar _ _ ne0]
+  exact memFar _ _ ne
 
-theorem firstBT {s : MachineState} {a d b u y r p : Nat}
+theorem firstBT {s : MachineState} {a d b u r p : Nat}
     (pc : At p s) (cov : covers p (writeFirstBT d r) = true) (small : r < 64)
-    (c : CursorX a b u s) (hy : s.getReg .x0 = bv y) (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (yw : Readable y) :
-    Seg s 11 0 (fun v => At (p+11) v ∧ Stable s v ∧ CursorX a b u v ∧
+    (c : CursorX a b u s) (dst : s.getReg .x12 = bv (a+d)) (aw : Window (a+d)) :
+    Seg s 8 0 (fun v => At (p+11) v ∧ Stable s v ∧ CursorX a b u v ∧
       v.getReg .x23 = bv (u+r)) := by
-  apply (straight pc cov (firstBT_ok r c.fast hy aw dal ds yw)).imp
-  rintro _ ⟨pt,rfl⟩
+  rw [writeFirstBT,covers_append] at cov
+  obtain ⟨opJal,_⟩ := covers_at cov.2
+  rw [show (coreBT r).length = 7 from rfl] at opJal
+  have hp7 : p+7 < 10819 := by by_contra h; simp [atWord,h] at opJal
+  have dest : tgt (p+7) (signExtend21 16).toNat = some (p+11) := by
+    unfold tgt
+    have hmod : (4096 + 4 * (p+7) + 16) % 18446744073709551616 = 4096 + 4 * (p+11) := by
+      rw [Nat.mod_eq_of_lt (by omega)]; omega
+    rw [show (signExtend21 16).toNat = 16 by decide,hmod]
+    rw [ite_eq_left (by constructor <;> omega)]
+    congr 1; omega
   have unused : s.getReg .x2 + signExtend12 (BitVec.ofNat 12 r) = bv (u+r) := by
     rw [c.used,smallOff (by omega)]; exact BitVec.ofNat_add_ofNat _ _
-  exact ⟨pt,⟨frameBT r c.fast aw ds,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨c.fast,c.slow,c.used⟩,unused⟩
+  have stU : Stable s (seq s (coreBT r)) :=
+    ⟨frameCoreBT r dst aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have curU : CursorX a b u (seq s (coreBT r)) := ⟨c.fast,c.slow,c.used⟩
+  have x23U : (seq s (coreBT r)).getReg .x23 = bv (u+r) := unused
+  have coreSeg := straight pc cov.1 (coreBT_ok r dst aw)
+  rw [show (coreBT r).length = 7 by rfl] at coreSeg
+  refine coreSeg.bind (a := 1) (b := 0) ?_
+  rintro _ ⟨pu0,rfl⟩
+  let u0 := seq s (coreBT r)
+  let z := u0.pc + signExtend21 16
+  let w := u0.setPC z
+  have pu0' : At (p+7) u0 := pu0
+  have jseg : Seg u0 1 0 (fun v => At (p+11) v ∧ v = w) := by
+    apply ord (s := u0) (i := .JAL .x0 16) pu0' opJal (by simp)
+      (t := execInstrBr u0 (.JAL .x0 16)) rfl rfl (by exact Nat.le_refl 1)
+    exact ⟨pc_branch pu0' (signExtend21 16) rfl dest,rfl⟩
+  refine jseg.bind (a := 0) (b := 0) ?_
+  rintro v ⟨pv,hv⟩
+  subst v
+  apply Seg.refl
+  have stV : Stable s w :=
+    ⟨fun a lo hi => stU.frame a lo hi,
+     MachineState.getReg_setPC.trans stU.x5,
+     MachineState.getReg_setPC.trans stU.x9,
+     MachineState.getReg_setPC.trans stU.x11,
+     MachineState.getReg_setPC.trans stU.x12,
+     MachineState.getReg_setPC.trans stU.x13,
+     MachineState.getReg_setPC.trans stU.x14,
+     MachineState.getReg_setPC.trans stU.x16,
+     MachineState.getReg_setPC.trans stU.x17,
+     MachineState.getReg_setPC.trans stU.x18,
+     MachineState.getReg_setPC.trans stU.x19,
+     MachineState.getReg_setPC.trans stU.x20,
+     MachineState.getReg_setPC.trans stU.x21,
+     MachineState.getReg_setPC.trans stU.x25,
+     MachineState.getReg_setPC.trans stU.x26,
+     MachineState.getReg_setPC.trans stU.x28,
+     by dsimp only [Hi,w,u0]; simp only [MachineState.getReg_setPC]; exact stU.hi⟩
+  have curV : CursorX a b u w :=
+    ⟨MachineState.getReg_setPC.trans curU.fast,
+     MachineState.getReg_setPC.trans curU.slow,
+     MachineState.getReg_setPC.trans curU.used⟩
+  have x23V : w.getReg .x23 = bv (u+r) := MachineState.getReg_setPC.trans x23U
+  exact ⟨pv,stV,curV,x23V⟩
 
-theorem field_stepBT {p a d b u y r : Nat} {s : MachineState}
+theorem field_stepBT {p a d b u r : Nat} {s : MachineState}
     (pc : At p s) (cov : covers p (fieldBT d r) = true) (bd : p+17 ≤ 4937)
     (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
-    (c : CursorX a b u s) (hy : s.getReg .x0 = bv y) (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (bw : Window b)
-    (yw : Readable y) :
-    Seg s (12+5*((u+r)/64)) 0 (fun v => At (p+17) v ∧ Stable s v ∧
+    (c : CursorX a b u s) (dst : s.getReg .x12 = bv (a+d)) (aw : Window (a+d)) (bw : Window b) :
+    Seg s (9+5*((u+r)/64)) 0 (fun v => At (p+17) v ∧ Stable s v ∧
       Cursor a (b+8*((u+r)/64)) ((u+r)%64) v) := by
   rw [fieldBT,covers_append] at cov
-  rw [show 12+5*((u+r)/64) = 11+(1+5*((u+r)/64)) by omega]
-  refine (firstBT pc cov.1 small c hy aw dal ds yw).bind (a := 1+5*((u+r)/64)) (b := 0) ?_
+  have covTail : covers (p+11) tailB = true := by
+    simpa only [writeFirstBT,coreBT,skipBT,List.append_assoc,List.length_append,List.length_cons,
+      List.length_nil] using cov.2
+  rw [show 9+5*((u+r)/64) = 8+(1+5*((u+r)/64)) by omega]
+  refine (firstBT pc cov.1 small c dst aw).bind (a := 1+5*((u+r)/64)) (b := 0) ?_
   rintro t ⟨ht,keep,cur,x⟩
-  apply (tail_stepB ht cov.2 (by omega) hu small cur x (keep.x11.trans k64) bw).imp
+  apply (tail_stepB ht covTail (by omega) hu small cur x (keep.x11.trans k64) bw).imp
   rintro v ⟨pv,sv,cv⟩
   exact ⟨pv,keep.trans sv,cv⟩
 

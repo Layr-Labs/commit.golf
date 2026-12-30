@@ -335,7 +335,7 @@ private def sevenFinish (s : MachineState) (a : Word) : MachineState :=
   let t := s.setReg .x1 (s.getReg .x19 &&& signExtend12 128)
   let b := (t.setReg .x10 a).setPC 17144
   let u := (b.setReg .x10 (b.getReg .x10 + signExtend12 4064)).setPC 17148
-  (u.setReg .x12 0).setPC 17152
+  (u.setReg .x12 (u.getReg .x15 + signExtend12 200)).setPC 17152
 
 def sevenState (s : MachineState) : MachineState :=
   sevenFinish s (if (s.getReg .x19).toNat / 128 % 2 = 0 then s.getReg .x12 + s.getReg .x4
@@ -371,7 +371,7 @@ theorem seven_walk {s : MachineState} (pc : At 3256 s) : CacheWalk s (sevenState
     refine CacheWalk.step (p:=3258) (n:=3) (i:=.ADD .x10 .x12 .x4) (v:=a) rfl (by decide +kernel) (by simp) rfl rfl ?_
     refine CacheWalk.step (p:=3259) (n:=2) (i:=.JAL .x0 12) (v:=b) rfl (by decide +kernel) (by simp) rfl rfl ?_
     refine CacheWalk.step (p:=3262) (n:=1) (i:=.ADDI .x10 .x10 4064) (v:=t) rfl (by decide +kernel) (by simp) rfl rfl ?_
-    refine CacheWalk.step (p:=3263) (n:=0) (i:=.ADDI .x12 .x0 0) (v:=sevenState s) rfl (by decide +kernel) (by simp) ?_ rfl CacheWalk.done
+    refine CacheWalk.step (p:=3263) (n:=0) (i:=.ADDI .x12 .x15 200) (v:=sevenState s) rfl (by decide +kernel) (by simp) ?_ rfl CacheWalk.done
     rw [sevenState,ite_eq_left h]; rfl
   · let v := u.setPC 17136
     let a := (v.setReg .x10 (s.getReg .x12 - s.getReg .x4)).setPC 17140
@@ -383,7 +383,7 @@ theorem seven_walk {s : MachineState} (pc : At 3256 s) : CacheWalk s (sevenState
     refine CacheWalk.step (p:=3260) (n:=3) (i:=.SUB .x10 .x12 .x4) (v:=a) rfl (by decide +kernel) (by simp) rfl rfl ?_
     refine CacheWalk.step (p:=3261) (n:=2) (i:=.ADDI .x0 .x0 0) (v:=b) rfl (by decide +kernel) (by simp) rfl rfl ?_
     refine CacheWalk.step (p:=3262) (n:=1) (i:=.ADDI .x10 .x10 4064) (v:=t) rfl (by decide +kernel) (by simp) rfl rfl ?_
-    refine CacheWalk.step (p:=3263) (n:=0) (i:=.ADDI .x12 .x0 0) (v:=sevenState s) rfl (by decide +kernel) (by simp) ?_ rfl CacheWalk.done
+    refine CacheWalk.step (p:=3263) (n:=0) (i:=.ADDI .x12 .x15 200) (v:=sevenState s) rfl (by decide +kernel) (by simp) ?_ rfl CacheWalk.done
     rw [sevenState,ite_eq_right (by omega)]; rfl
 
 theorem xor_parts (n : Nat) : (n ^^^ 1) / 2 = n / 2 ∧ (n ^^^ 1) % 2 = 1 - n % 2 := by
@@ -421,9 +421,20 @@ theorem x_seven {s : MachineState} (base : BlockCursor s)
       BitVec.ofNat_sub_ofNat_of_le _ _ (by decide) (by omega)]
     apply congrArg (BitVec.ofNat 64); omega
 
-theorem seven_row {s : MachineState} (base : BlockCursor s) (tag : s.getReg .x5 = 0) (len : s.getReg .x11 = 64)
+theorem sevenState_mem (s : MachineState) : (sevenState s).mem = s.mem := rfl
+
+theorem seven_row {s : MachineState} {a : Nat} (h15 : s.getReg .x15 = bv a)
+    (base : BlockCursor s) (tag : s.getReg .x5 = 0) (len : s.getReg .x11 = 64)
     (kind : s.getReg .x13 = 0) (x4 : s.getReg .x4 = 92160#64) (x8 : s.getReg .x8 = 4848661168#64) :
-    Row (sevenX (s.getReg .x19).toNat) 0 (s.getReg .x6).toNat (sevenState s) :=
-  ⟨tag,x_seven base x4 x8,len,rfl,kind,by rw [bv,BitVec.ofNat_toNat,BitVec.setWidth_eq];rfl⟩
+    Row (sevenX (s.getReg .x19).toNat) (a+200) (s.getReg .x6).toNat (sevenState s) := by
+  refine ⟨tag,x_seven base x4 x8,len,?_,kind,by rw [bv,BitVec.ofNat_toNat,BitVec.setWidth_eq];rfl⟩
+  unfold sevenState sevenFinish
+  dsimp only
+  simp (disch := decide) only [MachineState.getReg_setPC, MachineState.getReg_setReg_eq,
+    MachineState.getReg_setReg_ne]
+  rw [h15]
+  have hs : signExtend12 200 = bv 200 := by decide
+  rw [hs]
+  exact BitVec.ofNat_add_ofNat _ _
 
 end C19B.Op

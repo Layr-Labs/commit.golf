@@ -16,11 +16,18 @@ change is needed.
 | Quantity | Base (`8a82be08`) | Candidate |
 |---|---:|---:|
 | Commitment cycles | 1,195,640,134 | 1,195,640,008 |
-| Opening cycles | 87,816 | 87,816 |
-| Total prover cycles | 1,195,727,950 | 1,195,727,824 |
+| Opening cycles | 87,816 | 87,432 |
+| Total prover cycles | 1,195,727,950 | 1,195,727,440 |
 | Proof bytes | 66,736 | 66,736 |
-| Product | 79,798,100,471,200 | 79,798,092,062,464 |
+| Product | 79,798,100,471,200 | 79,798,066,435,840 |
 | Commitment words | 260,861 | 260,862 |
+
+The sibling opening program also writes each height-7 field reply directly to
+its proof address (`x12 = x15 + 200`) instead of staging at address zero and
+copying three words back. The writer only swaps word 24 into word 16 and jumps
+over three padding words, shortening each of the 128 record writes by 3 cycles
+(384 opening cycles net, `87,816 -> 87,432`). All instruction addresses and
+program lengths are unchanged.
 
 `Solution.lean` binds both programs and the checker to the generated artifact.
 Run `python3 scripts/run.py --track commit-golf-64-32-product` or use
