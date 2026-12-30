@@ -13,14 +13,14 @@ all 512 rows in 13 runs (`12 * 41 + 20 = 512`) instead of 14 runs. This saves
 commitment cycles). No oracle, wire format, opening program, checker or ABI
 change is needed.
 
-| Quantity | Base (`8a82be08`) | Candidate |
+| Quantity | Base (`4cabec7f`) | Candidate |
 |---|---:|---:|
-| Commitment cycles | 1,195,640,134 | 1,195,640,008 |
-| Opening cycles | 87,816 | 87,304 |
-| Total prover cycles | 1,195,727,950 | 1,195,727,312 |
+| Commitment cycles | 1,195,640,008 | 1,195,640,008 |
+| Opening cycles | 87,304 | 87,176 |
+| Total prover cycles | 1,195,727,312 | 1,195,727,184 |
 | Proof bytes | 66,736 | 66,736 |
-| Product | 79,798,100,471,200 | 79,798,057,893,632 |
-| Commitment words | 260,861 | 260,862 |
+| Product | 79,798,057,893,632 | 79,798,049,351,424 |
+| Commitment words | 260,862 | 260,862 |
 
 The sibling opening program also writes each height-7 field reply directly to
 its proof address (`x12 = x15 + 200`) instead of staging at address zero and
@@ -30,11 +30,20 @@ shortening each of the 128 record writes by 3 cycles (`87,816 -> 87,432`).
 The padding left by that shortening no longer sits behind the writer, where a
 `JAL` had to skip it on every record. The nine words `ADDI x12,x15,200; ECALL`
 and the seven-word writer core are moved down so the core falls straight into
-its unchanged spill tail at word 3276, and the four dead words now sit between
-the two arms of the height-7 source selection (words 3262..3265), where each
-arm already ends in a jump. Every record therefore executes one instruction
-less (128 opening cycles, `87,432 -> 87,304`). Only opening words 3259..3275
-change; every address from 3276 on and both program lengths are unchanged.
+its unchanged spill tail at word 3276, and the dead shadow words sit between
+the two arms of the height-7 source selection, where each arm already ends in
+a jump (`87,432 -> 87,304`).
+
+Finally, `loopSetup` pre-biases `x8` by `+320` at word `4409` (`ADDI x8, x8, -16`,
+`x8 = 4,848,661,488`) and shifts the four `cacheRoute` `x6` displacements at
+words `3206, 3208, 3210, 3212` by `-320` (`+256, +32, -320, -64`). Because `x6`
+remains live across `fieldB`, `tagPathC`, `sixLoc`, and `fieldA`, we delete the
+per-record `holdBlock` instruction (`ADDI x12, x6, 320`) at word `3219`, shift
+words `3220..3261` left into `3219..3260` reading `x6` directly in `sixLoc` and
+`seven_walk` (with `+32/+24` jumps rejoining unchanged word `3266` and `NOP` at
+`3261`), saving `1` cycle across all `128` records (`-128` opening cycles,
+`87,304 -> 87,176`). Only opening words `3206..3261` and `4409` change relative
+to `4cabec7f`, and all program lengths are unchanged.
 
 `Solution.lean` binds both programs and the checker to the generated artifact.
 Run `python3 scripts/run.py --track commit-golf-64-32-product` or use

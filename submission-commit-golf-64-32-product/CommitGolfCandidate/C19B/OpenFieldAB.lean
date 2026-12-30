@@ -70,16 +70,43 @@ theorem frameA {s : MachineState} {a d : Nat} (r : Nat) (h : s.getReg .x15 = bv 
     MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,getReg_setMem]
   simp only [memPC,memReg,memFar _ _ ne16,memFar _ _ ne8,memFar _ _ ne0]
 
-theorem firstA {s : MachineState} {a d b u y r p : Nat}
+theorem firstA_x6 {s : MachineState} (d r : Nat) :
+    (seq s (writeFirstA d r)).getReg .x6 = s.getReg .x6 := by
+  simp (disch := decide) only [seq,writeFirstA,List.foldl_cons,List.foldl_nil,execInstrBr,
+    MachineState.getReg_setPC,MachineState.getReg_setReg_ne,getReg_setMem]
+
+theorem firstB_x6 {s : MachineState} (d r : Nat) :
+    (seq s (writeFirstB d r)).getReg .x6 = s.getReg .x6 := by
+  simp (disch := decide) only [seq,writeFirstB,List.foldl_cons,List.foldl_nil,execInstrBr,
+    MachineState.getReg_setPC,MachineState.getReg_setReg_ne,getReg_setMem]
+
+theorem spillB_x6 {s : MachineState} :
+    (seq s spillB).getReg .x6 = s.getReg .x6 := by
+  simp (disch := decide) only [seq,spillB,List.foldl_cons,List.foldl_nil,execInstrBr,
+    MachineState.getReg_setPC,MachineState.getReg_setReg_ne,getReg_setMem]
+
+theorem spillK_x6 {s : MachineState} :
+    (seq s spillK).getReg .x6 = s.getReg .x6 := by
+  simp (disch := decide) only [seq,spillK,List.foldl_cons,List.foldl_nil,execInstrBr,
+    MachineState.getReg_setPC,MachineState.getReg_setReg_ne,getReg_setMem]
+
+theorem firstA6 {s : MachineState} {a d b u y r p : Nat}
     (pc : At p s) (cov : covers p (writeFirstA d r) = true) (small : r < 64)
     (c : Cursor a b u s) (hy : s.getReg .x27 = bv y) (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (yw : Readable y) :
     Seg s 10 0 (fun v => At (p+10) v ∧ Stable s v ∧ Cursor a b u v ∧
-      v.getReg .x2 = bv (u+r)) := by
+      v.getReg .x2 = bv (u+r) ∧ v.getReg .x6 = s.getReg .x6) := by
   apply (straight pc cov (firstA_ok r c.fast hy aw dal ds yw)).imp
   rintro _ ⟨pt,rfl⟩
   have unused : s.getReg .x23 + signExtend12 (BitVec.ofNat 12 r) = bv (u+r) := by
     rw [c.used,smallOff (by omega)]; exact BitVec.ofNat_add_ofNat _ _
-  exact ⟨pt,⟨frameA r c.fast aw ds,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨c.fast,c.slow,c.used⟩,unused⟩
+  exact ⟨pt,⟨frameA r c.fast aw ds,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨c.fast,c.slow,c.used⟩,unused,firstA_x6 d r⟩
+
+theorem firstA {s : MachineState} {a d b u y r p : Nat}
+    (pc : At p s) (cov : covers p (writeFirstA d r) = true) (small : r < 64)
+    (c : Cursor a b u s) (hy : s.getReg .x27 = bv y) (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (yw : Readable y) :
+    Seg s 10 0 (fun v => At (p+10) v ∧ Stable s v ∧ Cursor a b u v ∧
+      v.getReg .x2 = bv (u+r)) :=
+  (firstA6 pc cov small c hy aw dal ds yw).imp fun _ ⟨pt,st,cur,x2,_⟩ => ⟨pt,st,cur,x2⟩
 
 theorem firstB_ok {s : MachineState} {a d y : Nat} (r : Nat) (h : s.getReg .x15 = bv a)
     (hy : s.getReg .x27 = bv y) (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (yw : Readable y) :
@@ -109,23 +136,30 @@ theorem frameB {s : MachineState} {a d : Nat} (r : Nat) (h : s.getReg .x15 = bv 
     MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,getReg_setMem]
   simp only [memPC,memReg,memFar _ _ ne16,memFar _ _ ne8,memFar _ _ ne0]
 
-theorem firstB {s : MachineState} {a d b u y r p : Nat}
+theorem firstB6 {s : MachineState} {a d b u y r p : Nat}
     (pc : At p s) (cov : covers p (writeFirstB d r) = true) (small : r < 64)
     (c : CursorX a b u s) (hy : s.getReg .x27 = bv y) (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (yw : Readable y) :
     Seg s 10 0 (fun v => At (p+10) v ∧ Stable s v ∧ CursorX a b u v ∧
-      v.getReg .x23 = bv (u+r)) := by
+      v.getReg .x23 = bv (u+r) ∧ v.getReg .x6 = s.getReg .x6) := by
   apply (straight pc cov (firstB_ok r c.fast hy aw dal ds yw)).imp
   rintro _ ⟨pt,rfl⟩
   have unused : s.getReg .x2 + signExtend12 (BitVec.ofNat 12 r) = bv (u+r) := by
     rw [c.used,smallOff (by omega)]; exact BitVec.ofNat_add_ofNat _ _
-  exact ⟨pt,⟨frameB r c.fast aw ds,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨c.fast,c.slow,c.used⟩,unused⟩
+  exact ⟨pt,⟨frameB r c.fast aw ds,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨c.fast,c.slow,c.used⟩,unused,firstB_x6 d r⟩
 
-theorem store_nextB {s : MachineState} {p a b x : Nat} (pc : At p s)
+theorem firstB {s : MachineState} {a d b u y r p : Nat}
+    (pc : At p s) (cov : covers p (writeFirstB d r) = true) (small : r < 64)
+    (c : CursorX a b u s) (hy : s.getReg .x27 = bv y) (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (yw : Readable y) :
+    Seg s 10 0 (fun v => At (p+10) v ∧ Stable s v ∧ CursorX a b u v ∧
+      v.getReg .x23 = bv (u+r)) :=
+  (firstB6 pc cov small c hy aw dal ds yw).imp fun _ ⟨pt,st,cur,x23,_⟩ => ⟨pt,st,cur,x23⟩
+
+theorem store_nextB6 {s : MachineState} {p a b x : Nat} (pc : At p s)
     (code : covers p spillB = true)
     (fa : s.getReg .x15 = bv a) (sl : s.getReg .x22 = bv b)
     (num : s.getReg .x23 = bv x) (ge : 64 ≤ x) (bw : Window b) :
     Seg s 5 0 (fun v => At (p+5) v ∧ Stable s v ∧ v.getReg .x15 = bv a ∧
-      v.getReg .x22 = bv (b+8) ∧ v.getReg .x23 = bv (x-64)) := by
+      v.getReg .x22 = bv (b+8) ∧ v.getReg .x23 = bv (x-64) ∧ v.getReg .x6 = s.getReg .x6) := by
   obtain ⟨lo,hi,al⟩ := bw
   have ok := offset8 (i := 0) (x := 0) sl rfl (by omega) al (by decide)
   have valid : linearOK s spillB := by
@@ -145,15 +179,50 @@ theorem store_nextB {s : MachineState} {p a b x : Nat} (pc : At p s)
       show BitVec.ofNat 64 64 + signExtend12 4032 = 0#64 by rfl,BitVec.add_zero]
   have add : s.getReg .x22 + signExtend12 8 = bv (b+8) := by
     rw [sl]; exact BitVec.ofNat_add_ofNat b 8
-  exact ⟨hp,⟨st,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,fa,add,sub⟩
+  exact ⟨hp,⟨st,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,fa,add,sub,spillB_x6⟩
+
+theorem store_nextB {s : MachineState} {p a b x : Nat} (pc : At p s)
+    (code : covers p spillB = true)
+    (fa : s.getReg .x15 = bv a) (sl : s.getReg .x22 = bv b)
+    (num : s.getReg .x23 = bv x) (ge : 64 ≤ x) (bw : Window b) :
+    Seg s 5 0 (fun v => At (p+5) v ∧ Stable s v ∧ v.getReg .x15 = bv a ∧
+      v.getReg .x22 = bv (b+8) ∧ v.getReg .x23 = bv (x-64)) :=
+  (store_nextB6 pc code fa sl num ge bw).imp fun _ ⟨hp,st,f,a2,s2,_⟩ => ⟨hp,st,f,a2,s2⟩
+
+theorem store_nextK6 {s : MachineState} {p a b x : Nat} (pc : At p s)
+    (code : covers p spillK = true)
+    (fa : s.getReg .x15 = bv a) (sl : s.getReg .x22 = bv b)
+    (num : s.getReg .x2 = bv x) (ge : 64 ≤ x) (bw : Window b) :
+    Seg s 5 0 (fun v => At (p+5) v ∧ Stable s v ∧ v.getReg .x15 = bv a ∧
+      v.getReg .x22 = bv (b+8) ∧ v.getReg .x2 = bv (x-64) ∧ v.getReg .x6 = s.getReg .x6) := by
+  obtain ⟨lo,hi,al⟩ := bw
+  have ok := offset8 (i := 0) (x := 0) sl rfl (by omega) al (by decide)
+  have valid : linearOK s spillK := by
+    simp (disch := decide) only [spillK,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
+      execInstrBr,pcSet,instructionCycles,MachineState.getReg_setPC,MachineState.getReg_setReg_ne,
+      MachineState.getReg_setReg_eq,getReg_setMem,ok,↓reduceIte]
+    simp
+  apply (straight pc code valid).imp
+  rintro _ ⟨hp,rfl⟩
+  have st : Protect s (s.setMem (s.getReg .x22 + signExtend12 0) (s.getReg .x24)) :=
+    store8 (x := 0) sl rfl (by omega) (by omega) _
+  have sub : s.getReg .x2 + signExtend12 4032 = bv (x-64) := by
+    rw [num]
+    conv_lhs => rw [show x=x-64+64 by omega]
+    unfold bv
+    rw [← BitVec.ofNat_add_ofNat,BitVec.add_assoc,
+      show BitVec.ofNat 64 64 + signExtend12 4032 = 0#64 by rfl,BitVec.add_zero]
+  have add : s.getReg .x22 + signExtend12 8 = bv (b+8) := by
+    rw [sl]; exact BitVec.ofNat_add_ofNat b 8
+  exact ⟨hp,⟨st,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,fa,add,sub,spillK_x6⟩
 
 /-- Field A's comparison and optional spill; the new count stays in `x2`. -/
-theorem tail_stepA {p a b u r : Nat} {s : MachineState}
+theorem tail_stepA6 {p a b u r : Nat} {s : MachineState}
     (pc : At p s) (cov : covers p tailA = true) (bd : p+6 ≤ 4937)
     (hu : u < 64) (small : r < 64) (c : Cursor a b u s)
     (x2 : s.getReg .x2 = bv (u+r)) (k64 : s.getReg .x11 = 64) (bw : Window b) :
     Seg s (1+5*((u+r)/64)) 0 (fun v => At (p+6) v ∧ Stable s v ∧
-      CursorX a (b+8*((u+r)/64)) ((u+r)%64) v) := by
+      CursorX a (b+8*((u+r)/64)) ((u+r)%64) v ∧ v.getReg .x6 = s.getReg .x6) := by
   obtain ⟨br,code⟩ := covers_at cov
   have iff' : (s.getReg .x2).ult (s.getReg .x11) = true ↔ u+r < 64 := by
     rw [BitVec.ult_iff_toNat_lt,x2,k64]
@@ -168,7 +237,7 @@ theorem tail_stepA {p a b u r : Nat} {s : MachineState}
       change (s.pc+signExtend13 24).toNat = _
       rw [BitVec.toNat_add,pc,show (signExtend13 24).toNat=24 by decide,two_pow_64]; omega
     exact ⟨hp,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
-      ⟨c.fast,by rw [Nat.mul_zero,Nat.add_zero]; exact c.slow,x2⟩⟩
+      ⟨c.fast,by rw [Nat.mul_zero,Nat.add_zero]; exact c.slow,x2⟩,rfl⟩
   · rw [show (u+r)/64=1 by omega,show (u+r)%64=u+r-64 by omega]
     let n := s.setPC (s.pc+4)
     have step : Seg s 1 0 (fun v => v=n) :=
@@ -177,19 +246,27 @@ theorem tail_stepA {p a b u r : Nat} {s : MachineState}
     have hp : At (p+1) n := pc_next pc (by omega)
     refine step.bind (a := 5) (b := 0) ?_
     rintro _ rfl
-    apply (store_nextK hp code (a := a) (b := b) (x := u+r) c.fast c.slow x2
+    apply (store_nextK6 hp code (a := a) (b := b) (x := u+r) c.fast c.slow x2
       (by omega) bw).imp
-    rintro v ⟨pv,hv,fv,sv,xv⟩
+    rintro v ⟨pv,hv,fv,sv,xv,x6v⟩
     have st : Stable s n := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
-    exact ⟨pv,st.trans hv,⟨fv,by simpa using sv,xv⟩⟩
+    exact ⟨pv,st.trans hv,⟨fv,by simpa using sv,xv⟩,x6v⟩
+
+theorem tail_stepA {p a b u r : Nat} {s : MachineState}
+    (pc : At p s) (cov : covers p tailA = true) (bd : p+6 ≤ 4937)
+    (hu : u < 64) (small : r < 64) (c : Cursor a b u s)
+    (x2 : s.getReg .x2 = bv (u+r)) (k64 : s.getReg .x11 = 64) (bw : Window b) :
+    Seg s (1+5*((u+r)/64)) 0 (fun v => At (p+6) v ∧ Stable s v ∧
+      CursorX a (b+8*((u+r)/64)) ((u+r)%64) v) :=
+  (tail_stepA6 pc cov bd hu small c x2 k64 bw).imp fun _ ⟨pv,sv,cv,_⟩ => ⟨pv,sv,cv⟩
 
 /-- Field B's comparison and optional spill; the new count ends in `x23`. -/
-theorem tail_stepB {p a b u r : Nat} {s : MachineState}
+theorem tail_stepB6 {p a b u r : Nat} {s : MachineState}
     (pc : At p s) (cov : covers p tailB = true) (bd : p+6 ≤ 4937)
     (hu : u < 64) (small : r < 64) (c : CursorX a b u s)
     (x23 : s.getReg .x23 = bv (u+r)) (k64 : s.getReg .x11 = 64) (bw : Window b) :
     Seg s (1+5*((u+r)/64)) 0 (fun v => At (p+6) v ∧ Stable s v ∧
-      Cursor a (b+8*((u+r)/64)) ((u+r)%64) v) := by
+      Cursor a (b+8*((u+r)/64)) ((u+r)%64) v ∧ v.getReg .x6 = s.getReg .x6) := by
   obtain ⟨br,code⟩ := covers_at cov
   have iff' : (s.getReg .x23).ult (s.getReg .x11) = true ↔ u+r < 64 := by
     rw [BitVec.ult_iff_toNat_lt,x23,k64]
@@ -204,7 +281,7 @@ theorem tail_stepB {p a b u r : Nat} {s : MachineState}
       change (s.pc+signExtend13 24).toNat = _
       rw [BitVec.toNat_add,pc,show (signExtend13 24).toNat=24 by decide,two_pow_64]; omega
     exact ⟨hp,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
-      ⟨c.fast,by rw [Nat.mul_zero,Nat.add_zero]; exact c.slow,x23⟩⟩
+      ⟨c.fast,by rw [Nat.mul_zero,Nat.add_zero]; exact c.slow,x23⟩,rfl⟩
   · rw [show (u+r)/64=1 by omega,show (u+r)%64=u+r-64 by omega]
     let n := s.setPC (s.pc+4)
     have step : Seg s 1 0 (fun v => v=n) :=
@@ -213,11 +290,34 @@ theorem tail_stepB {p a b u r : Nat} {s : MachineState}
     have hp : At (p+1) n := pc_next pc (by omega)
     refine step.bind (a := 5) (b := 0) ?_
     rintro _ rfl
-    apply (store_nextB hp code (a := a) (b := b) (x := u+r) c.fast c.slow x23
+    apply (store_nextB6 hp code (a := a) (b := b) (x := u+r) c.fast c.slow x23
       (by omega) bw).imp
-    rintro v ⟨pv,hv,fv,sv,xv⟩
+    rintro v ⟨pv,hv,fv,sv,xv,x6v⟩
     have st : Stable s n := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
-    exact ⟨pv,st.trans hv,⟨fv,by simpa using sv,xv⟩⟩
+    exact ⟨pv,st.trans hv,⟨fv,by simpa using sv,xv⟩,x6v⟩
+
+theorem tail_stepB {p a b u r : Nat} {s : MachineState}
+    (pc : At p s) (cov : covers p tailB = true) (bd : p+6 ≤ 4937)
+    (hu : u < 64) (small : r < 64) (c : CursorX a b u s)
+    (x23 : s.getReg .x23 = bv (u+r)) (k64 : s.getReg .x11 = 64) (bw : Window b) :
+    Seg s (1+5*((u+r)/64)) 0 (fun v => At (p+6) v ∧ Stable s v ∧
+      Cursor a (b+8*((u+r)/64)) ((u+r)%64) v) :=
+  (tail_stepB6 pc cov bd hu small c x23 k64 bw).imp fun _ ⟨pv,sv,cv,_⟩ => ⟨pv,sv,cv⟩
+
+theorem field_stepA6 {p a d b u y r : Nat} {s : MachineState}
+    (pc : At p s) (cov : covers p (fieldA d r) = true) (bd : p+16 ≤ 4937)
+    (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
+    (c : Cursor a b u s) (hy : s.getReg .x27 = bv y) (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (bw : Window b)
+    (yw : Readable y) :
+    Seg s (11+5*((u+r)/64)) 0 (fun v => At (p+16) v ∧ Stable s v ∧
+      CursorX a (b+8*((u+r)/64)) ((u+r)%64) v ∧ v.getReg .x6 = s.getReg .x6) := by
+  rw [fieldA,covers_append] at cov
+  rw [show 11+5*((u+r)/64) = 10+(1+5*((u+r)/64)) by omega]
+  refine (firstA6 pc cov.1 small c hy aw dal ds yw).bind (a := 1+5*((u+r)/64)) (b := 0) ?_
+  rintro t ⟨ht,keep,cur,x,x6t⟩
+  apply (tail_stepA6 ht cov.2 (by omega) hu small cur x (keep.x11.trans k64) bw).imp
+  rintro v ⟨pv,sv,cv,x6v⟩
+  exact ⟨pv,keep.trans sv,cv,x6v.trans x6t⟩
 
 theorem field_stepA {p a d b u y r : Nat} {s : MachineState}
     (pc : At p s) (cov : covers p (fieldA d r) = true) (bd : p+16 ≤ 4937)
@@ -225,14 +325,23 @@ theorem field_stepA {p a d b u y r : Nat} {s : MachineState}
     (c : Cursor a b u s) (hy : s.getReg .x27 = bv y) (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (bw : Window b)
     (yw : Readable y) :
     Seg s (11+5*((u+r)/64)) 0 (fun v => At (p+16) v ∧ Stable s v ∧
-      CursorX a (b+8*((u+r)/64)) ((u+r)%64) v) := by
-  rw [fieldA,covers_append] at cov
+      CursorX a (b+8*((u+r)/64)) ((u+r)%64) v) :=
+  (field_stepA6 pc cov bd hu small k64 c hy aw dal ds bw yw).imp fun _ ⟨pv,sv,cv,_⟩ => ⟨pv,sv,cv⟩
+
+theorem field_stepB6 {p a d b u y r : Nat} {s : MachineState}
+    (pc : At p s) (cov : covers p (fieldB d r) = true) (bd : p+16 ≤ 4937)
+    (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
+    (c : CursorX a b u s) (hy : s.getReg .x27 = bv y) (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (bw : Window b)
+    (yw : Readable y) :
+    Seg s (11+5*((u+r)/64)) 0 (fun v => At (p+16) v ∧ Stable s v ∧
+      Cursor a (b+8*((u+r)/64)) ((u+r)%64) v ∧ v.getReg .x6 = s.getReg .x6) := by
+  rw [fieldB,covers_append] at cov
   rw [show 11+5*((u+r)/64) = 10+(1+5*((u+r)/64)) by omega]
-  refine (firstA pc cov.1 small c hy aw dal ds yw).bind (a := 1+5*((u+r)/64)) (b := 0) ?_
-  rintro t ⟨ht,keep,cur,x⟩
-  apply (tail_stepA ht cov.2 (by omega) hu small cur x (keep.x11.trans k64) bw).imp
-  rintro v ⟨pv,sv,cv⟩
-  exact ⟨pv,keep.trans sv,cv⟩
+  refine (firstB6 pc cov.1 small c hy aw dal ds yw).bind (a := 1+5*((u+r)/64)) (b := 0) ?_
+  rintro t ⟨ht,keep,cur,x,x6t⟩
+  apply (tail_stepB6 ht cov.2 (by omega) hu small cur x (keep.x11.trans k64) bw).imp
+  rintro v ⟨pv,sv,cv,x6v⟩
+  exact ⟨pv,keep.trans sv,cv,x6v.trans x6t⟩
 
 theorem field_stepB {p a d b u y r : Nat} {s : MachineState}
     (pc : At p s) (cov : covers p (fieldB d r) = true) (bd : p+16 ≤ 4937)
@@ -240,13 +349,7 @@ theorem field_stepB {p a d b u y r : Nat} {s : MachineState}
     (c : CursorX a b u s) (hy : s.getReg .x27 = bv y) (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (bw : Window b)
     (yw : Readable y) :
     Seg s (11+5*((u+r)/64)) 0 (fun v => At (p+16) v ∧ Stable s v ∧
-      Cursor a (b+8*((u+r)/64)) ((u+r)%64) v) := by
-  rw [fieldB,covers_append] at cov
-  rw [show 11+5*((u+r)/64) = 10+(1+5*((u+r)/64)) by omega]
-  refine (firstB pc cov.1 small c hy aw dal ds yw).bind (a := 1+5*((u+r)/64)) (b := 0) ?_
-  rintro t ⟨ht,keep,cur,x⟩
-  apply (tail_stepB ht cov.2 (by omega) hu small cur x (keep.x11.trans k64) bw).imp
-  rintro v ⟨pv,sv,cv⟩
-  exact ⟨pv,keep.trans sv,cv⟩
+      Cursor a (b+8*((u+r)/64)) ((u+r)%64) v) :=
+  (field_stepB6 pc cov bd hu small k64 c hy aw dal ds bw yw).imp fun _ ⟨pv,sv,cv,_⟩ => ⟨pv,sv,cv⟩
 
 end C19B.Op

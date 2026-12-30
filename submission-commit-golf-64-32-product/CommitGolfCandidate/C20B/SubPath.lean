@@ -82,7 +82,7 @@ theorem sibling_wide (td : TD) (o : Oracle) (i : Index) (hs : List Nat) (h : Nat
 /-- The paired writers preserve both streams and all loop constants. -/
 theorem lower_stage (hint : CachedPath td o i) :
     StageX 8 80 176 o td (fun s => (Layer td o i 2048 16 s ∧ KeyV i s) ∧ Consts s)
-    (fun s => ((Chosen i s ∧ s.getReg .x11 = 64 ∧ s.getReg .x13 = 0) ∧ Consts s) ∧ BlockCursor s) 3118 3236
+    (fun s => ((Chosen i s ∧ s.getReg .x11 = 64 ∧ s.getReg .x13 = 0) ∧ Consts s) ∧ BlockCursor s) 3118 3235
     [sibling td o i 2, sibling td o i 3, sibling td o i 4, sibling td o i 5] :=
   StageX.mono (Stage.joinX (Stage.keep (sub3_stage o td i)) (Stage.joinX (Stage.keep (sub4_stage o td i))
     (Stage.joinX (Stage.keep (root2_at o td i)) (StageX.joinX (StageX.keep (pair23_stage o td i))

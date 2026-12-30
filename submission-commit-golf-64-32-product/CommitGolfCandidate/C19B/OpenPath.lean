@@ -109,11 +109,11 @@ theorem high_locate {s : MachineState} {p : Nat} {i : BitVec 6} (pc : At p s) (g
 
 /-- The height-6 sibling is not a heap slot: both height-6 roots of a 128-leaf block sit in the
 block's hole. The cached base survives the height-five writer in x12. -/
-def sixLoc : List Instr := [.SRLI .x3 .x19 1, .ANDI .x3 .x3 32, .SUB .x27 .x12 .x3]
-theorem sixLoc_code : covers 3237 sixLoc = true := by decide +kernel
+def sixLoc : List Instr := [.SRLI .x3 .x19 1, .ANDI .x3 .x3 32, .SUB .x27 .x6 .x3]
+theorem sixLoc_code : covers 3236 sixLoc = true := by decide +kernel
 
 def Six (s : MachineState) : Prop :=
-  (s.getReg .x19).toNat < 16777216 ∧ s.getReg .x4 = 92160#64 ∧ s.getReg .x8 = 4848661168#64
+  (s.getReg .x19).toNat < 16777216 ∧ s.getReg .x4 = 92160#64 ∧ s.getReg .x8 = 4848661488#64
 
 theorem shift5p (x : Word) : x <<< (5 : Nat) = bv (32*x.toNat) := by
   apply BitVec.eq_of_toNat_eq
@@ -149,8 +149,9 @@ theorem six_addr {z : Word} (iz : z.toNat < 16777216) :
     show (4848661488#64).toNat = 4848661488 from rfl,bv,BitVec.toNat_ofNat,two_pow_64]
   omega
 
-theorem six_locate {s : MachineState} (pc : At 3237 s) (x : Six s) (base : BlockCursor s) :
-    Seg s 3 0 (fun v => At 3240 v ∧ Stable s v ∧ v.getReg .x2 = s.getReg .x2 ∧
+theorem six_locate {s : MachineState} (pc : At 3236 s) (x : Six s) (base : BlockCursor s) :
+    Seg s 3 0 (fun v => At 3239 v ∧ Stable s v ∧ v.getReg .x2 = s.getReg .x2 ∧
+      v.getReg .x6 = s.getReg .x6 ∧
       v.getReg .x15 = s.getReg .x15 ∧ v.getReg .x22 = s.getReg .x22 ∧
       v.getReg .x23 = s.getReg .x23 ∧ ∃ y, v.getReg .x27 = bv y ∧ Readable y) := by
   obtain ⟨iz,x4,x8⟩ := x
@@ -159,21 +160,21 @@ theorem six_locate {s : MachineState} (pc : At 3237 s) (x : Six s) (base : Block
       instructionCycles,↓reduceIte,pcSet]; simp
   have val : (seq s sixLoc).getReg .x27 =
       bv (4848661488 + 92160*((s.getReg .x19).toNat/128) - 32*((s.getReg .x19).toNat/64%2)) := by
-    change s.getReg .x12 - ((s.getReg .x19 >>> (1 : Nat)) &&& signExtend12 32) = _
+    change s.getReg .x6 - ((s.getReg .x19 >>> (1 : Nat)) &&& signExtend12 32) = _
     rw [base,x4,x8]; exact six_addr iz
   apply (straight pc sixLoc_code ok).imp
   rintro _ ⟨pt,rfl⟩
-  exact ⟨pt,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl,
+  exact ⟨pt,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl,rfl,
     _,val,by omega,by omega⟩
 
 theorem start_pathK :
-    Piece (fun s => (Low s ∧ Consts s) ∧ BlockCursor s) (fun s => TallK s ∧ Six s ∧ BlockCursor s ∧ s.getReg .x5 = 0 ∧ s.getReg .x13 = 0) 3236 3237 0 1 0 := by
+    Piece (fun s => (Low s ∧ Consts s) ∧ BlockCursor s) (fun s => TallK s ∧ Six s ∧ BlockCursor s ∧ s.getReg .x5 = 0 ∧ s.getReg .x13 = 0) 3235 3236 0 1 0 := by
   intro s a b u pc g cur hu _ _
   rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu]
   have ok : linearOK s tagPathC := by
     simp only [tagPathC,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
-  have code : covers 3236 tagPathC = true := by decide +kernel
+  have code : covers 3235 tagPathC = true := by decide +kernel
   apply (straight pc code ok).imp
   rintro _ ⟨p,rfl⟩
   obtain ⟨⟨g,k⟩,base⟩ := g
@@ -275,7 +276,7 @@ theorem pair_pieceM {p d r1 r2 : Nat} {i j : BitVec 6} (loc1 : covers p (highX i
     show b+8*((u+(r1+r2))/64) = b+8*((u+r1)/64)+8*(((u+r1)%64+r2)/64) by omega]
   exact cz
 
-theorem seven_run {s : MachineState} {a : Nat} (pc : At 3256 s) (g : TallK s) (ix : Six s) (base : BlockCursor s)
+theorem seven_run {s : MachineState} {a : Nat} (pc : At 3255 s) (g : TallK s) (ix : Six s) (base : BlockCursor s)
     (tag : s.getReg .x5 = 0) (kind : s.getReg .x13 = 0)
     (h15 : s.getReg .x15 = bv a) (aw : Window (a+200)) :
     Seg s 14 1 (fun t => At 3269 t ∧ TallK t ∧ Rest s t ∧ t.getReg .x0 = bv 0 ∧
@@ -298,8 +299,8 @@ theorem seven_run {s : MachineState} {a : Nat} (pc : At 3256 s) (g : TallK s) (i
     (keep.reg .x2),(keep.reg .x15),(keep.reg .x22)⟩
 
 /-- Height six is retained; height seven is reconstructed from the opposite block. -/
-theorem pathP6 : Piece (fun s => TallK s ∧ Six s ∧ BlockCursor s ∧ s.getReg .x5 = 0 ∧ s.getReg .x13 = 0) TallK 3237 3282 (46+46) 36 1 := by
-  have code1 : covers 3240 (fieldA 176 46) = true := by decide +kernel
+theorem pathP6 : Piece (fun s => TallK s ∧ Six s ∧ BlockCursor s ∧ s.getReg .x5 = 0 ∧ s.getReg .x13 = 0) TallK 3236 3282 (46+46) 36 1 := by
+  have code1 : covers 3239 (fieldA 176 46) = true := by decide +kernel
   have code2 : covers 3269 (fieldBT (176+24) 46) = true := by decide +kernel
   intro s a b u pc gx cur hu aw bw
   obtain ⟨g,six,base,tag,kind⟩ := gx
@@ -309,16 +310,16 @@ theorem pathP6 : Piece (fun s => TallK s ∧ Six s ∧ BlockCursor s ∧ s.getRe
     3+((11+5*((u+46)/64))+(14+(8+5*(((u+46)%64+46)/64)))) by omega]
   refine (six_locate pc six base).bind (a := (11+5*((u+46)/64))+(14+(8+5*(((u+46)%64+46)/64))))
     (b := 1) ?_
-  rintro t ⟨pt,st,_,f1,l1,u1,y,hy,yr⟩
+  rintro t ⟨pt,st,_,x6t,f1,l1,u1,y,hy,yr⟩
   have ct : Cursor a b u t := ⟨f1.trans cur.fast,l1.trans cur.slow,u1.trans cur.used⟩
   have gt : TallK t := st.tallK g
   have bw1 : Window (b+8*((u+46)/64)) :=
     (bw.next (8*((u+46)/64)) (8*(((u+46)%64+46)/64)) (by omega) (by omega)).front
-  refine (field_stepA (p := 3240) (d := 176) pt code1 (by omega) hu (by decide) gt.2.1 ct hy
+  refine (field_stepA6 (p := 3239) (d := 176) pt code1 (by omega) hu (by decide) gt.2.1 ct hy
     (aw.field (by omega) (by decide)) (by decide) (by omega) bw.front yr).bind
     (a := 14+(8+5*(((u+46)%64+46)/64))) (b := 1) ?_
-  rintro v ⟨pv,sv,cv⟩
-  have pv : At 3256 v := pv
+  rintro v ⟨pv,sv,cv,x6v⟩
+  have pv : At 3255 v := pv
   have gv : TallK v := sv.tallK gt
   have both := st.trans sv
   have ix : Six v := ⟨by rw [both.x19]; exact six.1,
@@ -328,7 +329,7 @@ theorem pathP6 : Piece (fun s => TallK s ∧ Six s ∧ BlockCursor s ∧ s.getRe
   have ahi := aw.2.1
   have aal := aw.2.2
   have aw200 : Window (a+200) := ⟨by omega,by omega,by omega⟩
-  refine (seven_run pv gv ix (base.move both) (both.x5.trans tag) (both.x13.trans kind) cv.fast aw200).bind
+  refine (seven_run pv gv ix (base.move6 both (x6v.trans x6t)) (both.x5.trans tag) (both.x13.trans kind) cv.fast aw200).bind
     (a:=8+5*(((u+46)%64+46)/64)) (b:=0) ?_
   rintro w ⟨pw,gw,rw',h0w,h12w,x2w,f2,l2⟩
   have cw : CursorX a (b+8*((u+46)/64)) ((u+46)%64) w :=
@@ -370,7 +371,7 @@ theorem high_pieceMZ {p d : Nat} {i : BitVec 6} (loc : covers p (highX i) = true
 theorem pathM14 : Piece TallK TallK 3402 3422 38 15 0 :=
   high_pieceMZ (d := 368) (i := 14) (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide)
 
-theorem path_tailN : Piece (fun s => TallK s ∧ Six s ∧ BlockCursor s ∧ s.getReg .x5 = 0 ∧ s.getReg .x13 = 0) TallK 3237 3422 383 141 1 :=
+theorem path_tailN : Piece (fun s => TallK s ∧ Six s ∧ BlockCursor s ∧ s.getReg .x5 = 0 ∧ s.getReg .x13 = 0) TallK 3236 3422 383 141 1 :=
   pathP6.join (pathM8.join (pathM10.join (pathM12.join pathM14)))
 
 section sub
@@ -408,11 +409,11 @@ end sub
 
 /-- All four lower fields, including the cached height-five sibling. -/
 theorem lowerPath : Piece (fun s => ReadyK 2560 s ∧ Consts s) (fun s => (Low s ∧ Consts s) ∧ BlockCursor s)
-    3118 3236 192 178 12 :=
+    3118 3235 192 177 12 :=
   Piece.join (Piece.keep (sub3.join (sub4.join (root2.join (pair23.join root4))))) pair45
 
 /-- The retained path. -/
-theorem upperPath : Piece (fun s => (Low s ∧ Consts s) ∧ BlockCursor s) TallK 3236 3422 383 142 1 :=
+theorem upperPath : Piece (fun s => (Low s ∧ Consts s) ∧ BlockCursor s) TallK 3235 3422 383 142 1 :=
   Piece.join start_pathK path_tailN
 
 end C19B.Op
