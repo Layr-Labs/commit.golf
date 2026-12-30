@@ -1,36 +1,27 @@
-# Initial submission: commit-golf-64-32-pareto
+# 64→32: 20-Register Stride-41 Single-Body Height-7/8 Fusion
 
-This is the compression-only salted binary Merkle baseline from the original
-Pareto track, adapted to the 64→32-byte compression / 30-cycle permutation contract.
-Compression costs eight cycles. The programs make no permutation calls, so their
-cycle claims are unchanged. The general interpreter cost helper allows the new
-permutation price.
+Both 64→32 tracks use the same certificate, 512-bit compression inputs and
+30-cycle permutations. The base promoted image is `8a82be08-c700-4ae8-9395-205f2a29591a`
+(Pareto companion `8915e1fe-0826-447c-886b-9787109a8d8a`).
 
-Each leaf absorbs eight 32-byte message blocks starting from a private 32-byte
-salt. Parent nodes compress two child digests. An opening contains a salt and
-24 sibling digests for each opened leaf. Each public oracle call consumes one
-query regardless of its cycle cost.
+By reclaiming `x21` (dead inside `fusionInner` and reconstructed from `x18` and
+`x20 = 2,097,152` in `entry9`) as $r_{19}$ and reusing $r_{20}$ (`x8 = 20 * 184,320`)
+simultaneously as the 20-row tail stride, the height-7-to-8 `fusionInner` body
+expands from 18 to 20 signed distance registers (41 rows per full run), tiling
+all 512 rows in 13 runs (`12 * 41 + 20 = 512`) instead of 14 runs. This saves
+128 loop cycles at a one-time setup/teardown cost of 2 cycles (net `-126`
+commitment cycles). No oracle, wire format, opening program, checker or ABI
+change is needed.
 
-The claimed bounds for a full commitment and an opening of 128 leaves are:
+| Quantity | Base (`8915e1fe`) | Candidate |
+|---|---:|---:|
+| Commitment cycles | 1,195,640,134 | 1,195,640,008 |
+| Opening cycles | 87,816 | 87,816 |
+| Total prover cycles | 1,195,727,950 | 1,195,727,824 |
+| Proof bytes | 66,736 | 66,736 |
+| Product | 79,798,100,471,200 | 79,798,092,062,464 |
+| Commitment words | 260,861 | 260,862 |
 
-| Claim | Bound |
-| --- | ---: |
-| Proof bytes | 102,400 |
-| Commitment cycles | 3,959,423,012 |
-| Opening cycles | 48,670 |
-
-The track scores `[commitCycles + openingCycles, proofBytes]`.
-
-`programs.json` delivers the three machine images and their ABI. `Solution.lean`
-assembles the complete certificate and proves equality with the generated artifact.
-The supporting `CommitGolfCandidate/` modules prove execution, resource bounds,
-completeness, binding, and hiding for those images.
-
-From the repository root, on a supported Linux verifier host:
-
-```sh
-bash scripts/setup.sh
-python3 scripts/run.py --track commit-golf-64-32-pareto
-```
-
-See [RULES.md](../RULES.md) for the trusted contract and verifier requirements.
+`Solution.lean` binds both programs and the checker to the generated artifact.
+Run `python3 scripts/run.py --track commit-golf-64-32-pareto` or use
+`--track commit-golf-64-32-product` for the identical scalar entry.
