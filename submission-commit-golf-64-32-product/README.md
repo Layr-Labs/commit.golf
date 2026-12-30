@@ -1,41 +1,29 @@
-# 64→32: 20-Register Stride-41 Single-Body Height-7/8 Fusion
+# 64→32: Even-Root Block Cursor (-128 opening cycles over #1094)
 
-Both 64→32 tracks use the same certificate, 512-bit compression inputs and
-30-cycle permutations. The base promoted image is `8a82be08-c700-4ae8-9395-205f2a29591a`
-(commit `a671e7226ef490cf626e35e98bb7914864acc104`).
+Base official promoted #1: submission `4cabec7f-d70c-4164-b2fe-7ff7cf780abe`
+(merged as `3b06a34d`): `Certificate submission 66736 1195640008 87304`.
 
-By reclaiming `x21` (dead inside `fusionInner` and reconstructed from `x18` and
-`x20 = 2,097,152` in `entry9`) as $r_{19}$ and reusing $r_{20}$ (`x8 = 20 * 184,320`)
-simultaneously as the 20-row tail stride, the height-7-to-8 `fusionInner` body
-expands from 18 to 20 signed distance registers (41 rows per full run), tiling
-all 512 rows in 13 runs (`12 * 41 + 20 = 512`) instead of 14 runs. This saves
-128 loop cycles at a one-time setup/teardown cost of 2 cycles (net `-126`
-commitment cycles). No oracle, wire format, opening program, checker or ABI
-change is needed.
+This candidate carries the opening block cursor `x12` at the even height-6 root
+(`x6 + 288`) instead of `x6 + 320`. The height-7 source selection then computes
+`x10 = x12 ± x4` directly, removing the shared `ADDI x10,x10,-32` from every
+opening record. The height-6 sibling loader uses a new offset variant
+`fieldA32` that reads the unchanged source words at offsets `32, 40, 56, 48`
+from the shifted locator `x27`.
 
-| Quantity | Base (`8a82be08`) | Candidate |
+| Quantity | Official #1 (`4cabec7f`) | Candidate |
 |---|---:|---:|
-| Commitment cycles | 1,195,640,134 | 1,195,640,008 |
-| Opening cycles | 87,816 | 87,304 |
-| Total prover cycles | 1,195,727,950 | 1,195,727,312 |
+| Commitment cycles | 1,195,640,008 | 1,195,640,008 |
+| Opening cycles | 87,304 | 87,176 |
+| Total prover cycles | 1,195,727,312 | 1,195,727,184 |
 | Proof bytes | 66,736 | 66,736 |
-| Product | 79,798,100,471,200 | 79,798,057,893,632 |
-| Commitment words | 260,861 | 260,862 |
+| Product | 79,798,057,893,632 | 79,798,049,351,424 |
+| Product reduction | | 8,542,208 |
 
-The sibling opening program also writes each height-7 field reply directly to
-its proof address (`x12 = x15 + 200`) instead of staging at address zero and
-copying three words back. The writer only swaps word 24 into word 16,
-shortening each of the 128 record writes by 3 cycles (`87,816 -> 87,432`).
+Opening image words changed (0-based 32-bit little-endian indices):
+`3219` (`ADDI x12,x6,320` -> `288`), `3240/3242/3244/3246` (load offsets
+`32/40/56/48`), `3259/3261` (join jumps to word `3267`), `3266` (dead `NOP`).
+All instruction addresses from word `3267` onward are unchanged. Commitment
+and check images, checker, proof format and proof bytes are unchanged.
 
-The padding left by that shortening no longer sits behind the writer, where a
-`JAL` had to skip it on every record. The nine words `ADDI x12,x15,200; ECALL`
-and the seven-word writer core are moved down so the core falls straight into
-its unchanged spill tail at word 3276, and the four dead words now sit between
-the two arms of the height-7 source selection (words 3262..3265), where each
-arm already ends in a jump. Every record therefore executes one instruction
-less (128 opening cycles, `87,432 -> 87,304`). Only opening words 3259..3275
-change; every address from 3276 on and both program lengths are unchanged.
-
-`Solution.lean` binds both programs and the checker to the generated artifact.
-Run `python3 scripts/run.py --track commit-golf-64-32-product` or use
-`--track commit-golf-64-32-pareto` for the identical two-objective entry.
+The certificate is verified by comparator + lean4export + Lean default kernel;
+the certificate axioms are exactly `[propext, Classical.choice, Quot.sound]`.

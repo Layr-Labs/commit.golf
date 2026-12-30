@@ -255,9 +255,9 @@ theorem cache_regs {s : MachineState} (lo : Low s) (k : Consts s) :
 
 /-- Copy the block base to x12 once its scratch destination is dead. The
 paired writer preserves x12, including on the spill path. -/
-def holdBlock : List Instr := [.ADDI .x12 .x6 320]
+def holdBlock : List Instr := [.ADDI .x12 .x6 288]
 def BlockCursor (s : MachineState) : Prop :=
-  s.getReg .x12 = (s.getReg .x19 >>> (7 : Nat)) * s.getReg .x4 + (s.getReg .x8 + signExtend12 320)
+  s.getReg .x12 = (s.getReg .x19 >>> (7 : Nat)) * s.getReg .x4 + (s.getReg .x8 + signExtend12 288)
 
 theorem hold_code : covers 3219 holdBlock = true := by decide +kernel
 theorem hold_ok (s : MachineState) : linearOK s holdBlock := by
@@ -266,7 +266,7 @@ theorem hold_keep (s : MachineState) : Keep s (seq s holdBlock) :=
   ⟨⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩,rfl⟩
 theorem hold_cursor {s t : MachineState} (h : SameRegs (cacheState s) t) :
     BlockCursor (seq t holdBlock) := by
-  change t.getReg .x6 + signExtend12 320 = (t.getReg .x19 >>> (7 : Nat)) * t.getReg .x4 + (t.getReg .x8 + signExtend12 320)
+  change t.getReg .x6 + signExtend12 288 = (t.getReg .x19 >>> (7 : Nat)) * t.getReg .x4 + (t.getReg .x8 + signExtend12 288)
   have six : t.getReg .x6 = (s.getReg .x19 >>> (7 : Nat)) * s.getReg .x4 + s.getReg .x8 := h.reg .x6
   have idx : t.getReg .x19 = s.getReg .x19 := h.reg .x19
   have stride : t.getReg .x4 = s.getReg .x4 := h.reg .x4
@@ -329,13 +329,12 @@ theorem pair45 : Piece (fun s => (Low s ∧ ∃ x, RootIn x s) ∧ Consts s)
   exact cw
 
 /-- Reuse the cursor carried through the preceding pair. The public bit
-selects one ADD or SUB; both arms use six ordinary instructions including
-the join jump of its arm; both jumps land on the shared ADDI at word 3266. -/
+selects one ADD or SUB; both arms use five ordinary instructions including
+the join jump of its arm; both jumps land on the shared ADDI at word 3267. -/
 private def sevenFinish (s : MachineState) (a : Word) : MachineState :=
   let t := s.setReg .x1 (s.getReg .x19 &&& signExtend12 128)
-  let b := (t.setReg .x10 a).setPC 17160
-  let u := (b.setReg .x10 (b.getReg .x10 + signExtend12 4064)).setPC 17164
-  (u.setReg .x12 (u.getReg .x15 + signExtend12 200)).setPC 17168
+  let b := (t.setReg .x10 a).setPC 17164
+  (b.setReg .x12 (b.getReg .x15 + signExtend12 200)).setPC 17168
 
 def sevenState (s : MachineState) : MachineState :=
   sevenFinish s (if (s.getReg .x19).toNat / 128 % 2 = 0 then s.getReg .x12 + s.getReg .x4
@@ -353,36 +352,32 @@ private theorem strideBit (x : Word) :
   rw [eq,getBit,show (2:Nat)^7 = 128 by decide]
   rcases Nat.mod_two_eq_zero_or_one (x.toNat / 128) with h|h <;> rw [h] <;> decide
 
-theorem seven_walk {s : MachineState} (pc : At 3256 s) : CacheWalk s (sevenState s) 6 := by
+theorem seven_walk {s : MachineState} (pc : At 3256 s) : CacheWalk s (sevenState s) 5 := by
   have hpc : s.pc = 17120#64 := by apply BitVec.eq_of_toNat_eq; exact pc
   let u := (s.setReg .x1 (s.getReg .x19 &&& signExtend12 128)).setPC 17124
   have entry : ordinaryStep s (.base (.ANDI .x1 .x19 128)) = some u := by
     simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,hpc]; rfl
-  refine CacheWalk.step (n:=5) (i:=.ANDI .x1 .x19 128) pc (by decide +kernel) (by simp) entry rfl ?_
+  refine CacheWalk.step (n:=4) (i:=.ANDI .x1 .x19 128) pc (by decide +kernel) (by simp) entry rfl ?_
   have mask : u.getReg .x1 = bv (128 * ((s.getReg .x19).toNat / 128 % 2)) := strideBit _
   rcases Nat.mod_two_eq_zero_or_one ((s.getReg .x19).toNat / 128) with h|h
   · let v := u.setPC 17128
     let a := (v.setReg .x10 (s.getReg .x12 + s.getReg .x4)).setPC 17132
-    let b := a.setPC 17160
-    let t := (b.setReg .x10 (b.getReg .x10 + signExtend12 4064)).setPC 17164
+    let b := a.setPC 17164
     have br : ordinaryStep u (.base (.BNE .x1 .x0 12)) = some v := by
       simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,mask,h]; rfl
-    refine CacheWalk.step (p:=3257) (n:=4) (i:=.BNE .x1 .x0 12) rfl (by decide +kernel) (by simp) br rfl ?_
-    refine CacheWalk.step (p:=3258) (n:=3) (i:=.ADD .x10 .x12 .x4) (v:=a) rfl (by decide +kernel) (by simp) rfl rfl ?_
-    refine CacheWalk.step (p:=3259) (n:=2) (i:=.JAL .x0 28) (v:=b) rfl (by decide +kernel) (by simp) rfl rfl ?_
-    refine CacheWalk.step (p:=3266) (n:=1) (i:=.ADDI .x10 .x10 4064) (v:=t) rfl (by decide +kernel) (by simp) rfl rfl ?_
+    refine CacheWalk.step (p:=3257) (n:=3) (i:=.BNE .x1 .x0 12) rfl (by decide +kernel) (by simp) br rfl ?_
+    refine CacheWalk.step (p:=3258) (n:=2) (i:=.ADD .x10 .x12 .x4) (v:=a) rfl (by decide +kernel) (by simp) rfl rfl ?_
+    refine CacheWalk.step (p:=3259) (n:=1) (i:=.JAL .x0 32) (v:=b) rfl (by decide +kernel) (by simp) rfl rfl ?_
     refine CacheWalk.step (p:=3267) (n:=0) (i:=.ADDI .x12 .x15 200) (v:=sevenState s) rfl (by decide +kernel) (by simp) ?_ rfl CacheWalk.done
     rw [sevenState,ite_eq_left h]; rfl
   · let v := u.setPC 17136
     let a := (v.setReg .x10 (s.getReg .x12 - s.getReg .x4)).setPC 17140
-    let b := a.setPC 17160
-    let t := (b.setReg .x10 (b.getReg .x10 + signExtend12 4064)).setPC 17164
+    let b := a.setPC 17164
     have br : ordinaryStep u (.base (.BNE .x1 .x0 12)) = some v := by
       simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,mask,h]; rfl
-    refine CacheWalk.step (p:=3257) (n:=4) (i:=.BNE .x1 .x0 12) rfl (by decide +kernel) (by simp) br rfl ?_
-    refine CacheWalk.step (p:=3260) (n:=3) (i:=.SUB .x10 .x12 .x4) (v:=a) rfl (by decide +kernel) (by simp) rfl rfl ?_
-    refine CacheWalk.step (p:=3261) (n:=2) (i:=.JAL .x0 20) (v:=b) rfl (by decide +kernel) (by simp) rfl rfl ?_
-    refine CacheWalk.step (p:=3266) (n:=1) (i:=.ADDI .x10 .x10 4064) (v:=t) rfl (by decide +kernel) (by simp) rfl rfl ?_
+    refine CacheWalk.step (p:=3257) (n:=3) (i:=.BNE .x1 .x0 12) rfl (by decide +kernel) (by simp) br rfl ?_
+    refine CacheWalk.step (p:=3260) (n:=2) (i:=.SUB .x10 .x12 .x4) (v:=a) rfl (by decide +kernel) (by simp) rfl rfl ?_
+    refine CacheWalk.step (p:=3261) (n:=1) (i:=.JAL .x0 24) (v:=b) rfl (by decide +kernel) (by simp) rfl rfl ?_
     refine CacheWalk.step (p:=3267) (n:=0) (i:=.ADDI .x12 .x15 200) (v:=sevenState s) rfl (by decide +kernel) (by simp) ?_ rfl CacheWalk.done
     rw [sevenState,ite_eq_right (by omega)]; rfl
 
@@ -403,21 +398,19 @@ theorem x_seven {s : MachineState} (base : BlockCursor s)
     (sevenState s).getReg .x10 = bv (sevenX (s.getReg .x19).toNat) := by
   let z := s.getReg .x19
   change (if z.toNat / 128 % 2 = 0 then s.getReg .x12 + s.getReg .x4
-          else s.getReg .x12 - s.getReg .x4) + signExtend12 4064 = bv (sevenX z.toNat)
+          else s.getReg .x12 - s.getReg .x4) = bv (sevenX z.toNat)
   unfold BlockCursor at base
-  rw [base,x4,x8,show 4848661168#64 + signExtend12 320 = 4848661488#64 by decide]
+  rw [base,x4,x8,show 4848661168#64 + signExtend12 288 = 4848661456#64 by decide]
   have hz : s.getReg .x19 >>> (7:Nat) = bv (z.toNat/128) := by
     have eq : (s.getReg .x19 >>> (7:Nat)).toNat = z.toNat/128 := by
       rw [BitVec.toNat_ushiftRight,Nat.shiftRight_eq_div_pow]
     rw [← eq,bv,BitVec.ofNat_toNat,BitVec.setWidth_eq]
   obtain ⟨half,low⟩ := xor_parts (z.toNat/128)
-  rw [hz,show signExtend12 4064 = -(bv 32) by decide,← BitVec.sub_eq_add_neg,sevenX]
+  rw [hz,sevenX]
   split
-  · rw [bv,BitVec.ofNat_mul_ofNat,BitVec.ofNat_add_ofNat,BitVec.ofNat_add_ofNat,
-      BitVec.ofNat_sub_ofNat_of_le _ _ (by decide) (by omega)]
+  · rw [bv,BitVec.ofNat_mul_ofNat,BitVec.ofNat_add_ofNat,BitVec.ofNat_add_ofNat]
     apply congrArg (BitVec.ofNat 64); omega
   · rw [bv,BitVec.ofNat_mul_ofNat,BitVec.ofNat_add_ofNat,
-      BitVec.ofNat_sub_ofNat_of_le _ _ (by decide) (by omega),
       BitVec.ofNat_sub_ofNat_of_le _ _ (by decide) (by omega)]
     apply congrArg (BitVec.ofNat 64); omega
 

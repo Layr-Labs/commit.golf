@@ -21,6 +21,16 @@ def writeFirstA (d r : Nat) : List Instr :=
 
 def fieldA (d r : Nat) : List Instr := writeFirstA d r ++ tailA
 
+/-- Offset variant of `writeFirstA`: the locator `x27` is 32 bytes below the
+height-six sibling, so the unchanged source words are at offsets 32, 40, 56, 48. -/
+def writeFirstA32 (d r : Nat) : List Instr :=
+  [.LD .x1 .x27 32, .SD .x15 .x1 (BitVec.ofNat 12 d), .LD .x1 .x27 40, .SD .x15 .x1 (BitVec.ofNat 12 (d+8)),
+   .LD .x1 .x27 56, .SD .x15 .x1 (BitVec.ofNat 12 (d+16)),
+   .LD .x1 .x27 48,
+   .SLL .x2 .x1 .x23, .OR .x24 .x24 .x2, .ADDI .x2 .x23 (BitVec.ofNat 12 r)]
+
+def fieldA32 (d r : Nat) : List Instr := writeFirstA32 d r ++ tailA
+
 def writeFirstB (d r : Nat) : List Instr :=
   [.LD .x1 .x27 0, .SD .x15 .x1 (BitVec.ofNat 12 d), .LD .x1 .x27 8, .SD .x15 .x1 (BitVec.ofNat 12 (d+8)),
    .LD .x1 .x27 24, .SD .x15 .x1 (BitVec.ofNat 12 (d+16)),
@@ -34,6 +44,7 @@ def tailB : List Instr := .BLTU .x23 .x11 24 :: spillB
 def fieldB (d r : Nat) : List Instr := writeFirstB d r ++ tailB
 
 theorem fieldA_length (d r : Nat) : (fieldA d r).length = 16 := rfl
+theorem fieldA32_length (d r : Nat) : (fieldA32 d r).length = 16 := rfl
 theorem fieldB_length (d r : Nat) : (fieldB d r).length = 16 := rfl
 
 /-- The stream cursor with the bit count held in `x2`. -/
@@ -229,6 +240,61 @@ theorem field_stepA {p a d b u y r : Nat} {s : MachineState}
   rw [fieldA,covers_append] at cov
   rw [show 11+5*((u+r)/64) = 10+(1+5*((u+r)/64)) by omega]
   refine (firstA pc cov.1 small c hy aw dal ds yw).bind (a := 1+5*((u+r)/64)) (b := 0) ?_
+  rintro t ⟨ht,keep,cur,x⟩
+  apply (tail_stepA ht cov.2 (by omega) hu small cur x (keep.x11.trans k64) bw).imp
+  rintro v ⟨pv,sv,cv⟩
+  exact ⟨pv,keep.trans sv,cv⟩
+
+theorem firstA32_ok {s : MachineState} {a d y : Nat} (r : Nat) (h : s.getReg .x15 = bv a)
+    (hy : s.getReg .x27 = bv y) (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (yw : Readable (y+32)) :
+    linearOK s (writeFirstA32 d r) := by
+  obtain ⟨hl,yl⟩ := yw
+  have hy8 : y % 8 = 0 := by omega
+  have r32 := offset8 (i := 32) (x := 32) hy rfl (by omega) hy8 (by decide)
+  have r40 := offset8 (i := 40) (x := 40) hy rfl (by omega) hy8 (by decide)
+  have r56 := offset8 (i := 56) (x := 56) hy rfl (by omega) hy8 (by decide)
+  have r48 := offset8 (i := 48) (x := 48) hy rfl (by omega) hy8 (by decide)
+  have w0 : accessValid (s.getReg .x15 + signExtend12 (BitVec.ofNat 12 d)) 8 = true :=
+    fastOk (k := 0) h aw dal ds (by decide) (by decide)
+  have w8 := fastOk (k := 8) h aw dal ds (by decide) (by decide)
+  have w16 := fastOk (k := 16) h aw dal ds (by decide) (by decide)
+  simp (disch := decide) only [writeFirstA32,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
+    execInstrBr,pcSet,instructionCycles,MachineState.getReg_setPC,MachineState.getReg_setReg_ne,
+    MachineState.getReg_setReg_eq,getReg_setMem,r32,r40,r56,r48,w0,w8,w16,↓reduceIte]
+  simp
+
+theorem frameA32 {s : MachineState} {a d : Nat} (r : Nat) (h : s.getReg .x15 = bv a)
+    (aw : Window (a+d)) (ds : d+24 < 2048) : Protect s (seq s (writeFirstA32 d r)) := by
+  intro p _ u
+  have ne0 : p ≠ s.getReg .x15 + signExtend12 (BitVec.ofNat 12 d) :=
+    fastNe (k := 0) h aw ds (by decide) u
+  have ne8 := fastNe (k := 8) h aw ds (by decide) u
+  have ne16 := fastNe (k := 16) h aw ds (by decide) u
+  simp (disch := decide) only [seq,writeFirstA32,List.foldl_cons,List.foldl_nil,execInstrBr,memPC,memReg,
+    MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,getReg_setMem]
+  simp only [memPC,memReg,memFar _ _ ne16,memFar _ _ ne8,memFar _ _ ne0]
+
+theorem firstA32 {s : MachineState} {a d b u y r p : Nat}
+    (pc : At p s) (cov : covers p (writeFirstA32 d r) = true) (small : r < 64)
+    (c : Cursor a b u s) (hy : s.getReg .x27 = bv y) (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (yw : Readable (y+32)) :
+    Seg s 10 0 (fun v => At (p+10) v ∧ Stable s v ∧ Cursor a b u v ∧
+      v.getReg .x2 = bv (u+r)) := by
+  apply (straight pc cov (firstA32_ok r c.fast hy aw dal ds yw)).imp
+  rintro _ ⟨pt,rfl⟩
+  have unused : s.getReg .x23 + signExtend12 (BitVec.ofNat 12 r) = bv (u+r) := by
+    rw [c.used,smallOff (by omega)]; exact BitVec.ofNat_add_ofNat _ _
+  exact ⟨pt,⟨frameA32 r c.fast aw ds,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨c.fast,c.slow,c.used⟩,unused⟩
+
+theorem field_stepA32 {p a d b u y r : Nat} {s : MachineState}
+    (pc : At p s) (cov : covers p (fieldA32 d r) = true) (bd : p+16 ≤ 4937)
+    (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
+    (c : Cursor a b u s) (hy : s.getReg .x27 = bv y) (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (bw : Window b)
+    (yw : Readable (y+32)) :
+    Seg s (11+5*((u+r)/64)) 0 (fun v => At (p+16) v ∧ Stable s v ∧
+      CursorX a (b+8*((u+r)/64)) ((u+r)%64) v) := by
+  rw [fieldA32,covers_append] at cov
+  rw [show 11+5*((u+r)/64) = 10+(1+5*((u+r)/64)) by omega]
+  refine (firstA32 pc cov.1 small c hy aw dal ds yw).bind (a := 1+5*((u+r)/64)) (b := 0) ?_
   rintro t ⟨ht,keep,cur,x⟩
   apply (tail_stepA ht cov.2 (by omega) hu small cur x (keep.x11.trans k64) bw).imp
   rintro v ⟨pv,sv,cv⟩
