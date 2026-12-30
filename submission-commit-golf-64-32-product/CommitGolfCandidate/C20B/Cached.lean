@@ -77,7 +77,7 @@ theorem cached_emit (o : Oracle) (td : TD) (i : Index) {s : MachineState} {b : N
     (pc : At 3200 s) (low : Low s) (k : Consts s) (pick : Chosen i s)
     (stored : Stored td s) (hint : CachedPath td o i) (stream : StreamsL 152 (shadow s) b fs)
     (room : Room b (fs++[(192+48,nodes (sparse td) o.compression (((LENGTH+i.val)/2^5) ^^^ 1))])) :
-    Reaches o s (fun t => At 3236 t ∧ Keep s t ∧ Frame s t ∧ BlockCursor t ∧
+    Reaches o s (fun t => At 3235 t ∧ Keep s t ∧ Frame s t ∧ BlockCursor t ∧
       StreamsL 176 t b (fs++[(192+48,nodes (sparse td) o.compression (((LENGTH+i.val)/2^5) ^^^ 1))])) := by
   let g := i.val/64
   have hi : i.val < 16777216 := i.isLt
@@ -116,17 +116,12 @@ theorem cached_emit (o : Oracle) (td : TD) (i : Index) {s : MachineState} {b : N
      (shadow_reg v (by decide)).trans ((same.reg .x22).trans ((shadow_reg s (by decide)).symm.trans cr.slow)),
      (shadow_x23 v).trans ((same.reg .x2).trans ((shadow_x23 s).symm.trans cr.used))⟩
     ((shadow_reg v (by decide)).trans ((same.reg .x24).trans (shadow_reg s (r := .x24) (by decide)).symm))
-  refine (fixedStraight (o:=o) pv hold_code (hold_ok v)).reaches.bind ?_
-  rintro _ ⟨ph,rfl⟩
-  have held : StreamsL 152 (shadow (seq v holdBlock)) b fs :=
-    moved.move room.left (fun _ _ => rfl) ⟨moved.cursor.fast,moved.cursor.slow,moved.cursor.used⟩ rfl
-  apply (emitB o (p := 3220) ph cache_field (by decide) (by decide) (by decide) (by decide) (by decide)
-    (low.keep keep).bytes held room ((same.reg .x27).trans args.2.2)
+  apply (emitB6 o (p := 3219) pv cache_field (by decide) (by decide) (by decide) (by decide) (by decide)
+    (low.keep keep).bytes moved room ((same.reg .x27).trans args.2.2)
     (by unfold chosenAt spare;split <;> omega) (by unfold chosenAt spare proofBase;split <;> omega)
     val (local_top o td i (h := 5) (by decide) (by decide))).imp
-  rintro z ⟨pz,kz,wz,mz⟩
-  have last := (hold_keep v).trans kz.keepR
-  exact ⟨pz,keep.trans last,fr.trans ⟨last.save.rest,fun x _ h => mz x h⟩,(hold_cursor same).move kz,wz⟩
+  rintro z ⟨pz,kz,wz,mz,x6z⟩
+  exact ⟨pz,keep.trans kz.keepR,fr.trans ⟨kz.keepR.save.rest,fun x _ h => mz x h⟩,(hold_cursor same).move6 kz x6z,wz⟩
 
 /-- Height four is written directly to the fast stream. The cached height-five
 writer consumes the pending bit count and covers height four's eight-byte overhang. -/
@@ -134,7 +129,7 @@ theorem cached_pair (o : Oracle) (td : TD) (i : Index) {w : Nat} {l : List (Nat 
     (hint : CachedPath td o i) (jA : 524288 ≤ ((LENGTH+i.val)/2^4) ^^^ 1 ∧ ((LENGTH+i.val)/2^4) ^^^ 1 < LENGTH/2) :
     StageX 8 128 176 o td (fun s => PreRoot td o i w l (((LENGTH+i.val)/2^4) ^^^ 1) s ∧ Consts s)
       (fun s => ((Chosen i s ∧ s.getReg .x11 = 64 ∧ s.getReg .x13 = 0) ∧ Consts s) ∧ BlockCursor s)
-      3185 3236 [sibling td o i 4, sibling td o i 5] := by
+      3185 3235 [sibling td o i 4, sibling td o i 5] := by
   intro s b fs pc pre stored stream room extra
   obtain ⟨⟨L,x,hx,row,xa,xb⟩,k⟩ := pre
   have top := local_top o td i (h := 4) (by decide) (by decide)

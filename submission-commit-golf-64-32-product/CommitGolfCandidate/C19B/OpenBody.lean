@@ -36,7 +36,7 @@ and `Hi`: the block stride 92160 (`x4`), the pair stride, the first digest addre
 address of block 0's odd height-6 root (`x8`), the leaf heap offset and a shift constant. -/
 def Consts (s : MachineState) : Prop :=
   s.getReg .x17 = 4311744544 ∧ s.getReg .x14 = 70368744177663 ∧
-    Hi s = (92160#64, 208#64, 4848615600#64, 4848661168#64, 16777216#64, 26#64)
+    Hi s = (92160#64, 208#64, 4848615600#64, 4848661456#64, 16777216#64, 26#64)
 
 theorem Consts.pc {s : MachineState} (h : Consts s) (x : Word) : Consts (s.setPC x) :=
   ⟨h.1,h.2.1,h.2.2⟩
@@ -50,7 +50,7 @@ theorem Consts.x31 {s : MachineState} (k : Consts s) : s.getReg .x31 = 484861560
   congrArg (fun h : Word × Word × Word × Word × Word × Word => h.2.2.1) k.2.2
 theorem Consts.x4 {s : MachineState} (k : Consts s) : s.getReg .x4 = 92160#64 :=
   congrArg (fun h : Word × Word × Word × Word × Word × Word => h.1) k.2.2
-theorem Consts.x8 {s : MachineState} (k : Consts s) : s.getReg .x8 = 4848661168#64 :=
+theorem Consts.x8 {s : MachineState} (k : Consts s) : s.getReg .x8 = 4848661456#64 :=
   congrArg (fun h : Word × Word × Word × Word × Word × Word => h.2.2.2.1) k.2.2
 theorem Consts.x30 {s : MachineState} (k : Consts s) : s.getReg .x30 = 16777216#64 :=
   congrArg (fun h : Word × Word × Word × Word × Word × Word => h.2.2.2.2.1) k.2.2
@@ -73,7 +73,7 @@ def RecordBody : Prop :=
    s.getReg .x5 = 0 → s.getReg .x9 = 4311744512 → s.getReg .x28 = 4848615424 →
    s.getReg .x18 = bv i → Readable i → (s.getMem (s.getReg .x18)).toNat < 16777216 →
    Consts s → u < 64 → Space a 392 → Space b 80 →
-   ∃ d, d ≤ 560+5*((u+575)/64) ∧ Seg s d 30 (fun v => At 3422 v ∧ Rest s v ∧
+   ∃ d, d ≤ 559+5*((u+575)/64) ∧ Seg s d 30 (fun v => At 3422 v ∧ Rest s v ∧
       Cursor a (b+8*((u+575)/64)) ((u+575)%64) v)
 
 end C19B.Op
