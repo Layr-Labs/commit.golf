@@ -64,22 +64,39 @@ def returnOps : List Cmd := [.addi .x20 .x15 0,.addi .x21 .x15 0,.lui .x26 1,.ad
   .slli .x22 .x19 10,.add .x9 .x22 .x26,.addi .x9 .x9 32,.lui .x24 131072,.add .x24 .x9 .x24,
   .add .x22 .x22 .x24,.lui .x8 65536,.add .x8 .x22 .x8]
 
+/-- Actual suffix: folds the cursor-row register updates into the return sequence. -/
+def newReturnOps : List Cmd := [.addi .x20 .x15 0,.addi .x21 .x15 0,.lui .x26 1,.addi .x27 .x0 256,.addi .x10 .x0 1024,
+  .addi .x12 .x0 1536,.addi .x11 .x0 200,.addi .x13 .x0 1,.addi .x4 .x0 4095,.addi .x23 .x0 1,.lui .x19 512,
+  .slli .x2 .x4 44,.srli .x2 .x2 28,.slli .x22 .x19 11,.addi .x19 .x19 132,
+  .addi .x9 .x22 32,.add .x25 .x9 .x26,.lui .x24 131072,.add .x24 .x25 .x24,
+  .add .x22 .x22 .x24,.lui .x8 65536,.add .x8 .x22 .x8]
+
 abbrev midState (s : MachineState) := seq s returnOps
+abbrev newMidState (s : MachineState) := seq s newReturnOps
 
 /-- The donor-equivalent state at row 732 (the epilogue's state before its copies of rows 732..738). -/
 def returned (s : MachineState) := (midState s).setPC (wordPC 732)
 
-theorem mid_run (s : MachineState) (pc : s.pc=wordPC 13144) :
-    Runs image s (Pure.pure (midState s)) 21 0 := by
-  have listed : Listed image (wordPC 13144) (ops returnOps) :=
+theorem new_mid_run (s : MachineState) (pc : s.pc=wordPC 13144) :
+    Runs image s (Pure.pure (newMidState s)) 22 0 := by
+  have listed : Listed image (wordPC 13144) (ops newReturnOps) :=
     appended_listed _ _ (by decide) (by decide +kernel)
-  exact Straight.run image s returnOps (pc ▸ listed)
+  exact Straight.run image s newReturnOps (pc ▸ listed)
 
-theorem mid_pc (s : MachineState) (pc : s.pc=wordPC 13144) : (midState s).pc=wordPC 13165 := by
-  rw [show (midState s).pc=s.pc+BitVec.ofNat 64 (4*returnOps.length) from seq_pc ..,pc] <;> rfl
+theorem new_mid_pc (s : MachineState) (pc : s.pc=wordPC 13144) : (newMidState s).pc=wordPC 13166 := by
+  rw [show (newMidState s).pc=s.pc+BitVec.ofNat 64 (4*newReturnOps.length) from seq_pc ..,pc] <;> rfl
 
 theorem return_mem (s : MachineState) : (returned s).mem=s.mem :=
   noStore s returnOps (by intro r j;simp [returnOps])
+
+def cursorCmds : List Cmd := [.srli .x19 .x19 1,.addi .x19 .x19 132,.addi .x25 .x9 0,.sub .x9 .x9 .x26]
+
+theorem new_eq_old (s : MachineState) (q : Reg) :
+    (newMidState s).getReg q=(seq s (returnOps++cursorCmds)).getReg q := by
+  let v := (Sym.sym (returnOps++cursorCmds)).reg q
+  have code : (Sym.sym newReturnOps).reg q=v := by
+    dsimp only [v]; cases q <;> decide +kernel
+  rw [Sym.reg s newReturnOps q v code, Sym.reg s (returnOps++cursorCmds) q v rfl]
 
 /-- Registers the epilogue sets to constants. -/
 abbrev newRegs : List Reg := [.x8,.x9,.x24,.x22,.x2,.x26,.x27,.x10,.x12,.x11,.x13,.x4,.x23,.x19]
