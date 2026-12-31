@@ -113,13 +113,13 @@ def Six (s : MachineState) : Prop :=
   (s.getReg .x19).toNat < 16777216 ∧ s.getReg .x4 = 92160#64 ∧ s.getReg .x8 = 4848661456#64
 
 theorem start_pathK :
-    Piece (fun s => (Low s ∧ Consts s) ∧ CachedCursors s) (fun s => TallK s ∧ Six s ∧ CachedCursors s ∧ s.getReg .x5 = 0 ∧ s.getReg .x13 = 0) 3250 3251 0 1 0 := by
+    Piece (fun s => (Low s ∧ Consts s) ∧ CachedCursors s) (fun s => TallK s ∧ Six s ∧ CachedCursors s ∧ s.getReg .x5 = 0 ∧ s.getReg .x13 = 0) 3251 3252 0 1 0 := by
   intro s a b u pc g cur hu _ _
   rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu]
   have ok : linearOK s tagPathC := by
     simp only [tagPathC,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
-  have code : covers 3250 tagPathC = true := by decide +kernel
+  have code : covers 3251 tagPathC = true := by decide +kernel
   apply (straight pc code ok).imp
   rintro _ ⟨p,rfl⟩
   obtain ⟨⟨g,k⟩,base⟩ := g
@@ -183,49 +183,43 @@ theorem pair_pieceM {p d r1 r2 : Nat} {i j : BitVec 6} (loc1 : covers p (highX i
     show b+8*((u+(r1+r2))/64) = b+8*((u+r1)/64)+8*(((u+r1)%64+r2)/64) by omega]
   exact cz
 
-theorem seven_run {s : MachineState} {a : Nat} (pc : At 3267 s) (g : TallK s) (ix : Six s) (base : BlockCursor s)
+theorem seven_run {s : MachineState} {a : Nat} (pc : At 3268 s) (g : TallK s) (ix : Six s) (base : BlockCursor s)
     (tag : s.getReg .x5 = 0) (kind : s.getReg .x13 = 0)
     (h15 : s.getReg .x15 = bv a) (aw : Window (a+200)) :
-    Seg s 9 1 (fun t => At 3269 t ∧ TallK t ∧ Rest s t ∧ t.getReg .x0 = bv 0 ∧
+    Seg s 8 1 (fun t => At 3269 t ∧ TallK t ∧ Rest s t ∧ t.getReg .x0 = bv 0 ∧
       t.getReg .x12 = bv (a+200) ∧
       t.getReg .x2 = s.getReg .x2 ∧ t.getReg .x15 = s.getReg .x15 ∧ t.getReg .x22 = s.getReg .x22) := by
-  let j := s
-  refine (seven_walk pc).seg.bind (a:=8) (b:=1) ?_
-  rintro _ rfl
-  have pt : At 3268 (sevenState s) := rfl
-  have rr := seven_row (s:=j) h15 base tag g.2.1 kind ix.2.1 ix.2.2
-  have lt : (j.getReg .x19).toNat < 16777216 := ix.1
-  have half := (xor_parts ((j.getReg .x19).toNat/128)).1
-  apply (compressP pt (by decide +kernel) rr.tag rr.source rr.bytes rr.dst rr.kind
+  have rr := seven_row h15 base tag g.2.1 kind ix.2.1 ix.2.2
+  have lt : (s.getReg .x19).toNat < 16777216 := ix.1
+  have half := (xor_parts ((s.getReg .x19).toNat/128)).1
+  apply (compressP pc (by decide +kernel) rr.tag rr.source rr.bytes rr.dst rr.kind
     (by unfold sevenX;omega) aw.2.2 (by unfold sevenX;omega) aw.1 aw.2.1).imp
   rintro v ⟨pv,keep⟩
   have h := keep.stable
-  have g0 : TallK (sevenState j) := ⟨⟨g.1.trap,g.1.idx⟩,g.2.1,g.2.2.1,g.2.2.2.1,g.2.2.2.2⟩
-  have r0 : Rest s (sevenState j) := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
-  exact ⟨pv,h.tallK g0,r0.trans h.rest,rfl,(keep.reg .x12).trans rr.dst,
+  exact ⟨pv,h.tallK g,h.rest,rfl,(keep.reg .x12).trans rr.dst,
     (keep.reg .x2),(keep.reg .x15),(keep.reg .x22)⟩
 
 /-- Height six is retained; height seven is reconstructed from the opposite block. -/
-theorem pathP6 : Piece (fun s => TallK s ∧ Six s ∧ CachedCursors s ∧ s.getReg .x5 = 0 ∧ s.getReg .x13 = 0) TallK 3251 3282 (46+46) 28 1 := by
-  have code1 : covers 3251 (fieldA32 176 46) = true := by decide +kernel
+theorem pathP6 : Piece (fun s => TallK s ∧ Six s ∧ CachedCursors s ∧ s.getReg .x5 = 0 ∧ s.getReg .x13 = 0) TallK 3252 3282 (46+46) 27 1 := by
+  have code1 : covers 3252 (fieldA32 176 46) = true := by decide +kernel
   have code2 : covers 3269 (fieldBT (176+24) 46) = true := by decide +kernel
   intro s a b u pc gx cur hu aw bw
   obtain ⟨g,six,base,tag,kind⟩ := gx
   have sum : (u+46)/64 + ((u+46)%64+46)/64 = (u+(46+46))/64 := by omega
   have rem : ((u+46)%64+46)%64 = (u+(46+46))%64 := by omega
-  rw [show 28+5*((u+(46+46))/64) =
-    (11+5*((u+46)/64))+(9+(8+5*(((u+46)%64+46)/64))) by omega]
+  rw [show 27+5*((u+(46+46))/64) =
+    (11+5*((u+46)/64))+(8+(8+5*(((u+46)%64+46)/64))) by omega]
   have yr : Readable (sixPtr (s.getReg .x19).toNat + 32) := by
     have lim := six.1
     unfold sixPtr Readable
     constructor <;> omega
   have bw1 : Window (b+8*((u+46)/64)) :=
     (bw.next (8*((u+46)/64)) (8*(((u+46)%64+46)/64)) (by omega) (by omega)).front
-  refine (field_stepA32 (p := 3251) (d := 176) pc code1 (by omega) hu (by decide) g.2.1 cur base.2
+  refine (field_stepA32 (p := 3252) (d := 176) pc code1 (by omega) hu (by decide) g.2.1 cur base.2
     (aw.field (by omega) (by decide)) (by decide) (by omega) bw.front yr).bind
-    (a := 9+(8+5*(((u+46)%64+46)/64))) (b := 1) ?_
+    (a := 8+(8+5*(((u+46)%64+46)/64))) (b := 1) ?_
   rintro v ⟨pv,⟨both,x6⟩,cv⟩
-  have pv : At 3267 v := pv
+  have pv : At 3268 v := pv
   have gv : TallK v := both.tallK g
   have ix : Six v := ⟨by rw [both.x19]; exact six.1,
     (congrArg (fun w : Word × Word × Word × Word × Word × Word => w.1) both.hi).trans six.2.1,
@@ -234,7 +228,7 @@ theorem pathP6 : Piece (fun s => TallK s ∧ Six s ∧ CachedCursors s ∧ s.get
   have ahi := aw.2.1
   have aal := aw.2.2
   have aw200 : Window (a+200) := ⟨by omega,by omega,by omega⟩
-  refine (seven_run pv gv ix (base.1.move both x6) (both.x5.trans tag) (both.x13.trans kind) cv.fast aw200).bind
+  refine (seven_run pv gv ix (base.1.move both x6 (cv.fast.trans cur.fast.symm)) (both.x5.trans tag) (both.x13.trans kind) cv.fast aw200).bind
     (a:=8+5*(((u+46)%64+46)/64)) (b:=0) ?_
   rintro w ⟨pw,gw,rw',h0w,h12w,x2w,f2,l2⟩
   have cw : CursorX a (b+8*((u+46)/64)) ((u+46)%64) w :=
@@ -276,7 +270,7 @@ theorem high_pieceMZ {p d : Nat} {i : BitVec 6} (loc : covers p (highX i) = true
 theorem pathM14 : Piece TallK TallK 3402 3422 38 15 0 :=
   high_pieceMZ (d := 368) (i := 14) (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide)
 
-theorem path_tailN : Piece (fun s => TallK s ∧ Six s ∧ CachedCursors s ∧ s.getReg .x5 = 0 ∧ s.getReg .x13 = 0) TallK 3251 3422 383 133 1 :=
+theorem path_tailN : Piece (fun s => TallK s ∧ Six s ∧ CachedCursors s ∧ s.getReg .x5 = 0 ∧ s.getReg .x13 = 0) TallK 3252 3422 383 132 1 :=
   pathP6.join (pathM8.join (pathM10.join (pathM12.join pathM14)))
 
 section sub
@@ -314,11 +308,11 @@ end sub
 
 /-- All four lower fields, including the cached height-five sibling. -/
 theorem lowerPath : Piece (fun s => ReadyK 1536 s ∧ Consts s) (fun s => (Low s ∧ Consts s) ∧ CachedCursors s)
-    3118 3250 192 179 12 :=
+    3118 3251 192 179 12 :=
   Piece.join (Piece.keep (sub3.join (sub4.join (root2.join (pair23.join root4))))) pair45
 
 /-- The retained path. -/
-theorem upperPath : Piece (fun s => (Low s ∧ Consts s) ∧ CachedCursors s) TallK 3250 3422 383 134 1 :=
+theorem upperPath : Piece (fun s => (Low s ∧ Consts s) ∧ CachedCursors s) TallK 3251 3422 383 133 1 :=
   Piece.join start_pathK path_tailN
 
 end C19B.Op
