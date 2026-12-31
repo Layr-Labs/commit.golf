@@ -32,11 +32,11 @@ theorem Stable.rest {s t : MachineState} (a : Stable s t) : Rest s t :=
 
 /-- The loop constants, set once before the record loop: the heap base offset by one
 node (`x17`, so a sibling address above height 6 is one `XOR`), the 46-bit remainder mask (`x14`)
-and `Hi`: the block stride 92160 (`x4`), the pair stride, the first digest address, the
+and `Hi`: the block stride 92160 (`x4`), the pair stride with bit 63 set, the first digest address, the
 address of block 0's even height-6 root (`x8`), the leaf heap offset and a shift constant. -/
 def Consts (s : MachineState) : Prop :=
   s.getReg .x17 = 4311744544 ∧ s.getReg .x14 = 70368744177663 ∧
-    Hi s = (92160#64, 208#64, 4848615600#64, 4848661456#64, 16777216#64, 26#64)
+    Hi s = (92160#64, 9223372036854776016#64, 4848615600#64, 4848661456#64, 16777216#64, 26#64)
 
 theorem Consts.pc {s : MachineState} (h : Consts s) (x : Word) : Consts (s.setPC x) :=
   ⟨h.1,h.2.1,h.2.2⟩
@@ -44,7 +44,7 @@ theorem Consts.pc {s : MachineState} (h : Consts s) (x : Word) : Consts (s.setPC
 theorem Consts.move {s t : MachineState} (h : Consts s) (r : Rest s t) : Consts t :=
   ⟨r.x17.trans h.1,r.x14.trans h.2.1,r.hi.trans h.2.2⟩
 
-theorem Consts.x29 {s : MachineState} (k : Consts s) : s.getReg .x29 = 208#64 :=
+theorem Consts.x29 {s : MachineState} (k : Consts s) : s.getReg .x29 = 9223372036854776016#64 :=
   congrArg (fun h : Word × Word × Word × Word × Word × Word => h.2.1) k.2.2
 theorem Consts.x31 {s : MachineState} (k : Consts s) : s.getReg .x31 = 4848615600#64 :=
   congrArg (fun h : Word × Word × Word × Word × Word × Word => h.2.2.1) k.2.2
@@ -69,11 +69,11 @@ theorem Space.next {a n : Nat} (h : Space a n) (d r : Nat)
   obtain ⟨x,y,z⟩ := h; exact ⟨by omega,by omega,by omega⟩
 
 def RecordBody : Prop :=
-  ∀ {s : MachineState} {a b u i : Nat}, At 3013 s → Cursor a b u s →
-   s.getReg .x5 = 0 → s.getReg .x9 = 4311744512 → s.getReg .x28 = 4848615424 →
+  ∀ {s : MachineState} {a b u i : Nat}, At 3014 s → Cursor a b u s →
+   s.getReg .x5 = 0 → s.getReg .x9 = 4311744512 → s.getReg .x28 = 9223372036854775976 →
    s.getReg .x18 = bv i → Readable i → (s.getMem (s.getReg .x18)).toNat < 16777216 →
    Consts s → u < 64 → Space a 392 → Space b 80 →
-   ∃ d, d ≤ 553+5*((u+575)/64) ∧ Seg s d 30 (fun v => At 3422 v ∧ Rest s v ∧
+   ∃ d, d ≤ 552+5*((u+575)/64) ∧ Seg s d 30 (fun v => At 3422 v ∧ Rest s v ∧
       Cursor a (b+8*((u+575)/64)) ((u+575)%64) v)
 
 end C19B.Op

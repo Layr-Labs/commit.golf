@@ -23,8 +23,8 @@ theorem Protect.trans {s t u : MachineState} (a : Protect s t) (b : Protect t u)
     Protect s u := fun x l r => (b x l r).trans (a x l r)
 theorem Protect.refl (s : MachineState) : Protect s s := fun _ _ _ => rfl
 
-/-- Record-loop constants kept in otherwise unused registers: the salt mask (`x4`), the
-pair stride `208` (`x29`) and the first height-one row source offset (`x31 = x28+168`). -/
+/-- Record-loop constants include the block stride in `x4`, the tagged pair stride
+`2^63 + 208` in `x29` and the first height-one row source `4848615600` in `x31`. -/
 def Hi (s : MachineState) : Word × Word × Word × Word × Word × Word :=
   (s.getReg .x4, s.getReg .x29, s.getReg .x31, s.getReg .x8, s.getReg .x30, s.getReg .x7)
 

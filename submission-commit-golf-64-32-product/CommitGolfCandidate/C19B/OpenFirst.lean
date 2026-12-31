@@ -12,7 +12,7 @@ consecutive scratch layout used at higher levels. -/
 structure WithIndex (s : MachineState) : Prop where
   tag : s.getReg .x5 = 0
   trap : s.getReg .x9 = 4311744512
-  pairs : s.getReg .x28 = 4848615424
+  pairs : s.getReg .x28 = 9223372036854775976#64
   idx : (s.getReg .x19).toNat < 16777216
 
 theorem WithIndex.move {s t : MachineState} (h : WithIndex s) (r : Rest s t)
@@ -71,22 +71,16 @@ theorem holeOff {z : Word} (iz : z.toNat < 16777216) :
   rw [Nat.mod_eq_of_lt (by omega),Nat.mod_eq_of_lt (by omega)]
   omega
 
-/-- Mask the low five bits before multiplying by the stride and adding the hole offset. -/
+/-- The stride includes a parity bit. Multiplying it by a multiple of 32
+discards that bit modulo 2^64 and leaves the ordinary 6656-byte row stride. -/
 theorem rowSource {z : Word} (bnd : z.toNat < 16777216) :
-    (z &&& signExtend12 4064) * 208#64 + 4848615600#64 + bv (65536*((z.toNat+64)/128)) =
+    (z &&& signExtend12 4064) * 9223372036854776016#64 + 4848615600#64 + bv (65536*((z.toNat+64)/128)) =
       bv (4848615424 + z.toNat / 32 * 6656 + 65536*((z.toNat+64)/128) + 176) := by
-  have q128 : (z.toNat+64)/128 ≤ 131072 := by omega
-  rw [mask32,shifted_small 5 bnd]
-  have q := Nat.div_le_self z.toNat 32
-  have e5 : (2:Nat)^5 = 32 := rfl
-  have h1 : (bv (z.toNat / 2^5) <<< (5 : Nat)).toNat = z.toNat / 32 * 32 := by
-    rw [BitVec.toNat_shiftLeft,bv,BitVec.toNat_ofNat,Nat.shiftLeft_eq,two_pow_64,e5,
-      Nat.mod_eq_of_lt (by omega),Nat.mod_eq_of_lt (by omega)]
-  have h2 : ((bv (z.toNat / 2^5) <<< (5 : Nat)) * 208#64).toNat = z.toNat / 32 * 32 * 208 := by
-    rw [BitVec.toNat_mul,h1,show (208#64).toNat = 208 from rfl,two_pow_64,Nat.mod_eq_of_lt (by omega)]
-  apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_add,BitVec.toNat_add,h2,show (4848615600#64).toNat = 4848615600 from rfl,bv,
-    BitVec.toNat_ofNat,BitVec.toNat_ofNat,two_pow_64]
+  rw [mask32, shifted_small 5 bnd, BitVec.shiftLeft_eq_mul_twoPow, BitVec.mul_assoc,
+    show BitVec.twoPow 64 5 * 9223372036854776016#64 = 6656#64 by decide]
+  unfold bv
+  rw [BitVec.ofNat_mul_ofNat, BitVec.ofNat_add_ofNat, BitVec.ofNat_add_ofNat]
+  congr 1
   omega
 
 theorem setup_first {s : MachineState} {a b u : Nat} (pc : At 3055 s)
