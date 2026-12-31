@@ -141,7 +141,7 @@ theorem branch (o : Oracle) (l : Layer) (b : Nat) (s : MachineState) (limit:b≤
     intro ge;have eqb:b=count (height l)/42:=by omega
     rw [z.src,z.limit,eqb]
   obtain ⟨small,beq,jal,back⟩:=gates l
-  have found:=S5Machine.decoded_site (by omega : latch l<261754) beq s pc
+  have found:=S5Machine.decoded_site (by omega : latch l<262119) beq s pc
   by_cases e:b<count (height l)/42
   · have ne:s.getReg .x21≠s.getReg .x20:=ptrNe e
     have beqF:(s.getReg .x21==s.getReg .x20)=false:=beq_eq_false_iff_ne.mpr ne

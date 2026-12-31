@@ -16,7 +16,7 @@ private def cuts (a b n : Nat) : Nat → List Nat
 
 def Matches (a b n : Nat) : Prop :=
   let ns:=cuts a b n 32
-  a+n≤261754 ∧ b+n≤261754 ∧ ns.sum=n ∧ compareChunks a b ns=true
+  a+n≤262119 ∧ b+n≤262119 ∧ ns.sum=n ∧ compareChunks a b ns=true
 instance (a b n) : Decidable (Matches a b n) := by unfold Matches; infer_instance
 
 theorem frontMatch : ∀ j : Fin 126,

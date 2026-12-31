@@ -13,8 +13,8 @@ theorem computed (o : Oracle) (base : Nat→Output) (s : MachineState) (pc:s.pc=
     (pristine:∀ a n,7650410528≤a → a+n≤7650410624 → readBuffer s a n=0) :
     ∃ z,z.getReg .x9=4294971392 ∧ z.getReg .x22 = BitVec.ofNat 64 rootSource ∧
       TreeState o.compression base s 24 z ∧
-      (∀ fuel, o.run (execute commitImage (702822+fuel) s true)=
-        pure (⟨.success,exited z,2201235,214059⟩,214059)) ∧
+      (∀ fuel, o.run (execute commitImage (702810+fuel) s true)=
+        pure (⟨.success,exited z,2201223,214059⟩,214059)) ∧
       readBuffer (exited z) rootDestination 32=treeNode o.compression base 24 0 := by
   obtain ⟨w,high,atPlain,mode,x27w,car,hs⟩:=RungD.Stream.high o base s pc md cursors st blank pristine
   obtain ⟨cm,src,dst,mem,ip⟩:=R5.prologue_common w mode x27w car
@@ -25,7 +25,7 @@ theorem computed (o : Oracle) (base : Nat→Output) (s : MachineState) (pc:s.pc=
   refine ⟨z,ctx,src22,full,?_,?_⟩
   · intro fuel
     have run:=total (fuel+11)
-    rw [show fuel+11+(701754+(4+1053))=702822+fuel by omega,halt fuel,oracle_run_pure,pure_bind] at run
+    rw [show fuel+11+(701742+(4+1053))=702810+fuel by omega,halt fuel,oracle_run_pure,pure_bind] at run
     exact run
   · have node:=full.nodes 24 le_rfl 0 (by decide)
     have copy:=exited_root z ctx src22

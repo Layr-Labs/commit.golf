@@ -8,7 +8,7 @@ set_option maxRecDepth 20000
 set_option maxHeartbeats 15000000
 
 def decoded (pc : Nat) := decodeInstruction (commitWord pc)
-theorem decoded_site {pc : Nat} {op : Instr} (inside : pc<261754) (ok : decoded pc=some (.base op)) : Site .commit pc op := by
+theorem decoded_site {pc : Nat} {op : Instr} (inside : pc<262119) (ok : decoded pc=some (.base op)) : Site .commit pc op := by
   apply site (p:=.commit) inside
   have h : pc<words .commit := inside
   simpa only [decoded,commitWord,dif_pos h] using ok
@@ -21,20 +21,18 @@ def Mask238Sites (h : Height) (n : Nat) := wireWidth h=238 →
 instance (h n) : Decidable (Mask238Sites h n) := by unfold Mask238Sites;infer_instance
 def MainSites (h : Height) (j : Nat) : Prop :=
   let n:=mainLane h j
-  n+3<261754 ∧ decoded n=some (.base (.ADDI .x10 .x21 (fromDisp j))) ∧
+  n+3<262119 ∧ decoded n=some (.base (.ADDI .x10 .x21 (fromDisp j))) ∧
   decoded (n+1)=some (.base (.ADDI .x12 .x22 (toDisp j))) ∧ decoded (n+2)=some (.base .ECALL) ∧
   (mask240 h=true → decoded (n+3)=some (.base (.SH .x12 .x0 30))) ∧ Mask238Sites h (n+3)
 instance (h : Height) (j : Nat) : Decidable (MainSites h j) := by unfold MainSites;infer_instance
 
-theorem main_table : ∀ h : Height, 16 ≤ h.val → ¬chained h → ∀ j : Fin 252, j.val<tileSize h → MainSites h j.val := by decide +kernel
 
 def TailSites (h : Height) : Prop :=
   let n:=tailPC h
-  n+2<261754 ∧ decoded n=some (.base (.ADDI .x10 .x21 0)) ∧ decoded (n+1)=some (.base (.ADDI .x12 .x22 0)) ∧
+  n+2<262119 ∧ decoded n=some (.base (.ADDI .x10 .x21 0)) ∧ decoded (n+1)=some (.base (.ADDI .x12 .x22 0)) ∧
     decoded (n+2)=some (.base .ECALL) ∧ (mask240 h=true → decoded (n+3)=some (.base (.SH .x12 .x0 30))) ∧ Mask238Sites h (n+3)
 instance (h : Height) : Decidable (TailSites h) := by unfold TailSites;infer_instance
 
-theorem tail_table : ∀ h : Height, 16 ≤ h.val → ¬chained h → 0<remainder h → TailSites h := by decide +kernel
 
 theorem source_disp : ∀ j : Fin 252, 2048#64+signExtend12 (fromDisp j.val)=BitVec.ofNat 64 (96*(j.val%42)) := by decide +kernel
 theorem target_disp : ∀ j : Fin 252, 2048#64+signExtend12 (toDisp j.val)=BitVec.ofNat 64 (Late.gapOffset (j.val%84)) := by decide +kernel

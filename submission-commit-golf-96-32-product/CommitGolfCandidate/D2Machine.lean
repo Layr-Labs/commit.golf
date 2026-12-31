@@ -29,7 +29,7 @@ private theorem tagStable : ∀ j:Fin 16,tagReg j≠.x10 ∧ tagReg j≠.x12 ∧
     Heights 8 and 9 run ten banks. Heights 10 and 11 run five banks,
     with a short last destination advance. -/
 def bankPeriod (d : Height) : Nat :=
-  if d.val < 10 then 10 else if d.val < 12 then 5 else if d.val < 14 then 2 else 1
+  if d.val < 10 then 10 else if d.val < 12 then 5 else if d.val < 15 then 2 else 1
 def bankIndex (d : Height) (b : Nat) := b % bankPeriod d
 def oddBank (j : Nat) : Bool := decide (j%2=1)
 def ahead (d : Height) (b : Nat) := oddBank (bankIndex d b)

@@ -18,7 +18,7 @@ def copyWord (s : MachineState) (i : Fin 4) :=
   execInstrBr (execInstrBr s (.LD .x28 .x22 off)) (.SD .x9 .x28 off)
 
 set_option maxRecDepth 20000
-private theorem decoded_word (n : Nat) (bound : n<261754) (op : Instr) (code : decoded n=some (.base op)) :
+private theorem decoded_word (n : Nat) (bound : n<262119) (op : Instr) (code : decoded n=some (.base op)) :
     AtWord n op := decoded_site bound code
 
 private theorem copy_sites (i : Fin 4) :

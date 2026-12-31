@@ -29,7 +29,7 @@ theorem init (o : Oracle) (s : MachineState) (pc:s.pc=pcAt 228095) (md:Mode s)
   have mode:Mode t:=⟨full .x5 _ rfl,full .x11 _ rfl,full .x13 _ rfl⟩
   have ptr:t.getReg .x24=W scratchBase:=full _ _ rfl
   have ep:t.pc=pcAt 228098:=ip
-  have found:=S5Machine.decoded_site (by decide : 228098<261754) jump t ep
+  have found:=S5Machine.decoded_site (by decide : 228098<262119) jump t ep
   let v:=t.setPC (pcAt (entry 0))
   have st:ordinaryStep t (.base (.JAL .x0 (S5Machine.disp21 228098 (entry 0))))=some v:=by
     change some (t.setPC (t.pc+signExtend21 _))=_;rw [ep,target]

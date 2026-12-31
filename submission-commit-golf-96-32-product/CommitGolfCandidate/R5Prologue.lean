@@ -30,26 +30,26 @@ def prologueState (s : MachineState) := (prologueOps.foldl execInstrBr s).setPC 
 private theorem prologue_setup : prologueOps.all setupOp = true := by decide
 
 private theorem prologue_table : ∀ j : Fin 3,
-    decodeInstruction (atWord .commit ⟨261027 + j.val, by change 261027+j.val<261754;omega⟩) =
+    decodeInstruction (atWord .commit ⟨262115 + j.val, by change 262115+j.val<262119;omega⟩) =
       some (.base (prologueOps[j.val]'(j.isLt))) := by
   decide +kernel
 
-private theorem prologue_hop : decoded 261030=some (.base (.JAL .x0 (disp21 261030 209022))) ∧
-    pcAt 261030+signExtend21 (disp21 261030 209022)=pcAt 209022 := by decide +kernel
+private theorem prologue_hop : decoded 262118=some (.base (.JAL .x0 (disp21 262118 209022))) ∧
+    pcAt 262118+signExtend21 (disp21 262118 209022)=pcAt 209022 := by decide +kernel
 
-theorem prologue_runs (o : Oracle) (s : MachineState) (pc : s.pc = pcAt 261027) :
+theorem prologue_runs (o : Oracle) (s : MachineState) (pc : s.pc = pcAt 262115) :
     Runs .commit true o s (prologueState s) 4 4 0 := by
   have r1 : Runs .commit true o s (prologueOps.foldl execInstrBr s) 3 3 0 :=
-    runs_pure (fun fuel => execute_linear .commit true prologueOps 261027 s fuel pc
+    runs_pure (fun fuel => execute_linear .commit true prologueOps 262115 s fuel pc
       (fun op mem => header_straight op (List.all_eq_true.mp prologue_setup op mem))
-      (fun j hj => site (by change 261027+j<261754; have : j<3 := hj; omega) (prologue_table ⟨j, hj⟩)))
+      (fun j hj => site (by change 262115+j<262119; have : j<3 := hj; omega) (prologue_table ⟨j, hj⟩)))
   let a := prologueOps.foldl execInstrBr s
   obtain ⟨_, ipc⟩ := header_properties prologueOps s (fun op mem => List.all_eq_true.mp prologue_setup op mem)
-  have apc : a.pc = pcAt 261030 := by
+  have apc : a.pc = pcAt 262118 := by
     change (prologueOps.foldl execInstrBr s).pc = _
     first | (rw [ipc, pc]; rfl) | rw [ipc, pc]
-  have found := decoded_site (by decide : 261030<261754) prologue_hop.1 a apc
-  have st : ordinaryStep a (.base (.JAL .x0 (disp21 261030 209022)))=some (prologueState s) := by
+  have found := decoded_site (by decide : 262118<262119) prologue_hop.1 a apc
+  have st : ordinaryStep a (.base (.JAL .x0 (disp21 262118 209022)))=some (prologueState s) := by
     change some (a.setPC (a.pc+signExtend21 _))=_
     first | (rw [apc, prologue_hop.2]; rfl) | rw [apc, prologue_hop.2]
   have rj : Runs .commit true o a (prologueState s) 1 1 0 := runs_step found st

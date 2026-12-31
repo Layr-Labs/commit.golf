@@ -29,10 +29,10 @@ def closeOps (back next : Bool) : List Instr :=
   else [.ADD .x21 .x21 .x27,.ADDI .x22 .x22 2016]
 def rotateBank (d : Height) (b : Nat) := closeOps (ahead d b) (ahead d (b+1))
 
-def entry (l : Layer) : Nat := ([228398, 232687, 238846, 244914, 250952, 254846, 258338, 259726] : List Nat)[l.val]?.getD 0
-def loop (l : Layer) : Nat := ([228410, 232695, 238861, 244928, 250971, 254865, 258353, 259740] : List Nat)[l.val]?.getD 0
-def latch (l : Layer) : Nat := ([232625, 238800, 244854, 250921, 254040, 257934, 259552, 260939] : List Nat)[l.val]?.getD 0
-def ending (l : Layer) : Nat := ([232687, 238846, 244914, 250952, 254846, 258338, 259726, 261027] : List Nat)[l.val]?.getD 0
+def entry (l : Layer) : Nat := ([228288, 232577, 238736, 244804, 250842, 254736, 258228, 260814] : List Nat)[l.val]?.getD 0
+def loop (l : Layer) : Nat := ([228300, 232585, 238751, 244818, 250861, 254755, 258243, 260828] : List Nat)[l.val]?.getD 0
+def latch (l : Layer) : Nat := ([232515, 238690, 244744, 250811, 253930, 257824, 260640, 262027] : List Nat)[l.val]?.getD 0
+def ending (l : Layer) : Nat := ([232577, 238736, 244804, 250842, 254736, 258228, 260814, 262115] : List Nat)[l.val]?.getD 0
 -- At layer zero, shifting the compression length left 58 gives the high tag bit.
 -- The level 7 cursors land 2048 bytes below the first source window's center
 -- and 64 bytes below the next destination. Use the mask to form the +2048 shift.
@@ -88,7 +88,7 @@ instance (l : Layer) : Decidable (HeaderCheck l):=inferInstanceAs (Decidable (_�
 theorem headers : ∀ l,HeaderCheck l := by decide +kernel
 def PtrGate (l : Layer) : Prop :=
   let n:=latch l;let target:=loop l
-  n+1<261754 ∧ S5Machine.decoded n=some (.base (.BEQ .x21 .x20 8)) ∧
+  n+1<262119 ∧ S5Machine.decoded n=some (.base (.BEQ .x21 .x20 8)) ∧
   S5Machine.decoded (n+1)=some (.base (.JAL .x0 (S5Machine.disp21 (n+1) target))) ∧
   pcAt (n+1)+signExtend21 (S5Machine.disp21 (n+1) target)=pcAt target
 instance (l : Layer) : Decidable (PtrGate l) := by unfold PtrGate; infer_instance

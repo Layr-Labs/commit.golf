@@ -11,15 +11,15 @@ def layer (k : Nat) : Layer := ⟨k%8,by omega⟩
 -- Layers 1..7 run the tagged-lane stage; layer 0 runs `stage0`.
 def charged (f : Layer→Nat) : Nat→Nat | 0=>0 | k+1=>charged f k+f (layer (k+1))
 def totalQ (l : Layer) := count (height l)*calls (height l)
-def gate (k : Nat) := if k=8 then 261027 else entry (layer k)
+def gate (k : Nat) := if k=8 then 262115 else entry (layer k)
 private theorem link : ∀ l:Layer,gate l.val=entry l ∧ ending l=gate (l.val+1) := by decide +kernel
-private theorem sums : charged stageSteps 7=482395 ∧ charged totalQ 7=170193 ∧ stage0Steps=219355 ∧
+private theorem sums : charged stageSteps 7=482383 ∧ charged totalQ 7=170193 ∧ stage0Steps=219355 ∧
     count (height 0)*calls (height 0)=43692 := by decide +kernel
 theorem high (o : Oracle) (base : Nat→Output) (s : MachineState) (pc:s.pc=pcAt 228095) (md:Mode s)
     (cursors:s.getReg .x10=5364519328 ∧ s.getReg .x12=5366616480)
     (low:TreeState o.compression base s 8 s) (blank:∀ a n,5366616544≤a → a+n≤5905584160 → readBuffer s a n=0)
     (pristine:∀ a n,7650410528≤a → a+n≤7650410624 → readBuffer s a n=0) :
-    ∃ u,Run o s u 701754 2198949 213885 ∧ u.pc=pcAt 261027 ∧ Mode u ∧ u.getReg .x27=4032 ∧ CarryOut 15 u ∧ TreeState o.compression base s 16 u := by
+    ∃ u,Run o s u 701742 2198937 213885 ∧ u.pc=pcAt 262115 ∧ Mode u ∧ u.getReg .x27=4032 ∧ CarryOut 15 u ∧ TreeState o.compression base s 16 u := by
   obtain ⟨a,start,pa,mode,x24,ptrs,frame,lo,hi⟩:=init o s pc md cursors pristine
   have st:=lowFrame low frame
   have fresh:Fresh (words a) (floorAt 8 0):=by

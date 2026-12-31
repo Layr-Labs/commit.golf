@@ -60,22 +60,7 @@ theorem header_facts : ∀ d : Height,
       completeHeader d .x30=some (BitVec.ofNat 64 (2^(wireWidth d-224)-1))) ∧
     (tileSize d=0 → d.val<23 → completeHeader d .x7=some 0) := by decide +kernel
 
-private theorem bound_header : ∀ d : Height,(headerOps d).length≤32 ∧ pureEntry d+headerHop d+(headerOps d).length<261754 := by decide +kernel
-private theorem header_table : ∀ d : Height, 16 ≤ d.val → ∀ j : Fin (headerOps d).length,
-    decodeInstruction (atWord .commit ⟨pureEntry d+headerHop d+j.val,by change pureEntry d+headerHop d+j.val<261754;have h:=(bound_header d).2;have :=j.isLt;omega⟩)=
-      some (.base ((headerOps d)[j.val]?.getD .EBREAK)) := by decide +kernel
-
 def hopped (s : MachineState) (d : Height) : MachineState := if hasHop d then s.setPC (pcAt (pureEntry d + headerHop d)) else s
 def entered (s : MachineState) (d : Height) : MachineState := (headerOps d).foldl execInstrBr (hopped s d)
 
-theorem header_linear (d : Height) (ge : 16 ≤ d.val) (s : MachineState) (pc : (hopped s d).pc = pcAt (pureEntry d + headerHop d)) (fuel : Nat) :
-    execute commitImage (fuel+(headerOps d).length) (hopped s d) true=
-      (do let r←execute commitImage fuel (entered s d) true;return r.charge (headerOps d).length 0) := by
-  apply execute_linear .commit true (headerOps d) _ _ _ pc
-  · intro op mem;exact header_straight op (List.all_eq_true.mp (header_facts d).1 op mem)
-  · intro j inside
-    have h:=bound_header d;let ix : Fin (headerOps d).length:=⟨j,inside⟩
-    apply site (p:=.commit) (by change pureEntry d+headerHop d+j<261754;omega)
-    have f:=header_table d ge ix
-    simpa only [ix,List.getElem?_eq_getElem inside,Option.getD_some] using f
 end CommitGolfCandidate.S5Machine

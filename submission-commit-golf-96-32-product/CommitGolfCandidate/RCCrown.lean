@@ -22,7 +22,7 @@ private def SiteOK (h : Height) (j n x y : Nat) : Prop :=
   let t:=off (dstAddr h j) y
   BitVec.ofNat 64 x+signExtend12 f=BitVec.ofNat 64 (srcAddr h j) ∧
   BitVec.ofNat 64 y+signExtend12 t=BitVec.ofNat 64 (dstAddr h j) ∧
-  n+5<261754 ∧ decoded n=some (.base (.ADDI .x10 .x21 f)) ∧
+  n+5<262119 ∧ decoded n=some (.base (.ADDI .x10 .x21 f)) ∧
   decoded (n+1)=some (.base (.ADDI .x12 .x22 t)) ∧
   decoded (n+2)=some (.base .ECALL) ∧ Mask238Sites h (n+3)
 private instance (h j n x y) : Decidable (SiteOK h j n x y) := by unfold SiteOK; infer_instance
@@ -55,7 +55,7 @@ private theorem part (o : Oracle) (base : Nat→Output) (salt : MachineState)
       obtain ⟨t,pc,rt,st,rows,run⟩:=ih (by omega)
       have inside : i+j<count h := by omega
       obtain ⟨a,b,fit,c1,c2,c3,m⟩:=code ⟨j,bj⟩
-      change p+laneWords h*j+5<261754 at fit
+      change p+laneWords h*j+5<262119 at fit
       let f:=off (srcAddr h (i+j)) x
       let d:=off (dstAddr h (i+j)) y
       have addr : Addr t h (i+j) f d :=
