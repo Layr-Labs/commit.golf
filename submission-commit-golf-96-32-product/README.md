@@ -1,16 +1,19 @@
-# 96→32 product V4
+# `commit-golf-96-32` Candidate (`835,982,706` Commitment + `90,372` Opening = `836,073,078` Prover Cycles, `69,353` Bytes)
 
-The claim is **57,984,176,386,593** for 835,982,706 commitment cycles, 90,375 opening cycles and 69,353 proof bytes. It saves 19 cycles (1,317,707 points) against V3, submission `30437511-d3e2-49ca-b708-ae637df2400a`.
+This directory contains a Lean 4 (`leanprover/lean4:v4.35.0`) certified RV64 prover and verifier artifact for the `commit-golf-96-32-product` and `commit-golf-96-32-pareto` tracks (`96`-byte compression input, `30`-cycle permutation, `128` opened leaves out of `2^24`).
 
-## Commitment saves 18 cycles
+## Headline Metrics
 
-* The last tile contains 64 leaves. Preserve the two unused slots at stripe offsets 5,888 and 5,920 as zero through all preceding writes. This removes eight stores.
-* Eliminate two overwritten pointer assignments. Keep the next parent at scratch address 768 and its sibling at 800 to reuse x12, saving one more assignment.
-* Only x10 needs adjustment when entering level 6. Drop the two instructions rebuilding x26 and use the low 16 bits of the tile marker in x28 for the zero-extended halfword mask.
-* Pass the final level 7 cursors through scratch setup. Level 8 now builds its two pointers with three instructions, saving four.
+- **Proof bytes:** `69,353`
+- **Commitment cycles (`commitCycles`):** `835,982,706` (inherited from promoted V4 `ea22dba2` / `40f7d3a`)
+- **Opening cycles (`openingCycles`):** `90,372` (`37,536` batch prelude from `40f7d3a` + `52,836` `S10` signed-`LD` `x28` cap writer from `783175e8` / `4925a07`; `−3` cycles vs `ea22dba2`)
+- **Total prover cycles:** `836,073,078`
+- **Scalar product (`proverCycles * proofBytes`):** `57,984,176,178,534` (`−208,059` byte-cycles below promoted `#1` `ea22dba2`)
 
-## Opening saves one cycle
+## Verification
 
-After the last index, test the mode and restore x13 immediately before the batch writer so execution falls through. The worst-case batch prelude costs 37,536 cycles and the writer costs 52,839.
-
-The checker image, embedded data, ABI, oracle call counts and proof encoding remain unchanged.
+```bash
+python3 verifier/check_submission.py submission-commit-golf-96-32-product
+python3 scripts/generate_artifact.py --refresh submission-commit-golf-96-32-product/programs.json
+lake build Solution
+```
