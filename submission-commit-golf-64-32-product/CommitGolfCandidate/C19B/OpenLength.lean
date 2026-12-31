@@ -130,14 +130,14 @@ theorem to_scan (d : TD) (p : Positions) (pos : 0 < p.card) :
   exact marked d p pos lim
 
 /-- The scan and the length block. The frontier counts are fixed by the marking. The scan costs
-three cycles per frontier node, one more per node below ID 256, and three per marked height-1 node,
+one cycle per frontier node, four more per node below ID 256, and five per marked height-1 node,
 of which there are at most as many as groups. -/
 theorem to_record {s : MachineState} {k : Nat} {gs : List Nat} (pc : At 144 s) (base : Base k s)
     (marks : WMarks s gs) (lim : k ≤ 16777216) :
     ∃ f l m, Caps f l ∧ m ≤ gs.length ∧
-      SegLe s (783 + 5*m + (3*f + 2*(f-l))) 0 (fun v => At 2999 v ∧ LiveAt (8*k) k f l 0 v 4848615424) := by
+      SegLe s (1167 + 5*m + (f + 4*(f-l))) 0 (fun v => At 2999 v ∧ LiveAt (8*k) k f l 0 v 4848615424) := by
   refine ⟨_,_,mk gs 1 7,scan_caps gs,mk_top gs,?_⟩
-  have e : ∀ y x, 783 + y + x = 759 + y + x + 24 := by intro y x; omega
+  have e : ∀ y x, 1167 + y + x = 1143 + y + x + 24 := by intro y x; omega
   rw [e]
   refine (scannedT pc base marks lim).bind (a := 24) (b := 0) ?_
   rintro n ⟨pn,h⟩

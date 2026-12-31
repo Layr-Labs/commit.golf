@@ -8,8 +8,10 @@ set_option maxHeartbeats 4800000
 
 /-! Frontier scan per sibling pair (opening words 4937..10881) with Cuts S1 & S2:
 - Cut S1: 11-word zero-SLTU `widePairB` for `16 ≤ k < 128` (`ext e = 1`, 4c non-emit, 8–9c emit).
-- Cut S2: 36-word 16-bit `LHU` paired height-1 flag `gateB` for `128 ≤ k < 256` (2c on `H = 0`,
-  `≤ 2 + 5*mk + 3*emit`). -/
+- Cut S2: 36-word 16-bit `LHU` paired height-1 flag `gateB` for `128 ≤ k < 256` with singletons first.
+  Empty gates cost 4. A singleton costs 9 plus 3 per leaf emitted. A double costs 11 plus
+  3 per leaf emitted. Each gate costs at most `5 + 5*mk + emit` because each leaf pair
+  emits at most one element and a singleton emits one extra sibling. -/
 open GradedTwoPermutation.Sampling GradedTwoPermutation.Sampling.C18 GradedParent.C4
 
 def SegLe (s : MachineState) (c q : Nat) (post : MachineState → Prop) : Prop :=
@@ -87,9 +89,9 @@ def pairB (k : Nat) : List Instr :=
 
 def gateB (k : Nat) : List Instr :=
   [.LHU .x4 .x0 (BitVec.ofNat 12 (1024+2*k)),
-   .BEQ .x4 .x0 140,
-   .BEQ .x4 .x6 60,
-   .BEQ .x4 .x7 96] ++
+   .BEQ .x4 .x6 64,
+   .BEQ .x4 .x7 100,
+   .BEQ .x4 .x0 132] ++
   pairB (2*k) ++ pairB (2*k+1) ++ [.JAL .x0 80] ++
   pairB (2*k) ++ emitConst (2*k+1) ++ [.JAL .x0 40] ++
   emitConst (2*k) ++ pairB (2*k+1)
@@ -171,7 +173,7 @@ def mk (g : List Nat) : Nat → Nat → Nat
   | k, d+1 => mk g (2*k) d + mk g (2*k+1) d
 
 def fixedG : Nat → Nat
-  | 0 => 2
+  | 0 => 5
   | d+1 => fixedG d + (3 + ext (d+2) + fixedG d)
 
 def inside (g : List Nat) (h n : Nat) : Nat := (g.filter (fun x => x / 2^h == n)).length
@@ -765,9 +767,9 @@ theorem pair_run {s : MachineState} {gs : List Nat} {p K k f l e : Nat}
 
 theorem gate_parts {p k : Nat} (hk : 128 ≤ k) (cov : covers p (gateB k) = true) :
     atWord p = some (.LHU .x4 .x0 (BitVec.ofNat 12 (1024+2*k))) ∧
-    atWord (p+1) = some (.BEQ .x4 .x0 140) ∧
-    atWord (p+2) = some (.BEQ .x4 .x6 60) ∧
-    atWord (p+3) = some (.BEQ .x4 .x7 96) ∧
+    atWord (p+1) = some (.BEQ .x4 .x6 64) ∧
+    atWord (p+2) = some (.BEQ .x4 .x7 100) ∧
+    atWord (p+3) = some (.BEQ .x4 .x0 132) ∧
     covers (p+4) (pairB (2*k)) = true ∧
     covers (p+10) (pairB (2*k+1)) = true ∧
     atWord (p+16) = some (.JAL .x0 80) ∧
@@ -825,7 +827,7 @@ theorem lowSum_gate {s : MachineState} {gs : List Nat} {k : Nat}
 theorem gate_run {s : MachineState} {gs : List Nat} {p K k f l : Nat}
     (pc : At p s) (cov : covers p (gateB k) = true) (st : ScanP K gs f l s)
     (lim : K ≤ 16777216) (size : f+3 ≤ 1000) (lv : lvl 2 k) :
-    SegLe s (2 + 5*mk gs k 0 + (3*(emitP gs k 1).length + 2*uppers (emitP gs k 1))) 0
+    SegLe s (5 + 5*mk gs k 0 + ((emitP gs k 1).length + 4*uppers (emitP gs k 1))) 0
       (fun v => At (p+36) v ∧
         ScanP K gs (f+(emitP gs k 1).length) (l+uppers (emitP gs k 1)) v) := by
   have hk : 128 ≤ k ∧ k < 256 := by unfold lvl at lv; norm_num at lv; exact lv
@@ -853,48 +855,60 @@ theorem gate_run {s : MachineState} {gs : List Nat} {p K k f l : Nat}
     have uk : pick gs k 1 = [] := by unfold pick; rw [m0, m1]; rfl
     rw [ul, ur, uk]; simp only [bit, Bool.false_eq_true, ↓reduceIte, List.length_nil, Nat.mul_zero, Nat.add_zero]
     have hx4 : s1.getReg .x4 = 0#64 := by show w (lowSum s k 1) = 0#64; rw [hsum, m0, m1]; rfl
-    rw [show (2:Nat) = 1 + 1 from rfl]
+    apply SegLe.mono (c := 1 + (1 + (1 + 1))) (by omega)
     refine pre0.bind0 ?_; rintro _ rfl
-    let s2 := s1.setPC (s1.pc + signExtend13 140)
-    have br1 : execInstrBr s1 (.BEQ .x4 .x0 140) = s2 := by
-      simp only [execInstrBr, hx4, show s1.getReg .x0 = 0#64 from rfl, beq_self_eq_true, ↓reduceIte, s2]
-    have d1 : tgt (p+1) (signExtend13 140).toNat = some (p+36) := by
-      unfold tgt; rw [show (signExtend13 140).toNat = 140 by decide, ite_eq_left (by omega)]; congr 1; omega
-    exact SegLe.ofSeg le_rfl (ord p1 o1 (by simp) (congrArg some br1) rfl le_rfl
-      ⟨pc_branch p1 (signExtend13 140) rfl d1, st1.pc _⟩)
+    let s2 := s1.setPC (s1.pc + 4)
+    have br1 : execInstrBr s1 (.BEQ .x4 .x6 64) = s2 := by
+      have h6 : s1.getReg .x6 = 1#64 := st1.one6
+      have h4 : s1.getReg .x4 = 0#64 := hx4
+      simp only [execInstrBr, h4, h6]; rfl
+    have p2 : At (p+2) s2 := pc_next p1 (by omega)
+    refine (SegLe.ofSeg le_rfl (ord p1 o1 (by simp) (congrArg some br1) rfl le_rfl rfl)).bind0 ?_; rintro _ rfl
+    let s3 := s2.setPC (s2.pc + 4)
+    have br2 : execInstrBr s2 (.BEQ .x4 .x7 100) = s3 := by
+      have h7 : s2.getReg .x7 = 256#64 := (st1.pc _).hi7
+      have h4 : s2.getReg .x4 = 0#64 := hx4
+      simp only [execInstrBr, h4, h7]; rfl
+    have p3 : At (p+3) s3 := pc_next p2 (by omega)
+    refine (SegLe.ofSeg le_rfl (ord p2 o2 (by simp) (congrArg some br2) rfl le_rfl rfl)).bind0 ?_; rintro _ rfl
+    let s4 := s3.setPC (s3.pc + signExtend13 132)
+    have br3 : execInstrBr s3 (.BEQ .x4 .x0 132) = s4 := by
+      have h0 : s3.getReg .x0 = 0#64 := rfl
+      have h4 : s3.getReg .x4 = 0#64 := hx4
+      simp only [execInstrBr, h4, h0]; rfl
+    have d3 : tgt (p+3) (signExtend13 132).toNat = some (p+36) := by
+      unfold tgt; rw [show (signExtend13 132).toNat = 132 by decide, ite_eq_left (by omega)]; congr 1; omega
+    have p36 : At (p+36) s4 := pc_branch p3 (signExtend13 132) rfl d3
+    exact SegLe.ofSeg le_rfl (ord p3 o3 (by simp) (congrArg some br3) rfl le_rfl
+      ⟨p36, (((st1.pc (s1.pc + 4)).pc (s2.pc + 4)).pc (s3.pc + signExtend13 132))⟩)
   · have ul := unmarked_pick gs (2*k) m0
     have uk : pick gs k 1 = [2*k] := by unfold pick; rw [m0, m1]; simp
     rw [ul, uk]; simp only [bit, Bool.false_eq_true, ↓reduceIte, List.length_nil, List.length_singleton, Nat.zero_add]
     have hx4 : s1.getReg .x4 = 256#64 := by show w (lowSum s k 1) = 256#64; rw [hsum, m0, m1]; rfl
-    rw [show 2 + 5 * 1 + 3 * (1 + (pick gs (2*k+1) 0).length) =
-      1 + (1 + (1 + (1 + (3 + (3 + 3*(pick gs (2*k+1) 0).length))))) by omega]
+    have le_r := (pick_len gs (2*k+1) 0).1
+    apply SegLe.mono (c := 1 + (1 + (1 + (3 + (3 + 3*(pick gs (2*k+1) 0).length))))) (by omega)
     refine pre0.bind0 ?_; rintro _ rfl
     let s2 := s1.setPC (s1.pc + 4)
-    have br1 : execInstrBr s1 (.BEQ .x4 .x0 140) = s2 := by
-      simp only [execInstrBr, hx4, show s1.getReg .x0 = 0#64 from rfl]; rfl
+    have br1 : execInstrBr s1 (.BEQ .x4 .x6 64) = s2 := by
+      have h6 : s1.getReg .x6 = 1#64 := st1.one6
+      have h4 : s1.getReg .x4 = 256#64 := hx4
+      simp only [execInstrBr, h4, h6]; rfl
     have p2 : At (p+2) s2 := pc_next p1 (by omega)
     refine (SegLe.ofSeg le_rfl (ord p1 o1 (by simp) (congrArg some br1) rfl le_rfl rfl)).bind0 ?_; rintro _ rfl
-    let s3 := s2.setPC (s2.pc + 4)
-    have br2 : execInstrBr s2 (.BEQ .x4 .x6 60) = s3 := by
-      have h6 : s2.getReg .x6 = 1#64 := (st1.pc _).one6
+    let s3 := s2.setPC (s2.pc + signExtend13 100)
+    have br2 : execInstrBr s2 (.BEQ .x4 .x7 100) = s3 := by
+      have h7 : s2.getReg .x7 = 256#64 := (st1.pc _).hi7
       have h4 : s2.getReg .x4 = 256#64 := hx4
-      simp only [execInstrBr, h4, h6]; rfl
-    have p3 : At (p+3) s3 := pc_next p2 (by omega)
-    refine (SegLe.ofSeg le_rfl (ord p2 o2 (by simp) (congrArg some br2) rfl le_rfl rfl)).bind0 ?_; rintro _ rfl
-    let s4 := s3.setPC (s3.pc + signExtend13 96)
-    have br3 : execInstrBr s3 (.BEQ .x4 .x7 96) = s4 := by
-      have h7 : s3.getReg .x7 = 256#64 := ((st1.pc _).pc _).hi7
-      have h4 : s3.getReg .x4 = 256#64 := hx4
       simp only [execInstrBr, h4, h7]; rfl
-    have d3 : tgt (p+3) (signExtend13 96).toNat = some (p+27) := by
-      unfold tgt; rw [show (signExtend13 96).toNat = 96 by decide, ite_eq_left (by omega)]; congr 1; omega
-    have p27 : At (p+27) s4 := pc_branch p3 (signExtend13 96) rfl d3
-    have st4 : ScanP K gs f l s4 := ((st1.pc (s1.pc + 4)).pc (s2.pc + 4)).pc (s3.pc + signExtend13 96)
-    refine (SegLe.ofSeg le_rfl (ord p3 o3 (by simp) (congrArg some br3) rfl le_rfl rfl)).bind0 ?_; rintro _ rfl
-    refine (SegLe.ofSeg le_rfl (straight p27 ce0 (emitConst_ok (2*k) (by omega) st4.endPtr))).bind0 ?_
+    have d2 : tgt (p+2) (signExtend13 100).toNat = some (p+27) := by
+      unfold tgt; rw [show (signExtend13 100).toNat = 100 by decide, ite_eq_left (by omega)]; congr 1; omega
+    have p27 : At (p+27) s3 := pc_branch p2 (signExtend13 100) rfl d2
+    refine (SegLe.ofSeg le_rfl (ord p2 o2 (by simp) (congrArg some br2) rfl le_rfl rfl)).bind0 ?_; rintro _ rfl
+    have st3 : ScanP K gs f l s3 := ((st1.pc (s1.pc + 4)).pc (s2.pc + signExtend13 100))
+    refine (SegLe.ofSeg le_rfl (straight p27 ce0 (emitConst_ok (2*k) (by omega) st3.endPtr))).bind0 ?_
     rintro _ ⟨p30, rfl⟩
-    have p30' : At (p+30) (seq s4 (emitConst (2*k))) := by unfold At at p30 ⊢; simpa [emitConst] using p30
-    have st30 := emitConst_state (c := 2*k) st4 lim (by omega)
+    have p30' : At (p+30) (seq s3 (emitConst (2*k))) := by unfold At at p30 ⊢; simpa [emitConst] using p30
+    have st30 := emitConst_state (c := 2*k) st3 lim (by omega)
     have pr := pair_run (e := 0) p30' cr1 st30 lim (by omega) (by decide) l1
     rw [show ext 0 = 0 from rfl, hup_r, lr] at pr
     simp only [Nat.add_zero, Nat.mul_zero] at pr
@@ -906,25 +920,19 @@ theorem gate_run {s : MachineState} {gs : List Nat} {p K k f l : Nat}
     rw [ur, uk]; simp only [bit, Bool.false_eq_true, ↓reduceIte, List.length_nil, List.length_singleton, Nat.add_zero]
     have hx4 : s1.getReg .x4 = 1#64 := by show w (lowSum s k 1) = 1#64; rw [hsum, m0, m1]; rfl
     have le_l := (pick_len gs (2*k) 0).1
-    rw [show 2 + 5 * 1 + 3 * ((pick gs (2*k) 0).length + 1) =
-      1 + (1 + (1 + ((3 + 3*(pick gs (2*k) 0).length) + (3 + 1)))) by omega]
+    apply SegLe.mono (c := 1 + (1 + ((3 + 3*(pick gs (2*k) 0).length) + (3 + 1)))) (by omega)
     refine pre0.bind0 ?_; rintro _ rfl
-    let s2 := s1.setPC (s1.pc + 4)
-    have br1 : execInstrBr s1 (.BEQ .x4 .x0 140) = s2 := by
-      simp only [execInstrBr, hx4, show s1.getReg .x0 = 0#64 from rfl]; rfl
-    have p2 : At (p+2) s2 := pc_next p1 (by omega)
-    refine (SegLe.ofSeg le_rfl (ord p1 o1 (by simp) (congrArg some br1) rfl le_rfl rfl)).bind0 ?_; rintro _ rfl
-    let s3 := s2.setPC (s2.pc + signExtend13 60)
-    have br2 : execInstrBr s2 (.BEQ .x4 .x6 60) = s3 := by
-      have h6 : s2.getReg .x6 = 1#64 := (st1.pc _).one6
-      have h4 : s2.getReg .x4 = 1#64 := hx4
+    let s2 := s1.setPC (s1.pc + signExtend13 64)
+    have br1 : execInstrBr s1 (.BEQ .x4 .x6 64) = s2 := by
+      have h6 : s1.getReg .x6 = 1#64 := st1.one6
+      have h4 : s1.getReg .x4 = 1#64 := hx4
       simp only [execInstrBr, h4, h6]; rfl
-    have d2 : tgt (p+2) (signExtend13 60).toNat = some (p+17) := by
-      unfold tgt; rw [show (signExtend13 60).toNat = 60 by decide, ite_eq_left (by omega)]; congr 1; omega
-    have p17 : At (p+17) s3 := pc_branch p2 (signExtend13 60) rfl d2
-    have st3 : ScanP K gs f l s3 := (st1.pc (s1.pc + 4)).pc (s2.pc + signExtend13 60)
-    refine (SegLe.ofSeg le_rfl (ord p2 o2 (by simp) (congrArg some br2) rfl le_rfl rfl)).bind0 ?_; rintro _ rfl
-    have pr := pair_run (e := 0) p17 cl1 st3 lim (by omega) (by decide) l0
+    have d1 : tgt (p+1) (signExtend13 64).toNat = some (p+17) := by
+      unfold tgt; rw [show (signExtend13 64).toNat = 64 by decide, ite_eq_left (by omega)]; congr 1; omega
+    have p17 : At (p+17) s2 := pc_branch p1 (signExtend13 64) rfl d1
+    refine (SegLe.ofSeg le_rfl (ord p1 o1 (by simp) (congrArg some br1) rfl le_rfl rfl)).bind0 ?_; rintro _ rfl
+    have st2 : ScanP K gs f l s2 := (st1.pc (s1.pc + signExtend13 64))
+    have pr := pair_run (e := 0) p17 cl1 st2 lim (by omega) (by decide) l0
     rw [show ext 0 = 0 from rfl, hup_l, ll] at pr
     simp only [Nat.add_zero, Nat.mul_zero] at pr
     refine pr.bind0 ?_
@@ -943,29 +951,32 @@ theorem gate_run {s : MachineState} {gs : List Nat} {p K k f l : Nat}
     rw [uk]; simp only [bit, ↓reduceIte, List.length_nil, Nat.zero_add]
     have hx4 : s1.getReg .x4 = 257#64 := by show w (lowSum s k 1) = 257#64; rw [hsum, m0, m1]; rfl
     have le_l := (pick_len gs (2*k) 0).1
+    have le_r := (pick_len gs (2*k+1) 0).1
     apply SegLe.mono (c := 1 + (1 + (1 + (1 + ((3 + 3*(pick gs (2*k) 0).length) +
         ((3 + 3*(pick gs (2*k+1) 0).length) + 1)))))) (by omega)
     refine pre0.bind0 ?_; rintro _ rfl
     let s2 := s1.setPC (s1.pc + 4)
-    have br1 : execInstrBr s1 (.BEQ .x4 .x0 140) = s2 := by
-      simp only [execInstrBr, hx4, show s1.getReg .x0 = 0#64 from rfl]; rfl
+    have br1 : execInstrBr s1 (.BEQ .x4 .x6 64) = s2 := by
+      have h6 : s1.getReg .x6 = 1#64 := st1.one6
+      have h4 : s1.getReg .x4 = 257#64 := hx4
+      simp only [execInstrBr, h4, h6]; rfl
     have p2 : At (p+2) s2 := pc_next p1 (by omega)
     refine (SegLe.ofSeg le_rfl (ord p1 o1 (by simp) (congrArg some br1) rfl le_rfl rfl)).bind0 ?_; rintro _ rfl
     let s3 := s2.setPC (s2.pc + 4)
-    have br2 : execInstrBr s2 (.BEQ .x4 .x6 60) = s3 := by
-      have h6 : s2.getReg .x6 = 1#64 := (st1.pc _).one6
+    have br2 : execInstrBr s2 (.BEQ .x4 .x7 100) = s3 := by
+      have h7 : s2.getReg .x7 = 256#64 := (st1.pc _).hi7
       have h4 : s2.getReg .x4 = 257#64 := hx4
-      simp only [execInstrBr, h4, h6]; rfl
+      simp only [execInstrBr, h4, h7]; rfl
     have p3 : At (p+3) s3 := pc_next p2 (by omega)
     refine (SegLe.ofSeg le_rfl (ord p2 o2 (by simp) (congrArg some br2) rfl le_rfl rfl)).bind0 ?_; rintro _ rfl
     let s4 := s3.setPC (s3.pc + 4)
-    have br3 : execInstrBr s3 (.BEQ .x4 .x7 96) = s4 := by
-      have h7 : s3.getReg .x7 = 256#64 := ((st1.pc _).pc _).hi7
+    have br3 : execInstrBr s3 (.BEQ .x4 .x0 132) = s4 := by
+      have h0 : s3.getReg .x0 = 0#64 := rfl
       have h4 : s3.getReg .x4 = 257#64 := hx4
-      simp only [execInstrBr, h4, h7]; rfl
+      simp only [execInstrBr, h4, h0]; rfl
     have p4 : At (p+4) s4 := pc_next p3 (by omega)
-    have st4 : ScanP K gs f l s4 := ((st1.pc (s1.pc + 4)).pc (s2.pc + 4)).pc (s3.pc + 4)
     refine (SegLe.ofSeg le_rfl (ord p3 o3 (by simp) (congrArg some br3) rfl le_rfl rfl)).bind0 ?_; rintro _ rfl
+    have st4 : ScanP K gs f l s4 := (((st1.pc (s1.pc + 4)).pc (s2.pc + 4)).pc (s3.pc + 4))
     have prL := pair_run (e := 0) p4 cb1 st4 lim (by omega) (by decide) l0
     rw [show ext 0 = 0 from rfl, hup_l, ll] at prL
     simp only [Nat.add_zero, Nat.mul_zero] at prL
@@ -991,7 +1002,7 @@ theorem scanP_run (d : Nat) {s : MachineState} {gs : List Nat} {p K k f l : Nat}
     (lim : K ≤ 16777216) (space : 7*f+(scanP k d).length ≤ 7000) (hd : d ≤ 7)
     (lv : lvl (d+2) k) :
     SegLe s (fixedG d + 5*mk gs k d +
-        (3*(emitP gs k (d+1)).length + 2*uppers (emitP gs k (d+1)))) 0
+        ((emitP gs k (d+1)).length + 4*uppers (emitP gs k (d+1)))) 0
       (fun v => At (p+(scanP k d).length) v ∧
         ScanP K gs (f+(emitP gs k (d+1)).length) (l+uppers (emitP gs k (d+1))) v ∧
         7*(emitP gs k (d+1)).length ≤ (scanP k d).length) := by
@@ -1016,6 +1027,8 @@ theorem scanP_run (d : Nat) {s : MachineState} {gs : List Nat} {p K k f l : Nat}
       have hpow : 2^(6 - d) ≤ 2^6 := Nat.pow_le_pow_right (by decide) (by omega)
       norm_num at hpow
       omega
+    have eq_up : uppers (pick gs k (d+2)) = (pick gs k (d+2)).length := by
+      rw [(pick_len gs k (d+2)).2, if_pos hk128]
     have len := pair_min_upper hk128
     have sel := (pick_len gs k (d+2)).1
     have lv' : lvl (d+2+1) k := lv
@@ -1027,13 +1040,13 @@ theorem scanP_run (d : Nat) {s : MachineState} {gs : List Nat} {p K k f l : Nat}
       by rw [emitP],mk,fixedG]
     simp only [List.length_append,uppers_app]
     rw [show fixedG d + (3 + ext (d+2) + fixedG d) + 5*(mk gs (2*k) d + mk gs (2*k+1) d) +
-        (3*((emitP gs (2*k) (d+1)).length+((pick gs k (d+2)).length+(emitP gs (2*k+1) (d+1)).length)) +
-          2*(uppers (emitP gs (2*k) (d+1))+(uppers (pick gs k (d+2))+uppers (emitP gs (2*k+1) (d+1))))) =
+        (((emitP gs (2*k) (d+1)).length+((pick gs k (d+2)).length+(emitP gs (2*k+1) (d+1)).length)) +
+          4*(uppers (emitP gs (2*k) (d+1))+(uppers (pick gs k (d+2))+uppers (emitP gs (2*k+1) (d+1))))) =
       (fixedG d + 5*mk gs (2*k) d +
-          (3*(emitP gs (2*k) (d+1)).length + 2*uppers (emitP gs (2*k) (d+1)))) +
+          ((emitP gs (2*k) (d+1)).length + 4*uppers (emitP gs (2*k) (d+1)))) +
         ((3 + ext (d+2) + (3*(pick gs k (d+2)).length + 2*uppers (pick gs k (d+2)))) +
           (fixedG d + 5*mk gs (2*k+1) d +
-            (3*(emitP gs (2*k+1) (d+1)).length + 2*uppers (emitP gs (2*k+1) (d+1))))) by omega]
+            ((emitP gs (2*k+1) (d+1)).length + 4*uppers (emitP gs (2*k+1) (d+1))))) by omega]
     have left := ih pc cov.1 st (by omega) (by omega) lb
     refine left.bind0 ?_
     rintro v ⟨pv,mv,c⟩
@@ -1115,8 +1128,8 @@ theorem finishT {s : MachineState} {k : Nat} {gs ns : List Nat}
 
 theorem scannedT {s : MachineState} {k : Nat} {gs : List Nat}
     (pc : At 144 s) (base : Base k s) (marks : WMarks s gs) (lim : k ≤ 16777216) :
-    SegLe s (759 + 5*mk gs 1 7 + (3*((picked gs 2 8).length + (picked gs 3 8).length) +
-        2*(((picked gs 2 8).length + (picked gs 3 8).length) -
+    SegLe s (1143 + 5*mk gs 1 7 + (((picked gs 2 8).length + (picked gs 3 8).length) +
+        4*(((picked gs 2 8).length + (picked gs 3 8).length) -
           (leaves16 (picked gs 2 8) + leaves16 (picked gs 3 8))))) 0
       (fun v => At 2978 v ∧ Scan k gs ((picked gs 2 8).length + (picked gs 3 8).length)
         (leaves16 (picked gs 2 8) + leaves16 (picked gs 3 8)) v) := by
@@ -1129,9 +1142,9 @@ theorem scannedT {s : MachineState} {k : Nat} {gs : List Nat}
   have ev : leaves16 (emitP gs 1 8) = leaves16 (picked gs 2 8) + leaves16 (picked gs 3 8) := by
     simp [e,leaves16]
   rw [← el,← ev,← uppers_eq]
-  rw [show 759 + 5*mk gs 1 7 + (3*(emitP gs 1 8).length + 2*uppers (emitP gs 1 8)) =
-    5 + (1 + ((fixedG 7 + 5*mk gs 1 7 + (3*(emitP gs 1 8).length + 2*uppers (emitP gs 1 8))) + 4)) by
-      rw [show fixedG 7 = 749 by rfl]; omega]
+  rw [show 1143 + 5*mk gs 1 7 + ((emitP gs 1 8).length + 4*uppers (emitP gs 1 8)) =
+    5 + (1 + ((fixedG 7 + 5*mk gs 1 7 + ((emitP gs 1 8).length + 4*uppers (emitP gs 1 8))) + 4)) by
+      rw [show fixedG 7 = 1133 by rfl]; omega]
   refine (SegLe.ofSeg le_rfl (scan_initT pc base marks)).bind0 ?_
   rintro s1 ⟨p1,h1,_⟩
   refine (SegLe.ofSeg le_rfl (jumpT p1 h1)).bind0 ?_

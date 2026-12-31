@@ -310,41 +310,53 @@ theorem scan_gate (o : Oracle) {s : MachineState} {K k p : Nat} {g ns : List Nat
     have uk : pick g k 1 = [] := by unfold pick; rw [m0, m1]; rfl
     rw [ul, ur, uk]; simp only [List.nil_append, List.append_nil]
     have hx4 : s1.getReg .x4 = 0#64 := by show w (lowSum s k 1) = 0#64; rw [hsum, m0, m1]; rfl
-    let s2 := s1.setPC (s1.pc + signExtend13 140)
-    have br1 : execInstrBr s1 (.BEQ .x4 .x0 140) = s2 := by
-      simp only [execInstrBr, hx4, show s1.getReg .x0 = 0#64 from rfl, beq_self_eq_true, ↓reduceIte, s2]
-    have d1 : tgt (p+1) (signExtend13 140).toNat = some (p+36) := by
-      unfold tgt; rw [show (signExtend13 140).toNat = 140 by decide, ite_eq_left (by omega)]; congr 1; omega
-    apply (fixedOrd p1 o1 (by simp) (congrArg some br1)).reaches.imp
+    let s2 := s1.setPC (s1.pc + 4)
+    have br1 : execInstrBr s1 (.BEQ .x4 .x6 64) = s2 := by
+      have h6 : s1.getReg .x6 = 1#64 := h1.regs.one6
+      have h4 : s1.getReg .x4 = 0#64 := hx4
+      simp only [execInstrBr, h4, h6]; rfl
+    have p2 : At (p+2) s2 := pc_next p1 (by omega)
+    refine (fixedOrd p1 o1 (by simp) (congrArg some br1)).reaches.bind ?_; rintro _ rfl
+    let s3 := s2.setPC (s2.pc + 4)
+    have br2 : execInstrBr s2 (.BEQ .x4 .x7 100) = s3 := by
+      have h7 : s2.getReg .x7 = 256#64 := (h1.regs.pc _).hi7
+      have h4 : s2.getReg .x4 = 0#64 := hx4
+      simp only [execInstrBr, h4, h7]; rfl
+    have p3 : At (p+3) s3 := pc_next p2 (by omega)
+    refine (fixedOrd p2 o2 (by simp) (congrArg some br2)).reaches.bind ?_; rintro _ rfl
+    let s4 := s3.setPC (s3.pc + signExtend13 132)
+    have br3 : execInstrBr s3 (.BEQ .x4 .x0 132) = s4 := by
+      have h0 : s3.getReg .x0 = 0#64 := rfl
+      have h4 : s3.getReg .x4 = 0#64 := hx4
+      simp only [execInstrBr, h4, h0]; rfl
+    have d3 : tgt (p+3) (signExtend13 132).toNat = some (p+36) := by
+      unfold tgt; rw [show (signExtend13 132).toNat = 132 by decide, ite_eq_left (by omega)]; congr 1; omega
+    have p36 : At (p+36) s4 := pc_branch p3 (signExtend13 132) rfl d3
+    apply (fixedOrd p3 o3 (by simp) (congrArg some br3)).reaches.imp
     rintro _ rfl
-    exact ⟨pc_branch p1 (signExtend13 140) rfl d1, h1.pc _, fun _ _ => rfl⟩
+    exact ⟨p36, (((h1.pc (s1.pc + 4)).pc (s2.pc + 4)).pc (s3.pc + signExtend13 132)), fun _ _ => rfl⟩
   · have ul := unmarked_pick g (2*k) m0
     have uk : pick g k 1 = [2*k] := by unfold pick; rw [m0, m1]; simp
     rw [ul, uk]; simp only [List.nil_append]
     have hx4 : s1.getReg .x4 = 256#64 := by show w (lowSum s k 1) = 256#64; rw [hsum, m0, m1]; rfl
     let s2 := s1.setPC (s1.pc + 4)
-    have br1 : execInstrBr s1 (.BEQ .x4 .x0 140) = s2 := by
-      simp only [execInstrBr, hx4, show s1.getReg .x0 = 0#64 from rfl]; rfl
+    have br1 : execInstrBr s1 (.BEQ .x4 .x6 64) = s2 := by
+      have h6 : s1.getReg .x6 = 1#64 := h1.regs.one6
+      have h4 : s1.getReg .x4 = 256#64 := hx4
+      simp only [execInstrBr, h4, h6]; rfl
     have p2 : At (p+2) s2 := pc_next p1 (by omega)
     refine (fixedOrd p1 o1 (by simp) (congrArg some br1)).reaches.bind ?_; rintro _ rfl
-    let s3 := s2.setPC (s2.pc + 4)
-    have br2 : execInstrBr s2 (.BEQ .x4 .x6 60) = s3 := by
-      have h6 : s2.getReg .x6 = 1#64 := (h1.regs.pc _).one6
+    let s3 := s2.setPC (s2.pc + signExtend13 100)
+    have br2 : execInstrBr s2 (.BEQ .x4 .x7 100) = s3 := by
+      have h7 : s2.getReg .x7 = 256#64 := (h1.regs.pc _).hi7
       have h4 : s2.getReg .x4 = 256#64 := hx4
-      simp only [execInstrBr, h4, h6]; rfl
-    have p3 : At (p+3) s3 := pc_next p2 (by omega)
-    refine (fixedOrd p2 o2 (by simp) (congrArg some br2)).reaches.bind ?_; rintro _ rfl
-    let s4 := s3.setPC (s3.pc + signExtend13 96)
-    have br3 : execInstrBr s3 (.BEQ .x4 .x7 96) = s4 := by
-      have h7 : s3.getReg .x7 = 256#64 := ((h1.regs.pc _).pc _).hi7
-      have h4 : s3.getReg .x4 = 256#64 := hx4
       simp only [execInstrBr, h4, h7]; rfl
-    have d3 : tgt (p+3) (signExtend13 96).toNat = some (p+27) := by
-      unfold tgt; rw [show (signExtend13 96).toNat = 96 by decide, ite_eq_left (by omega)]; congr 1; omega
-    have p27 : At (p+27) s4 := pc_branch p3 (signExtend13 96) rfl d3
-    refine (fixedOrd p3 o3 (by simp) (congrArg some br3)).reaches.bind ?_; rintro _ rfl
-    have h4_st : ScanningT K g ns s4 := ((h1.pc (s1.pc + 4)).pc (s2.pc + 4)).pc (s3.pc + signExtend13 96)
-    refine (scan_emitConst o p27 ce0 (by omega) (by omega) h4_st lim (by omega)).bind ?_
+    have d2 : tgt (p+2) (signExtend13 100).toNat = some (p+27) := by
+      unfold tgt; rw [show (signExtend13 100).toNat = 100 by decide, ite_eq_left (by omega)]; congr 1; omega
+    have p27 : At (p+27) s3 := pc_branch p2 (signExtend13 100) rfl d2
+    refine (fixedOrd p2 o2 (by simp) (congrArg some br2)).reaches.bind ?_; rintro _ rfl
+    have h3_st : ScanningT K g ns s3 := ((h1.pc (s1.pc + 4)).pc (s2.pc + signExtend13 100))
+    refine (scan_emitConst o p27 ce0 (by omega) (by omega) h3_st lim (by omega)).bind ?_
     rintro u ⟨pu, su, mu⟩
     have p30 : At (p+30) u := by unfold At at pu ⊢; omega
     apply (scan_pair o (e := 0) p30 cr1 su lim (by simp only [List.length_append, List.length_singleton]; omega)
@@ -356,23 +368,18 @@ theorem scan_gate (o : Oracle) {s : MachineState} {K k p : Nat} {g ns : List Nat
     have uk : pick g k 1 = [2*k+1] := by unfold pick; rw [m0, m1]; simp
     rw [ur, uk]; simp only [List.append_nil]
     have hx4 : s1.getReg .x4 = 1#64 := by show w (lowSum s k 1) = 1#64; rw [hsum, m0, m1]; rfl
-    let s2 := s1.setPC (s1.pc + 4)
-    have br1 : execInstrBr s1 (.BEQ .x4 .x0 140) = s2 := by
-      simp only [execInstrBr, hx4, show s1.getReg .x0 = 0#64 from rfl]; rfl
-    have p2 : At (p+2) s2 := pc_next p1 (by omega)
-    refine (fixedOrd p1 o1 (by simp) (congrArg some br1)).reaches.bind ?_; rintro _ rfl
-    let s3 := s2.setPC (s2.pc + signExtend13 60)
-    have br2 : execInstrBr s2 (.BEQ .x4 .x6 60) = s3 := by
-      have h6 : s2.getReg .x6 = 1#64 := (h1.regs.pc _).one6
-      have h4 : s2.getReg .x4 = 1#64 := hx4
-      simp only [execInstrBr, h4, h6]; rfl
-    have d2 : tgt (p+2) (signExtend13 60).toNat = some (p+17) := by
-      unfold tgt; rw [show (signExtend13 60).toNat = 60 by decide, ite_eq_left (by omega)]; congr 1; omega
-    have p17 : At (p+17) s3 := pc_branch p2 (signExtend13 60) rfl d2
-    refine (fixedOrd p2 o2 (by simp) (congrArg some br2)).reaches.bind ?_; rintro _ rfl
     have le_l := (pick_len g (2*k) 0).1
-    have h3_st : ScanningT K g ns s3 := (h1.pc (s1.pc + 4)).pc (s2.pc + signExtend13 60)
-    refine (scan_pair o (e := 0) p17 cl1 h3_st lim (by omega) (by decide) l0).bind ?_
+    let s2 := s1.setPC (s1.pc + signExtend13 64)
+    have br1 : execInstrBr s1 (.BEQ .x4 .x6 64) = s2 := by
+      have h6 : s1.getReg .x6 = 1#64 := h1.regs.one6
+      have h4 : s1.getReg .x4 = 1#64 := hx4
+      simp only [execInstrBr, h4, h6]; rfl
+    have d1 : tgt (p+1) (signExtend13 64).toNat = some (p+17) := by
+      unfold tgt; rw [show (signExtend13 64).toNat = 64 by decide, ite_eq_left (by omega)]; congr 1; omega
+    have p17 : At (p+17) s2 := pc_branch p1 (signExtend13 64) rfl d1
+    refine (fixedOrd p1 o1 (by simp) (congrArg some br1)).reaches.bind ?_; rintro _ rfl
+    have h2_st : ScanningT K g ns s2 := (h1.pc (s1.pc + signExtend13 64))
+    refine (scan_pair o (e := 0) p17 cl1 h2_st lim (by omega) (by decide) l0).bind ?_
     rintro u ⟨pu, su, mu⟩
     rw [ll] at pu
     have p23 : At (p+23) u := by unfold At at pu ⊢; omega
@@ -390,27 +397,29 @@ theorem scan_gate (o : Oracle) {s : MachineState} {K k p : Nat} {g ns : List Nat
   · have uk : pick g k 1 = [] := by unfold pick; rw [m0, m1]; rfl
     rw [uk]; simp only [List.nil_append]
     have hx4 : s1.getReg .x4 = 257#64 := by show w (lowSum s k 1) = 257#64; rw [hsum, m0, m1]; rfl
+    have le_l := (pick_len g (2*k) 0).1
     let s2 := s1.setPC (s1.pc + 4)
-    have br1 : execInstrBr s1 (.BEQ .x4 .x0 140) = s2 := by
-      simp only [execInstrBr, hx4, show s1.getReg .x0 = 0#64 from rfl]; rfl
+    have br1 : execInstrBr s1 (.BEQ .x4 .x6 64) = s2 := by
+      have h6 : s1.getReg .x6 = 1#64 := h1.regs.one6
+      have h4 : s1.getReg .x4 = 257#64 := hx4
+      simp only [execInstrBr, h4, h6]; rfl
     have p2 : At (p+2) s2 := pc_next p1 (by omega)
     refine (fixedOrd p1 o1 (by simp) (congrArg some br1)).reaches.bind ?_; rintro _ rfl
     let s3 := s2.setPC (s2.pc + 4)
-    have br2 : execInstrBr s2 (.BEQ .x4 .x6 60) = s3 := by
-      have h6 : s2.getReg .x6 = 1#64 := (h1.regs.pc _).one6
+    have br2 : execInstrBr s2 (.BEQ .x4 .x7 100) = s3 := by
+      have h7 : s2.getReg .x7 = 256#64 := (h1.regs.pc _).hi7
       have h4 : s2.getReg .x4 = 257#64 := hx4
-      simp only [execInstrBr, h4, h6]; rfl
+      simp only [execInstrBr, h4, h7]; rfl
     have p3 : At (p+3) s3 := pc_next p2 (by omega)
     refine (fixedOrd p2 o2 (by simp) (congrArg some br2)).reaches.bind ?_; rintro _ rfl
     let s4 := s3.setPC (s3.pc + 4)
-    have br3 : execInstrBr s3 (.BEQ .x4 .x7 96) = s4 := by
-      have h7 : s3.getReg .x7 = 256#64 := ((h1.regs.pc _).pc _).hi7
+    have br3 : execInstrBr s3 (.BEQ .x4 .x0 132) = s4 := by
+      have h0 : s3.getReg .x0 = 0#64 := rfl
       have h4 : s3.getReg .x4 = 257#64 := hx4
-      simp only [execInstrBr, h4, h7]; rfl
+      simp only [execInstrBr, h4, h0]; rfl
     have p4 : At (p+4) s4 := pc_next p3 (by omega)
     refine (fixedOrd p3 o3 (by simp) (congrArg some br3)).reaches.bind ?_; rintro _ rfl
-    have le_l := (pick_len g (2*k) 0).1
-    have h4_st : ScanningT K g ns s4 := ((h1.pc (s1.pc + 4)).pc (s2.pc + 4)).pc (s3.pc + 4)
+    have h4_st : ScanningT K g ns s4 := (((h1.pc (s1.pc + 4)).pc (s2.pc + 4)).pc (s3.pc + 4))
     refine (scan_pair o (e := 0) p4 cb1 h4_st lim (by omega) (by decide) l0).bind ?_
     rintro u ⟨pu, su, mu⟩
     rw [ll] at pu
