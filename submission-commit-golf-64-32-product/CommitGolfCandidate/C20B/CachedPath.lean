@@ -103,7 +103,7 @@ theorem compress_cutWide (o : Oracle) {s : MachineState} {p x y n : Nat}
   exact ⟨pc_next pc (by omega),write_rowP _ _ ya yb _⟩
 
 theorem reload_seven {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
-    (ok : Matches o m salts r) (i : Index) {s : MachineState} (pc : At 3266 s) (base : BlockCursor s) (stored : Stored r.2 s)
+    (ok : Matches o m salts r) (i : Index) {s : MachineState} (pc : At 3267 s) (base : BlockCursor s) (stored : Stored r.2 s)
     (tag : s.getReg .x5 = 0) (len : s.getReg .x11 = 64) (kind : s.getReg .x13 = 0)
     (x4 : s.getReg .x4 = 92160#64) (x8 : s.getReg .x8 = 4848661456#64) (idx : s.getReg .x19 = bv i.val)
     {e : Nat} (h15 : s.getReg .x15 = bv e) (aw : Window (e+200)) :

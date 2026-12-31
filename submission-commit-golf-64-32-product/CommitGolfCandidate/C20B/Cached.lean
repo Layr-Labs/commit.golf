@@ -65,19 +65,20 @@ theorem cache_fixed_walk (o : Oracle) {s t : MachineState} {n : Nat}
 
 private theorem cache_fixed (o : Oracle) {s : MachineState} (pc : At 3200 s)
     (x4 : s.getReg .x4 = 92160#64) :
-    FixedCut o s 12 15 0 (fun t => At 3231 t ∧ t = cacheState s) := by
+    FixedCut o s 10 13 0 (fun t => t = cacheState s) := by
   refine (fixedStraight (o := o) pc cache_code (cache_ok s)).bind
-    (m := 6) (d := 6) (r := 0) ?_
+    (m := 4) (d := 4) (r := 0) ?_
   rintro _ ⟨pt,rfl⟩
-  apply (cache_fixed_walk o (cache_walk s pt x4)).imp
-  rintro _ rfl
-  exact ⟨rfl,rfl⟩
+  exact cache_fixed_walk o (cache_walk s pt x4)
+
+private theorem route_read (s : MachineState) (a n : Nat) :
+    readBuffer (sevenRoute s) a n = readBuffer s a n := rfl
 
 theorem cached_emit (o : Oracle) (td : TD) (i : Index) {s : MachineState} {b : Nat} {fs : Fields}
     (pc : At 3200 s) (low : Low s) (k : Consts s) (pick : Chosen i s)
     (stored : Stored td s) (hint : CachedPath td o i) (stream : StreamsL 152 (shadow s) b fs)
     (room : Room b (fs++[(192+48,nodes (sparse td) o.compression (((LENGTH+i.val)/2^5) ^^^ 1))])) :
-    Reaches o s (fun t => At 3249 t ∧ Keep s t ∧ Frame s t ∧ CachedCursors t ∧
+    Reaches o s (fun t => At 3250 t ∧ Keep s t ∧ Frame s t ∧ CachedCursors t ∧
       StreamsL 176 t b (fs++[(192+48,nodes (sparse td) o.compression (((LENGTH+i.val)/2^5) ^^^ 1))])) := by
   let g := i.val/64
   have hi : i.val < 16777216 := i.isLt
@@ -88,41 +89,58 @@ theorem cached_emit (o : Oracle) (td : TD) (i : Index) {s : MachineState} {b : N
   dsimp only at args
   rw [ix] at args
   refine (cache_fixed o pc k.x4).reaches.bind ?_
-  rintro _ ⟨pt,rfl⟩
+  rintro _ rfl
   let t := cacheState s
+  have pt : At (armHash i.val) t := by
+    have h := cache_at s
+    rw [ix] at h
+    exact h
   have row : Row (twins g) 1792 (t.getReg .x6).toNat t :=
     row_any _ _ low.tag args.1 low.bytes args.2.1 low.kind
   have st : Stored td t := stored
   have l := st.hint (twins g) (by unfold twins; omega) (by unfold twins; omega) (by unfold twins; omega)
   have r := st.hint (twins g+32) (by unfold twins; omega) (by unfold twins; omega) (by unfold twins; omega)
   have len : LENGTH = 16777216 := rfl
-  refine (rebuild_cut o td (p := 3231) (n := rebuilt g) pt cache_hash cache_trim row
+  refine (rebuild_cut o td (p := armHash i.val) (n := rebuilt g) pt (arm_hash _) (arm_trim _) row
     (by unfold twins;omega) (by decide) (by unfold twins;omega) (by decide)
     (by unfold rebuilt;omega) (by unfold rebuilt;omega) (if_pos (by unfold rebuilt;omega)).symm
     (l.trans hint.1) (r.trans hint.2.1)).reaches.bind ?_
-  rintro v ⟨pv,res⟩
-  have same : SameRegs t v := ⟨fun x lo _ => res.2.2 x (Or.inr (by omega)),res.2.1⟩
-  have keep := (cache_keep s).trans same.keepR
+  rintro v0 ⟨pv0,res⟩
+  have same : SameRegs t v0 := ⟨fun x lo _ => res.2.2 x (Or.inr (by omega)),res.2.1⟩
+  have e19 : (v0.getReg .x19).toNat = i.val := (congrArg BitVec.toNat (same.reg .x19)).trans ix
+  have pv1 : At (armHash (v0.getReg .x19).toNat + 2) v0 := by rw [e19]; exact pv0
+  refine (cache_fixed_walk o (arm_tail pv1)).reaches.bind ?_
+  rintro _ rfl
+  let v := sevenRoute v0
+  have pv : At 3234 v := rfl
+  have kr : Keep v0 v :=
+    ⟨⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩,rfl⟩
+  have keep := ((cache_keep s).trans same.keepR).trans kr
   have fr : Frame s v := ⟨keep.save.rest,fun x lo _ => res.2.2 x (Or.inr (by omega))⟩
   have val : readBuffer v (chosenAt i.val) 32 = nodes (sparse td) o.compression (((LENGTH+i.val)/2^5) ^^^ 1) := by
     rw [cached_target,chosenAt]; split
-    · exact res.1
+    · exact (route_read v0 _ _).trans res.1
     · exact ((fr.stored stored).hint (spare g) (by unfold spare; omega) (by unfold spare; omega)
         (by unfold spare; omega)).trans hint.2.2
   have cr := stream.cursor
+  have r15 : v.getReg .x15 = t.getReg .x15 := same.reg .x15
+  have r22 : v.getReg .x22 = t.getReg .x22 := same.reg .x22
+  have r2 : v.getReg .x2 = t.getReg .x2 := same.reg .x2
+  have r24 : v.getReg .x24 = t.getReg .x24 := same.reg .x24
+  have r3 : v.getReg .x3 = t.getReg .x3 := same.reg .x3
   have moved : StreamsL 152 (shadow v) b fs := stream.move room.left
     (fun x lo => res.2.2 x (Or.inr (by unfold proofBase at lo;omega)))
-    ⟨(shadow_reg v (by decide)).trans ((same.reg .x15).trans ((shadow_reg s (by decide)).symm.trans cr.fast)),
-     (shadow_reg v (by decide)).trans ((same.reg .x22).trans ((shadow_reg s (by decide)).symm.trans cr.slow)),
-     (shadow_x23 v).trans ((same.reg .x2).trans ((shadow_x23 s).symm.trans cr.used))⟩
-    ((shadow_reg v (by decide)).trans ((same.reg .x24).trans (shadow_reg s (r := .x24) (by decide)).symm))
-  apply (emitB o (p := 3233) pv cache_field (by decide) (by decide) (by decide) (by decide) (by decide)
-    (low.keep keep).bytes moved room ((same.reg .x3).trans args.2.2)
+    ⟨(shadow_reg v (by decide)).trans (r15.trans ((shadow_reg s (by decide)).symm.trans cr.fast)),
+     (shadow_reg v (by decide)).trans (r22.trans ((shadow_reg s (by decide)).symm.trans cr.slow)),
+     (shadow_x23 v).trans (r2.trans ((shadow_x23 s).symm.trans cr.used))⟩
+    ((shadow_reg v (by decide)).trans (r24.trans (shadow_reg s (r := .x24) (by decide)).symm))
+  apply (emitB o (p := 3234) pv cache_field (by decide) (by decide) (by decide) (by decide) (by decide)
+    (low.keep keep).bytes moved room (r3.trans args.2.2)
     (by unfold chosenAt spare;split <;> omega) (by unfold chosenAt spare proofBase;split <;> omega)
     val (local_top o td i (h := 5) (by decide) (by decide))).imp
-  rintro z ⟨pz,⟨kz,k6,k27⟩,wz,mz⟩
+  rintro z ⟨pz,⟨kz,k10,k27⟩,wz,mz⟩
   exact ⟨pz,keep.trans kz.keepR,fr.trans ⟨kz.rest,fun x _ h => mz x h⟩,
-    cached_cursors low k same kz k6 k27,wz⟩
+    cached_cursors low k same kz k10 k27,wz⟩
 
 /-- Height four is written directly to the fast stream. The cached height-five
 writer consumes the pending bit count and covers height four's eight-byte overhang. -/
@@ -130,7 +148,7 @@ theorem cached_pair (o : Oracle) (td : TD) (i : Index) {w : Nat} {l : List (Nat 
     (hint : CachedPath td o i) (jA : 524288 ≤ ((LENGTH+i.val)/2^4) ^^^ 1 ∧ ((LENGTH+i.val)/2^4) ^^^ 1 < LENGTH/2) :
     StageX 8 128 176 o td (fun s => PreRoot td o i w l (((LENGTH+i.val)/2^4) ^^^ 1) s ∧ Consts s)
       (fun s => ((Chosen i s ∧ s.getReg .x11 = 64 ∧ s.getReg .x13 = 0) ∧ Consts s) ∧ CachedCursors s)
-      3185 3249 [sibling td o i 4, sibling td o i 5] := by
+      3185 3250 [sibling td o i 4, sibling td o i 5] := by
   intro s b fs pc pre stored stream room extra
   obtain ⟨⟨L,x,hx,row,xa,xb⟩,k⟩ := pre
   have top := local_top o td i (h := 4) (by decide) (by decide)

@@ -82,7 +82,7 @@ private theorem spill_cutA_regs {s : MachineState} {p a b u r : Nat} (o : Oracle
     (pc : At p s) (code : covers p spillK = true) (c : Cursor a b u s)
     (num : s.getReg .x2 = bv (u+r)) (size : s.getReg .x11 = 64)
     (hu : u < 64) (hr : r < 64) (ge : 64 ≤ u+r) (bw : Window b) :
-    FixedCut o s 5 5 0 (fun v => At (p+5) v ∧ (Stable s v ∧ v.getReg .x6 = s.getReg .x6) ∧ v.getReg .x15 = bv a ∧
+    FixedCut o s 5 5 0 (fun v => At (p+5) v ∧ (Stable s v ∧ v.getReg .x10 = s.getReg .x10) ∧ v.getReg .x15 = bv a ∧
       v.getReg .x22 = bv (b+8) ∧ v.getReg .x2 = bv (u+r-64) ∧
       v.mem = (s.setMem (bv b) (s.getReg .x24)).mem ∧
       v.getReg .x24 = s.getReg .x1 >>> (64-u)) := by
@@ -101,7 +101,7 @@ private theorem tail_cutA_regs (o : Oracle) {p e a b u y r : Nat} {s t : Machine
     (x24 : t.getReg .x24 = s.getReg .x24 ||| (maskRemainder (s.getMem (bv (y+16))) r <<< u)) :
     FixedCut o t (1+5*((u+r)/64)) (1+5*((u+r)/64)) 0
       (fun v => At (p+6) v ∧ Emitted e s (shadow v) a b u y r ∧
-        v.getReg .x6 = t.getReg .x6) := by
+        v.getReg .x10 = t.getReg .x10) := by
   obtain ⟨br,code⟩ := covers_at code
   have lt : (t.getReg .x2).ult (t.getReg .x11) = true ↔ u+r < 64 := by
     rw [BitVec.ult_iff_toNat_lt,num,size]
@@ -208,7 +208,7 @@ theorem field_cutA (o : Oracle) {p e d a b u y r : Nat} {s : MachineState}
     (yw : Readable (y+32)) (sep : y+64 ≤ a) :
     FixedCut o s (11+5*((u+r)/64)) (11+5*((u+r)/64)) 0
       (fun v => At (p+16) v ∧ Emitted e s (shadow v) a b u (y+32) r ∧
-        v.getReg .x6 = s.getReg .x6) := by
+        v.getReg .x10 = s.getReg .x10) := by
   rw [fieldA32,covers_append] at cov
   rw [show 11+5*((u+r)/64) = 10+(1+5*((u+r)/64)) by omega]
   have aw' : Window (e+d) := by rw [ha]; exact aw
@@ -292,7 +292,7 @@ private theorem spill_cutB_regs {s : MachineState} {p a b u r : Nat} (o : Oracle
     (pc : At p s) (code : covers p spillB = true) (c : CursorX a b u s)
     (num : s.getReg .x23 = bv (u+r)) (size : s.getReg .x11 = 64)
     (hu : u < 64) (hr : r < 64) (ge : 64 ≤ u+r) (bw : Window b) :
-    FixedCut o s 5 5 0 (fun v => At (p+5) v ∧ (Stable s v ∧ v.getReg .x6 = s.getReg .x6 ∧ v.getReg .x27 = s.getReg .x27) ∧ v.getReg .x15 = bv a ∧
+    FixedCut o s 5 5 0 (fun v => At (p+5) v ∧ (Stable s v ∧ v.getReg .x10 = s.getReg .x10 ∧ v.getReg .x27 = s.getReg .x27) ∧ v.getReg .x15 = bv a ∧
       v.getReg .x22 = bv (b+8) ∧ v.getReg .x23 = bv (u+r-64) ∧
       v.mem = (s.setMem (bv b) (s.getReg .x24)).mem ∧
       v.getReg .x24 = s.getReg .x1 >>> (64-u)) := by
@@ -311,7 +311,7 @@ private theorem tail_cutB_regs (o : Oracle) {p e a b u y r : Nat} {s t : Machine
     (x24 : t.getReg .x24 = s.getReg .x24 ||| (maskRemainder (s.getMem (bv (y+16))) r <<< u)) :
     FixedCut o t (1+5*((u+r)/64)) (1+5*((u+r)/64)) 0
       (fun v => At (p+6) v ∧ Emitted e s v a b u y r ∧
-        v.getReg .x6 = t.getReg .x6 ∧ v.getReg .x27 = t.getReg .x27) := by
+        v.getReg .x10 = t.getReg .x10 ∧ v.getReg .x27 = t.getReg .x27) := by
   obtain ⟨br,code⟩ := covers_at code
   have lt : (t.getReg .x23).ult (t.getReg .x11) = true ↔ u+r < 64 := by
     rw [BitVec.ult_iff_toNat_lt,num,size]
@@ -376,7 +376,7 @@ theorem field_cutB (o : Oracle) {p e d a b u y r : Nat} {s : MachineState}
     (yw : Readable y) (sep : y+32 ≤ a) :
     FixedCut o s (11+5*((u+r)/64)) (11+5*((u+r)/64)) 0
       (fun v => At (p+16) v ∧ Emitted e s v a b u y r ∧
-        v.getReg .x6 = s.getReg .x6 ∧ v.getReg .x27 = s.getReg .x27) := by
+        v.getReg .x10 = s.getReg .x10 ∧ v.getReg .x27 = s.getReg .x27) := by
   rw [fieldB,covers_append] at cov
   rw [show 11+5*((u+r)/64) = 10+(1+5*((u+r)/64)) by omega]
   have aw' : Window (e+d) := by rw [ha]; exact aw
@@ -405,7 +405,7 @@ theorem emitA (o : Oracle) {s : MachineState} {lag b p y r : Nat} {fs : Fields} 
     (room : Room b (fs++[(192+r,val)])) (hy : s.getReg .x27 = bv y)
     (al : y%8=0) (sep : y+64 ≤ proofBase) (read : readBuffer s (y+32) 32 = val)
     (top : (GradedParent.C2.T.swapW23 val).toNat < 2^(192+r)) :
-    Reaches o s (fun t => At (p+16) t ∧ (Stable s t ∧ t.getReg .x6 = s.getReg .x6) ∧
+    Reaches o s (fun t => At (p+16) t ∧ (Stable s t ∧ t.getReg .x10 = s.getReg .x10) ∧
       StreamsL (lag+24) (shadow t) b (fs++[(192+r,val)]) ∧
       ∀ z : Word, z.toNat < proofBase → t.mem z = s.mem z) := by
   have aw := room.left.fast
@@ -436,7 +436,7 @@ theorem emitB (o : Oracle) {s : MachineState} {lag b p y r : Nat} {fs : Fields} 
     (room : Room b (fs++[(192+r,val)])) (hy : s.getReg .x3 = bv y)
     (al : y%8=0) (sep : y+32 ≤ proofBase) (read : readBuffer s y 32 = val)
     (top : (GradedParent.C2.T.swapW23 val).toNat < 2^(192+r)) :
-    Reaches o s (fun t => At (p+16) t ∧ (Stable s t ∧ t.getReg .x6 = s.getReg .x6 ∧ t.getReg .x27 = s.getReg .x27) ∧
+    Reaches o s (fun t => At (p+16) t ∧ (Stable s t ∧ t.getReg .x10 = s.getReg .x10 ∧ t.getReg .x27 = s.getReg .x27) ∧
       StreamsL (lag+24) t b (fs++[(192+r,val)]) ∧
       ∀ z : Word, z.toNat < proofBase → t.mem z = s.mem z) := by
   have aw := room.left.fast

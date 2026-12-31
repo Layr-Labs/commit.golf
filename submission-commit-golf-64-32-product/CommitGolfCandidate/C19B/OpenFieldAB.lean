@@ -123,7 +123,7 @@ theorem frameB {s : MachineState} {a d : Nat} (r : Nat) (h : s.getReg .x15 = bv 
 theorem firstB {s : MachineState} {a d b u y r p : Nat}
     (pc : At p s) (cov : covers p (writeFirstB d r) = true) (small : r < 64)
     (c : CursorX a b u s) (hy : s.getReg .x3 = bv y) (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (yw : Readable y) :
-    Seg s 10 0 (fun v => At (p+10) v ∧ (Stable s v ∧ v.getReg .x6 = s.getReg .x6 ∧ v.getReg .x27 = s.getReg .x27) ∧ CursorX a b u v ∧
+    Seg s 10 0 (fun v => At (p+10) v ∧ (Stable s v ∧ v.getReg .x10 = s.getReg .x10 ∧ v.getReg .x27 = s.getReg .x27) ∧ CursorX a b u v ∧
       v.getReg .x23 = bv (u+r)) := by
   apply (straight pc cov (firstB_ok r c.fast hy aw dal ds yw)).imp
   rintro _ ⟨pt,rfl⟩
@@ -182,7 +182,7 @@ private theorem tail_stepA_regs {p a b u r : Nat} {s : MachineState}
     (pc : At p s) (cov : covers p tailA = true) (bd : p+6 ≤ 4937)
     (hu : u < 64) (small : r < 64) (c : Cursor a b u s)
     (x2 : s.getReg .x2 = bv (u+r)) (k64 : s.getReg .x11 = 64) (bw : Window b) :
-    Seg s (1+5*((u+r)/64)) 0 (fun v => At (p+6) v ∧ (Stable s v ∧ v.getReg .x6 = s.getReg .x6) ∧
+    Seg s (1+5*((u+r)/64)) 0 (fun v => At (p+6) v ∧ (Stable s v ∧ v.getReg .x10 = s.getReg .x10) ∧
       CursorX a (b+8*((u+r)/64)) ((u+r)%64) v) := by
   obtain ⟨br,code⟩ := covers_at cov
   have iff' : (s.getReg .x2).ult (s.getReg .x11) = true ↔ u+r < 64 := by
@@ -226,7 +226,7 @@ private theorem tail_stepB_regs {p a b u r : Nat} {s : MachineState}
     (pc : At p s) (cov : covers p tailB = true) (bd : p+6 ≤ 4937)
     (hu : u < 64) (small : r < 64) (c : CursorX a b u s)
     (x23 : s.getReg .x23 = bv (u+r)) (k64 : s.getReg .x11 = 64) (bw : Window b) :
-    Seg s (1+5*((u+r)/64)) 0 (fun v => At (p+6) v ∧ (Stable s v ∧ v.getReg .x6 = s.getReg .x6 ∧ v.getReg .x27 = s.getReg .x27) ∧
+    Seg s (1+5*((u+r)/64)) 0 (fun v => At (p+6) v ∧ (Stable s v ∧ v.getReg .x10 = s.getReg .x10 ∧ v.getReg .x27 = s.getReg .x27) ∧
       Cursor a (b+8*((u+r)/64)) ((u+r)%64) v) := by
   obtain ⟨br,code⟩ := covers_at cov
   have iff' : (s.getReg .x23).ult (s.getReg .x11) = true ↔ u+r < 64 := by
@@ -312,7 +312,7 @@ theorem frameA32 {s : MachineState} {a d : Nat} (r : Nat) (h : s.getReg .x15 = b
 theorem firstA32 {s : MachineState} {a d b u y r p : Nat}
     (pc : At p s) (cov : covers p (writeFirstA32 d r) = true) (small : r < 64)
     (c : Cursor a b u s) (hy : s.getReg .x27 = bv y) (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (yw : Readable (y+32)) :
-    Seg s 10 0 (fun v => At (p+10) v ∧ (Stable s v ∧ v.getReg .x6 = s.getReg .x6) ∧ Cursor a b u v ∧
+    Seg s 10 0 (fun v => At (p+10) v ∧ (Stable s v ∧ v.getReg .x10 = s.getReg .x10) ∧ Cursor a b u v ∧
       v.getReg .x2 = bv (u+r)) := by
   apply (straight pc cov (firstA32_ok r c.fast hy aw dal ds yw)).imp
   rintro _ ⟨pt,rfl⟩
@@ -325,7 +325,7 @@ theorem field_stepA32 {p a d b u y r : Nat} {s : MachineState}
     (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
     (c : Cursor a b u s) (hy : s.getReg .x27 = bv y) (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (bw : Window b)
     (yw : Readable (y+32)) :
-    Seg s (11+5*((u+r)/64)) 0 (fun v => At (p+16) v ∧ (Stable s v ∧ v.getReg .x6 = s.getReg .x6) ∧
+    Seg s (11+5*((u+r)/64)) 0 (fun v => At (p+16) v ∧ (Stable s v ∧ v.getReg .x10 = s.getReg .x10) ∧
       CursorX a (b+8*((u+r)/64)) ((u+r)%64) v) := by
   rw [fieldA32,covers_append] at cov
   rw [show 11+5*((u+r)/64) = 10+(1+5*((u+r)/64)) by omega]
@@ -340,7 +340,7 @@ theorem field_stepB {p a d b u y r : Nat} {s : MachineState}
     (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
     (c : CursorX a b u s) (hy : s.getReg .x3 = bv y) (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (bw : Window b)
     (yw : Readable y) :
-    Seg s (11+5*((u+r)/64)) 0 (fun v => At (p+16) v ∧ (Stable s v ∧ v.getReg .x6 = s.getReg .x6 ∧ v.getReg .x27 = s.getReg .x27) ∧
+    Seg s (11+5*((u+r)/64)) 0 (fun v => At (p+16) v ∧ (Stable s v ∧ v.getReg .x10 = s.getReg .x10 ∧ v.getReg .x27 = s.getReg .x27) ∧
       Cursor a (b+8*((u+r)/64)) ((u+r)%64) v) := by
   rw [fieldB,covers_append] at cov
   rw [show 11+5*((u+r)/64) = 10+(1+5*((u+r)/64)) by omega]
