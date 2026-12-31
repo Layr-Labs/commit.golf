@@ -12,11 +12,11 @@ Splices:
 - `W64.Outer` (`0..1024`)
 - `W64.Block` (`0..1024`)
 - `W64.Upper.level 15` (`d=15`, `32768..65535`, 238b canonical)
-- `W64C7.UpperHard.hardAllTrace` (`d=14..8`, `256..32767`, `C7Tag` `Fin 7`, `1,570,317` cyc, `155,136` calls)
+- `W64C7.UpperHard.hardAllTrace` (`d=14..8`, `256..32767`, `C7Tag` `Fin 7`, `1,505,325` cyc, `155,136` calls)
 - `W64.Upper.levels 8` (`d=7..0`, `1..255`, 238b canonical)
 - `W64.RootCopy` (`11` cyc)
 
-Exact resources: **`504,046,439` cycles**, **`43,593,471` oracle calls**, exit `.success`.
+Exact resources: **`503,981,447` cycles**, **`43,593,471` oracle calls**, exit `.success`.
 -/
 namespace CommitGolfCandidate.W64C7.Commit
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp TwoPermutationPrototype
@@ -94,7 +94,7 @@ def c7Terminal (o : Oracle) (m : Message) (k : Key) : MachineState :=
 private theorem c7Term_def (o : Oracle) (m : Message) (k : Key) : c7Terminal o m k = W64.Upper.finalState o 8 (fixedHardAll o (W64.Upper.fixedLevel o 15 (upperStart (stage o m k)))) := rfl
 
 def c7Output (s : MachineState) : Execution :=
-  ⟨.success, rootPrefix s 10, 504046439, 43593471⟩
+  ⟨.success, rootPrefix s 10, 503981447, 43593471⟩
 private theorem c7Out_state (s : MachineState) : (c7Output s).state = rootPrefix s 10 := rfl
 
 def c7CommitTrace (m : Message) : OracleComp World Execution := do
@@ -140,7 +140,7 @@ private theorem lanes_phase_run (s : MachineState) (r : W64.Outer.At s 1024) :
   exact compose il (fun t h => phase_run t (W64.Block.louter_post 0 1024 _ t (by decide) (init_lat s r) h))
 
 theorem body_run (m : Message) (k : Key) :
-    Runs W64.Group.img (start m k) (c7Body m k) 198892090 43593471 := by
+    Runs W64.Group.img (start m k) (c7Body m k) 198827098 43593471 := by
   have a := W64.Outer.outer_run 0 1024 (start m k) (by decide) (begin_regs m k)
   have b := compose a (fun t h => lanes_phase_run t (W64.Outer.outer_post 0 1024 (start m k) t (by decide) (begin_regs m k) h))
   rw [UpperHard.exact_steps.1, UpperHard.exact_totals.2,
@@ -186,7 +186,7 @@ attribute [local irreducible] c7Body c7Output c7Terminal
 
 private theorem charge_body (segment : OracleComp World Execution) (tr : W64.Seg.Trace)
     (rest : MachineState → OracleComp World Execution)
-    (price : segment = (do let t ← tr; let z ← rest t; return z.charge (198892090 + 7 * 43593471) 43593471))
+    (price : segment = (do let t ← tr; let z ← rest t; return z.charge (198827098 + 7 * 43593471) 43593471))
     (ends : ∀ t ∈ support tr, rest t = Pure.pure ⟨.success, rootPrefix t 10, 11, 0⟩) :
     (do let z ← segment; return z.charge 41 0) = (do let s ← tr; return c7Output s) := by
   rw [price]
@@ -196,7 +196,7 @@ private theorem charge_body (segment : OracleComp World Execution) (tr : W64.Seg
   simp only [ends t hit, pure_bind, c7Output, Execution.charge]
 
 private theorem finish_body (m : Message) (k : Key) (extra : Nat) :
-    (do let z ← execute W64.Group.img (198892090 + (11 + extra)) (start m k) true
+    (do let z ← execute W64.Group.img (198827098 + (11 + extra)) (start m k) true
         return z.charge 41 0) = (do let s ← c7Body m k; return c7Output s) := by
   apply charge_body _ (c7Body m k) (fun s => execute W64.Group.img (11 + extra) s true) (body_run m k (11 + extra))
   intro s hit
@@ -204,7 +204,7 @@ private theorem finish_body (m : Message) (k : Key) (extra : Nat) :
   exact W64.execute_root_copy s pc r.heap r.out extra
 
 private theorem from_loaded (m : Message) (extra : Nat) :
-    execute W64.Group.img (38 + (198892090 + (11 + extra))) (W64.Commit.loaded m) true = c7CommitTrace m := by
+    execute W64.Group.img (38 + (198827098 + (11 + extra))) (W64.Commit.loaded m) true = c7CommitTrace m := by
   rw [W64.Setup.setup_run (W64.Commit.loaded m) (abi m)]
   unfold c7CommitTrace
   exact bind_congr (fun k => finish_body m k extra)
@@ -213,14 +213,14 @@ private theorem commit_run_eq (p : Submission) (m : Message) :
     p.run .commit m = execute (p.image .commit) (p.steps .commit) (p.initialState .commit m) true := rfl
 
 theorem delivered (m : Message) : Artifact.submission.run .commit m = c7CommitTrace m := by
-  let extra : Nat := 1073807360 - (38 + 198892090 + 11)
+  let extra : Nat := 1073807360 - (38 + 198827098 + 11)
   have load := congrArg (fun s => execute W64.Group.img (Artifact.submission.steps .commit) s true) (initial_eq m)
-  have fuel : Artifact.submission.steps .commit = 38 + (198892090 + (11 + extra)) := by decide
+  have fuel : Artifact.submission.steps .commit = 38 + (198827098 + (11 + extra)) := by decide
   have next := congrArg (fun n => execute W64.Group.img n (W64.Commit.loaded m) true) fuel
   exact (commit_run_eq Artifact.submission m).trans (load.trans (next.trans (from_loaded m extra)))
 
 theorem resources (m : Message) (z : Execution) (hit : z ∈ support (Artifact.submission.run .commit m)) :
-    z.exit = .success ∧ z.cycles = 504046439 ∧ z.oracleCalls = 43593471 := by
+    z.exit = .success ∧ z.cycles = 503981447 ∧ z.oracleCalls = 43593471 := by
   rw [delivered] at hit
   simp only [c7CommitTrace, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hit
   obtain ⟨k, _, s, _, rfl⟩ := hit

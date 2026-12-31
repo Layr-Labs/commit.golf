@@ -5,8 +5,8 @@ import CommitGolfCandidate.GroupOpenCapEmitPrefix
 
 /-! # Operational execution and content proof for W64-C7+d14+d8 hardened upper loop
 
-Executes `[218238..220729)` (`2,491` words) jumping to `259722`:
-- `484,365` instruction steps, `155,136` oracle calls -> `1,570,317` total cycles exact!
+Executes `[218238..222215)` (`3,977` words) jumping to `259722`:
+- `419,373` instruction steps, `155,136` oracle calls -> `1,505,325` total cycles exact!
 - Transforms `d=15` canonical 238b nodes into `d=8` canonical `hardStore ⟨0,_⟩` nodes (`< 2^229`),
   leaving `d=15..9` `c238` intact (`firstTag` written to odd nodes bytes `30..31`) and `d=16`
   lane roots + `high` memory completely untouched.
@@ -37,21 +37,27 @@ def setupInstrs (s : Spec) : List Instr := [
   .ADDI .x17 .x0 (BitVec.ofNat 12 (s.h.val + 266)),
   .ADDI .x27 .x0 (BitVec.ofNat 12 s.mask),
   .SH .x14 .x17 62,
-  .ADDI .x26 .x0 (BitVec.ofNat 12 (s.cnt / 16))
+  .ADDI .x26 .x0 (BitVec.ofNat 12 (s.cnt / s.unroll))
 ]
 
-def iterInstrs (s : Spec) : List Instr :=
-  [.SH .x24 .x16 62, .ADDI .x10 .x24 0, .ADDI .x12 .x14 0, .ECALL, .ADDI .x10 .x14 0] ++
+def iterInstrs (s : Spec) (u : Nat) : List Instr :=
+  [.SH .x24 .x16 (BitVec.ofNat 12 (immShTag u)),
+   .ADDI .x10 .x24 (BitVec.ofNat 12 (immSrc u)),
+   .ADDI .x12 .x14 0, .ECALL, .ADDI .x10 .x14 0] ++
   List.replicate (s.k - 2) .ECALL ++
-  [.ADDI .x12 .x25 0, .ECALL, .LHU .x31 .x25 28, .AND .x31 .x31 .x27, .SW .x25 .x31 28,
-   .ADDI .x24 .x24 4032, .ADDI .x25 .x25 4064]
+  [.ADDI .x12 .x25 (BitVec.ofNat 12 (immDst u)), .ECALL,
+   .LHU .x31 .x25 (BitVec.ofNat 12 (immMask u)),
+   .AND .x31 .x31 .x27,
+   .SW .x25 .x31 (BitVec.ofNat 12 (immMask u))]
 
 def edgeInstrs (s : Spec) : List Instr :=
-  [.ADDI .x26 .x26 4095,
-   .BNE .x26 .x0 (BitVec.ofNat 13 (8192 - 4 * (16 * iterLen s + 1)))]
+  [.ADDI .x24 .x24 (BitVec.ofNat 12 (4096 - 64 * s.unroll)),
+   .ADDI .x25 .x25 (BitVec.ofNat 12 (4096 - 32 * s.unroll)),
+   .ADDI .x26 .x26 4095,
+   .BNE .x26 .x0 (BitVec.ofNat 13 (8192 - 4 * (s.unroll * iterLen s + 3)))]
 
 def epiInstrs : List Instr :=
-  [.ADDI .x10 .x24 0, .ADDI .x12 .x25 0, .JAL .x0 (BitVec.ofNat 21 (4 * (259722 - 220728)))]
+  [.ADDI .x10 .x24 0, .ADDI .x12 .x25 0, .JAL .x0 (BitVec.ofNat 21 (4 * (259722 - 222214)))]
 
 private def checkDec (ws : List (BitVec 32)) (ins : List Instr) : Bool :=
   ws.length == ins.length &&
@@ -62,11 +68,11 @@ theorem init_dec  : checkDec hardInitWords initInstrs = true := by decide +kerne
 theorem epi_dec   : checkDec hardEpiWords epiInstrs = true := by decide +kernel
 theorem setup_dec : specs.all (fun s => checkDec (hardSetupWords s) (setupInstrs s)) = true := by decide +kernel
 theorem edge_dec  : specs.all (fun s => checkDec (hardEdgeWords s) (edgeInstrs s)) = true := by decide +kernel
-theorem iter_dec  : specs.all (fun s => checkDec (hardIterWords s) (iterInstrs s)) = true := by decide +kernel
+theorem iter_dec  : specs.all (fun s => (List.range s.unroll).all (fun u => checkDec (hardIterWords s u) (iterInstrs s u))) = true := by decide +kernel
 
-def levelSteps (s : Spec) : Nat := 5 + (s.cnt / 16) * (16 * iterLen s + 2)
+def levelSteps (s : Spec) : Nat := 5 + (s.cnt / s.unroll) * (s.unroll * iterLen s + 4)
 def totalSteps : Nat := 7 + (specs.map levelSteps).sum + 3
-theorem exact_steps : totalSteps = 484365 ∧ totalSteps + 7 * totalCalls = 1570317 := by decide
+theorem exact_steps : totalSteps = 419373 ∧ totalSteps + 7 * totalCalls = 1505325 := by decide
 
 theorem fetch_from_slice (base j : Nat) (ws : List (BitVec 32)) (ins : List Instr)
     (heq : sliceEq base ws = true) (hdec : checkDec ws ins = true)
@@ -91,31 +97,112 @@ theorem fetch_from_slice (base j : Nat) (ws : List (BitVec 32)) (ins : List Inst
     cases op <;> simp [List.getElem?_eq_getElem hjw, e] at hd ⊢
     exact hd
 
-private theorem spec_iter_eq (s : Spec) (hs : s ∈ specs) (u : Nat) (hu : u < 16) :
-    sliceEq (s.startPC + 5 + u * iterLen s) (hardIterWords s) = true := by
-  have c0 := iter_code_eq_0_3
-  have c4 := iter_code_eq_4_7
-  have c8 := iter_code_eq_8_11
-  have c12 := iter_code_eq_12_15
-  simp only [List.all_eq_true] at c0 c4 c8 c12
-  by_cases h4 : u < 4
-  · exact c0 s hs u (List.mem_range.mpr h4)
-  · by_cases h8 : u < 8
-    · have h := c4 s hs (u - 4) (List.mem_range.mpr (by omega))
-      rw [show u - 4 + 4 = u by omega] at h; exact h
-    · by_cases h12 : u < 12
-      · have h := c8 s hs (u - 8) (List.mem_range.mpr (by omega))
-        rw [show u - 8 + 8 = u by omega] at h; exact h
-      · have h := c12 s hs (u - 12) (List.mem_range.mpr (by omega))
-        rw [show u - 12 + 12 = u by omega] at h; exact h
+private theorem spec_iter_eq (s : Spec) (hs : s ∈ specs) (u : Nat) (hu : u < s.unroll) :
+    sliceEq (s.startPC + 5 + u * iterLen s) (hardIterWords s u) = true := by
+  have hun : s.unroll ≤ 32 := by
+    simp only [specs, List.mem_cons, List.not_mem_nil, or_false] at hs
+    rcases hs with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> decide
+  have c0 := iter_code_eq_0_7
+  have c8 := iter_code_eq_8_15
+  have c16 := iter_code_eq_16_23
+  have c24 := iter_code_eq_24_31
+  simp only [List.all_eq_true] at c0 c8 c16 c24
+  have unwrap (hchk : checkIter s u = true) : sliceEq (s.startPC + 5 + u * iterLen s) (hardIterWords s u) = true := by
+    simpa [checkIter, hu] using hchk
+  by_cases h8 : u < 8
+  · exact unwrap (c0 s hs u (List.mem_range.mpr h8))
+  · by_cases h16 : u < 16
+    · have h := c8 s hs (u - 8) (List.mem_range.mpr (by omega))
+      rw [show u - 8 + 8 = u by omega] at h; exact unwrap h
+    · by_cases h24 : u < 24
+      · have h := c16 s hs (u - 16) (List.mem_range.mpr (by omega))
+        rw [show u - 16 + 16 = u by omega] at h; exact unwrap h
+      · have h := c24 s hs (u - 24) (List.mem_range.mpr (by omega))
+        rw [show u - 24 + 24 = u by omega] at h; exact unwrap h
+
+private theorem spec_iter_dec (s : Spec) (hs : s ∈ specs) (u : Nat) (hu : u < s.unroll) :
+    checkDec (hardIterWords s u) (iterInstrs s u) = true := by
+  have hd := iter_dec
+  simp only [List.all_eq_true] at hd
+  exact hd s hs u (List.mem_range.mpr hu)
 
 theorem spec_props (s : Spec) (hs : s ∈ specs) :
-    s.startPC + 5 + 16 * iterLen s + 2 ≤ 220726 ∧ 2 ≤ s.k ∧ s.k ≤ 24 ∧
+    s.startPC + 5 + s.unroll * iterLen s + 4 ≤ 222212 ∧ 2 ≤ s.k ∧ s.k ≤ 24 ∧
     1 ≤ s.b - 224 ∧ s.b - 224 ≤ 14 ∧ s.mask = 2^(s.b - 224) - 1 ∧
-    s.cnt = 2^s.d ∧ 16 ≤ s.cnt ∧ s.cnt % 16 = 0 ∧ 8 ≤ s.d ∧ s.d ≤ 14 ∧
+    s.cnt = 2^s.d ∧ s.unroll ≤ s.cnt ∧ s.cnt % s.unroll = 0 ∧ 8 ≤ s.d ∧ s.d ≤ 14 ∧
     s.h.val = s.d - 8 ∧ k s.h = s.k ∧ b s.h = s.b := by
   simp only [specs, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> decide
+
+theorem spec_unroll_bounds (s : Spec) (hs : s ∈ specs) :
+    16 ≤ s.unroll ∧ s.unroll ≤ 32 := by
+  simp only [specs, List.mem_cons, List.not_mem_nil, or_false] at hs
+  rcases hs with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> decide
+
+theorem signExtend12_neg (k : Nat) (hk : 0 < k) (hhi : k ≤ 2048) :
+    signExtend12 (BitVec.ofNat 12 (4096 - k)) = BitVec.ofNat 64 (2^64 - k) := by
+  apply BitVec.eq_of_toNat_eq
+  unfold signExtend12
+  have hmsb : (BitVec.ofNat 12 (4096 - k)).msb = true := by
+    rw [BitVec.msb_eq_true_iff_two_mul_ge, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega
+  rw [BitVec.toNat_signExtend]
+  simp [hmsb, BitVec.toNat_setWidth, BitVec.toNat_ofNat]; omega
+
+theorem x24_shTag_addr (nb u : Nat) (hu : u < 32) (hle : u ≤ nb) (hhi : nb < 65536) :
+    wordAddress (treeWord (2 * nb)) + signExtend12 (BitVec.ofNat 12 (immShTag u)) =
+      BitVec.ofNat 64 (8 * treeWord (2 * (nb - u)) + 62) := by
+  unfold wordAddress treeWord immShTag
+  apply BitVec.eq_of_toNat_eq
+  by_cases h0 : u = 0
+  · subst h0
+    have hse : signExtend12 (BitVec.ofNat 12 ((4096 + 62 - 64 * 0) % 4096)) = BitVec.ofNat 64 62 := by decide
+    rw [hse, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]; omega
+  · have hmod : (4096 + 62 - 64 * u) % 4096 = 4096 - (64 * u - 62) := by omega
+    rw [hmod, signExtend12_neg (64 * u - 62) (by omega) (by omega),
+      BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+    omega
+
+theorem x24_src_addr (nb u : Nat) (hu : u ≤ 32) (hle : u ≤ nb) (hhi : nb < 65536) :
+    wordAddress (treeWord (2 * nb)) + signExtend12 (BitVec.ofNat 12 ((4096 - 64 * u) % 4096)) =
+      wordAddress (treeWord (2 * (nb - u))) := by
+  unfold wordAddress treeWord
+  apply BitVec.eq_of_toNat_eq
+  by_cases h0 : u = 0
+  · subst h0
+    have hse : signExtend12 (BitVec.ofNat 12 ((4096 - 64 * 0) % 4096)) = BitVec.ofNat 64 0 := by decide
+    rw [hse, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]; omega
+  · have hmod : (4096 - 64 * u) % 4096 = 4096 - 64 * u := by omega
+    rw [hmod, signExtend12_neg (64 * u) (by omega) (by omega),
+      BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+    omega
+
+theorem x25_dst_addr (nb u : Nat) (hu : u ≤ 32) (hle : u ≤ nb) (hhi : nb < 65536) :
+    wordAddress (treeWord nb) + signExtend12 (BitVec.ofNat 12 ((4096 - 32 * u) % 4096)) =
+      wordAddress (treeWord (nb - u)) := by
+  unfold wordAddress treeWord
+  apply BitVec.eq_of_toNat_eq
+  by_cases h0 : u = 0
+  · subst h0
+    have hse : signExtend12 (BitVec.ofNat 12 ((4096 - 32 * 0) % 4096)) = BitVec.ofNat 64 0 := by decide
+    rw [hse, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]; omega
+  · have hmod : (4096 - 32 * u) % 4096 = 4096 - 32 * u := by omega
+    rw [hmod, signExtend12_neg (32 * u) (by omega) (by omega),
+      BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+    omega
+
+theorem x25_mask_addr (nb u : Nat) (hu : u < 32) (hle : u ≤ nb) (hhi : nb < 65536) :
+    wordAddress (treeWord nb) + signExtend12 (BitVec.ofNat 12 (immMask u)) =
+      BitVec.ofNat 64 (8 * treeWord (nb - u) + 28) := by
+  unfold wordAddress treeWord immMask
+  apply BitVec.eq_of_toNat_eq
+  by_cases h0 : u = 0
+  · subst h0
+    have hse : signExtend12 (BitVec.ofNat 12 ((4096 + 28 - 32 * 0) % 4096)) = BitVec.ofNat 64 28 := by decide
+    rw [hse, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]; omega
+  · have hmod : (4096 + 28 - 32 * u) % 4096 = 4096 - (32 * u - 28) := by omega
+    rw [hmod, signExtend12_neg (32 * u - 28) (by omega) (by omega),
+      BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+    omega
 
 /-! ### Step & composition helpers -/
 
@@ -338,58 +425,60 @@ private theorem hardStore_low_word (h : H) (y : BitVec 256) (k : Nat) (hk : k < 
     show 64 * k + i < 256 by omega, Nat.testBit_mod_two_pow, show 64 * k + i < b h by omega]
   exact BitVec.getLsbD_eq_getElem (show 64 * k + i < 256 by omega)
 
-/-! ### Masking tail (`LHU x31, 28(x25); AND x31, x31, x27; SW x25, x31, 28`) -/
+/-! ### Masking tail (`LHU x31, (28-32*u)(x25); AND x31, x31, x27; SW x25, x31, (28-32*u)`) -/
 
-def maskParent (s : MachineState) (n : Nat) (sp : Spec) (y : BitVec 256) : MachineState :=
-  execInstrBr (execInstrBr (execInstrBr (writeBits s (wordAddress (treeWord n)) y)
-    (.LHU .x31 .x25 28)) (.AND .x31 .x31 .x27)) (.SW .x25 .x31 28)
+def maskParent (s : MachineState) (nb u : Nat) (sp : Spec) (y : BitVec 256) : MachineState :=
+  execInstrBr (execInstrBr (execInstrBr (writeBits s (wordAddress (treeWord (nb - u))) y)
+    (.LHU .x31 .x25 (BitVec.ofNat 12 (immMask u)))) (.AND .x31 .x31 .x27))
+    (.SW .x25 .x31 (BitVec.ofNat 12 (immMask u)))
 
-theorem maskParent_mem (s : MachineState) (n : Nat) (sp : Spec) (hsp : sp ∈ specs) (y : BitVec 256)
-    (bound : n < 2^24)
-    (hx25 : s.getReg .x25 = wordAddress (treeWord n))
+theorem maskParent_mem (s : MachineState) (nb u : Nat) (sp : Spec) (hsp : sp ∈ specs) (y : BitVec 256)
+    (hu : u < 32) (hle : u ≤ nb) (bound : nb < 65536)
+    (hx25 : s.getReg .x25 = wordAddress (treeWord nb))
     (hx27 : s.getReg .x27 = BitVec.ofNat 64 sp.mask) :
-    (maskParent s n sp y).mem = (writeBits s (wordAddress (treeWord n)) (Rows.hardStore sp.h y)).mem := by
+    (maskParent s nb u sp y).mem = (writeBits s (wordAddress (treeWord (nb - u))) (Rows.hardStore sp.h y)).mem := by
   have props := spec_props sp hsp
+  let n := nb - u
   let base := 8 * treeWord n
   have aligned : base % 8 = 0 := by unfold base treeWord; omega
   have addr : wordAddress (treeWord n) = BitVec.ofNat 64 base := rfl
   let t := writeBits s (wordAddress (treeWord n)) y
-  let u := execInstrBr t (.LHU .x31 .x25 28)
-  let v := execInstrBr u (.AND .x31 .x31 .x27)
-  have tx25 : t.getReg .x25 = BitVec.ofNat 64 base := by
-    simp only [t, writeBits_register, hx25, addr]
+  let u1 := execInstrBr t (.LHU .x31 .x25 (BitVec.ofNat 12 (immMask u)))
+  let v := execInstrBr u1 (.AND .x31 .x31 .x27)
+  have tx25 : t.getReg .x25 = wordAddress (treeWord nb) := by
+    simp only [t, writeBits_register, hx25]
   have tx27 : t.getReg .x27 = BitVec.ofNat 64 sp.mask := by
     simp only [t, writeBits_register, hx27]
-  have address : BitVec.ofNat 64 base + signExtend12 (28 : BitVec 12) = BitVec.ofNat 64 (base + 28) := by
-    change BitVec.ofNat 64 base + BitVec.ofNat 64 28 = _; rw [← BitVec.ofNat_add]
+  have address : wordAddress (treeWord nb) + signExtend12 (BitVec.ofNat 12 (immMask u)) = BitVec.ofNat 64 (base + 28) := by
+    simpa only [base, n] using x25_mask_addr nb u hu hle bound
   have dword : alignToDword (BitVec.ofNat 64 (base + 28)) = BitVec.ofNat 64 (base + 24) := by
-    rw [alignToDword_ofNat (base + 28) (by unfold base treeWord; omega)]; congr 1; omega
+    rw [alignToDword_ofNat (base + 28) (by unfold base n treeWord; omega)]; congr 1; omega
   have off2 : byteOffset (BitVec.ofNat 64 (base + 28)) / 2 = 2 := by
-    rw [byteOffset_ofNat (base + 28) (by unfold base treeWord; omega)]; omega
+    rw [byteOffset_ofNat (base + 28) (by unfold base n treeWord; omega)]; omega
   have off4 : byteOffset (BitVec.ofNat 64 (base + 28)) / 4 = 1 := by
-    rw [byteOffset_ofNat (base + 28) (by unfold base treeWord; omega)]; omega
+    rw [byteOffset_ofNat (base + 28) (by unfold base n treeWord; omega)]; omega
   have last : t.getMem (BitVec.ofNat 64 (base + 24)) = y.extractLsb' 192 64 := by
     have w := write_bits_digest (bits := 256) s base 0 y (by decide) (by decide)
     simp only [Nat.add_zero, Nat.mul_zero, BitVec.extractLsb'_eq_self] at w
     have ht' : t = writeBits s (BitVec.ofNat 64 base) y := rfl
     rw [← read_digest_word t base 3 aligned (by decide), ht', w]
-  have ux25 : u.getReg .x25 = BitVec.ofNat 64 base := by
-    simp only [u, execInstrBr, MachineState.getReg_setPC]; rw [MachineState.getReg_setReg_ne _ _ _ _ (by decide), tx25]
-  have ux27 : u.getReg .x27 = BitVec.ofNat 64 sp.mask := by
-    simp only [u, execInstrBr, MachineState.getReg_setPC]; rw [MachineState.getReg_setReg_ne _ _ _ _ (by decide), tx27]
-  have ux31 : u.getReg .x31 = (t.getHalfword (BitVec.ofNat 64 (base + 28))).zeroExtend 64 := by
-    simp only [u, execInstrBr, MachineState.getReg_setPC]; rw [MachineState.getReg_setReg_eq (by decide), tx25, address]
-  have vx25 : v.getReg .x25 = BitVec.ofNat 64 base := by
+  have ux25 : u1.getReg .x25 = wordAddress (treeWord nb) := by
+    simp only [u1, execInstrBr, MachineState.getReg_setPC]; rw [MachineState.getReg_setReg_ne _ _ _ _ (by decide), tx25]
+  have ux27 : u1.getReg .x27 = BitVec.ofNat 64 sp.mask := by
+    simp only [u1, execInstrBr, MachineState.getReg_setPC]; rw [MachineState.getReg_setReg_ne _ _ _ _ (by decide), tx27]
+  have ux31 : u1.getReg .x31 = (t.getHalfword (BitVec.ofNat 64 (base + 28))).zeroExtend 64 := by
+    simp only [u1, execInstrBr, MachineState.getReg_setPC]; rw [MachineState.getReg_setReg_eq (by decide), tx25, address]
+  have vx25 : v.getReg .x25 = wordAddress (treeWord nb) := by
     simp only [v, execInstrBr, MachineState.getReg_setPC]; rw [MachineState.getReg_setReg_ne _ _ _ _ (by decide), ux25]
-  have vx31 : v.getReg .x31 = u.getReg .x31 &&& u.getReg .x27 := by
+  have vx31 : v.getReg .x31 = u1.getReg .x31 &&& u1.getReg .x27 := by
     simp only [v, execInstrBr, MachineState.getReg_setPC]; exact MachineState.getReg_setReg_eq (by decide)
   have vmem (a : Word) : v.getMem a = t.getMem a := by
-    simp only [v, u, execInstrBr, MachineState.getMem_setPC, MachineState.getMem_setReg]
+    simp only [v, u1, execInstrBr, MachineState.getMem_setPC, MachineState.getMem_setReg]
   have val : (v.getReg .x31).truncate 32 =
       ((((extractHalfword (y.extractLsb' 192 64) 2).zeroExtend 64) &&& (BitVec.ofNat 64 sp.mask)).truncate 32) := by
     rw [vx31, ux31, ux27]; simp only [MachineState.getHalfword, dword, off2, last]
   funext q
-  change (execInstrBr v (.SW .x25 .x31 28)).getMem q =
+  change (execInstrBr v (.SW .x25 .x31 (BitVec.ofNat 12 (immMask u)))).getMem q =
     (writeBits s (BitVec.ofNat 64 base) (Rows.hardStore sp.h y)).getMem q
   simp only [execInstrBr, MachineState.getMem_setPC, MachineState.setWord32, vx25, address, dword, off4, val]
   by_cases lq : q = BitVec.ofNat 64 (base + 24)
@@ -415,7 +504,7 @@ theorem maskParent_mem (s : MachineState) (n : Nat) (sp : Spec) (hsp : sp ∈ sp
     · have away : ∀ i < 32, q ≠ alignToDword (BitVec.ofNat 64 base + BitVec.ofNat 64 i) := by
         intro i hi eq; apply sw
         refine ⟨i / 8, by omega, eq.trans ?_⟩
-        rw [← BitVec.ofNat_add, alignToDword_ofNat (base + i) (by unfold base treeWord; omega)]; congr 1; omega
+        rw [← BitVec.ofNat_add, alignToDword_ofNat (base + i) (by unfold base n treeWord; omega)]; congr 1; omega
       exact (writeBits_memory_outside s _ q y away).trans
         (writeBits_memory_outside s _ q (Rows.hardStore sp.h y) away).symm
 
@@ -579,7 +668,7 @@ theorem hard_setup_run (sp : Spec) (hsp : sp ∈ specs) (s : MachineState) (n : 
       ∃ t0 : BitVec 16, s.getMem 56 = t0 ++ (0 : BitVec 48))
     (pc : s.pc = wordPC sp.startPC) :
     W64.Seg.Runs img s (Pure.pure (afterSetup sp s)) 5 0 ∧
-    HardLvl (afterSetup sp s) sp n (sp.cnt / 16) ∧
+    HardLvl (afterSetup sp s) sp n (sp.cnt / sp.unroll) ∧
     (afterSetup sp s).pc = wordPC (sp.startPC + 5) ∧
     (∀ q : Word, q ≠ 56 → (afterSetup sp s).getMem q = s.getMem q) := by
   have props := spec_props sp hsp
@@ -602,7 +691,7 @@ theorem hard_setup_run (sp : Spec) (hsp : sp ∈ specs) (s : MachineState) (n : 
   set s4 := execInstrBr s3 (.SH .x14 .x17 62)
   have p4 : s4.pc = wordPC (sp.startPC + 4) := by rw [ord_pc_add trivial, p3, wordPC_add4]
   have r4 := step1 (by simpa [setupInstrs] using f 4 (by decide) s4 p4) (ord_step trivial rfl)
-  set s5 := execInstrBr s4 (.ADDI .x26 .x0 (BitVec.ofNat 12 (sp.cnt / 16)))
+  set s5 := execInstrBr s4 (.ADDI .x26 .x0 (BitVec.ofNat 12 (sp.cnt / sp.unroll)))
   have hrun : W64.Seg.Runs img s (Pure.pure (afterSetup sp s)) 5 0 := by
     unfold afterSetup setupInstrs; simp only [List.foldl_cons, List.foldl_nil]
     exact seq_runs r0 (seq_runs r1 (seq_runs r2 (seq_runs r3 r4)))
@@ -641,7 +730,7 @@ theorem hard_setup_run (sp : Spec) (hsp : sp ∈ specs) (s : MachineState) (n : 
     have h62 : (0 : Word) + signExtend12 62 = BitVec.ofNat 64 62 := by decide
     rw [h62, setHalfword_dword_ne _ 62 _ q (by decide) (by decide) hq]
     simp [s3, s2, s1, execInstrBr, MachineState.getMem_setPC, MachineState.getMem_setReg]
-  have hcnt_lt : sp.cnt / 16 < 2048 := by
+  have hcnt_lt : sp.cnt / sp.unroll < 2048 := by
     simp only [specs, List.mem_cons, List.not_mem_nil, or_false] at hsp
     rcases hsp with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> decide
   have s5_keep (q : Reg) (hq16 : q ≠ .x16) (hq17 : q ≠ .x17) (hq27 : q ≠ .x27) (hq26 : q ≠ .x26) :
@@ -669,7 +758,7 @@ theorem hard_setup_run (sp : Spec) (hsp : sp ∈ specs) (s : MachineState) (n : 
       simp [s5, s4, s3, s2, s1, execInstrBr, MachineState.getReg_setPC, TwoPermutationPrototype.Opening.getReg_setMem,
         getReg_setReg_any, getReg_x0_eq]
     rw [this]; apply BitVec.eq_of_toNat_eq; rw [signExtend12_ofNat_lt _ hmask_lt, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-  · have : s5.getReg .x26 = signExtend12 (BitVec.ofNat 12 (sp.cnt / 16)) := by
+  · have : s5.getReg .x26 = signExtend12 (BitVec.ofNat 12 (sp.cnt / sp.unroll)) := by
       simp [s5, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, getReg_x0_eq]
     rw [this]; apply BitVec.eq_of_toNat_eq; rw [signExtend12_ofNat_lt _ hcnt_lt, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   · exact ⟨(hother 32 (by decide)).trans m32, (hother 40 (by decide)).trans m40,
@@ -697,7 +786,7 @@ theorem counted_contCalls (o : Oracle) (sp : Spec) (m : Nat) (s : MachineState) 
     rfl
 
 theorem cont_calls_run (sp : Spec) (hsp : sp ∈ specs) (u m off fuel : Nat)
-    (hu : u < 16) (hm : off + m ≤ 5 + (sp.k - 2)) (hoff : 5 ≤ off)
+    (hu : u < sp.unroll) (hm : off + m ≤ 5 + (sp.k - 2)) (hoff : 5 ≤ off)
     (s : MachineState) (rb : HardBase s)
     (h10 : s.getReg .x10 = 0) (h12 : s.getReg .x12 = 0)
     (pc : s.pc = wordPC (sp.startPC + 5 + u * iterLen sp + off)) :
@@ -706,25 +795,27 @@ theorem cont_calls_run (sp : Spec) (hsp : sp ∈ specs) (u m off fuel : Nat)
           let z ← execute img fuel t true
           return z.charge (8 * m) m) := by
   have props := spec_props sp hsp
-  have hsd := (List.all_eq_true.mp iter_dec) sp hsp
+  have hsd := spec_iter_dec sp hsp u hu
   have hie := spec_iter_eq sp hsp u hu
   induction m generalizing off s with
   | zero => simp [contCallsTrace, Execution.charge]
   | succ m ih =>
     have hfit0 : sp.startPC + 5 + u * iterLen sp + off < 261375 := by
       have := props.1
-      have : (u + 1) * iterLen sp ≤ 16 * iterLen sp := Nat.mul_le_mul_right _ (by omega)
+      have : (u + 1) * iterLen sp ≤ sp.unroll * iterLen sp := Nat.mul_le_mul_right _ (by omega)
       rw [Nat.succ_mul] at this; unfold iterLen at *; omega
-    have hj : off < (iterInstrs sp).length := by simp [iterInstrs]; unfold iterLen at *; omega
-    have hinstr : (iterInstrs sp).getD off .EBREAK = .ECALL := by
-      have hlen5 : ([.SH .x24 .x16 62, .ADDI .x10 .x24 0, .ADDI .x12 .x14 0, .ECALL, .ADDI .x10 .x14 0] : List Instr).length = 5 := rfl
+    have hj : off < (iterInstrs sp u).length := by simp [iterInstrs]; unfold iterLen at *; omega
+    have hinstr : (iterInstrs sp u).getD off .EBREAK = .ECALL := by
+      have hlen5 : ([.SH .x24 .x16 (BitVec.ofNat 12 (immShTag u)),
+                     .ADDI .x10 .x24 (BitVec.ofNat 12 (immSrc u)),
+                     .ADDI .x12 .x14 0, .ECALL, .ADDI .x10 .x14 0] : List Instr).length = 5 := rfl
       have hlenR : (List.replicate (sp.k - 2) Instr.ECALL).length = sp.k - 2 := List.length_replicate
       unfold iterInstrs List.getD
       rw [List.getElem?_append_left (by rw [List.length_append, hlen5, hlenR]; omega),
           List.getElem?_append_right (by rw [hlen5]; omega)]
       simp [hlen5, show off - 5 < sp.k - 2 by omega]
     have hf : fetch img s = some (.base .ECALL) := by
-      have f0 := fetch_from_slice (sp.startPC + 5 + u * iterLen sp) off (hardIterWords sp) (iterInstrs sp) hie hsd hj hfit0 s pc
+      have f0 := fetch_from_slice (sp.startPC + 5 + u * iterLen sp) off (hardIterWords sp u) (iterInstrs sp u) hie hsd hj hfit0 s pc
       rwa [hinstr] at f0
     rw [show m + 1 + fuel = (m + fuel) + 1 by omega,
       compress_call_at s 0 0 (m + fuel) (by decide) (by decide) (by unfold MEMORY_BYTES; decide) (by unfold MEMORY_BYTES; decide)
@@ -826,26 +917,32 @@ theorem cont_calls_chain (o : Oracle) (h : H) (m : Nat) (s : MachineState)
 
 /-! ### `hard_iter_run` (`iterLen sp` steps, `sp.k` calls -> `iterCycles sp` cycles) -/
 
-def iterTrace (sp : Spec) (n : Nat) (s : MachineState) : W64.Seg.Trace := do
-  let s1 := execInstrBr (execInstrBr (execInstrBr s (.SH .x24 .x16 62)) (.ADDI .x10 .x24 0)) (.ADDI .x12 .x14 0)
-  let y0 ← World.query (.inr (.inl (readBuffer s1 (8 * treeWord (2 * n)) 64)))
+def iterTrace (sp : Spec) (u nb : Nat) (s : MachineState) : W64.Seg.Trace := do
+  let s1 := execInstrBr (execInstrBr (execInstrBr s
+    (.SH .x24 .x16 (BitVec.ofNat 12 (immShTag u))))
+    (.ADDI .x10 .x24 (BitVec.ofNat 12 (immSrc u))))
+    (.ADDI .x12 .x14 0)
+  let y0 ← World.query (.inr (.inl (readBuffer s1 (8 * treeWord (2 * (nb - u))) 64)))
   let s2 := execInstrBr (writeBits s1 0 y0) (.ADDI .x10 .x14 0)
   let s3 ← contCallsTrace sp (sp.k - 2) s2
-  let s4 := execInstrBr s3 (.ADDI .x12 .x25 0)
+  let s4 := execInstrBr s3 (.ADDI .x12 .x25 (BitVec.ofNat 12 (immDst u)))
   let yLast ← World.query (.inr (.inl (readBuffer s4 0 64)))
-  return execInstrBr (execInstrBr (maskParent s4 n sp yLast) (.ADDI .x24 .x24 4032)) (.ADDI .x25 .x25 4064)
+  return maskParent s4 nb u sp yLast
 
-def fixedIter (o : Oracle) (sp : Spec) (n : Nat) (s : MachineState) : MachineState :=
-  let s1 := execInstrBr (execInstrBr (execInstrBr s (.SH .x24 .x16 62)) (.ADDI .x10 .x24 0)) (.ADDI .x12 .x14 0)
-  let y0 := o.compression (readBuffer s1 (8 * treeWord (2 * n)) 64)
+def fixedIter (o : Oracle) (sp : Spec) (u nb : Nat) (s : MachineState) : MachineState :=
+  let s1 := execInstrBr (execInstrBr (execInstrBr s
+    (.SH .x24 .x16 (BitVec.ofNat 12 (immShTag u))))
+    (.ADDI .x10 .x24 (BitVec.ofNat 12 (immSrc u))))
+    (.ADDI .x12 .x14 0)
+  let y0 := o.compression (readBuffer s1 (8 * treeWord (2 * (nb - u))) 64)
   let s2 := execInstrBr (writeBits s1 0 y0) (.ADDI .x10 .x14 0)
   let s3 := fixedContCalls o (sp.k - 2) s2
-  let s4 := execInstrBr s3 (.ADDI .x12 .x25 0)
+  let s4 := execInstrBr s3 (.ADDI .x12 .x25 (BitVec.ofNat 12 (immDst u)))
   let yLast := o.compression (readBuffer s4 0 64)
-  execInstrBr (execInstrBr (maskParent s4 n sp yLast) (.ADDI .x24 .x24 4032)) (.ADDI .x25 .x25 4064)
+  maskParent s4 nb u sp yLast
 
-theorem counted_iter (o : Oracle) (sp : Spec) (hsp : sp ∈ specs) (n : Nat) (s : MachineState) :
-    o.run (iterTrace sp n s) = Pure.pure (fixedIter o sp n s, sp.k) := by
+theorem counted_iter (o : Oracle) (sp : Spec) (hsp : sp ∈ specs) (u nb : Nat) (s : MachineState) :
+    o.run (iterTrace sp u nb s) = Pure.pure (fixedIter o sp u nb s, sp.k) := by
   have hk : 2 ≤ sp.k := (spec_props sp hsp).2.1
   unfold iterTrace fixedIter
   dsimp only
@@ -857,44 +954,53 @@ theorem counted_iter (o : Oracle) (sp : Spec) (hsp : sp ∈ specs) (n : Nat) (s 
   · rfl
   · simpa only [Nat.add_assoc] using hsum
 
-theorem hard_iter_run (sp : Spec) (hsp : sp ∈ specs) (u n rem : Nat)
-    (hu : u < 16) (hn : 0 < n) (hhi : n < 65536) (s : MachineState)
-    (st : HardLvl s sp n rem)
+theorem hard_iter_run (sp : Spec) (hsp : sp ∈ specs) (u nb rem : Nat)
+    (hu : u < sp.unroll) (hle : u < nb) (hhi : nb < 65536) (s : MachineState)
+    (st : HardLvl s sp nb rem)
     (pc : s.pc = wordPC (sp.startPC + 5 + u * iterLen sp)) :
-    W64.Seg.Runs img s (iterTrace sp n s) (iterLen sp) sp.k := by
+    W64.Seg.Runs img s (iterTrace sp u nb s) (iterLen sp) sp.k := by
   have props := spec_props sp hsp
+  have hun := spec_unroll_bounds sp hsp
+  have hu32 : u < 32 := by omega
   have hie := spec_iter_eq sp hsp u hu
-  have hsd := (List.all_eq_true.mp iter_dec) sp hsp
+  have hsd := spec_iter_dec sp hsp u hu
+  let n := nb - u
+  have hn_pos : 0 < n := by unfold n; omega
+  have hn_hi : n < 65536 := by unfold n; omega
   let base := sp.startPC + 5 + u * iterLen sp
-  have hfit : base + iterLen sp ≤ 220726 := by
+  have hfit : base + iterLen sp ≤ 222212 := by
     have := props.1; dsimp [base]
-    have : (u + 1) * iterLen sp ≤ 16 * iterLen sp := Nat.mul_le_mul_right _ (by omega)
+    have : (u + 1) * iterLen sp ≤ sp.unroll * iterLen sp := Nat.mul_le_mul_right _ (by omega)
     rw [Nat.succ_mul] at this; omega
-  have hlen : (iterInstrs sp).length = iterLen sp := by simp [iterInstrs, iterLen]; omega
+  have hlen : (iterInstrs sp u).length = iterLen sp := by simp [iterInstrs, iterLen]; omega
   have f (j : Nat) (hj : j < iterLen sp) (x : MachineState) (hx : x.pc = wordPC (base + j)) :=
-    fetch_from_slice base j (hardIterWords sp) (iterInstrs sp) hie hsd (by omega) (by omega) x hx
-  have hval24 : accessValid (s.getReg .x24 + signExtend12 62) 2 = true := by
-    rw [st.x24]; change accessValid (BitVec.ofNat 64 (8 * treeWord (2 * n)) + BitVec.ofNat 64 62) 2 = true
-    rw [← BitVec.ofNat_add, show 8 * treeWord (2 * n) + 62 = 8 * treeWord (2 * n + 1) + 30 by unfold treeWord; omega]
+    fetch_from_slice base j (hardIterWords sp u) (iterInstrs sp u) hie hsd (by omega) (by omega) x hx
+  have hval24 : accessValid (s.getReg .x24 + signExtend12 (BitVec.ofNat 12 (immShTag u))) 2 = true := by
+    rw [st.x24, x24_shTag_addr nb u hu32 (by omega) hhi]
+    rw [show 8 * treeWord (2 * (nb - u)) + 62 = 8 * treeWord (2 * n + 1) + 30 by unfold n treeWord; omega]
     exact node_valid (2 * n + 1) 30 2 (by omega) (by decide) (by decide) (Or.inl rfl)
+  let preList : List Instr :=
+    [.SH .x24 .x16 (BitVec.ofNat 12 (immShTag u)),
+     .ADDI .x10 .x24 (BitVec.ofNat 12 (immSrc u)),
+     .ADDI .x12 .x14 0, .ECALL, .ADDI .x10 .x14 0]
   have hfi_pre (j : Nat) (hj : j < 5) (x : MachineState) (hx : x.pc = wordPC (base + j)) :
-      fetch img x = some (.base (([.SH .x24 .x16 62, .ADDI .x10 .x24 0, .ADDI .x12 .x14 0, .ECALL, .ADDI .x10 .x14 0] : List Instr).getD j .EBREAK)) := by
+      fetch img x = some (.base (preList.getD j .EBREAK)) := by
     have f0 := f j (by unfold iterLen; omega) x hx
-    have heq : (iterInstrs sp).getD j .EBREAK =
-        ([.SH .x24 .x16 62, .ADDI .x10 .x24 0, .ADDI .x12 .x14 0, .ECALL, .ADDI .x10 .x14 0] : List Instr).getD j .EBREAK := by
-      have hlen5 : ([.SH .x24 .x16 62, .ADDI .x10 .x24 0, .ADDI .x12 .x14 0, .ECALL, .ADDI .x10 .x14 0] : List Instr).length = 5 := rfl
+    have heq : (iterInstrs sp u).getD j .EBREAK = preList.getD j .EBREAK := by
+      have hlen5 : preList.length = 5 := rfl
       have hlenR : (List.replicate (sp.k - 2) Instr.ECALL).length = sp.k - 2 := List.length_replicate
       unfold iterInstrs List.getD
+      change (preList ++ List.replicate (sp.k - 2) Instr.ECALL ++ _)[j]?.getD .EBREAK = _
       rw [List.getElem?_append_left (by rw [List.length_append, hlen5, hlenR]; omega),
           List.getElem?_append_left (by rw [hlen5]; omega)]
     rwa [heq] at f0
-  have r0 := step1 (by simpa using hfi_pre 0 (by decide) s (by simpa using pc)) (ord_step trivial (by simpa [memoryArgumentsValid, memAccess] using hval24))
-  set t0 := execInstrBr s (.SH .x24 .x16 62)
+  have r0 := step1 (by simpa [preList] using hfi_pre 0 (by decide) s (by simpa using pc)) (ord_step trivial (by simpa [memoryArgumentsValid, memAccess] using hval24))
+  set t0 := execInstrBr s (.SH .x24 .x16 (BitVec.ofNat 12 (immShTag u)))
   have pt0 : t0.pc = wordPC (base + 1) := by rw [ord_pc_add trivial, pc, wordPC_add4]
-  have r1 := step1 (by simpa using hfi_pre 1 (by decide) t0 pt0) (ord_step trivial rfl)
-  set t1 := execInstrBr t0 (.ADDI .x10 .x24 0)
+  have r1 := step1 (by simpa [preList] using hfi_pre 1 (by decide) t0 pt0) (ord_step trivial rfl)
+  set t1 := execInstrBr t0 (.ADDI .x10 .x24 (BitVec.ofNat 12 (immSrc u)))
   have pt1 : t1.pc = wordPC (base + 2) := by rw [ord_pc_add trivial, pt0, wordPC_add4]
-  have r2 := step1 (by simpa using hfi_pre 2 (by decide) t1 pt1) (ord_step trivial rfl)
+  have r2 := step1 (by simpa [preList] using hfi_pre 2 (by decide) t1 pt1) (ord_step trivial rfl)
   set s1 := execInstrBr t1 (.ADDI .x12 .x14 0)
   have ps1 : s1.pc = wordPC (base + 3) := by rw [ord_pc_add trivial, pt1, wordPC_add4]
   have s1_keep (q : Reg) (h10 : q ≠ .x10) (h12 : q ≠ .x12) : s1.getReg q = s.getReg q := by
@@ -904,9 +1010,10 @@ theorem hard_iter_run (sp : Spec) (hsp : sp ∈ specs) (u n rem : Nat)
   have hs1_11 : s1.getReg .x11 = 64 := (s1_keep .x11 (by decide) (by decide)).trans st.width
   have hs1_13 : s1.getReg .x13 = 0 := (s1_keep .x13 (by decide) (by decide)).trans st.kind
   have hs1_10 : s1.getReg .x10 = BitVec.ofNat 64 (8 * treeWord (2 * n)) := by
-    have : s1.getReg .x10 = t0.getReg .x24 + signExtend12 0 := by
+    have : s1.getReg .x10 = t0.getReg .x24 + signExtend12 (BitVec.ofNat 12 (immSrc u)) := by
       simp [s1, t1, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any]
-    rw [this]; simp [t0, execInstrBr, TwoPermutationPrototype.Opening.getReg_setMem, st.x24, wordAddress, signExtend12]
+    rw [this]; simp only [t0, execInstrBr, MachineState.getReg_setPC, getReg_setHalfword, st.x24]
+    simpa only [immSrc, n, wordAddress] using x24_src_addr nb u (by omega) (by omega) hhi
   have hs1_12 : s1.getReg .x12 = BitVec.ofNat 64 0 := by
     have : s1.getReg .x12 = t1.getReg .x14 + signExtend12 0 := by
       simp [s1, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any]
@@ -914,13 +1021,13 @@ theorem hard_iter_run (sp : Spec) (hsp : sp ∈ specs) (u n rem : Nat)
       getReg_setReg_any, st.x14, signExtend12]
   have pre := seq_runs r0 (seq_runs r1 r2)
   intro fuel
-  rw [show iterLen sp + fuel = (1 + (1 + 1)) + (1 + (1 + ((sp.k - 2) + (1 + (1 + (5 + fuel)))))) by unfold iterLen; omega]
-  rw [pre (1 + (1 + ((sp.k - 2) + (1 + (1 + (5 + fuel))))))]
+  rw [show iterLen sp + fuel = (1 + (1 + 1)) + (1 + (1 + ((sp.k - 2) + (1 + (1 + (3 + fuel)))))) by unfold iterLen; omega]
+  rw [pre (1 + (1 + ((sp.k - 2) + (1 + (1 + (3 + fuel))))))]
   simp only [pure_bind, show 1 + (1 + 1) + 7 * (0 + (0 + 0)) = 3 by decide, show 0 + (0 + 0) = 0 by decide]
   rw [show execInstrBr t1 (.ADDI .x12 .x14 0#12) = s1 from rfl]
   have hf3 : fetch img s1 = some (.base .ECALL) := by
-    simpa using hfi_pre 3 (by decide) s1 ps1
-  rw [show 1 + (1 + ((sp.k - 2) + (1 + (1 + (5 + fuel))))) = (1 + ((sp.k - 2) + (1 + (1 + (5 + fuel))))) + 1 by omega,
+    simpa [preList] using hfi_pre 3 (by decide) s1 ps1
+  rw [show 1 + (1 + ((sp.k - 2) + (1 + (1 + (3 + fuel))))) = (1 + ((sp.k - 2) + (1 + (1 + (3 + fuel))))) + 1 by omega,
     compress_call_at s1 (8 * treeWord (2 * n)) 0 _ (by unfold treeWord; omega) (by decide)
       (by unfold treeWord MEMORY_BYTES; omega) (by unfold MEMORY_BYTES; decide)
       hs1_5 hs1_11 hs1_13 hs1_10 hs1_12 hf3]
@@ -928,8 +1035,8 @@ theorem hard_iter_run (sp : Spec) (hsp : sp ∈ specs) (u n rem : Nat)
   apply bind_congr; intro y0
   set w0 := writeBits s1 0 y0
   have pw0 : w0.pc = wordPC (base + 4) := by rw [pc_writeBits, ps1, wordPC_add4]
-  have r4 := step1 (by simpa using hfi_pre 4 (by decide) w0 pw0) (ord_step trivial rfl)
-  rw [show writeBits s1 (0#64) y0 = w0 from rfl, r4 ((sp.k - 2) + (1 + (1 + (5 + fuel))))]
+  have r4 := step1 (by simpa [preList] using hfi_pre 4 (by decide) w0 pw0) (ord_step trivial rfl)
+  rw [show writeBits s1 (0#64) y0 = w0 from rfl, r4 ((sp.k - 2) + (1 + (1 + (3 + fuel))))]
   simp only [pure_bind, show 7 * 0 = 0 by decide, show 1 + 0 = 1 by decide]
   set s2 := execInstrBr w0 (.ADDI .x10 .x14 0)
   have ps2 : s2.pc = wordPC (base + 5) := by rw [ord_pc_add trivial, pw0, wordPC_add4]
@@ -949,112 +1056,104 @@ theorem hard_iter_run (sp : Spec) (hsp : sp ∈ specs) (u n rem : Nat)
   have hs2_12 : s2.getReg .x12 = 0 := by
     simp [s2, w0, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, writeBits_register, hs1_12]
   rw [show execInstrBr w0 (.ADDI .x10 .x14 0#12) = s2 from rfl,
-    cont_calls_run sp hsp u (sp.k - 2) 5 (1 + (1 + (5 + fuel))) hu (by omega) (by omega) s2 hs2_base hs2_10 hs2_12 ps2]
+    cont_calls_run sp hsp u (sp.k - 2) 5 (1 + (1 + (3 + fuel))) hu (by omega) (by omega) s2 hs2_base hs2_10 hs2_12 ps2]
   simp only [bind_assoc, pure_bind]
   apply bind_congr_of_forall_mem_support; intro s3 hs3
   obtain ⟨_, hr3, hp3⟩ := cont_calls_post sp (sp.k - 2) s2 s3 hs3
   have hps3 : s3.pc = wordPC (base + (5 + (sp.k - 2))) := by
     rw [hp3, ps2, wordPC, wordPC, ← BitVec.ofNat_add]; congr 1; omega
-  have hj_idx (d : Nat) (hd : d < 7) :
-      (iterInstrs sp).getD (5 + (sp.k - 2) + d) .EBREAK =
-        ([.ADDI .x12 .x25 0, .ECALL, .LHU .x31 .x25 28, .AND .x31 .x31 .x27, .SW .x25 .x31 28,
-          .ADDI .x24 .x24 4032, .ADDI .x25 .x25 4064] : List Instr).getD d .EBREAK := by
-    have hlen5 : ([.SH .x24 .x16 62, .ADDI .x10 .x24 0, .ADDI .x12 .x14 0, .ECALL, .ADDI .x10 .x14 0] : List Instr).length = 5 := rfl
+  let tailList : List Instr :=
+    [.ADDI .x12 .x25 (BitVec.ofNat 12 (immDst u)), .ECALL,
+     .LHU .x31 .x25 (BitVec.ofNat 12 (immMask u)),
+     .AND .x31 .x31 .x27,
+     .SW .x25 .x31 (BitVec.ofNat 12 (immMask u))]
+  have hj_idx (d : Nat) (hd : d < 5) :
+      (iterInstrs sp u).getD (5 + (sp.k - 2) + d) .EBREAK = tailList.getD d .EBREAK := by
+    have hlen5 : preList.length = 5 := rfl
     have hlenR : (List.replicate (sp.k - 2) Instr.ECALL).length = sp.k - 2 := List.length_replicate
     unfold iterInstrs List.getD
+    change (preList ++ List.replicate (sp.k - 2) Instr.ECALL ++ tailList)[5 + (sp.k - 2) + d]?.getD .EBREAK = _
     rw [List.getElem?_append_right (by rw [List.length_append, hlen5, hlenR]; omega)]
-    rw [show 5 + (sp.k - 2) + d - (([.SH .x24 .x16 62, .ADDI .x10 .x24 0, .ADDI .x12 .x14 0, .ECALL, .ADDI .x10 .x14 0] : List Instr) ++ List.replicate (sp.k - 2) Instr.ECALL).length = d by
+    rw [show 5 + (sp.k - 2) + d - (preList ++ List.replicate (sp.k - 2) Instr.ECALL).length = d by
       rw [List.length_append, hlen5, hlenR]; omega]
-  have htail_f (d : Nat) (hd : d < 7) (x : MachineState) (hx : x.pc = wordPC (base + (5 + (sp.k - 2) + d))) :
-      fetch img x = some (.base (([.ADDI .x12 .x25 0, .ECALL, .LHU .x31 .x25 28, .AND .x31 .x31 .x27, .SW .x25 .x31 28,
-        .ADDI .x24 .x24 4032, .ADDI .x25 .x25 4064] : List Instr).getD d .EBREAK)) := by
+  have htail_f (d : Nat) (hd : d < 5) (x : MachineState) (hx : x.pc = wordPC (base + (5 + (sp.k - 2) + d))) :
+      fetch img x = some (.base (tailList.getD d .EBREAK)) := by
     have f0 := f (5 + (sp.k - 2) + d) (by unfold iterLen; omega) x hx
     rwa [hj_idx d hd] at f0
-  have ra := step1 (by simpa using htail_f 0 (by decide) s3 (by simpa using hps3)) (ord_step trivial rfl)
-  rw [ra (1 + (5 + fuel))]
+  have ra := step1 (by simpa [tailList] using htail_f 0 (by decide) s3 (by simpa using hps3)) (ord_step trivial rfl)
+  rw [ra (1 + (3 + fuel))]
   simp only [pure_bind]
-  set s4 := execInstrBr s3 (.ADDI .x12 .x25 0)
+  set s4 := execInstrBr s3 (.ADDI .x12 .x25 (BitVec.ofNat 12 (immDst u)))
   have ps4 : s4.pc = wordPC (base + (5 + (sp.k - 2) + 1)) := by rw [ord_pc_add trivial, hps3, wordPC_add4]; congr 1
-  have hs4_x25 : s4.getReg .x25 = wordAddress (treeWord n) := by
+  have hs4_x25 : s4.getReg .x25 = wordAddress (treeWord nb) := by
     simp [s4, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hr3, s2_keep .x25 (by decide) (by decide), st.x25]
-  have hfe : fetch img s4 = some (.base .ECALL) := by simpa using htail_f 1 (by decide) s4 ps4
-  rw [show execInstrBr s3 (.ADDI .x12 .x25 0#12) = s4 from rfl, show 1 + (5 + fuel) = (5 + fuel) + 1 by omega,
-    compress_call_at s4 0 (8 * treeWord n) (5 + fuel) (by decide) (by unfold treeWord; omega)
+  have hs4_x12 : s4.getReg .x12 = BitVec.ofNat 64 (8 * treeWord n) := by
+    have : s4.getReg .x12 = s3.getReg .x25 + signExtend12 (BitVec.ofNat 12 (immDst u)) := by
+      simp [s4, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any]
+    rw [this, hr3 .x25, s2_keep .x25 (by decide) (by decide), st.x25]
+    simpa only [immDst, n, wordAddress] using x25_dst_addr nb u (by omega) (by omega) hhi
+  have hfe : fetch img s4 = some (.base .ECALL) := by simpa [tailList] using htail_f 1 (by decide) s4 ps4
+  rw [show 1 + (3 + fuel) = (3 + fuel) + 1 by omega,
+    compress_call_at s4 0 (8 * treeWord n) (3 + fuel) (by decide) (by unfold treeWord; omega)
       (by unfold MEMORY_BYTES; decide) (by unfold treeWord MEMORY_BYTES; omega)
       (by simp [s4, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hr3, hs2_base.h0])
       (by simp [s4, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hr3, hs2_base.width])
       (by simp [s4, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hr3, hs2_base.kind])
       (by simp [s4, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hr3, hs2_10])
-      (by rw [show s4.getReg .x12 = s4.getReg .x25 by simp [s4, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, signExtend12], hs4_x25]; rfl) hfe]
+      hs4_x12 hfe]
   simp only [bind_assoc, pure_bind]
   apply bind_congr; intro yLast
   set wL := writeBits s4 (wordAddress (treeWord n)) yLast
   have pwL : wL.pc = wordPC (base + (5 + (sp.k - 2) + 2)) := by rw [pc_writeBits, ps4, wordPC_add4]; congr 1
-  have hwL_x25 : wL.getReg .x25 = wordAddress (treeWord n) := by simp [wL, writeBits_register, hs4_x25]
-  have hval_lhu : accessValid (wL.getReg .x25 + signExtend12 28) 2 = true := by
-    rw [hwL_x25]; change accessValid (BitVec.ofNat 64 (8 * treeWord n) + BitVec.ofNat 64 28) 2 = true
-    rw [← BitVec.ofNat_add]; exact node_valid n 28 2 (by omega) (by decide) (by decide) (Or.inl rfl)
-  have hval_sw : accessValid (wL.getReg .x25 + signExtend12 28) 4 = true := by
-    rw [hwL_x25]; change accessValid (BitVec.ofNat 64 (8 * treeWord n) + BitVec.ofNat 64 28) 4 = true
-    rw [← BitVec.ofNat_add]; exact node_valid n 28 4 (by omega) (by decide) (by decide) (Or.inr (Or.inl rfl))
-  have rl := step1 (by simpa using htail_f 2 (by decide) wL pwL) (ord_step trivial (by simpa [memoryArgumentsValid, memAccess] using hval_lhu))
-  set u1 := execInstrBr wL (.LHU .x31 .x25 28)
+  have hwL_x25 : wL.getReg .x25 = wordAddress (treeWord nb) := by simp [wL, writeBits_register, hs4_x25]
+  have hval_lhu : accessValid (wL.getReg .x25 + signExtend12 (BitVec.ofNat 12 (immMask u))) 2 = true := by
+    rw [hwL_x25, x25_mask_addr nb u hu32 (by omega) hhi]
+    exact node_valid n 28 2 (by omega) (by decide) (by decide) (Or.inl rfl)
+  have hval_sw : accessValid (wL.getReg .x25 + signExtend12 (BitVec.ofNat 12 (immMask u))) 4 = true := by
+    rw [hwL_x25, x25_mask_addr nb u hu32 (by omega) hhi]
+    exact node_valid n 28 4 (by omega) (by decide) (by decide) (Or.inr (Or.inl rfl))
+  have rl := step1 (by simpa [tailList] using htail_f 2 (by decide) wL pwL) (ord_step trivial (by simpa [memoryArgumentsValid, memAccess] using hval_lhu))
+  set u1 := execInstrBr wL (.LHU .x31 .x25 (BitVec.ofNat 12 (immMask u)))
   have pu1 : u1.pc = wordPC (base + (5 + (sp.k - 2) + 3)) := by rw [ord_pc_add trivial, pwL, wordPC_add4]; congr 1
-  have rn := step1 (by simpa using htail_f 3 (by decide) u1 pu1) (ord_step trivial rfl)
+  have rn := step1 (by simpa [tailList] using htail_f 3 (by decide) u1 pu1) (ord_step trivial rfl)
   set u2 := execInstrBr u1 (.AND .x31 .x31 .x27)
   have pu2 : u2.pc = wordPC (base + (5 + (sp.k - 2) + 4)) := by rw [ord_pc_add trivial, pu1, wordPC_add4]; congr 1
-  have hu2_x25 : u2.getReg .x25 = wordAddress (treeWord n) := by
+  have hu2_x25 : u2.getReg .x25 = wordAddress (treeWord nb) := by
     simp [u2, u1, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hwL_x25]
-  have rsw := step1 (by simpa using htail_f 4 (by decide) u2 pu2) (ord_step trivial (by simpa [memoryArgumentsValid, memAccess, hu2_x25, hwL_x25] using hval_sw))
-  set u3 := maskParent s4 n sp yLast
-  have pu3 : u3.pc = wordPC (base + (5 + (sp.k - 2) + 5)) := by
-    have : u3 = execInstrBr u2 (.SW .x25 .x31 28) := rfl
-    rw [this, ord_pc_add trivial, pu2, wordPC_add4]; congr 1
-  have rd1 := step1 (by simpa using htail_f 5 (by decide) u3 pu3) (ord_step trivial rfl)
-  set u4 := execInstrBr u3 (.ADDI .x24 .x24 4032)
-  have pu4 : u4.pc = wordPC (base + (5 + (sp.k - 2) + 6)) := by rw [ord_pc_add trivial, pu3, wordPC_add4]; congr 1
-  have rd2 := step1 (by simpa using htail_f 6 (by decide) u4 pu4) (ord_step trivial rfl)
-  have tail5 := (seq_runs rl (seq_runs rn (seq_runs rsw (seq_runs rd1 rd2)))) fuel
-  simp only [Nat.reduceAdd, pure_bind] at tail5
-  rw [show writeBits s4 (BitVec.ofNat 64 (8 * treeWord n)) yLast = wL from rfl, tail5]
+  have rsw := step1 (by simpa [tailList] using htail_f 4 (by decide) u2 pu2) (ord_step trivial (by simpa [memoryArgumentsValid, memAccess, hu2_x25, hwL_x25] using hval_sw))
+  have tail3 := (seq_runs rl (seq_runs rn rsw)) fuel
+  simp only [Nat.reduceAdd, pure_bind] at tail3
+  rw [show writeBits s4 (BitVec.ofNat 64 (8 * treeWord n)) yLast = wL from rfl, tail3]
   simp only [bind_assoc, pure_bind]
   apply bind_congr; intro z
   apply congrArg Pure.pure; cases z; simp [Execution.charge]; unfold iterLen; omega
 
 /-! ### `hard_iter_post` -/
 
-theorem hard_iter_post (sp : Spec) (hsp : sp ∈ specs) (u n rem : Nat)
-    (hn : 0 < n) (hhi : n < 65536) (s t : MachineState)
-    (st : HardLvl s sp n rem)
+theorem hard_iter_post (sp : Spec) (hsp : sp ∈ specs) (u nb rem : Nat)
+    (hu : u < sp.unroll) (hle : u < nb) (hhi : nb < 65536) (s t : MachineState)
+    (st : HardLvl s sp nb rem)
     (pc : s.pc = wordPC (sp.startPC + 5 + u * iterLen sp))
-    (hit : t ∈ support (iterTrace sp n s)) :
-    HardLvl t sp (n - 1) rem ∧
+    (hit : t ∈ support (iterTrace sp u nb s)) :
+    HardLvl t sp nb rem ∧
     t.pc = wordPC (sp.startPC + 5 + (u + 1) * iterLen sp) := by
   have props := spec_props sp hsp
+  have hun := spec_unroll_bounds sp hsp
+  have hu32 : u < 32 := by omega
+  let n := nb - u
+  have hn : 0 < n := by unfold n; omega
   simp only [iterTrace, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hit
   obtain ⟨y0, _, s3, hs3, yLast, _, rfl⟩ := hit
   obtain ⟨hm3, hr3, hp3⟩ := cont_calls_post sp (sp.k - 2) _ s3 hs3
-  have dec64 (k : Nat) (hk : 1 ≤ k) : wordAddress (treeWord (2 * k)) + signExtend12 4032 = wordAddress (treeWord (2 * (k - 1))) := by
-    unfold wordAddress treeWord; apply BitVec.eq_of_toNat_eq
-    have : signExtend12 (4032 : BitVec 12) = BitVec.ofNat 64 (2^64 - 64) := by decide
-    rw [this, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
-    omega
-  have dec32 (k : Nat) (hk : 1 ≤ k) : wordAddress (treeWord k) + signExtend12 4064 = wordAddress (treeWord (k - 1)) := by
-    unfold wordAddress treeWord; apply BitVec.eq_of_toNat_eq
-    have : signExtend12 (4064 : BitVec 12) = BitVec.ofNat 64 (2^64 - 32) := by decide
-    rw [this, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
-    omega
+  let s4 := execInstrBr s3 (.ADDI .x12 .x25 (BitVec.ofNat 12 (immDst u)))
   have hkeep_mem (q : Word) (hq : q = 32 ∨ q = 40 ∨ q = 48 ∨ q = 56) :
-      (execInstrBr (execInstrBr (maskParent (execInstrBr s3 (.ADDI .x12 .x25 0)) n sp yLast)
-        (.ADDI .x24 .x24 4032)) (.ADDI .x25 .x25 4064)).getMem q = s.getMem q := by
-    have hs4x25 : (execInstrBr s3 (.ADDI .x12 .x25 0)).getReg .x25 = wordAddress (treeWord n) := by
-      simp [execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hr3, writeBits_register, TwoPermutationPrototype.Opening.getReg_setMem, st.x25]
-    have hs4x27 : (execInstrBr s3 (.ADDI .x12 .x25 0)).getReg .x27 = BitVec.ofNat 64 sp.mask := by
-      simp [execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hr3, writeBits_register, TwoPermutationPrototype.Opening.getReg_setMem, st.x27]
-    simp only [execInstrBr, MachineState.getMem_setPC, MachineState.getMem_setReg]
-    change (maskParent (execInstrBr s3 (.ADDI .x12 .x25 0)) n sp yLast).getMem q = s.getMem q
-    rw [show (maskParent _ _ _ _).getMem q = (writeBits _ _ _).getMem q from
-      congrFun (maskParent_mem _ n sp hsp yLast (by omega) hs4x25 hs4x27) q]
+      (maskParent s4 nb u sp yLast).getMem q = s.getMem q := by
+    have hs4x25 : s4.getReg .x25 = wordAddress (treeWord nb) := by
+      simp [s4, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hr3, writeBits_register, TwoPermutationPrototype.Opening.getReg_setMem, st.x25]
+    have hs4x27 : s4.getReg .x27 = BitVec.ofNat 64 sp.mask := by
+      simp [s4, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hr3, writeBits_register, TwoPermutationPrototype.Opening.getReg_setMem, st.x27]
+    rw [show (maskParent s4 nb u sp yLast).getMem q = (writeBits s4 (wordAddress (treeWord n)) (Rows.hardStore sp.h yLast)).getMem q from
+      congrFun (maskParent_mem s4 nb u sp hsp yLast hu32 (by omega) hhi hs4x25 hs4x27) q]
     rw [writeBits_memory_outside _ _ q _ (by
       intro i hi eq
       have hi' : i < 32 := by omega
@@ -1062,11 +1161,11 @@ theorem hard_iter_post (sp : Spec) (hsp : sp ∈ specs) (u n rem : Nat)
       have hqnat : q.toNat ≤ 56 := by rcases hq with rfl|rfl|rfl|rfl <;> decide
       have : (alignToDword (wordAddress (treeWord n) + BitVec.ofNat 64 i)).toNat = 8 * treeWord n + 8 * (i / 8) := by
         change (alignToDword (BitVec.ofNat 64 (8 * treeWord n) + BitVec.ofNat 64 i)).toNat = _
-        rw [← BitVec.ofNat_add, alignToDword_ofNat _ (by unfold treeWord; omega), BitVec.toNat_ofNat,
-          Nat.mod_eq_of_lt (by unfold treeWord; omega)]
-        unfold treeWord; omega
-      rw [this] at hv; unfold treeWord at hv; omega)]
-    simp only [execInstrBr, MachineState.getMem_setPC, MachineState.getMem_setReg]
+        rw [← BitVec.ofNat_add, alignToDword_ofNat _ (by unfold n treeWord; omega), BitVec.toNat_ofNat,
+          Nat.mod_eq_of_lt (by unfold n treeWord; omega)]
+        unfold n treeWord; omega
+      rw [this] at hv; unfold n treeWord at hv; omega)]
+    simp only [s4, execInstrBr, MachineState.getMem_setPC, MachineState.getMem_setReg]
     rw [hm3 q (by rcases hq with rfl|rfl|rfl|rfl <;> decide)
               (by rcases hq with rfl|rfl|rfl|rfl <;> decide)
               (by rcases hq with rfl|rfl|rfl|rfl <;> decide)
@@ -1082,82 +1181,61 @@ theorem hard_iter_post (sp : Spec) (hsp : sp ∈ specs) (u n rem : Nat)
           alignToDword_ofNat i (by omega), BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
       omega)]
     simp only [MachineState.getMem_setPC, MachineState.getMem_setReg]
-    rw [st.x24, show wordAddress (treeWord (2 * n)) + signExtend12 62 = BitVec.ofNat 64 (8 * treeWord (2 * n) + 62) by
-      unfold wordAddress; rw [show signExtend12 (62 : BitVec 12) = BitVec.ofNat 64 62 by decide, ← BitVec.ofNat_add]]
-    exact setHalfword_dword_ne s (8 * treeWord (2 * n) + 62) _ q (by unfold treeWord; omega)
-      (by unfold treeWord; omega) (by
+    rw [st.x24, x24_shTag_addr nb u hu32 (by omega) hhi]
+    exact setHalfword_dword_ne s (8 * treeWord (2 * n) + 62) _ q (by unfold n treeWord; omega)
+      (by unfold n treeWord; omega) (by
         intro eq; have hv := congrArg BitVec.toNat eq
         have hqnat : q.toNat ≤ 56 := by rcases hq with rfl|rfl|rfl|rfl <;> decide
-        rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by unfold treeWord; omega)] at hv
-        unfold treeWord at hv; omega)
+        rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by unfold n treeWord; omega)] at hv
+        unfold n treeWord at hv; omega)
   have hmp_reg (x : MachineState) (y : BitVec 256) (q : Reg) (hq : q ≠ .x31) :
-      (maskParent x n sp y).getReg q = x.getReg q := by
+      (maskParent x nb u sp y).getReg q = x.getReg q := by
     simp [maskParent, execInstrBr, MachineState.getReg_setPC, MachineState.setWord32,
       TwoPermutationPrototype.Opening.getReg_setMem, getReg_setReg_any, writeBits_register, hq]
   have hs4_keep (q : Reg) (h10 : q ≠ .x10) (h12 : q ≠ .x12) :
-      (execInstrBr s3 (.ADDI .x12 .x25 0)).getReg q = s.getReg q := by
-    simp [execInstrBr, MachineState.getReg_setPC, TwoPermutationPrototype.Opening.getReg_setMem,
+      s4.getReg q = s.getReg q := by
+    simp [s4, execInstrBr, MachineState.getReg_setPC, TwoPermutationPrototype.Opening.getReg_setMem,
       getReg_setReg_any, hr3, writeBits_register, h10, h12]
   have hmp_pc (x : MachineState) (y : BitVec 256) :
-      (maskParent x n sp y).pc = x.pc + BitVec.ofNat 64 16 := by
+      (maskParent x nb u sp y).pc = x.pc + BitVec.ofNat 64 16 := by
     dsimp only [maskParent]
     rw [ord_pc_add trivial, ord_pc_add trivial, ord_pc_add trivial, pc_writeBits]
     simp only [BitVec.add_assoc, show (4 : Word) = BitVec.ofNat 64 4 from rfl]
     rw [← BitVec.ofNat_add, ← BitVec.ofNat_add, ← BitVec.ofNat_add]
-  have hreg_post (q : Reg) (h10 : q ≠ .x10) (h12 : q ≠ .x12) (h31 : q ≠ .x31) (h24 : q ≠ .x24) (h25 : q ≠ .x25) :
-      (execInstrBr (execInstrBr (maskParent (execInstrBr s3 (.ADDI .x12 .x25 0)) n sp yLast)
-        (.ADDI .x24 .x24 4032)) (.ADDI .x25 .x25 4064)).getReg q = s.getReg q := by
-    have step1 : (execInstrBr (execInstrBr (maskParent (execInstrBr s3 (.ADDI .x12 .x25 0)) n sp yLast)
-        (.ADDI .x24 .x24 4032)) (.ADDI .x25 .x25 4064)).getReg q =
-        (maskParent (execInstrBr s3 (.ADDI .x12 .x25 0)) n sp yLast).getReg q := by
-      simp [execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, h24, h25]
-    rw [step1, hmp_reg (execInstrBr s3 (.ADDI .x12 .x25 0)) yLast q h31, hs4_keep q h10 h12]
-  have hreg_x24 :
-      (execInstrBr (execInstrBr (maskParent (execInstrBr s3 (.ADDI .x12 .x25 0)) n sp yLast)
-        (.ADDI .x24 .x24 4032)) (.ADDI .x25 .x25 4064)).getReg .x24 = wordAddress (treeWord (2 * (n - 1))) := by
-    have step1 : (execInstrBr (execInstrBr (maskParent (execInstrBr s3 (.ADDI .x12 .x25 0)) n sp yLast)
-        (.ADDI .x24 .x24 4032)) (.ADDI .x25 .x25 4064)).getReg .x24 =
-        (maskParent (execInstrBr s3 (.ADDI .x12 .x25 0)) n sp yLast).getReg .x24 + signExtend12 4032 := by
-      simp [execInstrBr, MachineState.getReg_setPC, getReg_setReg_any]
-    rw [step1, hmp_reg (execInstrBr s3 (.ADDI .x12 .x25 0)) yLast .x24 (by decide),
-      hs4_keep .x24 (by decide) (by decide), st.x24]; exact dec64 n hn
-  have hreg_x25 :
-      (execInstrBr (execInstrBr (maskParent (execInstrBr s3 (.ADDI .x12 .x25 0)) n sp yLast)
-        (.ADDI .x24 .x24 4032)) (.ADDI .x25 .x25 4064)).getReg .x25 = wordAddress (treeWord (n - 1)) := by
-    have step1 : (execInstrBr (execInstrBr (maskParent (execInstrBr s3 (.ADDI .x12 .x25 0)) n sp yLast)
-        (.ADDI .x24 .x24 4032)) (.ADDI .x25 .x25 4064)).getReg .x25 =
-        (maskParent (execInstrBr s3 (.ADDI .x12 .x25 0)) n sp yLast).getReg .x25 + signExtend12 4064 := by
-      simp [execInstrBr, MachineState.getReg_setPC, getReg_setReg_any]
-    rw [step1, hmp_reg (execInstrBr s3 (.ADDI .x12 .x25 0)) yLast .x25 (by decide),
-      hs4_keep .x25 (by decide) (by decide), st.x25]; exact dec32 n hn
-  refine ⟨⟨⟨⟨(hreg_post .x5 (by decide) (by decide) (by decide) (by decide) (by decide)).trans st.h0,
-             (hreg_post .x11 (by decide) (by decide) (by decide) (by decide) (by decide)).trans st.width,
-             (hreg_post .x13 (by decide) (by decide) (by decide) (by decide) (by decide)).trans st.kind,
-             (hreg_post .x9 (by decide) (by decide) (by decide) (by decide) (by decide)).trans st.heap,
-             (hreg_post .x8 (by decide) (by decide) (by decide) (by decide) (by decide)).trans st.out,
-             (hreg_post .x1 (by decide) (by decide) (by decide) (by decide) (by decide)).trans st.mask⟩,
-            (hreg_post .x14 (by decide) (by decide) (by decide) (by decide) (by decide)).trans st.x14⟩,
-           hreg_x24, hreg_x25,
-           (hreg_post .x16 (by decide) (by decide) (by decide) (by decide) (by decide)).trans st.x16,
-           (hreg_post .x17 (by decide) (by decide) (by decide) (by decide) (by decide)).trans st.x17,
-           (hreg_post .x27 (by decide) (by decide) (by decide) (by decide) (by decide)).trans st.x27,
-           (hreg_post .x26 (by decide) (by decide) (by decide) (by decide) (by decide)).trans st.x26,
+  have hreg_post (q : Reg) (h10 : q ≠ .x10) (h12 : q ≠ .x12) (h31 : q ≠ .x31) :
+      (maskParent s4 nb u sp yLast).getReg q = s.getReg q := by
+    rw [hmp_reg s4 yLast q h31, hs4_keep q h10 h12]
+  refine ⟨⟨⟨⟨(hreg_post .x5 (by decide) (by decide) (by decide)).trans st.h0,
+             (hreg_post .x11 (by decide) (by decide) (by decide)).trans st.width,
+             (hreg_post .x13 (by decide) (by decide) (by decide)).trans st.kind,
+             (hreg_post .x9 (by decide) (by decide) (by decide)).trans st.heap,
+             (hreg_post .x8 (by decide) (by decide) (by decide)).trans st.out,
+             (hreg_post .x1 (by decide) (by decide) (by decide)).trans st.mask⟩,
+            (hreg_post .x14 (by decide) (by decide) (by decide)).trans st.x14⟩,
+           (hreg_post .x24 (by decide) (by decide) (by decide)).trans st.x24,
+           (hreg_post .x25 (by decide) (by decide) (by decide)).trans st.x25,
+           (hreg_post .x16 (by decide) (by decide) (by decide)).trans st.x16,
+           (hreg_post .x17 (by decide) (by decide) (by decide)).trans st.x17,
+           (hreg_post .x27 (by decide) (by decide) (by decide)).trans st.x27,
+           (hreg_post .x26 (by decide) (by decide) (by decide)).trans st.x26,
            ⟨(hkeep_mem 32 (Or.inl rfl)).trans st.pad.1,
             (hkeep_mem 40 (Or.inr (Or.inl rfl))).trans st.pad.2.1,
             (hkeep_mem 48 (Or.inr (Or.inr (Or.inl rfl)))).trans st.pad.2.2.1,
             (hkeep_mem 56 (Or.inr (Or.inr (Or.inr rfl)))).trans st.pad.2.2.2⟩⟩, ?_⟩
-  have hpc_s4 : (execInstrBr s3 (.ADDI .x12 .x25 0)).pc = wordPC (sp.startPC + 5 + u * iterLen sp + 6 + (sp.k - 2)) := by
+  have hpc_s4 : s4.pc = wordPC (sp.startPC + 5 + u * iterLen sp + 6 + (sp.k - 2)) := by
+    dsimp only [s4]
     rw [ord_pc_add trivial, hp3]
-    have hpc_s2 : (execInstrBr (writeBits (execInstrBr (execInstrBr (execInstrBr s (.SH .x24 .x16 62))
-        (.ADDI .x10 .x24 0)) (.ADDI .x12 .x14 0)) 0 y0) (.ADDI .x10 .x14 0)).pc =
+    have hpc_s2 : (execInstrBr (writeBits (execInstrBr (execInstrBr (execInstrBr s
+        (.SH .x24 .x16 (BitVec.ofNat 12 (immShTag u))))
+        (.ADDI .x10 .x24 (BitVec.ofNat 12 (immSrc u)))) (.ADDI .x12 .x14 0)) 0 y0) (.ADDI .x10 .x14 0)).pc =
         wordPC (sp.startPC + 5 + u * iterLen sp + 5) := by
       rw [ord_pc_add trivial, pc_writeBits, ord_pc_add trivial, ord_pc_add trivial, ord_pc_add trivial, pc]
       simp only [wordPC_add4]
     rw [hpc_s2]
     unfold wordPC; rw [← BitVec.ofNat_add, show (4 : Word) = BitVec.ofNat 64 4 from rfl, ← BitVec.ofNat_add]
     congr 1; omega
-  rw [ord_pc_add trivial, ord_pc_add trivial, hmp_pc _ yLast, hpc_s4]
-  unfold wordPC; rw [← BitVec.ofNat_add, show (4 : Word) = BitVec.ofNat 64 4 from rfl, ← BitVec.ofNat_add, ← BitVec.ofNat_add]
+  rw [hmp_pc s4 yLast, hpc_s4]
+  unfold wordPC; rw [← BitVec.ofNat_add]
   congr 1; rw [Nat.add_mul, Nat.one_mul]; unfold iterLen; omega
 
 
