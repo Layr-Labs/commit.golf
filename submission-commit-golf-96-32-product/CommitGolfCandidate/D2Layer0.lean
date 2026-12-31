@@ -277,12 +277,12 @@ private theorem closeStageCost {o : Oracle} {s t : MachineState} {a b c : Nat}
   exact r
 
 theorem stage0 (o : Oracle) (s salt : MachineState) (base : Nat→Output) (ip:s.pc=pcAt (entry 0)) (mode:Mode s)
-    (scr:s.getReg .x24=W scratchBase) (known:TreeState o.compression base salt 8 s) (blank:Fresh (words s) (floorAt 8 0))
+    (cursors:s.getReg .x10=5364519328 ∧ s.getReg .x12=5366616480) (scr:s.getReg .x24=W scratchBase) (known:TreeState o.compression base salt 8 s) (blank:Fresh (words s) (floorAt 8 0))
     (low:readBuffer s (scratchBase+32) 32=0) (high:readBuffer s (scratchBase+72) 24=0) :
     ∃ t,Run o s t stage0Steps (stage0Steps+7*(count (height 0)*calls (height 0))) (count (height 0)*calls (height 0)) ∧
       t.pc=pcAt (ending 0) ∧ Mode t ∧ t.getReg .x27=4032 ∧ t.getReg .x24=W 7650410528 ∧ TreeState o.compression base salt 9 t ∧ Fresh (words t) (floorAt 9 0) ∧ CarryOut (height 0) t := by
   have sb:scratchBase=7650410528:=rfl
-  obtain ⟨a,head,p0,m0,r0,agree⟩:=enter o 0 s ip mode (fun z=>absurd rfl z) scr (fun z=>absurd rfl z)
+  obtain ⟨a,head,p0,m0,r0,agree⟩:=enter o 0 s ip mode (fun z=>absurd rfl z) scr (fun z=>absurd rfl z) (fun _=>cursors)
   -- the header leaves the scratch pointer alone
   have start:S5Machine.Agrees scratchKnown s:=by
     intro r v e

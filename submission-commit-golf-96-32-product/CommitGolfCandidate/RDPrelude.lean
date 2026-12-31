@@ -91,22 +91,19 @@ theorem batchExitOK :
   · intro reg n e;cases reg <;> simp_all [batchEntryRegs,okList,Op.ok,Op.inputs,Op.dst,Op.put,Op.val,finalRegs,number,finishRegs,tdAddress,indexBase,proofBase,batchExitOps] <;> omega
 end batchExitSec
 
-/-- Restore the index pointer and enter the S10 batch writer at 39456 directly. -/
+/-- Restore the index pointer at 39455 and fall through to the S10 batch writer at 39456. -/
 theorem batchExit (o : Oracle) (td : Late.Trapdoor) (ps : Positions) (s : MachineState) (batch:ps.card=128)
-    (pc:s.pc=pcAt 69574) (ag:Agree (finishRegs ps.card) s) {C : RungA.Cover} (view:Opener.View o td ps C s)
+    (pc:s.pc=pcAt 39455) (ag:Agree (finishRegs ps.card) s) {C : RungA.Cover} (view:Opener.View o td ps C s)
     (hs:∀ h j,Opener.seen (indices ps) h j → C h j) :
-    ∃ t,DetRun o image s 2 t 2 0 ∧ ReadyAtOne (savedTD t) ps t ∧
+    ∃ t,DetRun o image s 1 t 1 0 ∧ ReadyAtOne (savedTD t) ps t ∧
       ∀ m r,Cached 5 o m r td → (ps.card=BATCH → BatchReads o m r (savedTD t) ps) ∧ (ps.card≠BATCH → Reads o m r (savedTD t) ps) := by
   rw [batch] at ag
   obtain ⟨ok,back⟩:=batchExitOK
-  obtain ⟨u,math,ip,mem,regs,_⟩:=arithRun o 69574 1 1 batchExitOps _ s pc ag ok (by decide +kernel)
+  obtain ⟨u,math,ip,mem,regs,_⟩:=arithRun o 39455 1 1 batchExitOps _ s pc ag ok (by decide +kernel)
   have entry : Agree batchEntryRegs u:=Agree.weaken regs back
-  have far:=liftRun o (S4.Machine.jump .opening 69575 39456 u ip (by decide))
-  let t:=u.setPC (pcAt 39456)
-  have same:t.mem=s.mem:=mem
-  have v:=view.same same
-  refine ⟨t,math.trans far,⟨?_,?_,?_,?_,Opener.savedBytes v⟩,fun m r f=>⟨fun _=>batchReads v hs f,fun nb=>(nb batch).elim⟩⟩
-  · rw [if_pos batch] <;> rfl
+  have v:=view.same mem
+  refine ⟨u,math,⟨?_,?_,?_,?_,Opener.savedBytes v⟩,fun m r f=>⟨fun _=>batchReads v hs f,fun nb=>(nb batch).elim⟩⟩
+  · rw [if_pos batch];exact ip
   · intro reg sel
     change u.getReg reg=_
     rw [abiValue]
@@ -139,7 +136,7 @@ theorem prelude (o : Oracle) (td : Late.Trapdoor) (ps : Positions) : RebuildRun 
     by_cases batch:ps.card=128
     · rw [if_pos batch] at last
       obtain ⟨t,done,ready,proof⟩:=batchExit o td ps w batch last reg v hs
-      refine ⟨t,5+n+2,5+c+2,savedTD t,?_,by omega,?_,ready,proof⟩
+      refine ⟨t,5+n+1,5+c+1,savedTD t,?_,by omega,?_,ready,proof⟩
       · simpa only [Nat.zero_add,Nat.add_zero,Nat.add_assoc] using (front.trans body).trans done
       · intro _;have:=cs batch;omega
     · rw [if_neg batch] at last

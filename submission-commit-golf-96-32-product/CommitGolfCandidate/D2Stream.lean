@@ -13,13 +13,14 @@ def charged (f : Layer→Nat) : Nat→Nat | 0=>0 | k+1=>charged f k+f (layer (k+
 def totalQ (l : Layer) := count (height l)*calls (height l)
 def gate (k : Nat) := if k=8 then 261027 else entry (layer k)
 private theorem link : ∀ l:Layer,gate l.val=entry l ∧ ending l=gate (l.val+1) := by decide +kernel
-private theorem sums : charged stageSteps 7=482395 ∧ charged totalQ 7=170193 ∧ stage0Steps=219359 ∧
+private theorem sums : charged stageSteps 7=482395 ∧ charged totalQ 7=170193 ∧ stage0Steps=219355 ∧
     count (height 0)*calls (height 0)=43692 := by decide +kernel
 theorem high (o : Oracle) (base : Nat→Output) (s : MachineState) (pc:s.pc=pcAt 228095) (md:Mode s)
+    (cursors:s.getReg .x10=5364519328 ∧ s.getReg .x12=5366616480)
     (low:TreeState o.compression base s 8 s) (blank:∀ a n,5366616544≤a → a+n≤5905584160 → readBuffer s a n=0)
     (pristine:∀ a n,7650410528≤a → a+n≤7650410624 → readBuffer s a n=0) :
-    ∃ u,Run o s u 701758 2198953 213885 ∧ u.pc=pcAt 261027 ∧ Mode u ∧ u.getReg .x27=4032 ∧ CarryOut 15 u ∧ TreeState o.compression base s 16 u := by
-  obtain ⟨a,start,pa,mode,x24,frame,lo,hi⟩:=init o s pc md pristine
+    ∃ u,Run o s u 701754 2198949 213885 ∧ u.pc=pcAt 261027 ∧ Mode u ∧ u.getReg .x27=4032 ∧ CarryOut 15 u ∧ TreeState o.compression base s 16 u := by
+  obtain ⟨a,start,pa,mode,x24,ptrs,frame,lo,hi⟩:=init o s pc md cursors pristine
   have st:=lowFrame low frame
   have fresh:Fresh (words a) (floorAt 8 0):=by
     intro i lo hi
@@ -27,7 +28,7 @@ theorem high (o : Oracle) (base : Nat→Output) (s : MachineState) (pc:s.pc=pcAt
     unfold Ceiling at hi
     have z:=blank (8*i) 8 lo (by omega)
     exact (S5Machine.read_word a _ (by omega)).symm.trans ((frame _ _ (by unfold S5Machine.scratchBase;omega)).trans z)
-  obtain ⟨a0,first,p0,m0,x0,y0,t0,f0,c0⟩:=stage0 o a s base pa mode x24 st fresh lo hi
+  obtain ⟨a0,first,p0,m0,x0,y0,t0,f0,c0⟩:=stage0 o a s base pa mode ptrs x24 st fresh lo hi
   have chain (k : Nat) (bound:k≤7) :
       ∃ t,Run o a0 t (charged stageSteps k) (charged stageSteps k+7*charged totalQ k) (charged totalQ k) ∧
       t.pc=pcAt (gate (k+1)) ∧ Mode t ∧ t.getReg .x27=4032 ∧ t.getReg .x24=S4.Machine.W 7650410528 ∧ TreeState o.compression base s (9+k) t ∧ Fresh (words t) (floorAt (9+k) 0) ∧

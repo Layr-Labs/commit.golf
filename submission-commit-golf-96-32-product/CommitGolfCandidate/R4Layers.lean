@@ -11,7 +11,7 @@ def layerCycles (d : Width) := (header d).length+blocks d*blockCycles d+tailSize
 def SaltMemory (s : MachineState) (salts : Late.SaltTape) := ∀ i : Index,readBuffer s (Late.sharedSaltAddr i) 24=salts i
 
 theorem layer (o : Oracle) (s : MachineState) (d : Width) (hd : 6≤d.val ∧ d.val<8) (env : Env s) (pc : s.pc=pcAt (stagePC d))
-    (mask : d.val≠0 → s.getReg .x28=16383)
+    (mask : d.val≠0 → s.getReg .x28=4294918143)
     (carry : d.val=7 → s.getReg .x10=Z (rowAddress d 0) ∧ s.getReg .x12=Z (nodeAddress (d.val+1) 0))
     (carry6 : d.val=6 → s.getReg .x10=Z 5351936320 ∧ s.getReg .x12=Z 5360324896)
     (base : Nat→Digest) (salts : Late.SaltTape)

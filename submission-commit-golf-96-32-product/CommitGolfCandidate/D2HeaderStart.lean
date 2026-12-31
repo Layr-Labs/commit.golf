@@ -31,7 +31,7 @@ def envRegs : KnownRegs
   | .x11=>some 96
   | .x26=>some 4294971392
   | _=>none
-theorem envOk {s} (e : Env s) : Agrees envRegs s := by
+theorem envOk {s} (e : PreEnv s) : Agrees envRegs s := by
   intro q v h;cases q <;> simp only [envRegs,Option.some.injEq,reduceCtorEq] at h
   all_goals subst v;first | rfl | exact e.mode | exact e.kind | exact e.width | exact e.root
 
@@ -61,7 +61,7 @@ def envRegs8 : KnownRegs
   | .x8=>some 4096
   | .x18=>some 5905584160
   | q=>envRegs q
-theorem envOk8 {s} (e : Env s) (x8 : s.getReg .x8=4096) (x18 : s.getReg .x18=5905584160) : Agrees envRegs8 s := by
+theorem envOk8 {s} (e : PreEnv s) (x8 : s.getReg .x8=4096) (x18 : s.getReg .x18=5905584160) : Agrees envRegs8 s := by
   intro q v h;cases q <;> simp only [envRegs8,envRegs,Option.some.injEq,reduceCtorEq] at h
   all_goals subst v;first | rfl | exact x8 | exact x18 | exact e.mode | exact e.kind | exact e.width | exact e.root
 /-- The header shares twenty-one invariant distances between the message
@@ -104,7 +104,7 @@ def setupOps : List Instr := [
 private theorem headerSites : setupOps.all setupOp = true ∧ listed 81955 setupOps = true ∧
     setupOps.length = 34 ∧ (∀ q : Reg, setupOps.foldl knownStep envRegs8 q = regValues 0 q) := by
   refine ⟨?_, ?_, ?_, ?_⟩ <;> first | decide +kernel | (intro q; cases q <;> decide +kernel)
-theorem setup (o : Oracle) (s : MachineState) (pc:s.pc=pcAt 81955) (x8:s.getReg .x8=4096) (x18:s.getReg .x18=5905584160) (env:Env s) :
+theorem setup (o : Oracle) (s : MachineState) (pc:s.pc=pcAt 81955) (x8:s.getReg .x8=4096) (x18:s.getReg .x18=5905584160) (env:PreEnv s) :
     ∃ u,MRun o s 34 u 34 0 ∧ u.pc=pcAt 81989 ∧ u.mem=s.mem ∧ Fixed 0 u 0 := by
   obtain ⟨legal, code, len, values⟩ := headerSites
   obtain ⟨go, mem, ip⟩ := runSetup 81955 setupOps o s pc legal code

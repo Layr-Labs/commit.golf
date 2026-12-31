@@ -54,7 +54,7 @@ theorem groupRun (o : Oracle) (d : Inputs) (t pc : Nat) (bt:t≤174762) (which:d
     (s : MachineState) (fixed:Fixed t s 0) (ip:s.pc=Late.pcAt pc) (xs : List Action) (ok:CheckCore d.count (farSide (t%126)) xs)
     (site:listed pc (instructions (t%126) xs)) (ed:listed (pc+(instructions (t%126) xs).length) (instructions (t%126) (finishOps (t%126%84))))
     (init:Known o.compression d t s (initialFacts d.count)) :
-    let n:=if d.count=64 then 700 else bodySteps (t%126)
+    let n:=if d.count=64 then 689 else bodySteps (t%126)
     let q:=if d.count=64 then 237 else 351
     ∃ u,MRun o s n u (n+7*q) q ∧ u.pc=Late.pcAt (pc+n) ∧ Fixed t u (if d.count=64 then 0 else 3) ∧
       Known o.compression d t u (finalFacts d.count (t%126%84)) ∧ Kept t s u ∧

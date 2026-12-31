@@ -82,7 +82,7 @@ theorem stage (o : Oracle) (l : Layer) (nz:l.val≠0) (s salt : MachineState) (b
   let full:=count d/42;let tail:=count d%42
   have sum:42*full+tail=count d:=Nat.div_add_mod (count d) 42
   have non:0<tail:=(shape l).2.1
-  obtain ⟨a,head,p00,m0',r0,_⟩:=enter o l s ip mode (fun _=>x27) x24 (fun _=>carry)
+  obtain ⟨a,head,p00,m0',r0,_⟩:=enter o l s ip mode (fun _=>x27) x24 (fun _=>carry) (fun z=>absurd z nz)
   have e:=(headers l).2.2.1;rw [show prelude l=0 from if_neg nz] at e
   have p0:a.pc=pcAt (loop l):=p00.trans (congrArg pcAt (by omega))
   have init:State o base salt d 0 s:=⟨⟨s,0,known,fun _ bad=>by omega,blank,Models.start s⟩⟩

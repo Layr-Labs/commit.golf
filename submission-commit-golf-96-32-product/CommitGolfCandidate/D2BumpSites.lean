@@ -14,7 +14,7 @@ def rowsBefore (j : Nat) := (j+4)/9
 def lineBefore (j : Nat) := 1008*j + rowsBefore j + j/42 + j/84
 def refPC (j : Fin 126) : Nat := 81989 + lineBefore j.val
 def tilePC (t : Nat) : Nat :=
-  if t < 174762 then 81989 + lineBefore (t%126) else 210060
+  if t < 174762 then 81989 + lineBefore (t%126) else 210074
 def incAt (j : Nat) := if j=83 ∨ j=125 then 1 else 0
 def incrLength (t : Nat) := incAt (t%126)
 theorem widthLaw : ∀ j : Fin 126,
@@ -26,7 +26,7 @@ private theorem bumpSite : ∀ j : Fin 126,
     (rotate j.val).length = incAt j.val := by decide +kernel
 theorem loopSite : hasOp 209016 (.BGEU .x23 .x28 4092) ∧
     hasOp 209017 (.JAL .x0 (BitVec.ofInt 21 (4 * (81989 - 209017 : Int)))) ∧
-    hasOp 210039 (.JAL .x0 (BitVec.ofInt 21 (4 * (210060 - 210039 : Int)))) := by decide +kernel
+    hasOp 210039 (.JAL .x0 (BitVec.ofInt 21 (4 * (210074 - 210039 : Int)))) := by decide +kernel
 attribute [local irreducible] R4.getOp R4.listed rotate
 theorem bumps (t : Nat) (bt : t < 174762) :
     (rotate (t % 126)).all setupOp = true ∧ listed (tilePC t + bodySteps (t%126)) (rotate (t % 126)) = true ∧

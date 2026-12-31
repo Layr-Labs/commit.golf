@@ -12,8 +12,7 @@ def header (d : Width) :=
 def seed (d : Width) : Late.KnownRegs
   | .x0 | .x5 | .x13=>some 0
   | .x11=>some 96
-  | .x26=>some 4294971392
-  | .x28=>if d.val=0 then none else some 16383
+  | .x28=>if d.val=0 then none else some 4294918143
   | .x10=>if d.val=7 then some (Z (rowAddress d 0)) else if d.val=6 then some (Z 5351936320) else none
   | .x12=>if d.val=7 then some (Z (nodeAddress (d.val+1) 0)) else if d.val=6 then some (Z 5360324896) else none
   | _=>none
@@ -22,8 +21,8 @@ def EnterFacts (d : Width) : Prop :=
   let r:=ops.foldl Late.knownStep (seed d)
   (ops.all Late.setupOp=true) ∧ listed (stagePC d) ops ∧ stagePC d+ops.length=bodyPC d ∧
     r .x10=some (Z (rowAddress d 0)) ∧ r .x12=some (Z (nodeAddress (d.val+1) 0)) ∧
-    r .x5=some 0 ∧ r .x13=some 0 ∧ r .x11=some 96 ∧ r .x26=some 4294971392 ∧
-    r .x28=some 16383 ∧ (0<bulkCount d → r .x19=some (Z (rowAddress d (bulkCount d))))
+    r .x5=some 0 ∧ r .x13=some 0 ∧ r .x11=some 96 ∧
+    r .x28=some 4294918143 ∧ (0<bulkCount d → r .x19=some (Z (rowAddress d (bulkCount d))))
 instance (d : Width) : Decidable (EnterFacts d) := inferInstanceAs (Decidable (_ ∧ _))
 set_option maxRecDepth 10000 in
 private theorem facts (d : Width) (hd : 6≤d.val ∧ d.val<8) : EnterFacts d:=by
@@ -39,12 +38,12 @@ private theorem facts (d : Width) (hd : 6≤d.val ∧ d.val<8) : EnterFacts d:=b
   | n + 8 => omega
 theorem plusPC (p k : Nat) : pcAt p+Z (4*k)=pcAt (p+k) := by unfold pcAt;rw [←BitVec.ofNat_add];apply congrArg (BitVec.ofNat 64);omega
 theorem enter (o : Oracle) (d : Width) (hd : 6≤d.val ∧ d.val<8) (s : MachineState) (pc : s.pc=pcAt (stagePC d)) (env : Env s)
-    (mask : d.val≠0 → s.getReg .x28=16383)
+    (mask : d.val≠0 → s.getReg .x28=4294918143)
     (carry : d.val=7 → s.getReg .x10=Z (rowAddress d 0) ∧ s.getReg .x12=Z (nodeAddress (d.val+1) 0))
     (carry6 : d.val=6 → s.getReg .x10=Z 5351936320 ∧ s.getReg .x12=Z 5360324896) :
     ∃ t,MRun o s ((header d).length) t ((header d).length) 0 ∧ t.mem=s.mem ∧ t.pc=pcAt (bodyPC d) ∧
       Pointers d 0 t ∧ (0<bulkCount d → t.getReg .x19=Z (rowAddress d (bulkCount d))) := by
-  obtain ⟨safe,code,last,a,b,c,k,w,rt,m,lim⟩:=facts d hd
+  obtain ⟨safe,code,last,a,b,c,k,w,m,lim⟩:=facts d hd
   let ops:=header d
   let t:=ops.foldl execInstrBr s
   have all (x : Instr) (hx : x∈ops) : Late.setupOp x:=List.all_eq_true.mp safe x hx
@@ -64,10 +63,10 @@ theorem enter (o : Oracle) (d : Width) (hd : 6≤d.val ∧ d.val<8) (s : Machine
       · split at e
         · rename_i h6;simp only [Option.some.injEq] at e;subst e;exact (carry6 h6).2
         · simp at e
-    all_goals subst v;first | rfl | exact env.mode | exact env.kind | exact env.width | exact env.root
+    all_goals subst v;first | rfl | exact env.mode | exact env.kind | exact env.width
   have known:=Late.known_header ops (seed d) s all seeds
   have props:=Late.header_properties ops s all
-  refine ⟨t,?_,props.1,props.2.trans ?_,⟨⟨known _ _ c,known _ _ k,known _ _ w,known _ _ rt⟩,
+  refine ⟨t,?_,props.1,props.2.trans ?_,⟨⟨known _ _ c,known _ _ k,known _ _ w⟩,
     known _ _ a,known _ _ b,known _ _ m⟩,fun h=>known _ _ (lim h)⟩
   · have run : MRun o s ops.length t ops.length 0 := by
       apply exec_alu_list

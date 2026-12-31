@@ -58,28 +58,25 @@ theorem tiles (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip : s.p
     change MRun o s (bulkSteps k + (bodySteps (k%126) + backCost k)) v (bulkCycles k + (bodySteps (k%126) + 7*351 + backCost k)) (351 * k + (351 + 0)) at run
     rw [steps, cycles] at run
     exact ⟨v, by simpa only [Nat.mul_succ] using run, vp, vf, next.same mem⟩
-theorem cacheLoop (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip : s.pc = Late.pcAt 81955) (x8 : s.getReg .x8 = 4096) (x18 : s.getReg .x18 = 5905584160) (e : Env s)
-    (st : State o m r 0 s) : ∃ u, MRun o s 176189961 u 605581854 61341699 ∧ u.pc = Late.pcAt 210764 ∧ Env u ∧
-      u.getReg .x28 = 16383 ∧ u.getReg .x10 = Z 5351936320 ∧ u.getReg .x12 = Z 5360324896 ∧ State o m r 174763 u := by
+theorem cacheLoop (o : Oracle) (m : Message) (r : Tape) (s : MachineState) (ip : s.pc = Late.pcAt 81955) (x8 : s.getReg .x8 = 4096) (x18 : s.getReg .x18 = 5905584160) (e : PreEnv s)
+    (st : State o m r 0 s) : ∃ u, MRun o s 176189947 u 605581840 61341699 ∧ u.pc = Late.pcAt 210764 ∧ Env u ∧
+      u.getReg .x28 = 4294918143 ∧ u.getReg .x10 = Z 5351936320 ∧ u.getReg .x12 = Z 5360324896 ∧ State o m r 174763 u := by
   obtain ⟨v, head, pc, mem, fx⟩ := setup o s ip x8 x18 e
   obtain ⟨a, bulk, pa, fa, sa⟩ := tiles o m r v pc fx (st.same mem) 174762 le_rfl
   obtain ⟨site, tail⟩ := raggedListed
-  have len : (instructions (174762 % 126) raggedCore).length = 695 := coreLength raggedFacts _
-  have end_ : listed (210060 + (instructions (174762 % 126) raggedCore).length) (instructions (174762 % 126) (finishOps (174762 % 126 % 84))) := by rw [len]; exact tail
-  obtain ⟨b, body, pb, fb, data, out, bx12⟩ := groupRun o (inputs o m r 174762) 174762 210060 le_rfl (Or.inl rfl) (fun _=>rfl) a fa pa raggedCore raggedFacts site end_ (startGroup le_rfl sa)
-  -- The last message cursor x23 is 3520 bytes below the root destination.
-  -- Land x10 directly on the first row of layer 6.
-  let restore : List Instr := [
-    .ADDI .x10 .x29 2256, .ADDI .x26 .x23 1760,
-    .ADDI .x26 .x26 1760, .ADDI .x28 .x16 2431]
-  have p : b.pc = Late.pcAt 210760 := pb
-  obtain ⟨endRun, mem', endPC⟩ := runSetup 210760 restore o b p (by decide) (by decide +kernel)
+  have len : (instructions (174762 % 126) raggedCore).length = 684 := coreLength raggedFacts _
+  have end_ : listed (210074 + (instructions (174762 % 126) raggedCore).length) (instructions (174762 % 126) (finishOps (174762 % 126 % 84))) := by rw [len]; exact tail
+  obtain ⟨b, body, pb, fb, data, out, bx12⟩ := groupRun o (inputs o m r 174762) 174762 210074 le_rfl (Or.inl rfl) (fun _=>rfl) a fa pa raggedCore raggedFacts site end_ (startGroup le_rfl sa)
+  -- Only the input cursor needs adjustment. Layers 6 and 7 can use the
+  -- tile marker in x28 as a mask because LHU clears the upper bits.
+  let restore : List Instr := [.ADDI .x10 .x29 2256]
+  have p : b.pc = Late.pcAt 210763 := pb
+  obtain ⟨endRun, mem', endPC⟩ := runSetup 210763 restore o b p (by decide) (by decide +kernel)
   let u := restore.foldl execInstrBr b
   have restored := RungA.Setup.known_header restore (regStage 174762 0) b
     (List.all_eq_true.mp (by decide)) (agrees_of_fixed fb)
-  have env' : Env u := ⟨fb.env.mode, fb.env.kind, fb.env.width,
-    restored .x26 4294971392 (by decide +kernel)⟩
-  have mask : u.getReg .x28 = 16383 := restored .x28 16383 (by decide +kernel)
+  have env' : Env u := ⟨fb.env.mode, fb.env.kind, fb.env.width⟩
+  have mask : u.getReg .x28 = 4294918143 := fb.mask
   have x10u : u.getReg .x10 = Z 5351936320 := restored .x10 (Z 5351936320) (by decide +kernel)
   have x12u : u.getReg .x12 = Z 5360324896 := bx12
   exact ⟨u, ((head.trans bulk).trans body).trans endRun, endPC, env', mask, x10u, x12u,

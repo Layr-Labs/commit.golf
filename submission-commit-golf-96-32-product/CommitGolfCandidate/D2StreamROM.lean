@@ -29,14 +29,15 @@ def closeOps (back next : Bool) : List Instr :=
   else [.ADD .x21 .x21 .x27,.ADDI .x22 .x22 2016]
 def rotateBank (d : Height) (b : Nat) := closeOps (ahead d b) (ahead d (b+1))
 
-def entry (l : Layer) : Nat := ([228394, 232687, 238846, 244914, 250952, 254846, 258338, 259726] : List Nat)[l.val]?.getD 0
+def entry (l : Layer) : Nat := ([228398, 232687, 238846, 244914, 250952, 254846, 258338, 259726] : List Nat)[l.val]?.getD 0
 def loop (l : Layer) : Nat := ([228410, 232695, 238861, 244928, 250971, 254865, 258353, 259740] : List Nat)[l.val]?.getD 0
 def latch (l : Layer) : Nat := ([232625, 238800, 244854, 250921, 254040, 257934, 259552, 260939] : List Nat)[l.val]?.getD 0
 def ending (l : Layer) : Nat := ([232687, 238846, 244914, 250952, 254846, 258338, 259726, 261027] : List Nat)[l.val]?.getD 0
 -- At layer zero, shifting the compression length left 58 gives the high tag bit.
--- The destination and loop boundary are both within one ADDI of x21 + 2^21.
+-- The level 7 cursors land 2048 bytes below the first source window's center
+-- and 64 bytes below the next destination. Use the mask to form the +2048 shift.
 def header (l : Layer) : List Instr := ([
-[.SLLI .x29 .x11 58,.ADDI .x29 .x29 1152,.ADDI .x29 .x29 1152,.ADDI .x1 .x29 1,.LUI .x30 1,.ADDI .x30 .x30 4095,.LUI .x21 320,.ADDI .x21 .x21 3074,.SLLI .x21 .x21 12,.ADDI .x21 .x21 2464,.LUI .x10 512,.ADD .x22 .x21 .x10,.ADDI .x22 .x22 2112,.ADDI .x20 .x22 1472,.ADDI .x27 .x30 4033],
+[.SLLI .x29 .x11 58,.ADDI .x29 .x29 1152,.ADDI .x29 .x29 1152,.ADDI .x1 .x29 1,.LUI .x30 1,.ADDI .x30 .x30 4095,.ADD .x21 .x10 .x30,.ADDI .x21 .x21 2049,.ADDI .x22 .x12 64,.ADDI .x20 .x22 1472,.ADDI .x27 .x30 4033],
 [.ADDI .x29 .x29 256,.ADDI .x1 .x29 1,.ADDI .x3 .x29 2,.ADDI .x4 .x29 3,.ADDI .x30 .x0 1023,.ADDI .x21 .x21 576,.ADDI .x22 .x22 288,.ADDI .x20 .x22 1760],
 [.ADDI .x29 .x29 256,.ADDI .x1 .x29 1,.ADDI .x3 .x29 2,.ADDI .x4 .x29 3,.ADDI .x6 .x29 4,.ADDI .x7 .x29 5,.ADDI .x28 .x29 6,.ADDI .x8 .x29 7,.ADDI .x9 .x29 8,.ADDI .x19 .x29 9,.ADDI .x14 .x29 10,.ADDI .x30 .x0 127,.ADDI .x21 .x21 288,.ADDI .x22 .x22 192,.ADDI .x20 .x22 1856],
 [.ADDI .x29 .x29 256,.ADDI .x1 .x29 1,.ADDI .x3 .x29 2,.ADDI .x4 .x29 3,.ADDI .x6 .x29 4,.ADDI .x7 .x29 5,.ADDI .x28 .x29 6,.ADDI .x8 .x29 7,.ADDI .x9 .x29 8,.ADDI .x19 .x29 9,.ADDI .x14 .x29 10,.ADDI .x21 .x21 192,.ADDI .x22 .x22 96,.ADDI .x20 .x22 1952],
@@ -57,6 +58,10 @@ def lanePC (l : Layer) (tail : Bool) (b j : Nat) := origin l tail b + span (heig
 def validLanes (l : Layer) (tail : Bool) := if tail then S5Machine.count (height l)%42 else 42
 def inputRegs : KnownRegs | .x0 | .x5 | .x13=>some 0 | .x11=>some 96 | _=>none
 def scratchRegs : KnownRegs | .x24=>some (W 7650410528) | q=>inputRegs q
+def firstRegs : KnownRegs
+  | .x10=>some 5364519328
+  | .x12=>some 5366616480
+  | q=>scratchRegs q
 def strideRegs : KnownRegs | .x27=>some 4032 | q=>scratchRegs q
 -- Layers 1..7 inherit the stride x27=4032 and the carried tag/mask/pointers of the previous layer.
 def headerStart (l : Layer) : Nat := entry l
@@ -67,7 +72,7 @@ def carryRegs (d : Height) : KnownRegs
   | .x21=>some (W (S5Machine.srcAddr d (42*(S5Machine.count d/42))+2048))
   | .x22=>some (W (S5Machine.dstAddr d (42*(S5Machine.count d/42))))
   | q=>strideRegs q
-def inputRegsL (l : Layer) : KnownRegs := if l.val=0 then scratchRegs else carryRegs (prevHeight l)
+def inputRegsL (l : Layer) : KnownRegs := if l.val=0 then firstRegs else carryRegs (prevHeight l)
 def headerRegs (l : Layer) := (header l).foldl S5Machine.knownStep (inputRegsL l)
 -- Layer 0 has one store (the scratch window's constant tag) between its header and its loop;
 -- layers 1..7 fall through directly into their header.

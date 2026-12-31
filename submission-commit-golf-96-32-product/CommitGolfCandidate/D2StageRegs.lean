@@ -26,7 +26,8 @@ structure CarryOut (d : Height) (s : MachineState) : Prop where
 
 theorem enter (o : Oracle) (l : Layer) (s : MachineState) (ip:s.pc=pcAt (headerStart l)) (mode:Mode s)
     (x27:l.val≠0 → s.getReg .x27=4032) (x24:s.getReg .x24=W 7650410528)
-    (carry:l.val≠0 → CarryOut (prevHeight l) s) :
+    (carry:l.val≠0 → CarryOut (prevHeight l) s)
+    (cursors:l.val=0 → s.getReg .x10=5364519328 ∧ s.getReg .x12=5366616480) :
     ∃ u,Run o s u (header l).length (header l).length 0 ∧ u.pc=pcAt (headerStart l+(header l).length) ∧ u.mem=s.mem ∧
       LaneRegs (height l) 0 u ∧
       ∀ q : KnownRegs,S5Machine.Agrees q s → S5Machine.Agrees ((header l).foldl S5Machine.knownStep q) u := by
@@ -35,7 +36,9 @@ theorem enter (o : Oracle) (l : Layer) (s : MachineState) (ip:s.pc=pcAt (headerS
   have initial:S5Machine.Agrees (inputRegsL l) s:=by
     by_cases z:l.val=0
     · rw [inputRegsL,if_pos z]
-      intro q x e;cases q <;> simp only [scratchRegs,inputRegs,Option.some.injEq,reduceCtorEq] at e <;> subst x <;> first | rfl | exact mode.compress | exact mode.length | exact mode.kind | exact x24
+      obtain ⟨x10,x12⟩:=cursors z
+      intro q x e;cases q <;> simp only [firstRegs,scratchRegs,inputRegs,Option.some.injEq,reduceCtorEq] at e <;> subst x <;>
+        first | rfl | exact mode.compress | exact mode.length | exact mode.kind | exact x24 | exact x10 | exact x12
     · rw [inputRegsL,if_neg z]
       have c:=carry z
       intro q x e;cases q <;> simp only [carryRegs,strideRegs,scratchRegs,inputRegs,Option.some.injEq,reduceCtorEq] at e <;> subst x <;> first | rfl | exact c.tag0 | exact c.mask | exact c.src | exact c.dst | exact mode.compress | exact mode.length | exact mode.kind | exact x27 z | exact x24

@@ -79,7 +79,7 @@ private theorem afterBlock (o : Oracle) (base s : MachineState) (d : Width) (hd 
     · have eq : q+1=blocks d:=by omega
       simp [eq,bulkCount,blocks]
   let t := latchResult s (bodyPC d) (branchPC d+3)
-  refine ⟨t,longRun o s _ _ enc pc,?_,⟨⟨⟨f.mode,f.kind,f.width,f.root⟩,f.src,f.dst,f.mask⟩,f.limit,f.memory⟩⟩
+  refine ⟨t,longRun o s _ _ enc pc,?_,⟨⟨⟨f.mode,f.kind,f.width⟩,f.src,f.dst,f.mask⟩,f.limit,f.memory⟩⟩
   change lpc (if s.getReg .x10 != s.getReg .x19 then bodyPC d else branchPC d+3)=_
   rw [cmp,falls]
   by_cases yes : q+1<blocks d <;> simp [yes,lpc,Late.pcAt]

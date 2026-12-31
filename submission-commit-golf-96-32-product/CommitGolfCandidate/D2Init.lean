@@ -14,8 +14,9 @@ private theorem setupProof : setupOps.all S5Machine.setupOp=true ∧ R4.listed 2
     S5Machine.decoded 228098=some (.base (.JAL .x0 (S5Machine.disp21 228098 (entry 0)))) ∧
     pcAt 228098+signExtend21 (S5Machine.disp21 228098 (entry 0))=pcAt (entry 0) := by decide +kernel
 theorem init (o : Oracle) (s : MachineState) (pc:s.pc=pcAt 228095) (md:Mode s)
-    (pristine:∀ a n,7650410528≤a → a+n≤7650410624 → readBuffer s a n=0) :
+    (cursors:s.getReg .x10=5364519328 ∧ s.getReg .x12=5366616480) (pristine:∀ a n,7650410528≤a → a+n≤7650410624 → readBuffer s a n=0) :
     ∃ u,Run o s u 4 4 0 ∧ u.pc=pcAt (entry 0) ∧ Mode u ∧ u.getReg .x24=W scratchBase ∧
+      (u.getReg .x10=5364519328 ∧ u.getReg .x12=5366616480) ∧
       (∀ a n,a+n≤scratchBase → readBuffer u a n=readBuffer s a n) ∧
       readBuffer u (scratchBase+32) 32=0 ∧ readBuffer u (scratchBase+72) 24=0 := by
   obtain ⟨legal,code,jump,target⟩:=setupProof
@@ -34,7 +35,7 @@ theorem init (o : Oracle) (s : MachineState) (pc:s.pc=pcAt 228095) (md:Mode s)
     change some (t.setPC (t.pc+signExtend21 _))=_;rw [ep,target]
   have go:Run o t v 1 1 0:=S5Machine.runs_step found st
   have frame (a n : Nat) : readBuffer v a n=readBuffer s a n:=S5Machine.read_congr_mem v s a n mem
-  refine ⟨v,S5Machine.runs_comp head go,rfl,mode.stable (fun _ _ _ _=>rfl),ptr,
+  refine ⟨v,S5Machine.runs_comp head go,rfl,mode.stable (fun _ _ _ _=>rfl),ptr,⟨cursors.1,cursors.2⟩,
     fun a n _=>frame a n,?_,?_⟩
   · exact (frame (scratchBase+32) 32).trans (pristine _ _ (by decide) (by decide))
   · exact (frame (scratchBase+72) 24).trans (pristine _ _ (by decide) (by decide))

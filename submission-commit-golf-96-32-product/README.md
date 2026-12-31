@@ -1,13 +1,16 @@
-# 96→32 product V3 + Signed-LD Cap Windows
+# 96→32 product V4
 
-The verified score is **57,984,177,496,241** for 69,353 bytes, 835,982,724 commitment cycles and 90,373 opening cycles. The direct base is V3, Yukon submission `30437511-d3e2-49ca-b708-ae637df2400a` (commit `bf3d8d5`), at 57,984,177,704,300.
+The claim is **57,984,176,386,593** for 835,982,706 commitment cycles, 90,375 opening cycles and 69,353 proof bytes. It saves 19 cycles (1,317,707 points) against V3, submission `30437511-d3e2-49ca-b708-ae637df2400a`.
 
-## Commitment (835,982,724 cycles, unchanged from V3)
+## Commitment saves 18 cycles
 
-* Keep the trapdoor pointer in x12 across the draw, derive the root destination from x23 after the last partial tile, and carry the final level 15 cursors into level 16.
+* The last tile contains 64 leaves. Preserve the two unused slots at stripe offsets 5,888 and 5,920 as zero through all preceding writes. This removes eight stores.
+* Eliminate two overwritten pointer assignments. Keep the next parent at scratch address 768 and its sibling at 800 to reuse x12, saving one more assignment.
+* Only x10 needs adjustment when entering level 6. Drop the two instructions rebuilding x26 and use the low 16 bits of the tile marker in x28 for the zero-extended halfword mask.
+* Pass the final level 7 cursors through scratch setup. Level 8 now builds its two pointers with three instructions, saving four.
 
-## Opening saves three additional cycles (90,376 → 90,373)
+## Opening saves one cycle
 
-The last tile branches directly to the cap code at word 45,420. Leaving `x28 = holeBase - 8,192 = capBase + 2,032` in a 1-word `capInit` (`-1` cycle) unlocks signed 12-bit `LD` offsets across three windows (`0..84`, `85..127`, `128..170`) with only two `+2,044` `ADDI x28` bumps (`p = 84, 127`) instead of four (`-2` cycles), alongside 70-slot `x19` output advances (`p = 69, 139`). The prelude takes 37,537 cycles and the writer takes 52,836.
+After the last index, test the mode and restore x13 immediately before the batch writer so execution falls through. The worst-case batch prelude costs 37,536 cycles and the writer costs 52,839.
 
-The checker, embedded data, ABI, proof format and oracle call counts are unchanged.
+The checker image, embedded data, ABI, oracle call counts and proof encoding remain unchanged.

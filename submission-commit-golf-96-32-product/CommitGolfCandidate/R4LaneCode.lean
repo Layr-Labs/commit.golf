@@ -8,12 +8,15 @@ structure Env (s : MachineState) : Prop where
   mode : s.getReg .x5=0
   kind : s.getReg .x13=0
   width : s.getReg .x11=96
+
+/-- Only the tile setup needs the commitment pointer. -/
+structure PreEnv (s : MachineState) extends Env s : Prop where
   root : s.getReg .x26=4294971392
 
 structure Pointers (d : Width) (p : Nat) (s : MachineState) extends Env s : Prop where
   src : s.getReg .x10=Z (rowAddress d p)
   dst : s.getReg .x12=Z (nodeAddress (d.val+1) p)
-  mask : s.getReg .x28=16383
+  mask : s.getReg .x28=4294918143
 
 structure LaneCode (n e inc : Nat) : Prop where
   compress : Site n .ECALL

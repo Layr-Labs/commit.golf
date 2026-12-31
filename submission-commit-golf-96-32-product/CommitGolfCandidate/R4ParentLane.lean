@@ -34,7 +34,7 @@ theorem laneRun (o : Oracle) (s : MachineState) (n p : Nat) (d : Width)
   have data : t.mem=(writeBits s (Z a) (Late.retain (23-d.val) w)).mem:=m.mem
   have heq : 24-(23-d.val)=d.val+1:=by have:=d.isLt;omega
   refine ⟨t,?_,?_,⟨⟨(keep _ (by decide) (by decide) (by decide)).trans f.mode,(keep _ (by decide) (by decide) (by decide)).trans f.kind,
-    (keep _ (by decide) (by decide) (by decide)).trans f.width,(keep _ (by decide) (by decide) (by decide)).trans f.root⟩,sx,dx,
+    (keep _ (by decide) (by decide) (by decide)).trans f.width⟩,sx,dx,
     (keep _ (by decide) (by decide) (by decide)).trans f.mask⟩,keep _ (by decide) (by decide) (by decide),?_⟩
   · have path : MRun o s (1+extra d+1+1) t (8+extra d+1+1) 1:=((call.trans m.run).trans step).trans last
     rwa [show 1+extra d+1+1=laneWidth d by unfold laneWidth;omega,show 8+extra d+1+1=laneWidth d+7 by unfold laneWidth;omega] at path

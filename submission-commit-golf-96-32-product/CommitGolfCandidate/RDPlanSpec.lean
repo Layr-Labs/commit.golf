@@ -14,7 +14,11 @@ def fiveZero : Fact := ⟨⟨.l5,64⟩,.zero32⟩
 /-- The full plan uses 2608 and 6440 as blank third lanes. The ragged
     plan still uses 2760. The pairs are consumed before their digest writes. -/
 def rowZeros : List Fact := [⟨⟨.rows,2760⟩,.zero32⟩,⟨⟨.rows,6440⟩,.zero32⟩,⟨⟨.rows,2608⟩,.zero32⟩]
-def initialFacts (n : Nat) := (leavesOf n).flatMap required ++ pads ++ [fiveZero] ++ rowZeros
+/-- Slots 64 and 65 in the partial tile are already zero. Both 32-byte
+    reads fall before the first salt of their 184-byte row. -/
+def missingSlots (n : Nat) : List Fact :=
+  if n=64 then [⟨⟨.rows,5888⟩,.zero32⟩,⟨⟨.rows,5920⟩,.zero32⟩] else []
+def initialFacts (n : Nat) := (leavesOf n).flatMap required ++ pads ++ [fiveZero] ++ (rowZeros ++ missingSlots n)
 def validFacts (n : Nat) := (leavesOf n).flatMap (fun i=>[Fact.mk ⟨.rows,rowSlot i⟩ (.node 0 i),⟨⟨.rows,saltSlot i⟩,.salt i⟩])
 def rootInput (n : Nat) := (Query.parent 5 0).needs n ⟨.l5,0⟩
 def fiveFacts : List Fact := [⟨⟨.l5,0⟩,.node 5 0⟩,⟨⟨.l5,32⟩,.node 5 1⟩]
@@ -32,11 +36,11 @@ def coreArea (f : Fact) := inArea 0 f && decide (f.addr.space≠.roots)
 def CheckCore (n : Nat) (far : Bool) (xs : List Action) : Prop :=
   let out:=finalState (initFrame n) xs
   verify n far (initFrame n) xs=true ∧ Good out.facts (rootInput n++retained n++fiveFacts)=true ∧ (outputs xs).all coreArea=true ∧
-  out.src=some ⟨.l5,0⟩ ∧ (instructions 0 xs).length=(if n=64 then 695 else 1003) ∧ queries xs=(if n=64 then 236 else 350) ∧
+  out.src=some ⟨.l5,0⟩ ∧ (instructions 0 xs).length=(if n=64 then 684 else 1003) ∧ queries xs=(if n=64 then 236 else 350) ∧
   out.stage=(if n=64 then 0 else 3) ∧ turns xs=(if n=64 then [] else [0,1,2])
 instance (n far xs) : Decidable (CheckCore n far xs) := inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _))
 theorem coreLength {n far xs} (ok : CheckCore n far xs) (j : Nat) :
-    (instructions j xs).length=(if n=64 then 695 else 1003+turnCharge j) := by
+    (instructions j xs).length=(if n=64 then 684 else 1003+turnCharge j) := by
   obtain ⟨_,_,_,_,len,_,_,steps⟩:=ok
   rw [instructions_length,len,steps]
   by_cases h:n=64 <;> simp [h,turnBill,turnCharge,Nat.add_assoc]

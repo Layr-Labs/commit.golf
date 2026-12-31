@@ -19,12 +19,12 @@ private theorem branchLoop (o : Oracle) (s : MachineState) (pc : s.pc = pcAt 209
   have eq : a = s.setPC (s.pc + 4) := by simp [a, execInstrBr, live]
   exact ⟨u, br.trans jump, rfl, (by change a.mem = s.mem; rw [eq]; rfl), fun q => by change a.getReg q = s.getReg q; rw [eq]; rfl⟩
 private theorem branchDone (o : Oracle) (s : MachineState) (pc : s.pc = pcAt 209016) (done_ : (s.getReg .x23).ult (s.getReg .x28) = false) :
-    ∃ u, MRun o s 2 u 2 0 ∧ u.pc = pcAt 210060 ∧ u.mem = s.mem ∧ ∀ q, u.getReg q = s.getReg q := by
+    ∃ u, MRun o s 2 u 2 0 ∧ u.pc = pcAt 210074 ∧ u.mem = s.mem ∧ ∀ q, u.getReg q = s.getReg q := by
   let a := execInstrBr s (.BGEU .x23 .x28 4092)
   have br : MRun o s 1 a 1 0 := DetRun.step1 (hasOp_sound loopSite.1 s pc) rfl
   have eq : a = s.setPC (s.pc + signExtend13 4092) := by simp [a, execInstrBr, done_]
   have ipa : a.pc = pcAt 210039 := by rw [eq]; change s.pc + signExtend13 4092 = _; rw [pc]; rfl
-  let u := a.setPC (pcAt 210060)
+  let u := a.setPC (pcAt 210074)
   have jump : MRun o a 1 u 1 0 := by
     apply DetRun.step1 (hasOp_sound loopSite.2.2 a ipa)
     change some (a.setPC (a.pc + _)) = some u; rw [ipa]; rfl
@@ -67,7 +67,7 @@ theorem latch (o : Oracle) (s : MachineState) (t : Nat) (bt : t < 174762) (pos :
     · have eq : (u.getReg .x23).ult (u.getReg .x28) = false := by
         rw [cursor, fx.mask, show t + 1 = 174762 by omega]; decide
       obtain ⟨v, done_, pc', m, regs⟩ := branchDone o u ip eq
-      have target : tilePC (t + 1) = 210060 := by simp [tilePC, more]
+      have target : tilePC (t + 1) = 210074 := by simp [tilePC, more]
       rw [target]; exact ⟨v, go.trans done_, pc', m.trans mem, fx.stable (fun q _ => regs q)⟩
   · have bill : backCost t = incrLength t := by simp [backCost, edge126]
     rw [bill]
