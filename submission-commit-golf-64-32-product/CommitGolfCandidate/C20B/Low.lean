@@ -187,11 +187,11 @@ theorem variant_cut (o : Oracle) (td : TD) {s : MachineState} {q x c a b u j : N
       v.getReg .x27 = bv (1024+32*(q ^^^ 1))) := by
   have code := variant_code q hq
   rcases (show q = 0 ∨ q = 15 ∨ (0 < q ∧ q < 15) by omega) with rfl|rfl|⟨lo,hi⟩
-  · have cov : covers 21952 (hopJ 416 32 ++ (rowsU 416 0 14 ++ keyJ 0)) = true := code
+  · have cov : covers 21888 (hopJ 416 32 ++ (rowsU 416 0 14 ++ keyJ 0)) = true := code
     rw [covers_append,covers_append] at cov
-    have c2 : covers 21954 (rowsU 416 0 14) = true := cov.2.1
-    have c3 : covers 21998 (keyJ 0) = true := cov.2.2
-    have pc0 : At 21952 s := pc
+    have c2 : covers 21890 (rowsU 416 0 14) = true := cov.2.1
+    have c3 : covers 21934 (keyJ 0) = true := cov.2.2
+    have pc0 : At 21888 s := pc
     refine (hop_cut o pc0 cov.1 (by decide) (by decide) row cur).bind ?_
     rintro v ⟨pv,sv,rv,cv,cc,mv⟩
     have av : Away s v 1024 512 := fun z _ => congrFun mv z
@@ -199,7 +199,7 @@ theorem variant_cut (o : Oracle) (td : TD) {s : MachineState} {q x c a b u j : N
     refine (run_cut o td (n := 14) c2 pv cv rv' (by decide) (by decide)
       (ins.part av 1 (14+1) (by decide))).bind ?_
     rintro t ⟨pt,st,rt,ct,ccT,keep,out⟩
-    apply (key_cut o (q := 0) hq (p := 21998) pt c3 ct).imp
+    apply (key_cut o (q := 0) hq (p := 21934) pt c3 ct).imp
     rintro z ⟨pz,sz,cz,ccZ,mz,kz⟩
     refine ⟨pz,(sv.trans st).trans sz.save,sz.x12.trans rt.dst,cz,ccZ.trans (ccT.trans cc),?_,?_,kz⟩
     · intro w hw
@@ -207,17 +207,17 @@ theorem variant_cut (o : Oracle) (td : TD) {s : MachineState} {q x c a b u j : N
     · intro k hk ne
       exact (same_digest mz (by omega) (by omega)).trans
         (out.at (k-1) (by omega) (by omega) (by omega))
-  · have cov : covers 20992 (rowsU 416 0 14 ++ (hopJ 0 32 ++ keyJ 15)) = true := code
+  · have cov : covers 19968 (rowsU 416 0 14 ++ (hopJ 0 32 ++ keyJ 15)) = true := code
     rw [covers_append,covers_append] at cov
-    have c2 : covers 21036 (hopJ 0 32) = true := cov.2.1
-    have c3 : covers 21038 (keyJ 15) = true := cov.2.2
-    have pc0 : At 20992 s := pc
+    have c2 : covers 20012 (hopJ 0 32) = true := cov.2.1
+    have c3 : covers 20014 (keyJ 15) = true := cov.2.2
+    have pc0 : At 19968 s := pc
     refine (run_cut o td (n := 14) cov.1 pc0 cur row (by decide) (by decide)
       (ins.head (14+1) (by decide))).bind ?_
     rintro v ⟨pv,sv,rv,cv,cc,keep,out⟩
-    refine (hop_cut o (p := 21036) pv c2 (by decide) (by decide) rv cv).bind ?_
+    refine (hop_cut o (p := 20012) pv c2 (by decide) (by decide) rv cv).bind ?_
     rintro t ⟨pt,st,rt,ct,ccT,mt⟩
-    apply (key_cut o (q := 15) hq (p := 21038) pt c3 ct).imp
+    apply (key_cut o (q := 15) hq (p := 20014) pt c3 ct).imp
     rintro z ⟨pz,sz,cz,ccZ,mz,kz⟩
     refine ⟨pz,(sv.trans st).trans sz.save,sz.x12.trans rt.dst,cz,ccZ.trans (ccT.trans cc),?_,?_,kz⟩
     · intro w hw
@@ -296,12 +296,12 @@ theorem node_emit (o : Oracle) (td : TD) (i : Index) {p : Nat} (cov : covers p n
 
 /-- The indirect jump into the variant selected by index bits one to four. The variant hashes
 fifteen pairs, copies the height-one sibling, loads the source of the height-three sibling
-and jumps back. -/
+and continues with the hashes of that sibling. -/
 theorem holed_stage (o : Oracle) (td : TD) (i : Index) :
     Stage 48 80 o td (fun s => Config td o i 1024 16 416 0 0 s ∧ Consts s)
       (fun s => (Holed td o i s ∧ s.getReg .x27 = bv (1024+32*localIndex i 1 16) ∧
         s.getReg .x10 = bv (1024+128*localIndex i 3 4)) ∧ Consts s)
-      3060 3120 [sibling td o i 1] := by
+      3060 (variantAt (i.val/2%16) + 56) [sibling td o i 1] := by
   intro s b fs pc ⟨pre,k⟩ stored stream room
   obtain ⟨x,c,row,ins⟩ := pre.src
   have ch := pre.pick
@@ -340,36 +340,25 @@ theorem holed_stage (o : Oracle) (td : TD) (i : Index) :
   have okq : linearOK u (quadJ (i.val/2%16)) := by
     simp only [quadJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
-  refine (fixedStraight (o := o) pu' (quad_code _ ql) okq).reaches.bind ?_
+  refine (fixedStraight (o := o) pu' (quad_code _ ql) okq).reaches.imp ?_
   rintro _ ⟨pm,rfl⟩
   have stM : Stable u (seq u (quadJ (i.val/2%16))) :=
     ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   have pm' : At (variantAt (i.val/2%16) + 56) (seq u (quadJ (i.val/2%16))) := by
     rw [show variantAt (i.val/2%16) + 56 = variantAt (i.val/2%16) + 55 + 1 by omega]
     exact pm
-  refine (fixedOrd (o := o) pm' (variant_jal _ ql) (by simp)
-    (t := execInstrBr (seq u (quadJ (i.val/2%16)))
-      (.JAL .x0 (BitVec.ofNat 21 (2021600+256*(i.val/2%16))))) rfl).reaches.imp ?_
-  rintro _ rfl
-  have jz := jal_same (seq u (quadJ (i.val/2%16))) (BitVec.ofNat 21 (2021600+256*(i.val/2%16)))
-  have stZ := stM.trans jz.stable
   have k27 : (seq u (quadJ (i.val/2%16))).getReg .x27 = u.getReg .x27 := rfl
   have e3 : (i.val/2%16)/4 = i.val/2^3 % 4 := by simp only [Nat.reducePow]; omega
-  have x10z : (execInstrBr (seq u (quadJ (i.val/2%16)))
-      (.JAL .x0 (BitVec.ofNat 21 (2021600+256*(i.val/2%16))))).getReg .x10 =
-      bv (1024+128*localIndex i 3 4) := by
-    have h := (jz.reg .x10).trans (quad_value u _ ql)
-    rw [e3] at h
-    exact h
+  have x10m : (seq u (quadJ (i.val/2%16))).getReg .x10 = bv (1024+128*localIndex i 3 4) := by
+    show (seq u (quadJ (i.val/2%16))).getReg .x10 = bv (1024+128*((i.val/2^3 % 4) ^^^ 1))
+    rw [← e3]
+    exact quad_value u _ ql
   have cu := streamU.cursor
-  have restZ : Rest s (execInstrBr (seq u (quadJ (i.val/2%16)))
-      (.JAL .x0 (BitVec.ofNat 21 (2021600+256*(i.val/2%16))))) :=
-    save.rest.trans (frU.rest.trans stZ.save.rest)
-  refine ⟨pc_branch pm' _ rfl (variant_dest _ ql),
-    ⟨⟨holedU.move stZ (fun _ _ => rfl),(jz.reg _).trans (k27.trans keyU),x10z⟩,k.move restZ⟩,
-    frT.trans (frU.trans ⟨stZ.save.rest,fun _ _ _ => rfl⟩),?_⟩
-  exact streamU.move room (fun _ _ => rfl)
-    ⟨(jz.reg _).trans cu.fast,(jz.reg _).trans cu.slow,(jz.reg _).trans cu.used⟩ (jz.reg _)
+  have restM : Rest s (seq u (quadJ (i.val/2%16))) :=
+    save.rest.trans (frU.rest.trans stM.save.rest)
+  refine ⟨pm',⟨⟨holedU.move stM (fun _ _ => rfl),k27.trans keyU,x10m⟩,k.move restM⟩,
+    frT.trans (frU.trans ⟨stM.save.rest,fun _ _ _ => rfl⟩),?_⟩
+  exact streamU.move room (fun _ _ => rfl) ⟨cu.fast,cu.slow,cu.used⟩ rfl
 
 /-- Rebuilt nodes at heights two to five are trimmed to 240 bits under `swapW23`. -/
 theorem local_top (o : Oracle) (td : TD) (i : Index) {h : Nat} (lo : 2 ≤ h) (hi : h ≤ 5) :
@@ -403,7 +392,7 @@ theorem local_top (o : Oracle) (td : TD) (i : Index) {h : Nat} (lo : 2 ≤ h) (h
 theorem height1 (o : Oracle) (td : TD) (i : Index) :
     Stage 48 80 o td (fun s => (Chosen i s ∧ HoleOffset s ∧ s.getReg .x12 = bv 1024) ∧ Consts s) (fun s => (Holed td o i s ∧
       s.getReg .x27 = bv (1024+32*localIndex i 1 16) ∧
-      s.getReg .x10 = bv (1024+128*localIndex i 3 4)) ∧ Consts s) 3055 3120 [sibling td o i 1] :=
+      s.getReg .x10 = bv (1024+128*localIndex i 3 4)) ∧ Consts s) 3055 (variantAt (i.val/2%16) + 56) [sibling td o i 1] :=
   Stage.join (configure_stage o td i) (holed_stage o td i)
 
 end C20B

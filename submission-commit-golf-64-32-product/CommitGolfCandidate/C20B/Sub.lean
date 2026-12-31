@@ -200,6 +200,36 @@ theorem given_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p K C nn w :
   subst es
   exact ⟨pt,⟨⟨pre,key⟩,val,row1,ra,bound⟩,⟨same.rest,fun _ _ _ => rfl⟩,stream⟩
 
+theorem Stage.at {l₁ l₂ : Nat} {o : Oracle} {td : TD} {P Q : MachineState → Prop} {p q p' q' : Nat}
+    {l : Fields} (h : Stage l₁ l₂ o td P Q p q l) (hp : p = p') (hq : q = q') :
+    Stage l₁ l₂ o td P Q p' q' l := by
+  subst hp hq; exact h
+
+/-- Start of a sibling subtree whose source address is a constant of the variant. -/
+theorem const_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p w c y jj cnt : Nat}
+    {l : List (Nat × Nat × Nat)} (cov : covers p (setX c) = true) (cl : c < 2048) (hy : y = c)
+    (mem : (y,jj,cnt) ∈ l) :
+    Stage lag lag o td (fun s => Built 0 td o i w l s ∧ KeyV i s) (fun s => (Built 0 td o i w l s ∧ KeyV i s) ∧
+      s.getReg .x10 = bv y ∧ HeapRow td o s y jj cnt ∧ y%8=0 ∧ y+32*cnt ≤ w) p (p+1) [] := by
+  intro s b fs pc ⟨pre,key⟩ stored stream room
+  rw [List.append_nil] at room ⊢
+  subst hy
+  have ok : linearOK s (setX y) := by
+    simp only [setX,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
+      instructionCycles,↓reduceIte,pcSet]; simp
+  have st : Stable s (seq s (setX y)) := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have keep : ∀ z : Word, z.toNat < proofBase → (seq s (setX y)).mem z = s.mem z := fun _ _ => rfl
+  have v : (seq s (setX y)).getReg .x10 = bv y := by
+    change s.getReg .x0 + signExtend12 (BitVec.ofNat 12 y) = _
+    rw [smallOff cl,show s.getReg .x0 = 0#64 from rfl,BitVec.zero_add]
+  obtain ⟨row,al,bd⟩ := pre.rows _ mem
+  have c' := stream.cursor
+  apply (fixedStraight pc cov ok).reaches.imp
+  rintro _ ⟨pt,rfl⟩
+  refine ⟨pt,⟨⟨pre.move st keep,(show (seq s (setX y)).getReg .x27 = s.getReg .x27 from rfl).trans key⟩,
+    v,row.keep al (by have := pre.lim; omega) keep,al,bd⟩,
+    ⟨st.rest,fun _ _ _ => rfl⟩,stream.fast,stream.slow,stream.carry,c'.fast,c'.slow,c'.used⟩
+
 /-- Start of the sibling subtree at height `h`: its `2C` level-one nodes. -/
 theorem start_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p L K C nn m w : Nat} (h : Nat) {hb : BitVec 6}
     {code : List Instr} {l : List (Nat × Nat × Nat)}

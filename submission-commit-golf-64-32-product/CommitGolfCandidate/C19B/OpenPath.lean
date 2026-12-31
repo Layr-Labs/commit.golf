@@ -306,10 +306,107 @@ theorem root4 : Piece Low (fun s => Low s ∧ ∃ x, RootIn x s) 3184 3185 0 1 0
   setRootP (c := 1728) (by decide +kernel) (by decide) (by decide) (by decide)
 end sub
 
+/-! The rest of a level-one variant: the hashes of the height-three and height-four siblings
+with constant source addresses, the constant source of the height-two sibling, and the jump
+back to its hash at word 3153. -/
+section variants
+private theorem n128v : signExtend12 (BitVec.ofNat 12 3968) = BitVec.ofNat 64 (2^64-128) := by decide
+
+theorem v3_code (q : Nat) (h : q < 16) {p : Nat} (hp : p = variantAt q + 56) :
+    covers p (rowsU 64 1 1) = true := by
+  subst hp; interval_cases q <;> decide +kernel
+theorem voct_code (q : Nat) (h : q < 16) {p : Nat} (hp : p = variantAt q + 63) :
+    covers p (setX (1024+256*((q/8) ^^^ 1))) = true := by
+  subst hp; interval_cases q <;> decide +kernel
+theorem v4b_code (q : Nat) (h : q < 16) {p : Nat} (hp : p = variantAt q + 64) :
+    covers p (rowsU 64 1 3) = true := by
+  subst hp; interval_cases q <;> decide +kernel
+theorem v4c_code (q : Nat) (h : q < 16) {p : Nat} (hp : p = variantAt q + 79) :
+    covers p (contJ 3968) = true := by
+  subst hp; interval_cases q <;> decide +kernel
+theorem v4d_code (q : Nat) (h : q < 16) {p : Nat} (hp : p = variantAt q + 80) :
+    covers p (rowsUN 64 1 1) = true := by
+  subst hp; interval_cases q <;> decide +kernel
+theorem vpair_code (q : Nat) (h : q < 16) {p : Nat} (hp : p = variantAt q + 86) :
+    covers p (setX (1024+64*((q/2) ^^^ 1))) = true := by
+  subst hp; interval_cases q <;> decide +kernel
+theorem vjal (q : Nat) (h : q < 16) {p : Nat} (hp : p = variantAt q + 87) :
+    atWord p = some (.JAL .x0 (BitVec.ofNat 21 (2021864+512*q))) := by
+  subst hp; interval_cases q <;> decide +kernel
+theorem vdest (q : Nat) (h : q < 16) {p : Nat} (hp : p = variantAt q + 87) :
+    tgt p (signExtend21 (BitVec.ofNat 21 (2021864+512*q))).toNat = some 3153 := by
+  subst hp; interval_cases q <;> decide +kernel
+
+/-- A source address loaded as a constant. -/
+theorem setSrcP {p c w : Nat} (cov : covers p (setX c) = true) (cs : c%8=0) (cl : c < 2048) :
+    Piece (ReadyK w) (SrcK w) p (p+1) 0 1 0 := by
+  intro s a b u pc g cur hu aw bw
+  rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu,Nat.mul_zero,Nat.add_zero]
+  obtain ⟨g,c',hc',key⟩ := g
+  have ok : linearOK s (setX c) := by
+    simp only [setX,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
+      instructionCycles,↓reduceIte,pcSet]; simp
+  have run := straight pc cov ok
+  apply run.imp
+  rintro _ ⟨pt,rfl⟩
+  have st : Stable s (seq s (setX c)) := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have v : (seq s (setX c)).getReg .x10 = bv c := by
+    change s.getReg .x0 + signExtend12 (BitVec.ofNat 12 c) = _
+    rw [smallOff cl,show s.getReg .x0 = 0#64 from rfl,BitVec.zero_add]
+  exact ⟨pt,⟨⟨g.saved st.save (st.x12.trans g.dst),c,v,cs,by omega⟩,c',hc',key⟩,st.rest,
+    cur.fast,cur.slow,cur.used⟩
+
+/-- The jump back keeps every register. -/
+theorem jumpLowP {p q : Nat} {off : BitVec 21} (op : atWord p = some (.JAL .x0 off))
+    (dest : tgt p (signExtend21 off).toNat = some q) :
+    Piece (fun s => Low s ∧ ∃ x, RootIn x s) (fun s => Low s ∧ ∃ x, RootIn x s) p q 0 1 0 := by
+  intro s a b u pc g cur hu aw bw
+  rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu,Nat.mul_zero,Nat.add_zero]
+  obtain ⟨low,x,r⟩ := g
+  apply (jumpR pc op dest).imp
+  rintro z ⟨pz,jz⟩
+  exact ⟨pz,⟨low.keep jz.keepR,x,⟨(jz.reg _).trans r.tag,(jz.reg _).trans r.src,
+    (jz.reg _).trans r.bytes,(jz.reg _).trans r.kind,r.xa,r.xb⟩⟩,jz.stable.rest,jz.cursor cur⟩
+
+theorem setRootK {p c : Nat} (cov : covers p (setX c) = true) (cs : c%8=0) (cb : 0+c+64 ≤ 8192)
+    (cl : c < 2048) :
+    Piece (fun s => Low s ∧ Keyed s) (fun s => Low s ∧ ∃ x, RootIn x s) p (p+1) 0 1 0 :=
+  Piece.pre (P' := fun s => Low s ∧ Keyed s) (setRootP cov cs cb cl) (fun _ h => h.1)
+
+theorem oct_lt (q : Nat) (hq : q < 16) : (q/8) ^^^ 1 < 2 :=
+  Nat.xor_lt_two_pow (n := 1) (by omega) (by decide)
+theorem pair_lt (q : Nat) (hq : q < 16) : (q/2) ^^^ 1 < 8 :=
+  Nat.xor_lt_two_pow (n := 3) (by omega) (by decide)
+
+theorem v3b (q : Nat) (hq : q < 16) : Piece (SrcK 1536) (ReadyK 1600) (variantAt q + 56) (variantAt q + 56 + 4*1 + 3) 0 21 2 :=
+  levelPK (p := variantAt q + 56) (n := 1) (w := 1536) (v3_code q hq rfl) (by decide) (by decide)
+theorem voct (q : Nat) (hq : q < 16) : Piece (ReadyK 1600) (SrcK 1600) (variantAt q + 56 + 4*1 + 3) (variantAt q + 56 + 4*1 + 3 + 1) 0 1 0 :=
+  setSrcP (voct_code q hq (by omega)) (by omega) (by have := oct_lt q hq; omega)
+theorem v4b (q : Nat) (hq : q < 16) : Piece (SrcK 1600) (ReadyK 1728) (variantAt q + 56 + 4*1 + 3 + 1) (variantAt q + 56 + 4*1 + 3 + 1 + 4*3 + 3) 0 43 4 :=
+  levelPK (p := variantAt q + 56 + 4*1 + 3 + 1) (n := 3) (w := 1600) (v4b_code q hq (by omega)) (by decide) (by decide)
+theorem v4c (q : Nat) (hq : q < 16) : Piece (ReadyK 1728) (SrcK 1728) (variantAt q + 56 + 4*1 + 3 + 1 + 4*3 + 3) (variantAt q + 56 + 4*1 + 3 + 1 + 4*3 + 3 + 1) 0 1 0 :=
+  contPK (p := variantAt q + 56 + 4*1 + 3 + 1 + 4*3 + 3) (w := 1728) (k := 128) (v4c_code q hq (by omega)) n128v (by decide) (by decide) (by decide) (by decide)
+theorem v4d (q : Nat) (hq : q < 16) : Piece (SrcK 1728) (fun s => Low s ∧ Keyed s) (variantAt q + 56 + 4*1 + 3 + 1 + 4*3 + 3 + 1) (variantAt q + 56 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2) 0 20 2 :=
+  levelPKN (p := variantAt q + 56 + 4*1 + 3 + 1 + 4*3 + 3 + 1) (n := 1) (w := 1728) (v4d_code q hq (by omega)) (by decide) (by decide)
+theorem vpair (q : Nat) (hq : q < 16) : Piece (fun s => Low s ∧ Keyed s) (fun s => Low s ∧ ∃ x, RootIn x s)
+    (variantAt q + 56 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2) (variantAt q + 56 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2 + 1) 0 1 0 :=
+  setRootK (p := variantAt q + 56 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2) (vpair_code q hq (by omega)) (by omega) (by have := pair_lt q hq; omega)
+    (by have := pair_lt q hq; omega)
+theorem vback (q : Nat) (hq : q < 16) : Piece (fun s => Low s ∧ ∃ x, RootIn x s) (fun s => Low s ∧ ∃ x, RootIn x s)
+    (variantAt q + 56 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2 + 1) 3153 0 1 0 :=
+  jumpLowP (p := variantAt q + 56 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2 + 1) (vjal q hq (by omega)) (vdest q hq (by omega))
+
+theorem variantPath (q : Nat) (hq : q < 16) :
+    Piece (SrcK 1536) (fun s => Low s ∧ ∃ x, RootIn x s) (variantAt q + 56) 3153 0 88 8 :=
+  Piece.join (v3b q hq) (Piece.join (voct q hq) (Piece.join (v4b q hq) (Piece.join (v4c q hq)
+    (Piece.join (v4d q hq) (Piece.join (vpair q hq) (vback q hq))))))
+end variants
+
 /-- All four lower fields, including the cached height-five sibling. -/
-theorem lowerPath : Piece (fun s => SrcK 1536 s ∧ Consts s) (fun s => (Low s ∧ Consts s) ∧ CachedCursors s)
-    3120 3251 192 177 12 :=
-  Piece.join (Piece.keep (s3b.join (sub4.join (root2.join (pair23.join root4))))) pair45
+theorem lowerPath (q : Nat) (hq : q < 16) :
+    Piece (fun s => SrcK 1536 s ∧ Consts s) (fun s => (Low s ∧ Consts s) ∧ CachedCursors s)
+    (variantAt q + 56) 3251 192 176 12 :=
+  Piece.join (Piece.keep (Piece.join (variantPath q hq) (pair23.join root4))) pair45
 
 /-- The retained path. -/
 theorem upperPath : Piece (fun s => (Low s ∧ Consts s) ∧ CachedCursors s) TallK 3251 3422 383 133 1 :=
