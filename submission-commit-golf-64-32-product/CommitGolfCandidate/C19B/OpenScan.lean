@@ -14,21 +14,21 @@ open GradedTwoPermutation.Sampling GradedTwoPermutation.Sampling.C18 GradedParen
 structure Caps (f l : Nat) : Prop where
   count : f ≤ 256
   subset : l ≤ f
-  bits : 238*f ≤ 58880 + 8*l
+  rem : 46*f ≤ 9728 + 8*l
 
 theorem caps (g : List Nat) :
     let a := picked g 2 8
     let b := picked g 3 8
     Caps (a.length + b.length) (leaves16 a + leaves16 b) := by
   have h := frontier_count_le g
-  have bits := frontier_bits_le g
+  have rem := frontier_rem_le g
   have wts := node_sums (capFrontierNodes g 1 9)
   have eq : capFrontierNodes g 1 9 =
       if capIsMarked g 1 9 then capFrontierNodes g 2 8 ++ capFrontierNodes g 3 8 else [1] := by
     rw [show (9:Nat) = 8+1 by rfl,capFrontierNodes]
   dsimp only [picked]
   by_cases ok : capIsMarked g 1 9 = true
-  · rw [eq,ite_eq_left ok] at h bits wts
+  · rw [eq,ite_eq_left ok] at h rem wts
     change Caps ((if capIsMarked g 1 9 then capFrontierNodes g 2 8 else []).length +
       (if capIsMarked g 1 9 then capFrontierNodes g 3 8 else []).length) _
     simp only [List.length_append,leaves16,List.filter_append] at h wts

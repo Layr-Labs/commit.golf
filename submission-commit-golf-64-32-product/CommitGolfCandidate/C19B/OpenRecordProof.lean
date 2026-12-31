@@ -7,13 +7,13 @@ set_option autoImplicit false
 set_option maxRecDepth 16384
 set_option maxHeartbeats 2400000
 
-/-! One complete record (specialized parity-split inverse + salt copy, 59 cycles for both parities). -/
-theorem first_bytes {s : MachineState} {a b u : Nat} (pc : At 3013 s)
+/-! One complete record (specialized parity-split inverse + salt copy, 58 cycles for both parities). -/
+theorem first_bytes {s : MachineState} {a b u : Nat} (pc : At 3014 s)
     (g : Start s ∧ Consts s) (cur : Cursor a b u s) (aw : Space a 392) :
-    Seg s 59 1 (fun v => At 3055 v ∧ (WithIndex v ∧ HoleOffset v ∧ v.getReg .x12 = bv 1024 ∧ Consts v) ∧ Rest s v ∧
+    Seg s 58 1 (fun v => At 3055 v ∧ (WithIndex v ∧ HoleOffset v ∧ v.getReg .x12 = bv 1024 ∧ Consts v) ∧ Rest s v ∧
       Cursor a b u v) := by
   obtain ⟨gs,k⟩ := g
-  rw [show (59 : Nat) = 11 + (40 + 8) by decide, show (1:Nat) = 0 + (1 + 0) from rfl]
+  rw [show (58 : Nat) = 10 + (40 + 8) by decide, show (1:Nat) = 0 + (1 + 0) from rfl]
   refine (headPre_run pc gs k cur).bind ?_
   rintro t ⟨pt,rt,ct,y,n,gt,lt,sel,ptr,big,_⟩
   refine (recoverAndSalt pt ct gt lt sel ptr big aw).bind ?_
@@ -31,8 +31,8 @@ theorem record_body : RecordBody := by
     ⟨bw.1,by have := bw.2.1;omega,bw.2.2⟩
   have tail : Piece (fun s => WithIndex s ∧ HoleOffset s ∧ s.getReg .x12 = bv 1024 ∧ Consts s) TallK 3055 3422 575 494 29 :=
     Piece.join (Piece.join first_level lowerPath) upperPath
-  refine ⟨494 + 59 + 5*((u+575)/64), by omega, ?_⟩
-  rw [show 494 + 59 + 5*((u+575)/64) = 59 + (494 + 5*((u+575)/64)) by omega,
+  refine ⟨494 + 58 + 5*((u+575)/64), by omega, ?_⟩
+  rw [show 494 + 58 + 5*((u+575)/64) = 58 + (494 + 5*((u+575)/64)) by omega,
     show (30:Nat) = 1 + 29 from rfl]
   refine (first_bytes pc pre cur aw).bind ?_
   rintro t ⟨pt,gt,rt,ct⟩

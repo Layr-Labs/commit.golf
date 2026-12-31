@@ -73,7 +73,7 @@ def OnPair (i : Index) (s : MachineState) : Prop :=
 structure Incoming (i : Index) (addr : Nat) (s : MachineState) : Prop where
   tag : s.getReg .x5 = 0
   trap : s.getReg .x9 = 4311744512
-  pairs : s.getReg .x28 = 4848615424
+  pairs : s.getReg .x28 = 9223372036854775976
   loc : s.getReg .x18 = bv addr
   valid : Readable addr
   value : wordAt s addr = bv i.val

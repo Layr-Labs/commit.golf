@@ -105,7 +105,7 @@ theorem SaltEmitted.streams {s t : MachineState} {base y : Nat} {fs : Fields} {v
 theorem salt_stage {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) (i : Index) (addr : Nat) :
     Stage 0 16 o r.2 (fun s => Incoming i addr s ∧ Consts s) (fun s => (OnPair i s ∧ HoleOffset s ∧ s.getReg .x12 = bv 1024) ∧ Consts s)
-      3013 3047 [saltField r.2 o i] := by
+      3014 3047 [saltField r.2 o i] := by
   intro s b fs pc ⟨pre,k⟩ stored stream room
   refine (recover_record o ok pc stored pre.tag pre.trap pre.pairs pre.loc pre.valid pre.value
     stream.cursor k).bind ?_

@@ -9,12 +9,12 @@ set_option maxHeartbeats 1200000
 set_option maxRecDepth 8192
 set_option exponentiation.threshold 2048
 
-/-! The pair scan (opening words 4937..8866) under one fixed oracle: the canonical frontier
-list is written to the queue at 8192, and the exit state at word 4374 is the one the former
-scans produced. -/
+/-! The pair scan (opening words 4937..8609) writes the canonical frontier to the queue
+at 8192. It counts upper nodes during traversal and subtracts their count from the queue
+length before passing the lower-node count to the length calculation. -/
 
 structure ScanningT (k : Nat) (g ns : List Nat) (s : MachineState) : Prop where
-  regs : ScanP k g ns.length (leaves16 ns) s
+  regs : ScanP k g ns.length (uppers ns) s
   values : Queue s 8192 ns
 
 theorem ScanningT.pc {k : Nat} {g ns : List Nat} {s : MachineState}
@@ -29,7 +29,7 @@ theorem scan_branch (o : Oracle) {t : MachineState} {a b : Reg} {K k e q : Nat} 
     (r1 : t.getReg a = w (if capIsMarked g (2*k) e then 1 else 0))
     (r2 : t.getReg b = w (if capIsMarked g (2*k+1) e then 1 else 0))
     (h : ScanningT K g ns t) (lim : K ≤ 16777216) (size : ns.length ≤ 1000) :
-    Reaches o t (fun v => At (q+4+(if 128 ≤ k then 1 else 0)) v ∧
+    Reaches o t (fun v => At (q+4+(if k < 128 then 1 else 0)) v ∧
       ScanningT K g (ns ++ pick g k e) v ∧ high t v ∧
       v.getReg .x4 = t.getReg .x4 ∧ v.getReg .x5 = t.getReg .x5) := by
   have hn := pair_branch (k := k) r1 r2
@@ -39,7 +39,7 @@ theorem scan_branch (o : Oracle) {t : MachineState} {a b : Reg} {K k e q : Nat} 
   by_cases same : capIsMarked g (2*k) e = capIsMarked g (2*k+1) e
   · have none : pick g k e = [] := by unfold pick; rw [ite_eq_left same]
     rw [none,List.append_nil,hn,ite_eq_left same]
-    have pv : At (q+4+(if 128 ≤ k then 1 else 0))
+    have pv : At (q+4+(if k < 128 then 1 else 0))
         (t.setPC (t.pc + signExtend13 (pairSkip k))) :=
       pc_branch pt (signExtend13 (pairSkip k)) rfl (skip_target bound)
     apply (fixedStraight (code := []) pv rfl trivial).reaches.imp
@@ -57,7 +57,7 @@ theorem scan_branch (o : Oracle) {t : MachineState} {a b : Reg} {K k e q : Nat} 
     have eq := tail_mem (k := k) hk small stN.endPtr
       ((MachineState.getReg_setPC ..).trans r1)
     refine ⟨by rw [tail_len] at pv; unfold At at pv ⊢; omega,⟨?_,?_⟩,?_,?_,?_⟩
-    · rw [List.length_append,leaves_append,(pick_len g k e).2,one]
+    · rw [List.length_append,uppers_app,(pick_len g k e).2,one]
       simp only [List.length_singleton]
       exact tail_state stN lim size
     · rw [one]
@@ -99,29 +99,29 @@ theorem scan_pair (o : Oracle) {s : MachineState} {K k e p : Nat} {g ns : List N
 
 /-- A leaf pair behind its guard. -/
 theorem scan_guard (o : Oracle) {s : MachineState} {r : Reg} {K j p : Nat} {g ns : List Nat}
-    (pc : At p s) (op : atWord p = some (.BEQ r .x0 32)) (cov : covers (p+1) (pairB j) = true)
+    (pc : At p s) (op : atWord p = some (.BEQ r .x0 28)) (cov : covers (p+1) (pairB j) = true)
     (hr : s.getReg r = w (if capIsMarked g j 1 then 1 else 0))
     (h : ScanningT K g ns s) (lim : K ≤ 16777216) (size : ns.length ≤ 1000) (lv : lvl 1 j) :
-    Reaches o s (fun v => At (p+8) v ∧ ScanningT K g (ns ++ pick g j 0) v ∧ high s v ∧
+    Reaches o s (fun v => At (p+7) v ∧ ScanningT K g (ns ++ pick g j 0) v ∧ high s v ∧
       v.getReg .x4 = s.getReg .x4 ∧ v.getReg .x5 = s.getReg .x5) := by
   have hj : 128 ≤ j := by unfold lvl at lv; omega
-  have len : (pairB j).length = 7 := leaf_length hj
+  have len : (pairB j).length = 6 := leaf_length hj
   have hn := guard_branch hr
   have bound : p < 10819 := by
     by_contra h
     simp [atWord,h] at op
-  refine (fixedOrd (i := .BEQ r .x0 32) pc op (by simp)
-    (t := execInstrBr s (.BEQ r .x0 32)) rfl).reaches.bind ?_
+  refine (fixedOrd (i := .BEQ r .x0 28) pc op (by simp)
+    (t := execInstrBr s (.BEQ r .x0 28)) rfl).reaches.bind ?_
   rintro _ rfl
   rw [hn]
   cases m : capIsMarked g j 1
   · rw [unmarked_pick g j m,List.append_nil]
     simp only [Bool.false_eq_true,↓reduceIte]
-    have dest : tgt p (signExtend13 32).toNat = some (p+8) := by
+    have dest : tgt p (signExtend13 28).toNat = some (p+7) := by
       unfold tgt
-      rw [show (signExtend13 32).toNat = 32 by decide,ite_eq_left (by omega)]; congr 1; omega
-    have pv : At (p+8) (s.setPC (s.pc + signExtend13 32)) :=
-      pc_branch pc (signExtend13 32) rfl dest
+      rw [show (signExtend13 28).toNat = 28 by decide,ite_eq_left (by omega)]; congr 1; omega
+    have pv : At (p+7) (s.setPC (s.pc + signExtend13 28)) :=
+      pc_branch pc (signExtend13 28) rfl dest
     apply (fixedStraight (code := []) pv rfl trivial).reaches.imp
     rintro _ ⟨_,rfl⟩
     exact ⟨pv,h.pc _,fun _ _ => rfl,MachineState.getReg_setPC ..,MachineState.getReg_setPC ..⟩
@@ -136,7 +136,7 @@ theorem scan_guard (o : Oracle) {s : MachineState} {r : Reg} {K j p : Nat} {g ns
 theorem scan_gate (o : Oracle) {s : MachineState} {K k p : Nat} {g ns : List Nat}
     (pc : At p s) (cov : covers p (gateB k) = true)
     (h : ScanningT K g ns s) (lim : K ≤ 16777216) (size : ns.length+3 ≤ 1000) (lv : lvl 2 k) :
-    Reaches o s (fun v => At (p+23) v ∧ ScanningT K g (ns ++ emitP g k 1) v ∧ high s v) := by
+    Reaches o s (fun v => At (p+20) v ∧ ScanningT K g (ns ++ emitP g k 1) v ∧ high s v) := by
   have hk : 128 ≤ k := by unfold lvl at lv; omega
   obtain ⟨cH,o1,cL,o2,cT,o3,cR,bound⟩ := gate_parts hk cov
   obtain ⟨l0,l1⟩ := pair_lvl (e := 1) (by decide) lv
@@ -151,10 +151,10 @@ theorem scan_gate (o : Oracle) {s : MachineState} {K k p : Nat} {g ns : List Nat
   refine (scan_guard o (p := p+2) pt o1 cL r4 hT lim (by omega) l0).bind ?_
   rintro u ⟨pu,su,mu,u4,u5⟩
   have mu' : high s u := fun x hx => (mu x hx).trans (congrFun mem x)
-  refine (scan_branch o (e := 1) (q := p+10) pu o2 cT (by omega) (by omega) (u4.trans r4)
+  refine (scan_branch o (e := 1) (q := p+9) pu o2 cT (by omega) (by omega) (u4.trans r4)
     (u5.trans r5) su lim (by rw [List.length_append]; omega)).bind ?_
   rintro v ⟨pv,sv,mv,_,v5⟩
-  have pv' : At (p+15) v := by rw [ite_eq_left hk] at pv; exact pv
+  have pv' : At (p+13) v := by rw [if_neg (show ¬ k < 128 by omega)] at pv; exact pv
   apply (scan_guard o pv' o3 cR ((v5.trans u5).trans r5) sv lim
     (by simp only [List.length_append]; omega) l1).imp
   rintro z ⟨pz,sz,mz,_,_⟩
@@ -214,7 +214,7 @@ theorem begin_scanT (o : Oracle) {s : MachineState} {k : Nat} {gs : List Nat}
 theorem scan_bothT (o : Oracle) {s : MachineState} {k : Nat} {g : List Nat}
     (pc : At 147 s) (lim : k ≤ 16777216) (h : ScanningT k g [] s)
     (root : capIsMarked g 1 9 = true) :
-    Reaches o s (fun t => At 4374 t ∧ Scanning k g (capFrontierNodes g 1 9) t ∧ high s t) := by
+    Reaches o s (fun t => At 2978 t ∧ Scanning k g (capFrontierNodes g 1 9) t ∧ high s t) := by
   have e0 : capFrontierNodes g 1 9 = picked g 2 8 ++ picked g 3 8 := by
     rw [show (9:Nat) = 8+1 by rfl,capFrontierNodes,ite_eq_left root,picked,picked,
       ite_eq_left root,ite_eq_left root]
@@ -234,15 +234,15 @@ theorem scan_bothT (o : Oracle) {s : MachineState} {k : Nat} {g : List Nat}
   refine l.bind ?_
   rintro t ⟨pt,ht,mt,bound⟩
   rw [List.nil_append] at ht
-  have pt' : At 8867 t := pt
+  have pt' : At 8610 t := pt
   obtain ⟨fs,fm⟩ := finish_state ht.regs (by omega)
-    ((seq t finishP).pc + signExtend21 2079172)
+    ((seq t finishP).pc + signExtend21 2074612)
   refine (fixedStraight pt' finishP_code (finish_ok t)).reaches.bind ?_
   rintro _ ⟨pa,rfl⟩
-  apply (fixedOrd (i := .JAL .x0 2079172) pa rfl (by simp)
-    (t := (seq t finishP).setPC ((seq t finishP).pc + signExtend21 2079172)) rfl).reaches.imp
+  apply (fixedOrd (i := .JAL .x0 2074612) pa rfl (by simp)
+    (t := (seq t finishP).setPC ((seq t finishP).pc + signExtend21 2074612)) rfl).reaches.imp
   rintro _ rfl
-  refine ⟨pc_branch pa (signExtend21 2079172) rfl (by decide),?_,?_⟩
+  refine ⟨pc_branch pa (signExtend21 2074612) rfl (by decide),?_,?_⟩
   · rw [e]; exact ⟨fs,ht.values.congr fm⟩
   · intro x hx
     rw [fm]

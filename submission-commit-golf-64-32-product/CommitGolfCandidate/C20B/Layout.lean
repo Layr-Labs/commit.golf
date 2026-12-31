@@ -67,13 +67,13 @@ theorem fields_layout {o : Oracle} {m : Message} {s : CompleteSaltTape120} {r : 
 
 theorem actual_caps (p : Positions) : Caps (frontier p).length (leaves16 (frontier p)) := by
   have h := frontier_count_le (sortedGroups p)
-  have w := frontier_bits_le (sortedGroups p)
+  have w := frontier_rem_le (sortedGroups p)
   have wt := node_sums (frontier p)
   unfold frontier at *
   constructor <;> omega
 
 theorem initial_streams {s : MachineState} {k f l : Nat}
-    (h : LiveAt k k f l 0 s) (zero : s.getReg .x24 = 0) :
+    (h : LiveAt (8*k) k f l 0 s 4848615424) (zero : s.getReg .x24 = 0) :
     Streams s (origin k f) [] := by
   constructor
   · intro i hi; exact False.elim (Nat.not_lt_zero i hi)
@@ -87,10 +87,10 @@ theorem initial_streams {s : MachineState} {k f l : Nat}
 invariants at the layout required by the reference proof for this set. -/
 theorem layout_cut (o : Oracle) {s : MachineState} {m : Message} {salts : CompleteSaltTape120}
     {r : Published} {p : Positions} {g : List Nat} (ok : Matches o m salts r)
-    (pc : At 4374 s)
+    (pc : At 2978 s)
     (h : Scan p.card g (frontier p).length (leaves16 (frontier p)) s) :
-    FixedCut o s 22 25 0 (fun v => At 4396 v ∧ v.mem = s.mem ∧
-      LiveAt p.card p.card (frontier p).length (leaves16 (frontier p)) 0 v ∧
+    FixedCut o s 21 24 0 (fun v => At 2999 v ∧ v.mem = s.mem ∧
+      LiveAt (8*p.card) p.card (frontier p).length (leaves16 (frontier p)) 0 v 4848615424 ∧
       Streams v (slowBase (fields o r.2 p)) [] ∧
       v.getReg .x25 = bv (encodeFields (fields o r.2 p)).length) := by
   have lim : p.card ≤ 16777216 := by
@@ -104,9 +104,8 @@ theorem layout_cut (o : Oracle) {s : MachineState} {m : Message} {salts : Comple
       instructionCycles,↓reduceIte,pcPut]; simp
   let x := (((s.getReg .x16 <<< (4 : Nat)) + s.getReg .x26) +
     (((s.getReg .x16 <<< (4 : Nat)) + s.getReg .x26) <<< (1 : Nat)) + s.getReg .x16) <<< (3 : Nat)
-  let y := (((((s.getReg .x16 <<< (4 : Nat)) + s.getReg .x26) <<< (1 : Nat)) +
-    s.getReg .x16 - (s.getReg .x16 <<< (3 : Nat))) * w 23 -
-    (s.getReg .x27 <<< (3 : Nat)) + w 7) >>> (3 : Nat)
+  let y := ((((((s.getReg .x16 <<< (4 : Nat)) + s.getReg .x26) <<< (1 : Nat)) +
+    s.getReg .x16 - (s.getReg .x16 <<< (3 : Nat))) * w 23 + w 7) >>> (3 : Nat)) - s.getReg .x27
   have hx : x = w (392*k+24*f) := by unfold x; rw [h.size,h.count,mulA]
   have hy : y = w ((tailBits k f l+7)/8) := by
     unfold y; rw [h.size,h.count,h.lower,tailProduct _ _ lim cap.count,mulB _ _ _ lim cap]
@@ -114,8 +113,8 @@ theorem layout_cut (o : Oracle) {s : MachineState} {m : Message} {salts : Comple
   have start : s.getReg .x15 + x = w (origin k f) := by
     rw [h.out,hx]; exact BitVec.ofNat_add_ofNat 34359738368 _
   have pairs : s.getReg .x9 + w 536870912 = 4848615424 := by rw [h.trap]; rfl
-  have live : LiveAt k k f l 0 (seq s lengths) :=
-    ⟨h.loaded,rfl,h.trap,h.size,h.start,h.begin,h.endPtr,len,pairs,h.out,start,rfl⟩
+  have live : LiveAt (8*k) k f l 0 (seq s lengths) 4848615424 :=
+    ⟨h.loaded,rfl,h.trap,lengthIndex h.size,h.start,h.begin,h.endPtr,len,pairs,h.out,start,rfl⟩
   apply (fixedStraight pc lengths_code valid).imp
   rintro _ ⟨pt,rfl⟩
   rw [(fields_layout ok p).1,(fields_layout ok p).2.2]

@@ -6,14 +6,15 @@ set_option autoImplicit false
 set_option maxRecDepth 16384
 set_option maxHeartbeats 2400000
 
-/-! Frontier scan per sibling pair (opening words 4937..8866).
+/-! Frontier scan per sibling pair (opening words 4937..8609).
 
 For the pair `k` (nodes `2k` and `2k+1`) both flag bytes are loaded and compared. When they
 differ, exactly one node of the pair is unmarked below a marked parent, and its id is
-`2k + flag(2k)`. It is appended to the queue, and the height-15/16 counter is incremented for
-ids from 256. Pairs are laid out in order (subtree of `2k`, pair `k`, subtree of `2k+1`), which
+`2k + flag(2k)`. It is appended to the queue, and the upper-node counter is incremented for
+ids below 256. Pairs are laid out in order (subtree of `2k`, pair `k`, subtree of `2k+1`), which
 is the canonical frontier order. The cost is 3 cycles per pair, 3 per frontier node and one
-more per counted node. A jump returns to word 4374 with the registers of the former scan.
+more per counted node. After the scan, subtract this count from the queue length to recover
+the number of height-15/16 nodes. Jump to word 2978 for the length calculation.
 
 The pairs of height-1 nodes are gated: their two flags stay in `x4` and `x5`, and the leaf pair
 below a node is only run when that node is marked, because an unmarked node has two unmarked
@@ -31,9 +32,9 @@ def pairHead (k : Nat) : List Instr :=
 
 def pairTail (r : Reg) (k : Nat) : List Instr :=
   [.ADDI .x3 r (BitVec.ofNat 12 (2*k)), .SH .x21 .x3 0, .ADDI .x21 .x21 2] ++
-  (if 128 ≤ k then [Instr.ADDI .x27 .x27 1] else [])
+  (if k < 128 then [Instr.ADDI .x27 .x27 1] else [])
 
-def pairSkip (k : Nat) : BitVec 13 := if 128 ≤ k then 20 else 16
+def pairSkip (k : Nat) : BitVec 13 := if k < 128 then 20 else 16
 
 /-- The two flags of a pair of nodes whose flags are not stored, each read wide. -/
 def wideHead (j k : Nat) : List Instr :=
@@ -56,20 +57,20 @@ def gateHead (k : Nat) : List Instr :=
 
 /-- The pair `k` of two height-1 nodes together with the two leaf pairs below it. -/
 def gateB (k : Nat) : List Instr :=
-  gateHead k ++ (.BEQ .x4 .x0 32 :: (pairB (2*k) ++ (.BEQ .x4 .x5 (pairSkip k) ::
-    (pairTail .x4 k ++ (.BEQ .x5 .x0 32 :: pairB (2*k+1))))))
+  gateHead k ++ (.BEQ .x4 .x0 28 :: (pairB (2*k) ++ (.BEQ .x4 .x5 (pairSkip k) ::
+    (pairTail .x4 k ++ (.BEQ .x5 .x0 28 :: pairB (2*k+1))))))
 
 def scanP : Nat → Nat → List Instr
   | k, 0 => gateB k
   | k, d+1 => scanP (2*k) d ++ (pairB k ++ scanP (2*k+1) d)
 
-def finishP : List Instr := [.SUB .x26 .x21 .x20, .SRLI .x26 .x26 1]
+def finishP : List Instr := [.SUB .x26 .x21 .x20, .SRLI .x26 .x26 1, .SUB .x27 .x26 .x27]
 
 theorem startP_code : covers 144 startScanP = true := by decide +kernel
 set_option maxHeartbeats 20000000 in
 theorem scanP_code : covers 4937 (scanP 1 7) = true := by decide +kernel
-theorem finishP_code : covers 8867 finishP = true := by decide +kernel
-theorem scanP_len : (scanP 1 7).length = 3930 := by decide +kernel
+theorem finishP_code : covers 8610 finishP = true := by decide +kernel
+theorem scanP_len : (scanP 1 7).length = 3673 := by decide +kernel
 
 /-! ### The emitted list -/
 
@@ -104,19 +105,32 @@ theorem emit_root (g : List Nat) : emitP g 1 8 = picked g 2 8 ++ picked g 3 8 :=
   unfold picked
   cases h : capIsMarked g 1 (8+1) <;> simp [h]
 
-theorem leaves16_app (xs ys : List Nat) : leaves16 (xs++ys) = leaves16 xs + leaves16 ys := by
-  simp [leaves16]
+def uppers (xs : List Nat) := (xs.filter (fun n => decide (n < 256))).length
+
+theorem uppers_eq (xs : List Nat) : uppers xs = xs.length - leaves16 xs := by
+  have eq : uppers xs + leaves16 xs = xs.length := by
+    induction xs with
+    | nil => rfl
+    | cons i xs ih =>
+      unfold uppers leaves16 at *
+      by_cases h : i < 256
+      · simp [h,show ¬ 256 ≤ i by omega]; omega
+      · simp [h,show 256 ≤ i by omega]; omega
+  omega
+
+theorem uppers_app (xs ys : List Nat) : uppers (xs++ys) = uppers xs + uppers ys := by
+  simp [uppers]
 
 theorem pick_len (g : List Nat) (k e : Nat) :
-    (pick g k e).length ≤ 1 ∧ leaves16 (pick g k e) = if 128 ≤ k then (pick g k e).length else 0 := by
+    (pick g k e).length ≤ 1 ∧ uppers (pick g k e) = if k < 128 then (pick g k e).length else 0 := by
   unfold pick
   split
-  · simp [leaves16]
-  · by_cases h : 128 ≤ k
-    · have : 256 ≤ 2*k + (if capIsMarked g (2*k) e then 1 else 0) := by omega
-      simp [leaves16,h,this]
-    · have : ¬ 256 ≤ 2*k + (if capIsMarked g (2*k) e then 1 else 0) := by split <;> omega
-      simp [leaves16,h,this]
+  · simp [uppers]
+  · by_cases h : k < 128
+    · have : 2*k + (if capIsMarked g (2*k) e then 1 else 0) < 256 := by split <;> omega
+      simp [uppers,h,this]
+    · have : ¬ 2*k + (if capIsMarked g (2*k) e then 1 else 0) < 256 := by split <;> omega
+      simp [uppers,h,this]
 
 /-! ### Marked height-1 nodes -/
 
@@ -185,7 +199,7 @@ structure ScanP (k : Nat) (gs : List Nat) (f l : Nat) (s : MachineState) : Prop 
   flags : WMarks s gs
   begin : s.getReg .x20 = 8192
   endPtr : s.getReg .x21 = w (8192+2*f)
-  lower : s.getReg .x27 = w l
+  upper : s.getReg .x27 = w l
 
 /-- Registers `x1` to `x5` and the program counter are scratch for the scan. -/
 theorem ScanP.move {k f l : Nat} {gs : List Nat} {s t : MachineState} (h : ScanP k gs f l s)
@@ -201,7 +215,7 @@ theorem ScanP.move {k f l : Nat} {gs : List Nat} {s t : MachineState} (h : ScanP
       simpa [flag, mb, MachineState.getByte, MachineState.getMem, mem] using h.flags d n hd ok b,
     (reg _ (by decide) (by decide) (by decide) (by decide) (by decide)).trans h.begin,
     (reg _ (by decide) (by decide) (by decide) (by decide) (by decide)).trans h.endPtr,
-    (reg _ (by decide) (by decide) (by decide) (by decide) (by decide)).trans h.lower⟩
+    (reg _ (by decide) (by decide) (by decide) (by decide) (by decide)).trans h.upper⟩
 
 theorem ScanP.pc {k f l : Nat} {gs : List Nat} {s : MachineState} (h : ScanP k gs f l s)
     (x : Word) : ScanP k gs f l (s.setPC x) :=
@@ -266,10 +280,10 @@ theorem tail_ok {s : MachineState} {r : Reg} {k f : Nat} (size : f ≤ 1000)
       MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,
       ok,↓reduceIte] <;> simp
 
-theorem tail_price (r : Reg) (k : Nat) : price (pairTail r k) = 3 + (if 128 ≤ k then 1 else 0) := by
+theorem tail_price (r : Reg) (k : Nat) : price (pairTail r k) = 3 + (if k < 128 then 1 else 0) := by
   unfold pairTail; split <;> rfl
 
-theorem tail_len (r : Reg) (k : Nat) : (pairTail r k).length = 3 + (if 128 ≤ k then 1 else 0) := by
+theorem tail_len (r : Reg) (k : Nat) : (pairTail r k).length = 3 + (if k < 128 then 1 else 0) := by
   unfold pairTail; split <;> rfl
 
 theorem end2 (f : Nat) : w (8192+2*f) + signExtend12 2 = w (8192+2*(f+1)) := by
@@ -301,7 +315,7 @@ theorem tail_mem {s : MachineState} {r : Reg} {k f b : Nat} (hk : k < 512) (hb :
 
 theorem tail_state {s : MachineState} {r : Reg} {K k f l : Nat} {gs : List Nat}
     (h : ScanP K gs f l s) (lim : K ≤ 16777216) (size : f ≤ 1000) :
-    ScanP K gs (f+1) (l + if 128 ≤ k then 1 else 0) (seq s (pairTail r k)) := by
+    ScanP K gs (f+1) (l + if k < 128 then 1 else 0) (seq s (pairTail r k)) := by
   let a := s.getReg .x21 + signExtend12 0
   have ha : a = w (8192+2*f) := by
     unfold a; rw [h.endPtr,show signExtend12 0 = 0#64 by decide,BitVec.add_zero]
@@ -314,14 +328,14 @@ theorem tail_state {s : MachineState} {r : Reg} {K k f l : Nat} {gs : List Nat}
   split
   · exact ⟨⟨h.trap,h.out,h.size,h.start,ld⟩,marks,h.begin,endp,by
       change s.getReg .x27 + signExtend12 1 = _
-      rw [h.lower]; exact low1 l⟩
+      rw [h.upper]; exact low1 l⟩
   · exact ⟨⟨h.trap,h.out,h.size,h.start,ld⟩,marks,h.begin,endp,by
-      rw [Nat.add_zero]; exact h.lower⟩
+      rw [Nat.add_zero]; exact h.upper⟩
 
 theorem skip_target {q k : Nat} (hq : q < 20000) :
-    tgt q (signExtend13 (pairSkip k)).toNat = some (q+4+(if 128 ≤ k then 1 else 0)) := by
+    tgt q (signExtend13 (pairSkip k)).toNat = some (q+4+(if k < 128 then 1 else 0)) := by
   unfold pairSkip tgt
-  by_cases h : 128 ≤ k
+  by_cases h : k < 128
   · simp only [h,↓reduceIte]
     rw [show (signExtend13 20).toNat = 20 by decide,ite_eq_left (by omega)]; congr 1; omega
   · simp only [h,↓reduceIte]
@@ -340,7 +354,7 @@ theorem headP_len (k : Nat) : (headP k).length = 2 + (if 16 ≤ k ∧ k < 128 th
       · rw [if_neg c,if_neg (by omega)]; rfl
 
 theorem pair_length (k : Nat) :
-    (pairB k).length = (headP k).length + 4 + (if 128 ≤ k then 1 else 0) := by
+    (pairB k).length = (headP k).length + 4 + (if k < 128 then 1 else 0) := by
   unfold pairB
   simp only [List.length_append,List.length_cons,List.length_nil,tail_len]; omega
 
@@ -351,8 +365,8 @@ theorem pair_min (k : Nat) : 6 ≤ (pairB k).length ∧ (pairB k).length ≤ 9 :
   · omega
   · split at a <;> split at b <;> omega
 
-theorem leaf_length {j : Nat} (hj : 128 ≤ j) : (pairB j).length = 7 := by
-  rw [pair_length,headP_len,if_neg (by omega),if_pos hj]
+theorem leaf_length {j : Nat} (hj : 128 ≤ j) : (pairB j).length = 6 := by
+  rw [pair_length,headP_len,if_neg (by omega),if_neg (Nat.not_lt.mpr hj)]
 
 /-- The parts of a covered pair. -/
 theorem pair_parts {p k : Nat} (cov : covers p (pairB k) = true) :
@@ -493,16 +507,16 @@ theorem branch_run {t : MachineState} {gs : List Nat} {a b : Reg} {q K k f l e :
     (r1 : t.getReg a = w (if capIsMarked gs (2*k) e then 1 else 0))
     (r2 : t.getReg b = w (if capIsMarked gs (2*k+1) e then 1 else 0))
     (stT : ScanP K gs f l t) (lim : K ≤ 16777216) (size : f ≤ 1000) :
-    Seg t (1 + (3*(pick gs k e).length + leaves16 (pick gs k e))) 0
-      (fun v => At (q+4+(if 128 ≤ k then 1 else 0)) v ∧
-        ScanP K gs (f+(pick gs k e).length) (l+leaves16 (pick gs k e)) v ∧
+    Seg t (1 + (3*(pick gs k e).length + uppers (pick gs k e))) 0
+      (fun v => At (q+4+(if k < 128 then 1 else 0)) v ∧
+        ScanP K gs (f+(pick gs k e).length) (l+uppers (pick gs k e)) v ∧
         v.getReg .x4 = t.getReg .x4 ∧ v.getReg .x5 = t.getReg .x5) := by
   have hn := pair_branch (k := k) r1 r2
   have fst : Seg t 1 0 (fun v => v = execInstrBr t (.BEQ a b (pairSkip k))) :=
     ord (i := .BEQ a b (pairSkip k)) pt op (by simp) rfl rfl (Nat.le_refl 1) rfl
   refine fst.bind (b := 0) ?_
   rintro _ rfl
-  obtain ⟨plen,pleaf⟩ := pick_len gs k e
+  obtain ⟨plen,pupper⟩ := pick_len gs k e
   by_cases same : capIsMarked gs (2*k) e = capIsMarked gs (2*k+1) e
   · have none : pick gs k e = [] := by unfold pick; rw [ite_eq_left same]
     rw [none,hn,ite_eq_left same]
@@ -514,7 +528,7 @@ theorem branch_run {t : MachineState} {gs : List Nat} {a b : Reg} {q K k f l e :
     have stN := stT.pc (t.pc + 4)
     have run := straight pn covT (tail_ok size stN.endPtr)
     rw [tail_price,tail_len] at run
-    rw [pleaf,one,show 3*1 + (if 128 ≤ k then 1 else 0) = 3 + (if 128 ≤ k then 1 else 0) by omega]
+    rw [pupper,one,show 3*1 + (if k < 128 then 1 else 0) = 3 + (if k < 128 then 1 else 0) by omega]
     apply run.imp
     rintro _ ⟨pv,rfl⟩
     refine ⟨by unfold At at pv ⊢; omega,tail_state stN lim size,?_,?_⟩
@@ -524,14 +538,14 @@ theorem branch_run {t : MachineState} {gs : List Nat} {a b : Reg} {q K k f l e :
 theorem pair_run {s : MachineState} {gs : List Nat} {p K k f l e : Nat}
     (pc : At p s) (cov : covers p (pairB k) = true) (st : ScanP K gs f l s)
     (lim : K ≤ 16777216) (size : f ≤ 1000) (he : e ≤ 8) (lv : lvl (e+1) k) :
-    Seg s (3 + ext e + (3*(pick gs k e).length + leaves16 (pick gs k e))) 0
+    Seg s (3 + ext e + (3*(pick gs k e).length + uppers (pick gs k e))) 0
       (fun v => At (p+(pairB k).length) v ∧
-        ScanP K gs (f+(pick gs k e).length) (l+leaves16 (pick gs k e)) v ∧
+        ScanP K gs (f+(pick gs k e).length) (l+uppers (pick gs k e)) v ∧
         v.getReg .x4 = s.getReg .x4 ∧ v.getReg .x5 = s.getReg .x5) := by
   obtain ⟨covH,op,covT,bound⟩ := pair_parts cov
   obtain ⟨ok,hp,hl,r1,r2,mem,keep⟩ := headP_state (s := s) st.flags he lv
-  rw [show 3 + ext e + (3*(pick gs k e).length + leaves16 (pick gs k e)) =
-    (2 + ext e) + (1 + (3*(pick gs k e).length + leaves16 (pick gs k e))) by omega]
+  rw [show 3 + ext e + (3*(pick gs k e).length + uppers (pick gs k e)) =
+    (2 + ext e) + (1 + (3*(pick gs k e).length + uppers (pick gs k e))) by omega]
   have run := straight pc covH ok
   rw [hp] at run
   refine run.bind (b := 0) ?_
@@ -574,26 +588,26 @@ theorem ghead_state {s : MachineState} {gs : List Nat} {k e : Nat} (m : WMarks s
 
 theorem guard_branch {t : MachineState} {r : Reg} {b : Bool}
     (hr : t.getReg r = w (if b then 1 else 0)) :
-    execInstrBr t (.BEQ r .x0 32) =
-      if b then t.setPC (t.pc + 4) else t.setPC (t.pc + signExtend13 32) := by
+    execInstrBr t (.BEQ r .x0 28) =
+      if b then t.setPC (t.pc + 4) else t.setPC (t.pc + signExtend13 28) := by
   have z : t.getReg .x0 = w (if false then 1 else 0) := rfl
   simp only [execInstrBr,hr,z,bit_eq]
   cases b <;> simp
 
-theorem gate_length {k : Nat} (hk : 128 ≤ k) : (gateB k).length = 23 := by
+theorem gate_length {k : Nat} (hk : 128 ≤ k) : (gateB k).length = 20 := by
   unfold gateB gateHead
   simp only [List.length_append,List.length_cons,List.length_nil,tail_len,
     leaf_length (show 128 ≤ 2*k by omega),leaf_length (show 128 ≤ 2*k+1 by omega)]
-  rw [ite_eq_left hk]
+  rw [if_neg (Nat.not_lt.mpr hk)]
 
 /-- The parts of a covered gated pair. -/
 theorem gate_parts {p k : Nat} (hk : 128 ≤ k) (cov : covers p (gateB k) = true) :
-    covers p (gateHead k) = true ∧ atWord (p+2) = some (.BEQ .x4 .x0 32) ∧
-    covers (p+3) (pairB (2*k)) = true ∧ atWord (p+10) = some (.BEQ .x4 .x5 (pairSkip k)) ∧
-    covers (p+11) (pairTail .x4 k) = true ∧ atWord (p+15) = some (.BEQ .x5 .x0 32) ∧
-    covers (p+16) (pairB (2*k+1)) = true ∧ p < 10819 := by
-  have l1 : (pairB (2*k)).length = 7 := leaf_length (by omega)
-  have l2 : (pairTail .x4 k).length = 4 := by rw [tail_len,ite_eq_left hk]
+    covers p (gateHead k) = true ∧ atWord (p+2) = some (.BEQ .x4 .x0 28) ∧
+    covers (p+3) (pairB (2*k)) = true ∧ atWord (p+9) = some (.BEQ .x4 .x5 (pairSkip k)) ∧
+    covers (p+10) (pairTail .x4 k) = true ∧ atWord (p+13) = some (.BEQ .x5 .x0 28) ∧
+    covers (p+14) (pairB (2*k+1)) = true ∧ p < 10819 := by
+  have l1 : (pairB (2*k)).length = 6 := leaf_length (by omega)
+  have l2 : (pairTail .x4 k).length = 3 := by rw [tail_len,if_neg (Nat.not_lt.mpr hk)]
   unfold gateB at cov
   rw [covers_append] at cov
   obtain ⟨c0,c1⟩ := cov
@@ -614,20 +628,20 @@ theorem gate_parts {p k : Nat} (hk : 128 ≤ k) (cov : covers p (gateB k) = true
 
 /-- A leaf pair behind its guard: it runs only when the node above it is marked. -/
 theorem guard_run {s : MachineState} {gs : List Nat} {r : Reg} {p K j f l : Nat}
-    (pc : At p s) (op : atWord p = some (.BEQ r .x0 32)) (cov : covers (p+1) (pairB j) = true)
+    (pc : At p s) (op : atWord p = some (.BEQ r .x0 28)) (cov : covers (p+1) (pairB j) = true)
     (hr : s.getReg r = w (if capIsMarked gs j 1 then 1 else 0))
     (st : ScanP K gs f l s) (lim : K ≤ 16777216) (size : f ≤ 1000) (lv : lvl 1 j) :
-    Seg s (1 + 3*bit (capIsMarked gs j 1) + (3*(pick gs j 0).length + leaves16 (pick gs j 0))) 0
-      (fun v => At (p+8) v ∧ ScanP K gs (f+(pick gs j 0).length) (l+leaves16 (pick gs j 0)) v ∧
+    Seg s (1 + 3*bit (capIsMarked gs j 1) + (3*(pick gs j 0).length + uppers (pick gs j 0))) 0
+      (fun v => At (p+7) v ∧ ScanP K gs (f+(pick gs j 0).length) (l+uppers (pick gs j 0)) v ∧
         v.getReg .x4 = s.getReg .x4 ∧ v.getReg .x5 = s.getReg .x5) := by
   have hj : 128 ≤ j := by unfold lvl at lv; omega
-  have len : (pairB j).length = 7 := leaf_length hj
+  have len : (pairB j).length = 6 := leaf_length hj
   have hn := guard_branch hr
   have bound : p < 10819 := by
     by_contra h
     simp [atWord,h] at op
-  have fst : Seg s 1 0 (fun v => v = execInstrBr s (.BEQ r .x0 32)) :=
-    ord (i := .BEQ r .x0 32) pc op (by simp) rfl rfl (Nat.le_refl 1) rfl
+  have fst : Seg s 1 0 (fun v => v = execInstrBr s (.BEQ r .x0 28)) :=
+    ord (i := .BEQ r .x0 28) pc op (by simp) rfl rfl (Nat.le_refl 1) rfl
   rw [Nat.add_assoc]
   refine fst.bind (b := 0) ?_
   rintro _ rfl
@@ -635,17 +649,17 @@ theorem guard_run {s : MachineState} {gs : List Nat} {r : Reg} {p K j f l : Nat}
   cases m : capIsMarked gs j 1
   · rw [unmarked_pick gs j m]
     simp only [Bool.false_eq_true,↓reduceIte]
-    have dest : tgt p (signExtend13 32).toNat = some (p+8) := by
+    have dest : tgt p (signExtend13 28).toNat = some (p+7) := by
       unfold tgt
-      rw [show (signExtend13 32).toNat = 32 by decide,ite_eq_left (by omega)]; congr 1; omega
-    exact .refl ⟨pc_branch pc (signExtend13 32) rfl dest,st.pc _,
+      rw [show (signExtend13 28).toNat = 28 by decide,ite_eq_left (by omega)]; congr 1; omega
+    exact .refl ⟨pc_branch pc (signExtend13 28) rfl dest,st.pc _,
       MachineState.getReg_setPC ..,MachineState.getReg_setPC ..⟩
   · simp only [↓reduceIte]
     have pn : At (p+1) (s.setPC (s.pc + 4)) := pc_next pc (by omega)
     have run := pair_run (e := 0) pn cov (st.pc _) lim size (by decide) lv
     rw [show ext 0 = 0 from rfl,Nat.add_zero] at run
-    rw [show 3*bit true + (3*(pick gs j 0).length + leaves16 (pick gs j 0)) =
-      3 + (3*(pick gs j 0).length + leaves16 (pick gs j 0)) from rfl]
+    rw [show 3*bit true + (3*(pick gs j 0).length + uppers (pick gs j 0)) =
+      3 + (3*(pick gs j 0).length + uppers (pick gs j 0)) from rfl]
     apply run.imp
     rintro v ⟨pv,sv,k4,k5⟩
     exact ⟨by rw [len] at pv; unfold At at pv ⊢; omega,sv,
@@ -657,9 +671,9 @@ theorem emit_one (g : List Nat) (k : Nat) :
 theorem gate_run {s : MachineState} {gs : List Nat} {p K k f l : Nat}
     (pc : At p s) (cov : covers p (gateB k) = true) (st : ScanP K gs f l s)
     (lim : K ≤ 16777216) (size : f+3 ≤ 1000) (lv : lvl 2 k) :
-    Seg s (5 + 3*mk gs k 0 + (3*(emitP gs k 1).length + leaves16 (emitP gs k 1))) 0
-      (fun v => At (p+23) v ∧
-        ScanP K gs (f+(emitP gs k 1).length) (l+leaves16 (emitP gs k 1)) v) := by
+    Seg s (5 + 3*mk gs k 0 + (3*(emitP gs k 1).length + uppers (emitP gs k 1))) 0
+      (fun v => At (p+20) v ∧
+        ScanP K gs (f+(emitP gs k 1).length) (l+uppers (emitP gs k 1)) v) := by
   have hk : 128 ≤ k := by unfold lvl at lv; omega
   obtain ⟨cH,o1,cL,o2,cT,o3,cR,bound⟩ := gate_parts hk cov
   obtain ⟨l0,l1⟩ := pair_lvl (e := 1) (by decide) lv
@@ -667,15 +681,15 @@ theorem gate_run {s : MachineState} {gs : List Nat} {p K k f l : Nat}
   have a := (pick_len gs (2*k) 0).1
   have b := (pick_len gs k 1).1
   rw [emit_one]
-  simp only [List.length_append,leaves16_app]
+  simp only [List.length_append,uppers_app]
   rw [show 5 + 3*mk gs k 0 + (3*((pick gs (2*k) 0).length + ((pick gs k 1).length +
-        (pick gs (2*k+1) 0).length)) + (leaves16 (pick gs (2*k) 0) + (leaves16 (pick gs k 1) +
-        leaves16 (pick gs (2*k+1) 0)))) =
+        (pick gs (2*k+1) 0).length)) + (uppers (pick gs (2*k) 0) + (uppers (pick gs k 1) +
+        uppers (pick gs (2*k+1) 0)))) =
     2 + ((1 + 3*bit (capIsMarked gs (2*k) 1) +
-        (3*(pick gs (2*k) 0).length + leaves16 (pick gs (2*k) 0))) +
-      ((1 + (3*(pick gs k 1).length + leaves16 (pick gs k 1))) +
+        (3*(pick gs (2*k) 0).length + uppers (pick gs (2*k) 0))) +
+      ((1 + (3*(pick gs k 1).length + uppers (pick gs k 1))) +
         (1 + 3*bit (capIsMarked gs (2*k+1) 1) +
-          (3*(pick gs (2*k+1) 0).length + leaves16 (pick gs (2*k+1) 0))))) by
+          (3*(pick gs (2*k+1) 0).length + uppers (pick gs (2*k+1) 0))))) by
     rw [mk]; omega]
   refine (straight pc cH (ghead_ok s (lvl_lt l1))).bind (b := 0) ?_
   rintro _ ⟨pt,rfl⟩
@@ -683,10 +697,10 @@ theorem gate_run {s : MachineState} {gs : List Nat} {p K k f l : Nat}
     st.move mem (fun r _ _ _ h4 h5 => keep r h4 h5)
   refine (guard_run (p := p+2) pt o1 cL r4 stT lim (by omega) l0).bind (b := 0) ?_
   rintro u ⟨pu,su,u4,u5⟩
-  refine (branch_run (e := 1) (q := p+10) pu o2 cT (by omega) (u4.trans r4) (u5.trans r5) su lim
+  refine (branch_run (e := 1) (q := p+9) pu o2 cT (by omega) (u4.trans r4) (u5.trans r5) su lim
     (by omega)).bind (b := 0) ?_
   rintro v ⟨pv,sv,_,v5⟩
-  have pv' : At (p+15) v := by rw [ite_eq_left hk] at pv; exact pv
+  have pv' : At (p+13) v := by rw [if_neg (Nat.not_lt.mpr hk)] at pv; exact pv
   apply (guard_run pv' o3 cR ((v5.trans u5).trans r5) sv lim (by omega) l1).imp
   rintro z ⟨pz,sz,_,_⟩
   refine ⟨pz,?_⟩
@@ -700,9 +714,9 @@ theorem scanP_run (d : Nat) {s : MachineState} {gs : List Nat} {p K k f l : Nat}
     (lim : K ≤ 16777216) (space : 6*f+(scanP k d).length ≤ 6000) (hd : d ≤ 7)
     (lv : lvl (d+2) k) :
     Seg s (fixedG d + 3*mk gs k d +
-        (3*(emitP gs k (d+1)).length + leaves16 (emitP gs k (d+1)))) 0
+        (3*(emitP gs k (d+1)).length + uppers (emitP gs k (d+1)))) 0
       (fun v => At (p+(scanP k d).length) v ∧
-        ScanP K gs (f+(emitP gs k (d+1)).length) (l+leaves16 (emitP gs k (d+1))) v ∧
+        ScanP K gs (f+(emitP gs k (d+1)).length) (l+uppers (emitP gs k (d+1))) v ∧
         6*(emitP gs k (d+1)).length ≤ (scanP k d).length) := by
   induction d generalizing s f l p k with
   | zero =>
@@ -728,15 +742,15 @@ theorem scanP_run (d : Nat) {s : MachineState} {gs : List Nat} {p K k f l : Nat}
     obtain ⟨lb,rb⟩ := pair_lvl (by omega) lv'
     rw [show emitP gs k (d+1+1) = emitP gs (2*k) (d+1) ++ (pick gs k (d+2) ++ emitP gs (2*k+1) (d+1))
       by rw [emitP],mk,fixedG]
-    simp only [List.length_append,leaves16_app]
+    simp only [List.length_append,uppers_app]
     rw [show fixedG d + (3 + ext (d+2) + fixedG d) + 3*(mk gs (2*k) d + mk gs (2*k+1) d) +
         (3*((emitP gs (2*k) (d+1)).length+((pick gs k (d+2)).length+(emitP gs (2*k+1) (d+1)).length)) +
-          (leaves16 (emitP gs (2*k) (d+1))+(leaves16 (pick gs k (d+2))+leaves16 (emitP gs (2*k+1) (d+1))))) =
+          (uppers (emitP gs (2*k) (d+1))+(uppers (pick gs k (d+2))+uppers (emitP gs (2*k+1) (d+1))))) =
       (fixedG d + 3*mk gs (2*k) d +
-          (3*(emitP gs (2*k) (d+1)).length + leaves16 (emitP gs (2*k) (d+1)))) +
-        ((3 + ext (d+2) + (3*(pick gs k (d+2)).length + leaves16 (pick gs k (d+2)))) +
+          (3*(emitP gs (2*k) (d+1)).length + uppers (emitP gs (2*k) (d+1)))) +
+        ((3 + ext (d+2) + (3*(pick gs k (d+2)).length + uppers (pick gs k (d+2)))) +
           (fixedG d + 3*mk gs (2*k+1) d +
-            (3*(emitP gs (2*k+1) (d+1)).length + leaves16 (emitP gs (2*k+1) (d+1))))) by omega]
+            (3*(emitP gs (2*k+1) (d+1)).length + uppers (emitP gs (2*k+1) (d+1))))) by omega]
     have left := ih pc cov.1 st (by omega) (by omega) lb
     refine left.bind (b := 0) ?_
     rintro v ⟨pv,mv,c⟩
@@ -793,19 +807,26 @@ theorem finish_ok (s : MachineState) : linearOK s finishP := by
   simp only [finishP,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
     instructionCycles,↓reduceIte,pcPut]; simp
 
-theorem finish_state {s : MachineState} {k f l : Nat} {gs : List Nat}
-    (h : ScanP k gs f l s) (hf : f ≤ 1000) (x : Word) :
-    Scan k gs f l ((seq s finishP).setPC x) ∧ ((seq s finishP).setPC x).mem = s.mem := by
-  have cnt : (s.getReg .x21 - s.getReg .x20) >>> (1 : Nat) = w f := by
+theorem finish_state {s : MachineState} {k : Nat} {gs ns : List Nat}
+    (h : ScanP k gs ns.length (uppers ns) s) (hf : ns.length ≤ 1000) (x : Word) :
+    Scan k gs ns.length (leaves16 ns) ((seq s finishP).setPC x) ∧
+      ((seq s finishP).setPC x).mem = s.mem := by
+  have cnt : (s.getReg .x21 - s.getReg .x20) >>> (1 : Nat) = w ns.length := by
     rw [h.endPtr,h.begin]; exact finish_value (by omega)
-  exact ⟨⟨⟨h.trap,h.out,h.size,h.start,h.loaded⟩,h.flags,h.begin,h.endPtr,cnt,h.lower⟩,rfl⟩
+  have low : ((s.getReg .x21 - s.getReg .x20) >>> (1 : Nat)) - s.getReg .x27 = w (leaves16 ns) := by
+    have sub := (node_sums ns).2.2
+    rw [cnt,h.upper,uppers_eq]
+    unfold w
+    rw [BitVec.ofNat_sub_ofNat_of_le _ _ (by omega) (by omega)]
+    congr 1; omega
+  exact ⟨⟨⟨h.trap,h.out,h.size,h.start,h.loaded⟩,h.flags,h.begin,h.endPtr,cnt,low⟩,rfl⟩
 
-theorem finishT {s : MachineState} {k f l : Nat} {gs : List Nat}
-    (pc : At 8867 s) (h : ScanP k gs f l s) (hf : f ≤ 1000) :
-    Seg s 3 0 (fun v => At 4374 v ∧ Scan k gs f l v ∧ v.mem = s.mem) := by
+theorem finishT {s : MachineState} {k : Nat} {gs ns : List Nat}
+    (pc : At 8610 s) (h : ScanP k gs ns.length (uppers ns) s) (hf : ns.length ≤ 1000) :
+    Seg s 4 0 (fun v => At 2978 v ∧ Scan k gs ns.length (leaves16 ns) v ∧ v.mem = s.mem) := by
   refine (straight pc finishP_code (finish_ok s)).bind (a := 1) (b := 0) ?_
   rintro _ ⟨a,rfl⟩
-  apply (jumpTo (q := 4374) (off := 2079172) a (by decide +kernel) (by decide +kernel)).imp
+  apply (jumpTo (q := 2978) (off := 2074612) a (by decide +kernel) (by decide +kernel)).imp
   rintro _ ⟨p,rfl⟩
   exact ⟨p,finish_state h hf _⟩
 
@@ -813,9 +834,10 @@ theorem finishT {s : MachineState} {k f l : Nat} {gs : List Nat}
 the number of marked height-1 nodes. -/
 theorem scannedT {s : MachineState} {k : Nat} {gs : List Nat}
     (pc : At 144 s) (base : Base k s) (marks : WMarks s gs) (lim : k ≤ 16777216) :
-    Seg s (1252 + 3*mk gs 1 7 + (3*((picked gs 2 8).length + (picked gs 3 8).length) +
-        (leaves16 (picked gs 2 8) + leaves16 (picked gs 3 8)))) 0
-      (fun v => At 4374 v ∧ Scan k gs ((picked gs 2 8).length + (picked gs 3 8).length)
+    Seg s (1253 + 3*mk gs 1 7 + (3*((picked gs 2 8).length + (picked gs 3 8).length) +
+        (((picked gs 2 8).length + (picked gs 3 8).length) -
+          (leaves16 (picked gs 2 8) + leaves16 (picked gs 3 8))))) 0
+      (fun v => At 2978 v ∧ Scan k gs ((picked gs 2 8).length + (picked gs 3 8).length)
         (leaves16 (picked gs 2 8) + leaves16 (picked gs 3 8)) v) := by
   have c := caps gs
   dsimp only at c
@@ -824,10 +846,10 @@ theorem scannedT {s : MachineState} {k : Nat} {gs : List Nat}
   have el : (emitP gs 1 8).length = (picked gs 2 8).length + (picked gs 3 8).length := by
     rw [e,List.length_append]
   have ev : leaves16 (emitP gs 1 8) = leaves16 (picked gs 2 8) + leaves16 (picked gs 3 8) := by
-    rw [e,leaves16_app]
-  rw [← el,← ev]
-  rw [show 1252 + 3*mk gs 1 7 + (3*(emitP gs 1 8).length + leaves16 (emitP gs 1 8)) =
-    3 + (1 + ((fixedG 7 + 3*mk gs 1 7 + (3*(emitP gs 1 8).length + leaves16 (emitP gs 1 8))) + 3)) by
+    simp [e,leaves16]
+  rw [← el,← ev,← uppers_eq]
+  rw [show 1253 + 3*mk gs 1 7 + (3*(emitP gs 1 8).length + uppers (emitP gs 1 8)) =
+    3 + (1 + ((fixedG 7 + 3*mk gs 1 7 + (3*(emitP gs 1 8).length + uppers (emitP gs 1 8))) + 4)) by
       rw [show fixedG 7 = 1245 by rfl]; omega]
   refine (scan_initT pc base marks).bind (b := 0) ?_
   rintro s1 ⟨p1,h1,_⟩
@@ -839,7 +861,7 @@ theorem scannedT {s : MachineState} {k : Nat} {gs : List Nat}
   refine u.bind (b := 0) ?_
   rintro s3 ⟨p3,h3,_⟩
   simp only [zero_add] at h3
-  apply (finishT (show At 8867 s3 from p3) h3 (by omega)).imp
+  apply (finishT (show At 8610 s3 from p3) h3 (by omega)).imp
   rintro v ⟨pv,hv,_⟩
   exact ⟨pv,hv⟩
 
