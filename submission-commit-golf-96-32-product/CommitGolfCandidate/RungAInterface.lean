@@ -64,7 +64,7 @@ structure AfterDraw (m : Message) (r : Tape) (s : MachineState) : Prop where
   db : s.getReg .x2 = BitVec.ofNat 64 (2^36)
   mode : s.getReg .x5 = 0
   msg : s.getReg .x8 = 4096
-  td : s.getReg .x9 = BitVec.ofNat 64 tdAddress
+  td : s.getReg .x12 = BitVec.ofNat 64 tdAddress
   cursor : s.getReg .x10 = 3840
   width : s.getReg .x11 = 96
   kind : s.getReg .x13 = 0
@@ -80,11 +80,11 @@ structure AfterDraw (m : Message) (r : Tape) (s : MachineState) : Prop where
     s.getByte (BitVec.ofNat 64 q) = (Late.submission.initialState .commit m).getByte (BitVec.ofNat 64 q)
 
 /-- Commit prover's deterministic obligation at R4a's post-random boundary, PC word 32797.
-The prefix used 16,778,255 steps, 58,721,295 cycles, and zero public queries. -/
+The prefix used 16,778,254 steps, 58,721,294 cycles, and zero public queries. -/
 def FixedTapeCommit (g : Group) (commit : Image) (price : Nat) : Prop :=
   ∀ o m r s, AfterDraw m r s → ∃ t, Final g o m r t ∧
-    o.run (execute commit (2^40-16778255) s true) =
-      pure (commitExec (price-58721295) t, commitCalls)
+    o.run (execute commit (2^40-16778254) s true) =
+      pure (commitExec (price-58721294) t, commitCalls)
 
 /-- Public commit-side result after assembling the unchanged uniform tape draw. -/
 def CommitLaw (g : Group) (commit opening : Image) (price : Nat) : Prop :=

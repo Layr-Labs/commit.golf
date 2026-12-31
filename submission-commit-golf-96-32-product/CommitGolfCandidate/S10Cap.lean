@@ -113,24 +113,31 @@ theorem capBumpRun (w : MachineState) (p : Nat) (bp : p<171)
     have hlook : 1680*(min 171 170/35)=1680*(min 170 170/35) := by decide
     refine ⟨w,by rw [hb]; exact .nil _,rfl,o19.trans (congrArg W (by rw [hout])),
       o28.trans (congrArg W (by rw [hlook])),fun _ _ _=>rfl⟩
-  by_cases edge : p%35=34
+  by_cases edge : p%70=69
   · have g : capOut p≤capOut (p+1) ∧ capOut (p+1)-capOut p<2048:=by
-      have : p=34 ∨ p=69 ∨ p=104 ∨ p=139:=by omega
-      rcases this with h|h|h|h <;> subst h <;> decide
+      have : p=69 ∨ p=139:=by omega
+      rcases this with h|h <;> subst h <;> decide
     obtain ⟨adv,mem1,next,other1⟩:=addImm w .x19 _ (capOut (p+1)-capOut p) (by omega) (by decide) o19
     let u:=alu w .x19 (W ((proofBase+capOut p)+(capOut (p+1)-capOut p)))
     obtain ⟨bump,mem2,look,other2⟩:=addImm u .x28 _ 1680 (by decide) (by decide) ((other1 _ (by decide)).trans o28)
     refine ⟨_,by simp only [capBump,if_pos edge];exact adv.append bump,mem2.trans mem1,
       (other2 _ (by decide)).trans (next.trans (congrArg W (by omega))),look.trans (congrArg W ?_),
       fun r a b=>(other2 r b).trans (other1 r a)⟩
-    rw [Nat.min_eq_left (by omega : p≤170),Nat.min_eq_left (by omega : p+1≤170)];omega
+    have : p=69 ∨ p=139:=by omega
+    rcases this with h|h <;> subst h <;> decide
   · have same : capOut (p+1)=capOut p:=by
       unfold capOut
-      have hp : 35*(p/35)=35*((p+1)/35):=by omega
+      have hp : 70*(p/70)=70*((p+1)/70):=by omega
       rw [hp]
-    refine ⟨w,by simp only [capBump,if_neg last,if_neg edge];exact .nil _,rfl,o19.trans (congrArg W (by rw [same])),
-      o28.trans (congrArg W ?_),fun _ _ _=>rfl⟩
-    rw [Nat.min_eq_left (by omega : p≤170),Nat.min_eq_left (by omega : p+1≤170)];omega
+    by_cases lookup : p%35=34
+    · obtain ⟨bump,mem,look,other⟩:=addImm w .x28 _ 1680 (by decide) (by decide) o28
+      refine ⟨_,by simp only [capBump,if_neg edge,if_pos lookup];exact bump,mem,
+        (other _ (by decide)).trans (o19.trans (congrArg W (by rw [same]))),
+        look.trans (congrArg W ?_),fun r _ b=>other r b⟩
+      rw [Nat.min_eq_left (by omega : p≤170),Nat.min_eq_left (by omega : p+1≤170)];omega
+    · refine ⟨w,by simp only [capBump,if_neg edge,if_neg lookup];exact .nil _,rfl,o19.trans (congrArg W (by rw [same])),
+        o28.trans (congrArg W ?_),fun _ _ _=>rfl⟩
+      rw [Nat.min_eq_left (by omega : p≤170),Nat.min_eq_left (by omega : p+1≤170)];omega
 
 theorem capStep (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (store : Storage td tree salt)
     (batch : ps.card=128) (p : Nat) (bp : p<171) (s : MachineState) (f : CapFrame td ps tree salt p s) :
@@ -148,8 +155,8 @@ theorem capStep (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTap
   have sz := geom.2.2
   have loc : proofBase+capOut p+8*(capOff p/64)=proofBase+8*(k/64):=by
     unfold capOut capOff;dsimp [k]
-    have key : 231*p=231*(35*(p/35))+231*(p-35*(p/35)):=by omega
-    rw [key];generalize 231*(35*(p/35))=X;generalize 231*(p-35*(p/35))=Y;omega
+    have key : 231*p=231*(70*(p/70))+231*(p-70*(p/70)):=by omega
+    rw [key];generalize 231*(70*(p/70))=X;generalize 231*(p-70*(p/70))=Y;omega
   obtain ⟨w,copy,frame,saved,cur⟩:=emit v (tape tree salt ps) k 231 (capAddr p tag) _ (capOff p)
     (by decide) (by decide) (by dsimp [k];omega) (by unfold capOff;omega) loc (by unfold capOff;dsimp [k];omega)
     ⟨geom.2.2.2.2,by change capAddr p tag+32≤68719476736;have:=geom.2.2.2.1;unfold Machine.indexBase at this;omega⟩ ptr base

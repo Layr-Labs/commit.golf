@@ -1,15 +1,15 @@
-# 96→32 product V2
+# 96→32 product V3
 
-The target is **57,984,178,813,948**, a reduction of **5,132,122** from Yukon submission `a8204587-85a0-4426-ba25-702fe8b56066`. The certificate claims 69,353 bytes, 835,982,737 commitment cycles and 90,379 opening cycles.
+The target is **57,984,177,704,300** for 69,353 bytes, 835,982,724 commitment cycles and 90,376 opening cycles. The direct base is V2, Yukon submission `fc22e48f-2575-44cd-810b-8b2f667d12c3`, at 57,984,178,813,948.
 
-## Commitment saves 66 cycles
+## Commitment saves 13 cycles
 
-* The lower passes preserve the zero-initialized 96-byte scratch region. The stream can omit seven stores and one setup jump.
-* The first stream header derives its high tag bit from the compression length and reuses nearby addresses, saving six instructions. Seven subsequent headers now follow their predecessors directly.
-* The last eight levels execute 174 calls in straight-line groups. The first 86 use two source windows and one destination window. The final output pointer doubles as the root copy source. This replaces 1,102 instructions with 1,057.
+* Keep the trapdoor pointer in x12 across the draw. This eliminates a copy to x9.
+* After the last partial tile, derive the root destination from x23 and land x10 on the first row of level 6. Remove the redundant x19 move and enter levels 6 and 7 by fallthrough. These changes save five cycles.
+* Carry the final level 15 cursors into level 16. Advance them by 288 and 2,240 bytes, reuse the 4,096 constant from the root pointer calculation to shift the input window, and drop three unused register initializations. This saves seven cycles.
 
-## Opening saves eight cycles
+## Opening saves three cycles
 
-The prelude starts at word zero, compares the scaled group offset against a threshold formed from a shared constant and skips a redundant register restore. It preserves the top table pointer in x2 and leaves the end pointer in x9. The writer reuses both, loads the cap flags relative to x0, and computes the low mask with XOR. Setup takes 12 instructions. The prelude and writer bounds are 37,537 and 52,842 cycles.
+The last tile branches directly to the cap code. The output pointer now advances every 70 slots while the lookup pointer still advances every 35. The two advances of 2,016 and 2,024 bytes fit signed 12-bit immediates. All 617 cap stores still address the same output words. The prelude takes 37,537 cycles and the writer takes 52,839.
 
-The checker, embedded data, ABI, proof format and oracle calls are unchanged.
+The checker, embedded data, ABI, proof format and oracle call counts are unchanged.

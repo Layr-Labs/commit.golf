@@ -10,10 +10,10 @@ open S4.Machine (W)
 def setupOps : List Instr := [.LUI .x24 456,.SLLI .x24 .x24 12,.ADDI .x24 .x24 32]
 def emptyRegs : S5Machine.KnownRegs | .x0 | .x5 | .x13=>some 0 | .x11=>some 96 | _=>none
 -- The initial zeroes survive the lower layers. Only the scratch pointer needs setup.
-private theorem setupProof : setupOps.all S5Machine.setupOp=true ∧ R4.listed 228116 setupOps=true ∧
-    S5Machine.decoded 228119=some (.base (.JAL .x0 (S5Machine.disp21 228119 (entry 0)))) ∧
-    pcAt 228119+signExtend21 (S5Machine.disp21 228119 (entry 0))=pcAt (entry 0) := by decide +kernel
-theorem init (o : Oracle) (s : MachineState) (pc:s.pc=pcAt 228116) (md:Mode s)
+private theorem setupProof : setupOps.all S5Machine.setupOp=true ∧ R4.listed 228095 setupOps=true ∧
+    S5Machine.decoded 228098=some (.base (.JAL .x0 (S5Machine.disp21 228098 (entry 0)))) ∧
+    pcAt 228098+signExtend21 (S5Machine.disp21 228098 (entry 0))=pcAt (entry 0) := by decide +kernel
+theorem init (o : Oracle) (s : MachineState) (pc:s.pc=pcAt 228095) (md:Mode s)
     (pristine:∀ a n,7650410528≤a → a+n≤7650410624 → readBuffer s a n=0) :
     ∃ u,Run o s u 4 4 0 ∧ u.pc=pcAt (entry 0) ∧ Mode u ∧ u.getReg .x24=W scratchBase ∧
       (∀ a n,a+n≤scratchBase → readBuffer u a n=readBuffer s a n) ∧
@@ -27,10 +27,10 @@ theorem init (o : Oracle) (s : MachineState) (pc:s.pc=pcAt 228116) (md:Mode s)
   have full:=S5Machine.known_header _ _ _ (List.all_eq_true.mp legal) known
   have mode:Mode t:=⟨full .x5 _ rfl,full .x11 _ rfl,full .x13 _ rfl⟩
   have ptr:t.getReg .x24=W scratchBase:=full _ _ rfl
-  have ep:t.pc=pcAt 228119:=ip
-  have found:=S5Machine.decoded_site (by decide : 228119<261754) jump t ep
+  have ep:t.pc=pcAt 228098:=ip
+  have found:=S5Machine.decoded_site (by decide : 228098<261754) jump t ep
   let v:=t.setPC (pcAt (entry 0))
-  have st:ordinaryStep t (.base (.JAL .x0 (S5Machine.disp21 228119 (entry 0))))=some v:=by
+  have st:ordinaryStep t (.base (.JAL .x0 (S5Machine.disp21 228098 (entry 0))))=some v:=by
     change some (t.setPC (t.pc+signExtend21 _))=_;rw [ep,target]
   have go:Run o t v 1 1 0:=S5Machine.runs_step found st
   have frame (a n : Nat) : readBuffer v a n=readBuffer s a n:=S5Machine.read_congr_mem v s a n mem

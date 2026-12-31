@@ -6,14 +6,14 @@ namespace CommitGolfCandidate.R4
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 open Late (pcAt rowAddress nodeAddress layerHash fillLevel levelCount LevelsThrough Gaps)
 
-def layerSteps (d : Width) := hopSteps d+(header d).length+blocks d*blockSteps d+tailSize d*laneWidth d
-def layerCycles (d : Width) := hopSteps d+(header d).length+blocks d*blockCycles d+tailSize d*(laneWidth d+7)
+def layerSteps (d : Width) := (header d).length+blocks d*blockSteps d+tailSize d*laneWidth d
+def layerCycles (d : Width) := (header d).length+blocks d*blockCycles d+tailSize d*(laneWidth d+7)
 def SaltMemory (s : MachineState) (salts : Late.SaltTape) := ∀ i : Index,readBuffer s (Late.sharedSaltAddr i) 24=salts i
 
 theorem layer (o : Oracle) (s : MachineState) (d : Width) (hd : 6≤d.val ∧ d.val<8) (env : Env s) (pc : s.pc=pcAt (stagePC d))
     (mask : d.val≠0 → s.getReg .x28=16383)
     (carry : d.val=7 → s.getReg .x10=Z (rowAddress d 0) ∧ s.getReg .x12=Z (nodeAddress (d.val+1) 0))
-    (carry6 : d.val=6 → s.getReg .x10=Z 5351936224 ∧ s.getReg .x12=Z 5360324896)
+    (carry6 : d.val=6 → s.getReg .x10=Z 5351936320 ∧ s.getReg .x12=Z 5360324896)
     (base : Nat→Digest) (salts : Late.SaltTape)
     (lev : LevelsThrough o.compression base d s) (gaps : Gaps s) (salt : SaltMemory s salts) :
     ∃ t,MRun o s (layerSteps d) t (layerCycles d) (nodes d) ∧ t.pc=pcAt (endPC d) ∧

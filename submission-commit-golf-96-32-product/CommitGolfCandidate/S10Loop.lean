@@ -4,8 +4,9 @@ namespace CommitGolfCandidate.S10
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64
 open Late (Levels SaltTape)
 open Machine (W Runs proofBase indexBase)
-def nextSite (t : Nat) := if t=2 then 46859 else 21279
-def edgeSteps (_ : Nat) := 3
+def nextSite (t : Nat) := if t=2 then 45420 else 21279
+/-- The final branch targets the first cap instruction directly. Only the back edge needs a jump. -/
+def edgeSteps (t : Nat) := if t+1=2 then 2 else 3
 private theorem fixedOther (t : Nat) (r : Reg) (ne : r≠.x13) : fixed t r=fixed (t+1) r := by
   cases r <;> first | exact False.elim (ne rfl) | rfl
 theorem latch (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (t : Nat) (bt : t<2) (s : MachineState)
@@ -29,9 +30,7 @@ theorem latch (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape)
     by_cases endTile:t+1=2
     · rw [decide_eq_true endTile] at branch
       have b1 : Runs .opening u (u.setPC (pcAt 45420)) 1 1 := by simpa only [ite_true] using branch
-      have b2 : Runs .opening (u.setPC (pcAt 45420)) (u.setPC (pcAt 46859)) 1 1 :=
-        Machine.jump .opening 45420 46859 (u.setPC (pcAt 45420)) rfl (by decide)
-      simpa only [z,nextSite,edgeSteps,if_pos endTile] using (a.trans b1).trans b2
+      simpa only [z,nextSite,edgeSteps,if_pos endTile] using a.trans b1
     · rw [decide_eq_false endTile] at branch
       simpa only [z,nextSite,edgeSteps,if_neg endTile,Bool.false_eq_true,ite_false] using a.trans branch
   have same : z.mem=s.mem:=rfl
@@ -55,7 +54,7 @@ def edges : Nat→Nat | 0=>0 | n+1=>edges n+edgeSteps n
 
 theorem runTiles (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (store : Storage td tree salt)
     (batch : ps.card=128) (s : MachineState) (ip : s.pc=pcAt 21279) (f : Frame td ps tree salt 0 0 s) :
-    ∃ v,Runs .opening s v 48282 49050 ∧ v.pc=pcAt 46859 ∧ Frame td ps tree salt 2 0 v := by
+    ∃ v,Runs .opening s v 48281 49049 ∧ v.pc=pcAt 45420 ∧ Frame td ps tree salt 2 0 v := by
   have loop (t : Nat) (bound : t≤2) :
       ∃ v,Runs .opening s v (24138*t+edges t) (24522*t+edges t) ∧ v.pc=pcAt (nextSite t) ∧ Frame td ps tree salt t 0 v:=by
     induction t with

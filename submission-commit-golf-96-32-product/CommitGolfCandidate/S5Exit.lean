@@ -19,22 +19,22 @@ theorem root_registers (s : MachineState) (src22 : s.getReg .x22 = BitVec.ofNat 
     (rootPrepared s).getReg .x9 = BitVec.ofNat 64 rootDestination :=
   ⟨src22, root⟩
 
-theorem root_exit (s : MachineState) (pc : s.pc = pcAt 228277) (cm : Common s)
+theorem root_exit (s : MachineState) (pc : s.pc = pcAt 228277) (root : s.getReg .x9 = 4294971392)
     (src22 : s.getReg .x22 = BitVec.ofNat 64 rootSource) (fuel : Nat) :
     execute commitImage (fuel + 11) s true = pure ⟨.success, exited s, 11, 0⟩ :=
-  commit_exit s pc src22 cm.root fuel
+  commit_exit s pc src22 root fuel
 
-theorem exited_root (s : MachineState) (cm : Common s)
+theorem exited_root (s : MachineState) (root : s.getReg .x9 = 4294971392)
     (src22 : s.getReg .x22 = BitVec.ofNat 64 rootSource) :
     readBuffer (exited s) rootDestination 32 = readBuffer s rootSource 32 := by
-  obtain ⟨from_, to_⟩ := root_registers s src22 cm.root
+  obtain ⟨from_, to_⟩ := root_registers s src22 root
   exact (root_copy_contents _ from_ to_).trans (read_congr_mem (rootPrepared s) s _ _ rfl)
 
-theorem exited_retains (s : MachineState) (cm : Common s)
+theorem exited_retains (s : MachineState) (root : s.getReg .x9 = 4294971392)
     (src22 : s.getReg .x22 = BitVec.ofNat 64 rootSource) (a : Nat) (low : tdBase ≤ a)
     (small : a + 32 ≤ MEMORY_BYTES) (aligned : a % 8 = 0) :
     readBuffer (exited s) a 32 = readBuffer s a 32 := by
-  obtain ⟨src, dst⟩ := root_registers s src22 cm.root
+  obtain ⟨src, dst⟩ := root_registers s src22 root
   apply (read_digest_eq_iff _ _ _ _ aligned aligned).mpr
   intro j hj
   have bound : a + 8 * j < 2 ^ 64 := by change _ ≤ 2 ^ 36 at small; omega

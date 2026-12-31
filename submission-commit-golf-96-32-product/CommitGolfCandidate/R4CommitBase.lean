@@ -801,7 +801,7 @@ private theorem commit_initial_x12 (message : Message) :
   initialState_x12 submission .commit message
 
 private def commitPrefixInstrs : List Instr :=
-  [.ADDI .x8 .x10 (0#12), .ADDI .x26 .x11 (0#12), .ADDI .x9 .x12 (0#12),
+  [.ADDI .x8 .x10 (0#12), .ADDI .x26 .x11 (0#12),
    .LUI .x6 (393216#20), .ADD .x18 .x12 .x6,
    .ADDI .x5 .x0 (2#12), .ADDI .x10 .x18 (72#12), .ADDI .x11 .x0 (40#12),
    .LUI .x6 (376832#20), .ADD .x19 .x10 .x6, .ADDI .x13 .x0 (0#12)]
@@ -810,17 +810,17 @@ private def commitMid0Instrs : List Instr :=
   [.ADDI .x5 .x0 (0#12), .ADDI .x11 .x0 (96#12),
    .ADDI .x10 .x8 (3840#12), .ADDI .x19 .x26 (3840#12)]
 
-/-- Words `0..11`: eleven ALU instructions, then `JAL x0, +20` to the draw loop at word 16. -/
+/-- Words `0..10`: ten ALU instructions, then `JAL x0, +24` to the draw loop at word 16. -/
 private theorem commit_prefix_run (oracle : Oracle) (s0 : MachineState)
     (hpc : s0.pc = BitVec.ofNat 64 (0x1000 + 4 * 0)) :
-    DetRun oracle (submission.image .commit) s0 12
-      ((commitPrefixInstrs.foldl execInstrBr s0).setPC (lpc 16)) 12 0 := by
+    DetRun oracle (submission.image .commit) s0 11
+      ((commitPrefixInstrs.foldl execInstrBr s0).setPC (lpc 16)) 11 0 := by
   have hall : ∀ ins ∈ commitPrefixInstrs, isPureAlu ins = true := by decide
-  have alu : DetRun oracle (submission.image .commit) s0 11
-      (commitPrefixInstrs.foldl execInstrBr s0) 11 0 := by
+  have alu : DetRun oracle (submission.image .commit) s0 10
+      (commitPrefixInstrs.foldl execInstrBr s0) 10 0 := by
     apply exec_alu_list commitPrefixInstrs s0
     intro i hi
-    have hi' : i < 11 := hi
+    have hi' : i < 10 := hi
     have hpc_i : ((commitPrefixInstrs.take i).foldl execInstrBr s0).pc =
         BitVec.ofNat 64 (0x1000 + 4 * i) := by
       have h := foldl_pureAlu_pc (commitPrefixInstrs.take i) s0 (0x1000 + 4 * 0)
@@ -830,11 +830,11 @@ private theorem commit_prefix_run (oracle : Oracle) (s0 : MachineState)
     interval_cases i <;>
       exact ⟨commit_fetch_commitPrefixInstr _ _ (by omega) (by omega) hpc_i, rfl, rfl⟩
   let w := commitPrefixInstrs.foldl execInstrBr s0
-  have hw : w.pc = BitVec.ofNat 64 (0x1000 + 4 * 11) :=
+  have hw : w.pc = BitVec.ofNat 64 (0x1000 + 4 * 10) :=
     (foldl_pureAlu_pc commitPrefixInstrs s0 (0x1000 + 4 * 0) hall hpc).trans (by decide)
   have jump : DetRun oracle (submission.image .commit) w 1 (w.setPC (lpc 16)) 1 0 := by
-    apply DetRun.step1 (commit_fetch_commitPrefixInstr w 11 (by decide) (by decide) hw)
-    change some (w.setPC (w.pc + signExtend21 20)) = some (w.setPC (lpc 16))
+    apply DetRun.step1 (commit_fetch_commitPrefixInstr w 10 (by decide) (by decide) hw)
+    change some (w.setPC (w.pc + signExtend21 24)) = some (w.setPC (lpc 16))
     rw [hw] <;> rfl
   exact alu.trans jump
 
@@ -850,7 +850,7 @@ private theorem commit_prefix_spec (s0 : MachineState)
     s1.getReg .x2 = BitVec.ofNat 64 C_DB ∧
     s1.getReg .x5 = 2#64 ∧
     s1.getReg .x8 = BitVec.ofNat 64 C_MSG ∧
-    s1.getReg .x9 = BitVec.ofNat 64 C_TD ∧
+    s1.getReg .x12 = BitVec.ofNat 64 C_TD ∧
     s1.getReg .x10 = BitVec.ofNat 64 (C_ROW + 72) ∧
     s1.getReg .x11 = 40#64 ∧
     s1.getReg .x13 = 0#64 ∧
@@ -889,7 +889,7 @@ private theorem commit_mid0_spec (s2 : MachineState)
     (hpc : s2.pc = BitVec.ofNat 64 (0x1000 + 4 * 32793))
     (hx2 : s2.getReg .x2 = BitVec.ofNat 64 C_DB)
     (hx8 : s2.getReg .x8 = BitVec.ofNat 64 C_MSG)
-    (hx9 : s2.getReg .x9 = BitVec.ofNat 64 C_TD)
+    (htd : s2.getReg .x12 = BitVec.ofNat 64 C_TD)
     (hx13 : s2.getReg .x13 = 0#64)
     (hx18 : s2.getReg .x18 = BitVec.ofNat 64 C_ROW)
     (hx26 : s2.getReg .x26 = BitVec.ofNat 64 C_CMT) :
@@ -899,7 +899,7 @@ private theorem commit_mid0_spec (s2 : MachineState)
     s3.getReg .x2 = BitVec.ofNat 64 C_DB ∧
     s3.getReg .x5 = 0#64 ∧
     s3.getReg .x8 = BitVec.ofNat 64 C_MSG ∧
-    s3.getReg .x9 = BitVec.ofNat 64 C_TD ∧
+    s3.getReg .x12 = BitVec.ofNat 64 C_TD ∧
     s3.getReg .x10 = BitVec.ofNat 64 (C_MSG - 256) ∧
     s3.getReg .x11 = 96#64 ∧
     s3.getReg .x13 = 0#64 ∧
@@ -914,7 +914,7 @@ private theorem commit_mid0_spec (s2 : MachineState)
     simp only [commitMid0Instrs, List.foldl, execInstrBr,
       MachineState.getReg_setPC, MachineState.getReg_setReg_eq,
       MachineState.getReg_setReg_ne, c_getReg_x0, ne_eq, not_false_eq_true, reduceCtorEq,
-      hx2, hx8, hx9, hx13, hx18, hx26]
+      hx2, hx8, htd, hx13, hx18, hx26]
     try decide)
 
 /-- Deterministic state transformer for one `rand_loop` pair given its drawn 40-byte `PairRand`. -/
@@ -1501,16 +1501,16 @@ private theorem commit_rand_loop (oracle : Oracle) (s1 : MachineState)
     · intro q hq hout
       exact hpres2 q hq (fun j hj => hout j (by omega))
 
-/-- Full Phase 0 (`words 0..32796`): prefix (`0..11`, ending in a jump to word 16) + `8,388,608`
+/-- Full Phase 0 (`words 0..32796`): prefix (`0..10`, ending in a jump to word 16) + `8,388,608`
 paired `RANDOM(40)` draws (`16..32785`) + Phase 1A setup (`32793..32796`, entered by the exit branch).
-Exact `16,778,255` steps, `58,721,295` cycles,
+Exact `16,778,254` steps, `58,721,294` cycles,
 `0` public oracle calls, collapsing in distribution (`=ᵈ`) to `$ᵗ (Fin (LENGTH / 2) → PairRand)`. -/
 theorem commit_phase0 (oracle : Oracle) (message : Message) (extra : Nat) :
     ∃ (postState : (Fin (LENGTH / 2) → PairRand) → MachineState),
-      oracle.run (execute (submission.image .commit) (16778255 + extra)
+      oracle.run (execute (submission.image .commit) (16778254 + extra)
           (submission.initialState .commit message) true) =ᵈ
         (($ᵗ (Fin (LENGTH / 2) → PairRand)) >>= fun rand =>
-          (fun p : Execution × Nat => (p.1.charge 58721295 0, p.2)) <$>
+          (fun p : Execution × Nat => (p.1.charge 58721294 0, p.2)) <$>
             oracle.run (execute (submission.image .commit) extra (postState rand) true)) ∧
       ∀ rand,
         let s := postState rand
@@ -1518,7 +1518,7 @@ theorem commit_phase0 (oracle : Oracle) (message : Message) (extra : Nat) :
         s.getReg .x2 = BitVec.ofNat 64 C_DB ∧
         s.getReg .x5 = 0#64 ∧
         s.getReg .x8 = BitVec.ofNat 64 C_MSG ∧
-        s.getReg .x9 = BitVec.ofNat 64 C_TD ∧
+        s.getReg .x12 = BitVec.ofNat 64 C_TD ∧
         s.getReg .x10 = BitVec.ofNat 64 (C_MSG - 256) ∧
         s.getReg .x11 = 96#64 ∧
         s.getReg .x13 = 0#64 ∧
@@ -1533,9 +1533,9 @@ theorem commit_phase0 (oracle : Oracle) (message : Message) (extra : Nat) :
           s.getByte (BitVec.ofNat 64 q) = (submission.initialState .commit message).getByte (BitVec.ofNat 64 q)) := by
   let s0 := submission.initialState .commit message
   let s1 := (commitPrefixInstrs.foldl execInstrBr s0).setPC (lpc 16)
-  have hpre : DetRun oracle (submission.image .commit) s0 12 s1 12 0 :=
+  have hpre : DetRun oracle (submission.image .commit) s0 11 s1 11 0 :=
     commit_prefix_run oracle s0 (commit_initial_pc message)
-  obtain ⟨hs1_pc, hs1_mem, hs1_x2, hs1_x5, hs1_x8, hs1_x9, hs1_x10, hs1_x11, hs1_x13, hs1_x18, hs1_x19, hs1_x26⟩ :=
+  obtain ⟨hs1_pc, hs1_mem, hs1_x2, hs1_x5, hs1_x8, hs1_td, hs1_x10, hs1_x11, hs1_x13, hs1_x18, hs1_x19, hs1_x26⟩ :=
     commit_prefix_spec s0 (commit_initial_pc message) (commit_initial_x2 message)
       (commit_initial_x10 message) (commit_initial_x11 message) (commit_initial_x12 message)
   obtain ⟨hloop_run, hloop_spec⟩ :=
@@ -1543,7 +1543,7 @@ theorem commit_phase0 (oracle : Oracle) (message : Message) (extra : Nat) :
   let postState (rand : Fin (LENGTH / 2) → PairRand) : MachineState :=
     commitMid0Instrs.foldl execInstrBr (randChunksState s1 512 (castHalfLen rand))
   refine ⟨postState, ?_, ?_⟩
-  · have hsplit : 16778255 + extra = 12 + (16778239 + (4 + extra)) := by omega
+  · have hsplit : 16778254 + extra = 11 + (16778239 + (4 + extra)) := by omega
     rw [hsplit, hpre (16778239 + (4 + extra))]
     refine ((hloop_run (4 + extra)).map _).trans ?_
     rw [map_bind]
@@ -1555,9 +1555,9 @@ theorem commit_phase0 (oracle : Oracle) (message : Message) (extra : Nat) :
     rw [hmid extra, Functor.map_map, Functor.map_map]
     have hfn :
         (fun a : Execution × Nat =>
-          (((a.1.charge 4 0, 0 + a.2).1.charge 58721279 0, (a.1.charge 4 0, 0 + a.2).2).1.charge 12 0,
+          (((a.1.charge 4 0, 0 + a.2).1.charge 58721279 0, (a.1.charge 4 0, 0 + a.2).2).1.charge 11 0,
             0 + ((a.1.charge 4 0, 0 + a.2).1.charge 58721279 0, (a.1.charge 4 0, 0 + a.2).2).2)) =
-        (fun p : Execution × Nat => (p.1.charge 58721295 0, p.2)) := by
+        (fun p : Execution × Nat => (p.1.charge 58721294 0, p.2)) := by
       funext ⟨⟨ex, st, cy, ca⟩, n⟩
       simp only [Execution.charge, Nat.zero_add, Prod.mk.injEq, Execution.mk.injEq]
       exact ⟨⟨trivial, trivial, by omega, trivial⟩, trivial⟩
@@ -1565,15 +1565,15 @@ theorem commit_phase0 (oracle : Oracle) (message : Message) (extra : Nat) :
   · intro rand
     let s2 := randChunksState s1 512 (castHalfLen rand)
     obtain ⟨hpc2, hreg2, hsalt2, hpres2⟩ := hloop_spec rand
-    obtain ⟨hpc3, hmem3, hx2_3, hx5_3, hx8_3, hx9_3, hx10_3, hx11_3, hx13_3, hx18_3, hx19_3, hx26_3⟩ :=
+    obtain ⟨hpc3, hmem3, hx2_3, hx5_3, hx8_3, htd_3, hx10_3, hx11_3, hx13_3, hx18_3, hx19_3, hx26_3⟩ :=
       commit_mid0_spec s2 hpc2
         ((hreg2 .x2 (by decide)).trans hs1_x2)
         ((hreg2 .x8 (by decide)).trans hs1_x8)
-        ((hreg2 .x9 (by decide)).trans hs1_x9)
+        ((hreg2 .x12 (by decide)).trans hs1_td)
         ((hreg2 .x13 (by decide)).trans hs1_x13)
         ((hreg2 .x18 (by decide)).trans hs1_x18)
         ((hreg2 .x26 (by decide)).trans hs1_x26)
-    refine ⟨hpc3, hx2_3, hx5_3, hx8_3, hx9_3, hx10_3, hx11_3, hx13_3, hx18_3, hx19_3, hx26_3, ?_, ?_⟩
+    refine ⟨hpc3, hx2_3, hx5_3, hx8_3, htd_3, hx10_3, hx11_3, hx13_3, hx18_3, hx19_3, hx26_3, ?_, ?_⟩
     · intro j
       rw [readBuffer_of_mem_eq hmem3, readBuffer_of_mem_eq hmem3]
       exact hsalt2 j

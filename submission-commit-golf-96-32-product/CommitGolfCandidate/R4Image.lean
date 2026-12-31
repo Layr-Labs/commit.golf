@@ -122,24 +122,23 @@ theorem commit_fetch_leaf0 (state : MachineState) (k j : Nat) (hk : k < 16384) (
 def commitPrefixInstr : Nat → Instruction
   | 0 => .base (.ADDI .x8 .x10 (0#12))
   | 1 => .base (.ADDI .x26 .x11 (0#12))
-  | 2 => .base (.ADDI .x9 .x12 (0#12))
-  | 3 => .base (.LUI .x6 (393216#20))
-  | 4 => .base (.ADD .x18 .x12 .x6)
-  | 5 => .base (.ADDI .x5 .x0 (2#12))
-  | 6 => .base (.ADDI .x10 .x18 (72#12))
-  | 7 => .base (.ADDI .x11 .x0 (40#12))
-  | 8 => .base (.LUI .x6 (376832#20))
-  | 9 => .base (.ADD .x19 .x10 .x6)
-  | 10 => .base (.ADDI .x13 .x0 (0#12))
-  | 11 => .base (.JAL .x0 (20#21))
+  | 2 => .base (.LUI .x6 (393216#20))
+  | 3 => .base (.ADD .x18 .x12 .x6)
+  | 4 => .base (.ADDI .x5 .x0 (2#12))
+  | 5 => .base (.ADDI .x10 .x18 (72#12))
+  | 6 => .base (.ADDI .x11 .x0 (40#12))
+  | 7 => .base (.LUI .x6 (376832#20))
+  | 8 => .base (.ADD .x19 .x10 .x6)
+  | 9 => .base (.ADDI .x13 .x0 (0#12))
+  | 10 => .base (.JAL .x0 (24#21))
   | _ => .base .EBREAK
 
-private theorem decode_commitPrefixInstr (i : Fin 12) :
+private theorem decode_commitPrefixInstr (i : Fin 11) :
     decodeInstruction (Artifact.commitCode.get 32 ⟨0 + i.val, by omega⟩) =
       some (commitPrefixInstr (0 + i.val)) := by
   revert i; decide
 
-theorem commit_fetch_commitPrefixInstr (state : MachineState) (idx : Nat) (hlo : 0 ≤ idx) (hhi : idx < 12)
+theorem commit_fetch_commitPrefixInstr (state : MachineState) (idx : Nat) (hlo : 0 ≤ idx) (hhi : idx < 11)
     (hpc : state.pc = BitVec.ofNat 64 (0x1000 + 4 * idx)) :
     fetch (submission.image .commit) state = some (commitPrefixInstr idx) := by
   have h := decode_commitPrefixInstr ⟨idx - 0, by omega⟩

@@ -6,7 +6,7 @@ set_option maxRecDepth 12000
 theorem layer (o : Oracle) (s : MachineState) (d : Width) (env : Env s) (pc : s.pc=pcAt (stagePC d))
     (mask : d.val≠0 → s.getReg .x28=16383)
     (carry : d.val=7 → s.getReg .x10=Z (rowAddress d 0) ∧ s.getReg .x12=Z (nodeAddress (d.val+1) 0))
-    (carry6 : d.val=6 → s.getReg .x10=Z 5351936224 ∧ s.getReg .x12=Z 5360324896)
+    (carry6 : d.val=6 → s.getReg .x10=Z 5351936320 ∧ s.getReg .x12=Z 5360324896)
     (base : Nat→Digest)
     (below : d.val<8) (low : 6≤d.val) (lev : Levels o.compression base d s) (gaps : Gaps s) :
     ∃ t,MRun o s (layerSteps d) t (layerCycles d) (nodes d) ∧ t.pc=pcAt (endPC d) ∧
@@ -34,12 +34,12 @@ def bill (f : Width→Nat) : Nat→Nat | 0=>0 | k+1=>bill f k+f (idx (6+k))
 
 theorem suffixChain (o : Oracle) (base : Nat→Digest) (s : MachineState) (env : Env s)
     (pc : s.pc=pcAt (R4.nextPC 6)) (mask : s.getReg .x28=16383)
-    (c6 : s.getReg .x10=Z 5351936224 ∧ s.getReg .x12=Z 5360324896)
+    (c6 : s.getReg .x10=Z 5351936320 ∧ s.getReg .x12=Z 5360324896)
     (leaf : Levels o.compression base 6 s) (gap : Gaps s) (k : Nat) (limit : k≤2) :
     ∃ t,MRun o s (bill layerSteps k) t (bill layerCycles k) (bill nodes k) ∧ t.pc=pcAt (R4.nextPC (6+k)) ∧
     Env t ∧ t.getReg .x28=16383 ∧ finishedPtr (6+k) t ∧ Levels o.compression base (6+k) t ∧ Gaps t ∧ Outside s t ∧
     (6+k=7 → t.getReg .x10=Z (rowAddress 7 0) ∧ t.getReg .x12=Z (nodeAddress 8 0)) ∧
-    (k=0 → t.getReg .x10=Z 5351936224 ∧ t.getReg .x12=Z 5360324896) := by
+    (k=0 → t.getReg .x10=Z 5351936320 ∧ t.getReg .x12=Z 5360324896) := by
   induction k with
   | zero=>exact ⟨s,DetRun.refl o (R4.submission.image .commit) s,pc,env,mask,fun h=>by omega,leaf,gap,fun _ _ _ _=>rfl,
       fun h=>by omega,fun _ => c6⟩
@@ -53,7 +53,7 @@ theorem suffixChain (o : Oracle) (base : Nat→Digest) (s : MachineState) (env :
       intro h7
       rw [h7]
       exact cu (by omega)
-    have carry6 : (idx (6+k)).val=6 → u.getReg .x10=Z 5351936224 ∧ u.getReg .x12=Z 5360324896 := by
+    have carry6 : (idx (6+k)).val=6 → u.getReg .x10=Z 5351936320 ∧ u.getReg .x12=Z 5360324896 := by
       intro h6; rw [eqn] at h6; exact c6u (by omega)
     obtain ⟨t,pass,ed,f,new,g',fr⟩:=layer o u (idx (6+k)) eu ip (fun _=>mu) carry carry6 base (by omega) (by omega) (eqn.symm ▸ known) g
     have car : 6+(k+1)=7 → t.getReg .x10=Z (rowAddress 7 0) ∧ t.getReg .x12=Z (nodeAddress 8 0) := by

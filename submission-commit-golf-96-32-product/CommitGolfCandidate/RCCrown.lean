@@ -1,7 +1,7 @@
 import CommitGolfCandidate.S5PlainEffect
 import CommitGolfCandidate.S5StageLaw
 import CommitGolfCandidate.S5Exit
-import CommitGolfCandidate.D2StageRegs
+import CommitGolfCandidate.R5Prologue
 
 /-! The last eight levels have 174 compression calls. At level 16 two
     groups of 43 inputs fit signed 12-bit displacements around two centers
@@ -32,7 +32,7 @@ private def Sites (h : Height) (i k p x y : Nat) : Prop :=
   ∀ j : Fin k, SiteOK h (i+j.val) (p+laneWords h*j.val) x y
 private instance (h i k p x y) : Decidable (Sites h i k p x y) := by unfold Sites; infer_instance
 
-private structure Ready (x y : Nat) (s : MachineState) : Prop extends Common s where
+private structure Ready (x y : Nat) (s : MachineState) : Prop extends R5.CrownFrame s where
   mask : s.getReg .x30=16383
   input : s.getReg .x21=BitVec.ofNat 64 x
   output : s.getReg .x22=BitVec.ofNat 64 y
@@ -61,7 +61,7 @@ private theorem part (o : Oracle) (base : Nat→Output) (salt : MachineState)
       have addr : Addr t h (i+j) f d :=
         ⟨by rw [rt.input];exact a,by rw [rt.output];exact b⟩
       let u:=plainResult o.compression h (i+j) t f d
-      have step:=plain_observed o addr rt.toCommon inside simple _ pc
+      have step:=plain_observed_mode o addr rt.mode rt.len rt.kind inside simple _ pc
         (decoded_site (by omega) c1) (decoded_site (by omega) c2) (decoded_site (by omega) c3)
         (by rw [wide];simp) fit m
       have eff:=plain_effect o.compression addr st.pads inside simple (fun e=>rt.mask.trans (mask e).symm)
@@ -70,8 +70,8 @@ private theorem part (o : Oracle) (base : Nat→Output) (salt : MachineState)
         unfold pcAt
         rw [←BitVec.ofNat_add,Nat.mul_succ];apply congrArg (BitVec.ofNat 64);omega
       have keep : Ready x y u := by
-        obtain ⟨⟨a1,a2,a3,a4,a5,a6,a7,a8,a9⟩,a10,a11,a12⟩:=rt
-        refine ⟨⟨?_,?_,?_,?_,?_,?_,?_,?_,?_⟩,?_,?_,?_⟩ <;>
+        obtain ⟨⟨a1,a2,a3,a4,a5,a6⟩,a10,a11,a12⟩:=rt
+        refine ⟨⟨?_,?_,?_,?_,?_,?_⟩,?_,?_,?_⟩ <;>
           apply (plain_keeps o.compression h (i+j) t f d _ (by decide) (by decide) (by decide)).trans <;> assumption
       refine ⟨u,next,keep,node_frame st eff inside,grow_row st rows eff inside,?_⟩
       simpa only [Nat.mul_succ] using runs_comp run step
@@ -87,45 +87,48 @@ private theorem row (o : Oracle) (base : Nat→Output) (salt : MachineState)
   rw [Nat.zero_add] at done_
   exact ⟨u,ep,ru,close_level (h:=h) st done_,path⟩
 
+-- Add 288 and 2240 to the final stream pointers. The 4096-byte
+-- window shift doubles as the low part of the public root address.
 private def beginOps : List Instr :=
   [.LUI .x30 4, .ADDI .x30 .x30 4095,
-   .LUI .x6 262141, .ADDI .x6 .x6 2816, .ADD .x21 .x18 .x6,
-   .LUI .x6 262143, .ADDI .x6 .x6 2880, .ADD .x22 .x18 .x6]
+   .ADDI .x21 .x21 288, .ADD .x22 .x22 .x27, .ADDI .x22 .x22 2304]
 
-private def shiftOps : List Instr := [.LUI .x6 1, .ADD .x21 .x21 .x6]
+private def shiftOps : List Instr := [.ADD .x21 .x21 .x6]
 
 private def seed : KnownRegs
   | .x5 | .x13 => some 0
   | .x11 => some 96
-  | .x18 => some 4294971424
+  | .x6 => some 4096
   | .x9 => some 4294971392
-  | .x24 => some 7650410528
-  | .x25 | .x26 | .x27 => some 4032
+  | .x21 => some 5368699392
+  | .x22 => some 5368705696
+  | .x27 => some 4032
   | _ => none
 
 private theorem first (o : Oracle) (base : Nat→Output) (salt s : MachineState)
-    (ip : s.pc=pcAt 209018) (cm : Common s) (tree : TreeState o.compression base salt 16 s) :
+    (ip : s.pc=pcAt 209022) (cm : R5.CrownFrame s)
+    (src : s.getReg .x21=5368699392) (dst : s.getReg .x22=5368705696) (tree : TreeState o.compression base salt 16 s) :
     ∃ u, u.pc=pcAt 209544 ∧ Ready 5368703776 5368707936 u ∧
-      TreeState o.compression base salt 17 u ∧ Run o s u 526 1128 86 := by
-  obtain ⟨prep,pa,ma⟩:=linear o s 209018 beginOps ip (by decide) (by decide +kernel)
+      TreeState o.compression base salt 17 u ∧ Run o s u 522 1124 86 := by
+  obtain ⟨prep,pa,ma⟩:=linear o s 209022 beginOps ip (by decide) (by decide +kernel)
   let a:=beginOps.foldl execInstrBr s
   have ra : Ready 5368699680 5368707936 a := by
     have agree : Agrees seed s := by
       intro r v eq
       cases r <;> simp only [seed,Option.some.injEq,reduceCtorEq] at eq <;> subst v
-      all_goals first | exact cm.mode | exact cm.len | exact cm.kind | exact cm.base | exact cm.root |
-        exact cm.scratch | exact cm.stride₁ | exact cm.stride₂ | exact cm.stride₃
+      all_goals first | exact cm.mode | exact cm.len | exact cm.kind | exact cm.shift |
+        exact cm.root | exact src | exact dst | exact cm.stride
     have vals:=known_header beginOps seed s (List.all_eq_true.mp (by decide)) agree
-    refine ⟨⟨?_,?_,?_,?_,?_,?_,?_,?_,?_⟩,?_,?_,?_⟩ <;> exact vals _ _ (by decide +kernel)
-  obtain ⟨b,pb,rb,tb,rows,front⟩:=part o base salt 16 0 43 209026 5368699680 5368707936
+    refine ⟨⟨?_,?_,?_,?_,?_,?_⟩,?_,?_,?_⟩ <;> exact vals _ _ (by decide +kernel)
+  obtain ⟨b,pb,rb,tb,rows,front⟩:=part o base salt 16 0 43 209027 5368699680 5368707936
     (by decide +kernel) a pa ra (transfer_tree tree ma) (fun _ bad=>by omega)
-  obtain ⟨shift,pc,mc⟩:=linear o b 209284 shiftOps pb (by decide) (by decide +kernel)
+  obtain ⟨shift,pc,mc⟩:=linear o b 209285 shiftOps pb (by decide) (by decide +kernel)
   let c:=shiftOps.foldl execInstrBr b
   have rc : Ready 5368703776 5368707936 c := by
-    refine ⟨⟨rb.mode,rb.len,rb.kind,rb.base,rb.root,rb.scratch,rb.stride₁,rb.stride₂,rb.stride₃⟩,
+    refine ⟨⟨rb.mode,rb.len,rb.kind,rb.root,rb.shift,rb.stride⟩,
       rb.mask,?_,rb.output⟩
-    change b.getReg .x21+4096=_
-    rw [rb.input];rfl
+    change b.getReg .x21+b.getReg .x6=_
+    rw [rb.input,rb.shift];rfl
   obtain ⟨u,pu,ru,tu,done_,back⟩:=part o base salt 16 43 43 209286 5368703776 5368707936
     (by decide +kernel) c pc rc (transfer_tree tb mc) (transfer_rows rows mc)
   exact ⟨u,pu,ru,close_level (h:=16) tu done_,runs_comp prep (runs_comp front (runs_comp shift back))⟩
@@ -137,24 +140,25 @@ private def finalOps : List Instr := [.ADDI .x21 .x22 1248, .ADDI .x22 .x21 1120
 /-- The space between the bulk latch and its exit holds levels 16 through 18.
     One jump reaches the remaining levels and the root copy. -/
 theorem finish (o : Oracle) (base : Nat→Output) (salt s : MachineState)
-    (ip : s.pc=pcAt 209018) (cm : Common s) (tree : TreeState o.compression base salt 16 s) :
-    ∃ z, z.pc=pcAt 228277 ∧ Common z ∧ z.getReg .x22=BitVec.ofNat 64 rootSource ∧
-      TreeState o.compression base salt 24 z ∧ Run o s z 1057 2275 174 := by
-  obtain ⟨a,pa,ra,ta,b16⟩:=first o base salt s ip cm tree
+    (ip : s.pc=pcAt 209022) (cm : R5.CrownFrame s)
+    (src : s.getReg .x21=5368699392) (dst : s.getReg .x22=5368705696) (tree : TreeState o.compression base salt 16 s) :
+    ∃ z, z.pc=pcAt 228277 ∧ z.getReg .x9=4294971392 ∧ z.getReg .x22=BitVec.ofNat 64 rootSource ∧
+      TreeState o.compression base salt 24 z ∧ Run o s z 1053 2271 174 := by
+  obtain ⟨a,pa,ra,ta,b16⟩:=first o base salt s ip cm src dst tree
   obtain ⟨ab,pb,mb⟩:=linear o a 209544 nextOps pa (by decide) (by decide +kernel)
   let b:=nextOps.foldl execInstrBr a
   have rb : Ready 5368707936 5368711968 b := by
-    refine ⟨⟨ra.mode,ra.len,ra.kind,ra.base,ra.root,ra.scratch,ra.stride₁,ra.stride₂,ra.stride₃⟩,ra.mask,?_,?_⟩
+    refine ⟨⟨ra.mode,ra.len,ra.kind,ra.root,ra.shift,ra.stride⟩,ra.mask,?_,?_⟩
     · change a.getReg .x22+signExtend12 0=_
       rw [ra.output];rfl
     · change a.getReg .x22+a.getReg .x27=_
-      rw [ra.output,ra.stride₃];rfl
+      rw [ra.output,ra.stride];rfl
   obtain ⟨c,pc,rc,tc,b17⟩:=row o base salt 17 209546 5368707936 5368711968 (by decide +kernel)
     b pb rb (transfer_tree ta mb)
   obtain ⟨cd,pd,md⟩:=linear o c 209804 shareOps pc (by decide) (by decide +kernel)
   let d:=shareOps.foldl execInstrBr c
   have rd : Ready 5368711968 5368711968 d := by
-    refine ⟨⟨rc.mode,rc.len,rc.kind,rc.base,rc.root,rc.scratch,rc.stride₁,rc.stride₂,rc.stride₃⟩,rc.mask,?_,rc.output⟩
+    refine ⟨⟨rc.mode,rc.len,rc.kind,rc.root,rc.shift,rc.stride⟩,rc.mask,?_,rc.output⟩
     change c.getReg .x22+signExtend12 0=_
     rw [rc.output];rfl
   obtain ⟨e,pe,re,te,b18⟩:=row o base salt 18 209805 5368711968 5368711968 (by decide +kernel)
@@ -168,7 +172,7 @@ theorem finish (o : Oracle) (base : Nat→Output) (salt s : MachineState)
   obtain ⟨fg,pg,mg⟩:=linear o f 228140 finalOps rfl (by decide) (by decide +kernel)
   let g:=finalOps.foldl execInstrBr f
   have rg : Ready 5368713216 rootSource g := by
-    refine ⟨⟨re.mode,re.len,re.kind,re.base,re.root,re.scratch,re.stride₁,re.stride₂,re.stride₃⟩,re.mask,?_,?_⟩
+    refine ⟨⟨re.mode,re.len,re.kind,re.root,re.shift,re.stride⟩,re.mask,?_,?_⟩
     · change e.getReg .x22+signExtend12 1248=_
       rw [re.output];rfl
     · change e.getReg .x22+signExtend12 1248+signExtend12 1120=_
@@ -180,6 +184,6 @@ theorem finish (o : Oracle) (base : Nat→Output) (salt s : MachineState)
   obtain ⟨y,py,ry,ty,b22⟩:=row o base salt 22 228262 5368713216 rootSource (by decide +kernel) x px rx tx
   obtain ⟨z,pz,rz,tz,b23⟩:=row o base salt 23 228274 5368713216 rootSource (by decide +kernel) y py ry ty
   have upper:=runs_comp jump (runs_comp fg (runs_comp b19 (runs_comp b20 (runs_comp b21 (runs_comp b22 b23)))))
-  exact ⟨z,pz,rz.toCommon,rz.output,tz,
+  exact ⟨z,pz,rz.root,rz.output,tz,
     runs_comp b16 (runs_comp ab (runs_comp b17 (runs_comp cd (runs_comp b18 upper))))⟩
 end CommitGolfCandidate.RungC.High.Crown

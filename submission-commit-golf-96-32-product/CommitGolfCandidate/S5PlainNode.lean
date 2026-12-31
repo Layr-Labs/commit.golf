@@ -37,7 +37,7 @@ theorem plain_pc (H : Compression) (d : Height) (p : Nat) (s : MachineState) (f 
   change (plainEnd d z).pc=_
   rcases plain_widths d simple with w|w|w <;> simp [plainEnd,laneWords,mask240,w,ip,mask_pc,execInstrBr,BitVec.add_assoc] <;> rfl
 
-theorem raw_call (o : Oracle) {s d p f t} (addr : Addr s d p f t) (c : Common s) (inside : p<count d)
+theorem raw_call (o : Oracle) {s d p f t} (addr : Addr s d p f t) (mode : s.getReg .x5=0) (len : s.getReg .x11=96) (kind : s.getReg .x13=0) (inside : p<count d)
     (n : Nat) (pc : s.pc=pcAt n) (op0 : Site .commit n (.ADDI .x10 .x21 f)) (op1 : Site .commit (n+1) (.ADDI .x12 .x22 t))
     (op2 : Site .commit (n+2) .ECALL) :
     Runs .commit true o s (callState s .x21 .x22 f t (o.compression (readBuffer s (srcAddr d p) 96))) 3 10 1 := by
@@ -46,19 +46,19 @@ theorem raw_call (o : Oracle) {s d p f t} (addr : Addr s d p f t) (c : Common s)
   have xs : srcAddr d p<2^64:=by change _≤2^36 at rs;omega
   have ys : dstAddr d p<2^64:=by change _≤2^36 at rd;omega
   intro fuel
-  have run:=execute_compression s n fuel .x21 .x22 f t op0 op1 op2 pc c.mode c.len c.kind (by
+  have run:=execute_compression s n fuel .x21 .x22 f t op0 op1 op2 pc mode len kind (by
     simp only [from_,to_,rangeValid,BitVec.toNat_ofNat,Nat.mod_eq_of_lt xs,Nat.mod_eq_of_lt ys,rs,rd,sa,da,decide_true,and_self])
   have same : ((prepareCall s .x21 .x22 f t).getReg .x10).toNat=srcAddr d p := by rw [from_,BitVec.toNat_ofNat,Nat.mod_eq_of_lt xs]
   rw [run,same];unfold Late.hash;erw [oracle_run_public_bind o (.inl _)]
   simp only [oracle_run_bind,oracle_run_pure,pure_bind,bind_assoc,Nat.add_zero];rfl
 
-theorem plain_observed (o : Oracle) {s h p f t} (addr : Addr s h p f t) (c : Common s) (hp : p<count h)
+theorem plain_observed_mode (o : Oracle) {s h p f t} (addr : Addr s h p f t) (mode : s.getReg .x5=0) (len : s.getReg .x11=96) (kind : s.getReg .x13=0) (hp : p<count h)
     (simple : ¬chained h) (n : Nat) (pc : s.pc=pcAt n)
     (op0 : Site .commit n (.ADDI .x10 .x21 f)) (op1 : Site .commit (n+1) (.ADDI .x12 .x22 t))
     (op2 : Site .commit (n+2) .ECALL) (op3 : mask240 h=true → Site .commit (n+3) (.SH .x12 .x0 30))
     (small : n+5<261754) (narrow : Mask238Sites h (n+3)) :
     Runs .commit true o s (plainResult o.compression h p s f t) (laneWords h) (laneWords h+7) 1 := by
-  have call:=raw_call o addr c hp n pc op0 op1 op2
+  have call:=raw_call o addr mode len kind hp n pc op0 op1 op2
   let z:=callState s .x21 .x22 f t (o.compression (readBuffer s (srcAddr h p) 96))
   have next : z.pc=pcAt (n+3) := by
     rw [show z.pc=s.pc+12 from call_pc ..,pc]
@@ -80,4 +80,12 @@ theorem plain_observed (o : Oracle) {s h p f t} (addr : Addr s h p f t) (c : Com
     have tail:=mask_core_run o z (n+3) _ next dest room align (decoded_site (by omega) a)
       (decoded_site (by omega) b) (decoded_site (by omega) e)
     simpa [plainResult,plainEnd,laneWords,mask240,low,z] using runs_comp call tail
+
+theorem plain_observed (o : Oracle) {s h p f t} (addr : Addr s h p f t) (c : Common s) (hp : p<count h)
+    (simple : ¬chained h) (n : Nat) (pc : s.pc=pcAt n)
+    (op0 : Site .commit n (.ADDI .x10 .x21 f)) (op1 : Site .commit (n+1) (.ADDI .x12 .x22 t))
+    (op2 : Site .commit (n+2) .ECALL) (op3 : mask240 h=true → Site .commit (n+3) (.SH .x12 .x0 30))
+    (small : n+5<261754) (narrow : Mask238Sites h (n+3)) :
+    Runs .commit true o s (plainResult o.compression h p s f t) (laneWords h) (laneWords h+7) 1 :=
+  plain_observed_mode o addr c.mode c.len c.kind hp simple n pc op0 op1 op2 op3 small narrow
 end CommitGolfCandidate.S5Machine
