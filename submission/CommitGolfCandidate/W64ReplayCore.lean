@@ -31,18 +31,13 @@ theorem MemoryAt.congr {origin s t heap} (h : MemoryAt origin s heap) (same : t.
 
 def pairWord (g j : Nat) := 603980309+8192*g+256*j
 def pairOffset (g j : Nat) := 8*pairWord g j
-def cacheIndex (g j : Nat) := 65536+g+Slots.stripe g (j/2)
+def cacheIndex (g j : Nat) := 65536+g+Slots.stripe g (j/4)
 def cacheWord (g j : Nat) := treeWord (cacheIndex g j)
 def cachedVal {w : Nat} (td : BitVec w) (g j k : Nat) := td.extractLsb' (256*(cacheIndex g j+k)) 256
 
-def bridgeIndex (g : Nat) := 65536+g+Slots.bridge g
-def bridgeWord (g j : Nat) := treeWord (bridgeIndex g+j)
-def bridgeVal {w : Nat} (td : BitVec w) (g j : Nat) := td.extractLsb' (256*(bridgeIndex g+j)) 256
-
 def PairsAt (origin : MachineState) {w : Nat} (td : BitVec w) : Prop :=
   (∀ g j, g<65536 → j<32 → readBuffer origin (pairOffset g j) 64=serializedPair td (32*g+j)) ∧
-  (∀ g j, g<65536 → j<2 → readBuffer origin (8*bridgeWord g j) 32=bridgeVal td g j) ∧
-  (∀ g j k, g<65536 → (j=2 ∨ j=4 ∨ j=6) → k<2 →
+  (∀ g j k, g<65536 → (j=0 ∨ j=4) → k<2 →
     readBuffer origin (8*cacheWord g j+32*k) 32=cachedVal td g j k)
 
 def slot (k : Nat) := 16+4*k
@@ -58,9 +53,7 @@ theorem jsmall {m p a} (ok : Good m p a) : a.j<32 := lt_of_lt_of_le ok.2.1 (Nat.
 
 structure Pinned (g : Nat) (s : MachineState) : Prop where
   groupReg : s.getReg .x7=BitVec.ofNat 64 (256*g)
-  cacheBase : s.getReg .x2=BitVec.ofNat 64 (center (g%2)) + BitVec.ofNat 64 (32*g)
-  innerStep : s.getReg .x24=5242880
-  outerStep : s.getReg .x22=145227776
+  tdBase : s.getReg .x9=4294971424
   pivot : s.getReg .x29=wordAddress (pairWord g 15)
   mode : s.getReg .x5=0
   size : s.getReg .x11=64
@@ -70,11 +63,10 @@ structure Pinned (g : Nat) (s : MachineState) : Prop where
 
 structure Ready (g : Nat) (p : Job) (s : MachineState) extends Pinned g s : Prop where
   prevSrc : p.h=0 → s.getReg .x10=wordAddress (pairWord g p.j)
-  prevDst : ¬takeBank p → p.dst≠0 → s.getReg .x12=wordAddress (slot p.dst)
+  prevDst : p.dst≠0 → s.getReg .x12=wordAddress (slot p.dst)
 
 theorem Pinned.keep {g s t} (b : Pinned g s) (r : ∀ q, Reg.x10≠q → Reg.x12≠q → t.getReg q=s.getReg q) : Pinned g t := by
-  refine ⟨(r _ (by decide) (by decide)).trans b.groupReg,(r _ (by decide) (by decide)).trans b.cacheBase,
-    (r _ (by decide) (by decide)).trans b.innerStep,(r _ (by decide) (by decide)).trans b.outerStep,
+  refine ⟨(r _ (by decide) (by decide)).trans b.groupReg,(r _ (by decide) (by decide)).trans b.tdBase,
     (r _ (by decide) (by decide)).trans b.pivot,
     (r _ (by decide) (by decide)).trans b.mode,(r _ (by decide) (by decide)).trans b.size,
     (r _ (by decide) (by decide)).trans b.kind,?_,?_⟩
@@ -102,28 +94,22 @@ private theorem pair_back {g j : Nat} (s : MachineState) (r : s.getReg .x10=word
 private theorem slot_imm (i : Nat) (hi : i≤6) :
     signExtend12 (BitVec.ofNat 12 (128+32*i))=wordAddress (slot i) := by interval_cases i <;> decide
 
-theorem bridge_addr {g s} (b : Pinned g s) (j : Nat) :
-    s.getReg .x2+BitVec.ofNat 64 (32*j)=wordAddress (bridgeWord g j) := by
-  rw [b.cacheBase,wordAddress,←BitVec.ofNat_add,←BitVec.ofNat_add]
-  apply congrArg (BitVec.ofNat 64); unfold bridgeWord bridgeIndex Slots.bridge center treeWord;omega
-
-private theorem cache_addr {g s} (b : Pinned g s) (hg : g<65536) (j : Nat) (hj : j=2 ∨ j=4 ∨ j=6) :
+private theorem cache_addr {g s} (b : Pinned g s) (hg : g<65536) (j : Nat) (hj : j=0 ∨ j=4) :
     (seq s (cacheOps (g%2) j)).getReg .x10=wordAddress (cacheWord g j) := by
-  rcases hj with rfl|rfl|rfl
-  · change s.getReg .x2+s.getReg .x22=_
-    rw [b.cacheBase,b.outerStep,show (145227776:Word)=BitVec.ofNat 64 145227776 from rfl]
-    rw [wordAddress,←BitVec.ofNat_add,←BitVec.ofNat_add]
-    apply congrArg (BitVec.ofNat 64); dsimp [cacheWord,cacheIndex,treeWord,center,Slots.stripe];omega
-  · change s.getReg .x2-s.getReg .x24=_
-    rw [b.cacheBase,b.innerStep,show (5242880:Word)=BitVec.ofNat 64 5242880 from rfl,
-      BitVec.sub_eq_iff_eq_add,wordAddress,←BitVec.ofNat_add,←BitVec.ofNat_add]
-    apply congrArg (BitVec.ofNat 64); dsimp [cacheWord,cacheIndex,treeWord,center,Slots.stripe];omega
-  · change s.getReg .x2+s.getReg .x24=_
-    rw [b.cacheBase,b.innerStep,show (5242880:Word)=BitVec.ofNat 64 5242880 from rfl]
-    rw [wordAddress,←BitVec.ofNat_add,←BitVec.ofNat_add]
-    apply congrArg (BitVec.ofNat 64); dsimp [cacheWord,cacheIndex,treeWord,center,Slots.stripe];omega
+  have sh : (s.getReg .x7 >>> (3:Nat))=BitVec.ofNat 64 (32*g) := by
+    rw [b.groupReg];apply BitVec.eq_of_toNat_eq
+    simp only [BitVec.toNat_ushiftRight,BitVec.toNat_ofNat,Nat.shiftRight_eq_div_pow];omega
+  let off := 32*(65536+Slots.stripe g (j/4))
+  have e := Sym.reg s (cacheOps (g%2) j) .x10
+    (.plus (.plus (.val (BitVec.ofNat 64 off)) (.reg .x9)) (.shr (.reg .x7) 3)) (by
+      dsimp only [off,Slots.stripe]
+      rcases hj with rfl|rfl <;> rcases (show g%2=0 ∨ g%2=1 by omega) with h|h <;> rw [h] <;> decide +kernel)
+  change _=BitVec.ofNat 64 off + s.getReg .x9 + (s.getReg .x7 >>> (3:Nat)) at e
+  rw [e,sh,b.tdBase,show (4294971424:Word)=BitVec.ofNat 64 4294971424 from rfl,wordAddress,
+    ←BitVec.ofNat_add,←BitVec.ofNat_add];apply congrArg (BitVec.ofNat 64)
+  dsimp only [off,cacheWord,cacheIndex,treeWord];omega
 
-private theorem src_good {g s m p a} (run : ¬takeBank a) (b : Ready g p s) (hg : g<65536) (ok : Good m p a) :
+private theorem src_good {g s m p a} (b : Ready g p s) (hg : g<65536) (ok : Good m p a) :
     (seq s (srcOps (g%2) a)).getReg .x10=wordAddress (source g a) := by
   have j:=jsmall ok
   unfold srcOps source
@@ -140,12 +126,12 @@ private theorem src_good {g s m p a} (run : ¬takeBank a) (b : Ready g p s) (hg 
         exact pair_back s (e ▸ b.prevSrc prev)
     · rw [if_neg even,if_pos (Or.inl (by omega)),List.append_nil]
       rwa [show 2*(a.j/2)+1=a.j by omega] at base
-  · rw [if_neg h,if_neg h,if_neg run]
+  · rw [if_neg h,if_neg h]
     by_cases hit : Cached a.large a.h a.j
     · rw [if_pos hit,if_pos hit];exact cache_addr b.toPinned hg _ hit.2.2
     rw [if_neg hit,if_neg hit]
     change 0#64+signExtend12 (BitVec.ofNat 12 (128+32*a.src))=_
-    rw [BitVec.zero_add,slot_imm _ (le_of_lt (ok.2.2.2.2.2 h run hit).2.1)]
+    rw [BitVec.zero_add,slot_imm _ (le_of_lt (ok.2.2.2.2.2 h hit).2.1)]
 
 theorem root_base {g s} (b : Pinned g s) (hg : g<65536) (h : Nat) (hh : h<5) :
     (seq s (ReplayRow.rootOps h)).getReg .x12=wordAddress (treeWord (node g h 0)) := by
@@ -158,8 +144,7 @@ theorem root_base {g s} (b : Pinned g s) (hg : g<65536) (h : Nat) (hh : h<5) :
     simp [wordAddress,node,width,treeWord,BitVec.toNat_add,BitVec.toNat_shiftLeft,BitVec.toNat_ushiftRight,
       Nat.shiftLeft_eq,Nat.shiftRight_eq_div_pow,Nat.mod_eq_of_lt (by omega : 256*g<2^64)] <;> omega
 
-private theorem dst_good {g s m p a} (b : Pinned g s) (notBank : ¬takeBank a ∨ a.dst=0)
-    (prevDst : ¬takeBank p → a.dst=p.dst → p.dst≠0 → s.getReg .x12=wordAddress (slot p.dst)) (hg : g<65536) (ok : Good m p a) :
+private theorem dst_good {g s m p a} (b : Pinned g s) (prevDst : a.dst=p.dst → p.dst≠0 → s.getReg .x12=wordAddress (slot p.dst)) (hg : g<65536) (ok : Good m p a) :
     (seq s (dstOps p a)).getReg .x12=wordAddress (target g a) := by
   unfold dstOps target
   by_cases d : a.dst=0
@@ -172,9 +157,8 @@ private theorem dst_good {g s m p a} (b : Pinned g s) (notBank : ¬takeBank a �
       rw [seq,List.foldl_append]
       change (seq s (ReplayRow.rootOps a.h)).getReg .x12+signExtend12 (BitVec.ofNat 12 (32*a.j))=_
       rw [root,off,wordAddress,wordAddress,←BitVec.ofNat_add];unfold treeWord node;apply congrArg (BitVec.ofNat 64);omega
-  · have nb : ¬takeBank a := by rcases notBank with h|h; exact h; exact absurd h d
-    rw [if_neg d,if_neg d,if_neg nb];split
-    · rename_i same;rw [same.2];exact prevDst same.1 same.2 (by omega)
+  · rw [if_neg d,if_neg d];split
+    · rename_i same;rw [same];exact prevDst same (by omega)
     · change 0#64+signExtend12 (BitVec.ofNat 12 (128+32*a.dst))=_
       rw [BitVec.zero_add,slot_imm _ ok.2.2.1]
 
@@ -184,8 +168,10 @@ private theorem src_dest (par : Nat) (a : Job) (c : Cmd) (h : c∈srcOps par a) 
   by_cases z : a.h=0
   · rw [if_pos z] at h;left;unfold selectPair at h
     split_ifs at h <;> simp at h <;> first | (subst c;rfl) | (rcases h with rfl|rfl <;> rfl)
-  rw [if_neg z] at h;left;unfold cacheOps at h
-  split_ifs at h <;> first | (split at h <;> simp at h <;> first | (subst c;rfl) | (rcases h with rfl|rfl <;> rfl)) | (simp at h <;> subst c <;> rfl)
+  rw [if_neg z] at h;split at h
+  · rename_i h₀;simp only [cacheOps,List.mem_cons,List.not_mem_nil,or_false] at h
+    rcases h with rfl|rfl|rfl|rfl <;> simp [dest,h₀]
+  · simp only [List.mem_singleton] at h;subst c;exact Or.inl rfl
 
 private theorem dst_dest (p a : Job) (c : Cmd) (h : c∈dstOps p a) : dest c=some .x12 := by
   have main (n : Nat) (h : c∈ReplayRow.rootOps n) : dest c=some .x12 := by
@@ -203,32 +189,28 @@ theorem setup_mem (par : Nat) (s : MachineState) (p a : Job) : (seq s (setup par
   · rcases src_dest _ _ _ e with eq|⟨eq,_⟩ <;> cases eq
   · have := dst_dest _ _ _ e;cases this
 
-theorem setup_target {g s m p a} (b : Ready g p s) (notBank : ¬takeBank a ∨ a.dst=0) (hg : g<65536) (ok : Good m p a) :
-    (seq s (setup (g%2) p a)).getReg .x12=wordAddress (target g a) := by
+theorem inputs {g s m p a} (b : Ready g p s) (hg : g<65536) (ok : Good m p a) :
+    Hash.Inputs (seq s (setup (g%2) p a)) (source g a) (target g a) := by
   let t:=seq s (srcOps (g%2) a)
   have pb:=b.toPinned.keep (t:=t) (by
     intro q n d;apply Straight.keep;intro c hc
     rcases src_dest _ _ _ hc with eq|⟨eq,_⟩ <;> simp [eq,n,d])
   have eq : seq s (setup (g%2) p a)=seq t (dstOps p a) := List.foldl_append
-  · rw [eq];apply dst_good pb notBank _ hg ok
-    intro nb same d;apply Eq.trans _ (b.prevDst nb d)
+  have f:=b.toPinned.keep (setup_keeps (g%2) s p a)
+  have src : (seq s (setup (g%2) p a)).getReg .x10=wordAddress (source g a) := by
+    rw [eq,Straight.keep t _ _ (fun c h => by simp [dst_dest _ _ _ h])];exact src_good b hg ok
+  refine ⟨src,?_,?_,?_,f.mode,f.size,f.kind⟩
+  · rw [eq];apply dst_good pb _ hg ok
+    intro same d;apply Eq.trans _ (b.prevDst d)
     apply Straight.keep;intro c hc
     rcases src_dest _ _ _ hc with e|⟨_,hit⟩
     · simp [e]
     · have := ok.2.2.2.2.1 hit;omega
-theorem inputs {g s m p a} (run : ¬takeBank a) (b : Ready g p s) (hg : g<65536) (ok : Good m p a) :
-    Hash.Inputs (seq s (setup (g%2) p a)) (source g a) (target g a) := by
-  let t:=seq s (srcOps (g%2) a)
-  have eq : seq s (setup (g%2) p a)=seq t (dstOps p a) := List.foldl_append
-  have f:=b.toPinned.keep (setup_keeps (g%2) s p a)
-  have src : (seq s (setup (g%2) p a)).getReg .x10=wordAddress (source g a) := by
-    rw [eq,Straight.keep t _ _ (fun c h => by simp [dst_dest _ _ _ h])];exact src_good run b hg ok
-  refine ⟨src,setup_target b (Or.inl run) hg ok,?_,?_,f.mode,f.size,f.kind⟩
   · have j:=jsmall ok;unfold source;split
     · unfold pairWord;omega
     · rename_i hn;split
       · unfold cacheWord cacheIndex Slots.stripe treeWord;omega
-      · rename_i no;have := (ok.2.2.2.2.2 hn run no).2.1;unfold slot;omega
+      · rename_i no;have := (ok.2.2.2.2.2 hn no).2.1;unfold slot;omega
   · have n:=range_node hg ok.1 ok.2.1;have := ok.2.2.1;unfold target;split <;> simp only [treeWord,slot] <;> omega
 
 end CommitGolfCandidate.W64.ReplayStep

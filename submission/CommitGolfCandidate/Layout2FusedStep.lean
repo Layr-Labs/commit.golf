@@ -41,15 +41,15 @@ private theorem charge_comm (e : Execution) (a b c d : Nat) :
 theorem chain_entry_regs (s : MachineState) (i : Index) (ord left : Nat) (r : Entry s i ord left) (hj : ord ≤ 16777216)
     (y : BitVec 1600) (t : MachineState) (hit : t ∈ support (chainTrace (headed s ord y) i (ord%4))) :
     Regs t ord left ∧ t.getReg .x21=BitVec.ofNat 64 (destOf ord) ∧ t.getReg .x4=s.getReg .x4 := by
-  obtain ⟨_,_,_,_,_,_,tkeep,_⟩ := chain_regs s i ord left r hj y t hit
+  obtain ⟨_,_,_,t12,t13,_,tkeep,_⟩ := chain_regs s i ord left r hj y t hit
   have k (x : Reg) (h3 : x≠.x3 := by decide) (h6 : x≠.x6 := by decide) (h7 : x≠.x7 := by decide)
       (h10 : x≠.x10 := by decide) (h12 : x≠.x12 := by decide) (h13 : x≠.x13 := by decide) (h18 : x≠.x18 := by decide)
       (h28 : x≠.x28 := by decide) (h30 : x≠.x30 := by decide) (h31 : x≠.x31 := by decide) :=
     tkeep x h3 h6 h7 h10 h12 h13 h18 h28 h30 h31
-  exact ⟨⟨(k .x5).trans r.selector,(k .x11).trans r.width,(k .x8).trans r.index,(k .x17).trans r.endReg,
+  exact ⟨⟨t12,(k .x5).trans r.selector,(k .x11).trans r.width,t13,(k .x8).trans r.index,(k .x17).trans r.endReg,
     (k .x22).trans r.salt,(k .x26).trans r.base,(k .x9).trans r.heap,(k .x25).trans r.capHeap,(k .x19).trans r.leaves,
     (k .x20).trans r.start,(k .x23).trans r.mark,(k .x24).trans r.slots,(k .x27).trans r.capLeaves,
-    (k .x2).trans r.sp⟩,(k .x21).trans r.cursor,k .x4⟩
+    (k .x2).trans r.sp,(k .x1).trans r.mask⟩,(k .x21).trans r.cursor,k .x4⟩
 
 /-- One position: its head, the inverse call, the chained generator, the salt rows, the writer and the tail. -/
 theorem per_run (s : MachineState) (i : Index) (ord left fuel : Nat) (l : 0<left) (bound : ord+left≤16777216)
@@ -154,7 +154,7 @@ theorem trace_post (s : MachineState) (i : Index) (ord left : Nat) (l : 0<left) 
   have sw := stride_words (ord%4)
   simp only [perTrace,mem_support_bind_iff,support_pure,Set.mem_singleton_iff] at hit
   obtain ⟨y,_,t,ht,rfl⟩ := hit
-  obtain ⟨tpc,t28,t6,_,_,t18,tkeep,tview,t30,tm⟩ := chain_regs s i ord left r hj y t ht
+  obtain ⟨tpc,t28,t6,t12,t13,t18,tkeep,tview,t30,tm⟩ := chain_regs s i ord left r hj y t ht
   obtain ⟨tregs,t21,t4⟩ := chain_entry_regs s i ord left r hj y t ht
   obtain ⟨_,fpc,f21,f8,f4,fkeep,⟨W,wmem,wframe,wbytes,_⟩⟩ := finish_facts t i ord left l bound tpc tregs t28 t21 t6 t18 t30 tm
   -- the salt state, word by word, against the entry state
@@ -172,7 +172,9 @@ theorem trace_post (s : MachineState) (i : Index) (ord left : Nat) (l : 0<left) 
   have keepS (k : Reg) (sv : Saved k) : (finish t ord left).getReg k=s.getReg k := by
     obtain ⟨h3,h4,h6,h7,h8,h10,h12,h13,h18,h21,h28,h30,h31⟩ := sv
     rw [fkeep k h4 h6 h7 h8 h10 h21 h28 h31, tkeep k h3 h6 h7 h10 h12 h13 h18 h28 h30 h31]
-  refine ⟨regs_of_saved r.toRegs keepS f8 l,fpc,f21,?_,⟨W,wmem,?_,?_⟩,?_⟩
+  refine ⟨regs_of_saved r.toRegs keepS ?_ ?_ f8 l,fpc,f21,?_,⟨W,wmem,?_,?_⟩,?_⟩
+  · rw [fkeep _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact t12
+  · rw [fkeep _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact t13
   · rw [f4, t4, carry_src i.val ix srcFrame]
   · intro w fit away
     have nb : w<blockW ord ∨ blockW ord+stride (ord%4)/8≤w := by by_contra h; exact away (Or.inr (Or.inr (by omega)))

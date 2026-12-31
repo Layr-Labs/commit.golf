@@ -76,11 +76,11 @@ theorem header_valid (td : BitVec (8*actual.sizes.trapdoor)) (p : Positions) (nz
     change (header2 init).mem _=_;rw [hmem]
     change (keyCopy init).getMem (wordAddress w)=_
     exact key_outside init _ (neq 129 (by decide) away.1) (neq 130 (by decide) away.2.1) (neq 131 (by decide) away.2.2)
-  refine ⟨?_,⟨⟨(hk .x5).trans rr.selector,(hk .x11).trans rr.width,
-      (hk .x8).trans bb.indices,by rw [hk .x17, rr.endReg]; simp,
+  refine ⟨?_,⟨⟨(hk .x12).trans rr.output,(hk .x5).trans rr.selector,(hk .x11).trans rr.width,
+      (hk .x13).trans rr.primitive,(hk .x8).trans bb.indices,by rw [hk .x17, rr.endReg]; simp,
       (hk .x22).trans rr.salt,(hk .x26).trans rr.base,c9.trans (by rw [bb.heap, rr.base]; decide),
       c25.trans bb.heap,c19.trans (by rw [bb.leaves]; decide),(hk .x20).trans bb.start,(hk .x23).trans bb.mark,
-      (hk .x24).trans bb.slots,(hk .x27).trans bb.capLeaves,(hk .x2).trans regs.sp⟩,
+      (hk .x24).trans bb.slots,(hk .x27).trans bb.capLeaves,(hk .x2).trans regs.sp,(hk .x1).trans regs.mask⟩,
     ?_,?_,fun h => absurd rfl h,?_,?_,?_,?_,fun _ h => (Nat.not_lt_zero _ h).elim⟩⟩
   · have th : t=walkRows init headerRows := by show header init=_; unfold header; rfl
     exact legal_append _ _ _ valid (th ▸ cl)

@@ -20,8 +20,10 @@ attribute [local simp] MachineState.getMem_setPC MachineState.getMem_setReg
 
 /-- Registers the loop keeps between positions (ordinal `ord`, `left` positions to go). -/
 structure Regs (s : MachineState) (ord left : Nat) : Prop where
+  output : s.getReg .x12=1536
   selector : s.getReg .x5=0
   width : s.getReg .x11=200
+  primitive : s.getReg .x13=1
   index : s.getReg .x8=indexAt ord
   endReg : s.getReg .x17=indexAt (ord+left)
   salt : s.getReg .x22=9126809632
@@ -34,6 +36,7 @@ structure Regs (s : MachineState) (ord left : Nat) : Prop where
   slots : s.getReg .x24=BitVec.ofNat 64 groupSlots
   capLeaves : s.getReg .x27=256
   sp : s.getReg .x2=BitVec.ofNat 64 tableBase
+  mask : s.getReg .x1=65535
 
 /-- Registers a whole position keeps. -/
 def Saved (r : Reg) := r≠.x3 ∧ r≠.x4 ∧ r≠.x6 ∧ r≠.x7 ∧ r≠.x8 ∧ r≠.x10 ∧ r≠.x12 ∧ r≠.x13 ∧ r≠.x18 ∧ r≠.x21 ∧
@@ -41,13 +44,13 @@ def Saved (r : Reg) := r≠.x3 ∧ r≠.x4 ∧ r≠.x6 ∧ r≠.x7 ∧ r≠.x8 �
 instance (r : Reg) : Decidable (Saved r) := by unfold Saved; infer_instance
 
 theorem regs_of_saved {s t : MachineState} {ord left : Nat} (r : Regs s ord left)
-    (keep : ∀ k, Saved k → t.getReg k=s.getReg k)
+    (keep : ∀ k, Saved k → t.getReg k=s.getReg k) (x12 : t.getReg .x12=1536) (x13 : t.getReg .x13=1)
     (x8 : t.getReg .x8=indexAt (ord+1)) (pos : 0<left) : Regs t (ord+1) (left-1) := by
   have k (x : Reg) (h : Saved x := by unfold Saved; decide) := keep x h
-  exact ⟨(k .x5).trans r.selector,(k .x11).trans r.width,x8,
+  exact ⟨x12,(k .x5).trans r.selector,(k .x11).trans r.width,x13,x8,
     by rw [k .x17, r.endReg, show ord+1+(left-1)=ord+left by omega],(k .x22).trans r.salt,(k .x26).trans r.base,
     (k .x9).trans r.heap,(k .x25).trans r.capHeap,(k .x19).trans r.leaves,(k .x20).trans r.start,
-    (k .x23).trans r.mark,(k .x24).trans r.slots,(k .x27).trans r.capLeaves,(k .x2).trans r.sp⟩
+    (k .x23).trans r.mark,(k .x24).trans r.slots,(k .x27).trans r.capLeaves,(k .x2).trans r.sp,(k .x1).trans r.mask⟩
 
 /-- Entry of position `i` at ordinal `ord` (`left` to go). -/
 structure Entry (s : MachineState) (i : Index) (ord left : Nat) extends Regs s ord left where

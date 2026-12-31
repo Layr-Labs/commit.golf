@@ -27,37 +27,41 @@ theorem init_readonly : ∀ r j, Cmd.save r j ∉ initOps := by
 theorem tail_readonly : ∀ r j, Cmd.save r j ∉ tailOps := by
   intro r j;simp [tailOps]
 
-theorem init_regs (s : MachineState) (slot : s.getReg .x20=W 4831838256) (sel : s.getReg .x5=0)
-    (limit : s.getReg .x15=W 4294967296) (_counter : s.getReg .x24=W 9126809632) :
+theorem init_regs (s : MachineState) (msg : s.getReg .x10=W 4294971448) (sel : s.getReg .x5=0)
+    (limit : s.getReg .x15=W 4294967296) (counter : s.getReg .x24=W 9126809632) :
     let t := seq s initOps
-    Entry t (firstG 0) 0 none ∧ t.getReg .x16=262144 ∧ t.getReg .x24=W 142606336 ∧
-      t.getReg .x15=W 139984896 := by
+    Entry t (firstG 0) 0 none ∧ t.getReg .x16=262144 ∧ t.getReg .x24=W 9126809632 ∧
+      t.getReg .x15=W 4294967296 := by
   let t := seq s initOps
-  have reply0 : t.getReg .x14=W 69632+s.getReg .x20+signExtend12 2168 :=
-    Sym.reg s initOps .x14 (.plus (.plus (.val 69632) (.reg .x20)) (.val (signExtend12 2168))) (by decide +kernel)
+  have reply0 : t.getReg .x14=W 536934512+s.getReg .x10 :=
+    Sym.reg s initOps .x14 (.plus (.val 536934512) (.reg .x10)) (by decide +kernel)
   have arena0 : t.getReg .x12=W 2101248+s.getReg .x15 :=
     Sym.reg s initOps .x12 (.plus (.val 2101248) (.reg .x15)) (by decide +kernel)
-  rw [slot] at reply0
+  rw [msg] at reply0
   rw [limit] at arena0
   have reply : t.getReg .x14=wordAddress (replyStart (firstG 0))+63488 := by
     rw [reply0]
-    decide +kernel
+    change W 536934512 + W 4294971448 = W (8*replyStart (firstG 0)) + W 63488
+    unfold W
+    rw [←BitVec.ofNat_add,←BitVec.ofNat_add]
+    apply congrArg
+    unfold replyStart firstG unitBase unitFirst cellFirst unitStride
+    omega
   have arena' : t.getReg .x12 = wordAddress (treeWord (firstG 0)) + lead := by
     rw [arena0]
     decide +kernel
   have constant (q : Reg) (v : Word) (check : (Sym.sym initOps).reg q=.val v) : t.getReg q=v := Sym.reg s initOps q (.val v) check
-  refine ⟨⟨?_,?_,?_,?_,?_,?_⟩,?_,constant .x24 142606336 (by decide +kernel),constant .x15 139984896 (by decide +kernel)⟩
+  have same (q : Reg) (check : (Sym.sym initOps).reg q=.reg q) : t.getReg q=s.getReg q := Sym.reg s initOps q (.reg q) check
+  refine ⟨⟨?_,?_,?_,?_,?_,?_⟩,?_,(same .x24 (by decide +kernel)).trans counter,(same .x15 (by decide +kernel)).trans limit⟩
   · intro r v hit
     cases r <;> simp only [table,Option.bind_none,Option.map_none,Option.some.injEq,reduceCtorEq] at hit
     all_goals subst v
     case x14 => exact reply
     case x12 => exact arena'
-    case x24 => exact constant .x24 142606336 (by decide +kernel)
-    case x15 => exact constant .x15 139984896 (by decide +kernel)
-    case x3 => exact constant .x3 145227744 (by decide +kernel)
-    case x17 => exact constant .x17 147849184 (by decide +kernel)
-    case x28 => exact constant .x28 134742016 (by decide +kernel)
-    case x31 => exact constant .x31 137363456 (by decide +kernel)
+    case x3 => exact constant .x3 134217472 (by decide +kernel)
+    case x17 => exact constant .x17 138411776 (by decide +kernel)
+    case x28 => exact constant .x28 142606336 (by decide +kernel)
+    case x31 => exact constant .x31 146800640 (by decide +kernel)
     case x8 => exact constant .x8 65536 (by decide +kernel)
     case x19 => exact constant .x19 69632 (by decide +kernel)
     case x23 => exact constant .x23 73728 (by decide +kernel)

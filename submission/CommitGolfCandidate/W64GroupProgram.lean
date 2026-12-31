@@ -48,10 +48,10 @@ theorem supported (o : Oracle) (g lane : Nat) (s : MachineState) :
 
 theorem body_length : ∀ l : Fin 64, (body l.val none (schedule l.val)).length=196 := by decide +kernel
 
-theorem execute_group (copy : Fin 6) (g : Nat) (l : Fin 64) (s : MachineState) (hi : g<131072)
-    (entry : Entry s g l.val none) (pc : s.pc=wordPC (GroupCode.startWord copy l.val)) :
+theorem execute_group (g : Nat) (l : Fin 64) (s : MachineState) (hi : g<131072)
+    (entry : Entry s g l.val none) (pc : s.pc=wordPC (GroupCode.startWord l.val)) :
     Runs img s (groupTrace g l.val s) (GroupCode.width l.val) 63 := by
-  have code := listed_schedule copy l
+  have code := listed_schedule l
   rw [instructions_split,←pc] at code
   have both := listed_append code
   have a := walk_run img g l.val none (schedule l.val) s hi (bounds l.val) entry (live_addresses l) both.1
@@ -113,7 +113,7 @@ theorem group_root (o : Oracle) (msg : Message) (salts : CompleteSaltTape)
     (g : Nat) (l : Fin 64) (s : MachineState) (lo : 65536≤g) (hi : g<131072) (r : Entry s g l.val none)
     (pairs : ∀ n, 32≤n → n<64 → readBuffer s (unitAddr g n) 64 =
       Replay.children (QuartetCommit.physicalHeap o msg salts) (indexAt g n)) :
-    ∀ i, i<11 → nodeDigest (endState o g l.val s) (g+indexSlot l.val i)=
+    ∀ i, i<5 → nodeDigest (endState o g l.val s) (g+indexSlot l.val i)=
       QuartetCommit.physicalHeap o msg salts (indexAt g (localNode i)) := by
   intro i hi₁
   let bank := fun j => readBuffer s (cellAddr (arena g) j) 32
@@ -121,7 +121,7 @@ theorem group_root (o : Oracle) (msg : Message) (salts : CompleteSaltTape)
   have v : View s g inp bank := ⟨⟨by unfold arena treeWord;omega,fun _ _ => rfl⟩,fun _ _ _ => rfl⟩
   have view := walk_view o g l.val none (schedule l.val) s inp bank lo hi r (live_addresses l) (bounds l.val) (spread l.val) v
   let t := fixed o g l.val none (schedule l.val) s
-  have root := view.cells.live (indexSlot l.val i) (by unfold indexSlot stripe bridge;split_ifs <;> omega)
+  have root := view.cells.live (indexSlot l.val i) (by unfold indexSlot stripe;split <;> omega)
   have physical := physical_root l.val i hi₁ o msg salts g lo hi bank inp pairs
   have loc : cellAddr (arena g) (indexSlot l.val i)=8*treeWord (g+indexSlot l.val i) := by unfold cellAddr arena treeWord;omega
   unfold nodeDigest

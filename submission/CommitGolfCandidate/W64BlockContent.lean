@@ -12,7 +12,7 @@ set_option maxHeartbeats 800000
 attribute [local irreducible] QuartetCommit.physicalHeap readBuffer writeBits execute endLanes tailState
 
 def Built (o : Oracle) (msg : Message) (key : Key) (b : Nat) (s : MachineState) : Prop :=
-  ∀ g, 65536≤g → g<firstG b → ∀ i, i<11 →
+  ∀ g, 65536≤g → g<firstG b → ∀ i, i<5 →
     nodeDigest s (g+Slots.indexSlot g i)=QuartetCommit.physicalHeap o msg (chainSalts o key) (Slots.indexAt g (Slots.localNode i))
 
 theorem lanes_good (o : Oracle) (msg : Message) (key : Key) (b : Nat) (hb : b<1024) (s : MachineState)
@@ -56,7 +56,7 @@ def louter (b n : Nat) (s : MachineState) : Trace := match n with
 def fixedLOuter (o : Oracle) (b n : Nat) (s : MachineState) : MachineState := match n with
   | 0 => s
   | k+1 => fixedLOuter o (b+1) k (endLanes o b s)
-def lsteps (b n : Nat) := 12560*n+3*((b+n+2)/6-(b+2)/6)-(if b+n=1024 ∧ n≠0 then 1 else 0)
+def lsteps (b n : Nat) := 12562*n-(if b+n=1024 ∧ n≠0 then 1 else 0)
 
 private theorem lsteps_succ (b k : Nat) (hi : b+(k+1)≤1024) :
     lsteps b (k+1)=(12560+(0+tailPrice b))+lsteps (b+1) k := by

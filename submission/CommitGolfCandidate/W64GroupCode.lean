@@ -16,11 +16,10 @@ theorem bump_one (l : Nat) (nz : bump l ≠ 0) : bump l=1 := by
   unfold bump at *;split <;> simp_all
 
 def width (lane : Nat) := 196+bump lane
-/-- Six consecutive 64-lane tiles share a single loop edge. -/
-def startWord (copy : Fin 6) (lane : Nat) := 181075+12560*copy.val+196*lane+(lane+1)/4
+def startWord (lane : Nat) := 181079+196*lane+(lane+1)/4
 
-def delivered (copy : Fin 6) (lane j : Nat) : BitVec 32 :=
-  let n := startWord copy lane+j
-  if h : n<262068 then Artifact.commitCode.get 32 ⟨n,h⟩ else 0
+def delivered (lane j : Nat) : BitVec 32 :=
+  let n := startWord lane+j
+  if h : n<261375 then Artifact.commitCode.get 32 ⟨n,h⟩ else 0
 
 end CommitGolfCandidate.W64.GroupCode

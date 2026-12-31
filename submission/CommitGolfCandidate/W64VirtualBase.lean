@@ -67,8 +67,7 @@ attribute [local irreducible] QuartetCommit.physicalHeap
 /-- The parent job's ordered scratch pair is the canonical pair, including the
 240-bit projection applied at heights 1 through 4, before it can be reused. -/
 private theorem physicalValue' {w : Nat} (o : Oracle) (td : BitVec w) (heap : Heap)
-    (bridge : ∀ g j, g<65536 → j<2 → bridgeVal td g j=heap (node g 3 j))
-    (bank : ∀ g j t, g<65536 → (j=2 ∨ j=4 ∨ j=6) → t<2 → cachedVal td g j t=heap (node g 1 (2*j+t)))
+    (bank : ∀ g j t, g<65536 → (j=0 ∨ j=4) → t<2 → cachedVal td g j t=heap (node g 1 (2*j+t)))
     (leaves : ∀ u, u<2097152 → heap (2097152+u)=o.compression (serializedPair td u))
     (parents : ∀ n, 131072≤n → n<2097152 → heap n=RV64.projectReply (o.compression (heap (2*n+1) ++ heap (2*n))))
     (large : Bool) (g h j : Nat) (hg : g<65536) (hh : h<5) (hj : j<width h) :
@@ -84,10 +83,7 @@ private theorem physicalValue' {w : Nat} (o : Oracle) (td : BitVec w) (heap : He
     have hi : node g (h+1) j<2097152 := by
       interval_cases h <;> simp [node,width] at hj ⊢ <;> omega
     have eq (n : Nat) : node g h n=2*(width (h+1)*(65536+g))+n := by rw [node,sizes,Nat.mul_assoc]
-    rw [value]
-    by_cases resident : Stored large (h+1) j
-    · rw [ite_eq_left resident,resident.1];apply bridge _ _ hg;unfold Stored at resident;omega
-    rw [ite_eq_right resident,parents _ low hi,
+    rw [value,parents _ low hi,
       ←show node g h (2*j+1)=2*node g (h+1) j+1 by rw [eq,node];omega,
       ←show node g h (2*j)=2*node g (h+1) j by rw [eq,node];omega]
     apply congrArg (fun z : BitVec 512 => RV64.projectReply (o.compression z))
@@ -100,26 +96,18 @@ private theorem physicalValue' {w : Nat} (o : Oracle) (td : BitVec w) (heap : He
       rw [ih (2*j+1) (by omega) (by omega),ih (2*j) (by omega) (by omega)]
 
 private theorem bankValue (o : Oracle) (m : Message) (k : BitVec 192) (td : TD) (v : Retained o m k td)
-    (g j t : Nat) (hg : g<65536) (hj : j=2 ∨ j=4 ∨ j=6) (ht : t<2) :
+    (g j t : Nat) (hg : g<65536) (hj : j=0 ∨ j=4) (ht : t<2) :
     cachedVal td g j t=QuartetCommit.physicalHeap o m (Grouped.chainSalts o k) (node g 1 (2*j+t)) := by
-  have e:=v.cached (65536+g) (by omega) (by omega) (1+2*(j/2)+t) (by omega)
+  have e:=v.cached (65536+g) (by omega) (by omega) (1+2*(j/4)+t) (by omega)
   have parity : (65536+g)%2=g%2 := by omega
-  rcases hj with rfl|rfl|rfl <;> interval_cases t <;>
+  rcases hj with rfl|rfl <;> interval_cases t <;>
     simpa [cachedVal,cacheIndex,Slots.indexSlot,Slots.localNode,Slots.indexAt,Slots.stripe,parity,
       node,width,Nat.add_assoc] using e
-
-private theorem bridgeValue (o : Oracle) (m : Message) (k : BitVec 192) (td : TD) (v : Retained o m k td)
-    (g j : Nat) (hg : g<65536) (hj : j<2) :
-    bridgeVal td g j=QuartetCommit.physicalHeap o m (Grouped.chainSalts o k) (node g 3 j) := by
-  have e:=v.cached (65536+g) (by omega) (by omega) (9+j) (by omega)
-  have parity : (65536+g)%2=g%2 := by omega
-  interval_cases j <;> simpa [bridgeVal,bridgeIndex,Slots.indexSlot,Slots.localNode,Slots.indexAt,
-    Slots.bridge,parity,node,width,Nat.add_assoc] using e
 
 private theorem physicalValue (o : Oracle) (m : Message) (k : BitVec 192) (td : TD) (v : Retained o m k td)
     (large : Bool) (g h j : Nat) (hg : g<65536) (hh : h<5) (hj : j<width h) :
     value o td g large h j=QuartetCommit.physicalHeap o m (Grouped.chainSalts o k) (node g h j) := by
-  refine physicalValue' o td _ (bridgeValue o m k td v) (bankValue o m k td v) ?_ (QuartetCommit.physical_heap_240 o m (Grouped.chainSalts o k)) large g h j hg hh hj
+  refine physicalValue' o td _ (bankValue o m k td v) ?_ (QuartetCommit.physical_heap_240 o m (Grouped.chainSalts o k)) large g h j hg hh hj
   intro u cap
   have pair:=pairHeap td o m (Grouped.chainSalts o k) (fun u hu => v.replies u hu) u cap
   rw [pair,Replay.children,QuartetCommit.physical_heap_level21 _ _ _ _ cap,

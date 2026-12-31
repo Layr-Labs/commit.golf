@@ -211,10 +211,10 @@ private theorem rescale_power_divisor (value : ENNReal) (base offset : Nat) :
 
 theorem all_permutation_replay_margin {q calls : Nat} (positive : 1 ≤ q) (small : q ≤ 2 ^ 120)
     (withReplay : calls ≤ q + 2 ^ 31) :
-    (calls : ENNReal) * permutationRate calls ≤ (q : ENNReal) / 2 ^ 122 := by
+    (calls : ENNReal) * permutationRate calls ≤ (q : ENNReal) / 2 ^ 133 := by
   obtain ⟨linear, square, _⟩ := replay_budget_arithmetic positive small withReplay
   have numerator : calls * calls * 2 ^ 513 + calls * calls * 2 + calls * calls * 2 +
-      calls * 2 ^ 601 ≤ q * 2 ^ 646 := by omega
+      calls * 2 ^ 601 ≤ q * 2 ^ 635 := by omega
   calc
     _ = (((calls : ENNReal) * calls) / 2 ^ 255 + ((calls : ENNReal) * calls) / 2 ^ 767 +
          ((calls : ENNReal) * calls) / 2 ^ 767) + (calls : ENNReal) / 2 ^ 167 := by
@@ -224,14 +224,14 @@ theorem all_permutation_replay_margin {q calls : Nat} (positive : 1 ≤ q) (smal
       rw [rescale_power_divisor _ 255 513, rescale_power_divisor _ 767 1,
         rescale_power_divisor _ 167 601, ← ENNReal.add_div, ← ENNReal.add_div, ← ENNReal.add_div]
       simp
-    _ ≤ ((q : ENNReal) * 2 ^ 646) / 2 ^ 768 := ENNReal.div_le_div (by exact_mod_cast numerator) le_rfl
-    _ = _ := (rescale_power_divisor (q : ENNReal) 122 646).symm
+    _ ≤ ((q : ENNReal) * 2 ^ 635) / 2 ^ 768 := ENNReal.div_le_div (by exact_mod_cast numerator) le_rfl
+    _ = _ := (rescale_power_divisor (q : ENNReal) 133 635).symm
 
 theorem scan_permutation_with_replay {α : Type} (compress : Compression) (program : OracleComp World α)
     (q calls : Nat) (positive : 1 ≤ q) (small : q ≤ 2 ^ 120) (withReplay : calls ≤ q + 2 ^ 31)
     (bounded : QueryBounded program calls) :
     Pr{let found ← scanPermutation compress program (PermutationCache.empty Block)}[found = true] ≤
-      (q : ENNReal) / 2 ^ 122 := by
+      (q : ENNReal) / 2 ^ 133 := by
   have maximum := (replay_budget_arithmetic positive small withReplay).2.2
   exact (scan_permutation_probability compress program (PermutationCache.empty Block) calls calls bounded
       (by simp [PermutationCache.empty]) maximum).trans

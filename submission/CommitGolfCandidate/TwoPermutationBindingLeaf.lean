@@ -145,7 +145,7 @@ theorem replayed_leaf_collision_le {α : Type} (compress : Compression) (program
     (q calls : Nat) (positive : 1 ≤ q) (small : q ≤ 2 ^ 120) (withReplay : calls ≤ q + 2 ^ 31)
     (bounded : QueryBounded program calls) :
     Pr{let result ← lazyRun compress program (PermutationCache.empty Block)}[
-      HasReplayedLeafCollision result.2] ≤ (q : ENNReal) / 2 ^ 122 := by
+      HasReplayedLeafCollision result.2] ≤ (q : ENNReal) / 2 ^ 133 := by
   apply unsafe_result_with_replay compress program (fun result => HasReplayedLeafCollision result.2)
     _ q calls positive small withReplay bounded
   intro _ cache history same safe collision

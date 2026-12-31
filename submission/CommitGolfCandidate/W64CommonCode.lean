@@ -49,17 +49,31 @@ theorem commitWord_eq (i : Nat) (lo : 38 ≤ i) (hi : i < 181038) :
   commitShared ⟨i,by omega⟩ (by simpa using lo) (by simpa using hi) (by dsimp;omega)
 
 
-private theorem openingShared : Same 1 12329 0 Artifact.openingCode K1Artifact.openingCode := by
+private theorem left_only_r {lo hi off l n m : Nat} {b : Packed m} {a : Packed l} {c : Packed n}
+    (left : Same lo hi off b a) (out : hi ≤ off+l) : Same lo hi off b (.join a c) := by
+  intro i start stop bound
+  have small : i.val < l := by omega
+  rw [get_join_left 32 a c ⟨i.val, bound⟩ small]
+  exact left ⟨i.val, i.isLt⟩ start stop small
+
+private theorem openingShared : Same 1 4098 0 Artifact.openingCode K1Artifact.openingCode := by
   unfold Artifact.openingCode K1Artifact.openingCode
   apply left_only _ (by decide)
+  apply left_only _ (by decide)
+  apply left_only_r _ (by decide)
   apply joined
-  · unfold Artifact.openingCode_1_0 Artifact.openingCode_1_1 K1Artifact.openingCode_1_0 K1Artifact.openingCode_1_1
-    exact joined (joined (joined (joined (joined (by decide +kernel) (identical _)) (identical _)) (identical _)) (identical _))
-      (identical _)
-  · unfold Artifact.openingCode_1_3 K1Artifact.openingCode_1_3
-    exact joined (identical _) (left_only (left_only (left_only (by decide +kernel) (by decide)) (by decide)) (by decide))
+  · unfold Artifact.openingCode_1_0 K1Artifact.openingCode_1_0
+    exact joined (joined (joined (by decide +kernel) (identical _)) (identical _)) (identical _)
+  · unfold Artifact.openingCode_1_1 K1Artifact.openingCode_1_1
+    apply left_only _ (by decide)
+    apply left_only _ (by decide)
+    apply left_only _ (by decide)
+    apply left_only_r _ (by decide)
+    apply left_only_r _ (by decide)
+    apply left_only_r _ (by decide)
+    decide +kernel
 
-theorem openingWord_eq (i : Nat) (lo : 1 ≤ i) (hi : i < 12329) :
+theorem openingWord_eq (i : Nat) (lo : 1 ≤ i) (hi : i < 4098) :
     Artifact.openingCode.get 32 ⟨i,by omega⟩ = K1Artifact.openingCode.get 32 ⟨i,by omega⟩ :=
   openingShared ⟨i,by omega⟩ (by simpa using lo) (by simpa using hi) (by dsimp;omega)
 
@@ -78,7 +92,7 @@ theorem commitFetch_eq (s : MachineState) (i : Nat) (lo : 38 ≤ i) (hi : i<1810
       fetched image K1Artifact.commitCode rfl _ i (by omega) (by omega) pc,
       commitWord_eq i lo hi]
 
-theorem openingFetch_eq (s : MachineState) (i : Nat) (lo : 1 ≤ i) (hi : i<12329) (pc : s.pc=wordPC i) :
+theorem openingFetch_eq (s : MachineState) (i : Nat) (lo : 1 ≤ i) (hi : i<4098) (pc : s.pc=wordPC i) :
     fetch (Artifact.submission.image .opening) s = fetch (K1Artifact.submission.image .opening) s := by
   rw [fetched (Artifact.submission.image .opening) Artifact.openingCode rfl _ i (by omega) (by omega) pc,
       fetched (K1Artifact.submission.image .opening) K1Artifact.openingCode rfl _ i (by omega) (by omega) pc,

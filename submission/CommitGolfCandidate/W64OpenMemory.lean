@@ -17,19 +17,19 @@ set_option maxHeartbeats 400000
 attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.decode
 
 def orig (td : TD) (p : Positions) := K1Artifact.submission.initialState .opening (td,p)
-def entered (td : TD) (p : Positions) := OpeningCode.entryState (orig td p) 35
+def entered (td : TD) (p : Positions) := OpeningCode.entryState (orig td p) 33
 /-- Where the four-way unrolled rebuild loop starts: after the prologue and the batch-size dispatch. -/
 def beginAt (td : TD) (p : Positions) := OpeningCode.dispatched (entered td p) (p.card%128)
 
 theorem nonzero (td : TD) (p : Positions) (pos : 0< p.card) : (orig td p).getReg .x16≠0 := by
   exact nonempty_count p pos
 
-theorem entered_pc (td : TD) (p : Positions) (pos : 0< p.card) : (entered td p).pc=wordPC 12363 :=
+theorem entered_pc (td : TD) (p : Positions) (pos : 0< p.card) : (entered td p).pc=wordPC 12362 :=
   (OpeningCode.entry_regs (orig td p) rfl (nonzero td p pos) rfl rfl).1
 
 theorem entered_low (td : TD) (p : Positions) (pos : 0< p.card) :
     (entered td p).getReg .x29=BitVec.ofNat 64 (p.card%128) := by
-  have h := (OpeningCode.entry_regs (orig td p) rfl (nonzero td p pos) rfl rfl).2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have h := (OpeningCode.entry_regs (orig td p) rfl (nonzero td p pos) rfl rfl).2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   change (entered td p).getReg .x29 = _ at h
   rw [h, show (orig td p).getReg .x16 = BitVec.ofNat 64 p.card from rfl]
   exact OpeningCode.low_bits p.card
@@ -73,20 +73,10 @@ theorem pairs (td : TD) (p : Positions) (pos : 0< p.card) : PairsAt (beginAt td 
     let off:=536870912+2048*(32*g+j)+136
     have eq : pairOffset g j=trapdoorBase+off := by dsimp [off,pairOffset,pairWord,trapdoorBase];omega
     rw [eq];exact input_trapdoor_slice _ actual_layout td p off 64 (by change off+64≤5100273664;dsimp [off];omega)
-  · constructor
-    · intro g j hg hj
-      have length : LENGTH=16777216 := rfl
-      let n:=bridgeIndex g+j
-      have bound : n<9400000 := by unfold n bridgeIndex Slots.bridge;omega
-      rw [above td p pos _ 32 (by unfold bridgeWord treeWord;omega) (by unfold bridgeWord treeWord;omega),
-        show 8*bridgeWord g j=trapdoorBase+32*n by unfold n bridgeWord treeWord trapdoorBase;omega]
-      have h:=input_trapdoor_slice _ actual_layout td p (32*n) 32 (by change 32*n+32≤5100273664;omega)
-      rw [show 8*(32*n)=256*n by omega] at h
-      exact h
-    intro g j k hg hj hk
+  · intro g j k hg hj hk
     have length : LENGTH=16777216 := rfl
     let n:=cacheIndex g j+k
-    have bound : n<9400000 := by unfold n cacheIndex Slots.stripe;omega
+    have bound : n<5200000 := by unfold n cacheIndex Slots.stripe;omega
     rw [show 8*cacheWord g j+32*k=8*treeWord n by unfold n cacheWord treeWord;omega,
       above td p pos _ 32 (by unfold treeWord;omega) (by unfold treeWord;omega),
       show 8*treeWord n=trapdoorBase+32*n by unfold treeWord trapdoorBase;omega]

@@ -236,7 +236,7 @@ theorem unsafe_result_with_replay {α : Type} (compress : Compression) (program 
     (q calls : Nat) (positive : 1 ≤ q) (small : q ≤ 2 ^ 120) (withReplay : calls ≤ q + 2 ^ 31)
     (bounded : QueryBounded program calls) :
     Pr{let result ← lazyRun compress program (PermutationCache.empty Block)}[event result] ≤
-      (q : ENNReal) / 2 ^ 122 := by
+      (q : ENNReal) / 2 ^ 133 := by
   exact (unsafe_result_le_scan compress program event exclude (PermutationCache.empty Block) [] rfl
       SafeHistory.empty).trans (scan_permutation_with_replay compress program q calls positive small withReplay bounded)
 

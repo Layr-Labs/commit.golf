@@ -135,7 +135,7 @@ theorem fixed_compression_leaf_bound {α : Type} (compress : Compression) (progr
     (q calls : Nat) (positive : 1 ≤ q) (small : q ≤ 2 ^ 120) (withReplay : calls ≤ q + 2 ^ 31)
     (bounded : PublicQueryBound (recordRows program) calls) :
     Pr{let result ← (do let p ← $ᵗ Perm; fixedOracleRun ⟨compress, p⟩ (recordRows program))}[
-      LeafWitness result.2] ≤ (q : ENNReal) / 2 ^ 122 := by
+      LeafWitness result.2] ≤ (q : ENNReal) / 2 ^ 133 := by
   simp only [fixed_run_eq_simulate]
   rw [(adaptive_cache_from_empty compress (recordRows program)).prEvent_eq (fun result => LeafWitness result.2),
     prEvent_map]
@@ -156,6 +156,10 @@ theorem fixed_permutation_projected_bound {α : Type} (p : Perm) (program : Orac
     ((projected_collision_bound p (recordRows program) calls bounded).trans
       (projected_quarter_reserve q calls positive small withReplay))
   exact projected_witness_stored result.1.2 result.2 (compression_replay_stored p program ∅ result reached) hit
+
+theorem leaf_133_le_122 (q : Nat) : (q : ENNReal) / 2 ^ 133 ≤ (q : ENNReal) / 2 ^ 122 := by
+  apply ENNReal.div_le_div_left
+  exact pow_le_pow_right₀ (by norm_num) (by decide)
 
 theorem event_budget_sum (q : Nat) :
     3 * (q : ENNReal) / (4 * 2 ^ 120) + (q : ENNReal) / 2 ^ 122 = (q : ENNReal) / 2 ^ 120 := by
@@ -183,7 +187,7 @@ theorem sampled_replay_bound {α : Type} (program : OracleComp World α)
       fixed_permutation_projected_bound p program q calls positive small withReplay bounded
   · simp only [Oracle.sample, bind_assoc, pure_bind]
     exact prEvent_bind_le_of_forall_le_of_support _ _ _ fun compress _ =>
-      fixed_compression_leaf_bound compress program q calls positive small withReplay bounded
+      (fixed_compression_leaf_bound compress program q calls positive small withReplay bounded).trans (leaf_133_le_122 q)
 
 /-- The exact all-q binding clause follows from executable checker replay.
 For smaller budgets the detector counts each replay query. Once q reaches

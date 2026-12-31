@@ -39,12 +39,10 @@ def table (lane : Nat) (prev : Option Op) : Reg → Option Ptr
   | .x10 => prev.bind afterInput
   | .x12 => some (match prev with | none => ⟨.arena,lead⟩ | some op => output op)
   | .x14 => some ⟨.reply,BitVec.ofNat 64 (replyBias lane)⟩
-  | .x24 => some ⟨.num,142606336⟩
-  | .x15 => some ⟨.num,139984896⟩
-  | .x3 => some ⟨.num,145227744⟩
-  | .x17 => some ⟨.num,147849184⟩
-  | .x28 => some ⟨.num,134742016⟩
-  | .x31 => some ⟨.num,137363456⟩
+  | .x3 => some ⟨.num,134217472⟩
+  | .x17 => some ⟨.num,138411776⟩
+  | .x28 => some ⟨.num,142606336⟩
+  | .x31 => some ⟨.num,146800640⟩
   | .x8 => some ⟨.num,65536⟩
   | .x19 => some ⟨.num,69632⟩
   | .x23 => some ⟨.num,73728⟩
@@ -211,23 +209,16 @@ def src (lane : Nat) (prev : Option Op) : Op → Move
       if q<31 then .logic (far (32-d)) false else .logic (far (16+d)) true
     else .regs .x14 (far d) (q<31 || d=32)
 
-/-- x15 and x24 address the even and odd bridge banks respectively.
-Both left subtrees use fixed offsets from the selected bridge. -/
+/-- The two striped subtrees leave the local arena from x12 and
+    return from the pair source x10; no additional move is necessary. -/
 def outMove (l : Nat) (prev : Option Op) (op : Op) : Move :=
-  let x := if l%2=0 then Reg.x3 else Reg.x17
-  let y := if l%2=0 then Reg.x28 else Reg.x31
-  let z := if l%2=0 then Reg.x15 else Reg.x24
+  let a := if l%2=0 then Reg.x3 else Reg.x17
+  let b := if l%2=0 then Reg.x28 else Reg.x31
   match node op with
-  | 33 => .regs .x12 .x28 false
-  | 49 => .regs .x12 y false
-  | 41 => .regs .x12 .x3 false
-  | 57 => .regs .x12 x false
-  | 37 => .regs .x12 z false
-  | 8 => .regs .x10 .x28 true
-  | 12 => .regs .x10 y true
-  | 10 => .regs .x10 .x3 true
-  | 14 => .regs .x10 x true
-  | 2 => .regs .x10 z true
+  | 33 => .regs .x12 a false
+  | 49 => .regs .x12 b false
+  | 8 => .regs .x10 a true
+  | 12 => .regs .x10 b true
   | _ => cell prev (dst op)
 
 def postSrc (tab : Reg → Option Ptr) (op : Op) (q : Reg) :=
@@ -263,15 +254,148 @@ def instructions (lane : Nat) (prev : Option Op) : List Op → List Instr
   | [] => trailer lane
   | op::rest => emitted lane prev op ++ instructions lane (some op) rest
 
-/-- Decode one tile and compare all five other placements word for word. -/
-def testedLane (lane : Nat) :=
+private def testedLane (lane : Nat) :=
   let ops := instructions lane none (schedule lane)
   ops.length == GroupCode.width lane && (List.range (GroupCode.width lane)).all fun j =>
-    let w := GroupCode.delivered 0 lane j
-    Manifest.decodeBase w == some (ops[j]?.getD .EBREAK) &&
-      GroupCode.delivered 1 lane j == w && GroupCode.delivered 2 lane j == w &&
-      GroupCode.delivered 3 lane j == w && GroupCode.delivered 4 lane j == w &&
-      GroupCode.delivered 5 lane j == w
+    Manifest.decodeBase (GroupCode.delivered lane j) == some (ops[j]?.getD .EBREAK)
 
+private theorem lane0 : testedLane 0=true := by decide +kernel
+private theorem lane1 : testedLane 1=true := by decide +kernel
+private theorem lane2 : testedLane 2=true := by decide +kernel
+private theorem lane3 : testedLane 3=true := by decide +kernel
+private theorem lane4 : testedLane 4=true := by decide +kernel
+private theorem lane5 : testedLane 5=true := by decide +kernel
+private theorem lane6 : testedLane 6=true := by decide +kernel
+private theorem lane7 : testedLane 7=true := by decide +kernel
+private theorem lane8 : testedLane 8=true := by decide +kernel
+private theorem lane9 : testedLane 9=true := by decide +kernel
+private theorem lane10 : testedLane 10=true := by decide +kernel
+private theorem lane11 : testedLane 11=true := by decide +kernel
+private theorem lane12 : testedLane 12=true := by decide +kernel
+private theorem lane13 : testedLane 13=true := by decide +kernel
+private theorem lane14 : testedLane 14=true := by decide +kernel
+private theorem lane15 : testedLane 15=true := by decide +kernel
+private theorem lane16 : testedLane 16=true := by decide +kernel
+private theorem lane17 : testedLane 17=true := by decide +kernel
+private theorem lane18 : testedLane 18=true := by decide +kernel
+private theorem lane19 : testedLane 19=true := by decide +kernel
+private theorem lane20 : testedLane 20=true := by decide +kernel
+private theorem lane21 : testedLane 21=true := by decide +kernel
+private theorem lane22 : testedLane 22=true := by decide +kernel
+private theorem lane23 : testedLane 23=true := by decide +kernel
+private theorem lane24 : testedLane 24=true := by decide +kernel
+private theorem lane25 : testedLane 25=true := by decide +kernel
+private theorem lane26 : testedLane 26=true := by decide +kernel
+private theorem lane27 : testedLane 27=true := by decide +kernel
+private theorem lane28 : testedLane 28=true := by decide +kernel
+private theorem lane29 : testedLane 29=true := by decide +kernel
+private theorem lane30 : testedLane 30=true := by decide +kernel
+private theorem lane31 : testedLane 31=true := by decide +kernel
+private theorem lane32 : testedLane 32=true := by decide +kernel
+private theorem lane33 : testedLane 33=true := by decide +kernel
+private theorem lane34 : testedLane 34=true := by decide +kernel
+private theorem lane35 : testedLane 35=true := by decide +kernel
+private theorem lane36 : testedLane 36=true := by decide +kernel
+private theorem lane37 : testedLane 37=true := by decide +kernel
+private theorem lane38 : testedLane 38=true := by decide +kernel
+private theorem lane39 : testedLane 39=true := by decide +kernel
+private theorem lane40 : testedLane 40=true := by decide +kernel
+private theorem lane41 : testedLane 41=true := by decide +kernel
+private theorem lane42 : testedLane 42=true := by decide +kernel
+private theorem lane43 : testedLane 43=true := by decide +kernel
+private theorem lane44 : testedLane 44=true := by decide +kernel
+private theorem lane45 : testedLane 45=true := by decide +kernel
+private theorem lane46 : testedLane 46=true := by decide +kernel
+private theorem lane47 : testedLane 47=true := by decide +kernel
+private theorem lane48 : testedLane 48=true := by decide +kernel
+private theorem lane49 : testedLane 49=true := by decide +kernel
+private theorem lane50 : testedLane 50=true := by decide +kernel
+private theorem lane51 : testedLane 51=true := by decide +kernel
+private theorem lane52 : testedLane 52=true := by decide +kernel
+private theorem lane53 : testedLane 53=true := by decide +kernel
+private theorem lane54 : testedLane 54=true := by decide +kernel
+private theorem lane55 : testedLane 55=true := by decide +kernel
+private theorem lane56 : testedLane 56=true := by decide +kernel
+private theorem lane57 : testedLane 57=true := by decide +kernel
+private theorem lane58 : testedLane 58=true := by decide +kernel
+private theorem lane59 : testedLane 59=true := by decide +kernel
+private theorem lane60 : testedLane 60=true := by decide +kernel
+private theorem lane61 : testedLane 61=true := by decide +kernel
+private theorem lane62 : testedLane 62=true := by decide +kernel
+private theorem lane63 : testedLane 63=true := by decide +kernel
+
+theorem decoded (l : Fin 64) (j : Nat) (hj : j<GroupCode.width l.val) :
+    Manifest.decodeBase (GroupCode.delivered l.val j) =
+      some ((instructions l.val none (schedule l.val))[j]?.getD .EBREAK) := by
+  have yes : testedLane l.val=true := by
+    have bound:=l.isLt
+    generalize l.val=n at *
+    interval_cases n
+    · exact lane0
+    · exact lane1
+    · exact lane2
+    · exact lane3
+    · exact lane4
+    · exact lane5
+    · exact lane6
+    · exact lane7
+    · exact lane8
+    · exact lane9
+    · exact lane10
+    · exact lane11
+    · exact lane12
+    · exact lane13
+    · exact lane14
+    · exact lane15
+    · exact lane16
+    · exact lane17
+    · exact lane18
+    · exact lane19
+    · exact lane20
+    · exact lane21
+    · exact lane22
+    · exact lane23
+    · exact lane24
+    · exact lane25
+    · exact lane26
+    · exact lane27
+    · exact lane28
+    · exact lane29
+    · exact lane30
+    · exact lane31
+    · exact lane32
+    · exact lane33
+    · exact lane34
+    · exact lane35
+    · exact lane36
+    · exact lane37
+    · exact lane38
+    · exact lane39
+    · exact lane40
+    · exact lane41
+    · exact lane42
+    · exact lane43
+    · exact lane44
+    · exact lane45
+    · exact lane46
+    · exact lane47
+    · exact lane48
+    · exact lane49
+    · exact lane50
+    · exact lane51
+    · exact lane52
+    · exact lane53
+    · exact lane54
+    · exact lane55
+    · exact lane56
+    · exact lane57
+    · exact lane58
+    · exact lane59
+    · exact lane60
+    · exact lane61
+    · exact lane62
+    · exact lane63
+  simp only [testedLane,Bool.and_eq_true,List.all_eq_true,beq_iff_eq] at yes
+  exact yes.2 j (List.mem_range.mpr hj)
 
 end CommitGolfCandidate.W64.Pointers
