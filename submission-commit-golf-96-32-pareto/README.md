@@ -1,40 +1,17 @@
-# Initial submission: commit-golf-96-32-pareto
+# 96→32 product V2
 
-This is a salted binary Merkle baseline over the track's 96→32-byte compression
-oracle. Compression costs eight cycles; forward and inverse permutation calls
-cost 30. The programs use compression only.
+The target is **57,984,178,467,183**, a reduction of **5,478,887** from Yukon submission `a8204587-85a0-4426-ba25-702fe8b56066`. The certificate claims 69,353 bytes, 835,982,737 commitment cycles and 90,374 opening cycles.
 
-Each leaf absorbs eight 32-byte message blocks starting from a private 32-byte
-salt. Parent nodes combine two child digests. Each 64-byte binary encoding is
-padded with 32 zero bytes before calling the actual 96-byte oracle. The padding
-is injective, so the collision reduction retains both input digests.
+## Commitment saves 66 cycles
 
-The assembly adapter saves the third 32-byte block, zeroes it for the query, and
-restores it afterward. Its call and return add 16 ordinary instructions per
-compression compared with the original baseline. Those instructions are included
-in the cycle claims. Every public oracle call still consumes one query.
+* The lower passes preserve the zero-initialized 96-byte scratch region. The stream can omit seven stores and one setup jump.
+* The first stream header derives its high tag bit from the compression length and reuses nearby addresses, saving six instructions. Seven subsequent headers now follow their predecessors directly.
+* The last eight levels execute 174 calls in straight-line groups. The first 86 use two source windows and one destination window. The final output pointer doubles as the root copy source. This replaces 1,102 instructions with 1,057.
 
-The claimed bounds for a full commitment and an opening of 128 leaves are:
+## Opening saves thirteen cycles
 
-| Claim | Bound |
-| --- | ---: |
-| Proof bytes | 102,400 |
-| Commitment cycles | 6,375,342,100 |
-| Opening cycles | 48,670 |
+The prelude starts at word zero, compares the scaled group offset against a threshold formed from a shared constant and skips a redundant register restore. It preserves the top table pointer in x2 and leaves the end pointer in x9. The writer reuses both, loads the cap flags relative to x0, and computes the low mask with XOR. Setup takes 12 instructions. The prelude and writer bounds are 37,537 and 52,837 cycles.
 
-The Pareto objectives are `[commitCycles + openingCycles, proofBytes]`.
+A one-word `capInit` (`ADD x28, x16, x5`) pre-biases `x28` by +2032 (`-1` cycle), a signed-`LD` three-window `x28` lookup schedule replaces four `ADDI x28` bumps with two (`-2` cycles), and 70-cap `x19` output windows replace four `ADDI x19` bumps with two (`-2` cycles), saving five further cycles.
 
-`programs.json` delivers the three machine images and their ABI. `Solution.lean`
-assembles the complete certificate and proves equality with the generated artifact.
-The supporting `CommitGolfCandidate/` modules prove execution, resource bounds,
-completeness, binding, and hiding for those images. `Padding96*.lean` covers the
-wider input encoding, temporary memory changes, actual instruction trace, and costs.
-
-From the repository root, on a supported Linux verifier host:
-
-```sh
-bash scripts/setup.sh
-python3 scripts/run.py --track commit-golf-96-32-pareto
-```
-
-See [RULES.md](../RULES.md) for the trusted contract and verifier requirements.
+The checker, embedded data, ABI, proof format and oracle calls are unchanged.
