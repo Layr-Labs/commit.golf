@@ -79,10 +79,21 @@ theorem sibling_wide (td : TD) (o : Oracle) (i : Index) (hs : List Nat) (h : Nat
   simp only [List.map_cons,widths,List.sum_cons,sibling]
   omega
 
+/-- The first cached hash lands 48 bytes past the height-five field: three later fields cover it. -/
+theorem sibling_wide56 (td : TD) (o : Oracle) (i : Index) (hs : List Nat) (a b c : Nat) :
+    56 ≤ 8*widths (· / 64) ((a::b::c::hs).map (sibling td o i)) := by
+  have w : ∀ h, 3 ≤ levelWidth h / 64 := by
+    intro h; unfold levelWidth; split_ifs <;> omega
+  have wa := w a
+  have wb := w b
+  have wc := w c
+  simp only [List.map_cons,widths,List.sum_cons,sibling]
+  omega
+
 /-- The paired writers preserve both streams and all loop constants. -/
 theorem lower_stage (hint : CachedPath td o i) :
-    StageX 8 80 176 o td (fun s => (Layer td o i 1024 16 0 s ∧ KeyV i s) ∧ Consts s)
-    (fun s => ((Chosen i s ∧ s.getReg .x11 = 64 ∧ s.getReg .x13 = 0) ∧ Consts s) ∧ CachedCursors s) 3118 3250
+    StageX 56 80 176 o td (fun s => (Layer td o i 1024 16 0 s ∧ KeyV i s) ∧ Consts s)
+    (fun s => ((Chosen i s ∧ s.getReg .x11 = 64 ∧ s.getReg .x13 = 0) ∧ Consts s) ∧ CachedCursors s) 3118 3251
     [sibling td o i 2, sibling td o i 3, sibling td o i 4, sibling td o i 5] :=
   StageX.mono (Stage.joinX (Stage.keep (sub3_stage o td i)) (Stage.joinX (Stage.keep (sub4_stage o td i))
     (Stage.joinX (Stage.keep (root2_at o td i)) (StageX.joinX (StageX.keep (pair23_stage o td i))

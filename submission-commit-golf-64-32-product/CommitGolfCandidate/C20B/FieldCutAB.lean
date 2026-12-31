@@ -237,7 +237,7 @@ theorem field_cutA (o : Oracle) {p e d a b u y r : Nat} {s : MachineState}
 
 theorem write_first_valuesB {s : MachineState} {e a b u y d r : Nat}
     (c : CursorX e b u s) (ha : e+d = a) (ds : d+24 < 2048) (src : s.getReg .x3 = bv y) (hi : a+24 < 2^64)
-    (sep : y+32 ≤ a) (used : u < 64) :
+    (sep : y+32 ≤ a ∨ (a+24 ≤ y ∧ y+32 < 2^64)) (used : u < 64) :
     let t := seq s (writeFirstB d r)
     t.mem = (storeFast s a y).mem ∧
     t.getReg .x1 = s.getMem (bv (y+16)) ∧
@@ -373,7 +373,7 @@ theorem field_cutB (o : Oracle) {p e d a b u y r : Nat} {s : MachineState}
     (fit : maskRemainder (s.getMem (bv (y+16))) r = s.getMem (bv (y+16)))
     (c : CursorX e b u s) (ha : e+d = a) (dal : d%8=0) (ds : d+24 < 2048)
     (hy : s.getReg .x3 = bv y) (aw : Window a) (bw : Window b)
-    (yw : Readable y) (sep : y+32 ≤ a) :
+    (yw : Readable y) (sep : y+32 ≤ a ∨ (a+24 ≤ y ∧ y+32 < 2^64)) :
     FixedCut o s (11+5*((u+r)/64)) (11+5*((u+r)/64)) 0
       (fun v => At (p+16) v ∧ Emitted e s v a b u y r ∧
         v.getReg .x10 = s.getReg .x10 ∧ v.getReg .x27 = s.getReg .x27) := by
@@ -434,7 +434,8 @@ theorem emitB (o : Oracle) {s : MachineState} {lag b p y r : Nat} {fs : Fields} 
     (dal : lag%8=0) (ds : lag+24 < 2048)
     (hr : 0 < r) (small : r < 64) (k64 : s.getReg .x11 = 64) (h : StreamsL lag (shadow s) b fs)
     (room : Room b (fs++[(192+r,val)])) (hy : s.getReg .x3 = bv y)
-    (al : y%8=0) (sep : y+32 ≤ proofBase) (read : readBuffer s y 32 = val)
+    (al : y%8=0) (sep : y+32 ≤ proofBase ∨ (fastEnd fs + 24 ≤ y ∧ y+32 ≤ 68719476736))
+    (read : readBuffer s y 32 = val)
     (top : (GradedParent.C2.T.swapW23 val).toNat < 2^(192+r)) :
     Reaches o s (fun t => At (p+16) t ∧ (Stable s t ∧ t.getReg .x10 = s.getReg .x10 ∧ t.getReg .x27 = s.getReg .x27) ∧
       StreamsL (lag+24) t b (fs++[(192+r,val)]) ∧
@@ -454,7 +455,10 @@ theorem emitB (o : Oracle) {s : MachineState} {lag b p y r : Nat} {fs : Fields} 
     ⟨(shadow_reg s (by decide)).symm.trans c.fast,(shadow_reg s (by decide)).symm.trans c.slow,
       (shadow_x23 s).symm.trans c.used⟩
   apply (field_cutB o pc cov bd (by omega) small k64 (top_fit hr small al read top) cx back dal ds hy aw bw
-    ⟨by unfold proofBase at sep;omega,al⟩ (sep.trans aw.1)).reaches.imp
+    ⟨by unfold proofBase at sep;omega,al⟩ (by
+      rcases sep with h|h
+      · exact Or.inl (h.trans aw.1)
+      · exact Or.inr ⟨h.1,by omega⟩)).reaches.imp
   rintro t ⟨pt,e,r6,r27⟩
   refine ⟨pt,⟨e.stable,r6,r27⟩,?_,e.frame aw bw⟩
   have rb : readBuffer (shadow s) y 32 = readBuffer s y 32 := rfl
