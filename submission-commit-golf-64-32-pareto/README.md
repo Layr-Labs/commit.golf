@@ -1,36 +1,21 @@
-# Initial submission: commit-golf-64-32-pareto
+# `commit-golf-64-32` Candidate (`1,195,639,727` Commitment + `85,274` Opening = `1,195,725,001` Prover Cycles, `66,736` Bytes)
 
-This is the compression-only salted binary Merkle baseline from the original
-Pareto track, adapted to the 64→32-byte compression / 30-cycle permutation contract.
-Compression costs eight cycles. The programs make no permutation calls, so their
-cycle claims are unchanged. The general interpreter cost helper allows the new
-permutation price.
+This directory contains a Lean 4 (`leanprover/lean4:v4.35.0`) certified RV64 prover and verifier artifact for the `commit-golf-64-32-product` and `commit-golf-64-32-pareto` tracks (`64`-byte compression input, `30`-cycle permutation, `128` opened leaves out of `2^24`).
 
-Each leaf absorbs eight 32-byte message blocks starting from a private 32-byte
-salt. Parent nodes compress two child digests. An opening contains a salt and
-24 sibling digests for each opened leaf. Each public oracle call consumes one
-query regardless of its cycle cost.
+## Headline Metrics
 
-The claimed bounds for a full commitment and an opening of 128 leaves are:
+- **Proof bytes:** `66,736`
+- **Commitment cycles (`commitCycles`):** `1,195,639,727` (unchanged from `2e434e40` and `172ea7eb`)
+- **Opening cycles (`openingCycles`):** `85,274` (`-366` vs `85,640`: `-128` from inlining height-5 `ECALL` + trim into the 8-arm `JALR` table and materializing `BlockCursor` directly in `x10`, `-112` from zero-`SLTU` direct zero-branching in `widePairB`, and `-126` from 16-bit `LHU` paired height-1 flag dispatch in `gateB`)
+- **Total prover cycles:** `1,195,725,001`
+- **Scalar product (`proverCycles * proofBytes`):** `79,797,903,666,736` (`-24,425,376` byte-cycles below `172ea7eb`)
+- **Commitment ROM footprint:** `262,084` instruction words (`60` words below `MAX_WORDS = 262,144`)
+- **Opening ROM footprint:** `22,080` instruction words (`scanP(1, 7)` occupies words `4,937..10,881`, `finishP` + return jump sit at `10,882..10,885`, and the eight dispatch arms sit at `22,016 + 8k`)
 
-| Claim | Bound |
-| --- | ---: |
-| Proof bytes | 102,400 |
-| Commitment cycles | 3,959,423,012 |
-| Opening cycles | 48,670 |
+## Verification
 
-The track scores `[commitCycles + openingCycles, proofBytes]`.
-
-`programs.json` delivers the three machine images and their ABI. `Solution.lean`
-assembles the complete certificate and proves equality with the generated artifact.
-The supporting `CommitGolfCandidate/` modules prove execution, resource bounds,
-completeness, binding, and hiding for those images.
-
-From the repository root, on a supported Linux verifier host:
-
-```sh
-bash scripts/setup.sh
-python3 scripts/run.py --track commit-golf-64-32-pareto
+```bash
+python3 verifier/check_submission.py submission-commit-golf-64-32-product
+python3 scripts/generate_artifact.py --refresh submission-commit-golf-64-32-product/programs.json
+lake build Solution
 ```
-
-See [RULES.md](../RULES.md) for the trusted contract and verifier requirements.
