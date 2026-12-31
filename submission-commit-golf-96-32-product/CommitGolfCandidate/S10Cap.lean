@@ -63,11 +63,15 @@ theorem capWordAt (p : Nat) (bp : p<171) (a b : Bool) :
 
 structure CapFrame (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (p : Nat) (s : MachineState) : Prop where
   out : s.getReg .x19=W (proofBase+capOut p)
-  lookup : s.getReg .x28=W (capBase+1680*(min p 170/35))
+  lookup : s.getReg .x28=W (capBase+capLook p)
   sources : Sources td ps s
   table : TableMem s
   marks : Marked ps 128 s
   cursor : Good tree salt ps → Cursor (tape tree salt ps) (515328+231*p) s
+
+private theorem capDispEq : ∀ p : Fin 171,
+    W (capLook p.val)+signExtend12 (imm12 (capDisp p.val))=W (48*p.val) := by
+  decide +kernel
 
 private theorem prepCap (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (batch : ps.card=128)
     (p : Nat) (bp : p<171) (s : MachineState) (f : CapFrame td ps tree salt p s) :
@@ -78,66 +82,89 @@ private theorem prepCap (td : Trapdoor) (ps : Positions) (tree : Levels) (salt :
   have mark (i : Nat) (bi:i<342) := f.marks i bi
   simp only [List.take_of_length_le len.le] at mark
   have l:=loadFlags s p a b (by omega) (mark _ (by omega)) (mark _ (by omega))
-  let v:=alu s .x6 (W (8*bitN a+2048*bitN b))
-  let x : Reads:=⟨fun _=>capBase+8*(6*p+bitN a+256*bitN b),fun _=>capAddr p tag⟩
-  let val : NRegs := fun j=>match j with | .x6=>some (8*bitN a+2048*bitN b) | .x28=>some (capBase+1680*(p/35)) | _=>none
-  have lk : s.getReg .x28=W (capBase+1680*(p/35)):=by rw [f.lookup,Nat.min_eq_left (by omega : p≤170)]
-  have bounds : tag<4:=tagBound ps p
-  have ag : Agree val v:=by
-    intro k n eq;cases k <;> simp only [val,Option.some.injEq,reduceCtorEq] at eq
-    all_goals subst n
-    · exact aluGet _ _ _ (by decide)
-    · exact (aluKeep _ _ _ _ (by decide)).trans lk
-  have ok : okList x val (capMath p):=by
-    simp [capMath,okList,Op.ok,Op.inputs,Op.dest,Op.put,Op.val,number,x,val,tag,tagAt,chooseCap,a,b] <;> omega
-  have read (k : Nat) : Safe (x.address k) 8 ∧ v.getMem (W (x.address k))=W (x.value k):=by
-    have ba : bitN a<2:=by unfold bitN;split <;> omega
-    have bb : bitN b<2:=by unfold bitN;split <;> omega
-    have c:=f.table.1 (6*p+bitN a+256*bitN b) (by omega)
-    rw [dataWord,if_pos (by omega),capWordAt p bp a b] at c
-    exact ⟨⟨by change capBase+8*(6*p+bitN a+256*bitN b)+8≤68719476736;unfold capBase tableBase;omega,by change (capBase+8*_)%8=0;unfold capBase tableBase;omega⟩,c⟩
-  obtain ⟨z,math,mem,regs,keep⟩:=runAddress v (capMath p) x val ag ok read
-  refine ⟨z,l.append math,mem,regs .x12 _ rfl,?_⟩
-  intro k a6 a7 a12
-  have ne:k∉(capMath p).map Op.dest:=by simp [capMath,Op.dest,a6,a12]
-  exact (keep _ ne).trans (aluKeep _ _ _ _ a6.symm)
+  let offFlag:=8*bitN a+2048*bitN b
+  let v:=alu s .x6 (W offFlag)
+  let u:=alu v .x6 (W ((capBase+capLook p)+offFlag))
+  have addStep : Straight v [.ADD .x6 .x28 .x6] u := by
+    apply Straight.one _ rfl
+    change some (alu v .x6 (v.getReg .x28+v.getReg .x6))=_
+    have v28 : v.getReg .x28=W (capBase+capLook p):=(aluKeep _ _ _ _ (by decide)).trans f.lookup
+    have v6 : v.getReg .x6=W offFlag:=aluGet _ _ _ (by decide)
+    rw [v28,v6,←BitVec.ofNat_add]
+  let target:=capBase+8*(6*p+bitN a+256*bitN b)
+  have ba : bitN a<2:=by unfold bitN;split <;> omega
+  have bb : bitN b<2:=by unfold bitN;split <;> omega
+  have addr : u.getReg .x6+signExtend12 (imm12 (capDisp p))=W target := by
+    have u6 : u.getReg .x6=W ((capBase+capLook p)+offFlag):=aluGet _ _ _ (by decide)
+    have split1 : W ((capBase+capLook p)+offFlag)=W capBase+W (capLook p)+W offFlag := by
+      simp only [W,BitVec.ofNat_add]
+    have split2 : W capBase+W offFlag+W (48*p)=W ((capBase+offFlag)+48*p) := by
+      simp only [W,BitVec.ofNat_add]
+    rw [u6,split1]
+    have rearr : (W capBase+W (capLook p)+W offFlag)+signExtend12 (imm12 (capDisp p))=
+        W capBase+W offFlag+(W (capLook p)+signExtend12 (imm12 (capDisp p))) := by
+      let A:=W capBase;let B:=W (capLook p);let C:=W offFlag;let D:=signExtend12 (imm12 (capDisp p))
+      calc ((A+B)+C)+D = (A+B)+(C+D) := BitVec.add_assoc (A+B) C D
+        _ = A+(B+(C+D)) := BitVec.add_assoc A B (C+D)
+        _ = A+(B+(D+C)) := by rw [BitVec.add_comm C D]
+        _ = A+((B+D)+C) := by rw [←BitVec.add_assoc B D C]
+        _ = A+(C+(B+D)) := by rw [BitVec.add_comm (B+D) C]
+        _ = (A+C)+(B+D) := (BitVec.add_assoc A C (B+D)).symm
+    rw [rearr,capDispEq ⟨p,bp⟩,split2]
+    exact congrArg W (by dsimp [offFlag,target];omega)
+  have safe : Safe target 8 :=
+    ⟨by change target+8≤68719476736;dsimp [target];unfold capBase tableBase;omega,
+     by change target%8=0;dsimp [target];unfold capBase tableBase;omega⟩
+  have ldStep:=justLoad u .x12 .x6 (capDisp p) target addr safe
+  let z:=(u.setReg .x12 (u.getMem (W target))).setPC (u.pc+4)
+  have c:=f.table.1 (6*p+bitN a+256*bitN b) (by omega)
+  rw [dataWord,if_pos (by omega),capWordAt p bp a b] at c
+  have umem : u.mem=s.mem := rfl
+  have z12 : z.getReg .x12=W (capAddr p tag) := by
+    change (alu u .x12 (u.getMem (W target))).getReg .x12=_
+    rw [aluGet _ _ _ (by decide)]
+    exact (show u.getMem (W target)=s.getMem (W target) by simp [MachineState.getMem,umem]).trans c
+  refine ⟨z,(l.append addStep).append ldStep,rfl,z12,?_⟩
+  intro k a6 _ a12
+  change (alu u .x12 (u.getMem (W target))).getReg k=s.getReg k
+  exact (aluKeep _ _ _ _ a12.symm).trans ((aluKeep _ _ _ _ a6.symm).trans (aluKeep _ _ _ _ a6.symm))
 
-theorem capBumpRun (w : MachineState) (p : Nat) (bp : p<171)
-    (o19 : w.getReg .x19=W (proofBase+capOut p)) (o28 : w.getReg .x28=W (capBase+1680*(min p 170/35))) :
-    ∃ z,Straight w (capBump p) z ∧ z.mem=w.mem ∧ z.getReg .x19=W (proofBase+capOut (p+1)) ∧
-      z.getReg .x28=W (capBase+1680*(min (p+1) 170/35)) ∧ ∀ r,r≠.x19 → r≠.x28 → z.getReg r=w.getReg r := by
-  by_cases last : p=170
-  · subst last
-    have hb : capBump 170=[] := by decide
-    have hout : capOut 171=capOut 170 := by unfold capOut; decide
-    have hlook : 1680*(min 171 170/35)=1680*(min 170 170/35) := by decide
-    refine ⟨w,by rw [hb]; exact .nil _,rfl,o19.trans (congrArg W (by rw [hout])),
-      o28.trans (congrArg W (by rw [hlook])),fun _ _ _=>rfl⟩
+private theorem capBump19Run (w : MachineState) (p : Nat) (bp : p<171)
+    (o19 : w.getReg .x19=W (proofBase+capOut p)) :
+    ∃ u,Straight w (capBump19Code p) u ∧ u.mem=w.mem ∧ u.getReg .x19=W (proofBase+capOut (p+1)) ∧
+      ∀ r,r≠.x19 → u.getReg r=w.getReg r := by
   by_cases edge : p%70=69
   · have g : capOut p≤capOut (p+1) ∧ capOut (p+1)-capOut p<2048:=by
       have : p=69 ∨ p=139:=by omega
       rcases this with h|h <;> subst h <;> decide
     obtain ⟨adv,mem1,next,other1⟩:=addImm w .x19 _ (capOut (p+1)-capOut p) (by omega) (by decide) o19
-    let u:=alu w .x19 (W ((proofBase+capOut p)+(capOut (p+1)-capOut p)))
-    obtain ⟨bump,mem2,look,other2⟩:=addImm u .x28 _ 1680 (by decide) (by decide) ((other1 _ (by decide)).trans o28)
-    refine ⟨_,by simp only [capBump,if_pos edge];exact adv.append bump,mem2.trans mem1,
-      (other2 _ (by decide)).trans (next.trans (congrArg W (by omega))),look.trans (congrArg W ?_),
-      fun r a b=>(other2 r b).trans (other1 r a)⟩
-    have : p=69 ∨ p=139:=by omega
-    rcases this with h|h <;> subst h <;> decide
+    exact ⟨_,by simp only [capBump19Code,if_pos edge];exact adv,mem1,next.trans (congrArg W (by omega)),other1⟩
   · have same : capOut (p+1)=capOut p:=by
-      unfold capOut
-      have hp : 70*(p/70)=70*((p+1)/70):=by omega
-      rw [hp]
-    by_cases lookup : p%35=34
-    · obtain ⟨bump,mem,look,other⟩:=addImm w .x28 _ 1680 (by decide) (by decide) o28
-      refine ⟨_,by simp only [capBump,if_neg edge,if_pos lookup];exact bump,mem,
-        (other _ (by decide)).trans (o19.trans (congrArg W (by rw [same]))),
-        look.trans (congrArg W ?_),fun r _ b=>other r b⟩
-      rw [Nat.min_eq_left (by omega : p≤170),Nat.min_eq_left (by omega : p+1≤170)];omega
-    · refine ⟨w,by simp only [capBump,if_neg edge,if_neg lookup];exact .nil _,rfl,o19.trans (congrArg W (by rw [same])),
-        o28.trans (congrArg W ?_),fun _ _ _=>rfl⟩
-      rw [Nat.min_eq_left (by omega : p≤170),Nat.min_eq_left (by omega : p+1≤170)];omega
+      by_cases last : p=170
+      · subst last;decide
+      · unfold capOut;have hp : 70*(p/70)=70*((p+1)/70):=by omega
+        rw [hp]
+    exact ⟨w,by simp only [capBump19Code,if_neg edge];exact .nil _,rfl,o19.trans (congrArg W (by rw [same])),fun _ _=>rfl⟩
+
+private theorem capBump28Run (u : MachineState) (p : Nat) (bp : p<171)
+    (o28 : u.getReg .x28=W (capBase+capLook p)) :
+    ∃ z,Straight u (capBump28Code p) z ∧ z.mem=u.mem ∧ z.getReg .x28=W (capBase+capLook (p+1)) ∧
+      ∀ r,r≠.x28 → z.getReg r=u.getReg r := by
+  by_cases edge : p=84 ∨ p=127
+  · have hstep : capLook p+2044=capLook (p+1):=by rcases edge with rfl|rfl <;> decide
+    obtain ⟨bump,mem2,look,other2⟩:=addImm u .x28 _ 2044 (by decide) (by decide) o28
+    exact ⟨_,by simp only [capBump28Code,if_pos edge];exact bump,mem2,look.trans (congrArg W (by omega)),other2⟩
+  · have same : capLook (p+1)=capLook p:=by unfold capLook;split_ifs <;> omega
+    exact ⟨u,by simp only [capBump28Code,if_neg edge];exact .nil _,rfl,o28.trans (congrArg W (by rw [same])),fun _ _=>rfl⟩
+
+theorem capBumpRun (w : MachineState) (p : Nat) (bp : p<171)
+    (o19 : w.getReg .x19=W (proofBase+capOut p)) (o28 : w.getReg .x28=W (capBase+capLook p)) :
+    ∃ z,Straight w (capBump p) z ∧ z.mem=w.mem ∧ z.getReg .x19=W (proofBase+capOut (p+1)) ∧
+      z.getReg .x28=W (capBase+capLook (p+1)) ∧ ∀ r,r≠.x19 → r≠.x28 → z.getReg r=w.getReg r := by
+  obtain ⟨u,s19,m19,r19,k19⟩:=capBump19Run w p bp o19
+  obtain ⟨z,s28,m28,r28,k28⟩:=capBump28Run u p bp ((k19 .x28 (by decide)).trans o28)
+  exact ⟨z,s19.append s28,m28.trans m19,(k28 .x19 (by decide)).trans r19,r28,
+    fun r a b=>(k28 r b).trans (k19 r a)⟩
 
 theorem capStep (td : Trapdoor) (ps : Positions) (tree : Levels) (salt : SaltTape) (store : Storage td tree salt)
     (batch : ps.card=128) (p : Nat) (bp : p<171) (s : MachineState) (f : CapFrame td ps tree salt p s) :
