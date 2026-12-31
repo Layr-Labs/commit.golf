@@ -8,7 +8,7 @@ set_option maxHeartbeats 1200000
 set_option maxRecDepth 65536
 set_option exponentiation.threshold 2048
 
-/-! Only heights three and four need rows above the sixteen first-layer nodes.
+/-! Only heights three and four need rows above the fifteen first-layer nodes.
 Heights two to four go straight to proof slots; height five uses the mirrored cache. -/
 
 private theorem len : LENGTH = 16777216 := rfl
@@ -32,7 +32,10 @@ variable (o : Oracle) (td : TD) (i : Index)
 
 def T (h : Nat) := ((LENGTH+i.val)/2^h) ^^^ 1
 
-def l0 : List (Nat × Nat × Nat) := [(1024,groupBase i 16,16)]
+def l0 : List (Nat × Nat × Nat) :=
+  [(1024+64*localIndex i 2 8,2*(((LENGTH+i.val)/2^2) ^^^ 1),2),
+   (1024+128*localIndex i 3 4,2*(2*(((LENGTH+i.val)/2^3) ^^^ 1)),2*2),
+   (1024+256*localIndex i 4 2,2*(4*(((LENGTH+i.val)/2^4) ^^^ 1)),2*4)]
 def l3 : List (Nat × Nat × Nat) := (1536,2*T i 3,2) :: l0 i
 def l4 : List (Nat × Nat × Nat) := (1728,2*T i 4,2) :: (1600,4*T i 4,4) :: l3 i
 
@@ -92,14 +95,14 @@ theorem sibling_wide56 (td : TD) (o : Oracle) (i : Index) (hs : List Nat) (a b c
 
 /-- The paired writers preserve both streams and all loop constants. -/
 theorem lower_stage (hint : CachedPath td o i) :
-    StageX 56 80 176 o td (fun s => (Layer td o i 1024 16 0 s ∧ KeyV i s) ∧ Consts s)
+    StageX 56 80 176 o td (fun s => (Holed td o i s ∧ KeyV i s) ∧ Consts s)
     (fun s => ((Chosen i s ∧ s.getReg .x11 = 64 ∧ s.getReg .x13 = 0) ∧ Consts s) ∧ CachedCursors s) 3118 3251
     [sibling td o i 2, sibling td o i 3, sibling td o i 4, sibling td o i 5] :=
   StageX.mono (Stage.joinX (Stage.keep (sub3_stage o td i)) (Stage.joinX (Stage.keep (sub4_stage o td i))
     (Stage.joinX (Stage.keep (root2_at o td i)) (StageX.joinX (StageX.keep (pair23_stage o td i))
       (Stage.joinX (Stage.keep (root4_at o td i)) (cached_pair o td i hint (by have := tgt4 i; have := len; omega)))
       (sibling_wide td o i [5] 4)))))
-    (fun s (h : (Layer td o i 1024 16 0 s ∧ KeyV i s) ∧ Consts s) =>
+    (fun s (h : (Holed td o i s ∧ KeyV i s) ∧ Consts s) =>
       ⟨⟨built_entry h.1.1,h.1.2⟩,h.2⟩) (fun _ h => h)
 
 end

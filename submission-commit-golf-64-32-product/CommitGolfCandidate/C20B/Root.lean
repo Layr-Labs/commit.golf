@@ -536,7 +536,7 @@ theorem root_pair (o : Oracle) (td : TD) (i : Index) {p d c w hA hB : Nat} {l : 
 
 /-- The height-two sibling's children, located from the height-one key. -/
 theorem root2_stage (o : Oracle) (td : TD) (i : Index) {lag p w : Nat} {l : List (Nat × Nat × Nat)}
-    (cov : covers p (chainH 4063 64) = true) (mem1 : (1024,groupBase i 16,16) ∈ l) (room : 1536 ≤ w) :
+    (cov : covers p (chainH 4063 64) = true) (mem1 : (1024+64*localIndex i 2 8,2*(1*(((LENGTH+i.val)/2^2) ^^^ 1)),2*1) ∈ l) (room : 1536 ≤ w) :
     Stage lag lag o td (fun s => Built 0 td o i w l s ∧ KeyV i s)
       (PreRoot td o i w l (((LENGTH+i.val)/2^2) ^^^ 1)) p (p+2) [] := by
   intro s b fs pc pre stored stream room'
@@ -576,7 +576,7 @@ theorem level_stageN {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p n w x j j
 
 /-- The height-two sibling's children, located from the height-one key, without needing `x12`. -/
 theorem root2_stageN (o : Oracle) (td : TD) (i : Index) {lag p w : Nat} {l : List (Nat × Nat × Nat)}
-    (cov : covers p (chainH 4063 64) = true) (mem1 : (1024,groupBase i 16,16) ∈ l) (room : 1536 ≤ w) :
+    (cov : covers p (chainH 4063 64) = true) (mem1 : (1024+64*localIndex i 2 8,2*(((LENGTH+i.val)/2^2) ^^^ 1),2) ∈ l) (room : 1536 ≤ w) :
     Stage lag lag o td (fun s => Lowered td o i w l s ∧ KeyV i s)
       (PreRoot td o i w l (((LENGTH+i.val)/2^2) ^^^ 1)) p (p+2) [] := by
   intro s b fs pc ⟨L,key⟩ stored stream room'
@@ -588,17 +588,12 @@ theorem root2_stageN (o : Oracle) (td : TD) (i : Index) {lag p w : Nat} {l : Lis
   have val := chain2.val s (i.val/2^1 % 16) (by omega) key
   have hidx : (i.val/2^1 % 16)/2 = i.val/2^2 % 8 := by omega
   rw [hidx] at val
-  obtain ⟨row1,_,_⟩ := L.rows _ mem1
+  obtain ⟨row1,ra,rb⟩ := L.rows _ mem1
+  dsimp only at row1 ra rb
   set Lx := localIndex i 2 8 with hLx
   have hlt : (i.val / 2^2 % 8) ^^^ 1 < 8 :=
     Nat.xor_lt_two_pow (n := 3) (Nat.mod_lt _ (by decide)) (by decide)
-  have m1 : 1*(Lx+1) ≤ 8 := by
-    have : Lx < 8 := hlt
-    omega
-  have sub := (row1.keep (by norm_num) (by norm_num) keep).sub (a := 2*Lx) (m := 2) (by omega)
-  rw [show 1024+32*(2*Lx) = 1024+64*Lx by ring,
-    show groupBase i 16 + 2*Lx = 2*(((LENGTH+i.val)/2^2) ^^^ 1) by
-      rw [← eq]; unfold groupBase; ring] at sub
+  have sub := row1.keep ra (by have : Lx < 8 := hlt; omega) keep
   have c := stream.cursor
   have ts : StreamsL lag (seq s (chainH 4063 64)) b fs :=
     stream.move room' (fun z _ => congrFun (chain2.mem s) z)

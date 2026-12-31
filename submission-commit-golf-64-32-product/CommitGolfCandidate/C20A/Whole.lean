@@ -26,7 +26,7 @@ theorem asBand (low : Bottom b msg tree) {m : Mem} {q : Nat}
 
 theorem runUpper {s : MachineState} {q : Nat} (low : Bottom b msg tree) (high : Upper b tree)
     (post : ∀ m j, Final b msg tree m j → b.post m)
-    (h : Ready header7 0 0 s) (p : start b msg tree 4096 (view s) q) : Runs b s 5229543 q := by
+    (h : Ready header7 0 0 s) (p : start b msg tree 4096 (view s) q) : Runs b s 5229783 q := by
   have way := (highBands high msg).join (check_rootPath b 0 le_rfl _ _ (rootMap b msg tree))
   apply way s h q (asBand low p) 1
   intro n r hn ok
@@ -326,8 +326,8 @@ theorem groupLoopR (low : Bottom b msg tree) (k u : Nat) (e : k+u = 1023) (s : M
 theorem machine (low : Bottom b msg tree) (high : Upper b tree)
     (post : ∀ m j, Final b msg tree m j → b.post m) (m : Message)
     (initial : start b msg tree 0 (view (Artifact.submission.initialState .commit m)) 0) :
-    Runs b (Artifact.submission.initialState .commit m) 1195639487 0 := by
-  rw [show (1195639487:Nat) = 10+(1+((335547051)+(4+((50332671)+(5+((637542399)+(28+((166987775)+5229543)))))))) by rfl]
+    Runs b (Artifact.submission.initialState .commit m) 1195639727 0 := by
+  rw [show (1195639727:Nat) = 10+(1+((335547051)+(4+((50332671)+(5+((637542399)+(28+((166987775)+5229783)))))))) by rfl]
   apply check_initPath b 0 le_rfl _ _ (skip b 0 0 (start b msg tree 0))
     (Artifact.submission.initialState .commit m) (boot m) 0 initial
   intro n0 r0 h0 p0

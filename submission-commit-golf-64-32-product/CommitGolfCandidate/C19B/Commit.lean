@@ -7,7 +7,7 @@ set_option autoImplicit false
 set_option maxRecDepth 8192
 set_option maxHeartbeats 1600000
 
-theorem upper {s : MachineState} (h : Ready header7 0 0 s) : Good s 5229543 473087 := by
+theorem upper {s : MachineState} (h : Ready header7 0 0 s) : Good s 5229783 473087 := by
   apply upperPath 0 (by decide) s h 1 0
   intro n hn
   exact halt (direct hn.1 (by decide) (show read haltSite.pc = .ECALL from rfl) (by simp))
@@ -167,8 +167,8 @@ theorem jumpLink : link jumpG.env tailG.env id id = true := by decide +kernel
 theorem tailLink : link tailEnd.env groupsA.env id fix00 = true := by decide +kernel
 
 theorem commit_exact (m : Message) : Good (Artifact.submission.initialState .commit m)
-    1195639487 67319807 := by
-  rw [show (1195639487:Nat) = 10+(1+(335547051+(4+(50332671+(5+(637542399+(28+(166987775+5229543)))))))) by rfl,
+    1195639727 67319807 := by
+  rw [show (1195639727:Nat) = 10+(1+(335547051+(4+(50332671+(5+(637542399+(28+(166987775+5229783)))))))) by rfl,
       show (67319807:Nat) = 0+(33554432+(0+(0+(0+(16777216+(0+(16515072+473087))))))) by rfl]
   apply initPath 0 le_rfl (Artifact.submission.initialState .commit m) (boot m)
   intro n0 h0

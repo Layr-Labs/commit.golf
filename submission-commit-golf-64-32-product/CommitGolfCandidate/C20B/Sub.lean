@@ -81,12 +81,26 @@ theorem Stage.mono {l₁ l₂ : Nat} {o : Oracle} {td : TD} {P Q P' Q' : Machine
   exact ⟨pt,g t qt,fr,wt⟩
 
 theorem built_entry {td : TD} {o : Oracle} {i : Index} {s : MachineState}
-    (h : Layer td o i 1024 16 0 s) : Built 0 td o i 1536 [(1024,groupBase i 16,16)] s := by
+    (h : Holed td o i s) : Built 0 td o i 1536
+      [(1024+64*localIndex i 2 8,2*(((LENGTH+i.val)/2^2) ^^^ 1),2),
+       (1024+128*localIndex i 3 4,2*(2*(((LENGTH+i.val)/2^3) ^^^ 1)),2*2),
+       (1024+256*localIndex i 4 2,2*(4*(((LENGTH+i.val)/2^4) ^^^ 1)),2*4)] s := by
+  have b2 := (local_address i (h := 2) (n := 8) (by decide) (by decide) rfl).1
+  have b3 := (local_address i (h := 3) (n := 4) (by decide) (by decide) rfl).1
+  have b4 := (local_address i (h := 4) (n := 2) (by decide) (by decide) rfl).1
+  have r2 : HeapRow td o s (1024+64*localIndex i 2 8) (2*(((LENGTH+i.val)/2^2) ^^^ 1)) 2 := by
+    have r := h.sub (h := 2) (nn := 8) (C := 1) (K := 64) (by decide) (by decide) rfl rfl rfl
+    simpa using r
   refine ⟨h.pick,h.ready,?_,by decide,by decide⟩
   intro r hr
-  simp only [List.mem_singleton] at hr
-  subst hr
-  exact ⟨h.row,by norm_num,by norm_num⟩
+  simp only [List.mem_cons,List.mem_nil_iff,or_false] at hr
+  rcases hr with rfl|rfl|rfl
+  · exact ⟨r2,by show (1024+64*localIndex i 2 8)%8=0; omega,
+      by show 1024+64*localIndex i 2 8+32*2 ≤ 1536; omega⟩
+  · exact ⟨h.sub (by decide) (by decide) rfl rfl rfl,by show (1024+128*localIndex i 3 4)%8=0; omega,
+      by show 1024+128*localIndex i 3 4+32*(2*2) ≤ 1536; omega⟩
+  · exact ⟨h.sub (by decide) (by decide) rfl rfl rfl,by show (1024+256*localIndex i 4 2)%8=0; omega,
+      by show 1024+256*localIndex i 4 2+32*(2*4) ≤ 1536; omega⟩
 
 theorem target_range (i : Index) {h : Nat} (lo : 2 ≤ h) (hi : h ≤ 5) :
     2^(24-h) ≤ ((LENGTH+i.val)/2^h) ^^^ 1 ∧ ((LENGTH+i.val)/2^h) ^^^ 1 < 2^(25-h) := by
@@ -130,7 +144,7 @@ theorem chain_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p L K C nn D
     (lo : 2 ≤ h) (hi : h ≤ 4) (width : nn = 2^(5-h))
     (hidx : ∀ v : Nat, (v/2^1 % 16)/D = v/2^h % nn)
     (hK : 2^(h+4) = K) (KC : K = 64*C) (Cn : C*nn = 8)
-    (mem1 : (1024,groupBase i 16,16) ∈ l) (room : 1536 ≤ w) :
+    (mem1 : (1024+K*localIndex i h nn,2*(C*(((LENGTH+i.val)/2^h) ^^^ 1)),2*C) ∈ l) (room : 1536 ≤ w) :
     Stage lag lag o td (fun s => Built 0 td o i w l s ∧ KeyV i s) (fun s => (Built 0 td o i w l s ∧ KeyV i s) ∧
       s.getReg .x10 = bv (1024+K*localIndex i h nn) ∧
       HeapRow td o s (1024+K*localIndex i h nn)
@@ -144,17 +158,12 @@ theorem chain_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p L K C nn D
     fun z _ => congrFun (cc.mem s) z
   have val := cc.val s (i.val/2^1 % 16) (by omega) key
   rw [hidx] at val
-  obtain ⟨row1,_,_⟩ := pre.rows _ mem1
+  obtain ⟨row1,ra,rb⟩ := pre.rows _ mem1
+  dsimp only at row1 ra rb
+  have wl := pre.lim
   set Lx := localIndex i h nn with hLx
   have vx : (seq s code).getReg .x10 = bv (1024+K*Lx) := val
-  have m1 : C*(Lx+1) ≤ 8 := Cn ▸ Nat.mul_le_mul_left C (by omega : Lx+1 ≤ nn)
-  have m2 : 2*C*Lx + 2*C = 2*(C*(Lx+1)) := by ring
-  have m3 : K*Lx + 64*C = 32*(2*(C*(Lx+1))) := by rw [KC]; ring
-  have m4 : K*Lx = 8*(8*C*Lx) := by rw [KC]; ring
-  have sub := (row1.keep (by norm_num) (by norm_num) keep).sub (a := 2*C*Lx) (m := 2*C) (by omega)
-  rw [show 1024+32*(2*C*Lx) = 1024+K*Lx by rw [KC]; ring,
-    show groupBase i 16 + 2*C*Lx = 2*(C*(((LENGTH+i.val)/2^h) ^^^ 1)) by
-      rw [← eq]; unfold groupBase; rw [show (16:Nat) = 2*(C*nn) by omega]; ring] at sub
+  have sub := row1.keep ra (by omega) keep
   have c := stream.cursor
   have ts : StreamsL lag (seq s code) b fs :=
     stream.move room' (fun z _ => congrFun (cc.mem s) z)
@@ -163,7 +172,7 @@ theorem chain_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p L K C nn D
   apply (fixedStraight pc cov (cc.ok s)).reaches.imp
   rintro _ ⟨pt,rfl⟩
   rw [ln] at pt
-  exact ⟨pt,⟨⟨pre.move st keep,(cc.x27 s).trans key⟩,vx,sub,by omega,bound⟩,
+  exact ⟨pt,⟨⟨pre.move st keep,(cc.x27 s).trans key⟩,vx,sub,ra,bound⟩,
     ⟨st.rest,fun z _ hz => keep z hz⟩,ts⟩
 
 /-- Start of the sibling subtree at height `h`: its `2C` level-one nodes. -/
