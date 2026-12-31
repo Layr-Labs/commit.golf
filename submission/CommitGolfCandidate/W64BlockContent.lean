@@ -56,7 +56,7 @@ def louter (b n : Nat) (s : MachineState) : Trace := match n with
 def fixedLOuter (o : Oracle) (b n : Nat) (s : MachineState) : MachineState := match n with
   | 0 => s
   | k+1 => fixedLOuter o (b+1) k (endLanes o b s)
-def lsteps (b n : Nat) := 12560*n+3*((b+n)/4-b/4)-(if b+n=1024 ∧ n≠0 then 1 else 0)
+def lsteps (b n : Nat) := 12560*n+3*((b+n+2)/6-(b+2)/6)-(if b+n=1024 ∧ n≠0 then 1 else 0)
 
 private theorem lsteps_succ (b k : Nat) (hi : b+(k+1)≤1024) :
     lsteps b (k+1)=(12560+(0+tailPrice b))+lsteps (b+1) k := by

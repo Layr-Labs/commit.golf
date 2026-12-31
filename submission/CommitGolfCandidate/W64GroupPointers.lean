@@ -263,14 +263,15 @@ def instructions (lane : Nat) (prev : Option Op) : List Op → List Instr
   | [] => trailer lane
   | op::rest => emitted lane prev op ++ instructions lane (some op) rest
 
-/-- Decode one tile and compare all three other placements word for word. -/
+/-- Decode one tile and compare all five other placements word for word. -/
 def testedLane (lane : Nat) :=
   let ops := instructions lane none (schedule lane)
   ops.length == GroupCode.width lane && (List.range (GroupCode.width lane)).all fun j =>
     let w := GroupCode.delivered 0 lane j
     Manifest.decodeBase w == some (ops[j]?.getD .EBREAK) &&
       GroupCode.delivered 1 lane j == w && GroupCode.delivered 2 lane j == w &&
-      GroupCode.delivered 3 lane j == w
+      GroupCode.delivered 3 lane j == w && GroupCode.delivered 4 lane j == w &&
+      GroupCode.delivered 5 lane j == w
 
 
 end CommitGolfCandidate.W64.Pointers

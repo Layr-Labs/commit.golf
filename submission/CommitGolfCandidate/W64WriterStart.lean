@@ -37,7 +37,7 @@ private theorem marksOn {D : List Reg} {s t : MachineState} (h : RelOn D s t) (i
 theorem ready {s t : MachineState} (td : BitVec (8*GroupedOpening.actual.sizes.trapdoor)) (p : Positions)
     (h : RelOn outAfter s t) (old : Ready td p (keyOf td) t 0) : Ready td p (keyOf td) s 0 := by
   have rr : Regs s 0 (p.card-0) := by
-    obtain ⟨a,b,c,d,e,f,g,i,j,k,l,m,n,q,u,v,w⟩:=old.toRegs
+    obtain ⟨b,c,e,f,g,i,j,k,l,m,n,q,u,v⟩:=old.toRegs
     constructor <;> rw [h.regs _ (by decide)] <;> assumption
   refine ⟨rr,h.pc.trans old.pc,(h.regs .x21 (by decide)).trans old.dest,fun bad => False.elim (bad rfl),?_,?_,?_,?_,?_⟩
   · intro a lo hi alg
@@ -94,7 +94,7 @@ def writerStart (s : MachineState) := walkRows s tailRows
 
 attribute [local irreducible] walkRows
 
-private theorem split_rows : headerRows++cursorRows=headRows++tailRows := (List.take_append_drop 22 _).symm
+private theorem split_rows : headerRows++cursorRows=headRows++tailRows := (List.take_append_drop 23 _).symm
 
 private theorem old_walk (s : MachineState) : walkRows (pre6 s) tailRows=header2 s := by
   unfold pre6
@@ -117,8 +117,8 @@ theorem begin (td : BitVec (8*GroupedOpening.actual.sizes.trapdoor)) (p : Positi
   exact ⟨leg,ready td p rel' old.2⟩
 
 theorem run (s : MachineState) (l : legal tailRows s) (fuel : Nat) :
-    execute WriterImage.im (12+fuel) s true =
-      (do let z ← execute WriterImage.im fuel (writerStart s) true;return z.charge 12 0) := by
+    execute WriterImage.im (11+fuel) s true =
+      (do let z ← execute WriterImage.im fuel (writerStart s) true;return z.charge 11 0) := by
   have old : presentRows (headerRows++cursorRows) :=
     fun q hq => (List.mem_append.mp hq).elim (header_fetch q) (Layout2F.cursor_fetch q)
   have p : WriterImage.present tailRows := WriterImage.transfer_rows _ (fun q hq => old q (List.mem_of_mem_drop hq))

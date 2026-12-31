@@ -13,11 +13,11 @@ set_option maxHeartbeats 800000
 set_option maxRecDepth 6000
 attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.decode
 
-/-- A tile falls through to the next copy unless it closes a quartet. -/
-def tilePC (b : Nat) := if b=1024 then wordPC 231317 else wordPC (181074+12560*(b%4))
-def tailPrice (b : Nat) := if b%4=3 then (if b=1023 then 2 else 3) else 0
+/-- Start at copy 2 for four tiles, then repeat all six copies 170 times. -/
+def tilePC (b : Nat) := if b=1024 then wordPC 256438 else wordPC (181075+12560*((b+2)%6))
+def tailPrice (b : Nat) := if (b+2)%6=5 then (if b=1023 then 2 else 3) else 0
 def nextPC (b : Nat) := tilePC (b+1)
-def atEdge (t : MachineState) (b : Nat) := if b%4=3 then seq t tailOps else t
+def atEdge (t : MachineState) (b : Nat) := if (b+2)%6=5 then seq t tailOps else t
 def tailState (t : MachineState) (b : Nat) := (atEdge t b).setPC (nextPC b)
 
 /-- One tile of the lane loop: the 64 lanes followed directly by the loop edge. -/
@@ -61,7 +61,7 @@ theorem tail_entry (u : MachineState) (b : Nat) (e : Node.Entry u (firstG b+64) 
   apply e.pointers r v
   cases r <;> exact h
 
-private theorem branch_run (v : MachineState) (b : Nat) (hb : b<1024) (edge : b%4=3) (pc : v.pc=wordPC 231315)
+private theorem branch_run (v : MachineState) (b : Nat) (hb : b<1024) (edge : (b+2)%6=5) (pc : v.pc=wordPC 256436)
     (x10 : v.getReg .x10=BitVec.ofNat 64 ((4831905960+4194304*(b+1))/64))
     (x24 : v.getReg .x24=BitVec.ofNat 64 142606336) :
     Runs Group.img v (Pure.pure (v.setPC (nextPC b))) (if b=1023 then 1 else 2) 0 := by
@@ -74,24 +74,24 @@ private theorem branch_run (v : MachineState) (b : Nat) (hb : b<1024) (edge : b%
     simp only [tailPrice,nextPC,tilePC,ite_eq_left edge,ite_eq_left last,ite_eq_left end_]
     rw [Nat.add_comm 1 fuel,execute_ordinary_step Group.img _ v _ _ true op br];rfl
   · simp only [ite_eq_right last] at br
-    let u := v.setPC (wordPC 231316)
+    let u := v.setPC (wordPC 256437)
     have j := lane_back_fetch u rfl
     have k := lane_back_step u rfl
     simp only [tailPrice,nextPC,tilePC,ite_eq_left edge,ite_eq_right last,ite_eq_right (show b+1≠1024 by omega)]
-    rw [show (b+1)%4=0 by omega]
+    rw [show (b+1+2)%6=0 by omega]
     rw [show 2+fuel=(fuel+1)+1 by omega,execute_ordinary_step Group.img _ v u _ true op br,
       execute_ordinary_step Group.img _ u _ _ true j k]
     simp only [bind_assoc,pure_bind];apply bind_congr;intro z;apply congrArg Pure.pure
     cases z;simp [Execution.charge,instructionCycles] <;> omega
 
 private theorem edge_run (u : MachineState) (b : Nat) (hb : b<1024)
-    (edge : b%4=3) (pc : u.pc=wordPC 231314)
+    (edge : (b+2)%6=5) (pc : u.pc=wordPC 256435)
     (e : Node.Entry u (firstG b+64) 64 none)
     (bound : u.getReg .x24=W 142606336) :
     Runs Group.img u (Pure.pure (tailState u b)) (0+tailPrice b) 0 := by
   have st := Straight.run Group.img u tailOps (pc ▸ tail_site)
   let v := seq u tailOps
-  have vpc : v.pc=wordPC 231315 := by rw [seq_pc,pc];rfl
+  have vpc : v.pc=wordPC 256436 := by rw [seq_pc,pc];rfl
   have ent := tail_entry u b e
   have x14 : u.getReg .x14=BitVec.ofNat 64 (4831905960+4194304*(b+1)) := by
     have h := ent.pointers .x14 ⟨.reply,BitVec.ofNat 64 (replyBias 0)⟩ rfl
@@ -104,7 +104,11 @@ private theorem edge_run (u : MachineState) (b : Nat) (hb : b<1024)
   have x10 : v.getReg .x10=BitVec.ofNat 64 ((4831905960+4194304*(b+1))/64) := by
     change u.getReg .x14 >>> (6:Nat)=_
     rw [x14];apply BitVec.eq_of_toNat_eq
-    rw [BitVec.toNat_ushiftRight,BitVec.toNat_ofNat,BitVec.toNat_ofNat,Nat.shiftRight_eq_div_pow];omega
+    clear edge
+    have fit : 4831905960+4194304*(b+1)<2^64 := by omega
+    have small : (4831905960+4194304*(b+1))/64<2^64 := by omega
+    rw [BitVec.toNat_ushiftRight,BitVec.toNat_ofNat,BitVec.toNat_ofNat,Nat.shiftRight_eq_div_pow,
+      Nat.mod_eq_of_lt fit, Nat.mod_eq_of_lt small]
   have x24 : v.getReg .x24=BitVec.ofNat 64 142606336 := bound
   have br := branch_run v b hb edge vpc x10 x24
   have all := compose (next:=fun _ => Pure.pure (tailState u b)) st
@@ -114,12 +118,12 @@ private theorem edge_run (u : MachineState) (b : Nat) (hb : b<1024)
   by_cases last : b=1023 <;> simpa [last,tailOps,tailState,atEdge,edge] using all
 
 theorem tail_run (u : MachineState) (b : Nat) (hb : b<1024)
-    (after : u.pc=wordPC (181074+12560*(b%4)+12560))
+    (after : u.pc=wordPC (181075+12560*((b+2)%6)+12560))
     (e : Node.Entry u (firstG b+64) 64 none)
     (bound : u.getReg .x24=W 142606336) :
     Runs Group.img u (Pure.pure (tailState u b)) (0+tailPrice b) 0 := by
-  by_cases edge : b%4=3
-  · have pc : u.pc=wordPC 231314 := by rw [after,edge]
+  by_cases edge : (b+2)%6=5
+  · have pc : u.pc=wordPC 256435 := by rw [after,edge]
     exact edge_run u b hb edge pc e bound
   · have pc : u.pc=nextPC b := by
       rw [after,nextPC,tilePC,ite_eq_right (by omega)]
@@ -132,7 +136,7 @@ theorem lanes_run (b : Nat) (hb : b<1024) (s : MachineState) (r : LAt s b) :
     Runs Group.img s (lanes b s) (12560+(0+tailPrice b)) 4032 := by
   have lo : 65536≤firstG b := by unfold firstG;omega
   have hi : firstG b+64≤131072 := by unfold firstG;omega
-  let copy : Fin 4 := ⟨b%4,by omega⟩
+  let copy : Fin 6 := ⟨(b+2)%6,by omega⟩
   have pc0 : s.pc=wordPC (GroupCode.startWord copy 0) := by rw [r.pc,tilePC,ite_eq_right (by omega)];rfl
   have a := Group.lane_run copy (firstG b) 0 64 s lo hi (by decide) r.entry r.stride pc0
   rw [show Group.laneSteps 0 64=12560 by decide,show 63*64=4032 by decide] at a
@@ -140,7 +144,7 @@ theorem lanes_run (b : Nat) (hb : b<1024) (s : MachineState) (r : LAt s b) :
   apply compose a
   intro u hit
   have post := Group.lane_post (firstG b) 0 64 s u lo hi (by decide) r.entry r.stride hit
-  have upc : u.pc=wordPC (181074+12560*(b%4)+12560) := by
+  have upc : u.pc=wordPC (181075+12560*((b+2)%6)+12560) := by
     rw [post.pc,pc0,wordPC,wordPC,show Group.laneSteps 0 64=12560 by decide]
     unfold Group.W64word;rw [←BitVec.ofNat_add];apply congrArg
     dsimp [GroupCode.startWord,copy];omega

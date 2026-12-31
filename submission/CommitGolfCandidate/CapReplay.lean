@@ -82,7 +82,7 @@ theorem cap_replay_query_bound {height : Nat} (view : CapView height) (proof : L
       · simp only [capReplayQ, h, ↓reduceIte, capCalls]
         trivial
 
-/-- Arbitrary accepted cap proofs admit a paid replay trace containing every
+/-- Arbitrary accepted cap proofs have a paid replay trace containing every
 known leaf's authentication path to the accepted root. -/
 theorem cap_accepted_replay_path (oracle : Oracle) {height : Nat}
     (view : CapView height) (proof rest : List Digest) (root : Digest)

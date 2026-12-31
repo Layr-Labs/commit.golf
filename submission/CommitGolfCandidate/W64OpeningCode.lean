@@ -71,22 +71,24 @@ def jumpTable : List Instr := (List.range K).map fun m => .JAL .x0 (jumpOff m)
 
 def emptyTail : List Instr := [.ADDI .x20 .x15 0,.JAL .x0 2047156]
 
+/-- Rebuild the table pointer as (2^21 − 2) × 2^15. The first writer head
+    supplies x12 and x13, and phase zero starts without a carry in x4. -/
 def epilogue : List Instr := [.ADDI .x20 .x15 0,.ADDI .x21 .x15 0,.LUI .x26 1,.ADDI .x27 .x0 256,.ADDI .x10 .x0 1024,
-  .ADDI .x12 .x0 1536,.ADDI .x11 .x0 200,.ADDI .x13 .x0 1,.ADDI .x4 .x0 4095,.ADDI .x23 .x0 1,.LUI .x19 512,
-  .SLLI .x2 .x4 44,.SRLI .x2 .x2 28,
+  .ADDI .x11 .x0 200,.ADDI .x23 .x0 1,.LUI .x19 512,
+  .ADDI .x2 .x19 4094,.SLLI .x2 .x2 15,
   .SLLI .x22 .x19 11,.ADDI .x19 .x19 132,.ADDI .x9 .x22 32,.ADD .x25 .x9 .x26,.LUI .x24 131072,.ADD .x24 .x25 .x24,
   .ADD .x22 .x22 .x24,.LUI .x8 65536,.ADD .x8 .x22 .x8,
-  .SRLI .x1 .x4 48,.LD .x31 .x22 8,.SD .x10 .x31 8,.LD .x31 .x22 16,.SD .x10 .x31 16,.LD .x31 .x22 24,.SD .x10 .x31 24,
-  .JAL .x0 2060860]
+  .LD .x31 .x22 8,.SD .x10 .x31 8,.LD .x31 .x22 16,.SD .x10 .x31 16,.LD .x31 .x22 24,.SD .x10 .x31 24,
+  .JAL .x0 2060876]
 
-def pad : List Instr := List.replicate (V-(E+30)) nop
+def pad : List Instr := List.replicate (V-(E+26)) nop
 
 abbrev appended := prologue ++ dispatch ++ oddOps ++ jumpTable ++ emptyTail ++ copies ++ latch ++ epilogue ++
   pad ++ variants
 
 theorem shape : prologue.length=34 ∧ dispatch.length=1 ∧ oddOps.length=7 ∧
     jumpTable.length=K ∧ emptyTail.length=2 ∧ (variantRest 0).count .ECALL=30 ∧
-    latch.length=3 ∧ epilogue.length=30 ∧ appended.length=N-12329 := by
+    latch.length=3 ∧ epilogue.length=26 ∧ appended.length=N-12329 := by
   decide +kernel
 
 theorem rest_length : ∀ v : Fin 64, (variantRest v.val).length=119 := by decide +kernel

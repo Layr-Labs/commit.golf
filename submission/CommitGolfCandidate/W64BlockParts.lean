@@ -12,7 +12,7 @@ set_option maxRecDepth 8000
 attribute [local irreducible] execute readBuffer writeBits ArtifactEncoding.decode
 /-- x2 is -32 pages. Its high fourteen bits supply the mask without a separate LUI. -/
 def constOps : List Cmd := [
-  .lui .x8 16, .lui .x19 17, .lui .x23 18, .lui .x25 19,
+  .lui .x8 16, .lui .x23 18, .lui .x25 19,
   .lui .x26 20, .lui .x27 21, .lui .x29 22, .lui .x30 23,
   .lui .x4 24, .lui .x7 25, .lui .x6 26, .lui .x9 27,
   .lui .x18 28, .lui .x20 29, .lui .x21 30, .lui .x22 31,
@@ -21,11 +21,11 @@ def constOps : List Cmd := [
   .lui .x3 35456, .addi .x3 .x3 4064, .lui .x17 36096, .addi .x17 .x17 4064,
   .lui .x28 32896, .lui .x31 33536, .lui .x15 34176, .lui .x24 34816]
 
-/-- Run once after the leaf loop: derive the first tile's reply cursor from the final
-message cursor `x10`, put `x12` one root below the first arena from the bound `x15`,
-and load the lane constants. -/
+/-- Initialize the first reply cursor from the leaf loop's slot pointer in x20.
+Loading the lane constant in x19 first lets us reuse its 17-page offset.
+The bound in x15 places x12 one root below the first arena. -/
 def initOps : List Cmd := [
-  .lui .x14 131088, .addi .x14 .x14 2160, .add .x14 .x14 .x10,
+  .lui .x19 17, .add .x14 .x19 .x20, .addi .x14 .x14 2168,
   .lui .x12 513, .add .x12 .x12 .x15] ++ constOps
 
 /-- Scale the cursor only at the loop edge, keeping x24 free for the odd bank. -/
@@ -58,9 +58,9 @@ private theorem listed_of (ip : Nat) (cs : List Cmd) (end_ : ip+cs.length≤2620
 
 theorem init_site : Listed (Artifact.submission.image .commit) (wordPC 181040) (ops initOps) :=
   listed_of _ _ (by decide) (by decide +kernel)
-theorem tail_site : Listed (Artifact.submission.image .commit) (wordPC 231314) (ops tailOps) :=
+theorem tail_site : Listed (Artifact.submission.image .commit) (wordPC 256435) (ops tailOps) :=
   listed_of _ _ (by decide) (by decide +kernel)
-theorem upInit_site : Listed (Artifact.submission.image .commit) (wordPC 231317) (ops upInit) :=
+theorem upInit_site : Listed (Artifact.submission.image .commit) (wordPC 256438) (ops upInit) :=
   listed_of _ _ (by decide) (by decide +kernel)
 
 end CommitGolfCandidate.W64.Block

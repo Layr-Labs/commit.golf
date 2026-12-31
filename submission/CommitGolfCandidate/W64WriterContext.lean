@@ -228,21 +228,21 @@ theorem safe_split (s : MachineState) (xs ys : List Row) (h : safeRows (xs++ys) 
   | cons x xs ih => exact ih _ h.2
 
 /-- Donor rows 0, 1, 2, 713..731, which W64 does not execute (its prologue and epilogue do their live work)… -/
-abbrev headRows := (headerRows++cursorRows).take 22
-/-- …and donor rows 732..739 and 4096, which W64 executes from its epilogue's jump. -/
-abbrev tailRows := (headerRows++cursorRows).drop 22
+abbrev headRows := (headerRows++cursorRows).take 23
+/-- …and donor rows 733..739 and 4096, which W64 executes from its epilogue's jump. -/
+abbrev tailRows := (headerRows++cursorRows).drop 23
 
 theorem head_rows : headRows=[(0,.ADDI .x20 .x15 0),(1,.ADDI .x21 .x15 0),(2,.BNE .x16 .x0 2844),
     (713,.ADDI .x8 .x13 0),(714,.ADDI .x9 .x12 0),(715,.LUI .x18 2),(716,.LUI .x19 1024),
     (717,.LUI .x6 131072),(718,.ADD .x24 .x9 .x6),(719,.SLLI .x6 .x6 3),(720,.ADD .x22 .x24 .x6),
     (721,.ADDI .x23 .x0 1),(722,.SLLI .x25 .x16 3),(723,.LUI .x26 1),(724,.ADDI .x27 .x0 256),
     (725,.ADDI .x10 .x0 1024),(726,.ADDI .x12 .x0 1536),(727,.ADDI .x11 .x0 200),(728,.ADDI .x13 .x0 1),
-    (729,.ADDI .x4 .x0 4095),(730,.ADDI .x14 .x8 0),(731,.ADD .x17 .x8 .x25)] := rfl
+    (729,.ADDI .x4 .x0 4095),(730,.ADDI .x14 .x8 0),(731,.ADD .x17 .x8 .x25),(732,.SRLI .x1 .x4 48)] := rfl
 
-/-- The donor's state at row 732. -/
+/-- The donor's state at row 733. -/
 def pre6 (s : MachineState) := walkRows s headRows
 
-theorem pre6_pc (s : MachineState) (pc : s.pc=address 0) (nz : s.getReg .x16≠0#64) : (pre6 s).pc=address 732 := by
+theorem pre6_pc (s : MachineState) (pc : s.pc=address 0) (nz : s.getReg .x16≠0#64) : (pre6 s).pc=address 733 := by
   have z (t : MachineState) : t.getReg .x0=0 := rfl
   rw [pre6,head_rows]
   simp [walkRows,execInstrBr,Opening.getReg_setReg,MachineState.getReg_setPC,pc_of_set,pc,nz,z,address] <;> decide
@@ -264,6 +264,7 @@ def at732 (s : MachineState) (q : Reg) : Word :=
   if q=.x23 then 1 else if q=.x25 then s.getReg .x16 <<< (3:Nat) else
   if q=.x26 then 4096 else if q=.x27 then 256 else if q=.x10 then 1024 else if q=.x12 then 1536 else
   if q=.x11 then 200 else if q=.x13 then 1 else if q=.x4 then 18446744073709551615 else
+  if q=.x1 then 65535 else
   if q=.x14 then s.getReg .x13 else if q=.x17 then s.getReg .x13+(s.getReg .x16 <<< (3:Nat)) else s.getReg q
 
 theorem pre6_regs (s : MachineState) (q : Reg) (h : q≠.x18) : (pre6 s).getReg q=at732 s q := by
@@ -272,10 +273,10 @@ theorem pre6_regs (s : MachineState) (q : Reg) (h : q≠.x18) : (pre6 s).getReg 
   have e2 : ∀ t : MachineState, walkRows t (headRows.drop 3)=
       execInstrBr (execInstrBr (execInstrBr (execInstrBr (execInstrBr (execInstrBr (execInstrBr (execInstrBr (execInstrBr
       (execInstrBr (execInstrBr (execInstrBr (execInstrBr (execInstrBr (execInstrBr (execInstrBr (execInstrBr (execInstrBr
-      (execInstrBr t (.ADDI .x8 .x13 0)) (.ADDI .x9 .x12 0)) (.LUI .x18 2)) (.LUI .x19 1024))
+      (execInstrBr (execInstrBr t (.ADDI .x8 .x13 0)) (.ADDI .x9 .x12 0)) (.LUI .x18 2)) (.LUI .x19 1024))
       (.LUI .x6 131072)) (.ADD .x24 .x9 .x6)) (.SLLI .x6 .x6 3)) (.ADD .x22 .x24 .x6)) (.ADDI .x23 .x0 1))
       (.SLLI .x25 .x16 3)) (.LUI .x26 1)) (.ADDI .x27 .x0 256)) (.ADDI .x10 .x0 1024)) (.ADDI .x12 .x0 1536))
-      (.ADDI .x11 .x0 200)) (.ADDI .x13 .x0 1)) (.ADDI .x4 .x0 4095)) (.ADDI .x14 .x8 0)) (.ADD .x17 .x8 .x25) := by
+      (.ADDI .x11 .x0 200)) (.ADDI .x13 .x0 1)) (.ADDI .x4 .x0 4095)) (.ADDI .x14 .x8 0)) (.ADD .x17 .x8 .x25)) (.SRLI .x1 .x4 48) := by
     intro t;rw [head_rows];rfl
   have z (t : MachineState) : t.getReg .x0=0 := rfl
   rw [e,e2]
@@ -290,13 +291,14 @@ theorem pre6_regs (s : MachineState) (q : Reg) (h : q≠.x18) : (pre6 s).getReg 
     bq .x12 (by decide) (by decide),bq .x13 (by decide) (by decide),bq .x16 (by decide) (by decide),signExtend12] at h ⊢ <;>
     first | rfl | decide | (apply bq <;> decide) | skip
 
-/-- The registers W64 leaves out of the relation at row 732: the loop's scratch, stride, pair base and end pointer, and
+/-- The registers W64 leaves out of the relation at row 733: the loop's scratch, stride, pair base and end pointer, and
 `s2`, which donor row 715 sets to 8192 and nothing reads before the loop writes it; and `a4`, which donor row 730
-sets to `s0` but which neither the remaining header rows nor the writer's invariant `Ready` reads. -/
-abbrev dirty : List Reg := [.x18,.x7,.x28,.x29,.x30,.x31,.x14,.x1,.x3,.x6,.x16,.x25]
+sets to `s0` but which neither the remaining header rows nor the writer's invariant `Ready` reads.
+The first position has no incoming carry (x4) and writes x12 and x13 before its first call. -/
+abbrev dirty : List Reg := [.x18,.x7,.x28,.x29,.x30,.x31,.x14,.x1,.x3,.x6,.x16,.x25,.x4,.x12,.x13]
 
-/-- The registers `RelOn` leaves out after donor rows 732..739 and 4096: none of them is in `Ready`. -/
-abbrev outAfter : List Reg := [.x18,.x7,.x28,.x29,.x30,.x14,.x3,.x6,.x16]
+/-- The registers `RelOn` leaves out after donor rows 733..739 and 4096..4099: none of them is in `Ready`. -/
+abbrev outAfter : List Reg := [.x18,.x7,.x28,.x29,.x30,.x14,.x1,.x3,.x6,.x16,.x4,.x12,.x13]
 
 theorem tail_clean : cleanRows dirty tailRows=true := by decide
 theorem tail_out : finalOut dirty tailRows=outAfter := by decide

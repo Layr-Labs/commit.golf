@@ -35,7 +35,7 @@ theorem turn_run (w : Nat) (hw : w = uWidth) (n k : Nat) (s : MachineState) (lim
   have regs := base_cursor_row s ent.base ent.cur
   have a : Runs Group.img s (rows w n s) (6 * w) w := by
     intro fuel
-    rw [run_rows 0 n w fuel s (by subst hw; omega) (by omega) hbounds.1 regs.toParentRegs regs.mask (by simpa using pc)]
+    rw [run_rows 2 n w fuel s (by subst hw; unfold uWidth rowWidth; decide) (by omega) hbounds.1 regs.toParentRegs regs.mask (by exact pc)]
     rw [show 13 * w = 6 * w + 7 * w by omega]
   rw [show turn n (k + 1) s = (do let t ← rows w n s; return passEndState (k + 1) t) by subst hw; rfl]
   change Runs _ _ _ _ (w + 0)

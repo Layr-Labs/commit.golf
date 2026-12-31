@@ -52,9 +52,9 @@ def rows : Nat → Nat → MachineState → OracleComp World MachineState
     let y ← World.query (.inr (.inl (parentInput s n)))
     rows k (n-1) (after s n y)
 
-theorem run_rows (j n k fuel : Nat) (s : MachineState) (inside : j+k≤uWidth)
+theorem run_rows (j n k fuel : Nat) (s : MachineState) (inside : j+k≤rowWidth)
     (bound : n<2^24) (low : k≤n) (r : ParentRegs s n) (mask : s.getReg .x1=16383)
-    (pc : s.pc=wordPC (headWord+6*j)) :
+    (pc : s.pc=wordPC (rowWord+6*j)) :
     let im := Artifact.submission.image .commit
     execute im (6*k+fuel) s true =
       (do let t ← rows k n s;let z ← execute im fuel t true;return z.charge (13*k) k) := by
@@ -66,7 +66,7 @@ theorem run_rows (j n k fuel : Nat) (s : MachineState) (inside : j+k≤uWidth)
       row_execution im s n (6*k+fuel) _ pc (by omega) r mask (delivered_row j (by omega))]
     simp only [rows,bind_assoc]
     apply bind_congr;intro y
-    have ip : (after s n y).pc=wordPC (headWord+6*(j+1)) := by
+    have ip : (after s n y).pc=wordPC (rowWord+6*(j+1)) := by
       rw [next_pc s n y _ pc];congr 1 <;> omega
     rw [ih (j+1) (n-1) (after s n y) (by omega) (by omega) (by omega) (next_regs' _ _ _ (by omega) r)
       ((keeps _ _ _ .x1 (by decide) (by decide) (by decide)).trans mask) ip]

@@ -22,8 +22,8 @@ structure WordsAt (image : Image) (pc : Word) : Prop where
   source : ∀ s : MachineState, s.pc=pc+16 → fetch image s=some (.base (.ADDI .x10 .x10 4032))
   target : ∀ s : MachineState, s.pc=pc+20 → fetch image s=some (.base (.ADDI .x12 .x12 4064))
 
-private theorem decode_site (j : Nat) (hj : j<uWidth) (k : Fin 6) :
-    Manifest.decodeBase (raw (headWord+(6*j+k.val))) = some (body[k.val]?.getD .EBREAK) := by
+private theorem decode_site (j : Nat) (hj : j<rowWidth) (k : Fin 6) :
+    Manifest.decodeBase (raw (rowWord+(6*j+k.val))) = some (body[k.val]?.getD .EBREAK) := by
   have h := body_sites (6*j+k.val) (by have := k.isLt;omega)
   change raw _ = (match (6*j+k.val)%6 with
     | 0 => (0x73:BitVec 32) | 1 => 0x01c65f83 | 2 => 0x001fffb3 | 3 => 0x01f62e23 | 4 => 0xfc050513 | _ => 0xfe060613) at h
@@ -32,11 +32,11 @@ private theorem decode_site (j : Nat) (hj : j<uWidth) (k : Fin 6) :
   generalize k.val=x at *
   interval_cases x <;> decide +kernel
 
-private theorem fetch_row_word (j : Nat) (hj : j<uWidth) (k : Fin 6)
-    (s : MachineState) (pc : s.pc=wordPC (headWord+6*j)+BitVec.ofNat 64 (4*k.val)) :
+private theorem fetch_row_word (j : Nat) (hj : j<rowWidth) (k : Fin 6)
+    (s : MachineState) (pc : s.pc=wordPC (rowWord+6*j)+BitVec.ofNat 64 (4*k.val)) :
     fetch (Artifact.submission.image .commit) s=some (.base (body[k.val]?.getD .EBREAK)) := by
-  have span : headWord+6*uWidth≤262057 := by decide +kernel
-  let ix := headWord+(6*j+k.val)
+  have span : rowWord+6*rowWidth≤261995 := by decide +kernel
+  let ix := rowWord+(6*j+k.val)
   have fit : ix<262068 := by have := k.isLt;dsimp [ix];omega
   have atIx : s.pc=wordPC ix := by
     rw [pc,wordPC,wordPC,←BitVec.ofNat_add]
@@ -49,8 +49,8 @@ private theorem fetch_row_word (j : Nat) (hj : j<uWidth) (k : Fin 6)
   | none => simp [e] at dec
   | some op => cases op <;> simp_all
 
-theorem delivered_row (j : Nat) (hj : j<uWidth) :
-    WordsAt (Artifact.submission.image .commit) (wordPC (headWord+6*j)) := by
+theorem delivered_row (j : Nat) (hj : j<rowWidth) :
+    WordsAt (Artifact.submission.image .commit) (wordPC (rowWord+6*j)) := by
   constructor
   · intro s pc;exact fetch_row_word j hj ⟨0,by decide⟩ s (by simpa using pc)
   · exact fetch_row_word j hj ⟨1,by decide⟩

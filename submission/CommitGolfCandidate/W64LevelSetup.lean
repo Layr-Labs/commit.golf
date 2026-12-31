@@ -22,13 +22,6 @@ theorem word_site (i : Nat) (op : Instr) (h : i < 262068) (dec : Manifest.decode
   | none => simp [e] at dec
   | some v => cases v <;> simp_all
 
-theorem entry_fetch (s : MachineState) (pc : s.pc = wordPC entryWord) :
-    fetch Group.img s = some (.base (.JAL .x0 entryImm)) :=
-  word_site entryWord _ (by decide) entry_site s pc
-
-theorem entry_target : wordPC entryWord + signExtend21 entryImm = wordPC headWord := by
-  decide +kernel
-
 theorem base_cursor_row (s : MachineState) {n : Nat} (r : BaseRegs s) (cur : Cursor s n) :
     RowRegs s false n 0 :=
   { toBaseRegs := r

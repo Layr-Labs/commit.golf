@@ -125,7 +125,7 @@ theorem lane_post (g l k : Nat) (s t : MachineState) (lo : 65536≤g) (hi : g+k�
         exact apart _ (by omega))).trans (p.outside _ _ fit (apart 0 (by omega)))
     · simpa only [show g+1+k=g+(k+1) by omega,show l+1+k=l+(k+1) by omega] using q.entry
 
-theorem lane_run (copy : Fin 4) (g l k : Nat) (s : MachineState) (lo : 65536≤g) (hi : g+k≤131072)
+theorem lane_run (copy : Fin 6) (g l k : Nat) (s : MachineState) (lo : 65536≤g) (hi : g+k≤131072)
     (bound : l+k≤64) (r : Entry s g l none) (stride : s.getReg .x16=262144) (pc : s.pc=wordPC (GroupCode.startWord copy l)) :
     Runs img s (laneTrace g l k s) (laneSteps l k) (63*k) := by
   induction k generalizing g l s with

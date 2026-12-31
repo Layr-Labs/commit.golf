@@ -23,11 +23,13 @@ theorem physical (o : Oracle) (m : Message) (k : Key) :
     change (_,_)∈support (o.run (Outer.outer 0 1024 (start m k)));rw [Outer.counted_outer _ _ _ _ (by decide)];simp [s0,mid]
   have r0:=Outer.outer_post 0 1024 (start m k) s0 (by decide) (begin_regs m k) hit0
   have good0:=Outer.outer_content o m k 0 1024 (start m k) (by decide) (begin_regs m k) (begin_good o m k)
-  let s1:=seq s0 Block.initOps
+  let s1:=laneStart s0
+  have entered (w : Nat) : memoryView s1 w=memoryView (seq s0 Block.initOps) w :=
+    MachineState.getMem_setPC
   have r1:=init_lat s0 r0
   have good1 : Grouped.Good o k m s1.getReg (memoryView s1) (Tile.first 1024) :=
     good_after_parents o k m s0.getReg s1.getReg (memoryView s0) (memoryView s1) _ (by decide) (by decide) good0
-      (fun w top low _ => Straight.outside s0 Block.initOps w low top)
+      (fun w top low _ => (entered w).trans (Straight.outside s0 Block.initOps w low top))
   let s:=stage o m k
   have hit : s∈support (Block.louter 0 1024 s1) := by
     apply writer_support (o.world.withAddCost Oracle.callCost) _ (s,(4032*1024:Nat))

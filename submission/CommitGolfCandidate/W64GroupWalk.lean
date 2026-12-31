@@ -10,9 +10,9 @@ open CommitGolf RiscvZkvm.Rv64 TwoPermutationPrototype.RV64 W64.Slots
 set_option Elab.async false
 set_option autoImplicit false
 set_option maxRecDepth 8192
-set_option maxHeartbeats 1800000
+set_option maxHeartbeats 3600000
 
-theorem decoded (copy : Fin 4) (l : Fin 64) (j : Nat) (hj : j<GroupCode.width l.val) :
+theorem decoded (copy : Fin 6) (l : Fin 64) (j : Nat) (hj : j<GroupCode.width l.val) :
     Manifest.decodeBase (GroupCode.delivered copy l.val j) =
       some ((instructions l.val none (schedule l.val))[j]?.getD .EBREAK) := by
   have yes : testedLane l.val=true := by
@@ -84,12 +84,14 @@ theorem decoded (copy : Fin 4) (l : Fin 64) (j : Nat) (hj : j<GroupCode.width l.
     · exact lane62
     · exact lane63
   simp only [testedLane,Bool.and_eq_true,List.all_eq_true,beq_iff_eq] at yes
-  obtain ⟨⟨⟨dec,one⟩,two⟩,three⟩ := yes.2 j (List.mem_range.mpr hj)
+  obtain ⟨⟨⟨⟨⟨dec,one⟩,two⟩,three⟩,four⟩,five⟩ := yes.2 j (List.mem_range.mpr hj)
   fin_cases copy
   · exact dec
   · exact (congrArg Manifest.decodeBase one).trans dec
   · exact (congrArg Manifest.decodeBase two).trans dec
   · exact (congrArg Manifest.decodeBase three).trans dec
+  · exact (congrArg Manifest.decodeBase four).trans dec
+  · exact (congrArg Manifest.decodeBase five).trans dec
 
 end CommitGolfCandidate.W64.Pointers
 
@@ -244,7 +246,7 @@ theorem walk_run (im : Image) (g l : Nat) (prev : Option Op) (ops : List Op) (s 
     rw [response_pc]
     exact c.2
 
-theorem listed_schedule (copy : Fin 4) (lane : Fin 64) :
+theorem listed_schedule (copy : Fin 6) (lane : Fin 64) :
     Listed (Artifact.submission.image .commit) (wordPC (GroupCode.startWord copy lane.val))
       (instructions lane.val none (schedule lane.val)) := by
   have length : ∀ l : Fin 64, (instructions l.val none (schedule l.val)).length=GroupCode.width l.val := by decide +kernel

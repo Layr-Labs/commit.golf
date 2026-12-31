@@ -5,9 +5,9 @@ open CommitGolf RiscvZkvm.Rv64 TwoPermutationPrototype.RV64 W64.Slots
 set_option Elab.async false
 set_option autoImplicit false
 set_option maxRecDepth 8192
-set_option maxHeartbeats 1800000
+set_option maxHeartbeats 3600000
 
-/-- Packed-image checks for lanes 43–63 in all four placements. -/
+/-- Packed-image checks for lanes 43–63 in all six placements. -/
 theorem lane43 : testedLane 43=true := by decide +kernel
 theorem lane44 : testedLane 44=true := by decide +kernel
 theorem lane45 : testedLane 45=true := by decide +kernel

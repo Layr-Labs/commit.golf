@@ -3,7 +3,7 @@ import CommitGolfCandidate.W64WriterStart
 
 set_option pp.maxSteps 180
 
--- W64EpilogueRows: the epilogue's copies of donor rows 732..738, its jump to row 4096, and row 4096
+-- W64EpilogueRows compares the two epilogues after eliminating unused register initializations.
 namespace CommitGolfCandidate.W64.EpilogueRows
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 TwoPermutationPrototype TwoPermutationPrototype.RV64
 open TwoPermutationPrototype.GroupedOpening
@@ -13,35 +13,31 @@ set_option maxHeartbeats 3000000
 set_option maxRecDepth 100000
 set_option autoImplicit false
 
-/-- Donor rows 732..738: the table-entry mask and the three key words of the generator input. -/
-def keyOps : List Instr := [.SRLI .x1 .x4 48,.LD .x31 .x22 8,.SD .x10 .x31 8,.LD .x31 .x22 16,.SD .x10 .x31 16,
+/-- Donor rows 733..738 copy the three key words of the generator input. -/
+def keyOps : List Instr := [.LD .x31 .x22 8,.SD .x10 .x31 8,.LD .x31 .x22 16,.SD .x10 .x31 16,
   .LD .x31 .x22 24,.SD .x10 .x31 24]
 
 def rowsFrom : Nat → List Instr → List Row
   | _,[] => []
   | i,op::ops => (i,op)::rowsFrom (i+1) ops
 
-/-- The epilogue's last eight words (13166..13173). -/
-def newTailRows : List Row := [(13173,.JAL .x0 2060860)]
-def oldTailRows : List Row := [(13172,.JAL .x0 2060848),(4096,.SRLI .x19 .x19 1),(4097,.ADDI .x19 .x19 132),(4098,.ADDI .x25 .x9 0),(4099,.SUB .x9 .x9 .x26)]
-def epiRows : List Row := rowsFrom 13166 keyOps ++ newTailRows
-def oldEpiRows : List Row := rowsFrom 13165 keyOps ++ oldTailRows
+/-- The epilogue's final jump at row 13169. -/
+def newTailRows : List Row := [(13169,.JAL .x0 2060876)]
+def oldTailRows : List Row := [(13168,.JAL .x0 2060864),(4096,.SRLI .x19 .x19 1),(4097,.ADDI .x19 .x19 132),(4098,.ADDI .x25 .x9 0),(4099,.SUB .x9 .x9 .x26)]
+def epiRows : List Row := rowsFrom 13163 keyOps ++ newTailRows
+def oldEpiRows : List Row := rowsFrom 13162 keyOps ++ oldTailRows
 
-theorem epi_eq : epiRows = rowsFrom 13166 keyOps ++ newTailRows := rfl
-theorem oldEpi_eq : oldEpiRows = rowsFrom 13165 keyOps ++ oldTailRows := rfl
+theorem epi_eq : epiRows = rowsFrom 13163 keyOps ++ newTailRows := rfl
+theorem oldEpi_eq : oldEpiRows = rowsFrom 13162 keyOps ++ oldTailRows := rfl
 
 theorem seq_val (s : MachineState) (cs : List Cmd) (q : Reg) (v : BitVec 64)
     (h : (Sym.sym cs).reg q = .val v) : (seq s cs).getReg q = v := by
   rw [Sym.reg s cs q (.val v) h]; rfl
 
-theorem old_x4 (s) : (midState s).getReg .x4 = 18446744073709551615#64 := by
-  apply seq_val s returnOps .x4; decide +kernel
 theorem old_x10 (s) : (midState s).getReg .x10 = 1024#64 := by
   apply seq_val s returnOps .x10; decide +kernel
 theorem old_x22 (s) : (midState s).getReg .x22 = 9126809632#64 := by
   apply seq_val s returnOps .x22; decide +kernel
-theorem new_x4 (s) : (seq s newReturnOps).getReg .x4 = 18446744073709551615#64 := by
-  apply seq_val s newReturnOps .x4; decide +kernel
 theorem new_x10 (s) : (seq s newReturnOps).getReg .x10 = 1024#64 := by
   apply seq_val s newReturnOps .x10; decide +kernel
 theorem new_x22 (s) : (seq s newReturnOps).getReg .x22 = 9126809632#64 := by
@@ -52,15 +48,9 @@ theorem new_mem (s : MachineState) : (seq s newReturnOps).mem=s.mem :=
 theorem old_mem (s : MachineState) : (midState s).mem=s.mem :=
   Straight.noStore s returnOps (by intro r j;simp [returnOps])
 
-theorem key_keep (j : Nat) (s : MachineState) (q : Reg) (h1 : q≠.x1) (h31 : q≠.x31) :
+theorem key_keep (j : Nat) (s : MachineState) (q : Reg) (h31 : q≠.x31) :
     (walkRows s (rowsFrom j keyOps)).getReg q = s.getReg q := by
   simp only [walkRows, rowsFrom, keyOps, List.foldl_cons, List.foldl_nil, execInstrBr, MachineState.setReg, MachineState.setPC, MachineState.setMem, MachineState.getReg, MachineState.getMem]
-  split_ifs <;> simp_all
-
-theorem key_x1v (j : Nat) (s : MachineState) (h4 : s.getReg .x4 = 18446744073709551615#64) :
-    (walkRows s (rowsFrom j keyOps)).getReg .x1 = 65535#64 := by
-  have h4' : s.regs .x4 = 18446744073709551615#64 := h4
-  simp only [walkRows, rowsFrom, keyOps, List.foldl_cons, List.foldl_nil, execInstrBr, MachineState.setReg, MachineState.setPC, MachineState.setMem, MachineState.getReg, MachineState.getMem, h4']
   split_ifs <;> simp_all
 
 theorem key_x31v (j : Nat) (s : MachineState) (h22 : s.getReg .x22 = 9126809632#64) (h10 : s.getReg .x10 = 1024#64) :
@@ -125,60 +115,51 @@ theorem final_reg (s : MachineState) (q : Reg) :
     (walkRows (seq s newReturnOps) epiRows).getReg q =
     (walkRows (midState s) oldEpiRows).getReg q := by
   have hn : walkRows (seq s newReturnOps) epiRows =
-      walkRows (walkRows (seq s newReturnOps) (rowsFrom 13166 keyOps)) newTailRows := by
+      walkRows (walkRows (seq s newReturnOps) (rowsFrom 13163 keyOps)) newTailRows := by
     rw [epi_eq, walk_join]
   have ho : walkRows (midState s) oldEpiRows =
-      walkRows (walkRows (midState s) (rowsFrom 13165 keyOps)) oldTailRows := by
+      walkRows (walkRows (midState s) (rowsFrom 13162 keyOps)) oldTailRows := by
     rw [oldEpi_eq, walk_join]
   rw [hn, ho, newtail_reg, tail_reg]
-  by_cases h1 : q = .x1
+  by_cases h31 : q = .x31
   · subst q
-    have hn1 := key_x1v 13166 (seq s newReturnOps) (new_x4 s)
-    have ho1 := key_x1v 13165 (midState s) (old_x4 s)
-    have htail : (seq (walkRows (midState s) (rowsFrom 13165 keyOps)) cursorCmds).getReg .x1 =
-        (walkRows (midState s) (rowsFrom 13165 keyOps)).getReg .x1 := by
+    have hn31 := key_x31v 13163 (seq s newReturnOps) (new_x22 s) (new_x10 s)
+    have ho31 := key_x31v 13162 (midState s) (old_x22 s) (old_x10 s)
+    have htail : (seq (walkRows (midState s) (rowsFrom 13162 keyOps)) cursorCmds).getReg .x31 =
+        (walkRows (midState s) (rowsFrom 13162 keyOps)).getReg .x31 := by
       simp only [cursorCmds, seq, Straight.step, Cmd.instr, List.foldl_cons, List.foldl_nil, execInstrBr, MachineState.setReg, MachineState.setPC, MachineState.getReg]
       split_ifs <;> simp_all
-    rw [hn1, htail, ho1]
-  · by_cases h31 : q = .x31
-    · subst q
-      have hn31 := key_x31v 13166 (seq s newReturnOps) (new_x22 s) (new_x10 s)
-      have ho31 := key_x31v 13165 (midState s) (old_x22 s) (old_x10 s)
-      have htail : (seq (walkRows (midState s) (rowsFrom 13165 keyOps)) cursorCmds).getReg .x31 =
-          (walkRows (midState s) (rowsFrom 13165 keyOps)).getReg .x31 := by
-        simp only [cursorCmds, seq, Straight.step, Cmd.instr, List.foldl_cons, List.foldl_nil, execInstrBr, MachineState.setReg, MachineState.setPC, MachineState.getReg]
-        split_ifs <;> simp_all
-      rw [hn31, htail, ho31]
-      simp [MachineState.getMem, new_mem s, old_mem s]
-    · have hnkeep := key_keep 13166 (seq s newReturnOps) q h1 h31
-      have hokeep := key_keep 13165 (midState s) q h1 h31
-      rw [hnkeep]
-      rw [new_eq_old s q, Straight.seq_append]
-      let tk := walkRows (midState s) (rowsFrom 13165 keyOps)
-      have hk : ∀ r, r≠.x1 → r≠.x31 → tk.getReg r=(midState s).getReg r :=
-        fun r a b => key_keep 13165 (midState s) r a b
-      have h9 := hk .x9 (by decide) (by decide)
-      have h19 := hk .x19 (by decide) (by decide)
-      have h25 := hk .x25 (by decide) (by decide)
-      have h26 := hk .x26 (by decide) (by decide)
-      have hq := hk q h1 h31
-      simp only [cursorCmds, seq, Straight.step, Cmd.instr, List.foldl_cons, List.foldl_nil,
-        execInstrBr, MachineState.setReg, MachineState.setPC, MachineState.getReg, tk] at h9 h19 h25 h26 hq ⊢
-      simp only [h9,h19,h25,h26,hq]
-      split_ifs <;> simp_all
+    rw [hn31, htail, ho31]
+    simp [MachineState.getMem, new_mem s, old_mem s]
+  · have hnkeep := key_keep 13163 (seq s newReturnOps) q h31
+    have hokeep := key_keep 13162 (midState s) q h31
+    rw [hnkeep]
+    rw [new_eq_old s q, Straight.seq_append]
+    let tk := walkRows (midState s) (rowsFrom 13162 keyOps)
+    have hk : ∀ r, r≠.x31 → tk.getReg r=(midState s).getReg r :=
+      fun r b => key_keep 13162 (midState s) r b
+    have h9 := hk .x9 (by decide)
+    have h19 := hk .x19 (by decide)
+    have h25 := hk .x25 (by decide)
+    have h26 := hk .x26 (by decide)
+    have hq := hk q h31
+    simp only [cursorCmds, seq, Straight.step, Cmd.instr, List.foldl_cons, List.foldl_nil,
+      execInstrBr, MachineState.setReg, MachineState.setPC, MachineState.getReg, tk] at h9 h19 h25 h26 hq ⊢
+    simp only [h9,h19,h25,h26,hq]
+    split_ifs <;> simp_all
 
 theorem final_mem (s : MachineState) :
     (walkRows (seq s newReturnOps) epiRows).mem =
     (walkRows (midState s) oldEpiRows).mem := by
   have hn : walkRows (seq s newReturnOps) epiRows =
-      walkRows (walkRows (seq s newReturnOps) (rowsFrom 13166 keyOps)) newTailRows := by
+      walkRows (walkRows (seq s newReturnOps) (rowsFrom 13163 keyOps)) newTailRows := by
     rw [epi_eq, walk_join]
   have ho : walkRows (midState s) oldEpiRows =
-      walkRows (walkRows (midState s) (rowsFrom 13165 keyOps)) oldTailRows := by
+      walkRows (walkRows (midState s) (rowsFrom 13162 keyOps)) oldTailRows := by
     rw [oldEpi_eq, walk_join]
   rw [hn, ho, newtail_mem, tail_mem]
-  have hmN := key_memv 13166 (seq s newReturnOps) (new_x22 s) (new_x10 s)
-  have hmO := key_memv 13165 (midState s) (old_x22 s) (old_x10 s)
+  have hmN := key_memv 13163 (seq s newReturnOps) (new_x22 s) (new_x10 s)
+  have hmO := key_memv 13162 (midState s) (old_x22 s) (old_x10 s)
   rw [hmN, hmO]
   simp [MachineState.getMem, new_mem s, old_mem s]
 
@@ -190,25 +171,25 @@ theorem rows_ops (i : Nat) (ops : List Instr) : (rowsFrom i ops).map Prod.snd=op
 theorem walk_ops (s : MachineState) (rows : List Row) : walkRows s rows=(rows.map Prod.snd).foldl execInstrBr s := by
   simp only [walkRows,List.foldl_map]
 
-theorem key_pc_new (s : MachineState) (hpc : (seq s newReturnOps).pc = wordPC 13166) :
-    (walkRows (seq s newReturnOps) (rowsFrom 13166 keyOps)).pc = wordPC 13173 := by
+theorem key_pc_new (s : MachineState) (hpc : (seq s newReturnOps).pc = wordPC 13163) :
+    (walkRows (seq s newReturnOps) (rowsFrom 13163 keyOps)).pc = wordPC 13169 := by
   rw [walk_ops, rows_ops]
   simp only [keyOps, walkRows, List.foldl_cons, List.foldl_nil, execInstrBr, MachineState.setReg, MachineState.setPC]
   rw [hpc]; decide
 
-theorem key_pc_old (s : MachineState) (hpc : (midState s).pc = wordPC 13165) :
-    (walkRows (midState s) (rowsFrom 13165 keyOps)).pc = wordPC 13172 := by
+theorem key_pc_old (s : MachineState) (hpc : (midState s).pc = wordPC 13162) :
+    (walkRows (midState s) (rowsFrom 13162 keyOps)).pc = wordPC 13168 := by
   rw [walk_ops, rows_ops]
   simp only [keyOps, walkRows, List.foldl_cons, List.foldl_nil, execInstrBr, MachineState.setReg, MachineState.setPC]
   rw [hpc]; decide
 
-theorem tail_pc_new (t : MachineState) (h : t.pc = wordPC 13173) :
+theorem tail_pc_new (t : MachineState) (h : t.pc = wordPC 13169) :
     (walkRows t newTailRows).pc = wordPC 4100 := by
   rw [newTailRows, walkRows, List.foldl_cons, List.foldl_nil]
   simp only [execInstrBr, MachineState.setReg, MachineState.setPC]
   rw [h]; decide
 
-theorem tail_pc_old (t : MachineState) (h : t.pc = wordPC 13172) :
+theorem tail_pc_old (t : MachineState) (h : t.pc = wordPC 13168) :
     (walkRows t oldTailRows).pc = wordPC 4100 := by
   simp only [oldTailRows, walkRows, List.foldl_cons, List.foldl_nil, execInstrBr, MachineState.setReg, MachineState.setPC]
   rw [h]; decide
@@ -216,8 +197,8 @@ theorem tail_pc_old (t : MachineState) (h : t.pc = wordPC 13172) :
 theorem final_pc (s : MachineState) (hpc : s.pc=wordPC 13144) :
     (walkRows (seq s newReturnOps) epiRows).pc =
     (walkRows (midState s) oldEpiRows).pc := by
-  have hn : (seq s newReturnOps).pc = wordPC 13166 := by rw [Straight.seq_pc, hpc]; decide
-  have ho : (midState s).pc = wordPC 13165 := by rw [Straight.seq_pc, hpc]; decide
+  have hn : (seq s newReturnOps).pc = wordPC 13163 := by rw [Straight.seq_pc, hpc]; decide
+  have ho : (midState s).pc = wordPC 13162 := by rw [Straight.seq_pc, hpc]; decide
   rw [epi_eq, oldEpi_eq, walk_join, walk_join]
   rw [tail_pc_new _ (key_pc_new s hn), tail_pc_old _ (key_pc_old s ho)]
 
@@ -330,94 +311,75 @@ theorem final_state_eq (s : MachineState) (hpc : s.pc=wordPC 13144) :
 theorem key_ord_all (t : MachineState) (h22 : t.getReg .x22 = 9126809632#64) (h10 : t.getReg .x10 = 1024#64)
     (op : Instr) (h : op ∈ keyOps) : ordinaryStep t (.base op) = some (execInstrBr t op) := by
   simp only [keyOps, List.mem_cons, List.not_mem_nil, or_false] at h
-  rcases h with rfl|rfl|rfl|rfl|rfl|rfl|rfl
+  rcases h with rfl|rfl|rfl|rfl|rfl|rfl
   all_goals rw [ord_iff _ _ (by decide)]
   all_goals simp only [memoryArgumentsValid, memAccess, accessValid, rangeValid, signExtend12, h22, h10]
   all_goals decide
 
 theorem key_step_pc (t : MachineState) (op : Instr) (h : op ∈ keyOps) : (execInstrBr t op).pc = t.pc + 4 := by
   simp only [keyOps, List.mem_cons, List.not_mem_nil, or_false] at h
-  rcases h with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> rfl
+  rcases h with rfl|rfl|rfl|rfl|rfl|rfl <;> rfl
 
 theorem key_step_x22 (t : MachineState) (op : Instr) (h : op ∈ keyOps) : (execInstrBr t op).getReg .x22 = t.getReg .x22 := by
   simp only [keyOps, List.mem_cons, List.not_mem_nil, or_false] at h
-  rcases h with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> rfl
+  rcases h with rfl|rfl|rfl|rfl|rfl|rfl <;> rfl
 
 theorem key_step_x10 (t : MachineState) (op : Instr) (h : op ∈ keyOps) : (execInstrBr t op).getReg .x10 = t.getReg .x10 := by
   simp only [keyOps, List.mem_cons, List.not_mem_nil, or_false] at h
-  rcases h with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> rfl
+  rcases h with rfl|rfl|rfl|rfl|rfl|rfl <;> rfl
 
 theorem key_legal (j : Nat) (s : MachineState) (hpc : s.pc = address j)
     (h22 : s.getReg .x22 = 9126809632#64) (h10 : s.getReg .x10 = 1024#64) :
     legal (rowsFrom j keyOps) s := by
-  let op1 : Instr := .SRLI .x1 .x4 48
-  let op2 : Instr := .LD .x31 .x22 8
-  let op3 : Instr := .SD .x10 .x31 8
-  let op4 : Instr := .LD .x31 .x22 16
-  let op5 : Instr := .SD .x10 .x31 16
-  let op6 : Instr := .LD .x31 .x22 24
-  let op7 : Instr := .SD .x10 .x31 24
+  let op1 : Instr := .LD .x31 .x22 8
+  let op2 : Instr := .SD .x10 .x31 8
+  let op3 : Instr := .LD .x31 .x22 16
+  let op4 : Instr := .SD .x10 .x31 16
+  let op5 : Instr := .LD .x31 .x22 24
+  let op6 : Instr := .SD .x10 .x31 24
   have m1 : op1∈keyOps := by decide
   have m2 : op2∈keyOps := by decide
   have m3 : op3∈keyOps := by decide
   have m4 : op4∈keyOps := by decide
   have m5 : op5∈keyOps := by decide
   have m6 : op6∈keyOps := by decide
-  have m7 : op7∈keyOps := by decide
-  change legal (rowsFrom j (op1::op2::op3::op4::op5::op6::op7::[])) s
+  change legal (rowsFrom j (op1::op2::op3::op4::op5::op6::[])) s
   let s1 := execInstrBr s op1
   let s2 := execInstrBr s1 op2
   let s3 := execInstrBr s2 op3
   let s4 := execInstrBr s3 op4
   let s5 := execInstrBr s4 op5
   let s6 := execInstrBr s5 op6
-  let s7 := execInstrBr s6 op7
   have pc1 : s1.pc = address (j+1) := by rw [key_step_pc s op1 m1, hpc]; exact address_succ j
   have pc2 : s2.pc = address (j+2) := by rw [key_step_pc s1 op2 m2, pc1]; exact address_succ (j+1)
   have pc3 : s3.pc = address (j+3) := by rw [key_step_pc s2 op3 m3, pc2]; exact address_succ (j+2)
   have pc4 : s4.pc = address (j+4) := by rw [key_step_pc s3 op4 m4, pc3]; exact address_succ (j+3)
   have pc5 : s5.pc = address (j+5) := by rw [key_step_pc s4 op5 m5, pc4]; exact address_succ (j+4)
   have pc6 : s6.pc = address (j+6) := by rw [key_step_pc s5 op6 m6, pc5]; exact address_succ (j+5)
-  have pc7 : s7.pc = address (j+7) := by rw [key_step_pc s6 op7 m7, pc6]; exact address_succ (j+6)
   have x22_1 := key_step_x22 s op1 m1
   have x10_1 := key_step_x10 s op1 m1
-  have x22_2 := key_step_x22 s1 op2 m2
-  have x10_2 := key_step_x10 s1 op2 m2
-  have x22_3 := key_step_x22 s2 op3 m3
-  have x10_3 := key_step_x10 s2 op3 m3
-  have x22_4 := key_step_x22 s3 op4 m4
-  have x10_4 := key_step_x10 s3 op4 m4
-  have x22_5 := key_step_x22 s4 op5 m5
-  have x10_5 := key_step_x10 s4 op5 m5
-  have x22_6 := key_step_x22 s5 op6 m6
-  have x10_6 := key_step_x10 s5 op6 m6
-  have x22_7 := key_step_x22 s6 op7 m7
-  have x10_7 := key_step_x10 s6 op7 m7
   refine ⟨hpc, ?_, ?_⟩
   · simpa [op1] using key_ord_all s h22 h10 op1 m1
-  · change legal (rowsFrom (j+1) (op2::op3::op4::op5::op6::op7::[])) s1
+  · change legal (rowsFrom (j+1) (op2::op3::op4::op5::op6::[])) s1
     refine ⟨pc1, ?_, ?_⟩
     · simpa [op2, s1] using key_ord_all s1 (x22_1.trans h22) (x10_1.trans h10) op2 m2
-    · change legal (rowsFrom (j+2) (op3::op4::op5::op6::op7::[])) s2
+    · change legal (rowsFrom (j+2) (op3::op4::op5::op6::[])) s2
       refine ⟨pc2, ?_, ?_⟩
-      · simpa [op3, s2] using key_ord_all s2 (x22_2.trans (x22_1.trans h22)) (x10_2.trans (x10_1.trans h10)) op3 m3
-      · change legal (rowsFrom (j+3) (op4::op5::op6::op7::[])) s3
+      · simpa [op3, s2] using key_ord_all s2 ((key_step_x22 s1 op2 m2).trans (x22_1.trans h22)) ((key_step_x10 s1 op2 m2).trans (x10_1.trans h10)) op3 m3
+      · change legal (rowsFrom (j+3) (op4::op5::op6::[])) s3
         refine ⟨pc3, ?_, ?_⟩
-        · simpa [op4, s3] using key_ord_all s3 (x22_3.trans (x22_2.trans (x22_1.trans h22))) (x10_3.trans (x10_2.trans (x10_1.trans h10))) op4 m4
-        · change legal (rowsFrom (j+4) (op5::op6::op7::[])) s4
+        · simpa [op4, s3] using key_ord_all s3 ((key_step_x22 s2 op3 m3).trans ((key_step_x22 s1 op2 m2).trans (x22_1.trans h22))) ((key_step_x10 s2 op3 m3).trans ((key_step_x10 s1 op2 m2).trans (x10_1.trans h10))) op4 m4
+        · change legal (rowsFrom (j+4) (op5::op6::[])) s4
           refine ⟨pc4, ?_, ?_⟩
-          · simpa [op5, s4] using key_ord_all s4 (x22_4.trans (x22_3.trans (x22_2.trans (x22_1.trans h22)))) (x10_4.trans (x10_3.trans (x10_2.trans (x10_1.trans h10)))) op5 m5
-          · change legal (rowsFrom (j+5) (op6::op7::[])) s5
+          · simpa [op5, s4] using key_ord_all s4 ((key_step_x22 s3 op4 m4).trans ((key_step_x22 s2 op3 m3).trans ((key_step_x22 s1 op2 m2).trans (x22_1.trans h22)))) ((key_step_x10 s3 op4 m4).trans ((key_step_x10 s2 op3 m3).trans ((key_step_x10 s1 op2 m2).trans (x10_1.trans h10)))) op5 m5
+          · change legal (rowsFrom (j+5) (op6::[])) s5
             refine ⟨pc5, ?_, ?_⟩
-            · simpa [op6, s5] using key_ord_all s5 (x22_5.trans (x22_4.trans (x22_3.trans (x22_2.trans (x22_1.trans h22))))) (x10_5.trans (x10_4.trans (x10_3.trans (x10_2.trans (x10_1.trans h10))))) op6 m6
-            · change legal (rowsFrom (j+6) (op7::[])) s6
-              refine ⟨pc6, ?_, ?_⟩
-              · simpa [op7, s6] using key_ord_all s6 (x22_6.trans (x22_5.trans (x22_4.trans (x22_3.trans (x22_2.trans (x22_1.trans h22)))))) (x10_6.trans (x10_5.trans (x10_4.trans (x10_3.trans (x10_2.trans (x10_1.trans h10)))))) op7 m7
-              · change legal (rowsFrom (j+7) ([])) s7
-                exact trivial
+            · simpa [op6, s5] using key_ord_all s5 ((key_step_x22 s4 op5 m5).trans ((key_step_x22 s3 op4 m4).trans ((key_step_x22 s2 op3 m3).trans ((key_step_x22 s1 op2 m2).trans (x22_1.trans h22))))) ((key_step_x10 s4 op5 m5).trans ((key_step_x10 s3 op4 m4).trans ((key_step_x10 s2 op3 m3).trans ((key_step_x10 s1 op2 m2).trans (x10_1.trans h10))))) op6 m6
+            · change legal (rowsFrom (j+6) ([])) s6
+              exact trivial
 
 
-theorem tail_eq : WriterFrame.tailRows=rowsFrom 732 keyOps++[(739,.JAL .x0 13428),(4096,.SRLI .x19 .x19 1),(4097,.ADDI .x19 .x19 132),(4098,.ADDI .x25 .x9 0),(4099,.SUB .x9 .x9 .x26)] := rfl
+theorem tail_eq : WriterFrame.tailRows=rowsFrom 733 keyOps++[(739,.JAL .x0 13428),(4096,.SRLI .x19 .x19 1),(4097,.ADDI .x19 .x19 132),(4098,.ADDI .x25 .x9 0),(4099,.SUB .x9 .x9 .x26)] := rfl
 
 /-- An instruction whose effect does not depend on the program counter (other than advancing it by 4). -/
 def Shiftable (op : Instr) := ∀ (s : MachineState) (a : Word), execInstrBr (s.setPC a) op=(execInstrBr s op).setPC (a+4)
@@ -425,13 +387,13 @@ def Shiftable (op : Instr) := ∀ (s : MachineState) (a : Word), execInstrBr (s.
 theorem key_shiftable : ∀ op∈keyOps, Shiftable op := by
   intro op h
   simp only [keyOps,List.mem_cons,List.not_mem_nil,or_false] at h
-  rcases h with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> intro s a <;> rfl
+  rcases h with rfl|rfl|rfl|rfl|rfl|rfl <;> intro s a <;> rfl
 
 theorem key_valid : ∀ op∈keyOps, plain op=true ∧ ∀ (s : MachineState) (a : Word),
     memoryArgumentsValid (s.setPC a) op=memoryArgumentsValid s op := by
   intro op h
   simp only [keyOps,List.mem_cons,List.not_mem_nil,or_false] at h
-  rcases h with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> exact ⟨rfl,fun s a => rfl⟩
+  rcases h with rfl|rfl|rfl|rfl|rfl|rfl <;> exact ⟨rfl,fun s a => rfl⟩
 
 theorem fold_shift (ops : List Instr) (h : ∀ op∈ops, Shiftable op) (s : MachineState) (a : Word) :
     ops.foldl execInstrBr (s.setPC a)=(ops.foldl execInstrBr s).setPC (a+BitVec.ofNat 64 (4*ops.length)) := by
@@ -445,7 +407,7 @@ theorem fold_shift (ops : List Instr) (h : ∀ op∈ops, Shiftable op) (s : Mach
     congr 2;omega
 
 theorem walk_shift (v : MachineState) (i j : Nat) :
-    walkRows (v.setPC (address j)) (rowsFrom j keyOps)=(walkRows v (rowsFrom i keyOps)).setPC (address j+BitVec.ofNat 64 28) := by
+    walkRows (v.setPC (address j)) (rowsFrom j keyOps)=(walkRows v (rowsFrom i keyOps)).setPC (address j+BitVec.ofNat 64 24) := by
   rw [walk_ops,walk_ops,rows_ops,rows_ops,fold_shift keyOps key_shiftable];rfl
 
 theorem legal_shift (ops : List Instr) (sh : ∀ op∈ops, Shiftable op) (mv : ∀ op∈ops, plain op=true ∧ ∀ (s : MachineState) (a : Word),
@@ -467,27 +429,27 @@ theorem legal_join (s : MachineState) (xs ys : List Row) (a : legal xs s) (b : l
   | cons x xs ih => obtain ⟨p,q,r⟩:=a;exact ⟨p,q,ih _ r b⟩
 
 private theorem jump (u : MachineState) (upc : u.pc=address 739) :
-    execInstrBr (u.setPC (address 13165+BitVec.ofNat 64 28)) (.JAL .x0 2060848)=execInstrBr u (.JAL .x0 13428) := by
-  change (u.setPC _).setPC (address 13165+BitVec.ofNat 64 28+signExtend21 2060848)=u.setPC (u.pc+signExtend21 13428)
-  rw [upc,show address 13165+BitVec.ofNat 64 28+signExtend21 2060848=address 4096 by decide,
+    execInstrBr (u.setPC (address 13162+BitVec.ofNat 64 24)) (.JAL .x0 2060864)=execInstrBr u (.JAL .x0 13428) := by
+  change (u.setPC _).setPC (address 13162+BitVec.ofNat 64 24+signExtend21 2060864)=u.setPC (u.pc+signExtend21 13428)
+  rw [upc,show address 13162+BitVec.ofNat 64 24+signExtend21 2060864=address 4096 by decide,
     show address 739+signExtend21 13428=address 4096 by decide];rfl
 
-/-- From the donor row 732 copy the old epilogue path reaches the donor writer's start. -/
+/-- From the donor row 733 copy the old epilogue path reaches the donor writer's start. -/
 theorem shifted (v : MachineState) (l : legal WriterFrame.tailRows v) :
-    legal oldEpiRows (v.setPC (address 13165)) ∧ walkRows (v.setPC (address 13165)) oldEpiRows=WriterFrame.writerStart v := by
+    legal oldEpiRows (v.setPC (address 13162)) ∧ walkRows (v.setPC (address 13162)) oldEpiRows=WriterFrame.writerStart v := by
   rw [tail_eq] at l
   obtain ⟨l1,l2⟩:=WriterFrame.legal_split v _ _ l
   obtain ⟨upc,ordJ,l3⟩:=l2
-  have w:=walk_shift v 732 13165
+  have w:=walk_shift v 733 13162
   constructor
-  · apply legal_join _ _ _ (legal_shift keyOps key_shiftable key_valid v 732 13165 l1)
+  · apply legal_join _ _ _ (legal_shift keyOps key_shiftable key_valid v 733 13162 l1)
     rw [w]
     refine ⟨by rw [pc_of_set];decide,(ord_iff _ _ rfl).2 rfl,?_⟩
     rw [jump _ upc];exact l3
   · unfold WriterFrame.writerStart
     rw [tail_eq,oldEpiRows,oldTailRows,walkRows,walkRows,List.foldl_append,List.foldl_append]
-    change List.foldl _ (walkRows (v.setPC (address 13165)) (rowsFrom 13165 keyOps)) _=
-      List.foldl _ (walkRows v (rowsFrom 732 keyOps)) _
+    change List.foldl _ (walkRows (v.setPC (address 13162)) (rowsFrom 13162 keyOps)) _=
+      List.foldl _ (walkRows v (rowsFrom 733 keyOps)) _
     rw [w]
     simp only [List.foldl_cons,List.foldl_nil]
     rw [jump _ upc]
@@ -495,30 +457,29 @@ theorem shifted (v : MachineState) (l : legal WriterFrame.tailRows v) :
 set_option maxHeartbeats 4000000 in
 theorem present : WriterImage.present epiRows := by
   intro q hq st pc
-  rw [show epiRows=[(13166,.SRLI .x1 .x4 48),(13167,.LD .x31 .x22 8),(13168,.SD .x10 .x31 8),(13169,.LD .x31 .x22 16),
-    (13170,.SD .x10 .x31 16),(13171,.LD .x31 .x22 24),(13172,.SD .x10 .x31 24),(13173,.JAL .x0 2060860)] from rfl] at hq
+  rw [show epiRows=[(13163,.LD .x31 .x22 8),(13164,.SD .x10 .x31 8),(13165,.LD .x31 .x22 16),
+    (13166,.SD .x10 .x31 16),(13167,.LD .x31 .x22 24),(13168,.SD .x10 .x31 24),(13169,.JAL .x0 2060876)] from rfl] at hq
   simp only [List.mem_cons,List.not_mem_nil,or_false] at hq
-  rcases hq with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
+  rcases hq with rfl|rfl|rfl|rfl|rfl|rfl|rfl
+  · exact OpeningCode.fetchAt 834 _ (by decide +kernel) st pc
+  · exact OpeningCode.fetchAt 835 _ (by decide +kernel) st pc
+  · exact OpeningCode.fetchAt 836 _ (by decide +kernel) st pc
   · exact OpeningCode.fetchAt 837 _ (by decide +kernel) st pc
   · exact OpeningCode.fetchAt 838 _ (by decide +kernel) st pc
   · exact OpeningCode.fetchAt 839 _ (by decide +kernel) st pc
   · exact OpeningCode.fetchAt 840 _ (by decide +kernel) st pc
-  · exact OpeningCode.fetchAt 841 _ (by decide +kernel) st pc
-  · exact OpeningCode.fetchAt 842 _ (by decide +kernel) st pc
-  · exact OpeningCode.fetchAt 843 _ (by decide +kernel) st pc
-  · exact OpeningCode.fetchAt 844 _ (by decide +kernel) st pc
 
 theorem new_mid_mem (s : MachineState) : (newMidState s).mem=s.mem :=
   Straight.noStore s newReturnOps (by intro r j;simp [newReturnOps])
 
 theorem epi_legal (u : MachineState) (hpc : u.pc=wordPC 13144) : legal epiRows (newMidState u) := by
-  have hmid : (newMidState u).pc = wordPC 13166 := new_mid_pc u hpc
-  have hkey : legal (rowsFrom 13166 keyOps) (newMidState u) :=
-    key_legal 13166 (newMidState u) hmid (new_x22 u) (new_x10 u)
-  have hpcK : (walkRows (newMidState u) (rowsFrom 13166 keyOps)).pc = address 13173 := by
-    have h := key_pc_new u (show (newMidState u).pc=wordPC 13166 from hmid)
+  have hmid : (newMidState u).pc = wordPC 13163 := new_mid_pc u hpc
+  have hkey : legal (rowsFrom 13163 keyOps) (newMidState u) :=
+    key_legal 13163 (newMidState u) hmid (new_x22 u) (new_x10 u)
+  have hpcK : (walkRows (newMidState u) (rowsFrom 13163 keyOps)).pc = address 13169 := by
+    have h := key_pc_new u (show (newMidState u).pc=wordPC 13163 from hmid)
     simpa [newMidState, address, wordPC] using h
-  have hlast : legal newTailRows (walkRows (newMidState u) (rowsFrom 13166 keyOps)) := by
+  have hlast : legal newTailRows (walkRows (newMidState u) (rowsFrom 13163 keyOps)) := by
     refine ⟨hpcK, ?_, trivial⟩
     simp [ordinaryStep, memoryArgumentsValid, memAccess]
   rw [epiRows]
@@ -526,12 +487,12 @@ theorem epi_legal (u : MachineState) (hpc : u.pc=wordPC 13144) : legal epiRows (
 
 theorem written (u : MachineState) (hpc : u.pc=wordPC 13144) (l : legal WriterFrame.tailRows (returned u)) :
     walkRows (newMidState u) epiRows = WriterFrame.writerStart (returned u) := by
-  have hmid : (midState u).pc = wordPC 13165 := by
+  have hmid : (midState u).pc = wordPC 13162 := by
     rw [show (midState u).pc = u.pc + BitVec.ofNat 64 (4*returnOps.length) from Straight.seq_pc .., hpc]
     decide
-  have hset : (returned u).setPC (address 13165) = midState u := by
-    change ((midState u).setPC (wordPC 732)).setPC (address 13165) = midState u
-    rw [show address 13165 = wordPC 13165 from rfl]
+  have hset : (returned u).setPC (address 13162) = midState u := by
+    change ((midState u).setPC (wordPC 733)).setPC (address 13162) = midState u
+    rw [show address 13162 = wordPC 13162 from rfl]
     cases h : midState u
     simp_all [MachineState.setPC]
   have hwalk := final_state_eq u hpc
@@ -540,11 +501,11 @@ theorem written (u : MachineState) (hpc : u.pc=wordPC 13144) (l : legal WriterFr
 
 theorem run_new (u : MachineState) (hpc : u.pc=wordPC 13144)
     (l : legal WriterFrame.tailRows (returned u)) (fuel : Nat) :
-    execute WriterImage.im (8+fuel) (newMidState u) true =
-      (do let z ← execute WriterImage.im fuel (WriterFrame.writerStart (returned u)) true;return z.charge 8 0) := by
+    execute WriterImage.im (7+fuel) (newMidState u) true =
+      (do let z ← execute WriterImage.im fuel (WriterFrame.writerStart (returned u)) true;return z.charge 7 0) := by
   have leg := epi_legal u hpc
   have walk := written u hpc l
-  rw [show 8+fuel=epiRows.length+fuel from rfl,w64_walk_rows_run (newMidState u) epiRows leg present fuel true,walk]
+  rw [show 7+fuel=epiRows.length+fuel from rfl,w64_walk_rows_run (newMidState u) epiRows leg present fuel true,walk]
   rfl
 
 theorem virtual_mem {a b : MachineState} (h : a.mem = b.mem) : virtualTd a = virtualTd b := by
@@ -579,7 +540,7 @@ theorem counted (o : Oracle) (td : TD) (p : Positions) :
     o.run (rebuilding td p)=pure (rebuilt o td p,30*p.card) := by
   rw [rebuilding,oracle_run_bind,counted_positions,pure_bind];simp only [oracle_run_pure,pure_bind,Nat.add_zero,rebuilt]
 
-def replaySteps (p : Positions) := 57+OpeningCode.dispSteps (p.card%128)+posSteps p.card
+def replaySteps (p : Positions) := 54+OpeningCode.dispSteps (p.card%128)+posSteps p.card
 
 theorem replay_run (td : TD) (p : Positions) (nz : 0< p.card) :
     Runs image (orig td p) (rebuilding td p) (replaySteps p) (30*p.card) := by
@@ -599,7 +560,7 @@ theorem replay_run (td : TD) (p : Positions) (nz : 0< p.card) :
   have d:=compose (next:=fun _ => rebuilding td p) a (by
     intro t hit;simp only [support_pure,Set.mem_singleton_iff] at hit;subst t
     simpa only [pure_bind,entered] using d2)
-  rw [replaySteps,show 57+OpeningCode.dispSteps (p.card%128)+posSteps p.card=35+(OpeningCode.dispSteps (p.card%128)+(posSteps p.card+22)) by omega]
+  rw [replaySteps,show 54+OpeningCode.dispSteps (p.card%128)+posSteps p.card=35+(OpeningCode.dispSteps (p.card%128)+(posSteps p.card+19)) by omega]
   simpa only [pure_bind,Nat.zero_add,Nat.add_zero] using d
 
 theorem exit (td : TD) (p : Positions) (nz : 0< p.card) (t : MachineState) (hit : t∈support (rebuilding td p)) :
@@ -618,29 +579,29 @@ theorem exit (td : TD) (p : Positions) (nz : 0< p.card) (t : MachineState) (hit 
     exact hbegin.2
 
 theorem exit_pc (td : TD) (p : Positions) (nz : 0< p.card) (t : MachineState) (hit : t∈support (rebuilding td p)) :
-    t.pc=wordPC 13166 := by
+    t.pc=wordPC 13163 := by
   simp only [rebuilding,mem_support_bind_iff,support_pure,Set.mem_singleton_iff] at hit
   obtain ⟨u,ran,rfl⟩:=hit
   exact new_mid_pc u (post_positions _ _ u p p.card 0 (by omega) (Handoff.start td p nz) _ (cells td p nz) (index td p nz) ran).1.pc
 
-def rest (p : Positions) := 549755813888-(replaySteps p+8+loopSteps p p.card 0)
+def rest (p : Positions) := 549755813888-(replaySteps p+7+loopSteps p p.card 0)
 private theorem allowance (p : Positions) :
-    W64.actual.steps .opening=replaySteps p+(8+(loopSteps p p.card 0+rest p)) ∧ 5+2^30≤ rest p := by
+    W64.actual.steps .opening=replaySteps p+(7+(loopSteps p p.card 0+rest p)) ∧ 5+2^30≤ rest p := by
   have n:=GroupedOpening.Layout2.card_bound p
   have ps:=pos_steps_le p.card
   have ds:=OpeningCode.disp_le (p.card%128)
   have q:=GroupedOpening.Layout2F.loop_steps_bound p p.card 0
   change 549755813888=_ ∧ _;unfold rest replaySteps;omega
 
-def price (p : Positions) := 65+OpeningCode.dispSteps (p.card%128)+posSteps p.card+210*p.card+loopCycles p p.card 0
+def price (p : Positions) := 61+OpeningCode.dispSteps (p.card%128)+posSteps p.card+210*p.card+loopCycles p p.card 0
 def calls (p : Positions) := 30*p.card+loopCalls p p.card 0
 def writerStart (t : MachineState) := GroupedOpening.walkRows t EpilogueRows.epiRows
 def writer (t : MachineState) (p : Positions) := loopTrace p p.card 0 (writerStart t)
 
 private theorem hand (td : TD) (p : Positions) (nz : 0< p.card) (s : MachineState) (h : s∈support (rebuilding td p)) :
-    execute image (8+(loopSteps p p.card 0+rest p)) s true =
+    execute image (7+(loopSteps p p.card 0+rest p)) s true =
       (do let u ← writer s p; let z ← execute image (rest p) u true
-          return z.charge (8+loopCycles p p.card 0) (loopCalls p p.card 0)) := by
+          return z.charge (7+loopCycles p p.card 0) (loopCalls p p.card 0)) := by
   simp only [rebuilding,mem_support_bind_iff,support_pure,Set.mem_singleton_iff] at h
   obtain ⟨u,ran,rfl⟩:=h
   obtain ⟨fin,keep,heap,m⟩:=post_positions _ _ u p p.card 0 (by omega) (Handoff.start td p nz) _ (cells td p nz) (index td p nz) ran
@@ -660,7 +621,7 @@ private theorem open_run_from (a : Submission) (td : BitVec (8*a.sizes.trapdoor)
     a.run .opening (td,p)=execute (a.image .opening) (a.steps .opening) (a.initialState .opening (td,p)) true := rfl
 
 private theorem at_loader (td : TD) (p : Positions) (nz : 0< p.card) :
-    execute image (replaySteps p+(8+(loopSteps p p.card 0+rest p))) (orig td p) true =
+    execute image (replaySteps p+(7+(loopSteps p p.card 0+rest p))) (orig td p) true =
       (do let t ← rebuilding td p;let u ← writer t p;let z ← execute image (rest p) u true
           return z.charge (price p) (calls p)) := by
   rw [replay_run td p nz _]

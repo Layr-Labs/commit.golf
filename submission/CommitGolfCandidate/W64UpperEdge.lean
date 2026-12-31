@@ -23,14 +23,6 @@ private theorem then_ {im s u t n m} (a : Runs im s (Pure.pure u) n 0) (b : Runs
   have all := compose (next := fun _ => Pure.pure t) a (by intro v hit; simp only [support_pure, Set.mem_singleton_iff] at hit; subst v; exact b)
   simpa only [pure_bind, Nat.zero_add] using all
 
-theorem entry_run (s : MachineState) (pc : s.pc = wordPC entryWord) :
-    Runs Group.img s (Pure.pure (s.setPC (wordPC headWord))) 1 0 := by
-  have f := entry_fetch s pc
-  have st : ordinaryStep s (.base (.JAL .x0 entryImm)) = some (s.setPC (wordPC headWord)) := by
-    change some ((s.setReg .x0 (s.pc + 4)).setPC (s.pc + signExtend21 entryImm)) = _
-    rw [show s.setReg .x0 (s.pc + 4) = s from rfl, pc, entry_target]
-  exact unit f st rfl
-
 private theorem end_pc :
     wordPC (headWord + 6 * uWidth) + signExtend13 8 = wordPC exitWord ∧
     (wordPC (headWord + 6 * uWidth) + 4) + signExtend21 backImm = wordPC headWord := by

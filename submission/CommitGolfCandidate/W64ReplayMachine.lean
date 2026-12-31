@@ -56,34 +56,35 @@ def wild : List Reg := [.x1,.x2,.x3,.x4,.x6,.x7,.x10,.x11,.x12,.x13,.x14,.x16,.x
 structure ABI (origin s : MachineState) : Prop where
   stable : ∀ q, q∉wild → q≠.x8 → q≠.x9 → q≠.x20 → q≠.x21 → s.getReg q=origin.getReg q
 
-/-- The original data table address is 2^36 minus 2^16. Once x4 is all
-ones, two shifts reconstruct that constant in the borrowed register. -/
+/-- The reference path has x19 = 2^22 before the cursor rows, so it can
+rebuild the data table address as (2^22 − 4) × 2^14. -/
 def returnOps : List Cmd := [.addi .x20 .x15 0,.addi .x21 .x15 0,.lui .x26 1,.addi .x27 .x0 256,.addi .x10 .x0 1024,
-  .addi .x12 .x0 1536,.addi .x11 .x0 200,.addi .x13 .x0 1,.addi .x4 .x0 4095,.addi .x23 .x0 1,.lui .x19 1024,
-  .slli .x2 .x4 44,.srli .x2 .x2 28,
+  .addi .x11 .x0 200,.addi .x23 .x0 1,.lui .x19 1024,
+  .addi .x2 .x19 4092,.slli .x2 .x2 14,
   .slli .x22 .x19 10,.add .x9 .x22 .x26,.addi .x9 .x9 32,.lui .x24 131072,.add .x24 .x9 .x24,
   .add .x22 .x22 .x24,.lui .x8 65536,.add .x8 .x22 .x8]
 
-/-- Actual suffix: folds the cursor-row register updates into the return sequence. -/
+/-- Folding the cursor rows into the suffix makes x19 = 2^21 available
+before the bias is added, giving the same address as (2^21 − 2) × 2^15. -/
 def newReturnOps : List Cmd := [.addi .x20 .x15 0,.addi .x21 .x15 0,.lui .x26 1,.addi .x27 .x0 256,.addi .x10 .x0 1024,
-  .addi .x12 .x0 1536,.addi .x11 .x0 200,.addi .x13 .x0 1,.addi .x4 .x0 4095,.addi .x23 .x0 1,.lui .x19 512,
-  .slli .x2 .x4 44,.srli .x2 .x2 28,.slli .x22 .x19 11,.addi .x19 .x19 132,
+  .addi .x11 .x0 200,.addi .x23 .x0 1,.lui .x19 512,
+  .addi .x2 .x19 4094,.slli .x2 .x2 15,.slli .x22 .x19 11,.addi .x19 .x19 132,
   .addi .x9 .x22 32,.add .x25 .x9 .x26,.lui .x24 131072,.add .x24 .x25 .x24,
   .add .x22 .x22 .x24,.lui .x8 65536,.add .x8 .x22 .x8]
 
 abbrev midState (s : MachineState) := seq s returnOps
 abbrev newMidState (s : MachineState) := seq s newReturnOps
 
-/-- The donor-equivalent state at row 732 (the epilogue's state before its copies of rows 732..738). -/
-def returned (s : MachineState) := (midState s).setPC (wordPC 732)
+/-- The donor-equivalent state just before the key copies at rows 733..738. -/
+def returned (s : MachineState) := (midState s).setPC (wordPC 733)
 
 theorem new_mid_run (s : MachineState) (pc : s.pc=wordPC 13144) :
-    Runs image s (Pure.pure (newMidState s)) 22 0 := by
+    Runs image s (Pure.pure (newMidState s)) 19 0 := by
   have listed : Listed image (wordPC 13144) (ops newReturnOps) :=
     appended_listed _ _ (by decide) (by decide +kernel)
   exact Straight.run image s newReturnOps (pc ▸ listed)
 
-theorem new_mid_pc (s : MachineState) (pc : s.pc=wordPC 13144) : (newMidState s).pc=wordPC 13166 := by
+theorem new_mid_pc (s : MachineState) (pc : s.pc=wordPC 13144) : (newMidState s).pc=wordPC 13163 := by
   rw [show (newMidState s).pc=s.pc+BitVec.ofNat 64 (4*newReturnOps.length) from seq_pc ..,pc] <;> rfl
 
 theorem return_mem (s : MachineState) : (returned s).mem=s.mem :=
@@ -99,15 +100,14 @@ theorem new_eq_old (s : MachineState) (q : Reg) :
   rw [Sym.reg s newReturnOps q v code, Sym.reg s (returnOps++cursorCmds) q v rfl]
 
 /-- Registers the epilogue sets to constants. -/
-abbrev newRegs : List Reg := [.x8,.x9,.x24,.x22,.x2,.x26,.x27,.x10,.x12,.x11,.x13,.x4,.x23,.x19]
+abbrev newRegs : List Reg := [.x8,.x9,.x24,.x22,.x2,.x26,.x27,.x10,.x11,.x23,.x19]
 
 private def resultExpr (q : Reg) : Sym.Expr :=
   if q=.x8 then .val 9395245088 else if q=.x9 then .val 4294971424 else
   if q=.x24 then .val 4831842336 else if q=.x22 then .val 9126809632 else
   if q=.x0 then .val 0 else if q=.x2 then .val 68719411200 else if q=.x20 then .plus (.reg .x15) (.val 0) else
   if q=.x21 then .plus (.reg .x15) (.val 0) else if q=.x26 then .val 4096 else if q=.x27 then .val 256 else
-  if q=.x10 then .val 1024 else if q=.x12 then .val 1536 else if q=.x11 then .val 200 else
-  if q=.x13 then .val 1 else if q=.x4 then .val 18446744073709551615 else
+  if q=.x10 then .val 1024 else if q=.x11 then .val 200 else
   if q=.x23 then .val 1 else if q=.x19 then .val 4194304 else .reg q
 
 private theorem result_value (s : MachineState) (q : Reg) :
@@ -121,8 +121,7 @@ def atRow732 (origin : MachineState) (q : Reg) : Word :=
   if q=.x2 then 68719411200 else if q=.x20 ∨ q=.x21 then origin.getReg .x15 else if q=.x8 then 9395245088 else
   if q=.x9 then 4294971424 else if q=.x24 then 4831842336 else if q=.x22 then 9126809632 else
   if q=.x26 then 4096 else if q=.x27 then 256 else
-  if q=.x10 then 1024 else if q=.x12 then 1536 else if q=.x11 then 200 else
-  if q=.x13 then 1 else if q=.x4 then 18446744073709551615 else
+  if q=.x10 then 1024 else if q=.x11 then 200 else
   if q=.x23 then 1 else if q=.x19 then 4194304 else origin.getReg q
 
 theorem return_other (s : MachineState) (q : Reg) (z : q≠.x0) (b : q≠.x20) (c : q≠.x21) (n : q∉newRegs) :

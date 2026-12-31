@@ -48,7 +48,7 @@ theorem supported (o : Oracle) (g lane : Nat) (s : MachineState) :
 
 theorem body_length : ∀ l : Fin 64, (body l.val none (schedule l.val)).length=196 := by decide +kernel
 
-theorem execute_group (copy : Fin 4) (g : Nat) (l : Fin 64) (s : MachineState) (hi : g<131072)
+theorem execute_group (copy : Fin 6) (g : Nat) (l : Fin 64) (s : MachineState) (hi : g<131072)
     (entry : Entry s g l.val none) (pc : s.pc=wordPC (GroupCode.startWord copy l.val)) :
     Runs img s (groupTrace g l.val s) (GroupCode.width l.val) 63 := by
   have code := listed_schedule copy l
