@@ -39,11 +39,10 @@ def l0 : List (Nat × Nat × Nat) :=
 def l3 : List (Nat × Nat × Nat) := (1536,2*T i 3,2) :: l0 i
 def l4 : List (Nat × Nat × Nat) := (1728,2*T i 4,2) :: (1600,4*T i 4,4) :: l3 i
 
-theorem sub3_stage : Stage 80 80 o td (fun s => Built 0 td o i 1536 (l0 i) s ∧ KeyV i s)
-    (fun s => Built 0 td o i 1600 (l3 i) s ∧ KeyV i s) 3118 3127 [] :=
-  Stage.join (l := []) (chain_stage o td i (p := 3118) (K := 128) (C := 2) (nn := 4) (D := 4) 3 chain3
-    rfl (by decide +kernel) (by decide) (by decide) (by decide) (fun v => by simp only [Nat.reducePow]; omega)
-    (by decide) (by decide) (by decide) (by simp [l0]) (by decide))
+theorem sub3_stage : Stage 80 80 o td (fun s => (Built 0 td o i 1536 (l0 i) s ∧ KeyV i s) ∧
+      s.getReg .x10 = bv (1024+128*localIndex i 3 4))
+    (fun s => Built 0 td o i 1600 (l3 i) s ∧ KeyV i s) 3120 3127 [] :=
+  Stage.join (l := []) (given_stage o td i (p := 3120) (K := 128) (C := 2) (nn := 4) 3 (by simp [l0]))
   (level_stage o td i (p := 3120) (n := 1) (w := 1536) (j := 2*T i 3) (by decide +kernel) (by unfold T; ring) (by decide)
     (by decide) (by have := tgt3 i; unfold T; omega) (by have := tgt3 i; unfold T; have := len; omega))
 
@@ -95,15 +94,16 @@ theorem sibling_wide56 (td : TD) (o : Oracle) (i : Index) (hs : List Nat) (a b c
 
 /-- The paired writers preserve both streams and all loop constants. -/
 theorem lower_stage (hint : CachedPath td o i) :
-    StageX 56 80 176 o td (fun s => (Holed td o i s ∧ KeyV i s) ∧ Consts s)
-    (fun s => ((Chosen i s ∧ s.getReg .x11 = 64 ∧ s.getReg .x13 = 0) ∧ Consts s) ∧ CachedCursors s) 3118 3251
+    StageX 56 80 176 o td (fun s => (Holed td o i s ∧ KeyV i s ∧
+      s.getReg .x10 = bv (1024+128*localIndex i 3 4)) ∧ Consts s)
+    (fun s => ((Chosen i s ∧ s.getReg .x11 = 64 ∧ s.getReg .x13 = 0) ∧ Consts s) ∧ CachedCursors s) 3120 3251
     [sibling td o i 2, sibling td o i 3, sibling td o i 4, sibling td o i 5] :=
   StageX.mono (Stage.joinX (Stage.keep (sub3_stage o td i)) (Stage.joinX (Stage.keep (sub4_stage o td i))
     (Stage.joinX (Stage.keep (root2_at o td i)) (StageX.joinX (StageX.keep (pair23_stage o td i))
       (Stage.joinX (Stage.keep (root4_at o td i)) (cached_pair o td i hint (by have := tgt4 i; have := len; omega)))
       (sibling_wide td o i [5] 4)))))
-    (fun s (h : (Holed td o i s ∧ KeyV i s) ∧ Consts s) =>
-      ⟨⟨built_entry h.1.1,h.1.2⟩,h.2⟩) (fun _ h => h)
+    (fun s (h : (Holed td o i s ∧ KeyV i s ∧ s.getReg .x10 = bv (1024+128*localIndex i 3 4)) ∧ Consts s) =>
+      ⟨⟨⟨built_entry h.1.1,h.1.2.1⟩,h.1.2.2⟩,h.2⟩) (fun _ h => h)
 
 end
 end C20B

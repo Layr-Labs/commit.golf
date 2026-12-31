@@ -307,9 +307,9 @@ theorem root4 : Piece Low (fun s => Low s ∧ ∃ x, RootIn x s) 3184 3185 0 1 0
 end sub
 
 /-- All four lower fields, including the cached height-five sibling. -/
-theorem lowerPath : Piece (fun s => ReadyK 1536 s ∧ Consts s) (fun s => (Low s ∧ Consts s) ∧ CachedCursors s)
-    3118 3251 192 179 12 :=
-  Piece.join (Piece.keep (sub3.join (sub4.join (root2.join (pair23.join root4))))) pair45
+theorem lowerPath : Piece (fun s => SrcK 1536 s ∧ Consts s) (fun s => (Low s ∧ Consts s) ∧ CachedCursors s)
+    3120 3251 192 177 12 :=
+  Piece.join (Piece.keep (s3b.join (sub4.join (root2.join (pair23.join root4))))) pair45
 
 /-- The retained path. -/
 theorem upperPath : Piece (fun s => (Low s ∧ Consts s) ∧ CachedCursors s) TallK 3251 3422 383 133 1 :=

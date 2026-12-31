@@ -175,6 +175,31 @@ theorem chain_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p L K C nn D
   exact ⟨pt,⟨⟨pre.move st keep,(cc.x27 s).trans key⟩,vx,sub,ra,bound⟩,
     ⟨st.rest,fun z _ hz => keep z hz⟩,ts⟩
 
+/-- The same start when the variant already loaded the source address. -/
+theorem given_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p K C nn w : Nat} (h : Nat)
+    {l : List (Nat × Nat × Nat)}
+    (mem1 : (1024+K*localIndex i h nn,2*(C*(((LENGTH+i.val)/2^h) ^^^ 1)),2*C) ∈ l) :
+    Stage lag lag o td
+      (fun s => (Built 0 td o i w l s ∧ KeyV i s) ∧ s.getReg .x10 = bv (1024+K*localIndex i h nn))
+      (fun s => (Built 0 td o i w l s ∧ KeyV i s) ∧
+      s.getReg .x10 = bv (1024+K*localIndex i h nn) ∧
+      HeapRow td o s (1024+K*localIndex i h nn)
+        (2*(C*(((LENGTH+i.val)/2^h) ^^^ 1))) (2*C) ∧
+      (1024+K*localIndex i h nn)%8=0 ∧ 1024+K*localIndex i h nn+64*C ≤ w) p p [] := by
+  intro s b fs pc ⟨⟨pre,key⟩,val⟩ stored stream room'
+  rw [List.append_nil] at room' ⊢
+  obtain ⟨row1,ra,rb⟩ := pre.rows _ mem1
+  dsimp only at row1 ra rb
+  have wl := pre.lim
+  have bound : 1024+K*localIndex i h nn+64*C ≤ w := by omega
+  have same : Stable s s :=
+    ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  apply (fixedStraight (o := o) (code := []) pc rfl trivial).reaches.imp
+  intro t ⟨pt,et⟩
+  have es : t = s := et
+  subst es
+  exact ⟨pt,⟨⟨pre,key⟩,val,row1,ra,bound⟩,⟨same.rest,fun _ _ _ => rfl⟩,stream⟩
+
 /-- Start of the sibling subtree at height `h`: its `2C` level-one nodes. -/
 theorem start_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p L K C nn m w : Nat} (h : Nat) {hb : BitVec 6}
     {code : List Instr} {l : List (Nat × Nat × Nat)}

@@ -176,11 +176,18 @@ def variantAt (q : Nat) := 21952 - 64*q
 
 theorem variant_code (q : Nat) (h : q < 16) : covers (variantAt q) (variantJ q) = true := by
   interval_cases q <;> decide +kernel
+/-- After the rows each variant copies the height-one sibling and loads the source of the
+height-three sibling. -/
+def quadJ (q : Nat) : List Instr := [.ADDI .x10 .x0 (BitVec.ofNat 12 (1024+128*((q/4) ^^^ 1)))]
+theorem node_code (q : Nat) (h : q < 16) : covers (variantAt q + 47) nodeWords = true := by
+  interval_cases q <;> decide +kernel
+theorem quad_code (q : Nat) (h : q < 16) : covers (variantAt q + 55) (quadJ q) = true := by
+  interval_cases q <;> decide +kernel
 theorem variant_jal (q : Nat) (h : q < 16) :
-    atWord (variantAt q + 47) = some (.JAL .x0 (BitVec.ofNat 21 (2021596+256*q))) := by
+    atWord (variantAt q + 56) = some (.JAL .x0 (BitVec.ofNat 21 (2021600+256*q))) := by
   interval_cases q <;> decide +kernel
 theorem variant_dest (q : Nat) (h : q < 16) :
-    tgt (variantAt q + 47) (signExtend21 (BitVec.ofNat 21 (2021596+256*q))).toNat = some 3110 := by
+    tgt (variantAt q + 56) (signExtend21 (BitVec.ofNat 21 (2021600+256*q))).toNat = some 3120 := by
   interval_cases q <;> decide +kernel
 
 theorem Seg.cast {s : MachineState} {c c' n n' : Nat} {P : MachineState → Prop}
@@ -411,33 +418,71 @@ theorem variant_run {s : MachineState} {q x c a b u : Nat} (hq : q < 16) (pc : A
       · rw [sz'.x12,rw'.dst]; congr 1; omega
     exact total.cast (by omega) (by omega)
 
-theorem first_level : Piece (fun s => WithIndex s ∧ HoleOffset s ∧ s.getReg .x12 = bv 1024 ∧ Consts s) (fun s => ReadyK 1536 s ∧ Consts s) 3055 3118 0 173 15 := by
+theorem quad_value (s : MachineState) (q : Nat) (hq : q < 16) :
+    s.getReg .x0 + signExtend12 (BitVec.ofNat 12 (1024+128*((q/4) ^^^ 1))) =
+      bv (1024+128*((q/4) ^^^ 1)) := by
+  have cl : (q/4) ^^^ 1 < 4 := Nat.xor_lt_two_pow (n := 2) (by omega) (by decide)
+  rw [smallOff (by omega),show s.getReg .x0 = 0#64 from rfl,BitVec.zero_add]
+
+theorem quad_run {s : MachineState} {p q a b u : Nat} (hq : q < 16) (pc : At p s)
+    (cov : covers p (quadJ q) = true) (cur : Cursor a b u s) :
+    Seg s 1 0 (fun v => At (p+1) v ∧ Stable s v ∧ Cursor a b u v ∧
+      v.getReg .x27 = s.getReg .x27 ∧ v.getReg .x10 = bv (1024+128*((q/4) ^^^ 1))) := by
+  have ok : linearOK s (quadJ q) := by
+    simp only [quadJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
+      instructionCycles,↓reduceIte,pcSet]; simp
+  apply (straight pc cov ok).imp
+  rintro _ ⟨pv,rfl⟩
+  exact ⟨pv,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+    ⟨cur.fast,cur.slow,cur.used⟩,rfl,quad_value s q hq⟩
+
+/-- Ready at 1536 with an aligned source in `x10` (the later `SrcK 1536`). -/
+def SrcQ (s : MachineState) : Prop :=
+  (Ready 0 1536 s ∧ ∃ x, s.getReg .x10 = bv x ∧ x%8=0 ∧ x ≤ 8192) ∧ Keyed s
+
+theorem first_level : Piece (fun s => WithIndex s ∧ HoleOffset s ∧ s.getReg .x12 = bv 1024 ∧ Consts s) (fun s => SrcQ s ∧ Consts s) 3055 3120 0 174 15 := by
   intro s a b u pc ⟨g,hole,invDst,k⟩ cur hu aw _
   rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu]
-  have h : Seg s 173 (0+(0+(15+(0+0)))) (fun v => At 3118 v ∧ ReadyK 1536 v ∧ Rest s v ∧
+  have h : Seg s 174 (0+(0+(15+(0+(0+0))))) (fun v => At 3120 v ∧ SrcQ v ∧ Rest s v ∧
       Cursor a b u v) := by
-    refine (setup_first pc g hole invDst k cur).bind (a := 4+(152+(1+8))) (b := 0+(15+(0+0))) ?_
+    refine (setup_first pc g hole invDst k cur).bind (a := 4+(152+(8+(1+1)))) (b := 0+(15+(0+(0+0)))) ?_
     rintro v ⟨pv,rv,gv,cv,x,row,al,sz⟩
-    refine (select_run pv (k.move rv)).bind (a := 152+(1+8)) (b := 15+(0+0)) ?_
+    refine (select_run pv (k.move rv)).bind (a := 152+(8+(1+1))) (b := 15+(0+(0+0))) ?_
     rintro w ⟨pw,sw⟩
     have ql : (v.getReg .x19).toNat/2%16 < 16 := Nat.mod_lt _ (by decide)
     have roww : Row x 1024 (v.getReg .x6).toNat w :=
       ⟨sw.stable.x5.trans row.tag,sw.x10.trans row.source,sw.stable.x11.trans row.bytes,
         sw.stable.x12.trans row.dst,sw.stable.x13.trans row.kind,sw.x6.trans row.count⟩
     have cw : Cursor a b u w := ⟨sw.x15.trans cv.fast,sw.x22.trans cv.slow,sw.x23.trans cv.used⟩
-    refine (variant_run ql pw cw roww al sz).bind (a := 1+8) (b := 0+0) ?_
+    refine (variant_run ql pw cw roww al sz).bind (a := 8+(1+1)) (b := 0+(0+0)) ?_
     rintro t ⟨pt,st,dt,ct,key⟩
-    refine (jumpR pt (variant_jal _ ql) (variant_dest _ ql)).bind (a := 8) (b := 0) ?_
-    rintro z ⟨pz,jz⟩
-    have keyz : z.getReg .x27 = bv (1024+32*(((v.getReg .x19).toNat/2%16) ^^^ 1)) :=
-      (jz.reg _).trans key
     have cl : ((v.getReg .x19).toNat/2%16) ^^^ 1 < 16 := Nat.xor_lt_two_pow (n := 4) ql (by decide)
-    apply (nodeWords_run pz nodeWords_code (jz.cursor ct) keyz (by omega) (by omega) aw).imp
+    have c4 : (((v.getReg .x19).toNat/2%16)/4) ^^^ 1 < 4 :=
+      Nat.xor_lt_two_pow (n := 2) (by omega) (by decide)
+    refine (nodeWords_run pt (node_code _ ql) ct key (by omega) (by omega) aw).bind (a := 1+1) (b := 0+0) ?_
     rintro n ⟨pn,sn,cn,kn⟩
-    have save : Save v n := (sw.stable.save.trans st).trans (jz.stable.save.trans sn.save)
-    exact ⟨pn,⟨gv.saved save (sn.x12.trans ((jz.reg _).trans dt)),_,by omega,kn.trans keyz⟩,
-      rv.trans save.rest,cn⟩
-  have h' : Seg s 173 (0+(0+(15+(0+0)))) (fun v => At 3118 v ∧ (ReadyK 1536 v ∧ Consts v) ∧ Rest s v ∧
+    have pn' : At (variantAt ((v.getReg .x19).toNat/2%16) + 55) n := by
+      rw [show variantAt ((v.getReg .x19).toNat/2%16) + 55 =
+        variantAt ((v.getReg .x19).toNat/2%16) + 47 + 8 by omega]
+      exact pn
+    refine (quad_run ql pn' (quad_code _ ql) cn).bind (a := 1) (b := 0) ?_
+    rintro m ⟨pm,sm,cm,km,xm⟩
+    have pm' : At (variantAt ((v.getReg .x19).toNat/2%16) + 56) m := by
+      rw [show variantAt ((v.getReg .x19).toNat/2%16) + 56 =
+        variantAt ((v.getReg .x19).toNat/2%16) + 55 + 1 by omega]
+      exact pm
+    apply (jumpR pm' (variant_jal _ ql) (variant_dest _ ql)).imp
+    rintro z ⟨pz,jz⟩
+    have save : Save v z :=
+      ((sw.stable.save.trans st).trans (sn.save.trans sm.save)).trans jz.stable.save
+    have keyz : z.getReg .x27 = bv (1024+32*(((v.getReg .x19).toNat/2%16) ^^^ 1)) :=
+      (jz.reg _).trans (km.trans (kn.trans key))
+    have srcz : z.getReg .x10 = bv (1024+128*((((v.getReg .x19).toNat/2%16)/4) ^^^ 1)) :=
+      (jz.reg _).trans xm
+    have dz : z.getReg .x12 = bv 1536 := (jz.reg _).trans (sm.x12.trans (sn.x12.trans dt))
+    exact ⟨pz,⟨⟨gv.saved save dz,_,srcz,by omega,by omega⟩,_,by omega,keyz⟩,
+      rv.trans save.rest,jz.cursor cm⟩
+  have h' : Seg s 174 (0+(0+(15+(0+(0+0))))) (fun v => At 3120 v ∧ (SrcQ v ∧ Consts v) ∧ Rest s v ∧
       Cursor a b u v) := h.imp (fun v ⟨pv,rk,rv,cv⟩ => ⟨pv,⟨rk,k.move rv⟩,rv,cv⟩)
   simpa using h'
 
