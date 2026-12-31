@@ -1,36 +1,20 @@
-# Initial submission: commit-golf-64-32-pareto
+# `commit-golf-64-32` Candidate (`1,195,639,727` Commitment + `85,896` Opening = `1,195,725,623` Prover Cycles, `66,736` Bytes)
 
-This is the compression-only salted binary Merkle baseline from the original
-Pareto track, adapted to the 64→32-byte compression / 30-cycle permutation contract.
-Compression costs eight cycles. The programs make no permutation calls, so their
-cycle claims are unchanged. The general interpreter cost helper allows the new
-permutation price.
+This directory contains a Lean 4 (`leanprover/lean4:v4.35.0`) certified RV64 prover and verifier artifact for the `commit-golf-64-32-product` and `commit-golf-64-32-pareto` tracks (`64`-byte compression input, `30`-cycle permutation, `128` opened leaves out of `2^24`).
 
-Each leaf absorbs eight 32-byte message blocks starting from a private 32-byte
-salt. Parent nodes compress two child digests. An opening contains a salt and
-24 sibling digests for each opened leaf. Each public oracle call consumes one
-query regardless of its cycle cost.
+## Headline Metrics
 
-The claimed bounds for a full commitment and an opening of 128 leaves are:
+- **Proof bytes:** `66,736`
+- **Commitment cycles (`commitCycles`):** `1,195,639,727` (`321,747,894` RV64 steps + `7 * 50,542,591 + 29 * 16,777,216 + 4 * 8,388,608` oracle cycles; `−281` cycles vs `1,195,640,008`)
+- **Opening cycles (`openingCycles`):** `85,896` (V5 complementary frontier-scan opening schedule from `49cbd3ae` / `6a7fe5e`)
+- **Total prover cycles:** `1,195,725,623`
+- **Scalar product (`proverCycles * proofBytes`):** `79,797,945,176,528` (`−18,752,816` byte-cycles below promoted `#1` V5 `49cbd3ae`)
+- **Commitment ROM footprint:** `262,084` instruction words (`60` words below `MAX_WORDS = 262,144`)
 
-| Claim | Bound |
-| --- | ---: |
-| Proof bytes | 102,400 |
-| Commitment cycles | 3,959,423,012 |
-| Opening cycles | 48,670 |
+## Verification
 
-The track scores `[commitCycles + openingCycles, proofBytes]`.
-
-`programs.json` delivers the three machine images and their ABI. `Solution.lean`
-assembles the complete certificate and proves equality with the generated artifact.
-The supporting `CommitGolfCandidate/` modules prove execution, resource bounds,
-completeness, binding, and hiding for those images.
-
-From the repository root, on a supported Linux verifier host:
-
-```sh
-bash scripts/setup.sh
-python3 scripts/run.py --track commit-golf-64-32-pareto
+```bash
+python3 verifier/check_submission.py submission-commit-golf-64-32-pareto
+python3 scripts/generate_artifact.py --refresh submission-commit-golf-64-32-pareto/programs.json
+lake build Solution
 ```
-
-See [RULES.md](../RULES.md) for the trusted contract and verifier requirements.
