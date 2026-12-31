@@ -332,7 +332,7 @@ theorem tail_state {s : MachineState} {r : Reg} {K k f l : Nat} {gs : List Nat}
   · exact ⟨⟨h.trap,h.out,h.size,h.start,ld⟩,marks,h.begin,endp,by
       rw [Nat.add_zero]; exact h.upper⟩
 
-theorem skip_target {q k : Nat} (hq : q < 20000) :
+theorem skip_target {q k : Nat} (hq : q < 30000) :
     tgt q (signExtend13 (pairSkip k)).toNat = some (q+4+(if k < 128 then 1 else 0)) := by
   unfold pairSkip tgt
   by_cases h : k < 128
@@ -372,11 +372,11 @@ theorem leaf_length {j : Nat} (hj : 128 ≤ j) : (pairB j).length = 6 := by
 theorem pair_parts {p k : Nat} (cov : covers p (pairB k) = true) :
     covers p (headP k) = true ∧
     atWord (p+(headP k).length) = some (.BEQ .x1 .x2 (pairSkip k)) ∧
-    covers (p+(headP k).length+1) (pairTail .x1 k) = true ∧ p+(headP k).length < 10819 := by
+    covers (p+(headP k).length+1) (pairTail .x1 k) = true ∧ p+(headP k).length < 22080 := by
   unfold pairB at cov
   rw [covers_append] at cov
   obtain ⟨op,rest⟩ := covers_at cov.2
-  have bound : p+(headP k).length < 10819 := by
+  have bound : p+(headP k).length < 22080 := by
     by_contra h
     simp [atWord,h] at op
   exact ⟨cov.1,op,rest,bound⟩
@@ -503,7 +503,7 @@ theorem pair_branch {t : MachineState} {gs : List Nat} {a b : Reg} {k e : Nat}
 /-- The compare and append of a pair whose two flags are in the registers `a` and `b`. -/
 theorem branch_run {t : MachineState} {gs : List Nat} {a b : Reg} {q K k f l e : Nat}
     (pt : At q t) (op : atWord q = some (.BEQ a b (pairSkip k)))
-    (covT : covers (q+1) (pairTail a k) = true) (bound : q < 20000)
+    (covT : covers (q+1) (pairTail a k) = true) (bound : q < 30000)
     (r1 : t.getReg a = w (if capIsMarked gs (2*k) e then 1 else 0))
     (r2 : t.getReg b = w (if capIsMarked gs (2*k+1) e then 1 else 0))
     (stT : ScanP K gs f l t) (lim : K ≤ 16777216) (size : f ≤ 1000) :
@@ -605,7 +605,7 @@ theorem gate_parts {p k : Nat} (hk : 128 ≤ k) (cov : covers p (gateB k) = true
     covers p (gateHead k) = true ∧ atWord (p+2) = some (.BEQ .x4 .x0 28) ∧
     covers (p+3) (pairB (2*k)) = true ∧ atWord (p+9) = some (.BEQ .x4 .x5 (pairSkip k)) ∧
     covers (p+10) (pairTail .x4 k) = true ∧ atWord (p+13) = some (.BEQ .x5 .x0 28) ∧
-    covers (p+14) (pairB (2*k+1)) = true ∧ p < 10819 := by
+    covers (p+14) (pairB (2*k+1)) = true ∧ p < 22080 := by
   have l1 : (pairB (2*k)).length = 6 := leaf_length (by omega)
   have l2 : (pairTail .x4 k).length = 3 := by rw [tail_len,if_neg (Nat.not_lt.mpr hk)]
   unfold gateB at cov
@@ -621,7 +621,7 @@ theorem gate_parts {p k : Nat} (hk : 128 ≤ k) (cov : covers p (gateB k) = true
   rw [l1] at o2 c6 o3 c8
   rw [l2] at o3 c8
   have first : atWord p = some (.LBU .x4 .x0 (BitVec.ofNat 12 (1024+2*k))) := (covers_at c0).1
-  have bound : p < 10819 := by
+  have bound : p < 22080 := by
     by_contra h
     simp [atWord,h] at first
   exact ⟨c0,o1,c3,o2,c6,o3,c8,bound⟩
@@ -637,7 +637,7 @@ theorem guard_run {s : MachineState} {gs : List Nat} {r : Reg} {p K j f l : Nat}
   have hj : 128 ≤ j := by unfold lvl at lv; omega
   have len : (pairB j).length = 6 := leaf_length hj
   have hn := guard_branch hr
-  have bound : p < 10819 := by
+  have bound : p < 22080 := by
     by_contra h
     simp [atWord,h] at op
   have fst : Seg s 1 0 (fun v => v = execInstrBr s (.BEQ r .x0 28)) :=

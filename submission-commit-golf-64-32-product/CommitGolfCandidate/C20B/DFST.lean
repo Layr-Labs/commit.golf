@@ -25,7 +25,7 @@ theorem ScanningT.pc {k : Nat} {g ns : List Nat} {s : MachineState}
 selected node, if any, is appended to the queue. -/
 theorem scan_branch (o : Oracle) {t : MachineState} {a b : Reg} {K k e q : Nat} {g ns : List Nat}
     (pt : At q t) (op : atWord q = some (.BEQ a b (pairSkip k)))
-    (covT : covers (q+1) (pairTail a k) = true) (bound : q < 20000) (hk : k < 512)
+    (covT : covers (q+1) (pairTail a k) = true) (bound : q < 30000) (hk : k < 512)
     (r1 : t.getReg a = w (if capIsMarked g (2*k) e then 1 else 0))
     (r2 : t.getReg b = w (if capIsMarked g (2*k+1) e then 1 else 0))
     (h : ScanningT K g ns t) (lim : K ≤ 16777216) (size : ns.length ≤ 1000) :
@@ -107,7 +107,7 @@ theorem scan_guard (o : Oracle) {s : MachineState} {r : Reg} {K j p : Nat} {g ns
   have hj : 128 ≤ j := by unfold lvl at lv; omega
   have len : (pairB j).length = 6 := leaf_length hj
   have hn := guard_branch hr
-  have bound : p < 10819 := by
+  have bound : p < 22080 := by
     by_contra h
     simp [atWord,h] at op
   refine (fixedOrd (i := .BEQ r .x0 28) pc op (by simp)

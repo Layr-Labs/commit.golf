@@ -76,7 +76,7 @@ theorem compress_cutP (o : Oracle) {s : MachineState} {p x y : Nat}
     (ya : y%8=0) (yb : y+40 ≤ 68719476736) :
     FixedCut o s 1 8 1 (fun t => At (p+1) t ∧ RowResult s t y
       (combine o.compression (readBuffer s x 32) (readBuffer s (x+32) 32))) := by
-  have bound : p < 10819 := by by_contra h; simp [atWord,h] at op
+  have bound : p < 22080 := by by_contra h; simp [atWord,h] at op
   have xb := inp.xb
   apply (fixedOracleCall (o := o) pc op inp.tag
     (compression_inputP inp.src inp.bytes dst inp.kind inp.xa ya (by omega) yb)).imp
@@ -88,7 +88,7 @@ theorem trim_cutP (o : Oracle) {s t : MachineState} {p y : Nat} {d : Digest}
     (pc : At p t) (op : atWord p = some (.SH .x12 .x0 22)) (dst : t.getReg .x12 = bv y)
     (al : y%8=0) (hi : y+40 ≤ 68719476736) (h : RowResult s t y d) :
     FixedCut o t 1 1 0 (fun v => At (p+1) v ∧ RowResult s v y (GradedParent.C2.T.wideStore d)) := by
-  have bound : p < 10819 := by by_contra h; simp [atWord,h] at op
+  have bound : p < 22080 := by by_contra h; simp [atWord,h] at op
   have loc : t.getReg .x12+signExtend12 22 = bv (y+22) := by
     rw [dst]; exact BitVec.ofNat_add_ofNat y 22
   have ok : accessValid (t.getReg .x12+signExtend12 22) 2 = true := by

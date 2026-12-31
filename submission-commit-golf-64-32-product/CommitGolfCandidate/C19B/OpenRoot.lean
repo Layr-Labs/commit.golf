@@ -42,7 +42,7 @@ theorem askP {s : MachineState} {p cost : Nat} (pc : At p s) (op : atWord p = so
     Seg s cost 1 (fun v => At (p+1) v ∧ SameRegs s v) := by
   obtain ⟨q,hq,rfl⟩ := arg
   have pos : 0 < oracleCycles q := by cases q <;> simp [oracleCycles,COMPRESSION_CYCLES,PERMUTATION_CYCLES]
-  have bound : p < 10819 := by by_contra h; simp [atWord,h] at op
+  have bound : p < 22080 := by by_contra h; simp [atWord,h] at op
   have fetch := fetchO pc op
   intro enable f hf e he
   cases f with
@@ -74,7 +74,7 @@ theorem compressP {s : MachineState} {p x y : Nat} (pc : At p s) (op : atWord p 
 theorem trimP {s : MachineState} {p y : Nat} (pc : At p s) (op : atWord p = some (.SH .x12 .x0 22))
     (dst : s.getReg .x12 = bv y) (ya : y%8=0) (ylo : 34359738368 ≤ y) (yb : y+40 ≤ 68719476736) :
     Seg s 1 0 (fun v => At (p+1) v ∧ SameRegs s v) := by
-  have bound : p < 10819 := by by_contra h; simp [atWord,h] at op
+  have bound : p < 22080 := by by_contra h; simp [atWord,h] at op
   have loc : (s.getReg .x12+signExtend12 22).toNat = y+22 := by
     rw [dst,bv,show signExtend12 22=BitVec.ofNat 64 22 by rfl,BitVec.ofNat_add_ofNat,
       BitVec.toNat_ofNat,two_pow_64,Nat.mod_eq_of_lt (by omega)]

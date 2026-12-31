@@ -11,7 +11,7 @@ by steps, with cycles as a safe upper bound on the number of steps. -/
 
 abbrev im := Artifact.submission.image .opening
 def atWord (j : Nat) : Option Instr :=
-  if h : j < 10819 then
+  if h : j < 22080 then
     match decodeInstruction (Artifact.openingCode.get 32 ⟨j,h⟩) with
     | some (.base i) => some i
     | _ => none
@@ -31,8 +31,8 @@ theorem fetchO {s : MachineState} {p : Nat} {i : Instr}
       show (4096+4*p-4096)/4=p by omega,g,and_self,↓reduceIte]
     split at op
     · rename_i j e; cases op; exact e
-    contradiction
-  contradiction
+    cases op
+  cases op
 
 def covers : Nat → List Instr → Bool
   | _, [] => true
@@ -108,7 +108,7 @@ theorem straight {p : Nat} {l : List Instr} (pc : At p s) (code : covers p l = t
   | nil => exact .refl ⟨pc,rfl⟩
   | cons i l ih =>
     obtain ⟨op,cov⟩ := covers_at code
-    have bound : p < 10819 := by
+    have bound : p < 22080 := by
       by_contra h
       simp [atWord,h] at op
     rw [linearOK] at ok
