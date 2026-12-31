@@ -221,16 +221,16 @@ private theorem way_cast {t c' : Nat} {P Q : Inv}
 
 set_option maxHeartbeats 5000000 in
 theorem highBands (law : Upper b tree) (msg : MessageAt) :
-    Way b 0 header7 exitBlock 5230053 (Band b msg tree 262144) (Band b msg tree 1) := by
+    Way b 0 header7 exitBlock 5229836 (Band b msg tree 262144) (Band b msg tree 1) := by
   have h8 := fusedBands law msg
-  have h9 := hardBandJ law msg 0 128 9 3 235 127 1 2 32768 rfl rfl rfl rfl rfl (by decide) rfl check_entry9 check_loop9
-  have h10 := hardBandJ law msg 1 128 10 3 235 127 0 1 16384 rfl rfl rfl rfl rfl (by decide) rfl check_entry10 check_loop10
+  have h9 := hardBandJ law msg 0 128 9 3 235 63 3 4 32768 rfl rfl rfl rfl rfl (by decide) rfl check_entry9 check_loop9
+  have h10 := hardBandJ law msg 1 128 10 3 235 63 1 2 16384 rfl rfl rfl rfl rfl (by decide) rfl check_entry10 check_loop10
   have h11 := hardBandJ law msg 2 128 11 6 233 63 0 1 8192 rfl rfl rfl rfl rfl (by decide) rfl check_entry11 check_loop11
   have h12 := hardBandJ law msg 3 128 12 6 233 31 0 1 4096 rfl rfl rfl rfl rfl (by decide) rfl check_entry12 check_loop12
   have h13 := hardBandJ law msg 4 128 13 12 231 15 0 1 2048 rfl rfl rfl rfl rfl (by decide) rfl check_entry13 check_loop13
-  have h14 := hardBandJ law msg 5 128 14 17 230 7 0 1 1024 rfl rfl rfl rfl rfl (by decide) rfl check_entry14 check_loop14
-  have h15 := hardBandJ law msg 6 128 15 17 230 3 0 1 512 rfl rfl rfl rfl rfl (by decide) rfl check_entry15 check_loop15
-  have h16 := hardBandJ law msg 7 128 16 17 230 1 0 1 256 rfl rfl rfl rfl rfl (by decide) rfl check_entry16 check_loop16
+  have h14 := hardBandJ law msg 5 64 14 17 230 15 0 1 1024 rfl rfl rfl rfl rfl (by decide) rfl check_entry14 check_loop14
+  have h15 := hardBandJ law msg 6 64 15 17 230 7 0 1 512 rfl rfl rfl rfl rfl (by decide) rfl check_entry15 check_loop15
+  have h16 := hardBandJ law msg 7 64 16 17 230 3 0 1 256 rfl rfl rfl rfl rfl (by decide) rfl check_entry16 check_loop16
   have h17 := softBand law msg 128 0 128 rfl (by decide) (by decide) check_entry17 check_loop17
   have h18 := softBand law msg 64 0 64 rfl (by decide) (by decide) check_entry18 check_loop18
   have h19 := softBand law msg 32 0 32 rfl (by decide) (by decide) check_entry19 check_loop19

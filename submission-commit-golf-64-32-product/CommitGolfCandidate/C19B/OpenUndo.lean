@@ -25,7 +25,7 @@ theorem inverseAt {s : MachineState} {p a : Nat} (pc : At p s) (op : atWord p = 
 
 def armE : List Instr := [.ADDI .x10 .x27 3920]
 theorem armE_code : covers 3022 armE = true := by decide +kernel
-def armO : List Instr := [.SUB .x10 .x27 .x28, .ADDI .x27 .x10 4024]
+def armO : List Instr := [.ADDI .x10 .x27 3928, .ADDI .x27 .x27 3856]
 theorem armO_code : covers 3037 armO = true := by decide +kernel
 def permArgs : List Instr := [.ADDI .x11 .x0 200, .ADDI .x12 .x0 1024, .ADDI .x13 .x0 2]
 theorem permArgsE_code : covers 3023 permArgs = true := by decide +kernel
@@ -55,26 +55,25 @@ theorem inverse_run {s : MachineState} {p a b u y z w : Nat} (pc : At p s)
 /-- The parity branch, specialized inverse, and salt copy, costing exactly 40 cycles on both arms. -/
 theorem recoverAndSalt {s : MachineState} {a b u y n : Nat} (pc : At 3021 s)
     (cur : Cursor a b u s) (g : Pair y s) (lt : n < 2)
-    (sel : (s.getReg .x27).ult (s.getReg .x29) = decide (n = 0)) (ptr : s.getReg .x27 = bv (y+176+9223372036854776016*n)) (big : 32 ≤ y)
+    (sel : s.getReg .x1 = bv n) (ptr : s.getReg .x27 = bv (y+176+208*n)) (big : 32 ≤ y)
     (aw : Space a 392) :
     Seg s 40 1 (fun v => At 3047 v ∧ Rest s v ∧ Cursor a b u v ∧ Pair y v ∧
       v.getReg .x27 = bv (y+176-32*n) ∧ v.getReg .x12 = bv 1024) := by
   have lim := g.lim; have al := g.al
-  have step := ord (i := .BGEU .x27 .x29 64) (t := execInstrBr s (.BGEU .x27 .x29 64)) pc (by decide +kernel) (by simp) rfl rfl
-    (by decide) (P := fun v => v = execInstrBr s (.BGEU .x27 .x29 64)) rfl
+  have step := ord (i := .BNE .x1 .x0 64) (t := execInstrBr s (.BNE .x1 .x0 64)) pc (by decide +kernel) (by simp) rfl rfl
+    (by decide) (P := fun v => v = execInstrBr s (.BNE .x1 .x0 64)) rfl
   refine step.bind (a := 39) (b := 1) ?_
   rintro _ rfl
   interval_cases n
-  · have eq : (s.getReg .x27).ult (s.getReg .x29) = true := sel
-    have go : execInstrBr s (.BGEU .x27 .x29 64) = s.setPC (s.pc+4) := by
-      simp only [execInstrBr,eq]; rfl
-    have pt : At 3022 (execInstrBr s (.BGEU .x27 .x29 64)) := by
-      rw [go]; exact pc_next pc (by decide)
-    have regs (r : Reg) : (execInstrBr s (.BGEU .x27 .x29 64)).getReg r = s.getReg r := by
-      rw [go,MachineState.getReg_setPC]
-    have mem : (execInstrBr s (.BGEU .x27 .x29 64)).mem = s.mem := by rw [go]; rfl
-    have sr : SameRegs s (execInstrBr s (.BGEU .x27 .x29 64)) := ⟨fun q _ _ => by rw [mem],regs⟩
-    let n := execInstrBr s (.BGEU .x27 .x29 64)
+  · have eq : (s.getReg .x1 != s.getReg .x0) = false := by rw [sel]; rfl
+    have pt : At 3022 (execInstrBr s (.BNE .x1 .x0 64)) := by
+      simp only [execInstrBr,eq,Bool.false_eq_true,↓reduceIte]; exact pc_next pc (by decide)
+    have regs (r : Reg) : (execInstrBr s (.BNE .x1 .x0 64)).getReg r = s.getReg r := by
+      simp only [execInstrBr,eq,Bool.false_eq_true,↓reduceIte,MachineState.getReg_setPC]
+    have mem : (execInstrBr s (.BNE .x1 .x0 64)).mem = s.mem := by
+      simp only [execInstrBr,eq,Bool.false_eq_true,↓reduceIte]; rfl
+    have sr : SameRegs s (execInstrBr s (.BNE .x1 .x0 64)) := ⟨fun q _ _ => by rw [mem],regs⟩
+    let n := execInstrBr s (.BNE .x1 .x0 64)
     have ptrn : n.getReg .x27 = bv (y+176) := (sr.reg _).trans (by simpa using ptr)
     have ok : linearOK n armE := by
       simp only [armE,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
@@ -98,30 +97,29 @@ theorem recoverAndSalt {s : MachineState} {a b u y n : Nat} (pc : At 3021 s)
     rintro w ⟨pw,sw,cw,kw,keep⟩
     exact ⟨pw,r0.trans (rq.trans sw.rest),cw,gq.move sw.rest sw.x19 keep,
       by simpa using kw.trans kq, sw.x12.trans dst⟩
-  · have eq : (s.getReg .x27).ult (s.getReg .x29) = false := sel
-    have go : execInstrBr s (.BGEU .x27 .x29 64) = s.setPC (s.pc+signExtend13 64) := by
-      simp only [execInstrBr,eq]; rfl
-    have pt : At 3037 (execInstrBr s (.BGEU .x27 .x29 64)) := by
-      rw [go]; exact pc_branch pc (signExtend13 64) rfl (by decide +kernel)
-    have regs (r : Reg) : (execInstrBr s (.BGEU .x27 .x29 64)).getReg r = s.getReg r := by
-      rw [go,MachineState.getReg_setPC]
-    have mem : (execInstrBr s (.BGEU .x27 .x29 64)).mem = s.mem := by rw [go]; rfl
-    have sr : SameRegs s (execInstrBr s (.BGEU .x27 .x29 64)) := ⟨fun q _ _ => by rw [mem],regs⟩
-    let n := execInstrBr s (.BGEU .x27 .x29 64)
-    have ptrn : n.getReg .x27 = bv (y+176+9223372036854776016) := (sr.reg _).trans (by simpa using ptr)
+  · have eq : (s.getReg .x1 != s.getReg .x0) = true := by rw [sel]; rfl
+    have pt : At 3037 (execInstrBr s (.BNE .x1 .x0 64)) := by
+      simp only [execInstrBr,eq,↓reduceIte]
+      exact pc_branch pc (signExtend13 64) rfl (by decide +kernel)
+    have regs (r : Reg) : (execInstrBr s (.BNE .x1 .x0 64)).getReg r = s.getReg r := by
+      simp only [execInstrBr,eq,↓reduceIte,MachineState.getReg_setPC]
+    have mem : (execInstrBr s (.BNE .x1 .x0 64)).mem = s.mem := by
+      simp only [execInstrBr,eq,↓reduceIte]; rfl
+    have sr : SameRegs s (execInstrBr s (.BNE .x1 .x0 64)) := ⟨fun q _ _ => by rw [mem],regs⟩
+    let n := execInstrBr s (.BNE .x1 .x0 64)
+    have ptrn : n.getReg .x27 = bv (y+176+208) := (sr.reg _).trans (by simpa using ptr)
     have ok : linearOK n armO := by
       simp only [armO,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
         instructionCycles,↓reduceIte,pcSet];simp
     refine (straight pt armO_code ok).bind (a := 37) (b := 1) ?_
     rintro _ ⟨pv,rfl⟩
     let v := seq n armO
-    have bias : n.getReg .x28 = 9223372036854775976#64 := (sr.reg _).trans g.idx.pairs
     have src : v.getReg .x10 = bv (y+216) := by
-      change n.getReg .x27 - n.getReg .x28 = _
-      rw [ptrn,bias,biased_odd]
+      change n.getReg .x27 + signExtend12 3928 = _
+      rw [ptrn,biased_odd]
     have low : v.getReg .x27 = bv (y+176-32) := by
-      change n.getReg .x27 - n.getReg .x28 + signExtend12 4024 = _
-      rw [ptrn,bias,biased_odd,biased_buddy]
+      change n.getReg .x27 + signExtend12 3856 = _
+      rw [ptrn,biased_buddy]
     have rv : Rest n v := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
     have r0 : Rest s v := sr.stable.rest.trans rv
     have cn := sr.cursor cur

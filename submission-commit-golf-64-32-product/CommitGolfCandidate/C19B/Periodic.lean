@@ -6,21 +6,22 @@ set_option maxHeartbeats 8000000
 
 theorem fusionPeriod : Periodic 230488 8717 0 := periodic_zero 230488 8717
 
-theorem loop9Period : Periodic 239225 1411 1 :=
+theorem loop9Period : Periodic 239225 1411 3 :=
   periodic_of_shift (from_slice (by decide) (by decide +kernel))
 
-theorem loop10Period : Periodic 242060 1411 0 := periodic_zero 242060 1411
+theorem loop10Period : Periodic 244882 1411 1 :=
+  periodic_of_shift (from_slice (by decide) (by decide +kernel))
 
-theorem loop11Period : Periodic 243485 1795 0 := periodic_zero 243485 1795
+theorem loop11Period : Periodic 247718 1795 0 := periodic_zero 247718 1795
 
-theorem loop12Period : Periodic 245293 1795 0 := periodic_zero 245293 1795
+theorem loop12Period : Periodic 249526 1795 0 := periodic_zero 249526 1795
 
-theorem loop13Period : Periodic 247102 2563 0 := periodic_zero 247102 2563
+theorem loop13Period : Periodic 251335 2563 0 := periodic_zero 251335 2563
 
-theorem loop14Period : Periodic 249680 3203 0 := periodic_zero 249680 3203
+theorem loop14Period : Periodic 253912 1602 0 := periodic_zero 253912 1602
 
-theorem loop15Period : Periodic 252896 3203 0 := periodic_zero 252896 3203
+theorem loop15Period : Periodic 255526 1602 0 := periodic_zero 255526 1602
 
-theorem loop16Period : Periodic 256112 3203 0 := periodic_zero 256112 3203
+theorem loop16Period : Periodic 257140 1602 0 := periodic_zero 257140 1602
 
 end C19B.Prover
