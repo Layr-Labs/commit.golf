@@ -135,12 +135,12 @@ of which there are at most as many as groups. -/
 theorem to_record {s : MachineState} {k : Nat} {gs : List Nat} (pc : At 144 s) (base : Base k s)
     (marks : WMarks s gs) (lim : k ≤ 16777216) :
     ∃ f l m, Caps f l ∧ m ≤ gs.length ∧
-      Seg s (1277 + 3*m + (3*f + (f-l))) 0 (fun v => At 2999 v ∧ LiveAt (8*k) k f l 0 v 4848615424) := by
+      SegLe s (783 + 5*m + (3*f + 2*(f-l))) 0 (fun v => At 2999 v ∧ LiveAt (8*k) k f l 0 v 4848615424) := by
   refine ⟨_,_,mk gs 1 7,scan_caps gs,mk_top gs,?_⟩
-  have e : ∀ y x, 1277 + y + x = 1253 + y + x + 24 := by intro y x; omega
+  have e : ∀ y x, 783 + y + x = 759 + y + x + 24 := by intro y x; omega
   rw [e]
   refine (scannedT pc base marks lim).bind (a := 24) (b := 0) ?_
   rintro n ⟨pn,h⟩
-  exact length_block pn h (scan_caps gs) lim
+  exact SegLe.ofSeg le_rfl (length_block pn h (scan_caps gs) lim)
 
 end C19B.Op
