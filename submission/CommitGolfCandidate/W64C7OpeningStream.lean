@@ -103,6 +103,14 @@ def pushBitsInstrs (w : Nat) : List Instr :=
    .BLTU .x30 .x28 32, .SD .x20 .x4 0, .ADDI .x20 .x20 8, .BNE .x1 .x0 12,
    .ADDI .x4 .x0 0, .JAL .x0 12, .SUB .x28 .x28 .x1, .SRL .x4 .x31 .x28, .ANDI .x1 .x30 63]
 
+/-- Full-word push specialized for `w = 64`. Only eight words execute; the three
+padding words are unreachable and preserve the original thirteen-word layout. -/
+def pushBits64Instrs : List Instr :=
+  [.SLL .x28 .x31 .x1, .OR .x4 .x4 .x28, .ADDI .x28 .x0 64,
+   .SD .x20 .x4 0, .ADDI .x20 .x20 8, .BNE .x1 .x0 24,
+   .ADDI .x4 .x0 0, .JAL .x0 24, .ADDI .x0 .x0 0, .ADDI .x0 .x0 0,
+   .ADDI .x0 .x0 0, .SUB .x28 .x28 .x1, .SRL .x4 .x31 .x28]
+
 def initStreamInstrs : List Instr :=
   [.ADDI .x25 .x9 0, .XOR .x9 .x9 .x26, .ADDI .x1 .x0 0, .ADDI .x4 .x0 0,
    .SUB .x20 .x17 .x8, .SRLI .x20 .x20 3, .ADDI .x7 .x0 488, .MUL .x20 .x20 .x7,
@@ -136,9 +144,9 @@ def capInstrs (lo hi tailW : Nat) : List Instr :=
    .ADD .x7 .x26 .x6, .LBU .x31 .x7 0, .BNE .x31 .x0 260,
    .XORI .x7 .x6 1, .ADD .x7 .x26 .x7, .LBU .x31 .x7 0, .BEQ .x31 .x0 244,
    .SLLI .x7 .x6 5, .ADD .x7 .x25 .x7,
-   .LD .x31 .x7 0] ++ pushBitsInstrs 64 ++
-  [.LD .x31 .x7 8] ++ pushBitsInstrs 64 ++
-  [.LD .x31 .x7 16] ++ pushBitsInstrs 64 ++
+   .LD .x31 .x7 0] ++ pushBits64Instrs ++
+  [.LD .x31 .x7 8] ++ pushBits64Instrs ++
+  [.LD .x31 .x7 16] ++ pushBits64Instrs ++
   [.LD .x31 .x7 24] ++ pushBitsInstrs tailW ++
   [.ADDI .x6 .x6 1, .BNE .x6 .x18 7920]
 

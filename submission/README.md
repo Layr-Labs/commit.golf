@@ -1,4 +1,4 @@
-# `commit-golf` (`W64`) Candidate (`503,979,669` Commitment + `152,965` Opening = `504,132,634` Prover Cycles, `71,544` Bytes)
+# `commit-golf` (`W64`) Candidate (`503,979,669` Commitment + `151,813` Opening = `504,131,482` Prover Cycles, `71,544` Bytes)
 
 This directory contains a Lean 4 (`leanprover/lean4:v4.35.0`) certified RV64IM prover and verifier artifact for `eigenlabs/commit-golf/product` and `eigenlabs/commit-golf/pareto` (`64`-byte compression input at `8` cycles, `128` opened leaves out of `2^24`).
 
@@ -6,10 +6,16 @@ This directory contains a Lean 4 (`leanprover/lean4:v4.35.0`) certified RV64IM p
 
 - **Proof bytes:** `71,544`
 - **Commitment cycles (`commitCycles`):** `503,979,669`
-- **Opening cycles (`openingCycles`):** `152,965`
-- **Total prover cycles:** `504,132,634`
-- **Scalar product:** `36,067,665,166,896`
-- **Improvement over Wave 3:** `761` commitment cycles and `54,444,984` byte-cycles, with proof bytes and opening cycles unchanged.
+- **Opening cycles (`openingCycles`):** `151,813`
+- **Total prover cycles:** `504,131,482`
+- **Scalar product:** `36,067,582,748,208`
+- **Improvement over Wave 4:** `1,152` opening cycles and `82,418,688` byte-cycles, with proof bytes and commitment cycles unchanged.
+
+## Wave 5 full-word opening-push specialization
+
+The three full 64-bit pushes in each emitted cap node now use a dedicated eight-cycle instruction schedule. The old generic schedule spent eleven cycles and computed a residual count already present in `x1`. The specialized schedule writes the completed word, advances `x20`, and either clears `x4` when the incoming residual is zero or forms the next residual with `SUB` plus `SRL`. Three unreachable padding words preserve every original cap-loop PC and all unrelated opening instructions.
+
+The per-emitted-node upper bound falls from `61` to `52` cycles (`9` saved across three full-word pushes). Recomputing the kernel-checked tree dynamic program lowers the total cap-stage bound from `10,230` to `9,078`, and the opening tail bound from `12,082` to `10,930`. Total opening cost consequently falls from `152,965` to `151,813`, a reduction of `1,152` cycles. Commitment execution and proof bytes are unchanged.
 
 ## Wave 4 upper-tree unrolling change
 

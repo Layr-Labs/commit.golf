@@ -4,8 +4,8 @@ import CommitGolfCandidate.W64C7OpeningTail
 
 Starting from `LoopInv p heap s0 p.card bs s` (`pc = wordPC 4620`, `0 < p.card ≤ 128`),
 runs `prop_loop_run` (`1782`) → `cap_loop_run 4631 256 512 37` → `cap_loop_run 4702 2 256 46`
-→ `flush_loop_run` (`≤ 66`) within `12082 + fuel` steps:
-- `z.exit = .success`, `z.cycles ≤ 12082`, `z.oracleCalls = 0`.
+→ `flush_loop_run` (`≤ 66`) within `10930 + fuel` steps:
+- `z.exit = .success`, `z.cycles ≤ 10930`, `z.oracleCalls = 0`.
 - Proof bytes (`p.card = 128`) `≤ 488 * 128 + (334 * 128 + 29888 + 7) / 8 = 71544`.
 -/
 namespace CommitGolfCandidate.W64C7.OpenTailFinish
@@ -127,9 +127,9 @@ theorem c7_tail_run (p : Positions) (nz : 0 < p.card) (hK : p.card ≤ 128) (hea
     let streamBits := bs ++ (capD8Nodes ordered).flatMap (fun n => bitsOfNat 229 (heap n).toNat) ++
       (capHiNodes ordered).flatMap (fun n => bitsOfNat 238 (heap n).toNat)
     ∃ z : Execution,
-      execute img (12082 + fuel) s true = Pure.pure z ∧
+      execute img (10930 + fuel) s true = Pure.pure z ∧
       z.exit = .success ∧
-      z.cycles ≤ 12082 ∧
+      z.cycles ≤ 10930 ∧
       z.oracleCalls = 0 ∧
       z.state.getReg .x11 = BitVec.ofNat 64 (488 * p.card + (packBitsLE streamBits).length) ∧
       (packBitsLE streamBits).length ≤ (334 * p.card + 29888 + 7) / 8 ∧
@@ -159,15 +159,15 @@ theorem c7_tail_run (p : Positions) (nz : 0 < p.card) (hK : p.card ≤ 128) (hea
         show ordered.take p.card = ordered by rw [← hord_len]; exact List.take_length] at this
     exact this
   obtain ⟨t1, ms', hrun1, hpc1, hleaf1, hprop1, hmarks1, hreg1, hmem1⟩ :=
-    prop_loop_run s 4096 (by omega) inv.x26 inv.x23 hpc0 (markOf ordered) hleaf0 (10300 + fuel)
+    prop_loop_run s 4096 (by omega) inv.x26 inv.x23 hpc0 (markOf ordered) hleaf0 (9148 + fuel)
   have hmark_all : ∀ n, 2 ≤ n → n < 512 → ms' n = markOf ordered n :=
     prop_eq_markOf ordered ms' hleaf1 hprop1
   have hmk_eq : markedLeaves ms' 8 1 = markedLeaves (markOf ordered) 8 1 :=
     markedLeaves_congr ms' (markOf ordered) hleaf1
   have hmk_pos : 0 < markedLeaves ms' 8 1 := by rw [hmk_eq]; exact markOf_eq_pos ordered hord_pos
   have hmk_le : markedLeaves ms' 8 1 ≤ 128 := by rw [hmk_eq]; exact (markedLeaves_le_card ordered).trans hord_le
-  have hcost_tot : capRangeCost ms' 256 512 + capRangeCost ms' 2 256 ≤ 10230 := by
-    rw [cap_cost_split ms']; exact cap_cost_total_le_10230 ms' hprop1 hmk_le hmk_pos
+  have hcost_tot : capRangeCost ms' 256 512 + capRangeCost ms' 2 256 ≤ 9078 := by
+    rw [cap_cost_split ms']; exact cap_cost_total_le_9078 ms' hprop1 hmk_le hmk_pos
   have hbuf1 : BitBuf t1 outBase bs := by
     refine ⟨inv.buf.aligned, inv.buf.fit,
       (hreg1 .x20 (by decide) (by decide) (by decide) (by decide) (by decide)).trans inv.buf.x20,
@@ -219,7 +219,7 @@ theorem c7_tail_run (p : Positions) (nz : 0 < p.card) (hK : p.card ≤ 128) (hea
       (fun n h1 h2 => hmarks1 n (by omega) h2)
       (fun n h1 h2 => hmark_sib1 n (by omega) h2)
       (fun n h1 h2 k hk => hheap1 n (by omega) h2 k hk)
-      hpc1 10300 fuel (by omega)
+      hpc1 9148 fuel (by omega)
   have hmem_byte_t2 (a : Nat) (ha : a < outBase) :
       t2.getByte (BitVec.ofNat 64 a) = t1.getByte (BitVec.ofNat 64 a) := by
     unfold MachineState.getByte
@@ -227,7 +227,7 @@ theorem c7_tail_run (p : Positions) (nz : 0 < p.card) (hK : p.card ≤ 128) (hea
       (align_le_self a (by omega)).trans_lt ha
     rw [hmem2 _ (Or.inl halt)]
   -- 3. capHi (`4702 → 4773`)
-  have hbud3 : 2 + capRangeCost ms' 2 256 ≤ 10300 - cyc2 := by omega
+  have hbud3 : 2 + capRangeCost ms' 2 256 ≤ 9148 - cyc2 := by omega
   obtain ⟨t3, cyc3, hcyc3, hrun3, hbuf3, hpc3, hreg3, hmem3⟩ :=
     cap_run_split 4702 2 256 46 (by decide) (by decide) (by decide) (by decide) (by decide)
       (by decide) (by decide) fetch_capHi 4096 4294971424 outBase ms' heap bs1
@@ -242,17 +242,17 @@ theorem c7_tail_run (p : Positions) (nz : 0 < p.card) (hK : p.card ≤ 128) (hea
       (fun n h1 h2 k hk => by
         rw [hmem2 _ (Or.inl (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; dsimp only [outBase]; unfold proofBaseC7; omega))]
         exact hheap1 n h1 (by omega) k hk)
-      hpc2 (10300 - cyc2) fuel hbud3
+      hpc2 (9148 - cyc2) fuel hbud3
   -- 4. flush_loop_run (`4773 → exit`)
   have h15_3 : t3.getReg .x15 = BitVec.ofNat 64 proofBaseC7 :=
     (hreg3 .x15 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans
       ((hreg2 .x15 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans
         ((hreg1 .x15 (by decide) (by decide) (by decide) (by decide) (by decide)).trans inv.x15))
   obtain ⟨z, hrun4, hex, hcycz, hcallz, hx11z, hbytesz, hmem4⟩ :=
-    flush_loop_run t3 outBase proofBaseC7 bs2 hbuf3 h15_3 hpb_le hpc3 (10300 - cyc2 - cyc3 - 66 + fuel)
-  have hfull : execute img (12082 + fuel) s true = Pure.pure (z.charge (1782 + cyc2 + cyc3) 0) := by
-    rw [show 12082 + fuel = 1782 + (10300 + fuel) by omega, hrun1, hrun2, hrun3,
-        show 10300 - cyc2 - cyc3 + fuel = 66 + (10300 - cyc2 - cyc3 - 66 + fuel) by omega, hrun4]
+    flush_loop_run t3 outBase proofBaseC7 bs2 hbuf3 h15_3 hpb_le hpc3 (9148 - cyc2 - cyc3 - 66 + fuel)
+  have hfull : execute img (10930 + fuel) s true = Pure.pure (z.charge (1782 + cyc2 + cyc3) 0) := by
+    rw [show 10930 + fuel = 1782 + (9148 + fuel) by omega, hrun1, hrun2, hrun3,
+        show 9148 - cyc2 - cyc3 + fuel = 66 + (9148 - cyc2 - cyc3 - 66 + fuel) by omega, hrun4]
     simp only [pure_bind]
     apply congrArg Pure.pure
     cases z; simp [Execution.charge]; omega
@@ -315,21 +315,21 @@ theorem c7_tail_run (p : Positions) (nz : 0 < p.card) (hK : p.card ≤ 128) (hea
       exact absurd (Nat.le_trans hge_al hle) (by omega))]
 
 
-private theorem capRangeCost_le_61 (ms : Nat → Bool) (lo hi : Nat) :
-    capRangeCost ms lo hi ≤ 61 * (hi - lo) := by
+private theorem capRangeCost_le_52 (ms : Nat → Bool) (lo hi : Nat) :
+    capRangeCost ms lo hi ≤ 52 * (hi - lo) := by
   unfold capRangeCost
-  have hsum : ∀ (xs : List Nat), (xs.map (capNodeCost ms)).sum ≤ 61 * xs.length := by
+  have hsum : ∀ (xs : List Nat), (xs.map (capNodeCost ms)).sum ≤ 52 * xs.length := by
     intro xs; induction xs with
     | nil => simp
     | cons x xs ih =>
       simp only [List.map_cons, List.sum_cons, List.length_cons]
-      have h1 : capNodeCost ms x ≤ 61 := by unfold capNodeCost; split <;> (try split) <;> omega
+      have h1 : capNodeCost ms x ≤ 52 := by unfold capNodeCost; split <;> (try split) <;> omega
       omega
   have := hsum ((List.range (hi - lo)).map (· + lo))
   simpa [List.length_map, List.length_range] using this
 
 /-- Unconditional tail run for ANY `p : Positions` (`0 < p.card ≤ 16777216`).
-    Reuses `capRangeCost ≤ 61 * count` (total budget `32962`), `capBits ≤ 119076` bits,
+    Reuses `capRangeCost ≤ 52 * count` (total budget `28372`), `capBits ≤ 119076` bits,
     giving `proofBytes ≤ 8,887,748,765 ≤ 8,959,041,024 = sizes.proof`. -/
 theorem c7_tail_run_any (p : Positions) (nz : 0 < p.card) (heap : Nat → BitVec 256)
     (s0 s : MachineState) (bs : List Bool) (inv : LoopInv p heap s0 p.card bs s) (fuel : Nat) :
@@ -337,9 +337,9 @@ theorem c7_tail_run_any (p : Positions) (nz : 0 < p.card) (heap : Nat → BitVec
     let streamBits := bs ++ (capD8Nodes ordered).flatMap (fun n => bitsOfNat 229 (heap n).toNat) ++
       (capHiNodes ordered).flatMap (fun n => bitsOfNat 238 (heap n).toNat)
     ∃ z : Execution,
-      execute img (32962 + fuel) s true = Pure.pure z ∧
+      execute img (28372 + fuel) s true = Pure.pure z ∧
       z.exit = .success ∧
-      z.cycles ≤ 32962 ∧
+      z.cycles ≤ 28372 ∧
       z.oracleCalls = 0 ∧
       z.state.getReg .x11 = BitVec.ofNat 64 (488 * p.card + (packBitsLE streamBits).length) ∧
       (packBitsLE streamBits).length ≤ (334 * p.card + 119076 + 7) / 8 ∧
@@ -367,12 +367,12 @@ theorem c7_tail_run_any (p : Positions) (nz : 0 < p.card) (heap : Nat → BitVec
         show ordered.take p.card = ordered by rw [← hord_len]; exact List.take_length] at this
     exact this
   obtain ⟨t1, ms', hrun1, hpc1, hleaf1, hprop1, hmarks1, hreg1, hmem1⟩ :=
-    prop_loop_run s 4096 (by omega) inv.x26 inv.x23 hpc0 (markOf ordered) hleaf0 (31180 + fuel)
+    prop_loop_run s 4096 (by omega) inv.x26 inv.x23 hpc0 (markOf ordered) hleaf0 (26590 + fuel)
   have hmark_all : ∀ n, 2 ≤ n → n < 512 → ms' n = markOf ordered n :=
     prop_eq_markOf ordered ms' hleaf1 hprop1
-  have hcost_tot : capRangeCost ms' 256 512 + capRangeCost ms' 2 256 ≤ 31110 := by
-    have h1 := capRangeCost_le_61 ms' 256 512
-    have h2 := capRangeCost_le_61 ms' 2 256
+  have hcost_tot : capRangeCost ms' 256 512 + capRangeCost ms' 2 256 ≤ 26520 := by
+    have h1 := capRangeCost_le_52 ms' 256 512
+    have h2 := capRangeCost_le_52 ms' 2 256
     omega
   have hbuf1 : BitBuf t1 outBase bs := by
     refine ⟨inv.buf.aligned, inv.buf.fit,
@@ -424,14 +424,14 @@ theorem c7_tail_run_any (p : Positions) (nz : 0 < p.card) (heap : Nat → BitVec
       (fun n h1 h2 => hmarks1 n (by omega) h2)
       (fun n h1 h2 => hmark_sib1 n (by omega) h2)
       (fun n h1 h2 k hk => hheap1 n (by omega) h2 k hk)
-      hpc1 31180 fuel (by omega)
+      hpc1 26590 fuel (by omega)
   have hmem_byte_t2 (a : Nat) (ha : a < outBase) :
       t2.getByte (BitVec.ofNat 64 a) = t1.getByte (BitVec.ofNat 64 a) := by
     unfold MachineState.getByte
     have halt : (alignToDword (BitVec.ofNat 64 a)).toNat < outBase :=
       (align_le_self a (by omega)).trans_lt ha
     rw [hmem2 _ (Or.inl halt)]
-  have hbud3 : 2 + capRangeCost ms' 2 256 ≤ 31180 - cyc2 := by omega
+  have hbud3 : 2 + capRangeCost ms' 2 256 ≤ 26590 - cyc2 := by omega
   obtain ⟨t3, cyc3, hcyc3, hrun3, hbuf3, hpc3, hreg3, hmem3⟩ :=
     cap_run_split 4702 2 256 46 (by decide) (by decide) (by decide) (by decide) (by decide)
       (by decide) (by decide) fetch_capHi 4096 4294971424 outBase ms' heap bs1
@@ -446,16 +446,16 @@ theorem c7_tail_run_any (p : Positions) (nz : 0 < p.card) (heap : Nat → BitVec
       (fun n h1 h2 k hk => by
         rw [hmem2 _ (Or.inl (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; dsimp only [outBase]; unfold proofBaseC7; omega))]
         exact hheap1 n h1 (by omega) k hk)
-      hpc2 (31180 - cyc2) fuel hbud3
+      hpc2 (26590 - cyc2) fuel hbud3
   have h15_3 : t3.getReg .x15 = BitVec.ofNat 64 proofBaseC7 :=
     (hreg3 .x15 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans
       ((hreg2 .x15 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans
         ((hreg1 .x15 (by decide) (by decide) (by decide) (by decide) (by decide)).trans inv.x15))
   obtain ⟨z, hrun4, hex, hcycz, hcallz, hx11z, hbytesz, hmem4⟩ :=
-    flush_loop_run t3 outBase proofBaseC7 bs2 hbuf3 h15_3 hpb_le hpc3 (31180 - cyc2 - cyc3 - 66 + fuel)
-  have hfull : execute img (32962 + fuel) s true = Pure.pure (z.charge (1782 + cyc2 + cyc3) 0) := by
-    rw [show 32962 + fuel = 1782 + (31180 + fuel) by omega, hrun1, hrun2, hrun3,
-        show 31180 - cyc2 - cyc3 + fuel = 66 + (31180 - cyc2 - cyc3 - 66 + fuel) by omega, hrun4]
+    flush_loop_run t3 outBase proofBaseC7 bs2 hbuf3 h15_3 hpb_le hpc3 (26590 - cyc2 - cyc3 - 66 + fuel)
+  have hfull : execute img (28372 + fuel) s true = Pure.pure (z.charge (1782 + cyc2 + cyc3) 0) := by
+    rw [show 28372 + fuel = 1782 + (26590 + fuel) by omega, hrun1, hrun2, hrun3,
+        show 26590 - cyc2 - cyc3 + fuel = 66 + (26590 - cyc2 - cyc3 - 66 + fuel) by omega, hrun4]
     simp only [pure_bind]
     apply congrArg Pure.pure
     cases z; simp [Execution.charge]; omega
