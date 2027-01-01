@@ -80,34 +80,22 @@ theorem fixedJumpB (o : Oracle) {s : MachineState} {p q : Nat} {off : BitVec 21}
   rw [hpc, dest]
 
 theorem configure_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) :
-    Stage lag lag o td (fun s => (Chosen i s ∧ HoleOffset s ∧ s.getReg .x12 = bv 1024) ∧ Consts s) (fun s => Config td o i 1024 16 416 0 0 s ∧ Consts s)
-      3055 3060 [] := by
-  intro s b fs pc ⟨⟨pre,hole,dst⟩,k⟩ stored stream room
+    Stage lag lag o td (fun s => (OnPair i s ∧ HoleOffset s ∧ s.getReg .x12 = bv 1024) ∧ Consts s)
+      (fun s => (OnPair i s ∧ Ready 0 1024 s) ∧ Consts s)
+      3055 3057 [] := by
+  intro s b fs pc ⟨⟨pre,_,dst⟩,k⟩ stored stream room
   have ok : linearOK s configureJ := by
     simp only [configureJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
-  have g := pre.env
-  have idx : (s.getReg .x19).toNat = i.val := by
-    rw [pre.idx,bv,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by have := g.idx;have : i.val < 16777216 := i.isLt;omega)]
-  let v := seq s configureJ
-  have srcv : v.getReg .x10 = bv (firstSource i) := by
-    change (s.getReg .x19 &&& signExtend12 4064) * s.getReg .x29 + s.getReg .x6 = _
-    unfold HoleOffset at hole
-    rw [k.x29,hole,← BitVec.add_assoc,rowSource g.idx,idx]
-    rfl
-  have pa : groupBase i 16 = firstParent i := by unfold groupBase firstParent;omega
+  have g := pre.1.env
   have c := stream.cursor
-  have src := stored.first_inputs o i
-  rw [← pa] at src
   have cut : FixedCut o s configureJ.length (price configureJ) 0
-      (fun t => At 3060 t ∧ t = seq s configureJ) :=
+      (fun t => At 3057 t ∧ t = seq s configureJ) :=
     fixedStraight pc configure_code ok
   apply cut.reaches.imp
   rintro _ ⟨pt,rfl⟩
   rw [List.append_nil]
-  have tagv : v.getReg .x5 = 0 := g.tag
-  refine ⟨pt,⟨⟨⟨⟨g.tag,g.trap,g.pairs,g.idx⟩,pre.idx⟩,⟨g.tag,g.trap,g.idx,rfl,rfl,rfl,dst⟩,
-    firstSource i,_,row_any (firstSource i) 1024 (s := v) tagv srcv rfl dst rfl,src⟩,⟨k.1,k.2.1,k.2.2⟩⟩,
+  refine ⟨pt,⟨⟨⟨⟨⟨g.tag,g.trap,g.pairs,g.idx⟩,pre.1.idx⟩,pre.2⟩,⟨g.tag,g.trap,g.idx,rfl,rfl,rfl,dst⟩⟩,⟨k.1,k.2.1,k.2.2⟩⟩,
     ⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,fun _ _ _ => rfl⟩,
     stream.fast,stream.slow,stream.carry,c.fast,c.slow,c.used⟩
 

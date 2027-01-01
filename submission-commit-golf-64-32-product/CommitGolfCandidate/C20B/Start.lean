@@ -150,7 +150,7 @@ theorem buddy_eq (i : Index) : buddyLow i + 32 = 4311744512+digestAt (mate i) :=
 
 theorem buddy_stage (o : Oracle) (td : TD) (i : Index) :
     Stage 16 48 o td (fun s => OnPair i s ∧ HoleOffset s ∧ s.getReg .x12 = bv 1024)
-      (fun s => Chosen i s ∧ HoleOffset s ∧ s.getReg .x12 = bv 1024) 3047 3055 [sibling td o i 0] := by
+      (fun s => OnPair i s ∧ HoleOffset s ∧ s.getReg .x12 = bv 1024) 3047 3055 [sibling td o i 0] := by
   intro s b fs pc ⟨pre,hole,dst⟩ stored stream room
   have eq := buddy_eq i
   have limit : (mate i).val < 16777216 := (mate i).isLt
@@ -164,8 +164,8 @@ theorem buddy_stage (o : Oracle) (td : TD) (i : Index) :
     Nat.sub_add_cancel (by omega)
   apply (pairWords_cut o (y := buddyLow i) pc stream.cursor pre.2 (by unfold proofBase at hi;omega) al aw back
     (hi.trans aw.1)).reaches.imp
-  rintro v ⟨pv,cv,keep⟩
-  refine ⟨pv,⟨pre.1.stable cv.stable,hole.move cv.stable.x19 keep,cv.stable.x12.trans dst⟩,cv.frame aw.1,?_⟩
+  rintro v ⟨pv,cv,keep,k27⟩
+  refine ⟨pv,⟨⟨pre.1.stable cv.stable,k27.trans pre.2⟩,hole.move cv.stable.x19 keep,cv.stable.x12.trans dst⟩,cv.frame aw.1,?_⟩
   apply cv.streams (v := leaves (sparse td) (mate i)) stream
     (by change fastEnd fs - 16 + 48 = _; omega) (by decide) room
   intro k hk

@@ -306,77 +306,123 @@ theorem root4 : Piece Low (fun s => Low s ∧ ∃ x, RootIn x s) 3184 3185 0 1 0
   setRootP (c := 1728) (by decide +kernel) (by decide) (by decide) (by decide)
 end sub
 
-/-! The rest of a level-one variant: the hashes of the height-three and height-four siblings
-with constant source addresses, the constant source of the height-two sibling, and the jump
-back to its hash at word 3153. -/
+/-! The rest of a level-one variant: height-three and height-four hashes, height-two
+source, and the inlined 54-word suffix (`pair23`, `root4`, `root_emitA`, `cacheCode`) at `postAt r`. -/
 section variants
 private theorem n128v : signExtend12 (BitVec.ofNat 12 3968) = BitVec.ofNat 64 (2^64-128) := by decide
 
-theorem v3_code (q : Nat) (h : q < 16) {p : Nat} (hp : p = variantAt q + 48) :
-    covers p (rowsU 64 1 1) = true := by
-  subst hp; interval_cases q <;> decide +kernel
-theorem voct_code (q : Nat) (h : q < 16) {p : Nat} (hp : p = variantAt q + 55) :
-    covers p (setX (1024+256*((q/8) ^^^ 1))) = true := by
-  subst hp; interval_cases q <;> decide +kernel
-theorem v4b_code (q : Nat) (h : q < 16) {p : Nat} (hp : p = variantAt q + 56) :
-    covers p (rowsU 64 1 3) = true := by
-  subst hp; interval_cases q <;> decide +kernel
-theorem v4c_code (q : Nat) (h : q < 16) {p : Nat} (hp : p = variantAt q + 71) :
-    covers p (contJ 3968) = true := by
-  subst hp; interval_cases q <;> decide +kernel
-theorem v4d_code (q : Nat) (h : q < 16) {p : Nat} (hp : p = variantAt q + 72) :
-    covers p (rowsUN 64 1 1) = true := by
-  subst hp; interval_cases q <;> decide +kernel
-theorem vpair_code (q : Nat) (h : q < 16) {p : Nat} (hp : p = variantAt q + 78) :
-    covers p (setX (1024+64*((q/2) ^^^ 1))) = true := by
-  subst hp; interval_cases q <;> decide +kernel
-/-- The shared root writers and cache dispatch are inlined at every variant tail. -/
-def postAt (q : Nat) := variantAt q + 79
-def cacheAt (q : Nat) := postAt q + 47
+def SrcP (w : Nat) (s : MachineState) : Prop :=
+  Ready 0 w s ∧ ∃ x, s.getReg .x10 = bv x ∧ x%8=0 ∧ x ≤ 8192
 
-theorem post_c1 (q : Nat) (h : q < 16) : covers (postAt q) (slotA 80) = true := by
-  unfold postAt variantAt; interval_cases q <;> decide +kernel
-theorem post_op1 (q : Nat) (h : q < 16) : atWord (postAt q+1) = some .ECALL := by
-  unfold postAt variantAt; interval_cases q <;> decide +kernel
-theorem post_tr1 (q : Nat) (h : q < 16) : atWord (postAt q+2) = some (.SH .x12 .x0 22) := by
-  unfold postAt variantAt; interval_cases q <;> decide +kernel
-theorem post_c2 (q : Nat) (h : q < 16) : covers (postAt q+3) (topA 48) = true := by
-  unfold postAt variantAt; interval_cases q <;> decide +kernel
-theorem post_c3 (q : Nat) (h : q < 16) : covers (postAt q+9) tailA = true := by
-  unfold postAt variantAt; interval_cases q <;> decide +kernel
-theorem post_c4 (q : Nat) (h : q < 16) : covers (postAt q+15) (slotB 1536 104) = true := by
-  unfold postAt variantAt; interval_cases q <;> decide +kernel
-theorem post_op2 (q : Nat) (h : q < 16) : atWord (postAt q+17) = some .ECALL := by
-  unfold postAt variantAt; interval_cases q <;> decide +kernel
-theorem post_tr2 (q : Nat) (h : q < 16) : atWord (postAt q+18) = some (.SH .x12 .x0 22) := by
-  unfold postAt variantAt; interval_cases q <;> decide +kernel
-theorem post_c5 (q : Nat) (h : q < 16) : covers (postAt q+19) (topB 48) = true := by
-  unfold postAt variantAt; interval_cases q <;> decide +kernel
-theorem post_c6 (q : Nat) (h : q < 16) : covers (postAt q+25) tailB = true := by
-  unfold postAt variantAt; interval_cases q <;> decide +kernel
-theorem post_root4 (q : Nat) (h : q < 16) : covers (postAt q+31) (setX 1728) = true := by
-  unfold postAt variantAt; interval_cases q <;> decide +kernel
-theorem post_rootA1 (q : Nat) (h : q < 16) : covers (postAt q+32) (slotA 128) = true := by
-  unfold postAt variantAt; interval_cases q <;> decide +kernel
-theorem post_rootAop (q : Nat) (h : q < 16) : atWord (postAt q+33) = some .ECALL := by
-  unfold postAt variantAt; interval_cases q <;> decide +kernel
-theorem post_rootAtr (q : Nat) (h : q < 16) : atWord (postAt q+34) = some (.SH .x12 .x0 22) := by
-  unfold postAt variantAt; interval_cases q <;> decide +kernel
-theorem post_rootA2 (q : Nat) (h : q < 16) : covers (postAt q+35) (topA 48) = true := by
-  unfold postAt variantAt; interval_cases q <;> decide +kernel
-theorem post_rootA3 (q : Nat) (h : q < 16) : covers (postAt q+41) tailA = true := by
-  unfold postAt variantAt; interval_cases q <;> decide +kernel
-theorem cacheAt_code (q : Nat) (h : q < 16) : covers (cacheAt q) cacheCode = true := by
-  unfold cacheAt postAt variantAt; interval_cases q <;> decide +kernel
-theorem cacheAt_jump (q : Nat) (h : q < 16) : atWord (cacheAt q+6) = some (.JALR .x0 .x1 0) := by
-  unfold cacheAt postAt variantAt; interval_cases q <;> decide +kernel
-
-/-- A source address loaded as a constant. -/
-theorem setSrcP {p c w : Nat} (cov : covers p (setX c) = true) (cs : c%8=0) (cl : c < 2048) :
-    Piece (ReadyK w) (SrcK w) p (p+1) 0 1 0 := by
+theorem levelP0 {p n w : Nat} (block : covers p (rowsU 64 1 n) = true)
+    (wa : w%8=0) (lim : w+32*(n+1) ≤ 8192) :
+    Piece (SrcP w) (Ready 0 (w+32*(n+1))) p (p+4*n+3) 0 (11*n+10) (n+1) := by
   intro s a b u pc g cur hu aw bw
   rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu,Nat.mul_zero,Nat.add_zero]
-  obtain ⟨g,c',hc',key⟩ := g
+  obtain ⟨r,x,hx,xa,xb⟩ := g
+  have built := rebuildU (by decide) (by decide) (by decide) n block pc cur
+    (row_any x w r.tag hx r.bytes r.dst r.kind) xa wa (by omega) lim
+  rw [show (10+1)*n+(9+1) = 11*n+10 by ring,show p+(3+1)*n+(2+1) = p+4*n+3 by ring] at built
+  apply built.imp
+  rintro t ⟨pt,st,dst,ct,-,-⟩
+  exact ⟨pt,r.saved st dst,st.rest,ct⟩
+
+theorem contP0 {p w k c : Nat} (cov : covers p (contJ c) = true)
+    (hc : signExtend12 (BitVec.ofNat 12 c) = BitVec.ofNat 64 (2^64-k))
+    (le : k ≤ w) (ka : k%8=0) (wa : w%8=0) (lim : w ≤ 8192) :
+    Piece (Ready 0 w) (SrcP w) p (p+1) 0 1 0 := by
+  intro s a b u pc g cur hu aw bw
+  rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu,Nat.mul_zero,Nat.add_zero]
+  have ok : linearOK s (contJ c) := by
+    simp only [contJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
+      instructionCycles,↓reduceIte,pcSet]; simp
+  have run := straight pc cov ok
+  apply run.imp
+  rintro _ ⟨pt,rfl⟩
+  have st : Stable s (seq s (contJ c)) := ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have v : (seq s (contJ c)).getReg .x10 = bv (w-k) := by
+    change s.getReg .x12 + signExtend12 (BitVec.ofNat 12 c) = _
+    rw [g.dst,hc,show w = (w-k)+k by omega,back_off _ _ (by omega),Nat.add_sub_cancel]
+  exact ⟨pt,⟨g.saved st.save (st.x12.trans g.dst),w-k,v,by omega,by omega⟩,st.rest,
+    cur.fast,cur.slow,cur.used⟩
+
+theorem levelPN {p n w : Nat} (block : covers p (rowsUN 64 1 n) = true)
+    (wa : w%8=0) (lim : w+32*(n+1) ≤ 8192) :
+    Piece (SrcP w) Low p (p+4*n+2) 0 (11*n+9) (n+1) := by
+  intro s a b u pc g cur hu aw bw
+  rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu,Nat.mul_zero,Nat.add_zero]
+  obtain ⟨r,x,hx,xa,xb⟩ := g
+  have built := rebuildUN (by decide) (by decide) (by decide) n block pc cur
+    (row_any x w r.tag hx r.bytes r.dst r.kind) xa wa (by omega) lim
+  rw [show (10+1)*n+(8+1) = 11*n+9 by ring,show p+(3+1)*n+(1+1) = p+4*n+2 by ring] at built
+  apply built.imp
+  rintro t ⟨pt,st,ct,-,-⟩
+  exact ⟨pt,r.low.keep ⟨st,st.rest.x5⟩,st.rest,ct⟩
+
+theorem v3_code (r : Nat) (h : r < 32) {p : Nat} (hp : p = variantAt r + 47) :
+    covers p (rowsU 64 1 1) = true := by
+  subst hp; interval_cases r <;> decide +kernel
+theorem voct_code (r : Nat) (h : r < 32) {p : Nat} (hp : p = variantAt r + 54) :
+    covers p (setX (1024+256*(((r/2)/8) ^^^ 1))) = true := by
+  subst hp; interval_cases r <;> decide +kernel
+theorem v4b_code (r : Nat) (h : r < 32) {p : Nat} (hp : p = variantAt r + 55) :
+    covers p (rowsU 64 1 3) = true := by
+  subst hp; interval_cases r <;> decide +kernel
+theorem v4c_code (r : Nat) (h : r < 32) {p : Nat} (hp : p = variantAt r + 70) :
+    covers p (contJ 3968) = true := by
+  subst hp; interval_cases r <;> decide +kernel
+theorem v4d_code (r : Nat) (h : r < 32) {p : Nat} (hp : p = variantAt r + 71) :
+    covers p (rowsUN 64 1 1) = true := by
+  subst hp; interval_cases r <;> decide +kernel
+theorem vpair_code (r : Nat) (h : r < 32) {p : Nat} (hp : p = variantAt r + 77) :
+    covers p (setX (1024+64*(((r/2)/2) ^^^ 1))) = true := by
+  subst hp; interval_cases r <;> decide +kernel
+
+def postAt (r : Nat) := variantAt r + 78
+def cacheAt (r : Nat) := postAt r + 47
+
+theorem post_c1 (r : Nat) (h : r < 32) : covers (postAt r) (slotA 80) = true := by
+  unfold postAt variantAt; interval_cases r <;> decide +kernel
+theorem post_op1 (r : Nat) (h : r < 32) : atWord (postAt r+1) = some .ECALL := by
+  unfold postAt variantAt; interval_cases r <;> decide +kernel
+theorem post_tr1 (r : Nat) (h : r < 32) : atWord (postAt r+2) = some (.SH .x12 .x0 22) := by
+  unfold postAt variantAt; interval_cases r <;> decide +kernel
+theorem post_c2 (r : Nat) (h : r < 32) : covers (postAt r+3) (topA 48) = true := by
+  unfold postAt variantAt; interval_cases r <;> decide +kernel
+theorem post_c3 (r : Nat) (h : r < 32) : covers (postAt r+9) tailA = true := by
+  unfold postAt variantAt; interval_cases r <;> decide +kernel
+theorem post_c4 (r : Nat) (h : r < 32) : covers (postAt r+15) (slotB 1536 104) = true := by
+  unfold postAt variantAt; interval_cases r <;> decide +kernel
+theorem post_op2 (r : Nat) (h : r < 32) : atWord (postAt r+17) = some .ECALL := by
+  unfold postAt variantAt; interval_cases r <;> decide +kernel
+theorem post_tr2 (r : Nat) (h : r < 32) : atWord (postAt r+18) = some (.SH .x12 .x0 22) := by
+  unfold postAt variantAt; interval_cases r <;> decide +kernel
+theorem post_c5 (r : Nat) (h : r < 32) : covers (postAt r+19) (topB 48) = true := by
+  unfold postAt variantAt; interval_cases r <;> decide +kernel
+theorem post_c6 (r : Nat) (h : r < 32) : covers (postAt r+25) tailB = true := by
+  unfold postAt variantAt; interval_cases r <;> decide +kernel
+theorem post_root4 (r : Nat) (h : r < 32) : covers (postAt r+31) (setX 1728) = true := by
+  unfold postAt variantAt; interval_cases r <;> decide +kernel
+theorem post_rootA1 (r : Nat) (h : r < 32) : covers (postAt r+32) (slotA 128) = true := by
+  unfold postAt variantAt; interval_cases r <;> decide +kernel
+theorem post_rootAop (r : Nat) (h : r < 32) : atWord (postAt r+33) = some .ECALL := by
+  unfold postAt variantAt; interval_cases r <;> decide +kernel
+theorem post_rootAtr (r : Nat) (h : r < 32) : atWord (postAt r+34) = some (.SH .x12 .x0 22) := by
+  unfold postAt variantAt; interval_cases r <;> decide +kernel
+theorem post_rootA2 (r : Nat) (h : r < 32) : covers (postAt r+35) (topA 48) = true := by
+  unfold postAt variantAt; interval_cases r <;> decide +kernel
+theorem post_rootA3 (r : Nat) (h : r < 32) : covers (postAt r+41) tailA = true := by
+  unfold postAt variantAt; interval_cases r <;> decide +kernel
+theorem cacheAt_code (r : Nat) (h : r < 32) : covers (cacheAt r) cacheCode = true := by
+  unfold cacheAt postAt variantAt; interval_cases r <;> decide +kernel
+theorem cacheAt_jump (r : Nat) (h : r < 32) : atWord (cacheAt r+6) = some (.JALR .x0 .x1 0) := by
+  unfold cacheAt postAt variantAt; interval_cases r <;> decide +kernel
+
+/-- A source address loaded as a constant. -/
+theorem setSrcPlain {p c w : Nat} (cov : covers p (setX c) = true) (cs : c%8=0) (cl : c < 2048) :
+    Piece (Ready 0 w) (SrcP w) p (p+1) 0 1 0 := by
+  intro s a b u pc g cur hu aw bw
+  rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu,Nat.mul_zero,Nat.add_zero]
   have ok : linearOK s (setX c) := by
     simp only [setX,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
@@ -387,71 +433,55 @@ theorem setSrcP {p c w : Nat} (cov : covers p (setX c) = true) (cs : c%8=0) (cl 
   have v : (seq s (setX c)).getReg .x10 = bv c := by
     change s.getReg .x0 + signExtend12 (BitVec.ofNat 12 c) = _
     rw [smallOff cl,show s.getReg .x0 = 0#64 from rfl,BitVec.zero_add]
-  exact ⟨pt,⟨⟨g.saved st.save (st.x12.trans g.dst),c,v,cs,by omega⟩,c',hc',key⟩,st.rest,
+  exact ⟨pt,⟨g.saved st.save (st.x12.trans g.dst),c,v,cs,by omega⟩,st.rest,
     cur.fast,cur.slow,cur.used⟩
-
-/-- The jump back keeps every register. -/
-theorem jumpLowP {p q : Nat} {off : BitVec 21} (op : atWord p = some (.JAL .x0 off))
-    (dest : tgt p (signExtend21 off).toNat = some q) :
-    Piece (fun s => Low s ∧ ∃ x, RootIn x s) (fun s => Low s ∧ ∃ x, RootIn x s) p q 0 1 0 := by
-  intro s a b u pc g cur hu aw bw
-  rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu,Nat.mul_zero,Nat.add_zero]
-  obtain ⟨low,x,r⟩ := g
-  apply (jumpR pc op dest).imp
-  rintro z ⟨pz,jz⟩
-  exact ⟨pz,⟨low.keep jz.keepR,x,⟨(jz.reg _).trans r.tag,(jz.reg _).trans r.src,
-    (jz.reg _).trans r.bytes,(jz.reg _).trans r.kind,r.xa,r.xb⟩⟩,jz.stable.rest,jz.cursor cur⟩
-
-theorem setRootK {p c : Nat} (cov : covers p (setX c) = true) (cs : c%8=0) (cb : 0+c+64 ≤ 8192)
-    (cl : c < 2048) :
-    Piece (fun s => Low s ∧ Keyed s) (fun s => Low s ∧ ∃ x, RootIn x s) p (p+1) 0 1 0 :=
-  Piece.pre (P' := fun s => Low s ∧ Keyed s) (setRootP cov cs cb cl) (fun _ h => h.1)
 
 theorem oct_lt (q : Nat) (hq : q < 16) : (q/8) ^^^ 1 < 2 :=
   Nat.xor_lt_two_pow (n := 1) (by omega) (by decide)
 theorem pair_lt (q : Nat) (hq : q < 16) : (q/2) ^^^ 1 < 8 :=
   Nat.xor_lt_two_pow (n := 3) (by omega) (by decide)
 
-theorem v3b (q : Nat) (hq : q < 16) : Piece (SrcK 1536) (ReadyK 1600) (variantAt q + 48) (variantAt q + 48 + 4*1 + 3) 0 21 2 :=
-  levelPK (p := variantAt q + 48) (n := 1) (w := 1536) (v3_code q hq rfl) (by decide) (by decide)
-theorem voct (q : Nat) (hq : q < 16) : Piece (ReadyK 1600) (SrcK 1600) (variantAt q + 48 + 4*1 + 3) (variantAt q + 48 + 4*1 + 3 + 1) 0 1 0 :=
-  setSrcP (voct_code q hq (by omega)) (by omega) (by have := oct_lt q hq; omega)
-theorem v4b (q : Nat) (hq : q < 16) : Piece (SrcK 1600) (ReadyK 1728) (variantAt q + 48 + 4*1 + 3 + 1) (variantAt q + 48 + 4*1 + 3 + 1 + 4*3 + 3) 0 43 4 :=
-  levelPK (p := variantAt q + 48 + 4*1 + 3 + 1) (n := 3) (w := 1600) (v4b_code q hq (by omega)) (by decide) (by decide)
-theorem v4c (q : Nat) (hq : q < 16) : Piece (ReadyK 1728) (SrcK 1728) (variantAt q + 48 + 4*1 + 3 + 1 + 4*3 + 3) (variantAt q + 48 + 4*1 + 3 + 1 + 4*3 + 3 + 1) 0 1 0 :=
-  contPK (p := variantAt q + 48 + 4*1 + 3 + 1 + 4*3 + 3) (w := 1728) (k := 128) (v4c_code q hq (by omega)) n128v (by decide) (by decide) (by decide) (by decide)
-theorem v4d (q : Nat) (hq : q < 16) : Piece (SrcK 1728) (fun s => Low s ∧ Keyed s) (variantAt q + 48 + 4*1 + 3 + 1 + 4*3 + 3 + 1) (variantAt q + 48 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2) 0 20 2 :=
-  levelPKN (p := variantAt q + 48 + 4*1 + 3 + 1 + 4*3 + 3 + 1) (n := 1) (w := 1728) (v4d_code q hq (by omega)) (by decide) (by decide)
-theorem vpair (q : Nat) (hq : q < 16) : Piece (fun s => Low s ∧ Keyed s) (fun s => Low s ∧ ∃ x, RootIn x s)
-    (variantAt q + 48 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2) (variantAt q + 48 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2 + 1) 0 1 0 :=
-  setRootK (p := variantAt q + 48 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2) (vpair_code q hq (by omega)) (by omega) (by have := pair_lt q hq; omega)
-    (by have := pair_lt q hq; omega)
-theorem postPair23 (q : Nat) (hq : q < 16) :
-    Piece (fun s => Low s ∧ ∃ x, RootIn x s) Low (postAt q) (postAt q+31) (48+48) 35 2 :=
-  rootPairP (p := postAt q) (d := 80) (c := 1536)
-    (post_c1 q hq) (post_op1 q hq) (post_tr1 q hq) (post_c2 q hq) (post_c3 q hq)
-    (post_c4 q hq) (post_op2 q hq) (post_tr2 q hq) (post_c5 q hq) (post_c6 q hq)
+theorem v3b (r : Nat) (hr : r < 32) : Piece (SrcP 1536) (Ready 0 1600) (variantAt r + 47) (variantAt r + 47 + 4*1 + 3) 0 21 2 :=
+  levelP0 (p := variantAt r + 47) (n := 1) (w := 1536) (v3_code r hr rfl) (by decide) (by decide)
+theorem voct (r : Nat) (hr : r < 32) : Piece (Ready 0 1600) (SrcP 1600) (variantAt r + 47 + 4*1 + 3) (variantAt r + 47 + 4*1 + 3 + 1) 0 1 0 :=
+  setSrcPlain (voct_code r hr (by omega)) (by omega) (by have := oct_lt (r/2) (by omega); omega)
+theorem v4b (r : Nat) (hr : r < 32) : Piece (SrcP 1600) (Ready 0 1728) (variantAt r + 47 + 4*1 + 3 + 1) (variantAt r + 47 + 4*1 + 3 + 1 + 4*3 + 3) 0 43 4 :=
+  levelP0 (p := variantAt r + 47 + 4*1 + 3 + 1) (n := 3) (w := 1600) (v4b_code r hr (by omega)) (by decide) (by decide)
+theorem v4c (r : Nat) (hr : r < 32) : Piece (Ready 0 1728) (SrcP 1728) (variantAt r + 47 + 4*1 + 3 + 1 + 4*3 + 3) (variantAt r + 47 + 4*1 + 3 + 1 + 4*3 + 3 + 1) 0 1 0 :=
+  contP0 (p := variantAt r + 47 + 4*1 + 3 + 1 + 4*3 + 3) (w := 1728) (k := 128) (v4c_code r hr (by omega)) n128v (by decide) (by decide) (by decide) (by decide)
+theorem v4d (r : Nat) (hr : r < 32) : Piece (SrcP 1728) Low (variantAt r + 47 + 4*1 + 3 + 1 + 4*3 + 3 + 1) (variantAt r + 47 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2) 0 20 2 :=
+  levelPN (p := variantAt r + 47 + 4*1 + 3 + 1 + 4*3 + 3 + 1) (n := 1) (w := 1728) (v4d_code r hr (by omega)) (by decide) (by decide)
+theorem vpair (r : Nat) (hr : r < 32) : Piece Low (fun s => Low s ∧ ∃ x, RootIn x s)
+    (variantAt r + 47 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2) (postAt r) 0 1 0 :=
+  setRootP (p := variantAt r + 47 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2) (vpair_code r hr (by omega)) (by omega) (by have := pair_lt (r/2) (by omega); omega)
+    (by have := pair_lt (r/2) (by omega); omega)
+
+theorem pair23At (r : Nat) (hr : r < 32) :
+    Piece (fun s => Low s ∧ ∃ x, RootIn x s) Low (postAt r) (postAt r+31) (48+48) 35 2 :=
+  rootPairP (p := postAt r) (d := 80) (c := 1536)
+    (post_c1 r hr) (post_op1 r hr) (post_tr1 r hr) (post_c2 r hr) (post_c3 r hr)
+    (post_c4 r hr) (post_op2 r hr) (post_tr2 r hr) (post_c5 r hr) (post_c6 r hr)
     (by unfold postAt variantAt; omega) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide)
 
-theorem postRoot4 (q : Nat) (hq : q < 16) :
-    Piece Low (fun s => Low s ∧ ∃ x, RootIn x s) (postAt q+31) (postAt q+32) 0 1 0 :=
-  setRootP (c := 1728) (post_root4 q hq) (by decide) (by decide) (by decide)
+theorem root4At (r : Nat) (hr : r < 32) :
+    Piece Low (fun s => Low s ∧ ∃ x, RootIn x s) (postAt r+31) (postAt r+32) 0 1 0 :=
+  setRootP (p := postAt r+31) (c := 1728) (post_root4 r hr) (by decide) (by decide) (by decide)
 
-theorem variantPath (q : Nat) (hq : q < 16) :
-    Piece (SrcK 1536) (fun s => Low s ∧ ∃ x, RootIn x s) (variantAt q + 48) (postAt q) 0 87 8 :=
-  Piece.join (v3b q hq) (Piece.join (voct q hq) (Piece.join (v4b q hq)
-    (Piece.join (v4c q hq) (Piece.join (v4d q hq) (vpair q hq)))))
+theorem variantPath (r : Nat) (hr : r < 32) :
+    Piece SrcQ' (fun s => Low s ∧ ∃ x, RootIn x s) (variantAt r + 47) (postAt r) 0 87 8 :=
+  Piece.join (v3b r hr) (Piece.join (voct r hr) (Piece.join (v4b r hr) (Piece.join (v4c r hr)
+    (Piece.join (v4d r hr) (vpair r hr)))))
 end variants
 
-/-- All four lower fields, including the cached height-five sibling. -/
-theorem lowerPath (q : Nat) (hq : q < 16) :
-    Piece (fun s => SrcK 1536 s ∧ Consts s) (fun s => (Low s ∧ Consts s) ∧ CachedCursors s)
-    (variantAt q + 48) 3251 192 175 12 :=
-  Piece.join (Piece.keep (Piece.join (variantPath q hq) (Piece.join (postPair23 q hq) (postRoot4 q hq))))
-    (pair45 (post_rootA1 q hq) (post_rootAop q hq) (post_rootAtr q hq)
-      (post_rootA2 q hq) (post_rootA3 q hq) (by unfold postAt variantAt; omega)
-      (cacheAt_code q hq) (cacheAt_jump q hq))
+/-- All four lower fields, including the cached height-five sibling, inlined per variant. -/
+theorem lowerPath (r : Nat) (hr : r < 32) :
+    Piece (fun s => SrcQ' s ∧ Consts s) (fun s => (Low s ∧ Consts s) ∧ CachedCursors s)
+    (variantAt r + 47) 3251 192 175 12 :=
+  Piece.join (Piece.keep (Piece.join (variantPath r hr) (Piece.join (pair23At r hr) (root4At r hr))))
+    (pair45 (post_rootA1 r hr) (post_rootAop r hr) (post_rootAtr r hr)
+      (post_rootA2 r hr) (post_rootA3 r hr) (by unfold postAt variantAt; omega)
+      (cacheAt_code r hr) (cacheAt_jump r hr))
 
 /-- The retained path. -/
 theorem upperPath : Piece (fun s => (Low s ∧ Consts s) ∧ CachedCursors s) TallK 3251 3422 383 133 1 :=

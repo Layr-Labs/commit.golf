@@ -503,21 +503,21 @@ theorem level_stageN {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p n w x j j
     {l : List (Nat × Nat × Nat)} (block : covers p (rowsUN 64 1 n) = true)
     (hj : jj = 2*j) (hc : cnt = 2*(n+1)) (lim : w+32*(n+1) ≤ 8192)
     (lo : 524288 ≤ j) (hi : j+(n+1) ≤ LENGTH/2) :
-    Stage lag lag o td (fun s => (Built 0 td o i w l s ∧ KeyV i s) ∧ s.getReg .x10 = bv x ∧ HeapRow td o s x jj cnt ∧
+    Stage lag lag o td (fun s => Built 0 td o i w l s ∧ s.getReg .x10 = bv x ∧ HeapRow td o s x jj cnt ∧
       x%8=0 ∧ x+64*(n+1) ≤ w)
-      (fun s => Lowered td o i (w+32*(n+1)) ((w,j,n+1)::l) s ∧ KeyV i s) p (p+4*n+2) [] := by
+      (Lowered td o i (w+32*(n+1)) ((w,j,n+1)::l)) p (p+4*n+2) [] := by
   intro s b fs pc pre stored stream room
-  obtain ⟨⟨B,key⟩,hx,row,xa,xb⟩ := pre
+  obtain ⟨B,hx,row,xa,xb⟩ := pre
   subst hj hc
   rw [List.append_nil] at room ⊢
   have ins := row.inputsS xa xb B.lim lo hi
   apply (rebuild_rowsUN o td (by decide) (by decide) (by decide) (by decide) n block pc stream.cursor
     (row_any x w B.ready.tag hx B.ready.bytes B.ready.dst B.ready.kind) B.wa lim ins).reaches.imp
-  rintro v ⟨pv,sv,cur,cv,keep,out,-,kv⟩
+  rintro v ⟨pv,sv,cur,cv,keep,out,-,-⟩
   rw [show p+(3+1)*n+(1+1) = p+4*n+2 by ring] at pv
   have ch := B.pick
   have keepR : Keep s v := ⟨sv,sv.rest.x5⟩
-  refine ⟨pv,⟨⟨⟨ch.env.move sv.rest sv.x19,sv.x19.trans ch.idx⟩,B.ready.low.keep keepR,?_,lim⟩,kv.trans key⟩,
+  refine ⟨pv,⟨⟨ch.env.move sv.rest sv.x19,sv.x19.trans ch.idx⟩,B.ready.low.keep keepR,?_,lim⟩,
     ⟨sv.rest,fun z lo _ => keep z (Or.inr (by omega))⟩,?_⟩
   · intro r hr
     rcases List.mem_cons.mp hr with e | hr

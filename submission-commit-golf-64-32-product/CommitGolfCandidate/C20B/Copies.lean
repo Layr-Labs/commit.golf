@@ -180,7 +180,7 @@ theorem pairWords_cut (o : Oracle) {s : MachineState} {e a b u y : Nat} (pc : At
     (src : s.getReg .x27 = bv y) (lim : y+64 ≤ 68719476736) (al : y%8=0) (aw : Window a)
     (ha : e+16 = a) (sep : y+64 ≤ a) :
     FixedCut o s 8 8 0 (fun v => At 3055 v ∧ Copied e s v a b u (y+32) 32 ∧
-      v.getReg .x6 = s.getReg .x6) := by
+      v.getReg .x6 = s.getReg .x6 ∧ v.getReg .x27 = s.getReg .x27) := by
   have big := aw.2.1
   have ea : e%8=0 := by have := aw.2.2; omega
   have rd0 := offset8 (i := 32) (x := 32) src rfl (by omega) al (by decide)
@@ -234,7 +234,7 @@ theorem pairWords_cut (o : Oracle) {s : MachineState} {e a b u y : Nat} (pc : At
   apply (fixedStraight pc pairWords_code ok).imp
   rintro _ ⟨pt,rfl⟩
   refine ⟨pt,⟨⟨(fun q _ hi => frame q (Or.inl (hi.trans_le aw.1))),rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
-    rfl,⟨c.fast,c.slow,c.used⟩,frame,?_⟩,rfl⟩
+    rfl,⟨c.fast,c.slow,c.used⟩,frame,?_⟩,rfl,rfl⟩
   intro k hk
   have lt : k < 4 := by omega
   interval_cases k <;>
@@ -322,6 +322,91 @@ theorem nodeWords_cut (o : Oracle) {s : MachineState} {e a b u y p : Nat} (pc : 
     simp (disch := decide) only [wordAt,seq,nodeWords,List.foldl_cons,List.foldl_nil,execInstrBr,
       MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,
       getReg_setMem,MachineState.getMem_setPC,MachineState.getMem_setReg,c.fast,src,
+      to0,to8,to16,to24,off0,off8,off16,off24,
+      Nat.reduceMul, Nat.add_assoc, Nat.reduceAdd, MachineState.getMem_setMem_eq,
+      MachineState.getMem_setMem_ne d0,
+      MachineState.getMem_setMem_ne d1,
+      MachineState.getMem_setMem_ne d2,
+      MachineState.getMem_setMem_ne d3,
+      MachineState.getMem_setMem_ne d4,
+      MachineState.getMem_setMem_ne d5,
+      MachineState.getMem_setMem_ne d6,
+      MachineState.getMem_setMem_ne d7,
+      MachineState.getMem_setMem_ne d8,
+      MachineState.getMem_setMem_ne d9,
+      MachineState.getMem_setMem_ne d10,
+      MachineState.getMem_setMem_ne d11]
+
+theorem nodeWordsAt_cut (o : Oracle) {s : MachineState} {e a b u y p : Nat} (pc : At p s)
+    (cov : covers p (nodeWordsAt y) = true) (c : Cursor e b u s)
+    (hy : y+24 < 2048) (al : y%8=0) (aw : Window a)
+    (ha : e+48 = a) (sep : y+32 ≤ a) :
+    FixedCut o s 8 8 0 (fun v => At (p+8) v ∧ Copied e s v a b u (y+0) 32) := by
+  have big := aw.2.1
+  have ea : e%8=0 := by have := aw.2.2; omega
+  have z0 : s.getReg .x0 = bv 0 := rfl
+  have rd0 := offset8 (i := BitVec.ofNat 12 y) (x := y) z0 (smallOff (by omega)) (by omega) (by decide) al
+  have wr0 := offset8 (i := 48) (x := 48) c.fast rfl (by omega) ea (by decide)
+  have rd8 := offset8 (i := BitVec.ofNat 12 (y+8)) (x := y+8) z0 (smallOff (by omega)) (by omega) (by decide) (by omega)
+  have wr8 := offset8 (i := 56) (x := 56) c.fast rfl (by omega) ea (by decide)
+  have rd16 := offset8 (i := BitVec.ofNat 12 (y+16)) (x := y+16) z0 (smallOff (by omega)) (by omega) (by decide) (by omega)
+  have wr16 := offset8 (i := 64) (x := 64) c.fast rfl (by omega) ea (by decide)
+  have rd24 := offset8 (i := BitVec.ofNat 12 (y+24)) (x := y+24) z0 (smallOff (by omega)) (by omega) (by decide) (by omega)
+  have wr24 := offset8 (i := 72) (x := 72) c.fast rfl (by omega) ea (by decide)
+  have ok : linearOK s (nodeWordsAt y) := by
+    simp (disch := decide) only [nodeWordsAt,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
+      execInstrBr,pcSet,instructionCycles,MachineState.getReg_setPC,MachineState.getReg_setReg_ne,
+      MachineState.getReg_setReg_eq,getReg_setMem,rd0,wr0,rd8,wr8,rd16,wr16,rd24,wr24,↓reduceIte]
+    simp
+  have bound : a+32 < 2^64 := by omega
+  have to0 : bv e + signExtend12 48 = bv (a+0) := by
+    exact (add_small e 48 (by decide)).trans (congrArg bv (by omega))
+  have to8 : bv e + signExtend12 56 = bv (a+8) := by
+    exact (add_small e 56 (by decide)).trans (congrArg bv (by omega))
+  have to16 : bv e + signExtend12 64 = bv (a+16) := by
+    exact (add_small e 64 (by decide)).trans (congrArg bv (by omega))
+  have to24 : bv e + signExtend12 72 = bv (a+24) := by
+    exact (add_small e 72 (by decide)).trans (congrArg bv (by omega))
+  have off0 : s.getReg .x0 + signExtend12 (BitVec.ofNat 12 y) = bv (y+0) := by
+    rw [smallOff (by omega),show s.getReg .x0 = 0#64 from rfl,BitVec.zero_add,Nat.add_zero]
+  have off8 : s.getReg .x0 + signExtend12 (BitVec.ofNat 12 (y+8)) = bv (y+8) := by
+    rw [smallOff (by omega),show s.getReg .x0 = 0#64 from rfl,BitVec.zero_add]
+  have off16 : s.getReg .x0 + signExtend12 (BitVec.ofNat 12 (y+16)) = bv (y+16) := by
+    rw [smallOff (by omega),show s.getReg .x0 = 0#64 from rfl,BitVec.zero_add]
+  have off24 : s.getReg .x0 + signExtend12 (BitVec.ofNat 12 (y+24)) = bv (y+24) := by
+    rw [smallOff (by omega),show s.getReg .x0 = 0#64 from rfl,BitVec.zero_add]
+  have d0 : bv (y+8) ≠ bv (a+0) := address_ne (by omega) (by omega) (by omega)
+  have d1 : bv (y+16) ≠ bv (a+0) := address_ne (by omega) (by omega) (by omega)
+  have d2 : bv (y+16) ≠ bv (a+8) := address_ne (by omega) (by omega) (by omega)
+  have d3 : bv (y+24) ≠ bv (a+0) := address_ne (by omega) (by omega) (by omega)
+  have d4 : bv (y+24) ≠ bv (a+8) := address_ne (by omega) (by omega) (by omega)
+  have d5 : bv (y+24) ≠ bv (a+16) := address_ne (by omega) (by omega) (by omega)
+  have d6 : bv (a+0) ≠ bv (a+8) := address_ne (by omega) (by omega) (by omega)
+  have d7 : bv (a+0) ≠ bv (a+16) := address_ne (by omega) (by omega) (by omega)
+  have d8 : bv (a+8) ≠ bv (a+16) := address_ne (by omega) (by omega) (by omega)
+  have d9 : bv (a+0) ≠ bv (a+24) := address_ne (by omega) (by omega) (by omega)
+  have d10 : bv (a+8) ≠ bv (a+24) := address_ne (by omega) (by omega) (by omega)
+  have d11 : bv (a+16) ≠ bv (a+24) := address_ne (by omega) (by omega) (by omega)
+  have frame : Away s (seq s (nodeWordsAt y)) a 32 := by
+    intro q hq
+    simp (disch := decide) only [seq,nodeWordsAt,List.foldl_cons,List.foldl_nil,execInstrBr,memPC,memReg,
+      MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,
+      getReg_setMem,MachineState.getMem_setPC,c.fast,
+      to0,to8,to16,to24,off0,off8,off16,off24,
+      memFar _ _ (neq_out (k := 0) hq bound (by decide)),
+      memFar _ _ (neq_out (k := 8) hq bound (by decide)),
+      memFar _ _ (neq_out (k := 16) hq bound (by decide)),
+      memFar _ _ (neq_out (k := 24) hq bound (by decide))]
+  apply (fixedStraight pc cov ok).imp
+  rintro _ ⟨pt,rfl⟩
+  refine ⟨pt,⟨(fun q _ hi => frame q (Or.inl (hi.trans_le aw.1))),rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+    rfl,⟨c.fast,c.slow,c.used⟩,frame,?_⟩
+  intro k hk
+  have lt : k < 4 := by omega
+  interval_cases k <;>
+    simp (disch := decide) only [wordAt,seq,nodeWordsAt,List.foldl_cons,List.foldl_nil,execInstrBr,
+      MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,
+      getReg_setMem,MachineState.getMem_setPC,MachineState.getMem_setReg,c.fast,
       to0,to8,to16,to24,off0,off8,off16,off24,
       Nat.reduceMul, Nat.add_assoc, Nat.reduceAdd, MachineState.getMem_setMem_eq,
       MachineState.getMem_setMem_ne d0,

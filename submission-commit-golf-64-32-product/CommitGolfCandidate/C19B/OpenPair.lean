@@ -80,7 +80,9 @@ theorem headPre_run {s : MachineState} {a b u : Nat} (pc : At 3014 s)
     (g : Start s) (k : Consts s) (cur : Cursor a b u s) :
     Seg s 10 0 (fun v => At 3021 v ∧ Rest s v ∧ Cursor a b u v ∧
       ∃ y n, Pair y v ∧ n < 2 ∧ (v.getReg .x27).ult (v.getReg .x29) = decide (n = 0) ∧ v.getReg .x27 = bv (y+176+9223372036854776016*n) ∧ 32 ≤ y ∧
-        v.getReg .x19 = s.getMem (s.getReg .x18)) := by
+        v.getReg .x19 = s.getMem (s.getReg .x18) ∧
+        y = 4848615424 + (v.getReg .x19).toNat / 2 * 416 + 65536*(((v.getReg .x19).toNat+64)/128) ∧
+        n = (v.getReg .x19).toNat % 2) := by
   obtain ⟨tag,trap,pairs,⟨i,hi,hb,al⟩,idx⟩ := g
   have load := offset8 (i := 0) (x := 0) hi rfl (by omega) al (by decide)
   have ok : linearOK s headPre := by
@@ -108,9 +110,11 @@ theorem headPre_run {s : MachineState} {a b u : Nat} (pc : At 3014 s)
     · exact tagged_odd y bound
   apply (straight pc headPre_code ok).imp
   rintro _ ⟨pt,rfl⟩
+  have h19 : (seq s headPre).getReg .x19 = z := rfl
   exact ⟨pt,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨cur.fast,cur.slow,cur.used⟩,y,n,
     ⟨⟨tag,trap,pairs,iz⟩,off,by unfold y;omega,bound⟩,lt,sel,ptr,by unfold y;omega,
-    by change s.getMem (s.getReg .x18 + signExtend12 0) = _; rw [show signExtend12 0 = 0#64 by rfl, BitVec.add_zero]⟩
+    by change s.getMem (s.getReg .x18 + signExtend12 0) = _; rw [show signExtend12 0 = 0#64 by rfl, BitVec.add_zero],
+    by rw [h19], by rw [h19]; exact nz⟩
 
 /-- The even arm removes the bias directly. The odd arm subtracts
 the tagged correction and derives its buddy pointer from the reply address. -/

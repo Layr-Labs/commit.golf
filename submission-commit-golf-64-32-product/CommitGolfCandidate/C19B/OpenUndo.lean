@@ -58,7 +58,7 @@ theorem recoverAndSalt {s : MachineState} {a b u y n : Nat} (pc : At 3021 s)
     (sel : (s.getReg .x27).ult (s.getReg .x29) = decide (n = 0)) (ptr : s.getReg .x27 = bv (y+176+9223372036854776016*n)) (big : 32 ≤ y)
     (aw : Space a 392) :
     Seg s 40 1 (fun v => At 3047 v ∧ Rest s v ∧ Cursor a b u v ∧ Pair y v ∧
-      v.getReg .x27 = bv (y+176-32*n) ∧ v.getReg .x12 = bv 1024) := by
+      v.getReg .x27 = bv (y+176-32*n) ∧ v.getReg .x12 = bv 1024 ∧ v.getReg .x19 = s.getReg .x19) := by
   have lim := g.lim; have al := g.al
   have step := ord (i := .BGEU .x27 .x29 64) (t := execInstrBr s (.BGEU .x27 .x29 64)) pc (by decide +kernel) (by simp) rfl rfl
     (by decide) (P := fun v => v = execInstrBr s (.BGEU .x27 .x29 64)) rfl
@@ -93,11 +93,11 @@ theorem recoverAndSalt {s : MachineState} {a b u y n : Nat} (pc : At 3021 s)
       (g.move r0 ((show v.getReg .x19 = n.getReg .x19 from rfl).trans (sr.reg .x19))
         ((show v.getReg .x6 = n.getReg .x6 from rfl).trans (sr.reg .x6)))
       src (by omega) al ptrn).bind (a := 5) (b := 0) ?_
-    rintro q ⟨pq,rq,cq,gq,kq,_,dst⟩
+    rintro q ⟨pq,rq,cq,gq,kq,x19q,dst⟩
     apply (saltEvenTail_run pq cq aw).imp
     rintro w ⟨pw,sw,cw,kw,keep⟩
     exact ⟨pw,r0.trans (rq.trans sw.rest),cw,gq.move sw.rest sw.x19 keep,
-      by simpa using kw.trans kq, sw.x12.trans dst⟩
+      by simpa using kw.trans kq, sw.x12.trans dst, sw.x19.trans (x19q.trans (sr.reg .x19))⟩
   · have eq : (s.getReg .x27).ult (s.getReg .x29) = false := sel
     have go : execInstrBr s (.BGEU .x27 .x29 64) = s.setPC (s.pc+signExtend13 64) := by
       simp only [execInstrBr,eq]; rfl
@@ -130,10 +130,10 @@ theorem recoverAndSalt {s : MachineState} {a b u y n : Nat} (pc : At 3021 s)
       (g.move r0 ((show v.getReg .x19 = n.getReg .x19 from rfl).trans (sr.reg .x19))
         ((show v.getReg .x6 = n.getReg .x6 from rfl).trans (sr.reg .x6)))
       src (by omega) (by omega) low).bind (a := 4) (b := 0) ?_
-    rintro q ⟨pq,rq,cq,gq,kq,_,dst⟩
+    rintro q ⟨pq,rq,cq,gq,kq,x19q,dst⟩
     apply (saltOddTail_run pq cq aw).imp
     rintro w ⟨pw,sw,cw,kw,keep⟩
     exact ⟨pw,r0.trans (rq.trans sw.rest),cw,gq.move sw.rest sw.x19 keep,
-      by simpa using kw.trans kq, sw.x12.trans dst⟩
+      by simpa using kw.trans kq, sw.x12.trans dst, sw.x19.trans (x19q.trans (sr.reg .x19))⟩
 
 end C19B.Op

@@ -117,7 +117,7 @@ theorem pairWords_code : covers 3047 pairWords = true := by decide +kernel
 theorem pairWords_run {s : MachineState} {a b u y : Nat} (pc : At 3047 s) (c : Cursor a b u s)
     (src : s.getReg .x27 = bv y) (lim : y+64 ≤ 68719476736) (al : y%8=0) (aw : Space a 392) :
     Seg s 8 0 (fun v => At 3055 v ∧ Stable s v ∧ Cursor a b u v ∧
-      v.getReg .x6 = s.getReg .x6) := by
+      v.getReg .x6 = s.getReg .x6 ∧ v.getReg .x27 = s.getReg .x27) := by
   have big := aw.2.1
   have rd0 := offset8 (i := 32) (x := 32) src rfl (by omega) al (by decide)
   have wr0 := offset8 (i := 16) (x := 16) c.fast rfl (by omega) aw.2.2 (by decide)
@@ -143,7 +143,45 @@ theorem pairWords_run {s : MachineState} {a b u y : Nat} (pc : At 3047 s) (c : C
     simp only [memPC,memReg,memFar _ _ ne0,memFar _ _ ne8,memFar _ _ ne16,memFar _ _ ne24]
   apply (straight pc pairWords_code ok).imp
   rintro _ ⟨pt,rfl⟩
-  exact ⟨pt,⟨frame,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨c.fast,c.slow,c.used⟩,rfl⟩
+  exact ⟨pt,⟨frame,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨c.fast,c.slow,c.used⟩,rfl,rfl⟩
+
+def nodeWordsAt (y : Nat) : List Instr := [
+  .LD .x1 .x0 (BitVec.ofNat 12 y), .SD .x15 .x1 48,
+  .LD .x1 .x0 (BitVec.ofNat 12 (y+8)), .SD .x15 .x1 56,
+  .LD .x1 .x0 (BitVec.ofNat 12 (y+16)), .SD .x15 .x1 64,
+  .LD .x1 .x0 (BitVec.ofNat 12 (y+24)), .SD .x15 .x1 72]
+
+theorem nodeWordsAt_run {s : MachineState} {a b u y p : Nat} (pc : At p s)
+    (cov : covers p (nodeWordsAt y) = true) (c : Cursor a b u s)
+    (hy : y + 24 < 2048) (al : y % 8 = 0) (aw : Space a 392) :
+    Seg s 8 0 (fun v => At (p+8) v ∧ Stable s v ∧ Cursor a b u v) := by
+  have big := aw.2.1
+  have z0 : s.getReg .x0 = bv 0 := rfl
+  have rd0 := offset8 (i := BitVec.ofNat 12 y) (x := y) z0 (smallOff (by omega)) (by omega) (by decide) al
+  have wr0 := offset8 (i := 48) (x := 48) c.fast rfl (by omega) aw.2.2 (by decide)
+  have rd8 := offset8 (i := BitVec.ofNat 12 (y+8)) (x := y+8) z0 (smallOff (by omega)) (by omega) (by decide) (by omega)
+  have wr8 := offset8 (i := 56) (x := 56) c.fast rfl (by omega) aw.2.2 (by decide)
+  have rd16 := offset8 (i := BitVec.ofNat 12 (y+16)) (x := y+16) z0 (smallOff (by omega)) (by omega) (by decide) (by omega)
+  have wr16 := offset8 (i := 64) (x := 64) c.fast rfl (by omega) aw.2.2 (by decide)
+  have rd24 := offset8 (i := BitVec.ofNat 12 (y+24)) (x := y+24) z0 (smallOff (by omega)) (by omega) (by decide) (by omega)
+  have wr24 := offset8 (i := 72) (x := 72) c.fast rfl (by omega) aw.2.2 (by decide)
+  have ok : linearOK s (nodeWordsAt y) := by
+    simp (disch := decide) only [nodeWordsAt,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
+      execInstrBr,pcSet,instructionCycles,MachineState.getReg_setPC,MachineState.getReg_setReg_ne,
+      MachineState.getReg_setReg_eq,getReg_setMem,rd0,wr0,rd8,wr8,rd16,wr16,rd24,wr24,↓reduceIte]
+    simp
+  have frame : Protect s (seq s (nodeWordsAt y)) := by
+    intro q _ hi
+    have ne0 := apart (i := 48) (d := 48) c.fast rfl aw (by decide) hi
+    have ne8 := apart (i := 56) (d := 56) c.fast rfl aw (by decide) hi
+    have ne16 := apart (i := 64) (d := 64) c.fast rfl aw (by decide) hi
+    have ne24 := apart (i := 72) (d := 72) c.fast rfl aw (by decide) hi
+    simp (disch := decide) only [seq,nodeWordsAt,List.foldl_cons,List.foldl_nil,execInstrBr,memPC,
+      MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,getReg_setMem]
+    simp only [memPC,memReg,memFar _ _ ne0,memFar _ _ ne8,memFar _ _ ne16,memFar _ _ ne24]
+  apply (straight pc cov ok).imp
+  rintro _ ⟨pt,rfl⟩
+  exact ⟨pt,⟨frame,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨c.fast,c.slow,c.used⟩⟩
 
 def nodeWords : List Instr := [
   .LD .x1 .x27 0, .SD .x15 .x1 48, .LD .x1 .x27 8,

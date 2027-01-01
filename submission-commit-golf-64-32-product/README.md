@@ -1,64 +1,39 @@
-# `commit-golf-64-32` Candidate (`1,195,639,487` Commitment + `82,842` Opening = `1,195,722,329` Prover Cycles, `66,736` Bytes)
+# `commit-golf-64-32` Candidate (`1,195,639,487` Commitment + `81,946` Opening = `1,195,721,433` Prover Cycles, `66,736` Bytes)
 
 This directory contains a Lean 4 (`leanprover/lean4:v4.35.0`) certified RV64 prover and verifier artifact for the `commit-golf-64-32-product` and `commit-golf-64-32-pareto` tracks (`64`-byte compression input, `30`-cycle permutation, `128` opened leaves out of `2^24`).
 
 ## Headline Metrics
 
 - **Proof bytes:** `66,736`
-- **Commitment cycles (`commitCycles`):** `1,195,639,487` (the commit image and commit-side proofs are unchanged)
-- **Opening cycles (`openingCycles`):** `82,842` (`−128` versus `82,970`: the shared root/cache tail is inlined after each of the sixteen level-one variants, eliminating one dynamic `jal` per opened leaf; the earlier direct height-one sibling hash and constant sibling addresses are retained)
-- **Total prover cycles:** `1,195,722,329`
-- **Scalar product (`proverCycles * proofBytes`):** `79,797,725,348,144` (`−8,542,208` byte-cycles versus `79,797,733,890,352`)
+- **Commitment cycles (`commitCycles`):** `1,195,639,487` (the commit image and commit-side proofs of `6bf45d01`, unmodified: shared upper-tree loop bodies, `−240` vs `1,195,639,727`)
+- **Opening cycles (`openingCycles`):** `81,946` (`−1,024` vs `82,970` of `f5d7fc03`, `−1,920` vs `83,866` of `341d7d98`, `−2,048` vs `83,994` of `9358f3d0`):
+  1. **32-way `(q, p)` pointer-derived level-1 unrolling (`−6` cycles/record = `−768` cycles):** Eliminates `configureJ`'s `ANDI + MUL(4c) + ADD` row-base recomputation by dispatching 32 straight-line variants at 256-word pitch (`variantAt r = 21760 − 256r`, `r = i % 32 = 2q + p`), deriving the height-one sibling `q^1` (hashed straight into record slot `x15 + 48`) and all 14 remaining level-one pairs (`k ∉ {2m, 2m+1}`) directly via signed immediate offsets from `x27 = rowBase + 416q − 32p` in exact `46` words / `151` cycles with zero NOPs.
+  2. **Dead `keyJ` / `padJ` elimination (`−1` cycle/record = `−128` cycles):** Removes the unused `x27` locator constant write (and padding NOP) at the end of every variant.
+  3. **Per-variant tail-inlining of the 54-word shared suffix (`−1` cycle/record = `−128` cycles):** Inlines words `3153..3206` (`pair23` + `root4` + `root_emitA` + `cacheCode`) directly at `postAt r = variantAt r + 78` (`+78..+131` inside each 256-word slot), removing `JAL x0 -> 3153`.
+- **Total prover cycles:** `1,195,721,433`
+- **Scalar product (`proverCycles * proofBytes`):** `79,797,665,552,688` (`−68,337,664` byte-cycles below `f5d7fc03`)
 - **Commitment ROM footprint:** `262,084` instruction words (`60` words below `MAX_WORDS = 262,144`)
-- **Opening ROM footprint:** `22,080` instruction words (the eight dispatch arms sit at program counter `92160 + 32k`; the sixteen level-one variants sit at words `21872 − 256q`, program counter `91584 − 1024q`; words `10,886..18,031` plus unused space in the widened slots are unexecuted padding)
+- **Opening ROM footprint:** `22,080` instruction words (8 cache arms at `22016 + 8k`; 32 variants at `21760 − 256r`, words `13,824..22,015`; words `10,886..13,823` are unexecuted padding)
 
-## Level-one layer: fifteen hashes
-
-```text
-3055  andi x10,x19,-32 ; mul x10,x10,x29 ; add x10,x10,x6 ; addi x11,x0,64 ; addi x13,x0,0
-3060  andi x1,x19,30 ; slli x1,x1,9 ; sub x1,x4,x1 ; jalr x0,-576(x1)
-variant q (word 21872-256q, q = index bits 1..4, m = q>>1):
-      hashes of level-one pairs 0..2m-1 into scratch rows 1024+32k
-      addi x10,x10,.. ; addi x12,x15,48 ; ecall   pair q^1, the height-one sibling, straight into the record
-      addi x10,x10,.. ; addi x12,x0,1024+32(2m+2)
-      hashes of level-one pairs 2m+2..15 into scratch (pair q is never hashed)
-      addi x27,x0,1024+32*(q^1)        locator constant
-      addi x10,x0,1024+128*((q>>2)^1)  source of the height-three sibling, a constant
-      two hashes                       height-three sibling
-      addi x10,x0,1024+256*((q>>3)^1)  source of the height-four sibling, a constant
-      four hashes, addi x10,x12,-128, two hashes
-      addi x10,x0,1024+64*((q>>1)^1)   source of the height-two sibling, a constant
-postAt q = variantAt q + 79:
-      paired height-two/three writers and the height-four source (31+1 words)
-      paired height-four writers (15 words)
-cacheAt q = postAt q + 47:
-      the six-word cache setup followed by jalr x0,0(x1)
-```
-
-Proof: `C19B/OpenFirst.lean` (`select_run`, `sibgap_run`, `variant_run`, `first_level`), `C19B/OpenPath.lean` (`postPair23`, `postRoot4`, `variantPath`, `lowerPath`), `C20B/Low.lean` (`Holed`, `sib_emit`, `variant_cut`, `holed_stage`), `C20B/Sub.lean` (`built_entry`, `given_stage`, `const_stage`), `C20B/SubPath.lean` (`sub3_stage`, `sub4_stage`, `root2_at`, `pair23_stage`, `root4_at`).
-
-## Opening dispatch
+## Level-one layer: 32 `(q, p)` pointer-derived variants + inlined suffix
 
 ```text
-cache setup at cacheAt q:
-      srli x6,x19,7 ; mul x6,x6,x4 ; add x6,x6,x8
-      addi x12,x15,200               destination of both hashes
-      andi x1,x19,224 ; add x1,x1,x4 ; jalr x0,0(x1)
-arm k (word 22016+8k):
-      addi x10,x6,±288 ; addi x27,x6,{0,-32} ; addi x3,…
-      ecall ; sh x0,22(x12)            first hash and its trim, into the stream slot
-      add|sub x10,x6,x4 ; jal → 3235   x10 := opposite 128-leaf block
-3235  height-5 writer ; add x26,x30,x19 ; height-6 writer
-3268  ecall                            height-7 hash, same x12
+3055  addi x11,x0,64 ; addi x13,x0,0
+3057  andi x1,x19,31 ; slli x1,x1,10 ; sub x1,x4,x1 ; jalr x0,-1024(x1)
+variant r = 2q + p (word 21760-256r, m = q>>1, s = q^1):
+      addi x10,x27,416*(s-q)+32*p ; addi x12,x15,48 ; ecall   height-1 sibling straight into record (+0..+2, 10c)
+      14 remaining pairs k ∉ {2m, 2m+1} via startUpOff/rowsU/rowsUN + startDownOff/rowsDown (+3..+45, 141c, 0 NOPs)
+      addi x10,x0,1024+128*((q>>2)^1)  height-3 source (+46)
+      height-3 & height-4 hashes + height-2 source (+47..+77, 31w, 87c)
+      inlined 54-word suffix: pair23 + root4 + root_emitA + cacheCode (+78..+131) -> jalr x0,0(x1) to cache arm
 ```
 
-The six-word setup and indirect jump are present at every `cacheAt q`; they share the existing eight arms. The paired root-field writers are replicated from words `3153..3206`, so no variant executes the former `V+79: jal → 3153`.
-
-Proof: `CommitGolfCandidate/C19B/OpenCache.lean` (`cache_regs`, `cachedB`, `BlockCursor`, `seven_row`), `C20B/Cached.lean` (`cached_emit`), `C20B/FieldCutAB.lean` (`emitB` with a source ahead of the written words).
+Proof: `C19B/OpenFirst.lean` (`select_run`, `sib_run`, `startUpOff_run`, `startDownOff_run`, `variant_run`, `first_level`), `C19B/OpenPath.lean` (`postAt`, `pair23At`, `root4At`, `variantPath`, `lowerPath`), `C19B/OpenRecordProof.lean`, `C20B/Low.lean` (`Holed`, `sib_emit_x27`, `variant_cut`, `holed_stage`), `C20B/Cached.lean`, `C20B/SubPath.lean`.
 
 ## Verification
 
 ```bash
 python3 verifier/check_submission.py submission-commit-golf-64-32-product
-python3 scripts/run.py --track commit-golf-64-32-product
+python3 scripts/generate_artifact.py --refresh submission-commit-golf-64-32-product/programs.json
+lake build Solution
 ```

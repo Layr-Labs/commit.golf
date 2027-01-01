@@ -4,11 +4,11 @@ import CommitGolfCandidate.C19B.OpenCopy
 namespace C19B.Op
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp
 set_option autoImplicit false
-set_option maxRecDepth 262144
+set_option maxRecDepth 16384
 set_option maxHeartbeats 2400000
 
-/-! The height-one loop reads 16 strided pairs and returns to the
-consecutive scratch layout used at higher levels. -/
+/-! The height-one loop hashes the height-one sibling straight into the record and the
+other 14 strided pairs into consecutive scratch slots, deriving every pointer directly from `x27`. -/
 structure WithIndex (s : MachineState) : Prop where
   tag : s.getReg .x5 = 0
   trap : s.getReg .x9 = 4311744512
@@ -33,12 +33,9 @@ theorem HoleOffset.move {s v : MachineState} (h : HoleOffset s)
   rw [keep, idx]
   exact h
 
-/-- Form the row source `x31 + (i & ~31)·208 + 65536·((i+64) >> 7)`
-and reuse the inverse destination in x12 as the first scratch row. -/
-def configureJ : List Instr := [
-  .ANDI .x10 .x19 4064, .MUL .x10 .x10 .x29, .ADD .x10 .x10 .x6,
-  .ADDI .x11 .x0 64, .ADDI .x13 .x0 0]
-/-- The copied sibling is immediately followed by row setup. -/
+/-- Set compression length (64) and kind (0); the variant derives row pointers from x27 directly. -/
+def configureJ : List Instr := [.ADDI .x11 .x0 64, .ADDI .x13 .x0 0]
+/-- The copied sibling is immediately followed by compression argument setup. -/
 theorem configure_code : covers 3055 configureJ = true := by decide +kernel
 
 theorem shifted_small {x : Word} (i : Nat) (bnd : x.toNat < 16777216) :
@@ -84,28 +81,18 @@ theorem rowSource {z : Word} (bnd : z.toNat < 16777216) :
   omega
 
 theorem setup_first {s : MachineState} {a b u : Nat} (pc : At 3055 s)
-    (g : WithIndex s) (hole : HoleOffset s) (dst : s.getReg .x12 = bv 1024) (k : Consts s) (c : Cursor a b u s) :
-    Seg s 8 0 (fun v => At 3060 v ∧ Rest s v ∧ Ready 0 1024 v ∧ Cursor a b u v ∧
-      v.getReg .x19 = s.getReg .x19 ∧
-      ∃ x, Row x 1024 (v.getReg .x6).toNat v ∧ x%8=0 ∧ x+416*16 ≤ 68719476736) := by
+    (g : WithIndex s) (dst : s.getReg .x12 = bv 1024) (c : Cursor a b u s) :
+    Seg s 2 0 (fun v => At 3057 v ∧ Rest s v ∧ Ready 0 1024 v ∧ Cursor a b u v ∧
+      v.getReg .x19 = s.getReg .x19 ∧ v.getReg .x27 = s.getReg .x27) := by
   have ok : linearOK s configureJ := by
     simp only [configureJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
-  let x := 4848615424 + ((s.getReg .x19).toNat / 32)*6656 + 65536*(((s.getReg .x19).toNat+64)/128) + 176
-  have hi := g.idx
-  let v := seq s configureJ
-  have srcv : v.getReg .x10 = bv x := by
-    change (s.getReg .x19 &&& signExtend12 4064) * s.getReg .x29 + s.getReg .x6 = _
-    unfold HoleOffset at hole
-    rw [k.x29,hole,← BitVec.add_assoc]
-    exact rowSource hi
   have run := straight pc configure_code ok
-  rw [show price configureJ = 8 from rfl] at run
+  rw [show price configureJ = 2 from rfl] at run
   apply run.imp
   rintro _ ⟨pt,rfl⟩
-  have tagv : v.getReg .x5 = 0 := g.tag
-  refine ⟨pt,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨g.tag,g.trap,g.idx,rfl,rfl,rfl,dst⟩,
-    ⟨c.fast,c.slow,c.used⟩,rfl,x,row_any x 1024 (s := v) tagv srcv rfl dst rfl,by unfold x;omega,by unfold x;omega⟩
+  refine ⟨pt,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+    ⟨g.tag,g.trap,g.idx,rfl,rfl,rfl,dst⟩,⟨c.fast,c.slow,c.used⟩,rfl,rfl⟩
 
 /-- The height-one sibling locator stays in `x27`: derive the starts of the
 height-two through height-four sibling subtrees from it. -/
@@ -213,58 +200,45 @@ theorem compressP {s : MachineState} {p x y : Nat} (pc : At p s) (op : atWord p 
   exact Prover.oracle_ok (k := 0) (by rw [regs,kind];rfl) (by decide)
     (by rw [regs,bytes];rfl) (X.symm ▸ xa) (Y.symm ▸ ya) (by rw [X];exact xb) (by rw [Y];simp;omega)
 
-/-! The level-one node above the opened leaf is never read: the record needs its sibling
-and the rebuilt siblings at heights two to four, none of which contains it. Index bits one
-to four select one of sixteen straight-line variants at words `21872 - 256q`; variant `q`
-hashes the fifteen other pairs, the height-one sibling straight into the record. -/
-def selJ : List Instr := [.ANDI .x1 .x19 30, .SLLI .x1 .x1 9, .SUB .x1 .x4 .x1]
-theorem sel_code : covers 3060 selJ = true := by decide +kernel
-theorem sel_jump : atWord 3063 = some (.JALR .x0 .x1 3520) := by decide +kernel
+/-! Index bits zero to four select one of 32 straight-line variants at words `21760 - 256r`
+(`r = 2q + p`, 256-word pitch), hashing the height-one sibling `q^1` straight into record
+slot `x15 + 48`, then the other 14 pairs outside `{2m, 2m+1}` directly from `x27 = rowBase + 416*q - 32*p`. -/
+def selJ : List Instr := [.ANDI .x1 .x19 31, .SLLI .x1 .x1 10, .SUB .x1 .x4 .x1]
+theorem sel_code : covers 3057 selJ = true := by decide +kernel
+theorem sel_jump : atWord 3060 = some (.JALR .x0 .x1 3072) := by decide +kernel
 
-def hopJ (a b : Nat) : List Instr :=
-  [.ADDI .x10 .x10 (BitVec.ofNat 12 a), .ADDI .x12 .x12 (BitVec.ofNat 12 b)]
-def keyJ (q : Nat) : List Instr := [.ADDI .x27 .x0 (BitVec.ofNat 12 (1024+32*(q ^^^ 1)))]
-def padJ (q : Nat) : List Instr := .ADDI .x0 .x0 0 :: keyJ q
-/-- The hash of the height-one sibling writes straight into the record: source row, then
-`x12 := x15+48`. -/
-def sibJ (d : Nat) : List Instr :=
-  [.ADDI .x10 .x10 (BitVec.ofNat 12 d), .ADDI .x12 .x15 (BitVec.ofNat 12 48)]
-/-- Back to the scratch rows: next source row and its constant destination. -/
-def gapJ (d c : Nat) : List Instr :=
-  [.ADDI .x10 .x10 (BitVec.ofNat 12 d), .ADDI .x12 .x0 (BitVec.ofNat 12 c)]
-def lenA (q : Nat) : Nat := if q/2 = 0 then 0 else 6*(q/2)-1
-def rowsA (q : Nat) : List Instr := if q/2 = 0 then [] else rowsU 416 0 (2*(q/2)-1)
-def sibOff (q : Nat) : Nat := if q/2 = 0 then 416*(q ^^^ 1) else 416*((q ^^^ 1)+1-2*(q/2))
-def gapOff (q : Nat) : Nat := if q/2 = 7 then 0 else 416*(2*(q/2)+2-(q ^^^ 1))
-def gapDst (q : Nat) : Nat := 1024+32*(2*(q/2)+2)
-def rowsB (q : Nat) : List Instr := if q/2 = 7 then [] else rowsU 416 0 (13-2*(q/2))
-def tailJ (q : Nat) : List Instr := if q/2 = 0 ∨ q/2 = 7 then keyJ q else padJ q
-/-- Variant `q`: the rows below the pair of `q`, the sibling hashed into the record, the rows
-above the pair, the locator constant. Row `q` itself is never hashed. -/
-def variantJ (q : Nat) : List Instr :=
-  rowsA q ++ (sibJ (sibOff q) ++ (.ECALL :: (gapJ (gapOff q) (gapDst q) ++ (rowsB q ++ tailJ q))))
-def variantAt (q : Nat) := 21872 - 256*q
+/-- Address height-1 sibling `q^1` directly from `x27` and set destination `x12 := x15 + 48`. -/
+def sibJ (q p : Nat) : List Instr :=
+  [.ADDI .x10 .x27 (BitVec.ofNat 12 (if q%2 = 0 then 416 + 32*p else 3680 + 32*p)),
+   .ADDI .x12 .x15 (BitVec.ofNat 12 48)]
+/-- Start an upward scan `k ∈ {1, 2}` rows above `q` from `x27`. -/
+def startUpOff (k p y : Nat) : List Instr :=
+  [.ADDI .x10 .x27 (BitVec.ofNat 12 (416*k + 32*p)), .ADDI .x12 .x0 (BitVec.ofNat 12 y)]
+/-- Start a downward scan `k ∈ {1, 2}` rows below `q` from `x27`. -/
+def startDownOff (k p y : Nat) : List Instr :=
+  [.ADDI .x10 .x27 (BitVec.ofNat 12 (4096 - 416*k + 32*p)), .ADDI .x12 .x0 (BitVec.ofNat 12 y)]
 
-theorem variant_code (q : Nat) (h : q < 16) : covers (variantAt q) (variantJ q) = true := by
-  interval_cases q <;> decide +kernel
-theorem a_code (q : Nat) (h : q < 16) : covers (variantAt q) (rowsA q) = true := by
-  interval_cases q <;> decide +kernel
-theorem sib_code (q : Nat) (h : q < 16) : covers (variantAt q + lenA q) (sibJ (sibOff q)) = true := by
-  interval_cases q <;> decide +kernel
-theorem sib_op (q : Nat) (h : q < 16) : atWord (variantAt q + lenA q + 2) = some .ECALL := by
-  interval_cases q <;> decide +kernel
-theorem gap_code (q : Nat) (h : q < 16) :
-    covers (variantAt q + lenA q + 3) (gapJ (gapOff q) (gapDst q)) = true := by
-  interval_cases q <;> decide +kernel
-theorem b_code (q : Nat) (h : q < 16) : covers (variantAt q + lenA q + 5) (rowsB q) = true := by
-  interval_cases q <;> decide +kernel
-theorem tail_code (q : Nat) (h : q < 16) :
-    covers (variantAt q + 47 - (tailJ q).length) (tailJ q) = true := by
-  interval_cases q <;> decide +kernel
-/-- After the rows each variant loads the source of the height-three sibling. -/
+def variantJ (r : Nat) : List Instr :=
+  let q := r / 2
+  let p := r % 2
+  let m := q / 2
+  let rest :=
+    if m = 0 then startUpOff (2 - q) p 1088 ++ rowsU 416 0 13
+    else if m = 7 then startDownOff (q - 13) p 1440 ++ rowsDown 13
+    else startUpOff (2*m + 2 - q) p (1024 + 32*(2*m + 2)) ++
+      (rowsUN 416 0 (13 - 2*m) ++
+        (startDownOff (q - (2*m - 1)) p (1024 + 32*(2*m - 1)) ++ rowsDown (2*m - 1)))
+  sibJ q p ++ (.ECALL :: rest)
+
+def variantAt (r : Nat) := 21760 - 256*r
+
+theorem variant_code (r : Nat) (h : r < 32) : covers (variantAt r) (variantJ r) = true := by
+  interval_cases r <;> decide +kernel
+
+/-- After the 15 level-one hashes each variant loads the source of the height-three sibling. -/
 def quadJ (q : Nat) : List Instr := [.ADDI .x10 .x0 (BitVec.ofNat 12 (1024+128*((q/4) ^^^ 1)))]
-theorem quad_code (q : Nat) (h : q < 16) : covers (variantAt q + 47) (quadJ q) = true := by
-  interval_cases q <;> decide +kernel
+theorem quad_code (r : Nat) (h : r < 32) : covers (variantAt r + 46) (quadJ (r/2)) = true := by
+  interval_cases r <;> decide +kernel
 
 theorem xorOneQ (q : Nat) (h : q < 16) : (q%2 = 0 ∧ q ^^^ 1 = q+1) ∨ (q%2 = 1 ∧ q ^^^ 1 = q-1) := by
   interval_cases q <;> decide
@@ -278,77 +252,40 @@ theorem rowsU_len0 (d n : Nat) : (rowsU d 0 n).length = 3*n+2 := by
   | zero => rfl
   | succ n ih => rw [rowsU,List.length_append,rowU_len (by decide),ih]; omega
 
-/-- Index bits one to four, scaled to the 1024-byte variant pitch. -/
+theorem rowsUN_len0 (d n : Nat) : (rowsUN d 0 n).length = 3*n+1 := by
+  induction n with
+  | zero => rfl
+  | succ n ih => rw [rowsUN,List.length_append,rowU_len (by decide),ih]; omega
+
+theorem rowsDown_len (n : Nat) : (rowsDown n).length = 3*n+2 := by
+  induction n with
+  | zero => rfl
+  | succ n ih => rw [rowsDown,List.length_append,rowDown_len,ih]; omega
+
+/-- Index bits zero to four, scaled to the 1024-byte variant pitch. -/
 theorem selMask (x : Word) :
-    (x &&& signExtend12 30) <<< (9:Nat) = bv (1024*(x.toNat/2%16)) := by
-  have bits : (x &&& signExtend12 30) <<< (9:Nat) = ((x >>> (1:Nat)) &&& 15#64) <<< (10:Nat) := by
-    rw [show signExtend12 30 = 30#64 by decide]
-    apply BitVec.eq_of_getLsbD_eq
-    intro j hj
-    simp only [BitVec.getLsbD_and,BitVec.getLsbD_shiftLeft,BitVec.getLsbD_ushiftRight,
-      BitVec.getLsbD_ofNat]
-    interval_cases j <;> simp [Nat.testBit]
-  rw [bits]
+    (x &&& signExtend12 31) <<< (10:Nat) = bv (1024*(x.toNat%32)) := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_shiftLeft,Nat.shiftLeft_eq,BitVec.toNat_and,
-    show (15#64).toNat = 2^4-1 by decide,Nat.and_two_pow_sub_one_eq_mod,
-    BitVec.toNat_ushiftRight,Nat.shiftRight_eq_div_pow,bv,BitVec.toNat_ofNat]
+    show (signExtend12 31).toNat = 2^5-1 by decide,Nat.and_two_pow_sub_one_eq_mod,
+    bv,BitVec.toNat_ofNat]
   simp only [Nat.reducePow]
   omega
 
-private theorem sel_step (s : MachineState) (q : Nat) (hq : q < 16)
-    (sel : s.getReg .x1 = 92160#64 - bv (1024*q)) :
-    ∃ w : Word, ordinaryStep s (.base (.JALR .x0 .x1 3520)) = some (s.setPC w) ∧
-      w.toNat = 4096 + 4*variantAt q := by
-  interval_cases q
-  · have e : s.getReg .x1 = 92160#64 := by rw [sel]; decide
-    exact ⟨91584#64,by
-      simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,e] <;> rfl,by decide⟩
-  · have e : s.getReg .x1 = 91136#64 := by rw [sel]; decide
-    exact ⟨90560#64,by
-      simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,e] <;> rfl,by decide⟩
-  · have e : s.getReg .x1 = 90112#64 := by rw [sel]; decide
-    exact ⟨89536#64,by
-      simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,e] <;> rfl,by decide⟩
-  · have e : s.getReg .x1 = 89088#64 := by rw [sel]; decide
-    exact ⟨88512#64,by
-      simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,e] <;> rfl,by decide⟩
-  · have e : s.getReg .x1 = 88064#64 := by rw [sel]; decide
-    exact ⟨87488#64,by
-      simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,e] <;> rfl,by decide⟩
-  · have e : s.getReg .x1 = 87040#64 := by rw [sel]; decide
-    exact ⟨86464#64,by
-      simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,e] <;> rfl,by decide⟩
-  · have e : s.getReg .x1 = 86016#64 := by rw [sel]; decide
-    exact ⟨85440#64,by
-      simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,e] <;> rfl,by decide⟩
-  · have e : s.getReg .x1 = 84992#64 := by rw [sel]; decide
-    exact ⟨84416#64,by
-      simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,e] <;> rfl,by decide⟩
-  · have e : s.getReg .x1 = 83968#64 := by rw [sel]; decide
-    exact ⟨83392#64,by
-      simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,e] <;> rfl,by decide⟩
-  · have e : s.getReg .x1 = 82944#64 := by rw [sel]; decide
-    exact ⟨82368#64,by
-      simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,e] <;> rfl,by decide⟩
-  · have e : s.getReg .x1 = 81920#64 := by rw [sel]; decide
-    exact ⟨81344#64,by
-      simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,e] <;> rfl,by decide⟩
-  · have e : s.getReg .x1 = 80896#64 := by rw [sel]; decide
-    exact ⟨80320#64,by
-      simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,e] <;> rfl,by decide⟩
-  · have e : s.getReg .x1 = 79872#64 := by rw [sel]; decide
-    exact ⟨79296#64,by
-      simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,e] <;> rfl,by decide⟩
-  · have e : s.getReg .x1 = 78848#64 := by rw [sel]; decide
-    exact ⟨78272#64,by
-      simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,e] <;> rfl,by decide⟩
-  · have e : s.getReg .x1 = 77824#64 := by rw [sel]; decide
-    exact ⟨77248#64,by
-      simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,e] <;> rfl,by decide⟩
-  · have e : s.getReg .x1 = 76800#64 := by rw [sel]; decide
-    exact ⟨76224#64,by
-      simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,e] <;> rfl,by decide⟩
+private theorem sel_step (s : MachineState) (r : Nat) (hr : r < 32)
+    (sel : s.getReg .x1 = 92160#64 - bv (1024*r)) :
+    ∃ w : Word, ordinaryStep s (.base (.JALR .x0 .x1 3072)) = some (s.setPC w) ∧
+      w.toNat = 4096 + 4*variantAt r := by
+  have eq1 : s.getReg .x1 + signExtend12 3072 = bv (4096 + 4*variantAt r) := by
+    rw [sel]; interval_cases r <;> decide
+  have eq2 : (bv (4096 + 4*variantAt r) &&& (18446744073709551614#64 : Word)) = bv (4096 + 4*variantAt r) := by
+    interval_cases r <;> decide
+  refine ⟨bv (4096 + 4*variantAt r), ?_, by rw [bv,BitVec.toNat_ofNat,two_pow_64]; unfold variantAt; omega⟩
+  simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,eq1]
+  have e : (bv (4096 + 4*variantAt r) &&& ~~~(1#64 : Word)) = bv (4096 + 4*variantAt r) := eq2
+  rw [e]
+  rfl
+
 /-- The indirect jump changes only `x1` and the program counter. -/
 structure Sel (s v : MachineState) : Prop where
   stable : Stable s v
@@ -359,6 +296,7 @@ structure Sel (s v : MachineState) : Prop where
   x22 : v.getReg .x22 = s.getReg .x22
   x23 : v.getReg .x23 = s.getReg .x23
   x24 : v.getReg .x24 = s.getReg .x24
+  x27 : v.getReg .x27 = s.getReg .x27
 
 theorem selJ_ok (s : MachineState) : linearOK s selJ := by
   simp only [selJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
@@ -366,19 +304,19 @@ theorem selJ_ok (s : MachineState) : linearOK s selJ := by
 
 /-- State after the indirect jump: the selector code followed by the new program counter. -/
 theorem sel_state (s : MachineState) (x4 : s.getReg .x4 = 92160#64) :
-    ∃ w : Word, ordinaryStep (seq s selJ) (.base (.JALR .x0 .x1 3520)) = some ((seq s selJ).setPC w) ∧
-      At (variantAt ((s.getReg .x19).toNat/2%16)) ((seq s selJ).setPC w) ∧
+    ∃ w : Word, ordinaryStep (seq s selJ) (.base (.JALR .x0 .x1 3072)) = some ((seq s selJ).setPC w) ∧
+      At (variantAt ((s.getReg .x19).toNat%32)) ((seq s selJ).setPC w) ∧
       Sel s ((seq s selJ).setPC w) := by
-  have hq : (s.getReg .x19).toNat/2%16 < 16 := Nat.mod_lt _ (by decide)
-  have x1 : (seq s selJ).getReg .x1 = 92160#64 - bv (1024*((s.getReg .x19).toNat/2%16)) := by
-    change s.getReg .x4 - ((s.getReg .x19 &&& signExtend12 30) <<< (9:Nat)) = _
+  have hr : (s.getReg .x19).toNat%32 < 32 := Nat.mod_lt _ (by decide)
+  have x1 : (seq s selJ).getReg .x1 = 92160#64 - bv (1024*((s.getReg .x19).toNat%32)) := by
+    change s.getReg .x4 - ((s.getReg .x19 &&& signExtend12 31) <<< (10:Nat)) = _
     rw [x4,selMask]
-  obtain ⟨w,step,hw⟩ := sel_step (seq s selJ) _ hq x1
+  obtain ⟨w,step,hw⟩ := sel_step (seq s selJ) _ hr x1
   exact ⟨w,step,hw,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
-    rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+    rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
 
-theorem select_run {s : MachineState} (pc : At 3060 s) (k : Consts s) :
-    Seg s 4 0 (fun v => At (variantAt ((s.getReg .x19).toNat/2%16)) v ∧ Sel s v) := by
+theorem select_run {s : MachineState} (pc : At 3057 s) (k : Consts s) :
+    Seg s 4 0 (fun v => At (variantAt ((s.getReg .x19).toNat%32)) v ∧ Sel s v) := by
   have run := straight pc sel_code (selJ_ok s)
   rw [show price selJ = 3 from rfl] at run
   refine run.bind (a := 1) (b := 0) ?_
@@ -386,227 +324,202 @@ theorem select_run {s : MachineState} (pc : At 3060 s) (k : Consts s) :
   obtain ⟨w,step,pw,sw⟩ := sel_state s k.x4
   exact ord pt sel_jump (by simp) step rfl (by decide) ⟨pw,sw⟩
 
-theorem hop_run {s : MachineState} {p a b x y c e f u : Nat} (pc : At p s)
-    (cov : covers p (hopJ a b) = true) (ha : a < 2048) (hb : b < 2048)
-    (row : Row x y c s) (cur : Cursor e f u s) :
-    Seg s 2 0 (fun v => At (p+2) v ∧ Save s v ∧ Row (x+a) (y+b) c v ∧ Cursor e f u v) := by
-  have ok : linearOK s (hopJ a b) := by
-    simp only [hopJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
+theorem startUpOff_addr (x0 q k p : Nat) (hk1 : 1 ≤ k) (hk2 : k ≤ 2) (hp : p < 2)
+    (hbig : 32*p ≤ x0 + 416*q) :
+    bv (x0 + 416*q - 32*p) + signExtend12 (BitVec.ofNat 12 (416*k + 32*p)) = bv (x0 + 416*(q + k)) := by
+  rw [smallOff (by omega)]; unfold bv; rw [BitVec.ofNat_add_ofNat]
+  congr 1; omega
+
+theorem startDownOff_addr (x0 q k p : Nat) (hk1 : 1 ≤ k) (hk2 : k ≤ 2) (hp : p < 2)
+    (hq : k ≤ q) (hbig : 32*p ≤ x0 + 416*q) :
+    bv (x0 + 416*q - 32*p) + signExtend12 (BitVec.ofNat 12 (4096 - 416*k + 32*p)) = bv (x0 + 416*(q - k)) := by
+  have he : signExtend12 (BitVec.ofNat 12 (4096 - 416*k + 32*p)) = BitVec.ofNat 64 (2^64 - (416*k - 32*p)) := by
+    interval_cases k <;> interval_cases p <;> decide
+  rw [he,sub_bv (x0 + 416*q - 32*p) (416*k - 32*p) (by omega) (by omega)]
+  congr 1; omega
+
+theorem sib_addr (x0 q p : Nat) (hq : q < 16) (hp : p < 2) (hbig : 32*p ≤ x0 + 416*q) :
+    bv (x0 + 416*q - 32*p) + signExtend12 (BitVec.ofNat 12 (if q%2 = 0 then 416 + 32*p else 3680 + 32*p)) =
+      bv (x0 + 416*(q ^^^ 1)) := by
+  rcases xorOneQ q hq with ⟨he,hx⟩|⟨ho,hx⟩
+  · rw [if_pos he,hx]
+    simpa using startUpOff_addr x0 q 1 p (by decide) (by decide) hp hbig
+  · rw [if_neg (by omega),hx]
+    simpa using startDownOff_addr x0 q 1 p (by decide) (by decide) hp (by omega) hbig
+
+theorem sib_run {s : MachineState} {pc0 x0 q p a b u : Nat} (pc : At pc0 s)
+    (c1 : covers pc0 (sibJ q p) = true) (op : atWord (pc0+2) = some .ECALL)
+    (hq : q < 16) (hp : p < 2) (hbig : 32*p ≤ x0 + 416*q)
+    (tag : s.getReg .x5 = 0) (bytes : s.getReg .x11 = 64) (kind : s.getReg .x13 = 0)
+    (k27 : s.getReg .x27 = bv (x0 + 416*q - 32*p)) (cur : Cursor a b u s)
+    (al : x0%8=0) (sz : x0+416*16 ≤ 68719476736) (aw : Window (a+48)) :
+    Seg s 10 1 (fun v => At (pc0+3) v ∧ Save s v ∧ Cursor a b u v ∧ v.getReg .x27 = s.getReg .x27) := by
+  obtain ⟨wlo,whi,wal⟩ := aw
+  have ok1 : linearOK s (sibJ q p) := by
+    simp only [sibJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
-  have sx : s.getReg .x10 + signExtend12 (BitVec.ofNat 12 a) = bv (x+a) := by
-    rw [row.source,smallOff ha]; exact BitVec.ofNat_add_ofNat _ _
-  have sy : s.getReg .x12 + signExtend12 (BitVec.ofNat 12 b) = bv (y+b) := by
-    rw [row.dst,smallOff hb]; exact BitVec.ofNat_add_ofNat _ _
+  have sx : s.getReg .x27 + signExtend12 (BitVec.ofNat 12 (if q%2 = 0 then 416 + 32*p else 3680 + 32*p)) =
+      bv (x0 + 416*(q ^^^ 1)) := by
+    rw [k27]; exact sib_addr x0 q p hq hp hbig
+  have sy : s.getReg .x15 + signExtend12 (BitVec.ofNat 12 48) = bv (a+48) := by
+    rw [cur.fast,smallOff (by decide)]; exact BitVec.ofNat_add_ofNat _ _
+  have cl : q ^^^ 1 < 16 := Nat.xor_lt_two_pow (n := 4) hq (by decide)
+  have run1 := straight pc c1 ok1
+  rw [show price (sibJ q p) = 2 from rfl] at run1
+  refine run1.bind (a := 8) (b := 1) ?_
+  rintro _ ⟨pt,rfl⟩
+  have pt' : At (pc0+2) (seq s (sibJ q p)) := by simpa [sibJ] using pt
+  have e10 : (seq s (sibJ q p)).getReg .x10 = bv (x0 + 416*(q ^^^ 1)) := sx
+  have e12 : (seq s (sibJ q p)).getReg .x12 = bv (a+48) := sy
+  apply (compressP (x := x0 + 416*(q ^^^ 1)) (y := a+48) pt' op tag e10 bytes e12 kind
+    (by omega) wal (by omega) wlo whi).imp
+  rintro t ⟨pt2,g⟩
+  have sv1 : Save s (seq s (sibJ q p)) :=
+    ⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩
+  exact ⟨pt2,sv1.trans g.stable.save,
+    ⟨(g.reg _).trans cur.fast,(g.reg _).trans cur.slow,(g.reg _).trans cur.used⟩,
+    g.reg .x27⟩
+
+theorem startUpOff_run {s : MachineState} {pc0 x0 q k p y a b u : Nat} (pc : At pc0 s)
+    (cov : covers pc0 (startUpOff k p y) = true) (hk1 : 1 ≤ k) (hk2 : k ≤ 2) (hp : p < 2)
+    (hy : y < 2048) (hbig : 32*p ≤ x0 + 416*q)
+    (tag : s.getReg .x5 = 0) (bytes : s.getReg .x11 = 64) (kind : s.getReg .x13 = 0)
+    (k27 : s.getReg .x27 = bv (x0 + 416*q - 32*p)) (cur : Cursor a b u s) :
+    Seg s 2 0 (fun v => At (pc0+2) v ∧ Save s v ∧
+      Row (x0 + 416*(q+k)) y (v.getReg .x6).toNat v ∧ Cursor a b u v ∧ v.getReg .x27 = s.getReg .x27) := by
+  have ok : linearOK s (startUpOff k p y) := by
+    simp only [startUpOff,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
+      instructionCycles,↓reduceIte,pcSet]; simp
+  have sx : s.getReg .x27 + signExtend12 (BitVec.ofNat 12 (416*k + 32*p)) = bv (x0 + 416*(q+k)) := by
+    rw [k27]; exact startUpOff_addr x0 q k p hk1 hk2 hp hbig
+  have sy : s.getReg .x0 + signExtend12 (BitVec.ofNat 12 y) = bv y := by
+    rw [smallOff hy,show s.getReg .x0 = 0#64 from rfl,BitVec.zero_add]
   apply (straight pc cov ok).imp
   rintro _ ⟨pv,rfl⟩
   exact ⟨pv,⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩,
-    ⟨row.tag,sx,row.bytes,sy,row.kind,row.count⟩,cur.fast,cur.slow,cur.used⟩
+    row_any _ _ tag sx bytes sy kind,⟨cur.fast,cur.slow,cur.used⟩,rfl⟩
+
+theorem startDownOff_run {s : MachineState} {pc0 x0 q k p y a b u : Nat} (pc : At pc0 s)
+    (cov : covers pc0 (startDownOff k p y) = true) (hk1 : 1 ≤ k) (hk2 : k ≤ 2) (hp : p < 2)
+    (hq : k ≤ q) (hy : y < 2048) (hbig : 32*p ≤ x0 + 416*q)
+    (tag : s.getReg .x5 = 0) (bytes : s.getReg .x11 = 64) (kind : s.getReg .x13 = 0)
+    (k27 : s.getReg .x27 = bv (x0 + 416*q - 32*p)) (cur : Cursor a b u s) :
+    Seg s 2 0 (fun v => At (pc0+2) v ∧ Save s v ∧
+      Row (x0 + 416*(q-k)) y (v.getReg .x6).toNat v ∧ Cursor a b u v ∧ v.getReg .x27 = s.getReg .x27) := by
+  have ok : linearOK s (startDownOff k p y) := by
+    simp only [startDownOff,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
+      instructionCycles,↓reduceIte,pcSet]; simp
+  have sx : s.getReg .x27 + signExtend12 (BitVec.ofNat 12 (4096 - 416*k + 32*p)) = bv (x0 + 416*(q-k)) := by
+    rw [k27]; exact startDownOff_addr x0 q k p hk1 hk2 hp hq hbig
+  have sy : s.getReg .x0 + signExtend12 (BitVec.ofNat 12 y) = bv y := by
+    rw [smallOff hy,show s.getReg .x0 = 0#64 from rfl,BitVec.zero_add]
+  apply (straight pc cov ok).imp
+  rintro _ ⟨pv,rfl⟩
+  exact ⟨pv,⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩,
+    row_any _ _ tag sx bytes sy kind,⟨cur.fast,cur.slow,cur.used⟩,rfl⟩
 
 theorem run_rows {p n x y c a b u : Nat} {s : MachineState} (cov : covers p (rowsU 416 0 n) = true)
     (pc : At p s) (cur : Cursor a b u s) (row : Row x y c s) (xa : x%8=0) (ya : y%8=0)
     (xb : x+416*n+64 ≤ 68719476736) (yb : y+32*(n+1) ≤ 8192) :
     Seg s (10*n+9) (n+1) (fun v => At (p+(3*n+2)) v ∧ Save s v ∧
-      Row (x+416*n) (y+32*(n+1)) (v.getReg .x6).toNat v ∧ Cursor a b u v) := by
+      Row (x+416*n) (y+32*(n+1)) (v.getReg .x6).toNat v ∧ Cursor a b u v ∧ v.getReg .x27 = s.getReg .x27) := by
   have h := rebuildU (e := 0) (d := 416) (by decide) (by decide) (by decide) n cov pc cur row xa ya xb yb
   refine (h.cast (by omega) rfl).imp ?_
-  rintro v ⟨pv,sv,dv,cv,xv,-⟩
+  rintro v ⟨pv,sv,dv,cv,xv,kv⟩
   exact ⟨by rw [show p+(3*n+2) = p+(3+0)*n+(2+0) by omega]; exact pv,sv,
-    row_any _ _ (sv.rest.x5.trans row.tag) xv (sv.x11.trans row.bytes) dv (sv.x13.trans row.kind),cv⟩
+    row_any _ _ (sv.rest.x5.trans row.tag) xv (sv.x11.trans row.bytes) dv (sv.x13.trans row.kind),cv,kv⟩
 
-theorem key_value (s : MachineState) (q : Nat) (hq : q < 16) :
-    s.getReg .x0 + signExtend12 (BitVec.ofNat 12 (1024+32*(q ^^^ 1))) = bv (1024+32*(q ^^^ 1)) := by
-  have cl : q ^^^ 1 < 16 := Nat.xor_lt_two_pow (n := 4) hq (by decide)
-  rw [smallOff (by omega),show s.getReg .x0 = 0#64 from rfl,BitVec.zero_add]
+theorem run_rowsUN {p n x y c a b u : Nat} {s : MachineState} (cov : covers p (rowsUN 416 0 n) = true)
+    (pc : At p s) (cur : Cursor a b u s) (row : Row x y c s) (xa : x%8=0) (ya : y%8=0)
+    (xb : x+416*n+64 ≤ 68719476736) (yb : y+32*(n+1) ≤ 8192) :
+    Seg s (10*n+8) (n+1) (fun v => At (p+(3*n+1)) v ∧ Save s v ∧
+      Cursor a b u v ∧ v.getReg .x27 = s.getReg .x27) := by
+  have h := rebuildUN (e := 0) (d := 416) (by decide) (by decide) (by decide) n cov pc cur row xa ya xb yb
+  refine (h.cast (by omega) rfl).imp ?_
+  rintro v ⟨pv,sv,cv,-,kv⟩
+  exact ⟨by rw [show p+(3*n+1) = p+(3+0)*n+(1+0) by omega]; exact pv,sv,cv,kv⟩
 
-theorem key_run {s : MachineState} {p q a b u : Nat} (hq : q < 16) (pc : At p s)
-    (cov : covers p (keyJ q) = true) (cur : Cursor a b u s) :
-    Seg s 1 0 (fun v => At (p+1) v ∧ Stable s v ∧ Cursor a b u v ∧
-      v.getReg .x27 = bv (1024+32*(q ^^^ 1))) := by
-  have ok : linearOK s (keyJ q) := by
-    simp only [keyJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
-      instructionCycles,↓reduceIte,pcSet]; simp
-  apply (straight pc cov ok).imp
-  rintro _ ⟨pv,rfl⟩
-  exact ⟨pv,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
-    ⟨cur.fast,cur.slow,cur.used⟩,key_value s q hq⟩
-
-theorem pad_run {s : MachineState} {p q a b u : Nat} (hq : q < 16) (pc : At p s)
-    (cov : covers p (padJ q) = true) (cur : Cursor a b u s) :
-    Seg s 2 0 (fun v => At (p+2) v ∧ Stable s v ∧ Cursor a b u v ∧
-      v.getReg .x27 = bv (1024+32*(q ^^^ 1))) := by
-  have ok : linearOK s (padJ q) := by
-    simp only [padJ,keyJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
-      instructionCycles,↓reduceIte,pcSet]; simp
-  apply (straight pc cov ok).imp
-  rintro _ ⟨pv,rfl⟩
-  exact ⟨pv,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
-    ⟨cur.fast,cur.slow,cur.used⟩,key_value _ q hq⟩
-
-theorem sibgap_run {s : MachineState} {p a b u x y n d d' c : Nat} (pc : At p s)
-    (c1 : covers p (sibJ d) = true) (op : atWord (p+2) = some .ECALL)
-    (c2 : covers (p+3) (gapJ d' c) = true) (hd : d < 2048) (hd' : d' < 2048) (hc : c < 2048)
-    (row : Row x y n s) (cur : Cursor a b u s) (xa : (x+d)%8=0) (xb : x+d+64 ≤ 68719476736)
-    (aw : Window (a+48)) :
-    Seg s 12 1 (fun v => At (p+5) v ∧ Save s v ∧ Row (x+d+d') c n v ∧ Cursor a b u v) := by
-  obtain ⟨wlo,whi,wal⟩ := aw
-  have ok1 : linearOK s (sibJ d) := by
-    simp only [sibJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
-      instructionCycles,↓reduceIte,pcSet]; simp
-  have sx : s.getReg .x10 + signExtend12 (BitVec.ofNat 12 d) = bv (x+d) := by
-    rw [row.source,smallOff hd]; exact BitVec.ofNat_add_ofNat _ _
-  have sy : s.getReg .x15 + signExtend12 (BitVec.ofNat 12 48) = bv (a+48) := by
-    rw [cur.fast,smallOff (by decide)]; exact BitVec.ofNat_add_ofNat _ _
-  have run1 := straight pc c1 ok1
-  rw [show price (sibJ d) = 2 from rfl] at run1
-  refine run1.bind (a := 8+2) (b := 1+0) ?_
-  rintro _ ⟨pt,rfl⟩
-  have pt' : At (p+2) (seq s (sibJ d)) := by simpa [sibJ] using pt
-  have e10 : (seq s (sibJ d)).getReg .x10 = bv (x+d) := sx
-  have e12 : (seq s (sibJ d)).getReg .x12 = bv (a+48) := sy
-  refine (compressP (x := x+d) (y := a+48) pt' op row.tag e10 row.bytes e12 row.kind xa wal xb
-    wlo whi).bind (a := 2) (b := 0) ?_
-  rintro t ⟨pt2,g⟩
-  have pt3 : At (p+3) t := pt2
-  have ok2 : linearOK t (gapJ d' c) := by
-    simp only [gapJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
-      instructionCycles,↓reduceIte,pcSet]; simp
-  have r10 : t.getReg .x10 = bv (x+d) := (g.reg _).trans e10
-  have f10 : t.getReg .x10 + signExtend12 (BitVec.ofNat 12 d') = bv (x+d+d') := by
-    rw [r10,smallOff hd']; exact BitVec.ofNat_add_ofNat _ _
-  have f12 : t.getReg .x0 + signExtend12 (BitVec.ofNat 12 c) = bv c := by
-    rw [smallOff hc,show t.getReg .x0 = 0#64 from rfl,BitVec.zero_add]
-  have run2 := straight pt3 c2 ok2
-  rw [show price (gapJ d' c) = 2 from rfl] at run2
-  apply run2.imp
-  rintro _ ⟨pv,rfl⟩
-  have sv1 : Save s (seq s (sibJ d)) :=
-    ⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩
-  have sv3 : Save t (seq t (gapJ d' c)) :=
-    ⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩
-  have m5 : (seq s (sibJ d)).getReg .x5 = 0 := row.tag
-  have m11 : (seq s (sibJ d)).getReg .x11 = 64 := row.bytes
-  have m13 : (seq s (sibJ d)).getReg .x13 = 0 := row.kind
-  have m6 : (seq s (sibJ d)).getReg .x6 = bv n := row.count
-  have m15 : (seq s (sibJ d)).getReg .x15 = bv a := cur.fast
-  have m22 : (seq s (sibJ d)).getReg .x22 = bv b := cur.slow
-  have m23 : (seq s (sibJ d)).getReg .x23 = bv u := cur.used
-  exact ⟨by simpa [gapJ] using pv,(sv1.trans g.stable.save).trans sv3,
-    ⟨(g.reg _).trans m5,f10,(g.reg _).trans m11,f12,(g.reg _).trans m13,(g.reg _).trans m6⟩,
-    (g.reg _).trans m15,(g.reg _).trans m22,(g.reg _).trans m23⟩
-
-/-- One variant: fifteen pair hashes around the skipped row, one of them into the record,
-then the locator constant. -/
-theorem variant_run {s : MachineState} {q x c a b u : Nat} (hq : q < 16) (pc : At (variantAt q) s)
-    (cur : Cursor a b u s) (row : Row x 1024 c s) (al : x%8=0) (sz : x+416*16 ≤ 68719476736)
-    (aw : Window (a+48)) :
-    Seg s 152 15 (fun v => At (variantAt q + 47) v ∧ Save s v ∧ v.getReg .x12 = bv 1536 ∧
-      Cursor a b u v ∧ v.getReg .x27 = bv (1024+32*(q ^^^ 1))) := by
-  rcases (show q = 0 ∨ q = 1 ∨ q = 14 ∨ q = 15 ∨ (2 ≤ q ∧ q < 14) by omega) with
-    rfl|rfl|rfl|rfl|⟨lo,hi⟩
-  · have c1 : covers 21872 (sibJ 416) = true := sib_code 0 (by decide)
-    have op : atWord (21872+2) = some .ECALL := sib_op 0 (by decide)
-    have c2 : covers (21872+3) (gapJ 416 1088) = true := gap_code 0 (by decide)
-    have c3 : covers 21877 (rowsU 416 0 13) = true := b_code 0 (by decide)
-    have c4 : covers 21918 (keyJ 0) = true := tail_code 0 (by decide)
-    have pc0 : At 21872 s := pc
-    refine (sibgap_run pc0 c1 op c2 (by decide) (by decide) (by decide) row cur (by omega)
-      (by omega) aw).bind (a := 139+1) (b := 14+0) ?_
-    rintro v ⟨pv,sv,rv,cv⟩
-    refine (run_rows (n := 13) c3 pv cv rv (by omega) (by decide) (by omega) (by decide)).bind
-      (a := 1) (b := 0) ?_
-    rintro t ⟨pt,st,rt,ct⟩
-    apply (key_run (q := 0) hq (p := 21918) pt c4 ct).imp
-    rintro z ⟨pz,sz',cz,kz⟩
-    exact ⟨pz,(sv.trans st).trans sz'.save,sz'.x12.trans rt.dst,cz,kz⟩
-  · have c1 : covers 21616 (sibJ 0) = true := sib_code 1 (by decide)
-    have op : atWord (21616+2) = some .ECALL := sib_op 1 (by decide)
-    have c2 : covers (21616+3) (gapJ 832 1088) = true := gap_code 1 (by decide)
-    have c3 : covers 21621 (rowsU 416 0 13) = true := b_code 1 (by decide)
-    have c4 : covers 21662 (keyJ 1) = true := tail_code 1 (by decide)
-    have pc0 : At 21616 s := pc
-    refine (sibgap_run pc0 c1 op c2 (by decide) (by decide) (by decide) row cur (by omega)
-      (by omega) aw).bind (a := 139+1) (b := 14+0) ?_
-    rintro v ⟨pv,sv,rv,cv⟩
-    refine (run_rows (n := 13) c3 pv cv rv (by omega) (by decide) (by omega) (by decide)).bind
-      (a := 1) (b := 0) ?_
-    rintro t ⟨pt,st,rt,ct⟩
-    apply (key_run (q := 1) hq (p := 21662) pt c4 ct).imp
-    rintro z ⟨pz,sz',cz,kz⟩
-    exact ⟨pz,(sv.trans st).trans sz'.save,sz'.x12.trans rt.dst,cz,kz⟩
-  · have c0 : covers 18288 (rowsU 416 0 13) = true := a_code 14 (by decide)
-    have c1 : covers 18329 (sibJ 832) = true := sib_code 14 (by decide)
-    have op : atWord (18329+2) = some .ECALL := sib_op 14 (by decide)
-    have c2 : covers (18329+3) (gapJ 0 1536) = true := gap_code 14 (by decide)
-    have c4 : covers 18334 (keyJ 14) = true := tail_code 14 (by decide)
-    have pc0 : At 18288 s := pc
-    refine (run_rows (n := 13) c0 pc0 cur row al (by decide) (by omega) (by decide)).bind
-      (a := 12+1) (b := 1+0) ?_
-    rintro v ⟨pv,sv,rv,cv⟩
-    refine (sibgap_run (p := 18329) pv c1 op c2 (by decide) (by decide) (by decide) rv cv (by omega)
-      (by omega) aw).bind (a := 1) (b := 0) ?_
-    rintro t ⟨pt,st,rt,ct⟩
-    apply (key_run (q := 14) hq (p := 18334) pt c4 ct).imp
-    rintro z ⟨pz,sz',cz,kz⟩
-    exact ⟨pz,(sv.trans st).trans sz'.save,sz'.x12.trans rt.dst,cz,kz⟩
-  · have c0 : covers 18032 (rowsU 416 0 13) = true := a_code 15 (by decide)
-    have c1 : covers 18073 (sibJ 416) = true := sib_code 15 (by decide)
-    have op : atWord (18073+2) = some .ECALL := sib_op 15 (by decide)
-    have c2 : covers (18073+3) (gapJ 0 1536) = true := gap_code 15 (by decide)
-    have c4 : covers 18078 (keyJ 15) = true := tail_code 15 (by decide)
-    have pc0 : At 18032 s := pc
-    refine (run_rows (n := 13) c0 pc0 cur row al (by decide) (by omega) (by decide)).bind
-      (a := 12+1) (b := 1+0) ?_
-    rintro v ⟨pv,sv,rv,cv⟩
-    refine (sibgap_run (p := 18073) pv c1 op c2 (by decide) (by decide) (by decide) rv cv (by omega)
-      (by omega) aw).bind (a := 1) (b := 0) ?_
-    rintro t ⟨pt,st,rt,ct⟩
-    apply (key_run (q := 15) hq (p := 18078) pt c4 ct).imp
-    rintro z ⟨pz,sz',cz,kz⟩
-    exact ⟨pz,(sv.trans st).trans sz'.save,sz'.x12.trans rt.dst,cz,kz⟩
-  · obtain ⟨m,hm⟩ : ∃ m, m = q/2 := ⟨_,rfl⟩
-    have px := xorOneQ q hq
-    have hA : lenA q = 6*m-1 := by unfold lenA; rw [if_neg (by omega),hm]
-    have c1 : covers (variantAt q) (rowsU 416 0 (2*m-1)) = true := by
-      have h := a_code q hq
-      unfold rowsA at h; rw [if_neg (by omega),← hm] at h; exact h
-    have c2 := sib_code q hq
-    have op := sib_op q hq
-    have c3 := gap_code q hq
-    have c4 : covers (variantAt q + lenA q + 5) (rowsU 416 0 (13-2*m)) = true := by
-      have h := b_code q hq
-      unfold rowsB at h; rw [if_neg (by omega),← hm] at h; exact h
-    have c5 : covers (variantAt q + 47 - 2) (padJ q) = true := by
-      have h := tail_code q hq
-      unfold tailJ at h; rw [if_neg (by omega)] at h; exact h
-    have so : sibOff q = 416*((q ^^^ 1)+1-2*m) := by unfold sibOff; rw [if_neg (by omega),hm]
-    have go : gapOff q = 416*(2*m+2-(q ^^^ 1)) := by unfold gapOff; rw [if_neg (by omega),hm]
-    have gd : gapDst q = 1024+32*(2*m+2) := by unfold gapDst; rw [hm]
-    rw [so] at c2
-    rw [go,gd] at c3
-    have total : Seg s ((10*(2*m-1)+9)+(12+((10*(13-2*m)+9)+2))) ((2*m-1+1)+(1+((13-2*m+1)+0)))
-        (fun v => At (variantAt q + 47) v ∧ Save s v ∧ v.getReg .x12 = bv 1536 ∧
-          Cursor a b u v ∧ v.getReg .x27 = bv (1024+32*(q ^^^ 1))) := by
-      refine (run_rows (n := 2*m-1) c1 pc cur row al (by decide) (by omega) (by omega)).bind ?_
-      rintro v ⟨pv,sv,rv,cv⟩
-      have pv' : At (variantAt q + lenA q) v := by
-        rw [hA,show variantAt q + (6*m-1) = variantAt q + (3*(2*m-1)+2) by omega]; exact pv
-      refine (sibgap_run pv' c2 op c3 (by omega) (by omega) (by omega) rv cv (by omega) (by omega)
-        aw).bind ?_
-      rintro t ⟨pt,st,rt,ct⟩
-      have rt' : Row (x+416*(2*m+2)) (1024+32*(2*m+2)) (v.getReg .x6).toNat t := by
-        have h := rt
-        rwa [show x+416*(2*m-1)+416*((q ^^^ 1)+1-2*m)+416*(2*m+2-(q ^^^ 1)) = x+416*(2*m+2)
-          by omega] at h
-      refine (run_rows (n := 13-2*m) c4 pt ct rt' (by omega) (by omega) (by omega) (by omega)).bind ?_
-      rintro w ⟨pw,sw,rw',cw⟩
-      have pw' : At (variantAt q + 47 - 2) w := by
-        rw [show variantAt q + 47 - 2 = variantAt q + lenA q + 5 + (3*(13-2*m)+2) by omega]
-        exact pw
-      apply (pad_run hq pw' c5 cw).imp
-      rintro z ⟨pz,sz',cz,kz⟩
-      refine ⟨?_,((sv.trans st).trans sw).trans sz'.save,?_,cz,kz⟩
-      · rw [show variantAt q + 47 = variantAt q + 47 - 2 + 2 by omega]; exact pz
-      · rw [sz'.x12,rw'.dst]; congr 1; omega
+/-- One variant: hash sibling `q^1` directly into `x15 + 48`, then the other 14 pairs
+outside `{2m, 2m+1}` walking outward from `x27 = x0 + 416*q - 32*p`. -/
+theorem variant_run {s : MachineState} {r x0 a b u : Nat} (hr : r < 32) (pc : At (variantAt r) s)
+    (cur : Cursor a b u s) (tag : s.getReg .x5 = 0) (bytes : s.getReg .x11 = 64) (kind : s.getReg .x13 = 0)
+    (k27 : s.getReg .x27 = bv (x0 + 416*(r/2) - 32*(r%2)))
+    (al : x0%8=0) (lo0 : 32 ≤ x0) (sz : x0+416*16 ≤ 68719476736) (aw : Window (a+48)) :
+    Seg s 151 15 (fun v => At (variantAt r + 46) v ∧ Save s v ∧ v.getReg .x12 = bv 1536 ∧
+      Cursor a b u v) := by
+  have code := variant_code r hr
+  set q := r / 2
+  set p := r % 2
+  set m := q / 2
+  have hp : p < 2 := Nat.mod_lt _ (by decide)
+  have hq : q < 16 := by omega
+  have hm : m < 8 := by omega
+  unfold variantJ at code
+  simp only [show r/2 = q from rfl, show r%2 = p from rfl, show q/2 = m from rfl,
+    covers_append, show (sibJ q p).length = 2 from rfl, covers, Bool.and_eq_true, decide_eq_true_eq] at code
+  obtain ⟨csib, op, crest⟩ := code
+  have rw1 : (151:Nat) = 10 + 141 := rfl
+  have rw2 : (15:Nat) = 1 + 14 := rfl
+  rw [rw1, rw2]
+  refine (sib_run (x0 := x0) (q := q) (p := p) pc csib op hq hp (by omega) tag bytes kind k27 cur al sz aw).bind ?_
+  rintro u1 ⟨pu1,su1,cu1,ku1⟩
+  have tag1 : u1.getReg .x5 = 0 := su1.rest.x5.trans tag
+  have bytes1 : u1.getReg .x11 = 64 := su1.x11.trans bytes
+  have kind1 : u1.getReg .x13 = 0 := su1.x13.trans kind
+  have k271 : u1.getReg .x27 = bv (x0 + 416*q - 32*p) := ku1.trans k27
+  have pu1' : At (variantAt r + 2 + 1) u1 := pu1
+  rcases (show m = 0 ∨ m = 7 ∨ (0 < m ∧ m < 7) by omega) with eq0|eq7|⟨lo,hi⟩
+  · simp only [eq0, ↓reduceIte, covers_append, show (startUpOff (2 - q) p 1088).length = 2 from rfl] at crest
+    obtain ⟨c1,c2⟩ := crest
+    rw [show (141:Nat) = 2 + 139 by rfl, show (14:Nat) = 0 + 14 by rfl]
+    refine (startUpOff_run (x0 := x0) (q := q) (k := 2 - q) pu1' c1 (by omega) (by omega) hp
+      (by decide) (by omega) tag1 bytes1 kind1 k271 cu1).bind ?_
+    rintro v ⟨pv,sv,rv,cv,-⟩
+    have rv' : Row (x0 + 416*2) 1088 (v.getReg .x6).toNat v := by
+      rwa [show q + (2 - q) = 2 by omega] at rv
+    apply (run_rows (n := 13) c2 pv cv rv' (by omega) (by decide) (by omega) (by decide)).imp
+    rintro t ⟨pt,st,rt,ct,-⟩
+    refine ⟨by rw [show variantAt r + 46 = variantAt r + 2 + 1 + 2 + (3*13+2) by omega]; exact pt,
+      su1.trans (sv.trans st), rt.dst, ct⟩
+  · simp only [eq7, show ¬(7 = 0) by decide, ↓reduceIte, covers_append,
+      show (startDownOff (q - 13) p 1440).length = 2 from rfl] at crest
+    obtain ⟨c1,c2⟩ := crest
+    rw [show (141:Nat) = 2 + 139 by rfl, show (14:Nat) = 0 + 14 by rfl]
+    refine (startDownOff_run (x0 := x0) (q := q) (k := q - 13) pu1' c1 (by omega) (by omega) hp
+      (by omega) (by decide) (by omega) tag1 bytes1 kind1 k271 cu1).bind ?_
+    rintro v ⟨pv,sv,rv,cv,-⟩
+    have rv' : Row (x0 + 416*13) 1440 (v.getReg .x6).toNat v := by
+      rwa [show q - (q - 13) = 13 by omega] at rv
+    apply (rebuildDown 13 c2 pv cv rv' (by omega) (by decide) (by omega) (by decide) (by omega) (by decide)).imp
+    rintro t ⟨pt,st,dt,ct,-⟩
+    refine ⟨by rw [show variantAt r + 46 = variantAt r + 2 + 1 + 2 + (3*13+2) by omega]; exact pt,
+      su1.trans (sv.trans st), dt, ct⟩
+  · simp only [show ¬(m = 0) by omega, show ¬(m = 7) by omega, ↓reduceIte,
+      covers_append, rowsUN_len0, show (startUpOff _ p _).length = 2 from rfl,
+      show (startDownOff _ p _).length = 2 from rfl] at crest
+    obtain ⟨c1,c2,c3,c4⟩ := crest
+    have total : Seg u1 (2 + ((10*(13-2*m)+8) + (2 + (10*(2*m-1)+9)))) (0 + ((13-2*m+1) + (0 + (2*m-1+1))))
+        (fun v => At (variantAt r + 46) v ∧ Save s v ∧ v.getReg .x12 = bv 1536 ∧ Cursor a b u v) := by
+      refine (startUpOff_run (x0 := x0) (q := q) (k := 2*m + 2 - q) pu1' c1 (by omega) (by omega) hp
+        (by omega) (by omega) tag1 bytes1 kind1 k271 cu1).bind ?_
+      rintro v ⟨pv,sv,rv,cv,kv⟩
+      have rv' : Row (x0 + 416*(2*m+2)) (1024+32*(2*m+2)) (v.getReg .x6).toNat v := by
+        rwa [show q + (2*m + 2 - q) = 2*m + 2 by omega] at rv
+      refine (run_rowsUN (n := 13-2*m) c2 pv cv rv' (by omega) (by omega) (by omega) (by omega)).bind ?_
+      rintro t ⟨pt,st,ct,kt⟩
+      have svt := sv.trans st
+      refine (startDownOff_run (x0 := x0) (q := q) (k := q - (2*m - 1)) pt c3 (by omega) (by omega) hp
+        (by omega) (by omega) (by omega)
+        (svt.rest.x5.trans tag1) (svt.x11.trans bytes1) (svt.x13.trans kind1)
+        ((kt.trans kv).trans k271) ct).bind ?_
+      rintro w ⟨pw,sw,rw',cw,-⟩
+      have rw'' : Row (x0 + 416*(2*m-1)) (1024+32*(2*m-1)) (w.getReg .x6).toNat w := by
+        rwa [show q - (q - (2*m - 1)) = 2*m - 1 by omega] at rw'
+      apply (rebuildDown (2*m-1) c4 pw cw rw'' (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)).imp
+      rintro z ⟨pz,sz',dz,cz,-⟩
+      refine ⟨?_,su1.trans ((svt.trans sw).trans sz'),dz,cz⟩
+      rw [show variantAt r + 46 = variantAt r + 2 + 1 + 2 + (3*(13-2*m)+1) + 2 + (3*(2*m-1)+2) by omega]
+      exact pz
     exact total.cast (by omega) (by omega)
 
 theorem quad_value (s : MachineState) (q : Nat) (hq : q < 16) :
@@ -618,56 +531,60 @@ theorem quad_value (s : MachineState) (q : Nat) (hq : q < 16) :
 theorem quad_run {s : MachineState} {p q a b u : Nat} (hq : q < 16) (pc : At p s)
     (cov : covers p (quadJ q) = true) (cur : Cursor a b u s) :
     Seg s 1 0 (fun v => At (p+1) v ∧ Stable s v ∧ Cursor a b u v ∧
-      v.getReg .x27 = s.getReg .x27 ∧ v.getReg .x10 = bv (1024+128*((q/4) ^^^ 1))) := by
+      v.getReg .x10 = bv (1024+128*((q/4) ^^^ 1))) := by
   have ok : linearOK s (quadJ q) := by
     simp only [quadJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
   apply (straight pc cov ok).imp
   rintro _ ⟨pv,rfl⟩
   exact ⟨pv,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
-    ⟨cur.fast,cur.slow,cur.used⟩,rfl,quad_value s q hq⟩
+    ⟨cur.fast,cur.slow,cur.used⟩,quad_value s q hq⟩
 
-/-- Ready at 1536 with an aligned source in `x10` (the later `SrcK 1536`). -/
-def SrcQ (s : MachineState) : Prop :=
-  (Ready 0 1536 s ∧ ∃ x, s.getReg .x10 = bv x ∧ x%8=0 ∧ x ≤ 8192) ∧ Keyed s
+/-- Ready at 1536 with an aligned source in `x10` (no `x27` key needed). -/
+def SrcQ' (s : MachineState) : Prop :=
+  Ready 0 1536 s ∧ ∃ x, s.getReg .x10 = bv x ∧ x%8=0 ∧ x ≤ 8192
 
-theorem first_level (q : Nat) : Piece (fun s => (WithIndex s ∧ HoleOffset s ∧ s.getReg .x12 = bv 1024 ∧ Consts s) ∧
-      (s.getReg .x19).toNat/2%16 = q) (fun s => SrcQ s ∧ Consts s) 3055 (variantAt q + 48) 0 165 15 := by
-  intro s a b u pc ⟨⟨g,hole,invDst,k⟩,hq⟩ cur hu aw _
-  subst hq
+theorem first_level (r : Nat) : Piece (fun s => (WithIndex s ∧
+      s.getReg .x27 = bv (4848615424 + (s.getReg .x19).toNat / 2 * 416 +
+        65536*(((s.getReg .x19).toNat+64)/128) + 176 - 32*((s.getReg .x19).toNat%2)) ∧
+      s.getReg .x12 = bv 1024 ∧ Consts s) ∧
+      (s.getReg .x19).toNat%32 = r) (fun s => SrcQ' s ∧ Consts s) 3055 (variantAt r + 47) 0 158 15 := by
+  intro s a b u pc ⟨⟨g,k27,invDst,k⟩,hr⟩ cur hu aw _
+  subst hr
   rw [Nat.add_zero u,Nat.div_eq_of_lt hu,Nat.mod_eq_of_lt hu]
-  have ql : (s.getReg .x19).toNat/2%16 < 16 := Nat.mod_lt _ (by decide)
-  have h : Seg s 165 (0+(0+(15+0))) (fun v => At (variantAt ((s.getReg .x19).toNat/2%16) + 48) v ∧
-      SrcQ v ∧ Rest s v ∧ Cursor a b u v) := by
-    refine (setup_first pc g hole invDst k cur).bind (a := 4+(152+1)) (b := 0+(15+0)) ?_
-    rintro v ⟨pv,rv,gv,cv,x19v,x,row,al,sz⟩
-    refine (select_run pv (k.move rv)).bind (a := 152+1) (b := 15+0) ?_
+  set i := (s.getReg .x19).toNat
+  have hi : i < 16777216 := g.idx
+  have rl : i%32 < 32 := Nat.mod_lt _ (by decide)
+  have ql : (i%32)/2 < 16 := by omega
+  let x0 := 4848615424 + (i / 32)*6656 + 65536*((i+64)/128) + 176
+  have xeq : 4848615424 + i / 2 * 416 + 65536*((i+64)/128) + 176 - 32*(i%2) =
+      x0 + 416*((i%32)/2) - 32*((i%32)%2) := by unfold x0; omega
+  have h : Seg s 158 (0+(0+(15+0))) (fun v => At (variantAt (i%32) + 47) v ∧
+      SrcQ' v ∧ Rest s v ∧ Cursor a b u v) := by
+    refine (setup_first pc g invDst cur).bind (a := 4+(151+1)) (b := 0+(15+0)) ?_
+    rintro v ⟨pv,rv,gv,cv,x19v,x27v⟩
+    refine (select_run pv (k.move rv)).bind (a := 151+1) (b := 15+0) ?_
     rintro w ⟨pw,sw⟩
     rw [x19v] at pw
-    have roww : Row x 1024 (v.getReg .x6).toNat w :=
-      ⟨sw.stable.x5.trans row.tag,sw.x10.trans row.source,sw.stable.x11.trans row.bytes,
-        sw.stable.x12.trans row.dst,sw.stable.x13.trans row.kind,sw.x6.trans row.count⟩
     have cw : Cursor a b u w := ⟨sw.x15.trans cv.fast,sw.x22.trans cv.slow,sw.x23.trans cv.used⟩
-    refine (variant_run ql pw cw roww al sz (aw.next 48 40 (by decide) (by decide)).front).bind
+    have k27w : w.getReg .x27 = bv (x0 + 416*((i%32)/2) - 32*((i%32)%2)) :=
+      sw.x27.trans (x27v.trans (k27.trans (congrArg bv xeq)))
+    refine (variant_run rl pw cw (sw.stable.x5.trans gv.tag) (sw.stable.x11.trans gv.bytes)
+      (sw.stable.x13.trans gv.kind) k27w (by unfold x0; omega) (by unfold x0; omega)
+      (by unfold x0; omega) (aw.next 48 40 (by decide) (by decide)).front).bind
       (a := 1) (b := 0) ?_
-    rintro t ⟨pt,st,dt,ct,key⟩
-    have cl : ((s.getReg .x19).toNat/2%16) ^^^ 1 < 16 := Nat.xor_lt_two_pow (n := 4) ql (by decide)
-    have c4 : (((s.getReg .x19).toNat/2%16)/4) ^^^ 1 < 4 :=
-      Nat.xor_lt_two_pow (n := 2) (by omega) (by decide)
-    apply (quad_run ql pt (quad_code _ ql) ct).imp
-    rintro m ⟨pm,sm,cm,km,xm⟩
-    have pm' : At (variantAt ((s.getReg .x19).toNat/2%16) + 48) m := by
-      rw [show variantAt ((s.getReg .x19).toNat/2%16) + 48 =
-        variantAt ((s.getReg .x19).toNat/2%16) + 47 + 1 by omega]
+    rintro t ⟨pt,st,dt,ct⟩
+    have c4 : (((i%32)/2)/4) ^^^ 1 < 4 := Nat.xor_lt_two_pow (n := 2) (by omega) (by decide)
+    apply (quad_run ql pt (quad_code _ rl) ct).imp
+    rintro m ⟨pm,sm,cm,xm⟩
+    have pm' : At (variantAt (i%32) + 47) m := by
+      rw [show variantAt (i%32) + 47 = variantAt (i%32) + 46 + 1 by omega]
       exact pm
     have save : Save v m := (sw.stable.save.trans st).trans sm.save
-    have keym : m.getReg .x27 = bv (1024+32*(((s.getReg .x19).toNat/2%16) ^^^ 1)) :=
-      km.trans key
     have dm : m.getReg .x12 = bv 1536 := sm.x12.trans dt
-    exact ⟨pm',⟨⟨gv.saved save dm,_,xm,by omega,by omega⟩,_,by omega,keym⟩,
-      rv.trans save.rest,cm⟩
-  have h' : Seg s 165 (0+(0+(15+0))) (fun v => At (variantAt ((s.getReg .x19).toNat/2%16) + 48) v ∧
-      (SrcQ v ∧ Consts v) ∧ Rest s v ∧ Cursor a b u v) :=
+    exact ⟨pm',⟨gv.saved save dm,_,xm,by omega,by omega⟩,rv.trans save.rest,cm⟩
+  have h' : Seg s 158 (0+(0+(15+0))) (fun v => At (variantAt (i%32) + 47) v ∧
+      (SrcQ' v ∧ Consts v) ∧ Rest s v ∧ Cursor a b u v) :=
     h.imp (fun v ⟨pv,rk,rv,cv⟩ => ⟨pv,⟨rk,k.move rv⟩,rv,cv⟩)
   simpa using h'
 

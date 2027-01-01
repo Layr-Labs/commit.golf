@@ -1,5 +1,6 @@
 import CommitGolfCandidate.C20B.Root
 import CommitGolfCandidate.C19B.OpenCache
+import CommitGolfCandidate.C19B.OpenPath
 
 namespace C20B
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 C19B C19B.Op GradedParent GradedParent.C8
@@ -244,7 +245,7 @@ theorem cached_pair (o : Oracle) (td : TD) (i : Index) {w : Nat} {l : List (Nat 
     (hint : CachedPath td o i) (jA : 524288 ≤ ((LENGTH+i.val)/2^4) ^^^ 1 ∧ ((LENGTH+i.val)/2^4) ^^^ 1 < LENGTH/2) :
     StageX 56 128 176 o td (fun s => PreRoot td o i w l (((LENGTH+i.val)/2^4) ^^^ 1) s ∧ Consts s)
       (fun s => ((Chosen i s ∧ s.getReg .x11 = 64 ∧ s.getReg .x13 = 0) ∧ Consts s) ∧ CachedCursors s)
-      (postAt (i.val/2%16)+32) 3251 [sibling td o i 4, sibling td o i 5] := by
+      (postAt (i.val%32)+32) 3251 [sibling td o i 4, sibling td o i 5] := by
   intro s b fs pc pre stored stream room extra
   obtain ⟨⟨L,x,hx,row,xa,xb⟩,k⟩ := pre
   have top := local_top o td i (h := 4) (by decide) (by decide)
@@ -253,11 +254,11 @@ theorem cached_pair (o : Oracle) (td : TD) (i : Index) {w : Nat} {l : List (Nat 
   rw [show ∀ (u v : Nat × Digest), fs ++ [u,v] = (fs ++ [u]) ++ [v] from fun _ _ => by simp] at room extra ⊢
   rw [fastEnd_append,fastEnd_append] at extra
   simp only [widths,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil] at extra
-  refine (root_emitA o td (p := postAt (i.val/2%16)+32) (r := 48) (j := ((LENGTH+i.val)/2^4) ^^^ 1) pc
+  refine (root_emitA o td (p := postAt (i.val%32)+32) (r := 48) (j := ((LENGTH+i.val)/2^4) ^^^ 1) pc
     (post_rootA1 _ (by exact Nat.mod_lt _ (by decide))) (post_rootAop _ (by exact Nat.mod_lt _ (by decide)))
     (post_rootAtr _ (by exact Nat.mod_lt _ (by decide))) (post_rootA2 _ (by exact Nat.mod_lt _ (by decide)))
     (post_rootA3 _ (by exact Nat.mod_lt _ (by decide)))
-    (by unfold postAt variantAt; have : i.val/2%16 < 16 := Nat.mod_lt _ (by decide); omega)
+    (by unfold postAt variantAt; have : i.val%32 < 32 := Nat.mod_lt _ (by decide); omega)
     (by decide) (by decide) (by decide) stream
     ⟨L.low.tag,hx,L.low.bytes,L.low.kind,xa,xb⟩ room.left.left (by omega) jA.1 jA.2
     (by simpa using row 0 (by decide)) (by simpa using row 1 (by decide)) top).bind ?_

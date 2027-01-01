@@ -180,13 +180,13 @@ theorem given_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p K C nn w :
     {l : List (Nat × Nat × Nat)}
     (mem1 : (1024+K*localIndex i h nn,2*(C*(((LENGTH+i.val)/2^h) ^^^ 1)),2*C) ∈ l) :
     Stage lag lag o td
-      (fun s => (Built 0 td o i w l s ∧ KeyV i s) ∧ s.getReg .x10 = bv (1024+K*localIndex i h nn))
-      (fun s => (Built 0 td o i w l s ∧ KeyV i s) ∧
+      (fun s => Built 0 td o i w l s ∧ s.getReg .x10 = bv (1024+K*localIndex i h nn))
+      (fun s => Built 0 td o i w l s ∧
       s.getReg .x10 = bv (1024+K*localIndex i h nn) ∧
       HeapRow td o s (1024+K*localIndex i h nn)
         (2*(C*(((LENGTH+i.val)/2^h) ^^^ 1))) (2*C) ∧
       (1024+K*localIndex i h nn)%8=0 ∧ 1024+K*localIndex i h nn+64*C ≤ w) p p [] := by
-  intro s b fs pc ⟨⟨pre,key⟩,val⟩ stored stream room'
+  intro s b fs pc ⟨pre,val⟩ stored stream room'
   rw [List.append_nil] at room' ⊢
   obtain ⟨row1,ra,rb⟩ := pre.rows _ mem1
   dsimp only at row1 ra rb
@@ -198,7 +198,7 @@ theorem given_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p K C nn w :
   intro t ⟨pt,et⟩
   have es : t = s := et
   subst es
-  exact ⟨pt,⟨⟨pre,key⟩,val,row1,ra,bound⟩,⟨same.rest,fun _ _ _ => rfl⟩,stream⟩
+  exact ⟨pt,⟨pre,val,row1,ra,bound⟩,⟨same.rest,fun _ _ _ => rfl⟩,stream⟩
 
 theorem Stage.at {l₁ l₂ : Nat} {o : Oracle} {td : TD} {P Q : MachineState → Prop} {p q p' q' : Nat}
     {l : Fields} (h : Stage l₁ l₂ o td P Q p q l) (hp : p = p') (hq : q = q') :
@@ -209,9 +209,9 @@ theorem Stage.at {l₁ l₂ : Nat} {o : Oracle} {td : TD} {P Q : MachineState �
 theorem const_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p w c y jj cnt : Nat}
     {l : List (Nat × Nat × Nat)} (cov : covers p (setX c) = true) (cl : c < 2048) (hy : y = c)
     (mem : (y,jj,cnt) ∈ l) :
-    Stage lag lag o td (fun s => Built 0 td o i w l s ∧ KeyV i s) (fun s => (Built 0 td o i w l s ∧ KeyV i s) ∧
+    Stage lag lag o td (Built 0 td o i w l) (fun s => Built 0 td o i w l s ∧
       s.getReg .x10 = bv y ∧ HeapRow td o s y jj cnt ∧ y%8=0 ∧ y+32*cnt ≤ w) p (p+1) [] := by
-  intro s b fs pc ⟨pre,key⟩ stored stream room
+  intro s b fs pc pre stored stream room
   rw [List.append_nil] at room ⊢
   subst hy
   have ok : linearOK s (setX y) := by
@@ -226,7 +226,7 @@ theorem const_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p w c y jj c
   have c' := stream.cursor
   apply (fixedStraight pc cov ok).reaches.imp
   rintro _ ⟨pt,rfl⟩
-  refine ⟨pt,⟨⟨pre.move st keep,(show (seq s (setX y)).getReg .x27 = s.getReg .x27 from rfl).trans key⟩,
+  refine ⟨pt,⟨pre.move st keep,
     v,row.keep al (by have := pre.lim; omega) keep,al,bd⟩,
     ⟨st.rest,fun _ _ _ => rfl⟩,stream.fast,stream.slow,stream.carry,c'.fast,c'.slow,c'.used⟩
 
@@ -276,21 +276,21 @@ theorem level_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p n w x j jj
     {l : List (Nat × Nat × Nat)} (block : covers p (rowsU 64 1 n) = true)
     (hj : jj = 2*j) (hc : cnt = 2*(n+1)) (lim : w+32*(n+1) ≤ 8192)
     (lo : 524288 ≤ j) (hi : j+(n+1) ≤ LENGTH/2) :
-    Stage lag lag o td (fun s => (Built 0 td o i w l s ∧ KeyV i s) ∧ s.getReg .x10 = bv x ∧ HeapRow td o s x jj cnt ∧
+    Stage lag lag o td (fun s => Built 0 td o i w l s ∧ s.getReg .x10 = bv x ∧ HeapRow td o s x jj cnt ∧
       x%8=0 ∧ x+64*(n+1) ≤ w)
-      (fun s => Built 0 td o i (w+32*(n+1)) ((w,j,n+1)::l) s ∧ KeyV i s) p (p+4*n+3) [] := by
+      (Built 0 td o i (w+32*(n+1)) ((w,j,n+1)::l)) p (p+4*n+3) [] := by
   intro s b fs pc pre stored stream room
-  obtain ⟨⟨B,key⟩,hx,row,xa,xb⟩ := pre
+  obtain ⟨B,hx,row,xa,xb⟩ := pre
   subst hj hc
   rw [List.append_nil] at room ⊢
   have ins := row.inputsS xa xb B.lim lo hi
   apply (rebuild_rowsU o td (by decide) (by decide) (by decide) (by decide) n block pc stream.cursor
     (row_any x w B.ready.tag hx B.ready.bytes B.ready.dst B.ready.kind) B.wa lim ins).reaches.imp
-  rintro v ⟨pv,sv,dst,cur,cv,keep,out,-,kv⟩
+  rintro v ⟨pv,sv,dst,cur,cv,keep,out,-,-⟩
   rw [show p+(3+1)*n+(2+1) = p+4*n+3 by ring] at pv
   have ch := B.pick
-  refine ⟨pv,⟨⟨⟨ch.env.move sv.rest sv.x19,sv.x19.trans ch.idx⟩,B.ready.saved sv dst,?_,lim,
-    by have := B.wa; omega⟩,kv.trans key⟩,⟨sv.rest,fun z lo _ => keep z (Or.inr (by omega))⟩,?_⟩
+  refine ⟨pv,⟨⟨ch.env.move sv.rest sv.x19,sv.x19.trans ch.idx⟩,B.ready.saved sv dst,?_,lim,
+    by have := B.wa; omega⟩,⟨sv.rest,fun z lo _ => keep z (Or.inr (by omega))⟩,?_⟩
   · intro r hr
     rcases List.mem_cons.mp hr with e | hr
     · subst e
@@ -303,9 +303,9 @@ theorem cont_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p w k c y jj 
     {l : List (Nat × Nat × Nat)} (cov : covers p (contJ c) = true)
     (hc : signExtend12 (BitVec.ofNat 12 c) = BitVec.ofNat 64 (2^64-k)) (hy : y+k = w)
     (mem : (y,jj,cnt) ∈ l) :
-    Stage lag lag o td (fun s => Built 0 td o i w l s ∧ KeyV i s) (fun s => (Built 0 td o i w l s ∧ KeyV i s) ∧
+    Stage lag lag o td (Built 0 td o i w l) (fun s => Built 0 td o i w l s ∧
       s.getReg .x10 = bv y ∧ HeapRow td o s y jj cnt ∧ y%8=0 ∧ y+32*cnt ≤ w) p (p+1) [] := by
-  intro s b fs pc ⟨pre,key⟩ stored stream room
+  intro s b fs pc pre stored stream room
   rw [List.append_nil] at room ⊢
   have ok : linearOK s (contJ c) := by
     simp only [contJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
@@ -319,7 +319,7 @@ theorem cont_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p w k c y jj 
   have c' := stream.cursor
   apply (fixedStraight pc cov ok).reaches.imp
   rintro _ ⟨pt,rfl⟩
-  refine ⟨pt,⟨⟨pre.move st keep,(show (seq s (contJ c)).getReg .x27 = s.getReg .x27 from rfl).trans key⟩,
+  refine ⟨pt,⟨pre.move st keep,
     v,row.keep al (by have := pre.lim; omega) keep,al,bd⟩,
     ⟨st.rest,fun _ _ _ => rfl⟩,stream.fast,stream.slow,stream.carry,c'.fast,c'.slow,c'.used⟩
 
