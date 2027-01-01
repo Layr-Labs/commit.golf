@@ -105,8 +105,8 @@ private theorem cacheRegPC (s : MachineState) (x y : Word) (r : Reg) :
 private theorem cachePC (s : MachineState) (x y : Word) :
     (s.setPC x).setPC y = s.setPC y := rfl
 
-private theorem cacheQ0 (s : MachineState) {p : Nat} (pc : At p s)
-    (op : atWord p = some (.JALR .x0 .x1 0)) (sel : s.getReg .x1 = 92160#64) (arm : (s.getReg .x19).toNat/32%8 = 0)
+private theorem cacheQ0 (s : MachineState) (pc : At 3206 s)
+    (sel : s.getReg .x1 = 92160#64) (arm : (s.getReg .x19).toNat/32%8 = 0)
     (lo : (s.getReg .x19).toNat/32%2 = 0) (hi : (s.getReg .x19).toNat/64%2 = 0) :
     CacheWalk s (cacheRoute s) 4 := by
   let u := s.setPC (92160#64)
@@ -121,7 +121,7 @@ private theorem cacheQ0 (s : MachineState) {p : Nat} (pc : At p s)
     simp (disch := decide) only [cacheRoute,arm,lo,hi,↓reduceIte,w,v,u,
       MachineState.getReg_setPC,MachineState.getReg_setReg_ne,cacheRegPC,cachePC]
     <;> rfl
-  refine CacheWalk.step (n := 3) (i := .JALR .x0 .x1 0) (v := u) pc op (by simp) first rfl ?_
+  refine CacheWalk.step (n := 3) (i := .JALR .x0 .x1 0) (v := u) pc (by decide +kernel) (by simp) first rfl ?_
   refine CacheWalk.step (n := 2) (p := 22016) (i := .ADDI .x10 .x6 3808) (v := v)
     rfl (by decide +kernel) (by simp) rfl rfl ?_
   refine CacheWalk.step (n := 1) (p := 22017) (i := .ADDI .x27 .x6 0) (v := w)
@@ -129,8 +129,8 @@ private theorem cacheQ0 (s : MachineState) {p : Nat} (pc : At p s)
   exact CacheWalk.step (n := 0) (p := 22018) (i := .ADDI .x3 .x12 0)
     rfl (by decide +kernel) (by simp) finish rfl CacheWalk.done
 
-private theorem cacheQ1 (s : MachineState) {p : Nat} (pc : At p s)
-    (op : atWord p = some (.JALR .x0 .x1 0)) (sel : s.getReg .x1 = 92192#64) (arm : (s.getReg .x19).toNat/32%8 = 1)
+private theorem cacheQ1 (s : MachineState) (pc : At 3206 s)
+    (sel : s.getReg .x1 = 92192#64) (arm : (s.getReg .x19).toNat/32%8 = 1)
     (lo : (s.getReg .x19).toNat/32%2 = 1) (hi : (s.getReg .x19).toNat/64%2 = 0) :
     CacheWalk s (cacheRoute s) 4 := by
   let u := s.setPC (92192#64)
@@ -145,7 +145,7 @@ private theorem cacheQ1 (s : MachineState) {p : Nat} (pc : At p s)
     simp (disch := decide) only [cacheRoute,arm,lo,hi,↓reduceIte,w,v,u,
       MachineState.getReg_setPC,MachineState.getReg_setReg_ne,cacheRegPC,cachePC]
     <;> rfl
-  refine CacheWalk.step (n := 3) (i := .JALR .x0 .x1 0) (v := u) pc op (by simp) first rfl ?_
+  refine CacheWalk.step (n := 3) (i := .JALR .x0 .x1 0) (v := u) pc (by decide +kernel) (by simp) first rfl ?_
   refine CacheWalk.step (n := 2) (p := 22024) (i := .ADDI .x10 .x6 3808) (v := v)
     rfl (by decide +kernel) (by simp) rfl rfl ?_
   refine CacheWalk.step (n := 1) (p := 22025) (i := .ADDI .x27 .x6 0) (v := w)
@@ -153,8 +153,8 @@ private theorem cacheQ1 (s : MachineState) {p : Nat} (pc : At p s)
   exact CacheWalk.step (n := 0) (p := 22026) (i := .ADDI .x3 .x6 4064)
     rfl (by decide +kernel) (by simp) finish rfl CacheWalk.done
 
-private theorem cacheQ2 (s : MachineState) {p : Nat} (pc : At p s)
-    (op : atWord p = some (.JALR .x0 .x1 0)) (sel : s.getReg .x1 = 92224#64) (arm : (s.getReg .x19).toNat/32%8 = 2)
+private theorem cacheQ2 (s : MachineState) (pc : At 3206 s)
+    (sel : s.getReg .x1 = 92224#64) (arm : (s.getReg .x19).toNat/32%8 = 2)
     (lo : (s.getReg .x19).toNat/32%2 = 0) (hi : (s.getReg .x19).toNat/64%2 = 1) :
     CacheWalk s (cacheRoute s) 4 := by
   let u := s.setPC (92224#64)
@@ -169,7 +169,7 @@ private theorem cacheQ2 (s : MachineState) {p : Nat} (pc : At p s)
     simp (disch := decide) only [cacheRoute,arm,lo,hi,↓reduceIte,w,v,u,
       MachineState.getReg_setPC,MachineState.getReg_setReg_ne,cacheRegPC,cachePC]
     <;> rfl
-  refine CacheWalk.step (n := 3) (i := .JALR .x0 .x1 0) (v := u) pc op (by simp) first rfl ?_
+  refine CacheWalk.step (n := 3) (i := .JALR .x0 .x1 0) (v := u) pc (by decide +kernel) (by simp) first rfl ?_
   refine CacheWalk.step (n := 2) (p := 22032) (i := .ADDI .x10 .x6 288) (v := v)
     rfl (by decide +kernel) (by simp) rfl rfl ?_
   refine CacheWalk.step (n := 1) (p := 22033) (i := .ADDI .x27 .x6 4064) (v := w)
@@ -177,8 +177,8 @@ private theorem cacheQ2 (s : MachineState) {p : Nat} (pc : At p s)
   exact CacheWalk.step (n := 0) (p := 22034) (i := .ADDI .x3 .x6 64)
     rfl (by decide +kernel) (by simp) finish rfl CacheWalk.done
 
-private theorem cacheQ3 (s : MachineState) {p : Nat} (pc : At p s)
-    (op : atWord p = some (.JALR .x0 .x1 0)) (sel : s.getReg .x1 = 92256#64) (arm : (s.getReg .x19).toNat/32%8 = 3)
+private theorem cacheQ3 (s : MachineState) (pc : At 3206 s)
+    (sel : s.getReg .x1 = 92256#64) (arm : (s.getReg .x19).toNat/32%8 = 3)
     (lo : (s.getReg .x19).toNat/32%2 = 1) (hi : (s.getReg .x19).toNat/64%2 = 1) :
     CacheWalk s (cacheRoute s) 4 := by
   let u := s.setPC (92256#64)
@@ -193,7 +193,7 @@ private theorem cacheQ3 (s : MachineState) {p : Nat} (pc : At p s)
     simp (disch := decide) only [cacheRoute,arm,lo,hi,↓reduceIte,w,v,u,
       MachineState.getReg_setPC,MachineState.getReg_setReg_ne,cacheRegPC,cachePC]
     <;> rfl
-  refine CacheWalk.step (n := 3) (i := .JALR .x0 .x1 0) (v := u) pc op (by simp) first rfl ?_
+  refine CacheWalk.step (n := 3) (i := .JALR .x0 .x1 0) (v := u) pc (by decide +kernel) (by simp) first rfl ?_
   refine CacheWalk.step (n := 2) (p := 22040) (i := .ADDI .x10 .x6 288) (v := v)
     rfl (by decide +kernel) (by simp) rfl rfl ?_
   refine CacheWalk.step (n := 1) (p := 22041) (i := .ADDI .x27 .x6 4064) (v := w)
@@ -201,8 +201,8 @@ private theorem cacheQ3 (s : MachineState) {p : Nat} (pc : At p s)
   exact CacheWalk.step (n := 0) (p := 22042) (i := .ADDI .x3 .x12 0)
     rfl (by decide +kernel) (by simp) finish rfl CacheWalk.done
 
-private theorem cacheQ4 (s : MachineState) {p : Nat} (pc : At p s)
-    (op : atWord p = some (.JALR .x0 .x1 0)) (sel : s.getReg .x1 = 92288#64) (arm : (s.getReg .x19).toNat/32%8 = 4)
+private theorem cacheQ4 (s : MachineState) (pc : At 3206 s)
+    (sel : s.getReg .x1 = 92288#64) (arm : (s.getReg .x19).toNat/32%8 = 4)
     (lo : (s.getReg .x19).toNat/32%2 = 0) (hi : (s.getReg .x19).toNat/64%2 = 0) :
     CacheWalk s (cacheRoute s) 4 := by
   let u := s.setPC (92288#64)
@@ -217,7 +217,7 @@ private theorem cacheQ4 (s : MachineState) {p : Nat} (pc : At p s)
     simp (disch := decide) only [cacheRoute,arm,lo,hi,↓reduceIte,w,v,u,
       MachineState.getReg_setPC,MachineState.getReg_setReg_ne,cacheRegPC,cachePC]
     <;> rfl
-  refine CacheWalk.step (n := 3) (i := .JALR .x0 .x1 0) (v := u) pc op (by simp) first rfl ?_
+  refine CacheWalk.step (n := 3) (i := .JALR .x0 .x1 0) (v := u) pc (by decide +kernel) (by simp) first rfl ?_
   refine CacheWalk.step (n := 2) (p := 22048) (i := .ADDI .x10 .x6 3808) (v := v)
     rfl (by decide +kernel) (by simp) rfl rfl ?_
   refine CacheWalk.step (n := 1) (p := 22049) (i := .ADDI .x27 .x6 0) (v := w)
@@ -225,8 +225,8 @@ private theorem cacheQ4 (s : MachineState) {p : Nat} (pc : At p s)
   exact CacheWalk.step (n := 0) (p := 22050) (i := .ADDI .x3 .x12 0)
     rfl (by decide +kernel) (by simp) finish rfl CacheWalk.done
 
-private theorem cacheQ5 (s : MachineState) {p : Nat} (pc : At p s)
-    (op : atWord p = some (.JALR .x0 .x1 0)) (sel : s.getReg .x1 = 92320#64) (arm : (s.getReg .x19).toNat/32%8 = 5)
+private theorem cacheQ5 (s : MachineState) (pc : At 3206 s)
+    (sel : s.getReg .x1 = 92320#64) (arm : (s.getReg .x19).toNat/32%8 = 5)
     (lo : (s.getReg .x19).toNat/32%2 = 1) (hi : (s.getReg .x19).toNat/64%2 = 0) :
     CacheWalk s (cacheRoute s) 4 := by
   let u := s.setPC (92320#64)
@@ -241,7 +241,7 @@ private theorem cacheQ5 (s : MachineState) {p : Nat} (pc : At p s)
     simp (disch := decide) only [cacheRoute,arm,lo,hi,↓reduceIte,w,v,u,
       MachineState.getReg_setPC,MachineState.getReg_setReg_ne,cacheRegPC,cachePC]
     <;> rfl
-  refine CacheWalk.step (n := 3) (i := .JALR .x0 .x1 0) (v := u) pc op (by simp) first rfl ?_
+  refine CacheWalk.step (n := 3) (i := .JALR .x0 .x1 0) (v := u) pc (by decide +kernel) (by simp) first rfl ?_
   refine CacheWalk.step (n := 2) (p := 22056) (i := .ADDI .x10 .x6 3808) (v := v)
     rfl (by decide +kernel) (by simp) rfl rfl ?_
   refine CacheWalk.step (n := 1) (p := 22057) (i := .ADDI .x27 .x6 0) (v := w)
@@ -249,8 +249,8 @@ private theorem cacheQ5 (s : MachineState) {p : Nat} (pc : At p s)
   exact CacheWalk.step (n := 0) (p := 22058) (i := .ADDI .x3 .x6 4064)
     rfl (by decide +kernel) (by simp) finish rfl CacheWalk.done
 
-private theorem cacheQ6 (s : MachineState) {p : Nat} (pc : At p s)
-    (op : atWord p = some (.JALR .x0 .x1 0)) (sel : s.getReg .x1 = 92352#64) (arm : (s.getReg .x19).toNat/32%8 = 6)
+private theorem cacheQ6 (s : MachineState) (pc : At 3206 s)
+    (sel : s.getReg .x1 = 92352#64) (arm : (s.getReg .x19).toNat/32%8 = 6)
     (lo : (s.getReg .x19).toNat/32%2 = 0) (hi : (s.getReg .x19).toNat/64%2 = 1) :
     CacheWalk s (cacheRoute s) 4 := by
   let u := s.setPC (92352#64)
@@ -265,7 +265,7 @@ private theorem cacheQ6 (s : MachineState) {p : Nat} (pc : At p s)
     simp (disch := decide) only [cacheRoute,arm,lo,hi,↓reduceIte,w,v,u,
       MachineState.getReg_setPC,MachineState.getReg_setReg_ne,cacheRegPC,cachePC]
     <;> rfl
-  refine CacheWalk.step (n := 3) (i := .JALR .x0 .x1 0) (v := u) pc op (by simp) first rfl ?_
+  refine CacheWalk.step (n := 3) (i := .JALR .x0 .x1 0) (v := u) pc (by decide +kernel) (by simp) first rfl ?_
   refine CacheWalk.step (n := 2) (p := 22064) (i := .ADDI .x10 .x6 288) (v := v)
     rfl (by decide +kernel) (by simp) rfl rfl ?_
   refine CacheWalk.step (n := 1) (p := 22065) (i := .ADDI .x27 .x6 4064) (v := w)
@@ -273,8 +273,8 @@ private theorem cacheQ6 (s : MachineState) {p : Nat} (pc : At p s)
   exact CacheWalk.step (n := 0) (p := 22066) (i := .ADDI .x3 .x6 64)
     rfl (by decide +kernel) (by simp) finish rfl CacheWalk.done
 
-private theorem cacheQ7 (s : MachineState) {p : Nat} (pc : At p s)
-    (op : atWord p = some (.JALR .x0 .x1 0)) (sel : s.getReg .x1 = 92384#64) (arm : (s.getReg .x19).toNat/32%8 = 7)
+private theorem cacheQ7 (s : MachineState) (pc : At 3206 s)
+    (sel : s.getReg .x1 = 92384#64) (arm : (s.getReg .x19).toNat/32%8 = 7)
     (lo : (s.getReg .x19).toNat/32%2 = 1) (hi : (s.getReg .x19).toNat/64%2 = 1) :
     CacheWalk s (cacheRoute s) 4 := by
   let u := s.setPC (92384#64)
@@ -289,7 +289,7 @@ private theorem cacheQ7 (s : MachineState) {p : Nat} (pc : At p s)
     simp (disch := decide) only [cacheRoute,arm,lo,hi,↓reduceIte,w,v,u,
       MachineState.getReg_setPC,MachineState.getReg_setReg_ne,cacheRegPC,cachePC]
     <;> rfl
-  refine CacheWalk.step (n := 3) (i := .JALR .x0 .x1 0) (v := u) pc op (by simp) first rfl ?_
+  refine CacheWalk.step (n := 3) (i := .JALR .x0 .x1 0) (v := u) pc (by decide +kernel) (by simp) first rfl ?_
   refine CacheWalk.step (n := 2) (p := 22072) (i := .ADDI .x10 .x6 288) (v := v)
     rfl (by decide +kernel) (by simp) rfl rfl ?_
   refine CacheWalk.step (n := 1) (p := 22073) (i := .ADDI .x27 .x6 4064) (v := w)
@@ -297,8 +297,8 @@ private theorem cacheQ7 (s : MachineState) {p : Nat} (pc : At p s)
   exact CacheWalk.step (n := 0) (p := 22074) (i := .ADDI .x3 .x12 0)
     rfl (by decide +kernel) (by simp) finish rfl CacheWalk.done
 
-theorem cache_walk (s : MachineState) {p : Nat} (pc : At p (seq s cacheCode))
-    (op : atWord p = some (.JALR .x0 .x1 0)) (x4 : s.getReg .x4 = 92160#64) : CacheWalk (seq s cacheCode) (cacheState s) 4 := by
+theorem cache_walk (s : MachineState) (pc : At 3206 (seq s cacheCode))
+    (x4 : s.getReg .x4 = 92160#64) : CacheWalk (seq s cacheCode) (cacheState s) 4 := by
   let t := seq s cacheCode
   let i := (t.getReg .x19).toNat
   have sel : t.getReg .x1 = bv (32*(i/32%8)) + 92160#64 := by
@@ -307,21 +307,21 @@ theorem cache_walk (s : MachineState) {p : Nat} (pc : At p (seq s cacheCode))
   have cases8 : i/32%8=0 ∨ i/32%8=1 ∨ i/32%8=2 ∨ i/32%8=3 ∨
       i/32%8=4 ∨ i/32%8=5 ∨ i/32%8=6 ∨ i/32%8=7 := by omega
   rcases cases8 with h|h|h|h|h|h|h|h
-  · exact cacheQ0 t pc op (by rw [sel,h]; decide) h
+  · exact cacheQ0 t pc (by rw [sel,h]; decide) h
       (show i/32%2=0 by omega) (show i/64%2=0 by omega)
-  · exact cacheQ1 t pc op (by rw [sel,h]; decide) h
+  · exact cacheQ1 t pc (by rw [sel,h]; decide) h
       (show i/32%2=1 by omega) (show i/64%2=0 by omega)
-  · exact cacheQ2 t pc op (by rw [sel,h]; decide) h
+  · exact cacheQ2 t pc (by rw [sel,h]; decide) h
       (show i/32%2=0 by omega) (show i/64%2=1 by omega)
-  · exact cacheQ3 t pc op (by rw [sel,h]; decide) h
+  · exact cacheQ3 t pc (by rw [sel,h]; decide) h
       (show i/32%2=1 by omega) (show i/64%2=1 by omega)
-  · exact cacheQ4 t pc op (by rw [sel,h]; decide) h
+  · exact cacheQ4 t pc (by rw [sel,h]; decide) h
       (show i/32%2=0 by omega) (show i/64%2=0 by omega)
-  · exact cacheQ5 t pc op (by rw [sel,h]; decide) h
+  · exact cacheQ5 t pc (by rw [sel,h]; decide) h
       (show i/32%2=1 by omega) (show i/64%2=0 by omega)
-  · exact cacheQ6 t pc op (by rw [sel,h]; decide) h
+  · exact cacheQ6 t pc (by rw [sel,h]; decide) h
       (show i/32%2=0 by omega) (show i/64%2=1 by omega)
-  · exact cacheQ7 t pc op (by rw [sel,h]; decide) h
+  · exact cacheQ7 t pc (by rw [sel,h]; decide) h
       (show i/32%2=1 by omega) (show i/64%2=1 by omega)
 
 theorem cache_at (s : MachineState) : At (armHash (s.getReg .x19).toNat) (cacheState s) := by
@@ -330,12 +330,11 @@ theorem cache_at (s : MachineState) : At (armHash (s.getReg .x19).toNat) (cacheS
     4096 + 4*(22019 + 8*((s.getReg .x19).toNat/32%8))
   rw [bv,BitVec.toNat_ofNat,two_pow_64]; omega
 
-theorem cache_seg {s : MachineState} {p : Nat} (pc : At p s)
-    (code : covers p cacheCode = true) (jump : atWord (p+6) = some (.JALR .x0 .x1 0)) (x4 : s.getReg .x4 = 92160#64) :
+theorem cache_seg {s : MachineState} (pc : At 3200 s) (x4 : s.getReg .x4 = 92160#64) :
     Seg s 13 0 (fun t => t = cacheState s) := by
-  refine (straight pc code (cache_ok s)).bind (a := 4) (b := 0) ?_
+  refine (straight pc cache_code (cache_ok s)).bind (a := 4) (b := 0) ?_
   rintro _ ⟨pt,rfl⟩
-  exact (cache_walk s pt jump x4).seg
+  exact (cache_walk s pt x4).seg
 
 private theorem armT0 (s : MachineState) (pc : At 22021 s)
     (top : (s.getReg .x19).toNat/128%2 = 0) : CacheWalk s (sevenRoute s) 2 := by
@@ -628,8 +627,7 @@ theorem cached_cursors {s w t : MachineState} (lo : Low s) (k : Consts s)
   · rw [h,ite_eq_right (by decide : (1:Nat) ≠ 0),show (signExtend12 4064).toNat = 18446744073709551584 by decide]
     omega
 
-theorem cachedB {s : MachineState} {a b u p : Nat} (pc : At p s)
-    (code : covers p cacheCode = true) (jump : atWord (p+6) = some (.JALR .x0 .x1 0)) (lo : Low s) (k : Consts s)
+theorem cachedB {s : MachineState} {a b u : Nat} (pc : At 3200 s) (lo : Low s) (k : Consts s)
     (cur : CursorX a b u s) (hu : u < 64) (aw : Space a 392) (bw : Window b) :
     Seg s (35+5*((u+48)/64)) 1 (fun t => At 3251 t ∧ Keep s t ∧ CachedCursors t ∧
       Cursor a (b+8*((u+48)/64)) ((u+48)%64) t) := by
@@ -641,9 +639,9 @@ theorem cachedB {s : MachineState} {a b u p : Nat} (pc : At p s)
   have ahi := aw.2.1
   have aal := aw.2.2
   have row : Row (twins (i/64)) (a+200) (t.getReg .x6).toNat t := row_any _ _ lo.tag x lo.bytes y lo.kind
-  have dispatch := cache_seg pc code jump k.x4
+  have code := cache_seg pc k.x4
   rw [show 35+5*((u+48)/64)=13+(8+(1+(2+(11+5*((u+48)/64))))) by omega]
-  refine dispatch.bind (a := 8+(1+(2+(11+5*((u+48)/64))))) (b := 1) ?_
+  refine code.bind (a := 8+(1+(2+(11+5*((u+48)/64))))) (b := 1) ?_
   rintro _ rfl
   have pt : At (armHash i) t := cache_at s
   refine (compressP (p := armHash i) pt (arm_hash i) row.tag row.source row.bytes row.dst row.kind
@@ -673,12 +671,8 @@ theorem cachedB {s : MachineState} {a b u p : Nat} (pc : At p s)
   exact ⟨pz,(cache_keep s).trans (keep.keepR.trans (kr.trans kz.keepR)),
     cached_cursors lo k keep kz k10 k27 (cz.fast.trans cj.fast.symm),cz⟩
 
-theorem pair45 {p : Nat} (c1 : covers p (slotA 128) = true)
-    (op : atWord (p+1) = some .ECALL) (tr : atWord (p+2) = some (.SH .x12 .x0 22))
-    (c2 : covers (p+3) (topA 48) = true) (c3 : covers (p+9) tailA = true)
-    (bd : p+15 ≤ 22080) (cacheCover : covers (p+15) cacheCode = true)
-    (cacheJump : atWord (p+21) = some (.JALR .x0 .x1 0)) : Piece (fun s => (Low s ∧ ∃ x, RootIn x s) ∧ Consts s)
-    (fun s => (Low s ∧ Consts s) ∧ CachedCursors s) p 3251 (48+48) 52 2 := by
+theorem pair45 : Piece (fun s => (Low s ∧ ∃ x, RootIn x s) ∧ Consts s)
+    (fun s => (Low s ∧ Consts s) ∧ CachedCursors s) 3185 3251 (48+48) 52 2 := by
   intro s a b u pc g cur hu aw bw
   obtain ⟨⟨lo,x,inp⟩,k⟩ := g
   have sum : (u+48)/64 + ((u+48)%64+48)/64 = (u+(48+48))/64 := by omega
@@ -687,10 +681,11 @@ theorem pair45 {p : Nat} (c1 : covers p (slotA 128) = true)
     show (2:Nat) = 1+1 from rfl]
   have bw1 : Window (b+8*((u+48)/64)) :=
     (bw.next (8*((u+48)/64)) (8*(((u+48)%64+48)/64)) (by omega) (by omega)).front
-  refine (rootA_seg (p := p) (d := 128) (r := 48) pc c1 op tr c2 c3 bd hu (by decide) cur inp
+  refine (rootA_seg (p := 3185) (d := 128) (r := 48) pc (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) hu (by decide) cur inp
     (aw.field (by decide) (by decide)) (by decide) bw.front).bind ?_
   rintro v ⟨pv,kv,cv⟩
-  apply (cachedB pv cacheCover cacheJump (lo.keep kv) (k.move kv.save.rest) cv (by omega) aw bw1).imp
+  apply (cachedB pv (lo.keep kv) (k.move kv.save.rest) cv (by omega) aw bw1).imp
   rintro w ⟨pw,kw,block,cw⟩
   have keep := kv.trans kw
   refine ⟨pw,⟨⟨lo.keep keep,k.move keep.save.rest⟩,block⟩,keep.save.rest,?_⟩

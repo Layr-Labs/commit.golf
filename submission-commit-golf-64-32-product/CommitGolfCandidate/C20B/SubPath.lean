@@ -70,16 +70,16 @@ theorem pairMem : (0+(1024+64*(((i.val/2%16)/2) ^^^ 1)),2*(((LENGTH+i.val)/2^2) 
 theorem sub3_stage : Stage 80 80 o td (fun s => (Built 0 td o i 1536 (l0 i) s ∧ KeyV i s) ∧
       s.getReg .x10 = bv (1024+128*localIndex i 3 4))
     (fun s => Built 0 td o i 1600 (l3 i) s ∧ KeyV i s)
-    (variantAt (i.val/2%16) + 56) (variantAt (i.val/2%16) + 56 + 4*1 + 3) [] :=
-  Stage.join (l := []) (given_stage o td i (p := variantAt (i.val/2%16) + 56) (K := 128) (C := 2) (nn := 4) 3 (by simp [l0]))
-  (level_stage o td i (p := variantAt (i.val/2%16) + 56) (n := 1) (w := 1536) (j := 2*T i 3) (v3_code _ (qlt i) rfl) (by unfold T; ring) (by decide)
+    (variantAt (i.val/2%16) + 48) (variantAt (i.val/2%16) + 48 + 4*1 + 3) [] :=
+  Stage.join (l := []) (given_stage o td i (p := variantAt (i.val/2%16) + 48) (K := 128) (C := 2) (nn := 4) 3 (by simp [l0]))
+  (level_stage o td i (p := variantAt (i.val/2%16) + 48) (n := 1) (w := 1536) (j := 2*T i 3) (v3_code _ (qlt i) rfl) (by unfold T; ring) (by decide)
     (by decide) (by have := tgt3 i; unfold T; omega) (by have := tgt3 i; unfold T; have := len; omega))
 
 /-- Height four: a constant source address, four hashes, then two. -/
 theorem sub4_stage : Stage 80 80 o td (fun s => Built 0 td o i 1600 (l3 i) s ∧ KeyV i s)
     (fun s => Lowered td o i 1792 (l4 i) s ∧ KeyV i s)
-    (variantAt (i.val/2%16) + 56 + 4*1 + 3)
-    (variantAt (i.val/2%16) + 56 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2) [] :=
+    (variantAt (i.val/2%16) + 48 + 4*1 + 3)
+    (variantAt (i.val/2%16) + 48 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2) [] :=
   Stage.join (l := []) (const_stage o td i (w := 1600) (c := 1024+256*(((i.val/2%16)/8) ^^^ 1))
       (y := 1024+256*localIndex i 4 2) (jj := 2*(4*(((LENGTH+i.val)/2^4) ^^^ 1))) (cnt := 2*4)
       (voct_code _ (qlt i) (by omega)) (octLt i) (octAddr i) (by simp [l3,l0]))
@@ -93,34 +93,35 @@ theorem sub4_stage : Stage 80 80 o td (fun s => Built 0 td o i 1600 (l3 i) s ∧
 /-- Height two: a constant source address and the jump back to the shared hash. -/
 theorem root2_set : Stage 80 80 o td (fun s => Lowered td o i 1792 (l4 i) s ∧ KeyV i s)
     (PreRoot td o i 1792 (l4 i) (((LENGTH+i.val)/2^2) ^^^ 1))
-    (variantAt (i.val/2%16) + 56 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2) (variantAt (i.val/2%16) + 56 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2 + 1) [] :=
+    (variantAt (i.val/2%16) + 48 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2) (variantAt (i.val/2%16) + 48 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2 + 1) [] :=
   Stage.mono (P := Lowered td o i 1792 (l4 i))
-    (set_stage o td i (p := variantAt (i.val/2%16) + 56 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2) (c := 1024+64*(((i.val/2%16)/2) ^^^ 1))
+    (set_stage o td i (p := variantAt (i.val/2%16) + 48 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2) (c := 1024+64*(((i.val/2%16)/2) ^^^ 1))
       (vpair_code _ (qlt i) (by omega)) (by have := pairLt i; omega) (by have := pairLt i; omega)
       (by have := pairLt i; omega) (pairMem i))
     (fun s (h : Lowered td o i 1792 (l4 i) s ∧ KeyV i s) => h.1) (fun _ h => h)
 
+theorem root2_back : Stage 80 80 o td (PreRoot td o i 1792 (l4 i) (((LENGTH+i.val)/2^2) ^^^ 1))
+    (PreRoot td o i 1792 (l4 i) (((LENGTH+i.val)/2^2) ^^^ 1))
+    (variantAt (i.val/2%16) + 48 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2 + 1) 3153 [] :=
+  jump_stage o td (p := variantAt (i.val/2%16) + 48 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2 + 1) (vjal _ (qlt i) (by omega)) (vdest _ (qlt i) (by omega))
+    (fun _ h => preRoot_jal _ h)
+
 theorem root2_at : Stage 80 80 o td (fun s => Lowered td o i 1792 (l4 i) s ∧ KeyV i s)
     (PreRoot td o i 1792 (l4 i) (((LENGTH+i.val)/2^2) ^^^ 1))
-    (variantAt (i.val/2%16) + 56 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2) (postAt (i.val/2%16)) [] :=
-  root2_set o td i
+    (variantAt (i.val/2%16) + 48 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2) 3153 [] :=
+  Stage.join (l := []) (root2_set o td i) (root2_back o td i)
 
 theorem pair23_stage : StageX 8 80 128 o td (PreRoot td o i 1792 (l4 i) (((LENGTH+i.val)/2^2) ^^^ 1))
-    (Lowered td o i 1792 (l4 i)) (postAt (i.val/2%16)) (postAt (i.val/2%16)+31)
-    [sibling td o i 2, sibling td o i 3] :=
-  root_pair o td i (p := postAt (i.val/2%16)) (d := 80) (c := 1536)
-    (post_c1 _ (qlt i)) (post_op1 _ (qlt i)) (post_tr1 _ (qlt i))
-    (post_c2 _ (qlt i)) (post_c3 _ (qlt i)) (post_c4 _ (qlt i))
-    (post_op2 _ (qlt i)) (post_tr2 _ (qlt i)) (post_c5 _ (qlt i)) (post_c6 _ (qlt i))
-    (by unfold postAt variantAt; have := qlt i; omega) (by decide) (by decide) (by decide) (by decide)
+    (Lowered td o i 1792 (l4 i)) 3153 3184 [sibling td o i 2, sibling td o i 3] :=
+  root_pair o td i (p := 3153) (d := 80) (c := 1536) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) (by decide)
     (by have := tgt2 i; have := len; omega) (by have := tgt3 i; have := len; omega) (by simp [l4,l3,T])
 
 theorem root4_at : Stage 128 128 o td (Lowered td o i 1792 (l4 i))
-    (PreRoot td o i 1792 (l4 i) (((LENGTH+i.val)/2^4) ^^^ 1))
-    (postAt (i.val/2%16)+31) (postAt (i.val/2%16)+32) [] :=
-  set_stage o td i (c := 1728) (post_root4 _ (qlt i))
-    (by decide) (by decide) (by decide) (by simp [l4,T])
+    (PreRoot td o i 1792 (l4 i) (((LENGTH+i.val)/2^4) ^^^ 1)) 3184 3185 [] :=
+  set_stage o td i (c := 1728) (by decide +kernel) (by decide) (by decide) (by decide) (by simp [l4,T])
 
 theorem sibling_wide (td : TD) (o : Oracle) (i : Index) (hs : List Nat) (h : Nat) :
     8 ≤ 8*widths (· / 64) ((h::hs).map (sibling td o i)) := by
@@ -144,7 +145,7 @@ theorem sibling_wide56 (td : TD) (o : Oracle) (i : Index) (hs : List Nat) (a b c
 theorem lower_stage (hint : CachedPath td o i) :
     StageX 56 80 176 o td (fun s => (Holed td o i s ∧ KeyV i s ∧
       s.getReg .x10 = bv (1024+128*localIndex i 3 4)) ∧ Consts s)
-    (fun s => ((Chosen i s ∧ s.getReg .x11 = 64 ∧ s.getReg .x13 = 0) ∧ Consts s) ∧ CachedCursors s) (variantAt (i.val/2%16) + 56) 3251
+    (fun s => ((Chosen i s ∧ s.getReg .x11 = 64 ∧ s.getReg .x13 = 0) ∧ Consts s) ∧ CachedCursors s) (variantAt (i.val/2%16) + 48) 3251
     [sibling td o i 2, sibling td o i 3, sibling td o i 4, sibling td o i 5] :=
   StageX.mono (Stage.joinX (Stage.keep (sub3_stage o td i)) (Stage.joinX (Stage.keep (sub4_stage o td i))
     (Stage.joinX (Stage.keep (root2_at o td i)) (StageX.joinX (StageX.keep (pair23_stage o td i))

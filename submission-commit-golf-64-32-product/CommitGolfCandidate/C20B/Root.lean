@@ -41,36 +41,6 @@ theorem trim_readP (s : MachineState) (y : Nat) (al : y%8=0) (hi : y+40 ≤ 6871
     MachineState.getMem_setMem_ne (ne 24 (by decide) (by decide))]
   exact pad_concat _ _ _ _
 
-theorem compression_inputP {s : MachineState} {x y : Nat} (src : s.getReg .x10 = bv x)
-    (bytes : s.getReg .x11 = 64) (dst : s.getReg .x12 = bv y) (kind : s.getReg .x13 = 0)
-    (xa : x%8=0) (ya : y%8=0) (xb : x+64 ≤ 68719476736) (yb : y+40 ≤ 68719476736) :
-    oracleInput s = some (.inl (readBuffer s (x+32) 32 ++ readBuffer s x 32)) := by
-  have a : (s.getReg .x10).toNat = x := by
-    rw [src,bv,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega)]
-  have b : (s.getReg .x12).toNat = y := by
-    rw [dst,bv,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega)]
-  have c : (s.getReg .x11).toNat = 64 := by rw [bytes];rfl
-  have d : (s.getReg .x13).toNat = 0 := by rw [kind];rfl
-  have out : y+32 ≤ 68719476736 := by omega
-  rw [← read_compression_halves s x xa]
-  simp [oracleInput,d,c,a,b,xa,ya,rangeValid,MEMORY_BYTES,
-    COMPRESSION_INPUT_LENGTH,COMPRESSION_OUTPUT_LENGTH,xb,out]
-  erw [ite_eq_left d]
-  exact BitVec.setWidth_eq _
-
-theorem write_rowP (s : MachineState) (y : Nat) (ya : y%8=0) (yb : y+40 ≤ 68719476736) (d : Digest) :
-    RowResult s (writeBits s (bv y) d) y d := by
-  refine ⟨?_, writeBits_register s _ d, ?_⟩
-  · have h := write_bits_digest s y 0 d (by decide) (by decide)
-    simpa using h
-  intro q sep
-  apply writeBits_memory_outside
-  intro k hk eq
-  rw [eq,align_toNat,BitVec.toNat_add,bv,BitVec.toNat_ofNat,BitVec.toNat_ofNat,
-    Nat.mod_eq_of_lt (by omega : y < 2^64),Nat.mod_eq_of_lt (by omega : k < 2^64),
-    Nat.mod_eq_of_lt (by omega : y+k < 2^64)] at sep
-  omega
-
 theorem compress_cutP (o : Oracle) {s : MachineState} {p x y : Nat}
     (pc : At p s) (op : atWord p = some .ECALL) (inp : RootIn x s) (dst : s.getReg .x12 = bv y)
     (ya : y%8=0) (yb : y+40 ≤ 68719476736) :
@@ -173,7 +143,7 @@ theorem top_valuesB {s : MachineState} {y u : Nat} (r : Nat) (dst : s.getReg .x1
 /-- Field A from a node already in its slot. -/
 theorem field_cutTA (o : Oracle) {p e a b u r : Nat} {s : MachineState}
     (pc : At p s) (c2 : covers p (topA r) = true) (c3 : covers (p+6) tailA = true)
-    (bd : p+12 ≤ 22080) (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
+    (bd : p+12 ≤ 4937) (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
     (fit : maskRemainder (s.getMem (bv (a+16))) r = s.getMem (bv (a+16)))
     (cu : Cursor e b u s) (dst : s.getReg .x12 = bv a) (aw : Window a) (bw : Window b) :
     FixedCut o s (7+5*((u+r)/64)) (7+5*((u+r)/64)) 0
@@ -198,7 +168,7 @@ theorem field_cutTA (o : Oracle) {p e a b u r : Nat} {s : MachineState}
 /-- Field B from a node already in its slot. -/
 theorem field_cutTB (o : Oracle) {p e a b u r : Nat} {s : MachineState}
     (pc : At p s) (c2 : covers p (topB r) = true) (c3 : covers (p+6) tailB = true)
-    (bd : p+12 ≤ 22080) (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
+    (bd : p+12 ≤ 4937) (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
     (fit : maskRemainder (s.getMem (bv (a+16))) r = s.getMem (bv (a+16)))
     (cu : CursorX e b u s) (dst : s.getReg .x12 = bv a) (aw : Window a) (bw : Window b) :
     FixedCut o s (7+5*((u+r)/64)) (7+5*((u+r)/64)) 0
@@ -231,23 +201,6 @@ theorem RowResult.low {s t : MachineState} {y : Nat} {d : Digest} (h : RowResult
 theorem RowResult.keepR {s t : MachineState} {y : Nat} {d : Digest} (h : RowResult s t y d)
     (lo : 34359738368 ≤ y) : Keep s t := (show SameRegs s t from ⟨h.protect lo,h.2.1⟩).keepR
 
-/-- The streams survive a root written at or after the fast end and before the slow base. -/
-theorem RowResult.streams {lag : Nat} {s t : MachineState} {b : Nat} {fs : Fields} {d : Digest}
-    (h : StreamsL lag s b fs) (r : RowResult s t (fastEnd fs) d) (room : Room b fs)
-    (extra : fastEnd fs + 32 ≤ b) : StreamsL lag t b fs := by
-  have eq (x : Nat) (far : x < fastEnd fs ∨ fastEnd fs + 32 ≤ x) (hi : x < 68719476736) :
-      wordAt t x = wordAt s x := by
-    apply r.2.2 (bv x)
-    rw [bv,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega : x < 2^64)]; exact far
-  have c := h.cursor
-  refine ⟨h.fast.move ?_,h.slow.move ?_,(r.2.1 _).symm ▸ h.carry,
-    ⟨(r.2.1 _).trans c.fast,(r.2.1 _).trans c.slow,(r.2.1 _).trans c.used⟩⟩
-  · intro x _ hi
-    exact eq _ (Or.inl hi) (by have := room.fast.2.1; unfold fastEnd at *;omega)
-  · intro x lo hi
-    have l := room.hi
-    exact eq _ (Or.inr (by omega)) (by unfold slowEnd at l;omega)
-
 theorem keep_slotA (s : MachineState) (d : Nat) : Keep s (seq s (slotA d)) :=
   ⟨⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩,rfl⟩
 
@@ -259,7 +212,7 @@ then append the field. The bit count is left in `x2`. -/
 theorem root_emitA (o : Oracle) (td : TD) {s : MachineState} {lag b p x j r : Nat} {fs : Fields}
     (pc : At p s) (c1 : covers p (slotA lag) = true) (op : atWord (p+1) = some .ECALL)
     (tr : atWord (p+2) = some (.SH .x12 .x0 22)) (c2 : covers (p+3) (topA r) = true)
-    (c3 : covers (p+9) tailA = true) (bd : p+15 ≤ 22080) (ds : lag < 2048)
+    (c3 : covers (p+9) tailA = true) (bd : p+15 ≤ 4937) (ds : lag < 2048)
     (hr : 0 < r) (small : r < 64) (h : StreamsL lag s b fs) (inp : RootIn x s)
     (room : Room b fs) (extra : fastEnd fs + 32 ≤ b)
     (lo : 524288 ≤ j) (hi : j < LENGTH/2)
@@ -314,7 +267,7 @@ in `x2` (the streams hold of the shadow) and returns to `x23`. -/
 theorem root_emitB (o : Oracle) (td : TD) {s : MachineState} {lag b p c j r : Nat} {fs : Fields}
     (pc : At p s) (c1 : covers p (slotB c lag) = true) (op : atWord (p+2) = some .ECALL)
     (tr : atWord (p+3) = some (.SH .x12 .x0 22)) (c2 : covers (p+4) (topB r) = true)
-    (c3 : covers (p+10) tailB = true) (bd : p+16 ≤ 22080) (ds : lag < 2048)
+    (c3 : covers (p+10) tailB = true) (bd : p+16 ≤ 4937) (ds : lag < 2048)
     (hr : 0 < r) (small : r < 64) (h : StreamsL lag (shadow s) b fs)
     (tag : s.getReg .x5 = 0) (bytes : s.getReg .x11 = 64) (kind : s.getReg .x13 = 0)
     (base : s.getReg .x0 = bv 0) (cs : c%8=0) (cb : 0+c+64 ≤ 8192) (cl : c < 2048)
@@ -487,7 +440,7 @@ theorem root_pair (o : Oracle) (td : TD) (i : Index) {p d c w hA hB : Nat} {l : 
     (c3 : covers (p+9) tailA = true)
     (c4 : covers (p+15) (slotB c (d+24)) = true) (op2 : atWord (p+17) = some .ECALL)
     (tr2 : atWord (p+18) = some (.SH .x12 .x0 22)) (c5 : covers (p+19) (topB 48) = true)
-    (c6 : covers (p+25) tailB = true) (bd : p+31 ≤ 22080) (ds : d+24 < 2048)
+    (c6 : covers (p+25) tailB = true) (bd : p+31 ≤ 4937) (ds : d+24 < 2048)
     (cs : c%8=0) (cb : 0+c+64 ≤ 8192) (cl : c < 2048)
     (loA : 2 ≤ hA) (hiA : hA ≤ 5) (loB : 2 ≤ hB) (hiB : hB ≤ 5)
     (jA : 524288 ≤ ((LENGTH+i.val)/2^hA) ^^^ 1 ∧ ((LENGTH+i.val)/2^hA) ^^^ 1 < LENGTH/2)

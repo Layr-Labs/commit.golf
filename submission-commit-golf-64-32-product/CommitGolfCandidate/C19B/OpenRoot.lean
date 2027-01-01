@@ -13,63 +13,6 @@ three words are the field's full words in place, and the fourth word goes to the
 stream from `x1`. The output spills eight bytes into the next slot, which the next
 field overwrites. Writes at or above `2^35` leave the index buffer intact. -/
 
-theorem write_protectP {n : Nat} (s : MachineState) (a : Word) (v : BitVec n)
-    (lo : 34359738368 ≤ a.toNat) (hi : a.toNat + 200 ≤ 18446744073709551616)
-    (cap : (n+7)/8 ≤ 200) : Protect s (writeBits s a v) := by
-  have aux (l : List Nat) (t : MachineState) (lim : ∀ i ∈ l, i < 200) :
-      Protect t (l.foldl (fun state i => state.setByte (a + BitVec.ofNat 64 i)
-        (BitVec.ofNat 8 (v.toNat / 2 ^ (8*i)))) t) := by
-    induction l generalizing t with
-    | nil => exact Protect.refl _
-    | cons i l ih =>
-      rw [List.foldl_cons]
-      refine Protect.trans ?_ (ih _ (fun j h => lim j (by simp [h])))
-      intro x _ hx
-      have b := lim i (by simp)
-      have ne : x ≠ alignToDword (a + BitVec.ofNat 64 i) := by
-        intro eq
-        rw [eq,align_toNat,BitVec.toNat_add,BitVec.toNat_ofNat,two_pow_64,
-          Nat.mod_eq_of_lt (by omega : i < 18446744073709551616),
-          Nat.mod_eq_of_lt (by omega : a.toNat + i < 18446744073709551616)] at hx
-        omega
-      simp [MachineState.setByte,MachineState.setMem,ne]
-  exact aux _ s (fun i hi => lt_of_lt_of_le (List.mem_range.mp hi) cap)
-
-theorem askP {s : MachineState} {p cost : Nat} (pc : At p s) (op : atWord p = some .ECALL)
-    (tag : s.getReg .x5 = 0) (lo : 34359738368 ≤ (s.getReg .x12).toNat)
-    (hi : (s.getReg .x12).toNat + 200 ≤ 18446744073709551616)
-    (arg : ∃ q, oracleInput s = some q ∧ oracleCycles q = cost) :
-    Seg s cost 1 (fun v => At (p+1) v ∧ SameRegs s v) := by
-  obtain ⟨q,hq,rfl⟩ := arg
-  have pos : 0 < oracleCycles q := by cases q <;> simp [oracleCycles,COMPRESSION_CYCLES,PERMUTATION_CYCLES]
-  have bound : p < 22080 := by by_contra h; simp [atWord,h] at op
-  have fetch := fetchO pc op
-  intro enable f hf e he
-  cases f with
-  | zero => omega
-  | succ f =>
-    simp only [execute,fetch,tag,↓reduceIte,hq,mem_support_bind_iff,support_pure,Set.mem_singleton_iff] at he
-    obtain ⟨v,_,z,hz,rfl⟩ := he
-    obtain ⟨pp,rg⟩ := Prover.after_reply s (s.getReg .x12) q v
-    refine ⟨_,f,z,⟨?_,?_,rg⟩,by omega,hz,rfl⟩
-    · unfold At; rw [pp]; exact pc_next pc (by omega)
-    · rcases q with _|_|_ <;> exact write_protectP _ _ _ lo hi (by decide)
-
-/-- A compression whose output lands in the proof area. -/
-theorem compressP {s : MachineState} {p x y : Nat} (pc : At p s) (op : atWord p = some .ECALL)
-    (tag : s.getReg .x5 = 0) (src : s.getReg .x10 = bv x) (bytes : s.getReg .x11 = 64)
-    (dst : s.getReg .x12 = bv y) (kind : s.getReg .x13 = 0)
-    (xa : x%8=0) (ya : y%8=0) (xb : x+64 ≤ 68719476736)
-    (ylo : 34359738368 ≤ y) (yb : y+40 ≤ 68719476736) :
-    Seg s 8 1 (fun v => At (p+1) v ∧ SameRegs s v) := by
-  have X : regs s .x10 = x := by
-    rw [regs,src,bv,BitVec.toNat_ofNat,two_pow_64,Nat.mod_eq_of_lt (by omega)]
-  have Y : regs s .x12 = y := by
-    rw [regs,dst,bv,BitVec.toNat_ofNat,two_pow_64,Nat.mod_eq_of_lt (by omega)]
-  refine askP pc op tag (by unfold regs at Y; omega) (by unfold regs at Y; omega) ?_
-  exact Prover.oracle_ok (k := 0) (by rw [regs,kind];rfl) (by decide)
-    (by rw [regs,bytes];rfl) (X.symm ▸ xa) (Y.symm ▸ ya) (by rw [X];exact xb) (by rw [Y];simp;omega)
-
 /-- The trim of a root in the proof area. -/
 theorem trimP {s : MachineState} {p y : Nat} (pc : At p s) (op : atWord p = some (.SH .x12 .x0 22))
     (dst : s.getReg .x12 = bv y) (ya : y%8=0) (ylo : 34359738368 ≤ y) (yb : y+40 ≤ 68719476736) :
@@ -169,7 +112,7 @@ theorem slot_value {s : MachineState} {a d : Nat} (h : s.getReg .x15 = bv a) (ds
 theorem rootA_seg {s : MachineState} {p a b u d r x : Nat}
     (pc : At p s) (c1 : covers p (slotA d) = true) (op : atWord (p+1) = some .ECALL)
     (tr : atWord (p+2) = some (.SH .x12 .x0 22)) (c2 : covers (p+3) (topA r) = true)
-    (c3 : covers (p+9) tailA = true) (bd : p+15 ≤ 22080)
+    (c3 : covers (p+9) tailA = true) (bd : p+15 ≤ 4937)
     (hu : u < 64) (small : r < 64) (cur : Cursor a b u s) (inp : RootIn x s)
     (aw : Window (a+d)) (ds : d < 2048) (bw : Window b) :
     Seg s (17+5*((u+r)/64)) 1 (fun v => At (p+15) v ∧ Keep s v ∧
@@ -211,7 +154,7 @@ top-word reader; the bit count comes in `x2` and returns to `x23`. -/
 theorem rootB_seg {s : MachineState} {p a b u c d r : Nat}
     (pc : At p s) (c1 : covers p (slotB c d) = true) (op : atWord (p+2) = some .ECALL)
     (tr : atWord (p+3) = some (.SH .x12 .x0 22)) (c2 : covers (p+4) (topB r) = true)
-    (c3 : covers (p+10) tailB = true) (bd : p+16 ≤ 22080)
+    (c3 : covers (p+10) tailB = true) (bd : p+16 ≤ 4937)
     (hu : u < 64) (small : r < 64) (cur : CursorX a b u s)
     (tag : s.getReg .x5 = 0) (bytes : s.getReg .x11 = 64) (kind : s.getReg .x13 = 0)
     (base : s.getReg .x0 = bv 0) (cs : c%8=0) (cb : 0+c+64 ≤ 8192) (cl : c < 2048)
@@ -278,7 +221,7 @@ theorem rootPairP {p c d r1 r2 : Nat}
     (c3 : covers (p+9) tailA = true)
     (c4 : covers (p+15) (slotB c (d+24)) = true) (op2 : atWord (p+17) = some .ECALL)
     (tr2 : atWord (p+18) = some (.SH .x12 .x0 22)) (c5 : covers (p+19) (topB r2) = true)
-    (c6 : covers (p+25) tailB = true) (bd : p+31 ≤ 22080)
+    (c6 : covers (p+25) tailB = true) (bd : p+31 ≤ 4937)
     (dd : d+48 ≤ 392) (dal : d%8=0) (s1 : r1 < 64) (s2 : r2 < 64)
     (cs : c%8=0) (cb : 0+c+64 ≤ 8192) (cl : c < 2048) :
     Piece (fun s => Low s ∧ ∃ x, RootIn x s) Low p (p+31) (r1+r2) 35 2 := by

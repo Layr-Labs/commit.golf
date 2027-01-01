@@ -131,21 +131,19 @@ theorem compress_cutWide (o : Oracle) {s : MachineState} {p x y n : Nat}
   rw [row.dst]
   exact ⟨pc_next pc (by omega),write_rowP _ _ ya yb _⟩
 
-private theorem cache_fixed (o : Oracle) {s : MachineState} {p : Nat} (pc : At p s)
-    (code : covers p cacheCode = true) (jump : atWord (p+6) = some (.JALR .x0 .x1 0))
+private theorem cache_fixed (o : Oracle) {s : MachineState} (pc : At 3200 s)
     (x4 : s.getReg .x4 = 92160#64) :
     FixedCut o s 10 13 0 (fun t => t = cacheState s) := by
-  refine (fixedStraight (o := o) pc code (cache_ok s)).bind
+  refine (fixedStraight (o := o) pc cache_code (cache_ok s)).bind
     (m := 4) (d := 4) (r := 0) ?_
   rintro _ ⟨pt,rfl⟩
-  exact cache_fixed_walk o (cache_walk s pt jump x4)
+  exact cache_fixed_walk o (cache_walk s pt x4)
 
 private theorem route_read (s : MachineState) (a n : Nat) :
     readBuffer (sevenRoute s) a n = readBuffer s a n := rfl
 
 theorem cached_emit (o : Oracle) (td : TD) (i : Index) {s : MachineState} {b : Nat} {fs : Fields}
-    (p : Nat) (pc : At p s) (code : covers p cacheCode = true)
-    (jump : atWord (p+6) = some (.JALR .x0 .x1 0)) (low : Low s) (k : Consts s) (pick : Chosen i s)
+    (pc : At 3200 s) (low : Low s) (k : Consts s) (pick : Chosen i s)
     (stored : Stored td s) (hint : CachedPath td o i) (stream : StreamsL 152 (shadow s) b fs)
     (room : Room b (fs++[(192+48,nodes (sparse td) o.compression (((LENGTH+i.val)/2^5) ^^^ 1))]))
     (ahead : fastEnd fs + 80 ≤ b) :
@@ -169,7 +167,7 @@ theorem cached_emit (o : Oracle) (td : TD) (i : Index) {s : MachineState} {b : N
   have args := cache_regs low k h15
   dsimp only at args
   rw [ix] at args
-  refine (cache_fixed o pc code jump k.x4).reaches.bind ?_
+  refine (cache_fixed o pc k.x4).reaches.bind ?_
   rintro _ rfl
   let t := cacheState s
   have pt : At (armHash i.val) t := by
@@ -244,7 +242,7 @@ theorem cached_pair (o : Oracle) (td : TD) (i : Index) {w : Nat} {l : List (Nat 
     (hint : CachedPath td o i) (jA : 524288 ≤ ((LENGTH+i.val)/2^4) ^^^ 1 ∧ ((LENGTH+i.val)/2^4) ^^^ 1 < LENGTH/2) :
     StageX 56 128 176 o td (fun s => PreRoot td o i w l (((LENGTH+i.val)/2^4) ^^^ 1) s ∧ Consts s)
       (fun s => ((Chosen i s ∧ s.getReg .x11 = 64 ∧ s.getReg .x13 = 0) ∧ Consts s) ∧ CachedCursors s)
-      (postAt (i.val/2%16)+32) 3251 [sibling td o i 4, sibling td o i 5] := by
+      3185 3251 [sibling td o i 4, sibling td o i 5] := by
   intro s b fs pc pre stored stream room extra
   obtain ⟨⟨L,x,hx,row,xa,xb⟩,k⟩ := pre
   have top := local_top o td i (h := 4) (by decide) (by decide)
@@ -253,19 +251,15 @@ theorem cached_pair (o : Oracle) (td : TD) (i : Index) {w : Nat} {l : List (Nat 
   rw [show ∀ (u v : Nat × Digest), fs ++ [u,v] = (fs ++ [u]) ++ [v] from fun _ _ => by simp] at room extra ⊢
   rw [fastEnd_append,fastEnd_append] at extra
   simp only [widths,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil] at extra
-  refine (root_emitA o td (p := postAt (i.val/2%16)+32) (r := 48) (j := ((LENGTH+i.val)/2^4) ^^^ 1) pc
-    (post_rootA1 _ (by exact Nat.mod_lt _ (by decide))) (post_rootAop _ (by exact Nat.mod_lt _ (by decide)))
-    (post_rootAtr _ (by exact Nat.mod_lt _ (by decide))) (post_rootA2 _ (by exact Nat.mod_lt _ (by decide)))
-    (post_rootA3 _ (by exact Nat.mod_lt _ (by decide)))
-    (by unfold postAt variantAt; have : i.val/2%16 < 16 := Nat.mod_lt _ (by decide); omega)
-    (by decide) (by decide) (by decide) stream
+  refine (root_emitA o td (p := 3185) (r := 48) (j := ((LENGTH+i.val)/2^4) ^^^ 1) pc
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide) (by decide) (by decide) (by decide) stream
     ⟨L.low.tag,hx,L.low.bytes,L.low.kind,xa,xb⟩ room.left.left (by omega) jA.1 jA.2
     (by simpa using row 0 (by decide)) (by simpa using row 1 (by decide)) top).bind ?_
   rintro t ⟨pt,kt,wt,mt⟩
   have Lt := L.move kt mt
   have ft : Frame s t := ⟨kt.save.rest,fun x _ h => mt x h⟩
-  apply (cached_emit o td i _ pt (cacheAt_code _ (by exact Nat.mod_lt _ (by decide)))
-    (cacheAt_jump _ (by exact Nat.mod_lt _ (by decide))) Lt.low (k.move ft.rest) Lt.pick (ft.stored stored) hint wt room (by
+  apply (cached_emit o td i pt Lt.low (k.move ft.rest) Lt.pick (ft.stored stored) hint wt room (by
     rw [fastEnd_append]
     simp only [widths,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil]
     omega)).imp

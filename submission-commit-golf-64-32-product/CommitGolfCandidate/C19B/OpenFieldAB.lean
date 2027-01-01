@@ -179,7 +179,7 @@ theorem spillB_frame {s : MachineState} {b x : Nat} (sl : s.getReg .x22 = bv b)
 
 /-- Field A's comparison and optional spill; the new count stays in `x2`. -/
 private theorem tail_stepA_regs {p a b u r : Nat} {s : MachineState}
-    (pc : At p s) (cov : covers p tailA = true) (bd : p+6 ≤ 22080)
+    (pc : At p s) (cov : covers p tailA = true) (bd : p+6 ≤ 4937)
     (hu : u < 64) (small : r < 64) (c : Cursor a b u s)
     (x2 : s.getReg .x2 = bv (u+r)) (k64 : s.getReg .x11 = 64) (bw : Window b) :
     Seg s (1+5*((u+r)/64)) 0 (fun v => At (p+6) v ∧ (Stable s v ∧ v.getReg .x10 = s.getReg .x10) ∧
@@ -214,7 +214,7 @@ private theorem tail_stepA_regs {p a b u r : Nat} {s : MachineState}
     exact ⟨pv,⟨st.trans hv,rfl⟩,⟨c.fast,by simpa using sv,xv⟩⟩
 
 theorem tail_stepA {p a b u r : Nat} {s : MachineState}
-    (pc : At p s) (cov : covers p tailA = true) (bd : p+6 ≤ 22080)
+    (pc : At p s) (cov : covers p tailA = true) (bd : p+6 ≤ 4937)
     (hu : u < 64) (small : r < 64) (c : Cursor a b u s)
     (x2 : s.getReg .x2 = bv (u+r)) (k64 : s.getReg .x11 = 64) (bw : Window b) :
     Seg s (1+5*((u+r)/64)) 0 (fun v => At (p+6) v ∧ Stable s v ∧
@@ -223,7 +223,7 @@ theorem tail_stepA {p a b u r : Nat} {s : MachineState}
 
 /-- Field B's comparison and optional spill; the new count ends in `x23`. -/
 private theorem tail_stepB_regs {p a b u r : Nat} {s : MachineState}
-    (pc : At p s) (cov : covers p tailB = true) (bd : p+6 ≤ 22080)
+    (pc : At p s) (cov : covers p tailB = true) (bd : p+6 ≤ 4937)
     (hu : u < 64) (small : r < 64) (c : CursorX a b u s)
     (x23 : s.getReg .x23 = bv (u+r)) (k64 : s.getReg .x11 = 64) (bw : Window b) :
     Seg s (1+5*((u+r)/64)) 0 (fun v => At (p+6) v ∧ (Stable s v ∧ v.getReg .x10 = s.getReg .x10 ∧ v.getReg .x27 = s.getReg .x27) ∧
@@ -258,7 +258,7 @@ private theorem tail_stepB_regs {p a b u r : Nat} {s : MachineState}
     exact ⟨pv,⟨st.trans hv,rfl,rfl⟩,⟨c.fast,by simpa using sv,xv⟩⟩
 
 theorem tail_stepB {p a b u r : Nat} {s : MachineState}
-    (pc : At p s) (cov : covers p tailB = true) (bd : p+6 ≤ 22080)
+    (pc : At p s) (cov : covers p tailB = true) (bd : p+6 ≤ 4937)
     (hu : u < 64) (small : r < 64) (c : CursorX a b u s)
     (x23 : s.getReg .x23 = bv (u+r)) (k64 : s.getReg .x11 = 64) (bw : Window b) :
     Seg s (1+5*((u+r)/64)) 0 (fun v => At (p+6) v ∧ Stable s v ∧
@@ -266,7 +266,7 @@ theorem tail_stepB {p a b u r : Nat} {s : MachineState}
   (tail_stepB_regs pc cov bd hu small c x23 k64 bw).imp fun _ h => ⟨h.1,h.2.1.1,h.2.2⟩
 
 theorem field_stepA {p a d b u y r : Nat} {s : MachineState}
-    (pc : At p s) (cov : covers p (fieldA d r) = true) (bd : p+16 ≤ 22080)
+    (pc : At p s) (cov : covers p (fieldA d r) = true) (bd : p+16 ≤ 4937)
     (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
     (c : Cursor a b u s) (hy : s.getReg .x27 = bv y) (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (bw : Window b)
     (yw : Readable y) :
@@ -321,7 +321,7 @@ theorem firstA32 {s : MachineState} {a d b u y r p : Nat}
   exact ⟨pt,⟨⟨frameA32 r c.fast aw ds,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl⟩,⟨c.fast,c.slow,c.used⟩,unused⟩
 
 theorem field_stepA32 {p a d b u y r : Nat} {s : MachineState}
-    (pc : At p s) (cov : covers p (fieldA32 d r) = true) (bd : p+16 ≤ 22080)
+    (pc : At p s) (cov : covers p (fieldA32 d r) = true) (bd : p+16 ≤ 4937)
     (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
     (c : Cursor a b u s) (hy : s.getReg .x27 = bv y) (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (bw : Window b)
     (yw : Readable (y+32)) :
@@ -336,7 +336,7 @@ theorem field_stepA32 {p a d b u y r : Nat} {s : MachineState}
   exact ⟨pv,⟨keep.trans sv,v6.trans k6⟩,cv⟩
 
 theorem field_stepB {p a d b u y r : Nat} {s : MachineState}
-    (pc : At p s) (cov : covers p (fieldB d r) = true) (bd : p+16 ≤ 22080)
+    (pc : At p s) (cov : covers p (fieldB d r) = true) (bd : p+16 ≤ 4937)
     (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
     (c : CursorX a b u s) (hy : s.getReg .x3 = bv y) (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (bw : Window b)
     (yw : Readable y) :
