@@ -575,16 +575,17 @@ private theorem step_bne (r1 r2 : Reg) (imm : BitVec 13) (pcT pcF : Word)
     simp only [execInstrBr, hc, Bool.false_eq_true, ite_false, show ¬ (s.getReg r1 ≠ s.getReg r2) by simp [hne], pc_setPC, hfl]
 
 private theorem prop_last_3 (rem : Nat) (hrem : rem ≤ 253) (v : MachineState)
-    (pv : v.pc = wordPC 4628) (hv6 : v.getReg .x6 = BitVec.ofNat 64 (rem + 2)) (f : Nat) :
+    (pv : v.pc = wordPC 4628) (hv6 : v.getReg .x6 = BitVec.ofNat 64 (rem + 2))
+    (hv23 : v.getReg .x23 = 1) (f : Nat) :
     ∃ w : MachineState,
-      execute img (3 + f) v true =
-        (do let z ← execute img f w true; return z.charge 3 0) ∧
+      execute img ((if rem = 0 then 3 else 2) + f) v true =
+        (do let z ← execute img f w true; return z.charge (if rem = 0 then 3 else 2) 0) ∧
       w.pc = (if rem = 0 then wordPC 4631 else wordPC 4621) ∧
       w.getReg .x6 = BitVec.ofNat 64 (rem + 1) ∧
       (∀ q : Reg, q ≠ .x6 → q ≠ .x28 → w.getReg q = v.getReg q) ∧
       w.mem = v.mem := by
   obtain ⟨v1, r0, pv1, hv1_6', hv1_keep, hv1_mem⟩ :=
-    step_addi .x6 .x6 4095 (wordPC 4629) v (2 + f)
+    step_addi .x6 .x6 4095 (wordPC 4629) v ((if rem = 0 then 2 else 1) + f)
       (by simpa [propInstrs] using fetch_prop 8 (by decide) v (by simpa using pv))
       (by rw [pv, wordPC_add4])
   have hv1_6 : v1.getReg .x6 = BitVec.ofNat 64 (rem + 1) := by
@@ -592,47 +593,65 @@ private theorem prop_last_3 (rem : Nat) (hrem : rem ≤ 253) (v : MachineState)
     apply BitVec.eq_of_toNat_eq
     have : signExtend12 (4095 : BitVec 12) = BitVec.ofNat 64 (2^64 - 1) := by decide
     rw [this, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]; omega
-  obtain ⟨v2, r1, pv2, hv2_28', hv2_keep, hv2_mem⟩ :=
-    step_addi .x28 .x0 1 (wordPC 4630) v1 (1 + f)
+  have hv1_23 : v1.getReg .x23 = 1 := (hv1_keep .x23 (by decide)).trans hv23
+  obtain ⟨v2, r1, pv2, hv2_keep, hv2_mem⟩ :=
+    step_bne .x6 .x23 8160 (wordPC 4621) (wordPC 4630) v1 ((if rem = 0 then 1 else 0) + f)
       (by simpa [propInstrs] using fetch_prop 9 (by decide) v1 pv1)
+      (by rw [pv1]; decide)
       (by rw [pv1, wordPC_add4])
   have hv2_6 : v2.getReg .x6 = BitVec.ofNat 64 (rem + 1) :=
-    (hv2_keep .x6 (by decide)).trans hv1_6
-  have hv2_28 : v2.getReg .x28 = 1#64 := by
-    rw [hv2_28', ite_eq_right (by decide : Reg.x28 ≠ .x0), getReg_x0 v1]; decide
-  obtain ⟨v3, r2, pv3, hv3_keep, hv3_mem⟩ :=
-    step_bne .x6 .x28 8156 (wordPC 4621) (wordPC 4631) v2 f
-      (by simpa [propInstrs] using fetch_prop 10 (by decide) v2 pv2)
-      (by rw [pv2]; decide)
-      (by rw [pv2, wordPC_add4])
-  have hw_pc : v3.pc = if rem = 0 then wordPC 4631 else wordPC 4621 := by
-    rw [pv3]
+    (hv2_keep .x6).trans hv1_6
+  have hw_pc : v2.pc = if rem = 0 then wordPC 4630 else wordPC 4621 := by
+    rw [pv2]
     by_cases hz : rem = 0
-    · subst hz; simp [hv2_6, hv2_28]
-    · have hne : v2.getReg .x6 ≠ v2.getReg .x28 := by
-        rw [hv2_6, hv2_28]; intro h; have := congrArg BitVec.toNat h
-        rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : rem + 1 < 2^64), show (1#64).toNat = 1 from rfl] at this; omega
+    · subst rem; simp [hv1_6, hv1_23]
+    · have hne : v1.getReg .x6 ≠ v1.getReg .x23 := by
+        rw [hv1_6, hv1_23]; intro h; have := congrArg BitVec.toNat h
+        simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : rem + 1 < 2^64)] at this
+        norm_num at this
+        exact hz this
       simp [hz, hne]
-  refine ⟨v3, ?_, hw_pc,
-    (hv3_keep .x6).trans hv2_6,
-    fun q h6 h28 => (hv3_keep q).trans ((hv2_keep q h28).trans (hv1_keep q h6)),
-    hv3_mem.trans (hv2_mem.trans hv1_mem)⟩
-  rw [show 3 + f = 1 + (2 + f) by omega, r0, show 2 + f = 1 + (1 + f) by omega, r1, r2]
-  simp only [bind_assoc, pure_bind]
-  apply bind_congr; intro z; apply congrArg Pure.pure; cases z; simp [Execution.charge]; omega
+  by_cases hz : rem = 0
+  · subst rem
+    let v3 := execInstrBr v2 (.JAL .x0 4)
+    have pv3 : v3.pc = wordPC 4631 := by
+      simp only [v3, execInstrBr, pc_setPC, hw_pc, if_pos rfl]
+      decide
+    have r2 : execute img (1 + f) v2 true =
+        (do let z ← execute img f v3 true; return z.charge 1 0) :=
+      step1 (by simpa [propInstrs, v3] using fetch_prop 10 (by decide) v2 (by simpa using hw_pc))
+        (ord_step trivial rfl) f
+    have hv3_keep (q : Reg) : v3.getReg q = v2.getReg q := by
+      simp [v3, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any]
+    refine ⟨v3, ?_, by simpa using pv3, hv2_6,
+      fun q h6 h28 => (hv3_keep q).trans ((hv2_keep q).trans (hv1_keep q h6)),
+      (mem_keep_op v2 (.JAL .x0 4) trivial).trans (hv2_mem.trans hv1_mem)⟩
+    norm_num1 at r0 r1 ⊢
+    simp only [ite_true] at r0 r1 ⊢
+    rw [show 3 + f = 1 + (2 + f) by omega, r0,
+      show 2 + f = 1 + (1 + f) by omega, r1, r2]
+    simp only [bind_assoc, pure_bind]
+    apply bind_congr; intro z; apply congrArg Pure.pure; cases z; simp [Execution.charge]; omega
+  · refine ⟨v2, ?_, by simpa [hz] using hw_pc, hv2_6,
+      fun q h6 _ => (hv2_keep q).trans (hv1_keep q h6), hv2_mem.trans hv1_mem⟩
+    simp only [hz, if_false, Nat.zero_add] at r0 r1 ⊢
+    rw [show 2 + f = 1 + (1 + f) by omega, r0, r1]
+    simp only [bind_assoc, pure_bind]
+    apply bind_congr; intro z; apply congrArg Pure.pure; cases z; simp [Execution.charge]; omega
 
 private theorem prop_step (mBase : Nat) (hmfit : mBase + 512 ≤ MEMORY_BYTES)
     (rem : Nat) (hrem : rem ≤ 253) (u : MachineState) (mu : Nat → Bool)
     (pu : u.pc = wordPC 4621)
     (hu26 : u.getReg .x26 = BitVec.ofNat 64 mBase)
     (hu6 : u.getReg .x6 = BitVec.ofNat 64 (rem + 2))
+    (hu23 : u.getReg .x23 = 1)
     (hpar' : ∀ n, rem + 3 ≤ n → n < 256 → mu n = (mu (2 * n) || mu (2 * n + 1)))
     (hb' : ∀ n, rem + 3 ≤ n → n < 512 →
       u.getByte (BitVec.ofNat 64 (mBase + n)) = if mu n then 1 else 0)
     (f : Nat) :
     ∃ u10 : MachineState, ∃ mu' : Nat → Bool,
-      execute img (10 + f) u true =
-        (do let z ← execute img f u10 true; return z.charge 10 0) ∧
+      execute img ((if rem = 0 then 10 else 9) + f) u true =
+        (do let z ← execute img f u10 true; return z.charge (if rem = 0 then 10 else 9) 0) ∧
       u10.pc = (if rem = 0 then wordPC 4631 else wordPC 4621) ∧
       u10.getReg .x26 = BitVec.ofNat 64 mBase ∧
       u10.getReg .x6 = BitVec.ofNat 64 (rem + 1) ∧
@@ -643,9 +662,10 @@ private theorem prop_step (mBase : Nat) (hmfit : mBase + 512 ≤ MEMORY_BYTES)
       (∀ q : Reg, q ≠ .x6 → q ≠ .x7 → q ≠ .x28 → q ≠ .x31 → u10.getReg q = u.getReg q) ∧
       (∀ a : Word, alignToDword (BitVec.ofNat 64 (mBase + (rem + 2))) ≠ a → u10.getMem a = u.getMem a) := by
   obtain ⟨u7, hrun7, pu7, hu7_6, hu7_byte, hu7_keep, hu7_mem⟩ :=
-    prop_first_7 mBase hmfit rem hrem u mu pu hu26 hu6 hb' (3 + f)
+    prop_first_7 mBase hmfit rem hrem u mu pu hu26 hu6 hb' ((if rem = 0 then 3 else 2) + f)
   obtain ⟨u10, hrun3, pu10, hu10_6, hu10_keep3, hu10_mem⟩ :=
-    prop_last_3 rem hrem u7 pu7 hu7_6 f
+    prop_last_3 rem hrem u7 pu7 hu7_6
+      ((hu7_keep .x23 (by decide) (by decide) (by decide)).trans hu23) f
   let idx := rem + 2
   let mu' : Nat → Bool := fun n => if n = idx then (mu (2 * idx) || mu (2 * idx + 1)) else mu n
   have hkeep : ∀ q : Reg, q ≠ .x6 → q ≠ .x7 → q ≠ .x28 → q ≠ .x31 → u10.getReg q = u.getReg q :=
@@ -668,21 +688,22 @@ private theorem prop_step (mBase : Nat) (hmfit : mBase + 512 ≤ MEMORY_BYTES)
     fun a ha => by
       rw [show u10.getMem a = u7.getMem a by simp only [MachineState.getMem, hu10_mem]]
       exact hu7_mem a ha⟩
-  rw [show 10 + f = 7 + (3 + f) by omega, hrun7, hrun3]
+  rw [show (if rem = 0 then 10 else 9) + f = 7 + ((if rem = 0 then 3 else 2) + f) by by_cases h : rem = 0 <;> simp [h] <;> omega, hrun7, hrun3]
   simp only [bind_assoc, pure_bind]
-  apply bind_congr; intro z; apply congrArg Pure.pure; cases z; simp [Execution.charge]; omega
+  apply bind_congr; intro z; apply congrArg Pure.pure; cases z; simp [Execution.charge]; split <;> omega
 
 theorem prop_loop_run (s : MachineState) (mBase : Nat)
     (hmfit : mBase + 512 ≤ MEMORY_BYTES)
     (h26 : s.getReg .x26 = BitVec.ofNat 64 mBase)
+    (h23 : s.getReg .x23 = 1)
     (hpc : s.pc = wordPC 4620)
     (ms : Nat → Bool)
     (hleaf : ∀ n, 256 ≤ n → n < 512 →
       s.getByte (BitVec.ofNat 64 (mBase + n)) = if ms n then 1 else 0)
     (fuel : Nat) :
     ∃ t : MachineState, ∃ ms' : Nat → Bool,
-      execute img (2541 + fuel) s true =
-        (do let z ← execute img fuel t true; return z.charge 2541 0) ∧
+      execute img (2288 + fuel) s true =
+        (do let z ← execute img fuel t true; return z.charge 2288 0) ∧
       t.pc = wordPC 4631 ∧
       (∀ n, 256 ≤ n → n < 512 → ms' n = ms n) ∧
       (∀ n, 2 ≤ n → n < 256 → ms' n = (ms' (2 * n) || ms' (2 * n + 1))) ∧
@@ -695,13 +716,14 @@ theorem prop_loop_run (s : MachineState) (mBase : Nat)
       u.pc = wordPC 4621 →
       u.getReg .x26 = BitVec.ofNat 64 mBase →
       u.getReg .x6 = BitVec.ofNat 64 (rem + 1) →
+      u.getReg .x23 = 1 →
       (∀ n, 256 ≤ n → n < 512 → mu n = ms n) →
       (∀ n, rem + 2 ≤ n → n < 256 → mu n = (mu (2 * n) || mu (2 * n + 1))) →
       (∀ n, rem + 2 ≤ n → n < 512 →
         u.getByte (BitVec.ofNat 64 (mBase + n)) = if mu n then 1 else 0) →
       ∀ f, ∃ t : MachineState, ∃ ms' : Nat → Bool,
-        execute img (10 * rem + f) u true =
-          (do let z ← execute img f t true; return z.charge (10 * rem) 0) ∧
+        execute img (9 * rem + 1 + f) u true =
+          (do let z ← execute img f t true; return z.charge (9 * rem + 1) 0) ∧
         t.pc = wordPC 4631 ∧
         (∀ n, 256 ≤ n → n < 512 → ms' n = ms n) ∧
         (∀ n, 2 ≤ n → n < 256 → ms' n = (ms' (2 * n) || ms' (2 * n + 1))) ∧
@@ -714,24 +736,27 @@ theorem prop_loop_run (s : MachineState) (mBase : Nat)
     induction rem with
     | zero => intro h1; omega
     | succ rem ih =>
-      intro _ hrem u mu pu hu26 hu6 hleaf' hpar' hb' f
+      intro _ hrem u mu pu hu26 hu6 hu23 hleaf' hpar' hb' f
       cases rem with
       | zero =>
         obtain ⟨u10, mu', hrun, hpc', _, _, hl', hp', hb'', hk', hm'⟩ :=
-          prop_step mBase hmfit 0 (by decide) u mu pu hu26 hu6 hpar' hb' f
+          prop_step mBase hmfit 0 (by decide) u mu pu hu26 hu6 hu23 hpar' hb' f
         exact ⟨u10, mu', by simpa using hrun, by simpa using hpc',
           fun n a b => (hl' n a b).trans (hleaf' n a b), hp', hb'', hk',
           fun a ha => hm' a (ha 2 (by omega) (by omega))⟩
       | succ rem' =>
         obtain ⟨u10, mu', hrun1, hpc', hu10_26, hu10_6, hl', hp', hb'', hk', hm'⟩ :=
-          prop_step mBase hmfit (rem' + 1) (by omega) u mu pu hu26 hu6 hpar' hb' (10 * (rem' + 1) + f)
+          prop_step mBase hmfit (rem' + 1) (by omega) u mu pu hu26 hu6 hu23 hpar' hb' (9 * (rem' + 1) + 1 + f)
         obtain ⟨t, ms', hrun2, hpt, hl, hp, hb, hk, hm⟩ :=
           ih (by omega) (by omega) u10 mu' (by simpa using hpc') hu10_26 hu10_6
+            ((hk' .x23 (by decide) (by decide) (by decide) (by decide)).trans hu23)
             (fun n a b => (hl' n a b).trans (hleaf' n a b)) hp' hb'' f
         refine ⟨t, ms', ?_, hpt, hl, hp, hb,
           fun q h6 h7 h28 h31 => (hk q h6 h7 h28 h31).trans (hk' q h6 h7 h28 h31),
           fun a ha => (hm a (fun n a1 a2 => ha n a1 (by omega))).trans (hm' a (ha (rem' + 3) (by omega) (by omega)))⟩
-        rw [show 10 * (rem' + 2) + f = 10 + (10 * (rem' + 1) + f) by omega, hrun1, hrun2]
+        rw [show 9 * (rem' + 2) + 1 + f = 9 + (9 * (rem' + 1) + 1 + f) by omega]
+        simp only [show ¬ rem' + 1 = 0 by omega, if_false] at hrun1
+        rw [hrun1, hrun2]
         simp only [bind_assoc, pure_bind]
         apply bind_congr; intro z; apply congrArg Pure.pure; cases z; simp [Execution.charge]; omega
   let s1 := execInstrBr s (.ADDI .x6 .x0 255)
@@ -743,6 +768,7 @@ theorem prop_loop_run (s : MachineState) (mBase : Nat)
         simp only [s1, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any,
           ne_eq, reduceCtorEq, not_false_eq_true, and_self, ite_true]
         rw [show s.getReg .x0 = 0#64 from rfl]; decide)
+      ((reg_keep_op .x23 s _ (by decide)).trans h23)
       (fun _ _ _ => rfl) (fun _ a b => by omega) (fun n a b => by
         have hm1 : s1.mem = s.mem := mem_keep_op s _ (by decide)
         rw [show s1.getByte (BitVec.ofNat 64 (mBase + n)) = s.getByte (BitVec.ofNat 64 (mBase + n))
@@ -754,9 +780,9 @@ theorem prop_loop_run (s : MachineState) (mBase : Nat)
     fun a ha => (hm a (fun n a1 a2 => ha n a1 (by omega))).trans (by
       have hm1 : s1.mem = s.mem := mem_keep_op s _ (by decide)
       simp only [MachineState.getMem, hm1])⟩
-  have r0 : execute img (1 + (2540 + fuel)) s true = (do let z ← execute img (2540 + fuel) s1 true; return z.charge 1 0) :=
-    step1 (by simpa [propInstrs] using fetch_prop 0 (by decide) s (by simpa using hpc)) (ord_step trivial rfl) (2540 + fuel)
-  rw [show 2541 + fuel = 1 + (2540 + fuel) by omega, r0, show 2540 = 10 * 254 by decide, hrun]
+  have r0 : execute img (1 + (2287 + fuel)) s true = (do let z ← execute img (2287 + fuel) s1 true; return z.charge 1 0) :=
+    step1 (by simpa [propInstrs] using fetch_prop 0 (by decide) s (by simpa using hpc)) (ord_step trivial rfl) (2287 + fuel)
+  rw [show 2288 + fuel = 1 + (2287 + fuel) by omega, r0, show 2287 = 9 * 254 + 1 by decide, hrun]
   simp only [bind_assoc, pure_bind]
   apply bind_congr; intro z; apply congrArg Pure.pure; cases z; simp [Execution.charge]; omega
 

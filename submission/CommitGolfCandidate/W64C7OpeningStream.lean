@@ -129,7 +129,7 @@ def bandBInstrs : List Instr :=
 def propInstrs : List Instr :=
   [.ADDI .x6 .x0 255, .SLLI .x7 .x6 1, .ADD .x7 .x26 .x7, .LBU .x31 .x7 0,
    .LBU .x28 .x7 1, .OR .x31 .x31 .x28, .ADD .x7 .x26 .x6, .SB .x7 .x31 0,
-   .ADDI .x6 .x6 4095, .ADDI .x28 .x0 1, .BNE .x6 .x28 8156]
+   .ADDI .x6 .x6 4095, .BNE .x6 .x23 8160, .JAL .x0 4]
 
 def capInstrs (lo hi tailW : Nat) : List Instr :=
   [.ADDI .x6 .x0 (BitVec.ofNat 12 lo), .ADDI .x18 .x0 (BitVec.ofNat 12 hi),
