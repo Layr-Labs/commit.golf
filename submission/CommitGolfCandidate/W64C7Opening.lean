@@ -14,10 +14,10 @@ Proves for `Artifact.submission`:
 - `K = 0`: delegates to `W64.OpeningZero` (`11` cycles, `0` calls, `proof = []`).
 - `K > 0`: `W64.OpenRun.replay_run` → `OpenPre.epi10_run` (`10`) → `OpenLoops.init_stream_run` (`14`)
   → `K` × (`OpenPre.head_inv_post_run` [`22`, `1` call] → `OpenPre.chain_run_c7` [`≤ 279`, `≤ 34` calls]
-           → `OpenPre.salt4_writer75_run` [`79`] → `OpenBandB.bandB_run` [`bandBTotal 0 128 = 23180`])
+           → `OpenPre.salt4_writer75_run` [`79`] → `OpenBandB.bandB_run` [`bandBTotal 0 128 = 22156`])
   → `OpenLoops.prop_loop_run` (`1782`) → `CapRun.cap_loop_run` (`4631/256/512/37` + `4702/2/256/46`, `≤ 10234`)
   → `OpenLoops.flush_loop_run` (`≤ 66`).
-- Worst-case `K = 128`: `cycles ≤ 151813`, `proofBytes ≤ 71544`, `oracleCalls ≤ 97 * K` (`86 * K`).
+- Worst-case `K = 128`: `cycles ≤ 150277`, `proofBytes ≤ 71544`, `oracleCalls ≤ 97 * K` (`86 * K`).
 - Exact `fixedOracleRun` output equals `(honestView c7BuilderReal ...).2` under `C7Retained`.
 -/
 namespace CommitGolfCandidate.W64C7.OpenRun
@@ -45,12 +45,12 @@ attribute [local irreducible] ArtifactEncoding.decode execute readBuffer writeBi
 abbrev proofBaseC7 : Nat := 13824430176
 abbrev heapBaseC7 : Nat := 4294971424
 abbrev markBaseC7 : Nat := 4096
-abbrev MAX_OPEN_CYCLES : Nat := 151813
+abbrev MAX_OPEN_CYCLES : Nat := 150277
 abbrev MAX_PROOF_BYTES : Nat := 71544
 
 private def pairCost (ms : Nat → Bool) (u : Nat) : Nat :=
-  (if ms (2 * u) then 5 else if ms (2 * u + 1) then 52 else 9) +
-  (if ms (2 * u + 1) then 5 else if ms (2 * u) then 52 else 9)
+  (if ms (2 * u) then 5 else if ms (2 * u + 1) then 48 else 9) +
+  (if ms (2 * u + 1) then 5 else if ms (2 * u) then 48 else 9)
 
 private def pairBit (ms : Nat → Bool) (u : Nat) : Nat :=
   (if !ms (2 * u) && ms (2 * u + 1) then 1 else 0) +
@@ -108,8 +108,8 @@ private theorem subtreeCost_eq (ms : Nat → Bool) (h u : Nat) :
     simp only [List.map_cons, List.sum_cons, pow_zero, Nat.one_mul, rowSum, List.range_one,
       Nat.add_zero]
     have hpair : pairCost ms u =
-        (if ms (2 * u) then 5 else if ms (2 * u + 1) then 52 else 9) +
-        (if ms (2 * u + 1) then 5 else if ms (2 * u) then 52 else 9) := rfl
+        (if ms (2 * u) then 5 else if ms (2 * u + 1) then 48 else 9) +
+        (if ms (2 * u + 1) then 5 else if ms (2 * u) then 48 else 9) := rfl
     have hmerge : ∀ (ds : List Nat),
         (ds.map (fun d => rowSum (pairCost ms) (2 ^ d * (2 * u)) (2 ^ d))).sum +
         (ds.map (fun d => rowSum (pairCost ms) (2 ^ d * (2 * u + 1)) (2 ^ d))).sum =

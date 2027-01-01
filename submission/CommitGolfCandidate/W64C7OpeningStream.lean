@@ -96,20 +96,31 @@ theorem fetch_from_slice (start : Nat) (ops : List Instr)
   | none => simp [eq] at hbase
   | some op => cases op <;> simp_all
 
+/-- Fixed-width (`w < 64`) push with five non-flush and ten flush cycles.
+Two unreachable padding words retain the generic thirteen-word tail layout. -/
+def pushBitsFixedTail (w : Nat) : List Instr :=
+  [.SLL .x28 .x31 .x1, .OR .x4 .x4 .x28, .ADDI .x28 .x0 (BitVec.ofNat 12 (64 - w)),
+   .BLTU .x1 .x28 36, .SD .x20 .x4 0, .ADDI .x20 .x20 8,
+   .SUB .x30 .x0 .x1, .SRL .x4 .x31 .x30,
+   .ADDI .x1 .x1 (BitVec.ofNat 12 (4096 - (64 - w))), .JAL .x0 16,
+   .ADDI .x0 .x0 0, .ADDI .x0 .x0 0, .ADDI .x1 .x1 (BitVec.ofNat 12 w)]
+
+
 /-- `emit_push_bits` sequence for `1 ≤ w ≤ 64` (13 words if `w = 64`, 15 words if `w < 64`). -/
 def pushBitsInstrs (w : Nat) : List Instr :=
   (if w < 64 then [.SLLI .x31 .x31 (BitVec.ofNat 6 (64 - w)), .SRLI .x31 .x31 (BitVec.ofNat 6 (64 - w))] else []) ++
-  [.SLL .x28 .x31 .x1, .OR .x4 .x4 .x28, .ADDI .x30 .x1 (BitVec.ofNat 12 w), .ADDI .x28 .x0 64,
-   .BLTU .x30 .x28 32, .SD .x20 .x4 0, .ADDI .x20 .x20 8, .BNE .x1 .x0 12,
-   .ADDI .x4 .x0 0, .JAL .x0 12, .SUB .x28 .x28 .x1, .SRL .x4 .x31 .x28, .ANDI .x1 .x30 63]
+  (if w < 64 then pushBitsFixedTail w else
+   [.SLL .x28 .x31 .x1, .OR .x4 .x4 .x28, .ADDI .x30 .x1 (BitVec.ofNat 12 w), .ADDI .x28 .x0 64,
+    .BLTU .x30 .x28 32, .SD .x20 .x4 0, .ADDI .x20 .x20 8, .BNE .x1 .x0 12,
+    .ADDI .x4 .x0 0, .JAL .x0 12, .SUB .x28 .x28 .x1, .SRL .x4 .x31 .x28, .ANDI .x1 .x30 63])
 
-/-- Full-word push specialized for `w = 64`. Only eight words execute; the three
+/-- Full-word push specialized for `w = 64`. Four words execute at zero residue and seven otherwise; the three
 padding words are unreachable and preserve the original thirteen-word layout. -/
 def pushBits64Instrs : List Instr :=
-  [.SLL .x28 .x31 .x1, .OR .x4 .x4 .x28, .ADDI .x28 .x0 64,
-   .SD .x20 .x4 0, .ADDI .x20 .x20 8, .BNE .x1 .x0 24,
-   .ADDI .x4 .x0 0, .JAL .x0 24, .ADDI .x0 .x0 0, .ADDI .x0 .x0 0,
-   .ADDI .x0 .x0 0, .SUB .x28 .x28 .x1, .SRL .x4 .x31 .x28]
+  [.BNE .x1 .x0 28, .SD .x20 .x31 0, .ADDI .x20 .x20 8, .JAL .x0 40,
+   .ADDI .x0 .x0 0, .ADDI .x0 .x0 0, .ADDI .x0 .x0 0,
+   .SUB .x30 .x0 .x1, .SLL .x28 .x31 .x1, .OR .x4 .x4 .x28,
+   .SD .x20 .x4 0, .ADDI .x20 .x20 8, .SRL .x4 .x31 .x30]
 
 def initStreamInstrs : List Instr :=
   [.ADDI .x25 .x9 0, .XOR .x9 .x9 .x26, .ADDI .x1 .x0 0, .ADDI .x4 .x0 0,

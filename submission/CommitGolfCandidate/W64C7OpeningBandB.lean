@@ -9,8 +9,8 @@ Proves:
   - appends `bandBTailsBits heap pos` (`334` bits) to `BitBuf` at `outBase = proofBase + 488 * K`
   - sets `mark[256 + pos / 65536] = 1`
   - advances `x21 += 488`, `x8 += 8`
-  - exact cycle count `bandBCyc (bs0.length % 64)` (`180..185` cycles/pos)
-- `bandBTotal 0 128 = 23180` (kernel-verified exact sum across 128 positions starting at bit offset 0)
+  - exact cycle count `bandBCyc (bs0.length % 64)` (`172..177` cycles/pos)
+- `bandBTotal 0 128 = 22156` (kernel-verified exact sum across 128 positions starting at bit offset 0)
 -/
 namespace CommitGolfCandidate.W64C7.OpenBandB
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp
@@ -28,7 +28,7 @@ attribute [local irreducible] ArtifactEncoding.decode execute readBuffer writeBi
 /-! ### Exact cycle counts -/
 
 def bandBStepCyc (j r : Nat) : Nat :=
-  10 + (if j % 2 == 1 then 1 else 0) + 2 + (if r + tailW.getD j 0 < 64 then 6 else 11)
+  10 + (if j % 2 == 1 then 1 else 0) + 2 + (if r + tailW.getD j 0 < 64 then 5 else 10)
 
 def bandBCycFrom : Nat → Nat → Nat → Nat
   | _, 0, _ => 0
@@ -42,13 +42,13 @@ def bandBTotal : Nat → Nat → Nat
   | _, 0 => 0
   | r, n + 1 => bandBCyc r + bandBTotal ((r + 334) % 64) n
 
-theorem bandBTotal_128 : bandBTotal 0 128 = 23180 := by decide
+theorem bandBTotal_128 : bandBTotal 0 128 = 22156 := by decide
 
-theorem bandBCyc_le (r : Nat) (hr : r < 64) : bandBCyc r ≤ 185 := by
-  have hall : (List.range 64).all (fun k => decide (bandBCyc k ≤ 185)) = true := by decide
+theorem bandBCyc_le (r : Nat) (hr : r < 64) : bandBCyc r ≤ 177 := by
+  have hall : (List.range 64).all (fun k => decide (bandBCyc k ≤ 177)) = true := by decide
   exact of_decide_eq_true ((List.all_eq_true.mp hall) r (List.mem_range.mpr hr))
 
-theorem bandBCyc_mod_le (r : Nat) : bandBCyc (r % 64) ≤ 185 :=
+theorem bandBCyc_mod_le (r : Nat) : bandBCyc (r % 64) ≤ 177 :=
   bandBCyc_le (r % 64) (Nat.mod_lt r (by decide))
 
 theorem bandB_tail_sum (r : Nat) :

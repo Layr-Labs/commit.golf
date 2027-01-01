@@ -146,7 +146,7 @@ theorem patch_fetch_sub (off : Nat) (ops : List Instr)
   rwa [hget] at f
 
 theorem pushBits_len (w : Nat) : (pushBitsInstrs w).length = if w < 64 then 15 else 13 := by
-  unfold pushBitsInstrs; split <;> simp
+  unfold pushBitsInstrs; split <;> simp [pushBitsFixedTail]
 
 theorem seq2_exec {s : MachineState} {op0 op1 : Instr} {a b : Nat}
     (r0 : ∀ k, execute img (a + k) s true =
@@ -537,6 +537,260 @@ private theorem push_tail_run (startPC w : Nat) (hw1 : 1 ≤ w) (hw64 : w ≤ 64
           simp only [bind_assoc, pure_bind]
           apply bind_congr; intro z; apply congrArg Pure.pure; cases z; simp [Execution.charge]; omega)
 
+theorem push_fixed_tail_run (startPC w : Nat) (hw1 : 1 ≤ w) (hw64 : w < 64)
+    (base : Nat) (bs bits : List Bool) (hlen : bits.length = w)
+    (s : MachineState) (hb : BitBuf s base bs)
+    (hfit2 : base + 8 * ((bs.length + w + 63) / 64) + 64 ≤ MEMORY_BYTES)
+    (hx31 : s.getReg .x31 = pack64 bits)
+    (hpc : s.pc = wordPC startPC)
+    (hf : ∀ j < 13, ∀ x, x.pc = wordPC (startPC + j) →
+      fetch img x = some (.base ((pushBitsFixedTail w).getD j .EBREAK))) :
+    ∃ t : MachineState, ∃ cyc : Nat,
+      cyc = (if bs.length % 64 + w < 64 then 5 else 10) ∧
+      (∀ fuel, execute img (cyc + fuel) s true =
+        (do let z ← execute img fuel t true; return z.charge cyc 0)) ∧
+      BitBuf t base (bs ++ bits) ∧
+      t.pc = wordPC (startPC + 13) ∧
+      (∀ q : Reg, q ≠ .x1 → q ≠ .x4 → q ≠ .x20 → q ≠ .x28 → q ≠ .x30 → q ≠ .x31 →
+        t.getReg q = s.getReg q) ∧
+      (∀ a : Word, (bs.length % 64 + w < 64 ∨ a ≠ BitVec.ofNat 64 (base + 8 * (bs.length / 64))) →
+        t.getMem a = s.getMem a) := by
+  have hr := Nat.mod_lt bs.length (by decide : 0 < 64)
+  set r := bs.length % 64
+  set q := bs.length / 64
+  set s1 := execInstrBr s (.SLL .x28 .x31 .x1)
+  set s2 := execInstrBr s1 (.OR .x4 .x4 .x28)
+  set s3 := execInstrBr s2 (.ADDI .x28 .x0 (BitVec.ofNat 12 (64 - w)))
+  set s4 := execInstrBr s3 (.BLTU .x1 .x28 36)
+  have ps1 : s1.pc = wordPC (startPC + 1) := by rw [ord_pc_add trivial, hpc, wordPC_add4]
+  have ps2 : s2.pc = wordPC (startPC + 2) := by rw [ord_pc_add trivial, ps1, wordPC_add4]
+  have ps3 : s3.pc = wordPC (startPC + 3) := by rw [ord_pc_add trivial, ps2, wordPC_add4]
+  have hs1_28 : s1.getReg .x28 = pack64 bits <<< r := by
+    simp only [s1, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hx31, hb.x1,
+      ne_eq, reduceCtorEq, not_false_eq_true, and_self, ite_true]
+    change pack64 bits <<< ((BitVec.ofNat 64 r).toNat % 64) = _
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : r < 2^64), Nat.mod_eq_of_lt hr]
+  have hs2_4 : s2.getReg .x4 = pack64 (bs.drop (64 * q)) ||| (pack64 bits <<< r) := by
+    rw [show s2.getReg .x4 = s1.getReg .x4 ||| s1.getReg .x28 by
+      simp only [s2, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any,
+        ne_eq, reduceCtorEq, not_false_eq_true, and_self, ite_true], hs1_28]
+    simp only [s1, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hb.x4,
+      ne_eq, reduceCtorEq, not_false_eq_true, and_false, ite_false]
+    rfl
+  have hs3_28 : s3.getReg .x28 = BitVec.ofNat 64 (64 - w) := by
+    rw [show s3.getReg .x28 = s2.getReg .x0 + signExtend12 (BitVec.ofNat 12 (64-w)) by
+      simp [s3, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any]]
+    rw [show s2.getReg .x0 = 0#64 from rfl, BitVec.zero_add, signExtend12_ofNat_lt _ (by omega)]
+  have hs3_1 : s3.getReg .x1 = BitVec.ofNat 64 r := by
+    simp only [s3, s2, s1, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hb.x1,
+      ne_eq, reduceCtorEq, not_false_eq_true, and_false, ite_false]
+    rfl
+  have hs3_4 : s3.getReg .x4 = pack64 (bs.drop (64 * q)) ||| (pack64 bits <<< r) := by
+    simp only [s3, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hs2_4,
+      ne_eq, reduceCtorEq, not_false_eq_true, and_false, ite_false]
+  have hs3_20 : s3.getReg .x20 = BitVec.ofNat 64 (base + 8 * q) := by
+    simp only [s3, s2, s1, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hb.x20,
+      ne_eq, reduceCtorEq, not_false_eq_true, and_false, ite_false]
+    rfl
+  have hs3_31 : s3.getReg .x31 = pack64 bits := by
+    simp only [s3, s2, s1, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hx31,
+      ne_eq, reduceCtorEq, not_false_eq_true, and_false, ite_false]
+  have hs3_mem : s3.mem = s.mem := by simp only [s3, s2, s1, execInstrBr]; rfl
+  have hs3_keep (reg : Reg) (h1 : reg ≠ .x1) (h4 : reg ≠ .x4) (h20 : reg ≠ .x20)
+      (h28 : reg ≠ .x28) (h30 : reg ≠ .x30) (h31 : reg ≠ .x31) : s3.getReg reg = s.getReg reg := by
+    simp only [s3, s2, s1, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any,
+      h4, h28, and_false, ite_false]
+  have hpre : ∀ k, execute img (4 + k) s true =
+      (do let z ← execute img k s4 true; return z.charge 4 0) := by
+    intro k
+    have r0 := step1 (by simpa [pushBitsFixedTail] using hf 0 (by decide) s (by simpa using hpc)) (ord_step trivial rfl) (3 + k)
+    have r1 := step1 (by simpa [pushBitsFixedTail] using hf 1 (by decide) s1 ps1) (ord_step trivial rfl) (2 + k)
+    have r2 := step1 (by simpa [pushBitsFixedTail] using hf 2 (by decide) s2 ps2) (ord_step trivial rfl) (1 + k)
+    have r3 := step1 (by simpa [pushBitsFixedTail] using hf 3 (by decide) s3 ps3) (ord_step trivial rfl) k
+    rw [show 4 + k = 1 + (3 + k) by omega, r0,
+        show execInstrBr s (.SLL .x28 .x31 .x1) = s1 from rfl,
+        show 3 + k = 1 + (2 + k) by omega, r1,
+        show execInstrBr s1 (.OR .x4 .x4 .x28) = s2 from rfl,
+        show 2 + k = 1 + (1 + k) by omega, r2,
+        show execInstrBr s2 (.ADDI .x28 .x0 (BitVec.ofNat 12 (64-w))) = s3 from rfl, r3]
+    simp only [bind_assoc, pure_bind]
+    apply bind_congr; intro z; apply congrArg Pure.pure; cases z; simp [Execution.charge]; omega
+  have hlt_iff : BitVec.ult (s3.getReg .x1) (s3.getReg .x28) = decide (r < 64-w) := by
+    rw [hs3_1, hs3_28]; simp only [BitVec.ult, BitVec.toNat_ofNat]
+    rw [Nat.mod_eq_of_lt (by omega : r < 2^64), Nat.mod_eq_of_lt (by omega : 64-w < 2^64)]
+  have hs4_reg (reg : Reg) : s4.getReg reg = s3.getReg reg := bltu_getReg s3 .x1 .x28 reg 36
+  have hs4_mem : s4.mem = s.mem := (bltu_mem s3 .x1 .x28 36).trans hs3_mem
+  by_cases hnf : r + w < 64
+  · have hrlt : r < 64-w := by omega
+    have ps4 : s4.pc = wordPC (startPC + 12) := by
+      simp only [s4, execInstrBr, pc_setPC, hlt_iff, hrlt, decide_true, ite_true, ps3]
+      change wordPC (startPC + 3) + BitVec.ofNat 64 (4 * 9) = wordPC (startPC + 12)
+      rw [wordPC_add_k]
+    set t := execInstrBr s4 (.ADDI .x1 .x1 (BitVec.ofNat 12 w))
+    refine ⟨t, 5, by simp [r, hnf], ?_, ?_, ?_, ?_, ?_⟩
+    · intro fuel
+      rw [show 5 + fuel = 4 + (1 + fuel) by omega, hpre (1+fuel),
+          step1 (by simpa [pushBitsFixedTail] using hf 12 (by decide) s4 ps4) (ord_step trivial rfl) fuel]
+      simp only [bind_assoc, pure_bind]
+      apply bind_congr; intro z; apply congrArg Pure.pure; cases z; simp [Execution.charge]; omega
+    · have hlen_drop : (bs.drop (64*q)).length = r := by rw [List.length_drop]; omega
+      have hdiv_new : (bs ++ bits).length / 64 = q := by rw [List.length_append,hlen]; omega
+      have hmod_new : (bs ++ bits).length % 64 = r+w := by rw [List.length_append,hlen]; omega
+      have hx1_t : t.getReg .x1 = BitVec.ofNat 64 (r+w) := by
+        simp only [t, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hs4_reg, hs3_1,
+          ne_eq, reduceCtorEq, not_false_eq_true, and_self, ite_true]
+        rw [signExtend12_ofNat_lt w (by omega), ← BitVec.ofNat_add]
+      refine ⟨hb.aligned, by rw [List.length_append,hlen]; exact hfit2, ?_, ?_, ?_, ?_⟩
+      · rw [hdiv_new]; simp only [t, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any,
+          hs4_reg, hs3_20, ne_eq, reduceCtorEq, not_false_eq_true, and_false, ite_false]
+      · rw [hmod_new]; exact hx1_t
+      · rw [hdiv_new, show (bs++bits).drop (64*q)=bs.drop (64*q) ++ bits by
+          rw [List.drop_append_of_le_length (by omega)]]
+        simp only [t, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hs4_reg, hs3_4,
+          ne_eq, reduceCtorEq, not_false_eq_true, and_false, ite_false]
+        rw [← hlen_drop, pack64_append _ _ (by omega)]
+      · intro k hk; rw [hdiv_new] at hk
+        simp only [t, execInstrBr, MachineState.getMem_setPC, MachineState.getMem_setReg]
+        change s4.getMem (BitVec.ofNat 64 (base+8*k))=_
+        have hk64 : 64*(k+1) ≤ bs.length := by omega
+        rw [show s4.getMem (BitVec.ofNat 64 (base+8*k))=s.getMem (BitVec.ofNat 64 (base+8*k)) from
+          (bltu_getMem s3 .x1 .x28 36 _).trans (congrFun hs3_mem _), hb.mem k (by omega),
+          List.drop_append_of_le_length (by omega), List.take_append_of_le_length (by rw [List.length_drop];omega)]
+    · rw [ord_pc_add trivial, ps4, wordPC_add4]
+    · intro reg h1 h4 h20 h28 h30 h31
+      simp only [t, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hs4_reg,
+        h1, and_false, ite_false, hs3_keep reg h1 h4 h20 h28 h30 h31]
+    · intro a _; simp only [t, execInstrBr, MachineState.getMem_setPC, MachineState.getMem_setReg]
+      exact congrFun hs4_mem a
+  · have hge : 64 ≤ r+w := by omega
+    have hr0 : r ≠ 0 := by omega
+    have ps4 : s4.pc = wordPC (startPC + 4) := by
+      simp only [s4, execInstrBr, pc_setPC, hlt_iff, show ¬r<64-w by omega, decide_false,
+        Bool.false_eq_true, ite_false, ps3, wordPC_add4]
+    have hsd_valid : accessValid (s4.getReg .x20 + signExtend12 0) 8 = true := by
+      have ha := hb.aligned; have hf' := hb.fit
+      rw [hs4_reg, hs3_20, show signExtend12 (0:BitVec 12)=BitVec.ofNat 64 0 from by decide,BitVec.add_zero]
+      exact TwoPermutationPrototype.Opening.aligned_access _ (by omega) (by unfold MEMORY_BYTES at *;omega)
+    set s5 := execInstrBr s4 (.SD .x20 .x4 0)
+    set s6 := execInstrBr s5 (.ADDI .x20 .x20 8)
+    set s7 := execInstrBr s6 (.SUB .x30 .x0 .x1)
+    set s8 := execInstrBr s7 (.SRL .x4 .x31 .x30)
+    set s9 := execInstrBr s8 (.ADDI .x1 .x1 (BitVec.ofNat 12 (4096-(64-w))))
+    set t := execInstrBr s9 (.JAL .x0 16)
+    have ps5 : s5.pc=wordPC (startPC+5):= by rw [ord_pc_add trivial,ps4,wordPC_add4]
+    have ps6 : s6.pc=wordPC (startPC+6):= by rw [ord_pc_add trivial,ps5,wordPC_add4]
+    have ps7 : s7.pc=wordPC (startPC+7):= by rw [ord_pc_add trivial,ps6,wordPC_add4]
+    have ps8 : s8.pc=wordPC (startPC+8):= by rw [ord_pc_add trivial,ps7,wordPC_add4]
+    have ps9 : s9.pc=wordPC (startPC+9):= by rw [ord_pc_add trivial,ps8,wordPC_add4]
+    have pt : t.pc=wordPC (startPC+13):= by
+      simp only [t,execInstrBr,pc_setPC,ps9]
+      change wordPC (startPC+9)+BitVec.ofNat 64 (4*4)=wordPC (startPC+13);rw [wordPC_add_k]
+    have hs6_20 : s6.getReg .x20=BitVec.ofNat 64 (base+8*(q+1)):= by
+      simp only [s6,s5,execInstrBr,MachineState.getReg_setPC,getReg_setReg_any,
+        TwoPermutationPrototype.Opening.getReg_setMem,hs4_reg,hs3_20,
+        ne_eq,reduceCtorEq,not_false_eq_true,and_self,and_false,ite_true,ite_false]
+      rw [show (8:BitVec 12)=BitVec.ofNat 12 8 from rfl,signExtend12_ofNat_lt 8 (by decide),←BitVec.ofNat_add];congr 1
+    have hs7_30 : s7.getReg .x30=BitVec.ofNat 64 (2^64-r):= by
+      simp only [s7,s6,s5,execInstrBr,MachineState.getReg_setPC,getReg_setReg_any,
+        TwoPermutationPrototype.Opening.getReg_setMem,hs4_reg,hs3_1,
+        ne_eq,reduceCtorEq,not_false_eq_true,and_self,and_false,ite_true,ite_false]
+      apply BitVec.eq_of_toNat_eq
+      rw [BitVec.toNat_sub,show s3.getReg .x0=0#64 from rfl,BitVec.toNat_ofNat,
+        BitVec.toNat_ofNat,BitVec.toNat_ofNat]
+      simp only [Nat.zero_mod,Nat.add_zero]
+      rw [Nat.mod_eq_of_lt (by omega:r<2^64),Nat.mod_eq_of_lt (by omega:2^64-r<2^64)]
+    have h20 : t.getReg .x20=BitVec.ofNat 64 (base+8*(q+1)):= by
+      simp only [t,s9,s8,s7,execInstrBr,MachineState.getReg_setPC,getReg_setReg_any,hs6_20,
+        ne_eq,reduceCtorEq,not_false_eq_true,and_false,false_and,ite_false]
+    have hx1 : t.getReg .x1=BitVec.ofNat 64 (r+w-64):= by
+      simp only [t,s9,s8,s7,s6,s5,execInstrBr,MachineState.getReg_setPC,getReg_setReg_any,
+        TwoPermutationPrototype.Opening.getReg_setMem,hs4_reg,hs3_1,
+        ne_eq,reduceCtorEq,not_false_eq_true,and_self,and_false,false_and,ite_true,ite_false]
+      rw [signExtend12_neg (64-w) (by omega) (by omega)]
+      apply BitVec.eq_of_toNat_eq
+      rw [BitVec.toNat_add,BitVec.toNat_ofNat,BitVec.toNat_ofNat,BitVec.toNat_ofNat,
+        Nat.mod_eq_of_lt (by omega:r<2^64),Nat.mod_eq_of_lt (by omega:r+w-64<2^64)]
+      have hsum : r+(2^64-(64-w))<2^65:= by omega
+      omega
+    have h4 : t.getReg .x4=pack64 (bits.drop (64-r)):= by
+      have h31 : s7.getReg .x31=pack64 bits:= by
+        simp only [s7,s6,s5,execInstrBr,MachineState.getReg_setPC,getReg_setReg_any,
+          TwoPermutationPrototype.Opening.getReg_setMem,hs4_reg,hs3_31,
+          ne_eq,reduceCtorEq,not_false_eq_true,and_false,ite_false]
+      simp only [t,s9,s8,execInstrBr,MachineState.getReg_setPC,getReg_setReg_any,h31,hs7_30,
+        ne_eq,reduceCtorEq,not_false_eq_true,and_self,and_false,false_and,ite_true,ite_false]
+      change pack64 bits >>> ((BitVec.ofNat 64 (2^64-r)).toNat%64)=_
+      rw [BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega:2^64-r<2^64),show (2^64-r)%64=64-r by omega]
+      have hhi:=pack64_append_hi (bs.drop (64*q)) bits (by rw [List.length_drop];omega)
+        (by rw [List.length_drop];omega) (by omega)
+      simpa [show (bs.drop (64*q)).length=r by rw [List.length_drop];omega] using hhi.symm
+    have hm : ∀ a,t.getMem a=if a=BitVec.ofNat 64 (base+8*q) then
+        pack64 (bs.drop (64*q)++bits.take (64-r)) else s.getMem a:= by
+      intro a
+      simp only [t,s9,s8,s7,s6,execInstrBr,MachineState.getMem_setPC,MachineState.getMem_setReg]
+      change s5.getMem a=_
+      simp only [s5,execInstrBr,MachineState.getMem_setPC,hs4_reg,hs3_20,hs3_4,
+        show signExtend12 (0:BitVec 12)=0#64 by decide,BitVec.add_zero]
+      by_cases heq:a=BitVec.ofNat 64 (base+8*q)
+      · subst heq;rw [ite_eq_left rfl,MachineState.getMem_setMem_eq]
+        have ha:(bs.drop (64*q)).length=r:= by rw [List.length_drop];omega
+        rw [←ha];exact (pack64_append_lo64 _ _ (by omega) (by omega)).symm
+      · rw [ite_eq_right heq,MachineState.getMem_setMem_ne heq];exact congrFun hs4_mem a
+    have hkeep : ∀ reg, reg ≠ .x1 → reg ≠ .x4 → reg ≠ .x20 → reg ≠ .x28 → reg ≠ .x30 → reg ≠ .x31 →
+        t.getReg reg = s.getReg reg := by
+      intro reg h1 h4' h20' h28' h30' h31'
+      simp only [t,s9,s8,s7,s6,s5,execInstrBr,MachineState.getReg_setPC,getReg_setReg_any,
+        TwoPermutationPrototype.Opening.getReg_setMem,hs4_reg,h1,h4',h20',h28',h30',
+        ne_eq,reduceCtorEq,not_false_eq_true,not_true,and_self,and_false,false_and,ite_false,
+        hs3_keep reg h1 h4' h20' h28' h30' h31']
+    have hrun : ∀ k,execute img (6+k) s4 true=(do let z←execute img k t true;return z.charge 6 0):= by
+      intro k
+      have r5:=step1 (by simpa [pushBitsFixedTail] using hf 4 (by decide) s4 ps4)
+        (ord_step trivial (by simpa [memoryArgumentsValid,memAccess] using hsd_valid)) (5+k)
+      have r6:=step1 (by simpa [pushBitsFixedTail] using hf 5 (by decide) s5 ps5) (ord_step trivial rfl) (4+k)
+      have r7:=step1 (by simpa [pushBitsFixedTail] using hf 6 (by decide) s6 ps6) (ord_step trivial rfl) (3+k)
+      have r8:=step1 (by simpa [pushBitsFixedTail] using hf 7 (by decide) s7 ps7) (ord_step trivial rfl) (2+k)
+      have r9:=step1 (by simpa [pushBitsFixedTail] using hf 8 (by decide) s8 ps8) (ord_step trivial rfl) (1+k)
+      have r10:=step1 (by simpa [pushBitsFixedTail] using hf 9 (by decide) s9 ps9) (ord_step trivial rfl) k
+      rw [show 6+k=1+(5+k) by omega,r5,show execInstrBr s4 (.SD .x20 .x4 0#12)=s5 from rfl,
+        show 5+k=1+(4+k) by omega,r6,show execInstrBr s5 (.ADDI .x20 .x20 8#12)=s6 from rfl,
+        show 4+k=1+(3+k) by omega,r7,show execInstrBr s6 (.SUB .x30 .x0 .x1)=s7 from rfl,
+        show 3+k=1+(2+k) by omega,r8,show execInstrBr s7 (.SRL .x4 .x31 .x30)=s8 from rfl,
+        show 2+k=1+(1+k) by omega,r9,show execInstrBr s8 (.ADDI .x1 .x1 (BitVec.ofNat 12 (4096-(64-w))))=s9 from rfl,r10]
+      simp only [bind_assoc,pure_bind]
+      apply bind_congr;intro z;apply congrArg Pure.pure;cases z;simp [Execution.charge];omega
+    refine ⟨t,10,by simp[r,hnf],?_,?_,pt,hkeep,?_⟩
+    · intro fuel;rw [show 10+fuel=4+(6+fuel) by omega,hpre (6+fuel),hrun]
+      simp only [bind_assoc,pure_bind]
+      apply bind_congr;intro z;apply congrArg Pure.pure;cases z;simp [Execution.charge];omega
+    · have hdiv_new:(bs++bits).length/64=q+1:= by rw [List.length_append,hlen];omega
+      have hmod_new:(bs++bits).length%64=r+w-64:= by rw [List.length_append,hlen];omega
+      refine ⟨hb.aligned,by rw [List.length_append,hlen];exact hfit2,?_,?_,?_,?_⟩
+      · rw [hdiv_new,h20]
+      · rw [hmod_new,hx1]
+      · rw [hdiv_new,show (bs++bits).drop (64*(q+1))=bits.drop (64-r) by
+          rw [List.drop_append]
+          have h1:bs.length≤64*(q+1):= by omega
+          have h2:64*(q+1)-bs.length=64-r:= by omega
+          rw [List.drop_eq_nil_of_le h1,List.nil_append,h2],h4]
+      · intro k hk;rw [hdiv_new] at hk
+        rw [hm]
+        by_cases hkq:k=q
+        · subst hkq;rw [ite_eq_left rfl,List.drop_append_of_le_length (by omega)]
+          congr 1;rw [List.take_append (l₁:=bs.drop (64*q)) (l₂:=bits) (i:=64)];congr 1
+          · exact (List.take_of_length_le (by rw [List.length_drop];omega)).symm
+          · congr 1;rw [List.length_drop];omega
+        · have hne:BitVec.ofNat 64 (base+8*k)≠BitVec.ofNat 64 (base+8*q):= by
+            intro eq;have he:=congrArg BitVec.toNat eq;have hf':=hb.fit
+            rw [BitVec.toNat_ofNat,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by unfold MEMORY_BYTES at hf';omega),
+              Nat.mod_eq_of_lt (by unfold MEMORY_BYTES at hf';omega)] at he;omega
+          have hk64:64*(k+1)≤bs.length:= by omega
+          rw [ite_eq_right hne,hb.mem k (by omega),List.drop_append_of_le_length (by omega),
+            List.take_append_of_le_length (by rw [List.length_drop];omega)]
+    · intro a ha;rw [hm];rcases ha with hl|hne
+      · exact absurd hl hnf
+      · rw [ite_eq_right hne]
+
 theorem push_bits_run (startPC w : Nat) (hw1 : 1 ≤ w) (hw64 : w ≤ 64)
     (base : Nat) (bs : List Bool) (v : Nat)
     (s : MachineState) (hb : BitBuf s base bs)
@@ -546,7 +800,7 @@ theorem push_bits_run (startPC w : Nat) (hw1 : 1 ≤ w) (hw64 : w ≤ 64)
     (hf : ∀ j < (pushBitsInstrs w).length, ∀ x, x.pc = wordPC (startPC + j) →
       fetch img x = some (.base ((pushBitsInstrs w).getD j .EBREAK))) :
     ∃ t : MachineState, ∃ cyc : Nat,
-      cyc = (if w < 64 then 2 else 0) + (if bs.length % 64 + w < 64 then 6 else 11) ∧
+      cyc = (if w < 64 then 2 + (if bs.length % 64 + w < 64 then 5 else 10) else (if bs.length % 64 + w < 64 then 6 else 11)) ∧
       (∀ fuel, execute img (cyc + fuel) s true =
         (do let z ← execute img fuel t true; return z.charge cyc 0)) ∧
       BitBuf t base (bs ++ bitsOfNat w v) ∧
@@ -584,13 +838,13 @@ theorem push_bits_run (startPC w : Nat) (hw1 : 1 ≤ w) (hw64 : w ≤ 64)
        by simp [s2, s1, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hb.x4],
        fun k hk => by simp [s2, s1, execInstrBr, MachineState.getMem_setPC, MachineState.getMem_setReg, hb.mem k hk]⟩
     have hf_tail : ∀ j < 13, ∀ x, x.pc = wordPC (startPC + 2 + j) →
-        fetch img x = some (.base ((pushBitsTail w).getD j .EBREAK)) := by
+        fetch img x = some (.base ((pushBitsFixedTail w).getD j .EBREAK)) := by
       intro j hj x px
       have f := hf (2 + j) (by omega) x (by simpa [Nat.add_assoc] using px)
-      have heq : (pushBitsInstrs w).getD (2 + j) .EBREAK = (pushBitsTail w).getD j .EBREAK := by
-        interval_cases j <;> simp [pushBitsInstrs, hwlt, pushBitsTail]
+      have heq : (pushBitsInstrs w).getD (2 + j) .EBREAK = (pushBitsFixedTail w).getD j .EBREAK := by
+        interval_cases j <;> simp [pushBitsInstrs, hwlt, pushBitsFixedTail]
       rwa [heq] at f
-    obtain ⟨t, cyc, hcyc, hrun, hbt, hpt, hkt, hmt⟩ := push_tail_run (startPC + 2) w hw1 hw64
+    obtain ⟨t, cyc, hcyc, hrun, hbt, hpt, hkt, hmt⟩ := push_fixed_tail_run (startPC + 2) w hw1 hwlt
       base bs (bitsOfNat w v) (bitsOfNat_length w v) s2 hb2 hfit2 hs2_31 ps2 hf_tail
     refine ⟨t, 2 + cyc, by simp [hwlt, hcyc], ?_, hbt, by rw [hpt, hlenP], ?_, ?_⟩
     · intro fuel
@@ -624,8 +878,8 @@ theorem push_bits_run (startPC w : Nat) (hw1 : 1 ≤ w) (hw64 : w ≤ 64)
 
 /-! ### `capCostBound` — kernel-verified `≤ 9,718` tree DP bound for `k ≤ 128` -/
 
-/-- Eight-cycle full-word bit push. Unlike `push_bits_run`, the residual count is
-already in `x1`, so no `BLTU` or final `ANDI` is needed. -/
+/-- Full-word push with a four-cycle zero-residue path and a seven-cycle
+nonzero-residue path. The thirteen-word footprint and exit PC are unchanged. -/
 theorem push_bits64_run (startPC base : Nat) (bs bits : List Bool) (hlen : bits.length = 64)
     (s : MachineState) (hb : BitBuf s base bs)
     (hfit2 : base + 8 * ((bs.length + 64 + 63) / 64) + 64 ≤ MEMORY_BYTES)
@@ -634,7 +888,7 @@ theorem push_bits64_run (startPC base : Nat) (bs bits : List Bool) (hlen : bits.
     (hf : ∀ j < 13, ∀ x, x.pc = wordPC (startPC + j) →
       fetch img x = some (.base (pushBits64Instrs.getD j .EBREAK))) :
     ∃ t : MachineState, ∃ cyc : Nat,
-      cyc = 8 ∧
+      cyc = (if bs.length % 64 = 0 then 4 else 7) ∧
       (∀ fuel, execute img (cyc + fuel) s true =
         (do let z ← execute img fuel t true; return z.charge cyc 0)) ∧
       BitBuf t base (bs ++ bits) ∧
@@ -646,129 +900,48 @@ theorem push_bits64_run (startPC base : Nat) (bs bits : List Bool) (hlen : bits.
   have hr := Nat.mod_lt bs.length (by decide : 0 < 64)
   set r := bs.length % 64
   set q := bs.length / 64
-  set s1 := execInstrBr s (.SLL .x28 .x31 .x1)
-  set s2 := execInstrBr s1 (.OR .x4 .x4 .x28)
-  set s3 := execInstrBr s2 (.ADDI .x28 .x0 64)
-  have ps1 : s1.pc = wordPC (startPC + 1) := by rw [ord_pc_add trivial, hpc, wordPC_add4]
-  have ps2 : s2.pc = wordPC (startPC + 2) := by rw [ord_pc_add trivial, ps1, wordPC_add4]
-  have ps3 : s3.pc = wordPC (startPC + 3) := by rw [ord_pc_add trivial, ps2, wordPC_add4]
-  have hs1_28 : s1.getReg .x28 = pack64 bits <<< r := by
-    simp only [s1, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hx31, hb.x1,
-      ne_eq, reduceCtorEq, not_false_eq_true, and_self, ite_true]
-    change pack64 bits <<< ((BitVec.ofNat 64 r).toNat % 64) = _
-    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : r < 2^64), Nat.mod_eq_of_lt hr]
-  have hs2_4 : s2.getReg .x4 = pack64 (bs.drop (64 * q)) ||| (pack64 bits <<< r) := by
-    rw [show s2.getReg .x4 = s1.getReg .x4 ||| s1.getReg .x28 by
-      simp only [s2, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any,
-        ne_eq, reduceCtorEq, not_false_eq_true, and_self, ite_true], hs1_28]
-    simp only [s1, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hb.x4,
-      ne_eq, reduceCtorEq, not_false_eq_true, and_false, ite_false]; rfl
-  have hs3_28 : s3.getReg .x28 = BitVec.ofNat 64 64 := by
-    rw [show s3.getReg .x28 = s2.getReg .x0 + signExtend12 64#12 by
-      simp [s3, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any]]
-    rw [show s2.getReg .x0 = 0#64 from rfl, BitVec.zero_add,
-      show (64#12 : BitVec 12) = BitVec.ofNat 12 64 from rfl, signExtend12_ofNat_lt 64 (by decide)]
-  have hs3_1 : s3.getReg .x1 = BitVec.ofNat 64 r := by
-    simp only [s3, s2, s1, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hb.x1,
-      ne_eq, reduceCtorEq, not_false_eq_true, and_false, ite_false]; rfl
-  have hs3_4 : s3.getReg .x4 = pack64 (bs.drop (64 * q)) ||| (pack64 bits <<< r) := by
-    simp only [s3, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hs2_4,
-      ne_eq, reduceCtorEq, not_false_eq_true, and_false, ite_false]
-  have hs3_20 : s3.getReg .x20 = BitVec.ofNat 64 (base + 8 * q) := by
-    simp only [s3, s2, s1, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hb.x20,
-      ne_eq, reduceCtorEq, not_false_eq_true, and_false, ite_false]; rfl
-  have hs3_31 : s3.getReg .x31 = pack64 bits := by
-    simp only [s3, s2, s1, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hx31,
-      ne_eq, reduceCtorEq, not_false_eq_true, and_false, ite_false]
-  have hs3_mem : s3.mem = s.mem := by simp only [s3, s2, s1, execInstrBr]; rfl
-  have hs3_keep (reg : Reg) (h1 : reg ≠ .x1) (h4 : reg ≠ .x4) (h20 : reg ≠ .x20)
-      (h28 : reg ≠ .x28) (h30 : reg ≠ .x30) (h31 : reg ≠ .x31) : s3.getReg reg = s.getReg reg := by
-    simp only [s3, s2, s1, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any,
-      h4, h28, and_false, ite_false]
-  have hsd_valid : accessValid (s3.getReg .x20 + signExtend12 0) 8 = true := by
-    have ha := hb.aligned; have hf' := hb.fit
-    rw [hs3_20, show signExtend12 (0 : BitVec 12) = BitVec.ofNat 64 0 from by decide, BitVec.add_zero]
-    exact TwoPermutationPrototype.Opening.aligned_access _ (by omega) (by unfold MEMORY_BYTES at *; omega)
-  set s4 := execInstrBr s3 (.SD .x20 .x4 0)
-  set s5 := execInstrBr s4 (.ADDI .x20 .x20 8)
-  set s6 := execInstrBr s5 (.BNE .x1 .x0 24)
-  have ps4 : s4.pc = wordPC (startPC + 4) := by rw [ord_pc_add trivial, ps3, wordPC_add4]
-  have ps5 : s5.pc = wordPC (startPC + 5) := by rw [ord_pc_add trivial, ps4, wordPC_add4]
-  have hs5_1 : s5.getReg .x1 = BitVec.ofNat 64 r := by
-    simp only [s5, s4, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any,
-      TwoPermutationPrototype.Opening.getReg_setMem, hs3_1,
-      ne_eq, reduceCtorEq, not_false_eq_true, and_false, ite_false]
-  have hs5_20 : s5.getReg .x20 = BitVec.ofNat 64 (base + 8 * (q + 1)) := by
-    simp only [s5, s4, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any,
-      TwoPermutationPrototype.Opening.getReg_setMem, hs3_20,
-      ne_eq, reduceCtorEq, not_false_eq_true, and_self, ite_true]
-    rw [show (8 : BitVec 12) = BitVec.ofNat 12 8 from rfl, signExtend12_ofNat_lt 8 (by decide), ← BitVec.ofNat_add]; congr 1
-  have hs5_28 : s5.getReg .x28 = BitVec.ofNat 64 64 := by
-    simp only [s5, s4, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any,
-      TwoPermutationPrototype.Opening.getReg_setMem, hs3_28,
-      ne_eq, reduceCtorEq, not_false_eq_true, and_false, ite_false]
-  have hs5_31 : s5.getReg .x31 = pack64 bits := by
-    simp only [s5, s4, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any,
-      TwoPermutationPrototype.Opening.getReg_setMem, hs3_31,
-      ne_eq, reduceCtorEq, not_false_eq_true, and_false, ite_false]
-  have hs5_mem (a : Word) : s5.getMem a =
-      if a = BitVec.ofNat 64 (base + 8 * q) then pack64 (bs.drop (64 * q) ++ bits.take (64 - r)) else s.getMem a := by
-    have hlen_drop : (bs.drop (64 * q)).length = r := by rw [List.length_drop]; omega
-    simp only [s5, s4, execInstrBr, MachineState.getMem_setPC, MachineState.getMem_setReg,
-      hs3_20, hs3_4, show signExtend12 (0 : BitVec 12) = 0#64 by decide, BitVec.add_zero]
-    by_cases heq : a = BitVec.ofNat 64 (base + 8 * q)
-    · subst heq; rw [ite_eq_left rfl, MachineState.getMem_setMem_eq,
-        ← hlen_drop, pack64_append_lo64 _ _ (by omega) (by omega)]
-    · rw [ite_eq_right heq, MachineState.getMem_setMem_ne heq]
-      exact congrFun hs3_mem a
-  have hs5_keep (reg : Reg) (h1 : reg ≠ .x1) (h4 : reg ≠ .x4) (h20 : reg ≠ .x20)
-      (h28 : reg ≠ .x28) (h30 : reg ≠ .x30) (h31 : reg ≠ .x31) : s5.getReg reg = s.getReg reg := by
-    simp only [s5, s4, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any,
-      TwoPermutationPrototype.Opening.getReg_setMem, h20, and_false, ite_false,
-      hs3_keep reg h1 h4 h20 h28 h30 h31]
-  have hpre : ∀ k, execute img (5 + k) s true =
-      (do let z ← execute img k s5 true; return z.charge 5 0) := by
-    intro k
-    have r0 := step1 (by simpa [pushBits64Instrs] using hf 0 (by decide) s (by simpa using hpc)) (ord_step trivial rfl) (4 + k)
-    have r1 := step1 (by simpa [pushBits64Instrs] using hf 1 (by decide) s1 ps1) (ord_step trivial rfl) (3 + k)
-    have r2 := step1 (by simpa [pushBits64Instrs] using hf 2 (by decide) s2 ps2) (ord_step trivial rfl) (2 + k)
-    have r3 := step1 (by simpa [pushBits64Instrs] using hf 3 (by decide) s3 ps3)
-      (ord_step trivial (by simpa [memoryArgumentsValid, memAccess] using hsd_valid)) (1 + k)
-    have r4 := step1 (by simpa [pushBits64Instrs] using hf 4 (by decide) s4 ps4) (ord_step trivial rfl) k
-    rw [show 5 + k = 1 + (4 + k) by omega, r0,
-      show execInstrBr s (.SLL .x28 .x31 .x1) = s1 from rfl,
-      show 4 + k = 1 + (3 + k) by omega, r1,
-      show execInstrBr s1 (.OR .x4 .x4 .x28) = s2 from rfl,
-      show 3 + k = 1 + (2 + k) by omega, r2,
-      show execInstrBr s2 (.ADDI .x28 .x0 64#12) = s3 from rfl,
-      show 2 + k = 1 + (1 + k) by omega, r3,
-      show execInstrBr s3 (.SD .x20 .x4 0#12) = s4 from rfl, r4]
-    simp only [bind_assoc, pure_bind]
-    apply bind_congr; intro z; apply congrArg Pure.pure; cases z; simp [Execution.charge]; omega
-  have hfinish (t : MachineState)
+  set s1 := execInstrBr s (.BNE .x1 .x0 28)
+  have hs1_1 : s1.getReg .x1 = BitVec.ofNat 64 r := by
+    simpa only [s1, bne_getReg] using hb.x1
+  have hs1_31 : s1.getReg .x31 = pack64 bits := by
+    simpa only [s1, bne_getReg] using hx31
+  have hs1_keep (reg : Reg) : s1.getReg reg = s.getReg reg := by
+    exact bne_getReg s .x1 .x0 reg 28
+  have hs1_mem : s1.mem = s.mem := bne_mem s .x1 .x0 28
+  have hfinish (t : MachineState) (cc : Nat)
+      (hcc : 1 + cc = if r = 0 then 4 else 7)
       (pt : t.pc = wordPC (startPC + 13))
       (hx1 : t.getReg .x1 = BitVec.ofNat 64 r)
       (h20 : t.getReg .x20 = BitVec.ofNat 64 (base + 8 * (q + 1)))
       (h4 : t.getReg .x4 = pack64 (bits.drop (64 - r)))
-      (hm : t.mem = s5.mem)
+      (hm : ∀ a, t.getMem a =
+        if a = BitVec.ofNat 64 (base + 8 * q) then
+          pack64 (bs.drop (64 * q) ++ bits.take (64 - r)) else s.getMem a)
       (hkeep : ∀ reg, reg ≠ .x1 → reg ≠ .x4 → reg ≠ .x20 → reg ≠ .x28 → reg ≠ .x30 → reg ≠ .x31 →
         t.getReg reg = s.getReg reg)
-      (hrun : ∀ k, execute img (3 + k) s5 true =
-        (do let z ← execute img k t true; return z.charge 3 0)) :
-      ∃ t : MachineState, ∃ cyc : Nat, cyc = 8 ∧
+      (hrun : ∀ k, execute img (cc + k) s1 true =
+        (do let z ← execute img k t true; return z.charge cc 0)) :
+      ∃ t : MachineState, ∃ cyc : Nat, cyc = (if r = 0 then 4 else 7) ∧
         (∀ fuel, execute img (cyc + fuel) s true =
           (do let z ← execute img fuel t true; return z.charge cyc 0)) ∧
         BitBuf t base (bs ++ bits) ∧ t.pc = wordPC (startPC + 13) ∧
         (∀ q : Reg, q ≠ .x1 → q ≠ .x4 → q ≠ .x20 → q ≠ .x28 → q ≠ .x30 → q ≠ .x31 →
           t.getReg q = s.getReg q) ∧
-        (∀ a : Word, (bs.length % 64 + 64 < 64 ∨ a ≠ BitVec.ofNat 64 (base + 8 * (bs.length / 64))) →
+        (∀ a : Word, (r + 64 < 64 ∨ a ≠ BitVec.ofNat 64 (base + 8 * q)) →
           t.getMem a = s.getMem a) := by
     have hdiv_new : (bs ++ bits).length / 64 = q + 1 := by rw [List.length_append, hlen]; omega
     have hmod_new : (bs ++ bits).length % 64 = r := by rw [List.length_append, hlen]; omega
-    refine ⟨t, 8, rfl, ?_, ?_, pt, hkeep, ?_⟩
-    · intro fuel; rw [show 8 + fuel = 5 + (3 + fuel) by omega, hpre (3 + fuel), hrun]
+    have hstep : ∀ k, execute img ((1 + cc) + k) s true =
+        (do let z ← execute img k t true; return z.charge (1 + cc) 0) := by
+      intro k
+      rw [show 1 + cc + k = 1 + (cc + k) by omega,
+        step1 (by simpa [pushBits64Instrs] using hf 0 (by decide) s (by simpa using hpc))
+          (ord_step trivial rfl) (cc + k),
+        show execInstrBr s (.BNE .x1 .x0 28#13) = s1 from rfl, hrun]
       simp only [bind_assoc, pure_bind]
       apply bind_congr; intro z; apply congrArg Pure.pure; cases z; simp [Execution.charge]; omega
+    refine ⟨t, 1 + cc, hcc, ?_, ?_, pt, hkeep, ?_⟩
+    · intro fuel; rw [hstep]
     · refine ⟨hb.aligned, by rw [List.length_append, hlen]; exact hfit2, ?_, ?_, ?_, ?_⟩
       · rw [hdiv_new, h20]
       · rw [hmod_new, hx1]
@@ -778,126 +951,224 @@ theorem push_bits64_run (startPC base : Nat) (bs bits : List Bool) (hlen : bits.
           have h2 : 64 * (q + 1) - bs.length = 64 - r := by omega
           rw [List.drop_eq_nil_of_le h1, List.nil_append, h2], h4]
       · intro k hk; rw [hdiv_new] at hk
-        change t.getMem (BitVec.ofNat 64 (base + 8 * k)) = _
-        rw [show t.getMem (BitVec.ofNat 64 (base + 8 * k)) = s5.getMem (BitVec.ofNat 64 (base + 8 * k)) from congrFun hm _]
+        rw [hm]
         by_cases hkq : k = q
-        · subst hkq; rw [hs5_mem, ite_eq_left rfl, List.drop_append_of_le_length (by omega)]
+        · subst hkq; rw [ite_eq_left rfl, List.drop_append_of_le_length (by omega)]
           congr 1
           rw [List.take_append (l₁ := bs.drop (64 * q)) (l₂ := bits) (i := 64)]
           congr 1
           · exact (List.take_of_length_le (by rw [List.length_drop]; omega)).symm
           · congr 1; rw [List.length_drop]; omega
         · have hne : BitVec.ofNat 64 (base + 8 * k) ≠ BitVec.ofNat 64 (base + 8 * q) := by
-            intro eq; have := congrArg BitVec.toNat eq
+            intro eq; have he := congrArg BitVec.toNat eq
             have hf' := hb.fit
             rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat,
               Nat.mod_eq_of_lt (by unfold MEMORY_BYTES at hf'; omega),
-              Nat.mod_eq_of_lt (by unfold MEMORY_BYTES at hf'; omega)] at this
+              Nat.mod_eq_of_lt (by unfold MEMORY_BYTES at hf'; omega)] at he
             omega
           have hk64 : 64 * (k + 1) ≤ bs.length := by omega
-          rw [hs5_mem, ite_eq_right hne, hb.mem k (by omega),
+          rw [ite_eq_right hne, hb.mem k (by omega),
             List.drop_append_of_le_length (by omega),
             List.take_append_of_le_length (by rw [List.length_drop]; omega)]
     · intro a ha
-      change t.getMem a = s.getMem a
-      rw [show t.getMem a = s5.getMem a from congrFun hm a, hs5_mem a]
+      rw [hm]
       rcases ha with hl | hne
       · omega
       · rw [ite_eq_right hne]
   by_cases hr0 : r = 0
-  · have hz : s5.getReg .x1 = 0#64 := by rw [hs5_1, hr0]
-    have ps6 : s6.pc = wordPC (startPC + 6) := by
-      simp only [s6, execInstrBr, hz, show s5.getReg .x0 = 0#64 from rfl, bne_self_eq_false,
-        Bool.false_eq_true, ite_false, pc_setPC, ps5, wordPC_add4]
-    set s7 := execInstrBr s6 (.ADDI .x4 .x0 0)
-    set t := execInstrBr s7 (.JAL .x0 24)
-    have ps7 : s7.pc = wordPC (startPC + 7) := by rw [ord_pc_add trivial, ps6, wordPC_add4]
+  · have hz : s.getReg .x1 = 0#64 := by
+      rw [hb.x1, show bs.length % 64 = 0 from hr0]
+    have ps1 : s1.pc = wordPC (startPC + 1) := by
+      simp only [s1, execInstrBr, hz, show s.getReg .x0 = 0#64 from rfl, bne_self_eq_false,
+        Bool.false_eq_true, ite_false, pc_setPC, hpc, wordPC_add4]
+    set s2 := execInstrBr s1 (.SD .x20 .x31 0)
+    set s3 := execInstrBr s2 (.ADDI .x20 .x20 8)
+    set t := execInstrBr s3 (.JAL .x0 40)
+    have hsd_valid : accessValid (s1.getReg .x20 + signExtend12 0) 8 = true := by
+      have ha := hb.aligned; have hf' := hb.fit
+      rw [hs1_keep, hb.x20, show signExtend12 (0 : BitVec 12) = BitVec.ofNat 64 0 from by decide,
+        BitVec.add_zero]
+      exact TwoPermutationPrototype.Opening.aligned_access _ (by omega) (by unfold MEMORY_BYTES at *; omega)
+    have ps2 : s2.pc = wordPC (startPC + 2) := by rw [ord_pc_add trivial, ps1, wordPC_add4]
+    have ps3 : s3.pc = wordPC (startPC + 3) := by rw [ord_pc_add trivial, ps2, wordPC_add4]
     have pt : t.pc = wordPC (startPC + 13) := by
-      simp only [t, execInstrBr, pc_setPC, ps7]
-      change wordPC (startPC + 7) + BitVec.ofNat 64 (4 * 6) = wordPC (startPC + 13)
+      simp only [t, execInstrBr, pc_setPC, ps3]
+      change wordPC (startPC + 3) + BitVec.ofNat 64 (4 * 10) = wordPC (startPC + 13)
       rw [wordPC_add_k]
-    refine hfinish t pt ?_ ?_ ?_ ?_ ?_ ?_
-    · simp only [t, s7, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any,
-        show s6.getReg .x1 = s5.getReg .x1 from bne_getReg s5 .x1 .x0 .x1 24#13, hs5_1,
-        ne_eq, reduceCtorEq, not_false_eq_true, and_false, ite_false]
-    · simp only [t, s7, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any,
-        show s6.getReg .x20 = s5.getReg .x20 from bne_getReg s5 .x1 .x0 .x20 24#13, hs5_20,
-        ne_eq, reduceCtorEq, not_false_eq_true, and_false, ite_false]
+    have h20 : t.getReg .x20 = BitVec.ofNat 64 (base + 8 * (q + 1)) := by
+      simp only [t, s3, s2, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any,
+        TwoPermutationPrototype.Opening.getReg_setMem, hs1_keep, hb.x20,
+        ne_eq, reduceCtorEq, not_false_eq_true, and_self, and_false, false_and, ite_true, ite_false]
+      rw [show (8 : BitVec 12) = BitVec.ofNat 12 8 from rfl, signExtend12_ofNat_lt 8 (by decide), ← BitVec.ofNat_add]
+      congr 1
+    have hm : ∀ a, t.getMem a =
+        if a = BitVec.ofNat 64 (base + 8 * q) then
+          pack64 (bs.drop (64 * q) ++ bits.take (64 - r)) else s.getMem a := by
+      intro a
+      simp only [t, s3, execInstrBr, MachineState.getMem_setPC, MachineState.getMem_setReg]
+      change s2.getMem a = _
+      simp only [s2, execInstrBr, MachineState.getMem_setPC, hs1_keep, hb.x20,
+        show signExtend12 (0 : BitVec 12) = 0#64 by decide, BitVec.add_zero, hs1_31, hx31]
+      by_cases heq : a = BitVec.ofNat 64 (base + 8 * q)
+      · subst heq; rw [ite_eq_left rfl, MachineState.getMem_setMem_eq]
+        rw [hr0, Nat.sub_zero, List.take_of_length_le (by omega)]
+        have hd : bs.drop (64 * q) = [] := by
+          apply List.drop_eq_nil_of_le
+          have hdm := Nat.mod_add_div bs.length 64
+          dsimp [q] at *
+          omega
+        rw [hd, List.nil_append]
+      · rw [ite_eq_right heq, MachineState.getMem_setMem_ne heq]
+        exact congrFun hs1_mem a
+    refine hfinish t 3 (by simp [hr0]) pt ?_ h20 ?_ hm ?_ ?_
+    · rw [show t.getReg .x1 = s2.getReg .x1 by
+        simp [t, s3, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any],
+        show s2.getReg .x1 = s1.getReg .x1 from
+          TwoPermutationPrototype.Opening.getReg_setMem s1
+            (s1.getReg .x20 + signExtend12 0) (s1.getReg .x31) .x1]
+      exact hs1_1
     · rw [hr0, Nat.sub_zero, List.drop_eq_nil_of_le (by omega)]
-      simp only [t, s7, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any,
-        ne_eq, reduceCtorEq, not_false_eq_true, and_self, ite_true, pack64, pack64Nat]
+      have hz4 : s.getReg .x4 = 0 := by
+        rw [hb.x4]
+        have hd : bs.drop (64 * (bs.length / 64)) = [] := by
+          apply List.drop_eq_nil_of_le
+          have hdm := Nat.mod_add_div bs.length 64
+          omega
+        rw [hd]; rfl
+      simp only [t, s3, s2, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any,
+        TwoPermutationPrototype.Opening.getReg_setMem, hs1_keep, hz4,
+        ne_eq, reduceCtorEq, not_false_eq_true, and_false, ite_false, pack64, pack64Nat]
       rfl
-    · simp only [t, s7, execInstrBr]; exact bne_mem s5 .x1 .x0 24#13
-    · intro reg h1 h4 h20 h28 h30 h31
-      rw [show t.getReg reg = s7.getReg reg by
-          simp [t, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any],
-        show s7.getReg reg = s6.getReg reg by
-          simp [s7, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, h4]]
-      simpa only [s6, bne_getReg] using hs5_keep reg h1 h4 h20 h28 h30 h31
+    · intro reg h1 h4 h20' h28 h30 h31
+      simp only [t, s3, s2, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any,
+        TwoPermutationPrototype.Opening.getReg_setMem, h20', ne_eq, reduceCtorEq,
+        not_false_eq_true, not_true, and_self, and_false, false_and, ite_false, hs1_keep]
     · intro k
-      have r6 := step1 (by simpa [pushBits64Instrs] using hf 5 (by decide) s5 ps5) (ord_step trivial rfl) (2 + k)
-      have r7 := step1 (by simpa [pushBits64Instrs] using hf 6 (by decide) s6 ps6) (ord_step trivial rfl) (1 + k)
-      have r8 := step1 (by simpa [pushBits64Instrs] using hf 7 (by decide) s7 ps7) (ord_step trivial rfl) k
-      rw [show 3 + k = 1 + (2 + k) by omega, r6,
-        show execInstrBr s5 (.BNE .x1 .x0 24#13) = s6 from rfl,
-        show 2 + k = 1 + (1 + k) by omega, r7,
-        show execInstrBr s6 (.ADDI .x4 .x0 0#12) = s7 from rfl, r8]
+      have r1 := step1 (by simpa [pushBits64Instrs] using hf 1 (by decide) s1 ps1)
+        (ord_step trivial (by simpa [memoryArgumentsValid, memAccess] using hsd_valid)) (2 + k)
+      have r2 := step1 (by simpa [pushBits64Instrs] using hf 2 (by decide) s2 ps2) (ord_step trivial rfl) (1 + k)
+      have r3 := step1 (by simpa [pushBits64Instrs] using hf 3 (by decide) s3 ps3) (ord_step trivial rfl) k
+      rw [show 3 + k = 1 + (2 + k) by omega, r1,
+        show execInstrBr s1 (.SD .x20 .x31 0#12) = s2 from rfl,
+        show 2 + k = 1 + (1 + k) by omega, r2,
+        show execInstrBr s2 (.ADDI .x20 .x20 8#12) = s3 from rfl, r3]
       simp only [bind_assoc, pure_bind]
       apply bind_congr; intro z; apply congrArg Pure.pure; cases z; simp [Execution.charge]; omega
-  · have hnz : s5.getReg .x1 ≠ 0 := by
-      rw [hs5_1]; intro h; have := congrArg BitVec.toNat h
-      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : r < 2^64)] at this; exact hr0 this
-    have ps6 : s6.pc = wordPC (startPC + 11) := by
-      have hnz' : ¬ s5.getReg .x1 = 0#64 := hnz
-      have hcond : (s5.getReg .x1 != s5.getReg .x0) = true := by
-        rw [show s5.getReg .x0 = 0#64 from rfl, bne_iff_ne]; exact hnz'
-      simp only [s6, execInstrBr, hcond, ite_true, pc_setPC, ps5,
-        show signExtend13 24 = BitVec.ofNat 64 (4 * 6) from rfl, wordPC_add_k]
-    set s7 := execInstrBr s6 (.SUB .x28 .x28 .x1)
-    set t := execInstrBr s7 (.SRL .x4 .x31 .x28)
-    have ps7 : s7.pc = wordPC (startPC + 12) := by rw [ord_pc_add trivial, ps6, wordPC_add4]
-    have pt : t.pc = wordPC (startPC + 13) := by rw [ord_pc_add trivial, ps7, wordPC_add4]
-    have hs7_28 : s7.getReg .x28 = BitVec.ofNat 64 (64 - r) := by
-      simp only [s7, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any,
-        show s6.getReg .x28 = s5.getReg .x28 from bne_getReg s5 .x1 .x0 .x28 24#13,
-        show s6.getReg .x1 = s5.getReg .x1 from bne_getReg s5 .x1 .x0 .x1 24#13, hs5_28, hs5_1,
+  · have hnz : s.getReg .x1 ≠ 0 := by
+      rw [hb.x1]; intro h; have he := congrArg BitVec.toNat h
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : r < 2^64)] at he; exact hr0 he
+    have ps1 : s1.pc = wordPC (startPC + 7) := by
+      have hcond : (s.getReg .x1 != s.getReg .x0) = true := by
+        rw [show s.getReg .x0 = 0#64 from rfl, bne_iff_ne]; exact hnz
+      simp only [s1, execInstrBr, hcond, ite_true, pc_setPC, hpc,
+        show signExtend13 28 = BitVec.ofNat 64 (4 * 7) from rfl, wordPC_add_k]
+    set s2 := execInstrBr s1 (.SUB .x30 .x0 .x1)
+    set s3 := execInstrBr s2 (.SLL .x28 .x31 .x1)
+    set s4 := execInstrBr s3 (.OR .x4 .x4 .x28)
+    set s5 := execInstrBr s4 (.SD .x20 .x4 0)
+    set s6 := execInstrBr s5 (.ADDI .x20 .x20 8)
+    set t := execInstrBr s6 (.SRL .x4 .x31 .x30)
+    have ps2 : s2.pc = wordPC (startPC + 8) := by rw [ord_pc_add trivial, ps1, wordPC_add4]
+    have ps3 : s3.pc = wordPC (startPC + 9) := by rw [ord_pc_add trivial, ps2, wordPC_add4]
+    have ps4 : s4.pc = wordPC (startPC + 10) := by rw [ord_pc_add trivial, ps3, wordPC_add4]
+    have ps5 : s5.pc = wordPC (startPC + 11) := by rw [ord_pc_add trivial, ps4, wordPC_add4]
+    have ps6 : s6.pc = wordPC (startPC + 12) := by rw [ord_pc_add trivial, ps5, wordPC_add4]
+    have pt : t.pc = wordPC (startPC + 13) := by rw [ord_pc_add trivial, ps6, wordPC_add4]
+    have hs2_30 : s2.getReg .x30 = BitVec.ofNat 64 (2^64 - r) := by
+      simp only [s2, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hs1_1,
         ne_eq, reduceCtorEq, not_false_eq_true, and_self, ite_true]
       apply BitVec.eq_of_toNat_eq
-      rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]; omega
-    refine hfinish t pt ?_ ?_ ?_ ?_ ?_ ?_
-    · simp only [t, s7, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any,
-        show s6.getReg .x1 = s5.getReg .x1 from bne_getReg s5 .x1 .x0 .x1 24#13, hs5_1,
+      rw [BitVec.toNat_sub, show s1.getReg .x0 = 0#64 from rfl, BitVec.toNat_ofNat,
+        BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+      simp only [Nat.zero_mod, Nat.add_zero]
+      rw [Nat.mod_eq_of_lt (by omega : r < 2^64),
+        Nat.mod_eq_of_lt (by omega : 2^64 - r < 2^64)]
+    have hs3_28 : s3.getReg .x28 = pack64 bits <<< r := by
+      simp only [s3, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any,
+        show s2.getReg .x31 = s1.getReg .x31 by simp [s2, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any], hs1_31,
+        show s2.getReg .x1 = s1.getReg .x1 by simp [s2, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any], hs1_1,
+        ne_eq, reduceCtorEq, not_false_eq_true, and_self, ite_true]
+      change pack64 bits <<< ((BitVec.ofNat 64 r).toNat % 64) = _
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : r < 2^64), Nat.mod_eq_of_lt hr]
+    have hs4_4 : s4.getReg .x4 = pack64 (bs.drop (64 * q)) ||| (pack64 bits <<< r) := by
+      rw [show s4.getReg .x4 = s3.getReg .x4 ||| s3.getReg .x28 by
+        simp only [s4, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any,
+          ne_eq, reduceCtorEq, not_false_eq_true, and_self, ite_true], hs3_28]
+      simp only [s3, s2, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hs1_keep, hb.x4,
         ne_eq, reduceCtorEq, not_false_eq_true, and_false, ite_false]
-    · simp only [t, s7, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any,
-        show s6.getReg .x20 = s5.getReg .x20 from bne_getReg s5 .x1 .x0 .x20 24#13, hs5_20,
+      rfl
+    have hs4_20 : s4.getReg .x20 = BitVec.ofNat 64 (base + 8 * q) := by
+      simp only [s4, s3, s2, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hs1_keep, hb.x20,
         ne_eq, reduceCtorEq, not_false_eq_true, and_false, ite_false]
-    · have hs7_31 : s7.getReg .x31 = pack64 bits := by
-        simp only [s7, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any,
-          show s6.getReg .x31 = s5.getReg .x31 from bne_getReg s5 .x1 .x0 .x31 24#13, hs5_31,
+      rfl
+    have hsd_valid : accessValid (s4.getReg .x20 + signExtend12 0) 8 = true := by
+      have ha := hb.aligned; have hf' := hb.fit
+      rw [hs4_20, show signExtend12 (0 : BitVec 12) = BitVec.ofNat 64 0 from by decide, BitVec.add_zero]
+      exact TwoPermutationPrototype.Opening.aligned_access _ (by omega) (by unfold MEMORY_BYTES at *; omega)
+    have h20 : t.getReg .x20 = BitVec.ofNat 64 (base + 8 * (q + 1)) := by
+      simp only [t, s6, s5, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any,
+        TwoPermutationPrototype.Opening.getReg_setMem, hs4_20,
+        ne_eq, reduceCtorEq, not_false_eq_true, and_self, and_false, ite_true, ite_false]
+      rw [show (8 : BitVec 12) = BitVec.ofNat 12 8 from rfl, signExtend12_ofNat_lt 8 (by decide), ← BitVec.ofNat_add]
+      congr 1
+    have hm : ∀ a, t.getMem a =
+        if a = BitVec.ofNat 64 (base + 8 * q) then
+          pack64 (bs.drop (64 * q) ++ bits.take (64 - r)) else s.getMem a := by
+      intro a
+      simp only [t, s6, execInstrBr, MachineState.getMem_setPC, MachineState.getMem_setReg]
+      change s5.getMem a = _
+      simp only [s5, execInstrBr, MachineState.getMem_setPC, hs4_20, hs4_4,
+        show signExtend12 (0 : BitVec 12) = 0#64 by decide, BitVec.add_zero]
+      by_cases heq : a = BitVec.ofNat 64 (base + 8 * q)
+      · subst heq
+        rw [ite_eq_left rfl, MachineState.getMem_setMem_eq]
+        have ha : (bs.drop (64 * q)).length = r := by rw [List.length_drop]; omega
+        rw [← ha]
+        exact (pack64_append_lo64 _ _ (by omega) (by omega)).symm
+      · rw [ite_eq_right heq, MachineState.getMem_setMem_ne heq]
+        simp only [s4, s3, s2, execInstrBr, MachineState.getMem_setPC, MachineState.getMem_setReg]
+        exact congrFun hs1_mem a
+    refine hfinish t 6 (by simp [hr0]) pt ?_ h20 ?_ hm ?_ ?_
+    · simp only [t, s6, s5, s4, s3, s2, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any,
+        TwoPermutationPrototype.Opening.getReg_setMem, hs1_1,
+        ne_eq, reduceCtorEq, not_false_eq_true, and_false, ite_false]
+    · have ht31 : s6.getReg .x31 = pack64 bits := by
+        simp only [s6, s5, s4, s3, s2, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any,
+          TwoPermutationPrototype.Opening.getReg_setMem, hs1_31,
           ne_eq, reduceCtorEq, not_false_eq_true, and_false, ite_false]
-      simp only [t, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hs7_28, hs7_31,
-        ne_eq, reduceCtorEq, not_false_eq_true, and_self, and_false, false_and, ite_true, ite_false]
-      change pack64 bits >>> ((BitVec.ofNat 64 (64 - r)).toNat % 64) = _
-      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : 64 - r < 2^64),
-        Nat.mod_eq_of_lt (by omega : 64 - r < 64)]
+      have ht30 : s6.getReg .x30 = BitVec.ofNat 64 (2^64 - r) := by
+        simp only [s6, s5, s4, s3, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any,
+          TwoPermutationPrototype.Opening.getReg_setMem, hs2_30,
+          ne_eq, reduceCtorEq, not_false_eq_true, and_false, ite_false]
+      simp only [t, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, ht31, ht30,
+        ne_eq, reduceCtorEq, not_false_eq_true, and_self, ite_true]
+      change pack64 bits >>> ((BitVec.ofNat 64 (2^64 - r)).toNat % 64) = _
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : 2^64 - r < 2^64),
+        show (2^64 - r) % 64 = 64 - r by omega]
       have hhi := pack64_append_hi (bs.drop (64 * q)) bits (by rw [List.length_drop]; omega)
         (by rw [List.length_drop]; omega) (by omega)
       simpa [show (bs.drop (64 * q)).length = r by rw [List.length_drop]; omega] using hhi.symm
-    · simp only [t, s7, execInstrBr]; exact bne_mem s5 .x1 .x0 24#13
-    · intro reg h1 h4 h20 h28 h30 h31
-      rw [show t.getReg reg = s7.getReg reg by
-          simp [t, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, h4],
-        show s7.getReg reg = s6.getReg reg by
-          simp [s7, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, h4, h28]]
-      simpa only [s6, bne_getReg] using hs5_keep reg h1 h4 h20 h28 h30 h31
+    · intro reg h1 h4 h20' h28 h30 h31
+      simp only [t, s6, s5, s4, s3, s2, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any,
+        TwoPermutationPrototype.Opening.getReg_setMem, h4, h20', h28, h30, and_false, ite_false, hs1_keep]
     · intro k
-      have r6 := step1 (by simpa [pushBits64Instrs] using hf 5 (by decide) s5 ps5) (ord_step trivial rfl) (2 + k)
-      have r7 := step1 (by simpa [pushBits64Instrs] using hf 11 (by decide) s6 ps6) (ord_step trivial rfl) (1 + k)
-      have r8 := step1 (by simpa [pushBits64Instrs] using hf 12 (by decide) s7 ps7) (ord_step trivial rfl) k
-      rw [show 3 + k = 1 + (2 + k) by omega, r6,
-        show execInstrBr s5 (.BNE .x1 .x0 24#13) = s6 from rfl,
-        show 2 + k = 1 + (1 + k) by omega, r7,
-        show execInstrBr s6 (.SUB .x28 .x28 .x1) = s7 from rfl, r8]
+      have r2 := step1 (by simpa [pushBits64Instrs] using hf 7 (by decide) s1 ps1) (ord_step trivial rfl) (5 + k)
+      have r3 := step1 (by simpa [pushBits64Instrs] using hf 8 (by decide) s2 ps2) (ord_step trivial rfl) (4 + k)
+      have r4 := step1 (by simpa [pushBits64Instrs] using hf 9 (by decide) s3 ps3) (ord_step trivial rfl) (3 + k)
+      have r5 := step1 (by simpa [pushBits64Instrs] using hf 10 (by decide) s4 ps4)
+        (ord_step trivial (by simpa [memoryArgumentsValid, memAccess] using hsd_valid)) (2 + k)
+      have r6 := step1 (by simpa [pushBits64Instrs] using hf 11 (by decide) s5 ps5) (ord_step trivial rfl) (1 + k)
+      have r7 := step1 (by simpa [pushBits64Instrs] using hf 12 (by decide) s6 ps6) (ord_step trivial rfl) k
+      rw [show 6 + k = 1 + (5 + k) by omega, r2,
+        show execInstrBr s1 (.SUB .x30 .x0 .x1) = s2 from rfl,
+        show 5 + k = 1 + (4 + k) by omega, r3,
+        show execInstrBr s2 (.SLL .x28 .x31 .x1) = s3 from rfl,
+        show 4 + k = 1 + (3 + k) by omega, r4,
+        show execInstrBr s3 (.OR .x4 .x4 .x28) = s4 from rfl,
+        show 3 + k = 1 + (2 + k) by omega, r5,
+        show execInstrBr s4 (.SD .x20 .x4 0#12) = s5 from rfl,
+        show 2 + k = 1 + (1 + k) by omega, r6,
+        show execInstrBr s5 (.ADDI .x20 .x20 8#12) = s6 from rfl, r7]
       simp only [bind_assoc, pure_bind]
       apply bind_congr; intro z; apply congrArg Pure.pure; cases z; simp [Execution.charge]; omega
 

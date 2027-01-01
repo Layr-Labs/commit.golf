@@ -5,8 +5,8 @@ import CommitGolfCandidate.W64C7OpeningLoops
 Proves:
 - `cap_loop_run`: runs `capInstrs lo hi tailW` at `startPC` (`4631` for `d=8`, `4702` for `d≤7`),
   emitting the exact filtered bitstream of `bitsOfNat (192 + tailW) (heap n).toNat` in
-  `capCost ms lo hi` cycles (`5` if marked, `52` if unmarked with marked sibling, `9` if both unmarked).
-- `cap_cost_tree_le`: `capCost ms 256 512 + capCost ms 2 256 ≤ (capCostRowExact 8).getD k 0 ≤ 9078`
+  `capCost ms lo hi` cycles (`5` if marked, `48` if unmarked with marked sibling, `9` if both unmarked).
+- `cap_cost_tree_le`: `capCost ms 256 512 + capCost ms 2 256 ≤ (capCostRowExact 8).getD k 0 ≤ 8566`
   for ANY valid mark table with `k ≤ 128` marked leaves!
 - `cap_bits_tree_le`: `capBitsLen ms ≤ (capBitsRow 8).getD k 0 ≤ 29888`
   → `488 * 128 + (334 * 128 + capBitsLen ms + 7) / 8 ≤ 71544` bytes!
@@ -68,7 +68,7 @@ theorem bitsOfNat_digest_split (d : BitVec 256) (tailW : Nat) (ht : tailW ≤ 64
 
 /-- Per-node upper-bound cycle cost in `cap_d8` / `cap_hi`. -/
 def capNodeCost (ms : Nat → Bool) (n : Nat) : Nat :=
-  if ms n then 5 else if ms (n ^^^ 1) then 52 else 9
+  if ms n then 5 else if ms (n ^^^ 1) then 48 else 9
 
 /-- Emitted bitstream for `[lo .. hi)`. -/
 def capRangeBits (ms : Nat → Bool) (heap : Nat → BitVec 256) (width lo hi : Nat) : List Bool :=
@@ -81,7 +81,7 @@ def capRangeCost (ms : Nat → Bool) (lo hi : Nat) : Nat :=
 
 private theorem capInstrs_len (lo hi tailW : Nat) (ht : tailW < 64) :
     (capInstrs lo hi tailW).length = 71 := by
-  simp [capInstrs, pushBitsInstrs, pushBits64Instrs, ht]
+  simp [capInstrs, pushBitsInstrs, pushBits64Instrs, pushBitsFixedTail, ht]
 
 theorem cap_loop_run (startPC lo hi tailW : Nat)
     (hlo : 2 ≤ lo) (hhi : hi ≤ 512) (hlohi : lo < hi) (hlo_lt : lo < 2048) (hhi_lt : hi < 2048)
@@ -260,9 +260,9 @@ theorem cap_loop_run (startPC lo hi tailW : Nat)
         have hstep2 (k : Nat) : execute img (2 + k) v true =
             (do let z ← execute img k v2 true; return z.charge 2 0) := by
           have r0 : execute img (1 + (1 + k)) v true = (do let z ← execute img (1 + k) v1 true; return z.charge 1 0) :=
-            step1 (by have h := hf 69 (by decide) v pv; simpa [capInstrs, pushBitsInstrs, pushBits64Instrs, ht64] using h) (ord_step trivial rfl) (1 + k)
+            step1 (by have h := hf 69 (by decide) v pv; simpa [capInstrs, pushBitsInstrs, pushBits64Instrs, pushBitsFixedTail, ht64] using h) (ord_step trivial rfl) (1 + k)
           have r1 : execute img (1 + k) v1 true = (do let z ← execute img k v2 true; return z.charge 1 0) :=
-            step1 (by have h := hf 70 (by decide) v1 pv1; simpa [capInstrs, pushBitsInstrs, pushBits64Instrs, ht64] using h) (ord_step trivial rfl) k
+            step1 (by have h := hf 70 (by decide) v1 pv1; simpa [capInstrs, pushBitsInstrs, pushBits64Instrs, pushBitsFixedTail, ht64] using h) (ord_step trivial rfl) k
           rw [show 2 + k = 1 + (1 + k) by omega, r0, r1]
           simp only [bind_assoc, pure_bind]
           apply bind_congr; intro z; apply congrArg Pure.pure; cases z; simp [Execution.charge]; omega
@@ -479,7 +479,7 @@ theorem cap_loop_run (startPC lo hi tailW : Nat)
             apply BitVec.eq_of_toNat_eq; simp
           have hnode_step :
               ∃ t' : MachineState, ∃ cbody : Nat,
-                cbody ≤ 50 ∧
+                cbody ≤ 46 ∧
                 (∀ k, execute img (cbody + k) u true =
                   (do let z ← execute img k t' true; return z.charge cbody 0)) ∧
                 t'.pc = wordPC (startPC + 69) ∧
@@ -492,16 +492,13 @@ theorem cap_loop_run (startPC lo hi tailW : Nat)
                   q ≠ .x28 → q ≠ .x30 → q ≠ .x31 → t'.getReg q = u.getReg q) ∧
                 (∀ a : Word, (a.toNat < outBase ∨ outBase + 8 * ((bs0.length + 238 * (hi - lo) + 63) / 64) ≤ a.toNat) →
                   t'.getMem a = u.getMem a) := by
-            let pc0 := 8
-            let pc1 := 8
-            let pc2 := 8
-            let pc3 := (if tailW < 64 then 2 else 0) + (if (bs.length + 192) % 64 + tailW < 64 then 6 else 11)
+            let pc3 := (if tailW < 64 then 2 + (if (bs.length + 192) % 64 + tailW < 64 then 5 else 10) else (if (bs.length + 192) % 64 + tailW < 64 then 6 else 11))
             have hlen_p64 : (pushBits64Instrs).length = 13 := by decide
             have hlen_pt : (pushBitsInstrs tailW).length = 15 := by simp [pushBits_len, ht64]
-            have hf0 := hget_push 12 pushBits64Instrs (by simp [capInstrs, pushBitsInstrs, pushBits64Instrs]) (by omega)
-            have hf1 := hget_push 26 pushBits64Instrs (by simp [capInstrs, pushBitsInstrs, pushBits64Instrs]) (by omega)
-            have hf2 := hget_push 40 pushBits64Instrs (by simp [capInstrs, pushBitsInstrs, pushBits64Instrs]) (by omega)
-            have hf3 := hget_push 54 (pushBitsInstrs tailW) (by simp [capInstrs, pushBitsInstrs, pushBits64Instrs, ht64]) (by omega)
+            have hf0 := hget_push 12 pushBits64Instrs (by simp [capInstrs, pushBitsInstrs, pushBits64Instrs, pushBitsFixedTail]) (by omega)
+            have hf1 := hget_push 26 pushBits64Instrs (by simp [capInstrs, pushBitsInstrs, pushBits64Instrs, pushBitsFixedTail]) (by omega)
+            have hf2 := hget_push 40 pushBits64Instrs (by simp [capInstrs, pushBitsInstrs, pushBits64Instrs, pushBitsFixedTail]) (by omega)
+            have hf3 := hget_push 54 (pushBitsInstrs tailW) (by simp [capInstrs, pushBitsInstrs, pushBits64Instrs, pushBitsFixedTail, ht64]) (by omega)
             have hrun10 (k : Nat) : execute img (10 + k) u true =
                 (do let z ← execute img k u10 true; return z.charge 10 0) := by
               have r7 : execute img (1 + (2 + k)) u7 true = (do let z ← execute img (2 + k) u8 true; return z.charge 1 0) :=
@@ -602,15 +599,12 @@ theorem cap_loop_run (startPC lo hi tailW : Nat)
             have hld3 : accessValid (p2.getReg .x7 + signExtend12 24) 8 = true := by rw [hp2_7]; exact hld_v 3 (by decide)
             obtain ⟨p3, c3, hc3, hr3, hb3', hp3, hk3, hm3⟩ := push_bits_run (startPC + 54) tailW ht1 (by omega)
               outBase _ ((heap n).extractLsb' 192 64).toNat q3 hbq3 (by simp [List.length_append, bitsOfNat_length]; omega) hq3_31 pq3 hf3
-            have heq_c0 : c0 = pc0 := by simpa [pc0] using hc0
-            have heq_c1 : c1 = pc1 := by simpa [pc1] using hc1
-            have heq_c2 : c2 = pc2 := by simpa [pc2] using hc2
             have heq_c3 : c3 = pc3 := by simpa [pc3, List.length_append, bitsOfNat_length, Nat.add_assoc] using hc3
-            have hc_le : 10 + c0 + 1 + c1 + 1 + c2 + 1 + c3 ≤ 50 := by
-              have : c0 ≤ 8 := by omega
-              have : c1 ≤ 8 := by omega
-              have : c2 ≤ 8 := by omega
-              have : c3 ≤ 13 := by rw [hc3]; split <;> split <;> omega
+            have hc_le : 10 + c0 + 1 + c1 + 1 + c2 + 1 + c3 ≤ 46 := by
+              have : c0 ≤ 7 := by rw [hc0]; split <;> omega
+              have : c1 ≤ 7 := by rw [hc1]; split <;> omega
+              have : c2 ≤ 7 := by rw [hc2]; split <;> omega
+              have : c3 ≤ 12 := by rw [hc3]; split <;> split <;> omega
               omega
             have hbits_eq : (((bs ++ bitsOfNat 64 ((heap n).extractLsb' 0 64).toNat) ++ bitsOfNat 64 ((heap n).extractLsb' 64 64).toNat) ++
                 bitsOfNat 64 ((heap n).extractLsb' 128 64).toNat) ++ bitsOfNat tailW ((heap n).extractLsb' 192 64).toNat =
@@ -657,15 +651,15 @@ theorem cap_loop_run (startPC lo hi tailW : Nat)
             intro k
             have hld_r1' : execute img (1 + (c1 + (1 + (c2 + (1 + (c3 + k)))))) p0 true =
                 (do let z ← execute img (c1 + (1 + (c2 + (1 + (c3 + k))))) q1 true; return z.charge 1 0) :=
-              step1 (by have h := hf 25 (by decide) p0 (by rw [hp0]); simpa [capInstrs, pushBitsInstrs, pushBits64Instrs] using h)
+              step1 (by have h := hf 25 (by decide) p0 (by rw [hp0]); simpa [capInstrs, pushBitsInstrs, pushBits64Instrs, pushBitsFixedTail] using h)
                 (ord_step trivial (by simpa [memoryArgumentsValid, memAccess] using hld1)) (c1 + (1 + (c2 + (1 + (c3 + k)))))
             have hld_r2' : execute img (1 + (c2 + (1 + (c3 + k)))) p1 true =
                 (do let z ← execute img (c2 + (1 + (c3 + k))) q2 true; return z.charge 1 0) :=
-              step1 (by have h := hf 39 (by decide) p1 (by rw [hp1]); simpa [capInstrs, pushBitsInstrs, pushBits64Instrs] using h)
+              step1 (by have h := hf 39 (by decide) p1 (by rw [hp1]); simpa [capInstrs, pushBitsInstrs, pushBits64Instrs, pushBitsFixedTail] using h)
                 (ord_step trivial (by simpa [memoryArgumentsValid, memAccess] using hld2)) (c2 + (1 + (c3 + k)))
             have hld_r3' : execute img (1 + (c3 + k)) p2 true =
                 (do let z ← execute img (c3 + k) q3 true; return z.charge 1 0) :=
-              step1 (by have h := hf 53 (by decide) p2 (by rw [hp2]); simpa [capInstrs, pushBitsInstrs, pushBits64Instrs] using h)
+              step1 (by have h := hf 53 (by decide) p2 (by rw [hp2]); simpa [capInstrs, pushBitsInstrs, pushBits64Instrs, pushBitsFixedTail] using h)
                 (ord_step trivial (by simpa [memoryArgumentsValid, memAccess] using hld3)) (c3 + k)
             rw [show 10 + c0 + 1 + c1 + 1 + c2 + 1 + c3 + k =
                 10 + (c0 + (1 + (c1 + (1 + (c2 + (1 + (c3 + k))))))) by omega,
@@ -685,9 +679,9 @@ theorem cap_loop_run (startPC lo hi tailW : Nat)
           have hstep2 (k : Nat) : execute img (2 + k) t' true =
               (do let z ← execute img k v2 true; return z.charge 2 0) := by
             have r0 : execute img (1 + (1 + k)) t' true = (do let z ← execute img (1 + k) v1 true; return z.charge 1 0) :=
-              step1 (by have h := hf 69 (by decide) t' pt'; simpa [capInstrs, pushBitsInstrs, pushBits64Instrs, ht64] using h) (ord_step trivial rfl) (1 + k)
+              step1 (by have h := hf 69 (by decide) t' pt'; simpa [capInstrs, pushBitsInstrs, pushBits64Instrs, pushBitsFixedTail, ht64] using h) (ord_step trivial rfl) (1 + k)
             have r1 : execute img (1 + k) v1 true = (do let z ← execute img k v2 true; return z.charge 1 0) :=
-              step1 (by have h := hf 70 (by decide) v1 pv1; simpa [capInstrs, pushBitsInstrs, pushBits64Instrs, ht64] using h) (ord_step trivial rfl) k
+              step1 (by have h := hf 70 (by decide) v1 pv1; simpa [capInstrs, pushBitsInstrs, pushBits64Instrs, pushBitsFixedTail, ht64] using h) (ord_step trivial rfl) k
             rw [show 2 + k = 1 + (1 + k) by omega, r0, r1]
             simp only [bind_assoc, pure_bind]
             apply bind_congr; intro z; apply congrArg Pure.pure; cases z; simp [Execution.charge]; omega
@@ -699,13 +693,13 @@ theorem cap_loop_run (startPC lo hi tailW : Nat)
                 List.map (· + (n + 1)) (List.range (hi - (n + 1))) := by
               apply List.map_congr_left; intro x _; simp; omega
             rw [hmap, Nat.zero_add, List.filter_cons]; simp [hmnf, hmsib]
-          have hcost_split : capRangeCost ms n hi = 52 + capRangeCost ms (n + 1) hi := by
+          have hcost_split : capRangeCost ms n hi = 48 + capRangeCost ms (n + 1) hi := by
             unfold capRangeCost
             rw [show hi - n = (hi - (n + 1)) + 1 by omega, List.range_succ_eq_map, List.map_cons, List.map_map]
             have hmap : List.map ((· + n) ∘ Nat.succ) (List.range (hi - (n + 1))) =
                 List.map (· + (n + 1)) (List.range (hi - (n + 1))) := by
               apply List.map_congr_left; intro x _; simp; omega
-            rw [hmap, Nat.zero_add, List.map_cons, List.sum_cons, show capNodeCost ms n = 52 by simp [capNodeCost, hmnf, hmsib]]
+            rw [hmap, Nat.zero_add, List.map_cons, List.sum_cons, show capNodeCost ms n = 48 by simp [capNodeCost, hmnf, hmsib]]
           have hv2_keep : ∀ q : Reg, q ≠ .x1 → q ≠ .x4 → q ≠ .x6 → q ≠ .x7 → q ≠ .x18 → q ≠ .x20 →
               q ≠ .x28 → q ≠ .x30 → q ≠ .x31 → v2.getReg q = u.getReg q := by
             intro q h1 h4 h6 h7 h18 h20 h28 h30 h31
@@ -810,7 +804,7 @@ theorem cap_loop_run (startPC lo hi tailW : Nat)
   simp only [bind_assoc, pure_bind]
   apply bind_congr; intro z; apply congrArg Pure.pure; cases z; simp [Execution.charge]; omega
 
-/-! ### Tree-DP soundness: `capRangeCost` ≤ `10,230`, `capRangeBits` ≤ `29,888` (`71,544` bytes!) -/
+/-! ### Tree-DP soundness: `capRangeCost` ≤ `8,438`, `capRangeBits` ≤ `29,888` (`71,544` bytes!) -/
 
 def markedLeaves (ms : Nat → Bool) : Nat → Nat → Nat
   | 0, u => if ms u then 1 else 0
@@ -819,8 +813,8 @@ def markedLeaves (ms : Nat → Bool) : Nat → Nat → Nat
 def subtreeCost (ms : Nat → Bool) : Nat → Nat → Nat
   | 0, _ => 0
   | h + 1, u =>
-    let cl := if ms (2 * u) then 5 else if ms (2 * u + 1) then 52 else 9
-    let cr := if ms (2 * u + 1) then 5 else if ms (2 * u) then 52 else 9
+    let cl := if ms (2 * u) then 5 else if ms (2 * u + 1) then 48 else 9
+    let cr := if ms (2 * u + 1) then 5 else if ms (2 * u) then 48 else 9
     cl + subtreeCost ms h (2 * u) + (cr + subtreeCost ms h (2 * u + 1))
 
 def subtreeBits (ms : Nat → Bool) : Nat → Nat → Nat
@@ -963,8 +957,8 @@ theorem subtreeCost_le_capCostRowExact (ms : Nat → Bool)
     let k := markedLeaves ms (h + 1) u
     let l := markedLeaves ms h (2 * u)
     let r := markedLeaves ms h (2 * u + 1)
-    have hcl : (if ms (2 * u) then 5 else if ms (2 * u + 1) then 52 else 9) + subtreeCost ms h (2 * u) ≤
-        if l > 0 then 5 + (capCostRowExact h).getD l 0 else 52 + 9 * (2 ^ (h + 1) - 2) := by
+    have hcl : (if ms (2 * u) then 5 else if ms (2 * u + 1) then 48 else 9) + subtreeCost ms h (2 * u) ≤
+        if l > 0 then 5 + (capCostRowExact h).getD l 0 else 48 + 9 * (2 ^ (h + 1) - 2) := by
       by_cases hl0 : 0 < l
       · have hmsl : ms (2 * u) = true := by rw [hml_iff]; exact decide_eq_true hl0
         simp only [hmsl, ite_true, hl0]
@@ -976,8 +970,8 @@ theorem subtreeCost_le_capCostRowExact (ms : Nat → Bool)
         have hmsr : ms (2 * u + 1) = true := by rw [hmr_iff]; exact decide_eq_true hr0
         simp only [hmsl, hmsr, Bool.false_eq_true, ite_false, ite_true, hlz, lt_irrefl]
         rw [subtreeCost_zero ms hprop h (2 * u) (by omega) (by omega) (by omega) hlz]
-    have hcr : (if ms (2 * u + 1) then 5 else if ms (2 * u) then 52 else 9) + subtreeCost ms h (2 * u + 1) ≤
-        if r > 0 then 5 + (capCostRowExact h).getD r 0 else 52 + 9 * (2 ^ (h + 1) - 2) := by
+    have hcr : (if ms (2 * u + 1) then 5 else if ms (2 * u) then 48 else 9) + subtreeCost ms h (2 * u + 1) ≤
+        if r > 0 then 5 + (capCostRowExact h).getD r 0 else 48 + 9 * (2 ^ (h + 1) - 2) := by
       by_cases hr0 : 0 < r
       · have hmsr : ms (2 * u + 1) = true := by rw [hmr_iff]; exact decide_eq_true hr0
         simp only [hmsr, ite_true, hr0]
@@ -1000,8 +994,8 @@ theorem subtreeCost_le_capCostRowExact (ms : Nat → Bool)
         (List.range (hi' + 1 - lo')).foldl (fun best off =>
           let lv := lo' + off
           let rv := k - lv
-          let cl := if lv > 0 then 5 + prev.getD lv 0 else 52 + zeroSub
-          let cr := if rv > 0 then 5 + prev.getD rv 0 else 52 + zeroSub
+          let cl := if lv > 0 then 5 + prev.getD lv 0 else 48 + zeroSub
+          let cr := if rv > 0 then 5 + prev.getD rv 0 else 48 + zeroSub
           max best (cl + cr)) 0 := by
       conv_lhs => rw [capCostRowExact]; unfold capCostStep
       dsimp only
@@ -1018,15 +1012,15 @@ theorem subtreeCost_le_capCostRowExact (ms : Nat → Bool)
       (fun off =>
         let lv := lo' + off
         let rv := k - lv
-        (if lv > 0 then 5 + (capCostRowExact h).getD lv 0 else 52 + 9 * (2 ^ (h + 1) - 2)) +
-        (if rv > 0 then 5 + (capCostRowExact h).getD rv 0 else 52 + 9 * (2 ^ (h + 1) - 2)))
+        (if lv > 0 then 5 + (capCostRowExact h).getD lv 0 else 48 + 9 * (2 ^ (h + 1) - 2)) +
+        (if rv > 0 then 5 + (capCostRowExact h).getD rv 0 else 48 + 9 * (2 ^ (h + 1) - 2)))
       0 (l - lo') hmem
     simp only [show lo' + (l - lo') = l by omega, show k - l = r by omega] at hfold
     unfold subtreeCost
-    have hgoal_sum : (if ms (2 * u) then 5 else if ms (2 * u + 1) then 52 else 9) + subtreeCost ms h (2 * u) +
-        ((if ms (2 * u + 1) then 5 else if ms (2 * u) then 52 else 9) + subtreeCost ms h (2 * u + 1)) ≤
-        (if l > 0 then 5 + (capCostRowExact h).getD l 0 else 52 + 9 * (2 ^ (h + 1) - 2)) +
-        (if r > 0 then 5 + (capCostRowExact h).getD r 0 else 52 + 9 * (2 ^ (h + 1) - 2)) :=
+    have hgoal_sum : (if ms (2 * u) then 5 else if ms (2 * u + 1) then 48 else 9) + subtreeCost ms h (2 * u) +
+        ((if ms (2 * u + 1) then 5 else if ms (2 * u) then 48 else 9) + subtreeCost ms h (2 * u + 1)) ≤
+        (if l > 0 then 5 + (capCostRowExact h).getD l 0 else 48 + 9 * (2 ^ (h + 1) - 2)) +
+        (if r > 0 then 5 + (capCostRowExact h).getD r 0 else 48 + 9 * (2 ^ (h + 1) - 2)) :=
       Nat.add_le_add hcl hcr
     exact hgoal_sum.trans (by simpa [lo', hi'] using hfold)
 
@@ -1119,12 +1113,12 @@ theorem subtreeBits_le_capBitsRow (ms : Nat → Bool)
       Nat.add_le_add hbl hbr
     exact hgoal_sum.trans (by simpa [lo', hi', cb] using hfold)
 
-theorem cap_cost_total_le_9078 (ms : Nat → Bool)
+theorem cap_cost_total_le_8566 (ms : Nat → Bool)
     (hprop : ∀ n, 2 ≤ n → n < 256 → ms n = (ms (2 * n) || ms (2 * n + 1)))
     (hk : markedLeaves ms 8 1 ≤ 128) (hkp : 0 < markedLeaves ms 8 1) :
-    subtreeCost ms 8 1 ≤ 9078 :=
+    subtreeCost ms 8 1 ≤ 8566 :=
   (subtreeCost_le_capCostRowExact ms hprop 8 1 (by decide) (by decide) hk hkp (le_refl _)).trans
-    (capCostRowExact_le_9078 (markedLeaves ms 8 1) hk)
+    (capCostRowExact_le_8566 (markedLeaves ms 8 1) hk)
 
 theorem cap_bits_total_le_29888 (ms : Nat → Bool)
     (hprop : ∀ n, 2 ≤ n → n < 256 → ms n = (ms (2 * n) || ms (2 * n + 1)))

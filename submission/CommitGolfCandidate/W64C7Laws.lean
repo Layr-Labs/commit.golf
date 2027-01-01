@@ -5,10 +5,10 @@ import CommitGolfCandidate.W64C7Check
 
 /-! # Final certificate assembly for `W64-C7+d14+d8`
 
-Assembles `Certificate Artifact.submission 71544 503979669 151813` from:
+Assembles `Certificate Artifact.submission 71544 503979669 150277` from:
 - `W64C7.admission` (`W64C7Admission.lean`)
 - `W64C7.Commit.resources` (`cycles = 503979669`, `oracleCalls = 43593471 ≤ COMMIT_BUDGET`)
-- `W64C7.OpenLaw.c7_opening_resources` (`cycles ≤ 151813`, `proofBytes ≤ 71544`, `calls ≤ 97 * k ≤ OPEN_BUDGET k`)
+- `W64C7.OpenLaw.c7_opening_resources` (`cycles ≤ 150277`, `proofBytes ≤ 71544`, `calls ≤ 97 * k ≤ OPEN_BUDGET k`)
 - `W64C7.OpenLaw.c7_hiding` (`Artifact.submission.scheme.Hiding HIDING_ERROR`)
 - `W64C7.Check.{c7_check_terminates, c7_check_honest_accepts, c7_check_budget, c7_binding}`
 
@@ -24,7 +24,7 @@ attribute [local irreducible] ArtifactEncoding.decode execute Commit.c7Terminal 
 
 abbrev PROOF_BYTES : Nat := 71544
 abbrev COMMIT_CYCLES : Nat := 503979669
-abbrev OPENING_CYCLES : Nat := 151813
+abbrev OPENING_CYCLES : Nat := 150277
 
 theorem c7_commit_budget_ok : 43593471 ≤ COMMIT_BUDGET := by
   decide

@@ -5,9 +5,9 @@ import CommitGolfCandidate.W64C7Opening
 Proves for `Artifact.submission`:
 - `rebuilding` (`replaySteps p + 357 * p.card`, `51 * p.card` calls)
 - `epi10` (`10`) + `init_stream` (`14`)
-- `K × (head_inv_post [22, 1] → chain [≤ 279, ≤ 34] → salt4_writer75 [79] → bandB [bandBTotal_128 = 23180])`
-- `prop_loop` (`1782`) → `capD8` + `capHi` (`≤ 2 + 2 + 9078`) → `flush_loop` (`≤ 66`)
-- `K = 128`: `cycles ≤ 151813`, `proofBytes ≤ 71544`, `oracleCalls ≤ 97 * p.card`.
+- `K × (head_inv_post [22, 1] → chain [≤ 279, ≤ 34] → salt4_writer75 [79] → bandB [bandBTotal_128 = 22156])`
+- `prop_loop` (`1782`) → `capD8` + `capHi` (`≤ 2 + 2 + 8566`) → `flush_loop` (`≤ 66`)
+- `K = 128`: `cycles ≤ 150277`, `proofBytes ≤ 71544`, `oracleCalls ≤ 97 * p.card`.
 -/
 namespace CommitGolfCandidate.W64C7.OpenRunAll
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp

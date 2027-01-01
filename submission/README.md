@@ -1,4 +1,4 @@
-# `commit-golf` (`W64`) Candidate (`503,979,669` Commitment + `151,813` Opening = `504,131,482` Prover Cycles, `71,544` Bytes)
+# `commit-golf` (`W64`) Candidate (`503,979,669` Commitment + `150,277` Opening = `504,129,946` Prover Cycles, `71,544` Bytes)
 
 This directory contains a Lean 4 (`leanprover/lean4:v4.35.0`) certified RV64IM prover and verifier artifact for `eigenlabs/commit-golf/product` and `eigenlabs/commit-golf/pareto` (`64`-byte compression input at `8` cycles, `128` opened leaves out of `2^24`).
 
@@ -6,10 +6,19 @@ This directory contains a Lean 4 (`leanprover/lean4:v4.35.0`) certified RV64IM p
 
 - **Proof bytes:** `71,544`
 - **Commitment cycles (`commitCycles`):** `503,979,669`
-- **Opening cycles (`openingCycles`):** `151,813`
-- **Total prover cycles:** `504,131,482`
-- **Scalar product:** `36,067,582,748,208`
-- **Improvement over Wave 4:** `1,152` opening cycles and `82,418,688` byte-cycles, with proof bytes and commitment cycles unchanged.
+- **Opening cycles (`openingCycles`):** `150,277`
+- **Total prover cycles:** `504,129,946`
+- **Scalar product:** `36,067,472,856,624`
+- **Improvement over Wave 5:** `1,536` opening cycles and `109,891,584` byte-cycles, with proof bytes and commitment cycles unchanged.
+- **Improvement over Wave 4:** `2,688` opening cycles and `192,310,272` byte-cycles, with proof bytes and commitment cycles unchanged.
+
+## Wave 6 fixed-width opening-push specialization
+
+Each full 64-bit cap push retains its thirteen-word footprint but now dispatches on the residual first. The zero-residue path directly stores `x31`, advances `x20`, and exits in four cycles. The nonzero path computes `-r` once, then performs the usual shift/or/store and residual shift in seven cycles. This lowers the full-push worst-case bound from eight to seven cycles.
+
+The same fixed-width schedule is also used for every sub-64-bit Band-B and cap-tail push. It compares `r` directly with `64-w`, eliminating the temporary residual-length addition and final mask. The five-cycle non-flush path jumps directly to `r += w`; the ten-cycle flush path computes `-r`, shifts the residual, applies `r += w-64`, and jumps to the unchanged continuation. Two unreachable NOP words preserve the thirteen-word tail layout and every downstream PC. Across the eight Band-B pushes and 128 records, `356` non-flushes plus `668` flushes each save one cycle: `bandBTotal 0 128` falls from `23,180` to `22,156`, exactly `1,024` cycles.
+
+The emitted-cap-node worst case falls from `52` to `48`: three cycles from the full-word schedule and one from its tail. Recomputing the kernel-checked tree DP lowers the cap-stage bound from `9,078` to `8,566` (`-512` cycles), and the opening tail bound from `10,930` to `10,418`. Together, the two independent changes reduce opening cost from `151,813` to `150,277`, exactly `1,536` cycles. Commitment execution, oracle calls, emitted proof bytes, and all external instruction PCs are unchanged.
 
 ## Wave 5 full-word opening-push specialization
 
