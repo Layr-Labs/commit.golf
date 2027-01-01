@@ -57,7 +57,7 @@ theorem enter_q {s : MachineState} {k f o ln : Nat} (pc : At 4396 s) (h : LiveAt
 
 theorem record_step_q {s : MachineState} {k f o ln j : Nat} (body : RecordBody)
     (pc : At 2939 s) (live : Live k f o ln j s) (consts : Consts s) (lt : j < k) (lim : k ≤ 16777216) (org : OrgOK k o) :
-    SegLe s (868+5*((572*j%64+572)/64)) 59
+    SegLe s (867+5*((572*j%64+572)/64)) 59
       (fun v => At 3427 v ∧ Live k f o ln (j+1) v ∧ Consts v ∧ Protect s v) := by
   have readable : Readable (17179869184+8*j) := ⟨by omega,by omega⟩
   have src : (s.getMem (s.getReg .x18)).toNat < 16777216 := live.index.symm ▸ live.loaded j lt
@@ -121,7 +121,7 @@ theorem records_q (body : RecordBody) {k f o ln : Nat} (lim : k ≤ 16777216) (o
     SegLe s (chargeRecords j (n+1)) (59*(n+1)) (fun v => At 4863 v ∧ Live k f o ln k v ∧ Protect s v) := by
   induction n generalizing j s with
   | zero =>
-    have len : chargeRecords j (0+1) = 868+5*((572*j%64+572)/64)+2 := by
+    have len : chargeRecords j (0+1) = 867+5*((572*j%64+572)/64)+2 := by
       unfold chargeRecords; omega
     rw [len]
     refine (record_step_q body pc h consts (by omega) lim org).bind (a := 2) (b := 0) ?_
@@ -130,7 +130,7 @@ theorem records_q (body : RecordBody) {k f o ln : Nat} (lim : k ≤ 16777216) (o
     rw [last] at ht
     exact (SegLe.ofSeg le_rfl (rec_last_q pt ht)).imp' (fun v ⟨a,b,c⟩ => ⟨a,b,pr.trans c⟩)
   | succ n ih =>
-    have len : chargeRecords j (n+1+1) = 868+5*((572*j%64+572)/64)+(1+chargeRecords (j+1) (n+1)) := by
+    have len : chargeRecords j (n+1+1) = 867+5*((572*j%64+572)/64)+(1+chargeRecords (j+1) (n+1)) := by
       unfold chargeRecords
       rw [show j+1+(n+1)=j+(n+1+1) by omega,show 572*(j+1)/64=572*j/64+(572*j%64+572)/64 by omega]
       have monotone : 572*(j+1)/64 ≤ 572*(j+(n+1+1))/64 := Nat.div_le_div_right (by omega)
@@ -152,12 +152,12 @@ theorem recordsKeepQueue : RecordsKeepQueue := by
   rw [show k-1+1 = k by omega] at r
   exact r.imp' (fun v ⟨a,b,c⟩ => ⟨a,b,qprice_protect (p1.trans c) f 8192 le_rfl (by omega)⟩)
 
-/-- `P93.Machine.OpenRunsAt Artifact.submission 126026 66688`, unfolded. -/
+/-- `P93.Machine.OpenRunsAt Artifact.submission 125898 66688`, unfolded. -/
 theorem opening93_final :
     ∀ (trapdoor : Artifact.submission.scheme.Trapdoor) (positions : Positions) (result : Execution),
       result ∈ support (Artifact.submission.run .opening (trapdoor, positions)) → result.exit = .success ∧
       Artifact.submission.openingSucceeded result = true ∧ result.oracleCalls ≤ OPEN_BUDGET positions.card ∧
-      (positions.card = BATCH → result.cycles ≤ 126026 ∧ (Artifact.submission.readProof result).length ≤ 66688) :=
+      (positions.card = BATCH → result.cycles ≤ 125898 ∧ (Artifact.submission.readProof result).length ≤ 66688) :=
   opening93 recordsKeepQueue
 
 end C19B.Op

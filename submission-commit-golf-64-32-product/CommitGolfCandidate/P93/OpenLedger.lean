@@ -26,13 +26,13 @@ def wire93 (k n256 n238 n230 : Nat) : Nat :=
 def prefixCycles (k : Nat) : Nat := 9 + 7*k
 def genCycles (n256 n238 n230 m16 : Nat) : Nat := 1102 + 4*n256 + 3*n238 + 4*n230 + 3*m16
 def setupCycles : Nat := 23
-def recordCycles (k : Nat) : Nat := 869*k + 1 + 5*(572*k/64)
+def recordCycles (k : Nat) : Nat := 868*k + 1 + 5*(572*k/64)
 def writerCycles (k n256 n238 n230 : Nat) : Nat :=
   11 + 17*n256 + 21*n238 + 19*n230 + 5*((572*k%64 + 46*n238 + 38*n230)/64)
 
 /-- The opening-cycle bound as one closed form. -/
 def openBound93 (k n256 n238 n230 m16 : Nat) : Nat :=
-  1146 + 876*k + 21*n256 + 24*n238 + 23*n230 + 3*m16 + 5*(tailBits93 k n238 n230/64)
+  1146 + 875*k + 21*n256 + 24*n238 + 23*n230 + 3*m16 + 5*(tailBits93 k n238 n230/64)
 
 theorem split93 (k n256 n238 n230 m16 : Nat) :
     prefixCycles k + genCycles n256 n238 n230 m16 + setupCycles + recordCycles k +
@@ -56,7 +56,7 @@ theorem frontier_bits93 {k n256 n238 n230 m16 : Nat} (c : Counts93 k n256 n238 n
   omega
 
 theorem batch_bound93 {n256 n238 n230 m16 : Nat} (c : Counts93 128 n256 n238 n230 m16) :
-    wire93 128 n256 n238 n230 ≤ 66688 ∧ openBound93 128 n256 n238 n230 m16 ≤ 126026 := by
+    wire93 128 n256 n238 n230 ≤ 66688 ∧ openBound93 128 n256 n238 n230 m16 ≤ 125898 := by
   have bits := frontier_bits93 c
   obtain ⟨h,a,nT,tm,um,sU,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,e1,e2,e3⟩ := c
   subst e1 e2 e3
@@ -65,7 +65,7 @@ theorem batch_bound93 {n256 n238 n230 m16 : Nat} (c : Counts93 128 n256 n238 n23
 
 /-- The spread opening (one position in each height-17 node) attains both bounds. -/
 theorem attained93 :
-    Counts93 128 0 0 256 128 ∧ wire93 128 0 0 256 = 66688 ∧ openBound93 128 0 0 256 128 = 126026 :=
+    Counts93 128 0 0 256 128 ∧ wire93 128 0 0 256 = 66688 ∧ openBound93 128 0 0 256 128 = 125898 :=
   ⟨⟨128,128,128,22,5,22,by decide⟩,by decide,by decide⟩
 
 end P93.Open

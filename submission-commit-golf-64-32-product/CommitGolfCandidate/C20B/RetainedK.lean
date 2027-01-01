@@ -226,10 +226,10 @@ theorem pair_stageN {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r 
     simp only [sixLoc,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
   let t0 := seq (s.setPC (s.pc + signExtend21 776)) sixLoc
-  let t := t0.setPC (t0.pc + signExtend21 2096360)
+  let t := t0.setPC (t0.pc + signExtend21 2096364)
   have ptr1 : t.getReg .x27 = bv (4311744512 + nodeOff (((LENGTH+i.val)/2^h1.toNat) ^^^ 1)) := by
     change ((s.getReg .x19 >>> (7 : Nat)) * s.getReg .x4 + s.getReg .x8) -
-      (((s.getReg .x19 >>> (6 : Nat)) &&& signExtend12 1) <<< (5 : Nat)) = _
+      ((s.getReg .x19 >>> (1 : Nat)) &&& signExtend12 32) = _
     rw [x4,x8,six_addr (by omega),iz,addr]
   have st : Stable s t :=
     ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
@@ -249,7 +249,7 @@ theorem pair_stageN {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r 
     rintro _ ⟨p1,rfl⟩
     refine (fixedStraight p1 sixLoc_code ok1).bind ?_
     rintro _ ⟨p2,rfl⟩
-    exact fixedJumpB o (q := 3247+3) (off := 2096360) p2 (by decide +kernel) (by decide +kernel)
+    exact fixedJumpB o (q := 3247+3) (off := 2096364) p2 (by decide +kernel) (by decide +kernel)
   refine cut.reaches.bind ?_
   rintro _ ⟨pt,rfl⟩
   refine (emitA o pt code1 (by omega) dal (by omega) hr1 sm1 (st.x11.trans pre.2.1) ts room.left ptr1

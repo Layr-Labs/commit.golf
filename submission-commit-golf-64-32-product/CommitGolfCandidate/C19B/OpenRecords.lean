@@ -18,7 +18,7 @@ theorem Loaded.protected {k : Nat} {s t : MachineState} (src : Loaded s k)
 def moveNext : List Instr := [.ADDI .x15 .x15 392, .ADDI .x18 .x18 8]
 theorem moveNext_code : covers 3425 moveNext = true := by decide +kernel
 
-def chargeRecords (j n : Nat) := 869*n + 1 + 5*(572*(j+n)/64 - 572*j/64)
+def chargeRecords (j n : Nat) := 868*n + 1 + 5*(572*(j+n)/64 - 572*j/64)
 
 /-- Bounded-cycle segment used for records whose salt copy cost depends on index parity. -/
 def SegLe (s : MachineState) (c q : Nat) (post : MachineState → Prop) : Prop :=
@@ -41,7 +41,7 @@ theorem SegLe.bind {s : MachineState} {c q a b : Nat} {P Q : MachineState → Pr
 
 theorem record_step {s : MachineState} {k f o ln j : Nat} (body : RecordBody)
     (pc : At 2939 s) (live : Live k f o ln j s) (consts : Consts s) (lt : j < k) (lim : k ≤ 16777216) (org : OrgOK k o) :
-    SegLe s (868+5*((572*j%64+572)/64)) 59 (fun v => At 3427 v ∧ Live k f o ln (j+1) v ∧ Consts v) := by
+    SegLe s (867+5*((572*j%64+572)/64)) 59 (fun v => At 3427 v ∧ Live k f o ln (j+1) v ∧ Consts v) := by
   have readable : Readable (17179869184+8*j) := ⟨by omega,by omega⟩
   have src : (s.getMem (s.getReg .x18)).toNat < 16777216 := live.index.symm ▸ live.loaded j lt
   obtain ⟨o1,o2,o3⟩ := org
@@ -153,7 +153,7 @@ theorem records (body : RecordBody) {k f o ln : Nat} (lim : k ≤ 16777216) (org
     SegLe s (chargeRecords j (n+1)) (59*(n+1)) (fun v => At 4863 v ∧ Live k f o ln k v) := by
   induction n generalizing j s with
   | zero =>
-    have len : chargeRecords j (0+1) = 868+5*((572*j%64+572)/64)+2 := by
+    have len : chargeRecords j (0+1) = 867+5*((572*j%64+572)/64)+2 := by
       unfold chargeRecords; omega
     rw [len]
     refine (record_step body pc h consts (by omega) lim org).bind (a := 2) (b := 0) ?_
@@ -162,7 +162,7 @@ theorem records (body : RecordBody) {k f o ln : Nat} (lim : k ≤ 16777216) (org
     rw [last] at ht
     exact SegLe.ofSeg le_rfl (rec_last pt ht)
   | succ n ih =>
-    have len : chargeRecords j (n+1+1) = 868+5*((572*j%64+572)/64)+(1+chargeRecords (j+1) (n+1)) := by
+    have len : chargeRecords j (n+1+1) = 867+5*((572*j%64+572)/64)+(1+chargeRecords (j+1) (n+1)) := by
       unfold chargeRecords
       rw [show j+1+(n+1)=j+(n+1+1) by omega,show 572*(j+1)/64=572*j/64+(572*j%64+572)/64 by omega]
       have monotone : 572*(j+1)/64 ≤ 572*(j+(n+1+1))/64 := Nat.div_le_div_right (by omega)
