@@ -58,14 +58,14 @@ theorem specs_match_c7 : ∀ s ∈ specs, k s.h = s.k ∧ b s.h = s.b ∧ s.mask
 
 def iterLen (s : Spec) : Nat := 8 + s.k
 def iterCycles (s : Spec) : Nat := 8 + 8 * s.k
-def levelCycles (s : Spec) : Nat := 5 + (s.cnt / s.unroll) * (s.unroll * iterCycles s + 4)
+def levelCycles (s : Spec) : Nat := 6 + (s.cnt / s.unroll) * (s.unroll * iterCycles s + 3)
 def levelCalls (s : Spec) : Nat := s.cnt * s.k
 def totalCycles : Nat := 7 + (specs.map levelCycles).sum + 3
 def totalCalls : Nat := (specs.map levelCalls).sum
 
-theorem exact_totals : totalCycles = 1505325 ∧ totalCalls = 155136 := by decide
+theorem exact_totals : totalCycles = 1504308 ∧ totalCalls = 155136 := by decide
 theorem exact_delta :
-    totalCycles - 422700 = 1082625 ∧ totalCalls - 32512 = 122624 := by decide
+    totalCycles - 422700 = 1081608 ∧ totalCalls - 32512 = 122624 := by decide
 
 /-- RV64IM instruction encoders (matching `build_w64_c7_offset_folded_commit_words` verbatim). -/
 def encR (f7 rs2 rs1 f3 rd : Nat) : BitVec 32 :=
@@ -94,12 +94,19 @@ def hardInitWords : List (BitVec 32) := [
   encI 0 10 0 24 0x13, encI 0 12 0 25 0x13
 ]
 
+def encU (imm rd : Nat) : BitVec 32 :=
+  BitVec.ofNat 32 (((imm &&& 0xfffff) <<< 12) ||| ((rd &&& 31) <<< 7) ||| 0x37)
+
+/-- `LUI` contributes `-32 * cnt`, so `x26 = x25 - 32 * cnt` is the final destination sentinel. -/
+def sentinelImm (s : Spec) : Nat := 2^20 - s.cnt / 128
+
 def hardSetupWords (s : Spec) : List (BitVec 32) := [
   encI (s.h.val + 10) 0 0 16 0x13,
   encI (s.h.val + 266) 0 0 17 0x13,
   encI s.mask 0 0 27 0x13,
   encS 62 17 14 1,
-  encI (s.cnt / s.unroll) 0 0 26 0x13
+  encU (sentinelImm s) 26,
+  encR 0 26 25 0 26
 ]
 
 def immShTag (u : Nat) : Nat := (4096 + 62 - 64 * u) % 4096
@@ -115,8 +122,7 @@ def hardIterWords (s : Spec) (u : Nat) : List (BitVec 32) :=
 def hardEdgeWords (s : Spec) : List (BitVec 32) :=
   [encI (4096 - 64 * s.unroll) 24 0 24 0x13,
    encI (4096 - 32 * s.unroll) 25 0 25 0x13,
-   encI 0xfff 26 0 26 0x13,
-   encB (-4 * ((s.unroll * iterLen s + 3) : Int)) 0 26 1]
+   encB (-4 * ((s.unroll * iterLen s + 2) : Int)) 26 25 1]
 
 def hardEpiWords : List (BitVec 32) :=
   [encI 0 24 0 10 0x13, encI 0 25 0 12 0x13, encJ (4 * ((259722 - 222214) : Int)) 0]
@@ -131,9 +137,9 @@ theorem init_code_eq : sliceEq 218238 hardInitWords = true := by decide +kernel
 theorem epi_code_eq  : sliceEq 222212 hardEpiWords  = true := by decide +kernel
 
 def checkSetup (s : Spec) : Bool := sliceEq s.startPC (hardSetupWords s)
-def checkEdge  (s : Spec) : Bool := sliceEq (s.startPC + 5 + s.unroll * iterLen s) (hardEdgeWords s)
+def checkEdge  (s : Spec) : Bool := sliceEq (s.startPC + 6 + s.unroll * iterLen s) (hardEdgeWords s)
 def checkIter  (s : Spec) (u : Nat) : Bool :=
-  if u < s.unroll then sliceEq (s.startPC + 5 + u * iterLen s) (hardIterWords s u) else true
+  if u < s.unroll then sliceEq (s.startPC + 6 + u * iterLen s) (hardIterWords s u) else true
 
 theorem setup_code_eq : specs.all checkSetup = true := by decide +kernel
 theorem edge_code_eq  : specs.all checkEdge  = true := by decide +kernel
@@ -143,7 +149,7 @@ theorem iter_code_eq_16_23 : specs.all (fun s => (List.range 8).all (fun i => ch
 theorem iter_code_eq_24_31 : specs.all (fun s => (List.range 8).all (fun i => checkIter s (i+24))) = true := by decide +kernel
 
 theorem total_patch_words :
-    hardInitWords.length + (specs.map (fun s => 5 + s.unroll * iterLen s + 4)).sum + hardEpiWords.length = 3977 := by
+    hardInitWords.length + (specs.map (fun s => 6 + s.unroll * iterLen s + 3)).sum + hardEpiWords.length = 3977 := by
   decide
 
 /-- The `C7Tag` physical heap value: `hardStore h` of the `k h`-step tagged compression chain. -/

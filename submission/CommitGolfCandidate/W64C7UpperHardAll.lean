@@ -34,7 +34,7 @@ theorem counted_group (o : Oracle) (sp : Spec) (hsp : sp ∈ specs) (m u nb : Na
 
 theorem group_run (sp : Spec) (hsp : sp ∈ specs) (m u nb rem : Nat)
     (hu : u + m ≤ sp.unroll) (hn : u + m ≤ nb) (hhi : nb < 65536) (s : MachineState)
-    (st : HardLvl s sp nb rem) (pc : s.pc = wordPC (sp.startPC + 5 + u * iterLen sp)) :
+    (st : HardLvl s sp nb rem) (pc : s.pc = wordPC (sp.startPC + 6 + u * iterLen sp)) :
     W64.Seg.Runs img s (groupTrace sp m u nb s) (m * iterLen sp) (m * sp.k) := by
   induction m generalizing u s with
   | zero => simp [groupTrace, W64.Seg.Runs, Execution.charge]
@@ -47,9 +47,9 @@ theorem group_run (sp : Spec) (hsp : sp ∈ specs) (m u nb rem : Nat)
 
 theorem group_post (sp : Spec) (hsp : sp ∈ specs) (m u nb rem : Nat)
     (hu : u + m ≤ sp.unroll) (hn : u + m ≤ nb) (hhi : nb < 65536) (s t : MachineState)
-    (st : HardLvl s sp nb rem) (pc : s.pc = wordPC (sp.startPC + 5 + u * iterLen sp))
+    (st : HardLvl s sp nb rem) (pc : s.pc = wordPC (sp.startPC + 6 + u * iterLen sp))
     (hit : t ∈ support (groupTrace sp m u nb s)) :
-    HardLvl t sp nb rem ∧ t.pc = wordPC (sp.startPC + 5 + (u + m) * iterLen sp) := by
+    HardLvl t sp nb rem ∧ t.pc = wordPC (sp.startPC + 6 + (u + m) * iterLen sp) := by
   induction m generalizing u s with
   | zero => simp only [groupTrace, support_pure, Set.mem_singleton_iff] at hit; subst t; simpa using ⟨st, pc⟩
   | succ m ih =>
@@ -77,11 +77,10 @@ private theorem signExtend13_neg (k : Nat) (hk : 0 < k) (hhi : k < 4096) :
   simp [hmsb, BitVec.toNat_setWidth, BitVec.toNat_ofNat]; omega
 
 def stepGrp (sp : Spec) (t : MachineState) : MachineState :=
-  execInstrBr (execInstrBr (execInstrBr (execInstrBr t
+  execInstrBr (execInstrBr (execInstrBr t
     (.ADDI .x24 .x24 (BitVec.ofNat 12 (4096 - 64 * sp.unroll))))
     (.ADDI .x25 .x25 (BitVec.ofNat 12 (4096 - 32 * sp.unroll))))
-    (.ADDI .x26 .x26 4095))
-    (.BNE .x26 .x0 (BitVec.ofNat 13 (8192 - 4 * (sp.unroll * iterLen sp + 3))))
+    (.BNE .x25 .x26 (BitVec.ofNat 13 (8192 - 4 * (sp.unroll * iterLen sp + 2))))
 
 private theorem stepGrp_reg_other (sp : Spec) (t : MachineState) (q : Reg)
     (h24 : q ≠ .x24) (h25 : q ≠ .x25) (h26 : q ≠ .x26) :
@@ -113,37 +112,61 @@ private theorem stepGrp_x25 (sp : Spec) (hsp : sp ∈ specs) (t : MachineState) 
   rw [hmod]
   exact x25_dst_addr nb sp.unroll hun.2 hle hhi
 
-private theorem stepGrp_x26 (sp : Spec) (t : MachineState) (g : Nat) (hg : g < 2048)
-    (hx26 : t.getReg .x26 = BitVec.ofNat 64 (g + 1)) :
-    (stepGrp sp t).getReg .x26 = BitVec.ofNat 64 g ∧
-    (execInstrBr (execInstrBr (execInstrBr t
+
+private theorem stepGrp_sentinel (sp : Spec) (t : MachineState) (nb : Nat)
+    (hx26 : t.getReg .x26 = wordAddress (treeWord (sp.cnt - 1))) :
+    (stepGrp sp t).getReg .x26 = wordAddress (treeWord (sp.cnt - 1)) ∧
+    (execInstrBr (execInstrBr t
       (.ADDI .x24 .x24 (BitVec.ofNat 12 (4096 - 64 * sp.unroll))))
-      (.ADDI .x25 .x25 (BitVec.ofNat 12 (4096 - 32 * sp.unroll))))
-      (.ADDI .x26 .x26 4095)).getReg .x26 = BitVec.ofNat 64 g := by
-  have hval : (execInstrBr (execInstrBr (execInstrBr t
+      (.ADDI .x25 .x25 (BitVec.ofNat 12 (4096 - 32 * sp.unroll)))).getReg .x26 =
+        wordAddress (treeWord (sp.cnt - 1)) := by
+  have hval : (execInstrBr (execInstrBr t
       (.ADDI .x24 .x24 (BitVec.ofNat 12 (4096 - 64 * sp.unroll))))
-      (.ADDI .x25 .x25 (BitVec.ofNat 12 (4096 - 32 * sp.unroll))))
-      (.ADDI .x26 .x26 4095)).getReg .x26 = BitVec.ofNat 64 g := by
-    simp only [execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hx26,
-      ne_eq, reduceCtorEq, not_false_eq_true, and_false, and_self, ite_false, ite_true]
-    apply BitVec.eq_of_toNat_eq
-    have : signExtend12 (4095 : BitVec 12) = BitVec.ofNat 64 (2^64 - 1) := by decide
-    rw [this, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]; omega
-  refine ⟨?_, hval⟩
-  unfold stepGrp; rw [bne_getReg]; exact hval
+      (.ADDI .x25 .x25 (BitVec.ofNat 12 (4096 - 32 * sp.unroll)))).getReg .x26 =
+        wordAddress (treeWord (sp.cnt - 1)) := by
+    simp [execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, hx26]
+  exact ⟨by unfold stepGrp; rw [bne_getReg]; exact hval, hval⟩
+
+private theorem spec_cnt_lt (sp : Spec) (hsp : sp ∈ specs) : sp.cnt < 65536 := by
+  simp only [specs, List.mem_cons, List.not_mem_nil, or_false] at hsp
+  rcases hsp with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> decide
+
+private theorem spec_cnt_pos (sp : Spec) (hsp : sp ∈ specs) : 0 < sp.cnt := by
+  simp only [specs, List.mem_cons, List.not_mem_nil, or_false] at hsp
+  rcases hsp with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> decide
+
+private theorem sub_group (u c n k : Nat) (hu : 0 < u)
+    (hshape : n = u * (k + 2) + (c - 1)) :
+    n - u = u * (k + 1) + (c - 1) ∧ n - u ≠ c - 1 := by
+  have heq : n - u = u * (k + 1) + (c - 1) := by
+    rw [hshape, show u * (k + 2) = u + u * (k + 1) by ring]
+    omega
+  refine ⟨heq, by
+    rw [heq]
+    have hp : 0 < u * (k + 1) := Nat.mul_pos hu (by omega)
+    omega⟩
+
+private theorem treeWord_addr_ne {a b : Nat} (ha : a < 65536) (hb : b < 65536) (hne : a ≠ b) :
+    wordAddress (treeWord a) ≠ wordAddress (treeWord b) := by
+  intro heq
+  have hv := congrArg BitVec.toNat heq
+  unfold wordAddress treeWord at hv
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : 8 * (516 + 32 * 2 ^ 24 + 4 * a) < 2 ^ 64),
+    BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : 8 * (516 + 32 * 2 ^ 24 + 4 * b) < 2 ^ 64)] at hv
+  exact hne (by omega)
 
 private theorem stepGrp_mem_eq (sp : Spec) (t : MachineState) (a : Word) :
     (stepGrp sp t).getMem a = t.getMem a := by
   unfold stepGrp; rw [bne_getMem]; simp [execInstrBr]
 
-private theorem stepGrp_run4 (sp : Spec) (hsp : sp ∈ specs) (t : MachineState)
-    (pt : t.pc = wordPC (sp.startPC + 5 + sp.unroll * iterLen sp)) :
-    W64.Seg.Runs img t (Pure.pure (stepGrp sp t)) 4 0 := by
+private theorem stepGrp_run3 (sp : Spec) (hsp : sp ∈ specs) (t : MachineState)
+    (pt : t.pc = wordPC (sp.startPC + 6 + sp.unroll * iterLen sp)) :
+    W64.Seg.Runs img t (Pure.pure (stepGrp sp t)) 3 0 := by
   have props := spec_props sp hsp
   have hee := (List.all_eq_true.mp edge_code_eq) sp hsp
   have hed := (List.all_eq_true.mp edge_dec) sp hsp
-  let base := sp.startPC + 5 + sp.unroll * iterLen sp
-  have fe (j : Nat) (hj : j < 4) (x : MachineState) (hx : x.pc = wordPC (base + j)) :=
+  let base := sp.startPC + 6 + sp.unroll * iterLen sp
+  have fe (j : Nat) (hj : j < 3) (x : MachineState) (hx : x.pc = wordPC (base + j)) :=
     fetch_from_slice base j (hardEdgeWords sp) (edgeInstrs sp) hee hed (by simp [edgeInstrs]; omega) (by have := props.1; dsimp [base]; omega) x hx
   have r0 := step1 (by simpa [edgeInstrs] using fe 0 (by decide) t (by simpa [base] using pt)) (ord_step trivial rfl)
   set t1 := execInstrBr t (.ADDI .x24 .x24 (BitVec.ofNat 12 (4096 - 64 * sp.unroll)))
@@ -152,10 +175,8 @@ private theorem stepGrp_run4 (sp : Spec) (hsp : sp ∈ specs) (t : MachineState)
   set t2 := execInstrBr t1 (.ADDI .x25 .x25 (BitVec.ofNat 12 (4096 - 32 * sp.unroll)))
   have pt2 : t2.pc = wordPC (base + 2) := by rw [ord_pc_add trivial, pt1, wordPC_add4]
   have r2 := step1 (by simpa [edgeInstrs] using fe 2 (by decide) t2 pt2) (ord_step trivial rfl)
-  set t3 := execInstrBr t2 (.ADDI .x26 .x26 4095)
-  have pt3 : t3.pc = wordPC (base + 3) := by rw [ord_pc_add trivial, pt2, wordPC_add4]
-  have r3 := step1 (by simpa [edgeInstrs] using fe 3 (by decide) t3 pt3) (ord_step trivial rfl)
-  simpa [stepGrp, t3, t2, t1, pure_bind] using seq_runs r0 (seq_runs r1 (seq_runs r2 r3))
+  have r2 := step1 (by simpa [edgeInstrs] using fe 2 (by decide) t2 pt2) (ord_step trivial rfl)
+  simpa [stepGrp, t2, t1, pure_bind] using seq_runs r0 (seq_runs r1 r2)
 
 def fgStep (o : Oracle) (sp : Spec) (p : Nat × MachineState) : Nat × MachineState :=
   (p.1 - sp.unroll, stepGrp sp (fixedGroup o sp sp.unroll 0 p.1 p.2))
@@ -184,17 +205,17 @@ theorem counted_groups (o : Oracle) (sp : Spec) (hsp : sp ∈ specs) (g n : Nat)
 
 theorem groups_run (sp : Spec) (hsp : sp ∈ specs) (g n : Nat)
     (hg : 1 ≤ g) (hgmax : g ≤ sp.cnt / sp.unroll) (hn : sp.unroll * g ≤ n) (hhi : n < 65536) (s : MachineState)
-    (st : HardLvl s sp n g) (pc : s.pc = wordPC (sp.startPC + 5)) :
-    W64.Seg.Runs img s (groupsTrace sp g n s) (g * (sp.unroll * iterLen sp + 4)) (g * (sp.unroll * sp.k)) := by
+    (st : HardLvl s sp n g) (pc : s.pc = wordPC (sp.startPC + 6)) :
+    W64.Seg.Runs img s (groupsTrace sp g n s) (g * (sp.unroll * iterLen sp + 3)) (g * (sp.unroll * sp.k)) := by
   have props := spec_props sp hsp
   have hun := spec_unroll_bounds sp hsp
-  have hback : wordPC (sp.startPC + 5 + sp.unroll * iterLen sp + 3) +
-      signExtend13 (BitVec.ofNat 13 (8192 - 4 * (sp.unroll * iterLen sp + 3))) = wordPC (sp.startPC + 5) := by
-    have hlt : 4 * (sp.unroll * iterLen sp + 3) < 4096 := by
+  have hback : wordPC (sp.startPC + 6 + sp.unroll * iterLen sp + 2) +
+      signExtend13 (BitVec.ofNat 13 (8192 - 4 * (sp.unroll * iterLen sp + 2))) = wordPC (sp.startPC + 6) := by
+    have hlt : 4 * (sp.unroll * iterLen sp + 2) < 4096 := by
       simp only [specs, List.mem_cons, List.not_mem_nil, or_false] at hsp
       rcases hsp with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> decide
     unfold wordPC; apply BitVec.eq_of_toNat_eq
-    have hse := signExtend13_neg (4 * (sp.unroll * iterLen sp + 3)) (by omega) hlt
+    have hse := signExtend13_neg (4 * (sp.unroll * iterLen sp + 2)) (by omega) hlt
     rw [hse, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
     omega
   induction g generalizing n s with
@@ -204,53 +225,58 @@ theorem groups_run (sp : Spec) (hsp : sp ∈ specs) (g n : Nat)
     rw [groupsTrace]
     have gr := group_run sp hsp sp.unroll 0 n (g + 1) (by omega) (by omega) hhi s st (by simpa using pc)
     have hstep : W64.Seg.Runs img s (groupTrace sp sp.unroll 0 n s >>= fun t => Pure.pure (stepGrp sp t))
-        (sp.unroll * iterLen sp + 4) (sp.unroll * sp.k) := by
+        (sp.unroll * iterLen sp + 3) (sp.unroll * sp.k) := by
       have hstep' : W64.Seg.Runs img s (groupTrace sp sp.unroll 0 n s >>= fun t => Pure.pure (stepGrp sp t))
-          (sp.unroll * iterLen sp + 4) (sp.unroll * sp.k + 0) := by
+          (sp.unroll * iterLen sp + 3) (sp.unroll * sp.k + 0) := by
         have h4 : ∀ t ∈ support (groupTrace sp sp.unroll 0 n s),
-            W64.Seg.Runs img t (Pure.pure (stepGrp sp t)) 4 0 := by
+            W64.Seg.Runs img t (Pure.pure (stepGrp sp t)) 3 0 := by
           intro t ht
           obtain ⟨_, pt'⟩ := group_post sp hsp sp.unroll 0 n (g + 1) (by omega) (by omega) hhi s t st (by simpa using pc) ht
-          exact stepGrp_run4 sp hsp t (by simpa using pt')
+          exact stepGrp_run3 sp hsp t (by simpa using pt')
         exact @W64.Seg.compose img s (groupTrace sp sp.unroll 0 n s) (sp.unroll * iterLen sp) (sp.unroll * sp.k)
-          (fun t => Pure.pure (stepGrp sp t)) 4 0 gr h4
+          (fun t => Pure.pure (stepGrp sp t)) 3 0 gr h4
       simpa only [Nat.add_zero] using hstep'
     cases g with
     | zero =>
       simpa [groupsTrace] using hstep
     | succ g' =>
-      rw [show (g' + 2) * (sp.unroll * iterLen sp + 4) = (sp.unroll * iterLen sp + 4) + (g' + 1) * (sp.unroll * iterLen sp + 4) by ring,
+      rw [show (g' + 2) * (sp.unroll * iterLen sp + 3) = (sp.unroll * iterLen sp + 3) + (g' + 1) * (sp.unroll * iterLen sp + 3) by ring,
           show (g' + 2) * (sp.unroll * sp.k) = (sp.unroll * sp.k) + (g' + 1) * (sp.unroll * sp.k) by ring]
       have hcomp : W64.Seg.Runs img s
           ((groupTrace sp sp.unroll 0 n s >>= fun t => Pure.pure (stepGrp sp t)) >>=
             fun t2 => groupsTrace sp (g' + 1) (n - sp.unroll) t2)
-          ((sp.unroll * iterLen sp + 4) + (g' + 1) * (sp.unroll * iterLen sp + 4))
+          ((sp.unroll * iterLen sp + 3) + (g' + 1) * (sp.unroll * iterLen sp + 3))
           ((sp.unroll * sp.k) + (g' + 1) * (sp.unroll * sp.k)) := by
         have h2 : ∀ t ∈ support (groupTrace sp sp.unroll 0 n s),
             W64.Seg.Runs img (stepGrp sp t) (groupsTrace sp (g' + 1) (n - sp.unroll) (stepGrp sp t))
-              ((g' + 1) * (sp.unroll * iterLen sp + 4)) ((g' + 1) * (sp.unroll * sp.k)) := by
+              ((g' + 1) * (sp.unroll * iterLen sp + 3)) ((g' + 1) * (sp.unroll * sp.k)) := by
           intro t ht
           obtain ⟨st', pt'⟩ := group_post sp hsp sp.unroll 0 n (g' + 2) (by omega) (by omega) hhi s t st (by simpa using pc) ht
           have hcnt : sp.cnt / sp.unroll ≤ 512 := by
             simp only [specs, List.mem_cons, List.not_mem_nil, or_false] at hsp
             rcases hsp with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> decide
           have hg2 : g' + 1 < 2048 := by omega
-          obtain ⟨hx26_sg, hx26_pre⟩ := stepGrp_x26 sp t (g' + 1) hg2 st'.x26
-          set t3 := execInstrBr (execInstrBr (execInstrBr t
+          obtain ⟨hx26_sg, hx26_pre⟩ := stepGrp_sentinel sp t n st'.x26
+          set t3 := execInstrBr (execInstrBr t
             (.ADDI .x24 .x24 (BitVec.ofNat 12 (4096 - 64 * sp.unroll))))
-            (.ADDI .x25 .x25 (BitVec.ofNat 12 (4096 - 32 * sp.unroll))))
-            (.ADDI .x26 .x26 4095)
-          have hne : t3.getReg .x26 ≠ 0 := by
-            rw [hx26_pre]; intro h; have := congrArg BitVec.toNat h
-            rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : g' + 1 < 2^64), show (0 : Word).toNat = 0 from rfl] at this; omega
-          have pt2 : (stepGrp sp t).pc = wordPC (sp.startPC + 5) := by
-            have pt3 : t3.pc = wordPC (sp.startPC + 5 + sp.unroll * iterLen sp + 3) := by
+            (.ADDI .x25 .x25 (BitVec.ofNat 12 (4096 - 32 * sp.unroll)))
+          have hx25pre : t3.getReg .x25 = wordAddress (treeWord (n - sp.unroll)) := by
+            have h := stepGrp_x25 sp hsp t n (by omega) hhi st'.x25
+            unfold stepGrp at h
+            rw [bne_getReg] at h
+            exact h
+          have hne : t3.getReg .x25 ≠ t3.getReg .x26 := by
+            rw [hx25pre, hx26_pre]
+            apply treeWord_addr_ne (by omega) (by have := spec_cnt_lt sp hsp; omega)
+            exact (sub_group sp.unroll sp.cnt n g' (by omega) st'.shape).2
+          have pt2 : (stepGrp sp t).pc = wordPC (sp.startPC + 6) := by
+            have pt3 : t3.pc = wordPC (sp.startPC + 6 + sp.unroll * iterLen sp + 2) := by
               dsimp only [t3]
               rw [show 0 + sp.unroll = sp.unroll by omega] at pt'
-              rw [ord_pc_add trivial, ord_pc_add trivial, ord_pc_add trivial, pt', wordPC_add4, wordPC_add4, wordPC_add4]
-            have hcond : (t3.getReg .x26 != t3.getReg .x0) = true := by
-              rw [show t3.getReg .x0 = 0#64 from rfl, bne_iff_ne]; exact hne
-            change (execInstrBr t3 (.BNE .x26 .x0 (BitVec.ofNat 13 (8192 - 4 * (sp.unroll * iterLen sp + 3))))).pc = _
+              rw [ord_pc_add trivial, ord_pc_add trivial, pt', wordPC_add4, wordPC_add4]
+            have hcond : (t3.getReg .x25 != t3.getReg .x26) = true := by
+              rw [bne_iff_ne]; exact hne
+            change (execInstrBr t3 (.BNE .x25 .x26 (BitVec.ofNat 13 (8192 - 4 * (sp.unroll * iterLen sp + 2))))).pc = _
             simp only [execInstrBr, hcond, ite_true, pc_setPC, pt3]
             exact hback
           have hreg_sg := stepGrp_reg_other sp t
@@ -269,6 +295,7 @@ theorem groups_run (sp : Spec) (hsp : sp ∈ specs) (g n : Nat)
              (hreg_sg .x17 (by decide) (by decide) (by decide)).trans st'.x17,
              (hreg_sg .x27 (by decide) (by decide) (by decide)).trans st'.x27,
              hx26_sg,
+             by exact (sub_group sp.unroll sp.cnt n g' (by omega) st'.shape).1,
              ⟨(hmem_sg 32).trans st'.pad.1, (hmem_sg 40).trans st'.pad.2.1,
               (hmem_sg 48).trans st'.pad.2.2.1, (hmem_sg 56).trans st'.pad.2.2.2⟩⟩
           exact ih (n - sp.unroll) (by omega) (by omega) (by rw [Nat.mul_add, Nat.mul_one] at hn; omega) (by omega) (stepGrp sp t) st2 pt2
@@ -283,21 +310,21 @@ theorem groups_run (sp : Spec) (hsp : sp ∈ specs) (g n : Nat)
 
 theorem groups_post (sp : Spec) (hsp : sp ∈ specs) (g n : Nat)
     (hg : 1 ≤ g) (hgmax : g ≤ sp.cnt / sp.unroll) (hn : sp.unroll * g ≤ n) (hhi : n < 65536) (s t : MachineState)
-    (st : HardLvl s sp n g) (pc : s.pc = wordPC (sp.startPC + 5))
+    (st : HardLvl s sp n g) (pc : s.pc = wordPC (sp.startPC + 6))
     (hit : t ∈ support (groupsTrace sp g n s)) :
     HardBase t ∧
     t.getReg .x24 = wordAddress (treeWord (2 * (n - sp.unroll * g))) ∧
     t.getReg .x25 = wordAddress (treeWord (n - sp.unroll * g)) ∧
     ScratchPad t sp.h ∧
-    t.pc = wordPC (sp.startPC + 5 + sp.unroll * iterLen sp + 4) := by
+    t.pc = wordPC (sp.startPC + 6 + sp.unroll * iterLen sp + 3) := by
   have hun := spec_unroll_bounds sp hsp
-  have hback : wordPC (sp.startPC + 5 + sp.unroll * iterLen sp + 3) +
-      signExtend13 (BitVec.ofNat 13 (8192 - 4 * (sp.unroll * iterLen sp + 3))) = wordPC (sp.startPC + 5) := by
-    have hlt : 4 * (sp.unroll * iterLen sp + 3) < 4096 := by
+  have hback : wordPC (sp.startPC + 6 + sp.unroll * iterLen sp + 2) +
+      signExtend13 (BitVec.ofNat 13 (8192 - 4 * (sp.unroll * iterLen sp + 2))) = wordPC (sp.startPC + 6) := by
+    have hlt : 4 * (sp.unroll * iterLen sp + 2) < 4096 := by
       simp only [specs, List.mem_cons, List.not_mem_nil, or_false] at hsp
       rcases hsp with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> decide
     unfold wordPC; apply BitVec.eq_of_toNat_eq
-    have hse := signExtend13_neg (4 * (sp.unroll * iterLen sp + 3)) (by omega) hlt
+    have hse := signExtend13_neg (4 * (sp.unroll * iterLen sp + 2)) (by omega) hlt
     rw [hse, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]; omega
   induction g generalizing n s with
   | zero => omega
@@ -309,23 +336,31 @@ theorem groups_post (sp : Spec) (hsp : sp ∈ specs) (g n : Nat)
     have hcnt : sp.cnt / sp.unroll ≤ 512 := by
       simp only [specs, List.mem_cons, List.not_mem_nil, or_false] at hsp
       rcases hsp with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> decide
-    obtain ⟨hx26_sg, hx26_pre⟩ := stepGrp_x26 sp u g (by omega) su.x26
+    obtain ⟨hx26_sg, hx26_pre⟩ := stepGrp_sentinel sp u n su.x26
     have hreg_sg := stepGrp_reg_other sp u
     have hmem_sg := stepGrp_mem_eq sp u
-    set u3 := execInstrBr (execInstrBr (execInstrBr u
+    set u3 := execInstrBr (execInstrBr u
       (.ADDI .x24 .x24 (BitVec.ofNat 12 (4096 - 64 * sp.unroll))))
-      (.ADDI .x25 .x25 (BitVec.ofNat 12 (4096 - 32 * sp.unroll))))
-      (.ADDI .x26 .x26 4095)
-    have pu3 : u3.pc = wordPC (sp.startPC + 5 + sp.unroll * iterLen sp + 3) := by
+      (.ADDI .x25 .x25 (BitVec.ofNat 12 (4096 - 32 * sp.unroll)))
+    have pu3 : u3.pc = wordPC (sp.startPC + 6 + sp.unroll * iterLen sp + 2) := by
       dsimp only [u3]
       rw [show 0 + sp.unroll = sp.unroll by omega] at pu
-      rw [ord_pc_add trivial, ord_pc_add trivial, ord_pc_add trivial, pu, wordPC_add4, wordPC_add4, wordPC_add4]
+      rw [ord_pc_add trivial, ord_pc_add trivial, pu, wordPC_add4, wordPC_add4]
+    have hx25pre : u3.getReg .x25 = wordAddress (treeWord (n - sp.unroll)) := by
+      have h := stepGrp_x25 sp hsp u n (by omega) hhi su.x25
+      unfold stepGrp at h
+      rw [bne_getReg] at h
+      exact h
     cases g with
     | zero =>
       have htu : t = stepGrp sp u := by
         rw [groupsTrace, support_pure, Set.mem_singleton_iff] at htail; exact htail
       rw [htu]
-      have hz : u3.getReg .x26 = 0#64 := by simpa using hx26_pre
+      have hz : u3.getReg .x25 = u3.getReg .x26 := by
+        rw [hx25pre, hx26_pre]
+        have sh := su.shape
+        congr 2
+        omega
       refine ⟨⟨⟨(hreg_sg .x5 (by decide) (by decide) (by decide)).trans su.h0,
                 (hreg_sg .x11 (by decide) (by decide) (by decide)).trans su.width,
                 (hreg_sg .x13 (by decide) (by decide) (by decide)).trans su.kind,
@@ -337,18 +372,19 @@ theorem groups_post (sp : Spec) (hsp : sp ∈ specs) (g n : Nat)
               by simpa only [Nat.zero_add, Nat.mul_one] using stepGrp_x25 sp hsp u n (by omega) hhi su.x25,
               ⟨(hmem_sg 32).trans su.pad.1, (hmem_sg 40).trans su.pad.2.1,
                (hmem_sg 48).trans su.pad.2.2.1, (hmem_sg 56).trans su.pad.2.2.2⟩, ?_⟩
-      have hcond : (u3.getReg .x26 != u3.getReg .x0) = false := by
-        rw [hz, show u3.getReg .x0 = 0#64 from rfl]; rfl
-      change (execInstrBr u3 (.BNE .x26 .x0 (BitVec.ofNat 13 (8192 - 4 * (sp.unroll * iterLen sp + 3))))).pc = _
+      have hcond : (u3.getReg .x25 != u3.getReg .x26) = false := by
+        rw [hz, bne_self_eq_false]
+      change (execInstrBr u3 (.BNE .x25 .x26 (BitVec.ofNat 13 (8192 - 4 * (sp.unroll * iterLen sp + 2))))).pc = _
       simp only [execInstrBr, hcond, Bool.false_eq_true, ite_false, pc_setPC, pu3, wordPC_add4]
     | succ g' =>
-      have hne : u3.getReg .x26 ≠ 0#64 := by
-        rw [hx26_pre]; intro h; have := congrArg BitVec.toNat h
-        rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : g' + 1 < 2^64), show (0#64).toNat = 0 from rfl] at this; omega
-      have pt2 : (stepGrp sp u).pc = wordPC (sp.startPC + 5) := by
-        have hcond : (u3.getReg .x26 != u3.getReg .x0) = true := by
-          rw [show u3.getReg .x0 = 0#64 from rfl, bne_iff_ne]; exact hne
-        change (execInstrBr u3 (.BNE .x26 .x0 (BitVec.ofNat 13 (8192 - 4 * (sp.unroll * iterLen sp + 3))))).pc = _
+      have hne : u3.getReg .x25 ≠ u3.getReg .x26 := by
+        rw [hx25pre, hx26_pre]
+        apply treeWord_addr_ne (by omega) (by have := spec_cnt_lt sp hsp; omega)
+        exact (sub_group sp.unroll sp.cnt n g' (by omega) su.shape).2
+      have pt2 : (stepGrp sp u).pc = wordPC (sp.startPC + 6) := by
+        have hcond : (u3.getReg .x25 != u3.getReg .x26) = true := by
+          rw [bne_iff_ne]; exact hne
+        change (execInstrBr u3 (.BNE .x25 .x26 (BitVec.ofNat 13 (8192 - 4 * (sp.unroll * iterLen sp + 2))))).pc = _
         simp only [execInstrBr, hcond, ite_true, pc_setPC, pu3]
         exact hback
       have st2 : HardLvl (stepGrp sp u) sp (n - sp.unroll) (g' + 1) :=
@@ -365,6 +401,7 @@ theorem groups_post (sp : Spec) (hsp : sp ∈ specs) (g n : Nat)
          (hreg_sg .x17 (by decide) (by decide) (by decide)).trans su.x17,
          (hreg_sg .x27 (by decide) (by decide) (by decide)).trans su.x27,
          hx26_sg,
+         by exact (sub_group sp.unroll sp.cnt n g' (by omega) su.shape).1,
          ⟨(hmem_sg 32).trans su.pad.1, (hmem_sg 40).trans su.pad.2.1,
           (hmem_sg 48).trans su.pad.2.2.1, (hmem_sg 56).trans su.pad.2.2.2⟩⟩
       have hsub_eq : n - sp.unroll - sp.unroll * (g' + 1) = n - sp.unroll * (g' + 2) := by
@@ -397,7 +434,7 @@ theorem hard_level_run (sp : Spec) (hsp : sp ∈ specs) (s : MachineState)
     W64.Seg.Runs img s (levelTrace sp s) (levelSteps sp) (levelCalls sp) := by
   have props := spec_props sp hsp
   have hun := spec_unroll_bounds sp hsp
-  obtain ⟨hr, hlvl, hp, _⟩ := hard_setup_run sp hsp s (2 * sp.cnt - 1) rb hx24 hx25 hz pc
+  obtain ⟨hr, hlvl, hp, _⟩ := hard_setup_run sp hsp s (2 * sp.cnt - 1) rfl rb hx24 hx25 hz pc
   have hdiv_pos : 1 ≤ sp.cnt / sp.unroll := Nat.div_pos props.2.2.2.2.2.2.2.1 (by omega)
   have hmul_cnt : sp.unroll * (sp.cnt / sp.unroll) = sp.cnt :=
     Nat.mul_div_cancel' (Nat.dvd_of_mod_eq_zero props.2.2.2.2.2.2.2.2.1)
@@ -443,7 +480,7 @@ theorem counted_hardAll (o : Oracle) (s : MachineState) :
 
 private theorem run_levels_aux (ls : List Spec) (hls : ∀ sp ∈ ls, sp ∈ specs)
     (adj : ∀ i (hi : i + 1 < ls.length),
-      (ls[i]'(by omega)).startPC + 5 + (ls[i]'(by omega)).unroll * iterLen (ls[i]'(by omega)) + 4 = (ls[i+1]'hi).startPC ∧
+      (ls[i]'(by omega)).startPC + 6 + (ls[i]'(by omega)).unroll * iterLen (ls[i]'(by omega)) + 3 = (ls[i+1]'hi).startPC ∧
       (ls[i]'(by omega)).cnt - 1 = 2 * (ls[i+1]'hi).cnt - 1)
     (s : MachineState) (rb : HardBase s)
     (hz : s.getMem 32 = 0 ∧ s.getMem 40 = 0 ∧ s.getMem 48 = 0 ∧
@@ -465,7 +502,7 @@ private theorem run_levels_aux (ls : List Spec) (hls : ∀ sp ∈ ls, sp ∈ spe
     rw [levelsTrace, List.map_cons, List.sum_cons, List.map_cons, List.sum_cons]
     apply W64.Seg.compose hl
     intro t ht
-    have hs_out := hard_setup_run sp hsp s (2 * sp.cnt - 1) rb hx24 hx25 hz hpc
+    have hs_out := hard_setup_run sp hsp s (2 * sp.cnt - 1) rfl rb hx24 hx25 hz hpc
     have hdiv_pos : 1 ≤ sp.cnt / sp.unroll := Nat.div_pos props.2.2.2.2.2.2.2.1 (by omega)
     have hmul_cnt : sp.unroll * (sp.cnt / sp.unroll) = sp.cnt :=
       Nat.mul_div_cancel' (Nat.dvd_of_mod_eq_zero props.2.2.2.2.2.2.2.2.1)
@@ -486,7 +523,7 @@ private theorem run_levels_aux (ls : List Spec) (hls : ∀ sp ∈ ls, sp ∈ spe
 
 private theorem post_levels_aux (ls : List Spec) (hls : ∀ sp ∈ ls, sp ∈ specs)
     (adj : ∀ i (hi : i + 1 < ls.length),
-      (ls[i]'(by omega)).startPC + 5 + (ls[i]'(by omega)).unroll * iterLen (ls[i]'(by omega)) + 4 = (ls[i+1]'hi).startPC ∧
+      (ls[i]'(by omega)).startPC + 6 + (ls[i]'(by omega)).unroll * iterLen (ls[i]'(by omega)) + 3 = (ls[i+1]'hi).startPC ∧
       (ls[i]'(by omega)).cnt - 1 = 2 * (ls[i+1]'hi).cnt - 1)
     (s t : MachineState) (rb : HardBase s)
     (hz : s.getMem 32 = 0 ∧ s.getMem 40 = 0 ∧ s.getMem 48 = 0 ∧
@@ -502,7 +539,7 @@ private theorem post_levels_aux (ls : List Spec) (hls : ∀ sp ∈ ls, sp ∈ sp
     | none => t = s
     | some sp => t.getReg .x24 = wordAddress (treeWord (2 * (sp.cnt - 1))) ∧
                  t.getReg .x25 = wordAddress (treeWord (sp.cnt - 1)) ∧
-                 t.pc = wordPC (sp.startPC + 5 + sp.unroll * iterLen sp + 4) := by
+                 t.pc = wordPC (sp.startPC + 6 + sp.unroll * iterLen sp + 3) := by
   induction ls generalizing s with
   | nil =>
     simp only [levelsTrace, support_pure, Set.mem_singleton_iff] at hit; subst t
@@ -514,7 +551,7 @@ private theorem post_levels_aux (ls : List Spec) (hls : ∀ sp ∈ ls, sp ∈ sp
     have hsp := hls sp (by simp)
     have props := spec_props sp hsp
     have hun := spec_unroll_bounds sp hsp
-    have hs_out := hard_setup_run sp hsp s (2 * sp.cnt - 1) rb hx24 hx25 hz hpc
+    have hs_out := hard_setup_run sp hsp s (2 * sp.cnt - 1) rfl rb hx24 hx25 hz hpc
     have hdiv_pos : 1 ≤ sp.cnt / sp.unroll := Nat.div_pos props.2.2.2.2.2.2.2.1 (by omega)
     have hmul_cnt : sp.unroll * (sp.cnt / sp.unroll) = sp.cnt :=
       Nat.mul_div_cancel' (Nat.dvd_of_mod_eq_zero props.2.2.2.2.2.2.2.2.1)
@@ -551,13 +588,13 @@ theorem hard_epi_run (s : MachineState) (pc : s.pc = wordPC 222212) :
   exact seq_runs r0 (seq_runs r1 r2)
 
 private theorem specs_adj_fin : ∀ i : Fin 6,
-    (specs[i.val]'(by simp [specs]; omega)).startPC + 5 + (specs[i.val]'(by simp [specs]; omega)).unroll * iterLen (specs[i.val]'(by simp [specs]; omega)) + 4 =
+    (specs[i.val]'(by simp [specs]; omega)).startPC + 6 + (specs[i.val]'(by simp [specs]; omega)).unroll * iterLen (specs[i.val]'(by simp [specs]; omega)) + 3 =
       (specs[i.val + 1]'(by simp [specs]; omega)).startPC ∧
     (specs[i.val]'(by simp [specs]; omega)).cnt - 1 = 2 * (specs[i.val + 1]'(by simp [specs]; omega)).cnt - 1 := by
   decide
 
 private theorem specs_adj : ∀ i (hi : i + 1 < specs.length),
-    (specs[i]'(by omega)).startPC + 5 + (specs[i]'(by omega)).unroll * iterLen (specs[i]'(by omega)) + 4 = (specs[i+1]'hi).startPC ∧
+    (specs[i]'(by omega)).startPC + 6 + (specs[i]'(by omega)).unroll * iterLen (specs[i]'(by omega)) + 3 = (specs[i+1]'hi).startPC ∧
     (specs[i]'(by omega)).cnt - 1 = 2 * (specs[i+1]'hi).cnt - 1 :=
   fun i hi => specs_adj_fin ⟨i, by simp [specs] at hi; omega⟩
 
@@ -602,7 +639,7 @@ theorem hard_all_post (s t : MachineState) (rb : BaseRegs s) (cur : Cursor s 327
   · simpa [afterEpi, epiInstrs, execInstrBr, MachineState.getReg_setPC, getReg_setReg_any, signExtend12] using hp.2.2.1
   · simp only [afterEpi, epiInstrs, List.foldl_cons, List.foldl_nil, execInstrBr,
       pc_setPC, pc_setReg, hp.2.2.2]
-    exact (by decide : wordPC (221691 + 5 + 16 * iterLen ⟨8, 256, 24, 229, ⟨0, by decide⟩, 16, 221691, 0x001f⟩ + 4) + 4#64 + 4#64 +
+    exact (by decide : wordPC (221691 + 6 + 16 * iterLen ⟨8, 256, 24, 229, ⟨0, by decide⟩, 16, 221691, 0x001f⟩ + 3) + 4#64 + 4#64 +
       signExtend21 (BitVec.ofNat 21 (4 * (259722 - 222214))) = wordPC 259722)
 
 /-! ### Content proof (`c7Heap` + `HardMem` + `hard_all_content`) -/
@@ -1091,7 +1128,7 @@ theorem fixedIter_content (o : Oracle) (msg : Message) (salts : CompleteSaltTape
 private theorem hgrp_m (o : Oracle) (msg : Message) (salts : CompleteSaltTape) (before : Memory)
     (sp : Spec) (hsp : sp ∈ specs) (m u nb rem : Nat) (x : MachineState)
     (hu : u + m ≤ sp.unroll) (hnlo : sp.cnt ≤ nb + 1 - (u + m)) (hnhi : nb < 2 * sp.cnt) (hmn : u + m ≤ nb)
-    (st : HardLvl x sp nb rem) (px : x.pc = wordPC (sp.startPC + 5 + u * iterLen sp))
+    (st : HardLvl x sp nb rem) (px : x.pc = wordPC (sp.startPC + 6 + u * iterLen sp))
     (mx : HardMem (c7Heap o msg salts) before (nb - u) x) :
     HardMem (c7Heap o msg salts) before (nb - (u + m)) (fixedGroup o sp m u nb x) := by
   induction m generalizing u x with
@@ -1112,32 +1149,42 @@ private theorem hgrp_m (o : Oracle) (msg : Message) (salts : CompleteSaltTape) (
     simpa only [fixedGroup, show u + 1 + m = u + (m + 1) by omega] using
       ih (u + 1) (fixedIter o sp u nb x) (by omega) (by omega) (by omega) st' px' hmx''
 
-private theorem stepGrp_pc_back (sp : Spec) (hsp : sp ∈ specs) (t : MachineState) (g' : Nat)
-    (hg' : g' + 1 < 2048) (hx26 : t.getReg .x26 = BitVec.ofNat 64 (g' + 2))
-    (pt : t.pc = wordPC (sp.startPC + 5 + sp.unroll * iterLen sp)) :
-    (stepGrp sp t).pc = wordPC (sp.startPC + 5) := by
-  have hlt : 4 * (sp.unroll * iterLen sp + 3) < 4096 := by
+private theorem stepGrp_pc_back (sp : Spec) (hsp : sp ∈ specs) (t : MachineState) (g' n : Nat)
+    (hg' : g' + 1 < 2048) (st : HardLvl t sp n (g' + 2)) (hhi : n < 65536)
+    (pt : t.pc = wordPC (sp.startPC + 6 + sp.unroll * iterLen sp)) :
+    (stepGrp sp t).pc = wordPC (sp.startPC + 6) := by
+  have hlt : 4 * (sp.unroll * iterLen sp + 2) < 4096 := by
     simp only [specs, List.mem_cons, List.not_mem_nil, or_false] at hsp
     rcases hsp with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> decide
-  have hback : wordPC (sp.startPC + 5 + sp.unroll * iterLen sp + 3) +
-      signExtend13 (BitVec.ofNat 13 (8192 - 4 * (sp.unroll * iterLen sp + 3))) = wordPC (sp.startPC + 5) := by
+  have hback : wordPC (sp.startPC + 6 + sp.unroll * iterLen sp + 2) +
+      signExtend13 (BitVec.ofNat 13 (8192 - 4 * (sp.unroll * iterLen sp + 2))) = wordPC (sp.startPC + 6) := by
     unfold wordPC; apply BitVec.eq_of_toNat_eq
-    have hse := signExtend13_neg (4 * (sp.unroll * iterLen sp + 3)) (by omega) hlt
+    have hse := signExtend13_neg (4 * (sp.unroll * iterLen sp + 2)) (by omega) hlt
     rw [hse, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]; omega
-  obtain ⟨_, hx26_pre⟩ := stepGrp_x26 sp t (g' + 1) hg' hx26
-  let t3 := execInstrBr (execInstrBr (execInstrBr t
+  obtain ⟨_, hx26_pre⟩ := stepGrp_sentinel sp t n st.x26
+  let t3 := execInstrBr (execInstrBr t
     (.ADDI .x24 .x24 (BitVec.ofNat 12 (4096 - 64 * sp.unroll))))
-    (.ADDI .x25 .x25 (BitVec.ofNat 12 (4096 - 32 * sp.unroll))))
-    (.ADDI .x26 .x26 4095)
-  have hne : t3.getReg .x26 ≠ 0 := by
-    rw [hx26_pre]; intro h; have := congrArg BitVec.toNat h
-    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : g' + 1 < 2^64), show (0 : Word).toNat = 0 from rfl] at this; omega
-  have hcond : (t3.getReg .x26 != t3.getReg .x0) = true := by
-    rw [show t3.getReg .x0 = 0#64 from rfl, bne_iff_ne]; exact hne
-  have pt3 : t3.pc = wordPC (sp.startPC + 5 + sp.unroll * iterLen sp + 3) := by
+    (.ADDI .x25 .x25 (BitVec.ofNat 12 (4096 - 32 * sp.unroll)))
+  have hx25pre : t3.getReg .x25 = wordAddress (treeWord (n - sp.unroll)) := by
+    have h := stepGrp_x25 sp hsp t n (by
+      have hu := spec_unroll_bounds sp hsp
+      rw [st.shape]
+      exact (Nat.le_mul_of_pos_right _ (by omega)).trans (Nat.le_add_right _ _)) hhi st.x25
+    unfold stepGrp at h
+    rw [bne_getReg] at h
+    exact h
+  have hne : t3.getReg .x25 ≠ t3.getReg .x26 := by
+    rw [hx25pre, hx26_pre]
+    apply treeWord_addr_ne (by omega) (by have := spec_cnt_lt sp hsp; omega)
+    exact (sub_group sp.unroll sp.cnt n g' (by
+      have := spec_unroll_bounds sp hsp
+      omega) st.shape).2
+  have hcond : (t3.getReg .x25 != t3.getReg .x26) = true := by
+    rw [bne_iff_ne]; exact hne
+  have pt3 : t3.pc = wordPC (sp.startPC + 6 + sp.unroll * iterLen sp + 2) := by
     dsimp only [t3]
-    rw [ord_pc_add trivial, ord_pc_add trivial, ord_pc_add trivial, pt, wordPC_add4, wordPC_add4, wordPC_add4]
-  change (execInstrBr t3 (.BNE .x26 .x0 (BitVec.ofNat 13 (8192 - 4 * (sp.unroll * iterLen sp + 3))))).pc = _
+    rw [ord_pc_add trivial, ord_pc_add trivial, pt, wordPC_add4, wordPC_add4]
+  change (execInstrBr t3 (.BNE .x25 .x26 (BitVec.ofNat 13 (8192 - 4 * (sp.unroll * iterLen sp + 2))))).pc = _
   simp only [execInstrBr, hcond, ite_true, pc_setPC, pt3]
   exact hback
 
@@ -1172,7 +1219,7 @@ private theorem hgrps_m_aux (o : Oracle) (msg : Message) (salts : CompleteSaltTa
     (sp : Spec) (hsp : sp ∈ specs) :
     ∀ (k n : Nat) (x : MachineState),
       k + 1 ≤ sp.cnt / sp.unroll → sp.cnt ≤ n + 1 - sp.unroll * (k + 1) → n < 2 * sp.cnt →
-      HardLvl x sp n (k + 1) → x.pc = wordPC (sp.startPC + 5) →
+      HardLvl x sp n (k + 1) → x.pc = wordPC (sp.startPC + 6) →
       HardMem (c7Heap o msg salts) before n x →
       HardMem (c7Heap o msg salts) before (n - sp.unroll * (k + 1)) (fixedGroups o sp (k + 1) n x) := by
   have props := spec_props sp hsp
@@ -1209,8 +1256,8 @@ private theorem hgrps_m_aux (o : Oracle) (msg : Message) (salts : CompleteSaltTa
     have hg2 : k + 1 < 2048 := by omega
     have hreg_sg := stepGrp_reg_other sp (fixedGroup o sp sp.unroll 0 n x)
     have hmem_sg := stepGrp_mem_eq sp (fixedGroup o sp sp.unroll 0 n x)
-    obtain ⟨hx26_sg, _⟩ := stepGrp_x26 sp (fixedGroup o sp sp.unroll 0 n x) (k + 1) hg2 st'.x26
-    have pt2 := stepGrp_pc_back sp hsp (fixedGroup o sp sp.unroll 0 n x) k hg2 st'.x26 (by simpa using pt')
+    obtain ⟨hx26_sg, _⟩ := stepGrp_sentinel sp (fixedGroup o sp sp.unroll 0 n x) n st'.x26
+    have pt2 := stepGrp_pc_back sp hsp (fixedGroup o sp sp.unroll 0 n x) k n hg2 st' hhi65 (by simpa using pt')
     have st2 : HardLvl (stepGrp sp (fixedGroup o sp sp.unroll 0 n x)) sp (n - sp.unroll) (k + 1) :=
       ⟨⟨⟨(hreg_sg .x5 (by decide) (by decide) (by decide)).trans st'.h0,
          (hreg_sg .x11 (by decide) (by decide) (by decide)).trans st'.width,
@@ -1225,6 +1272,7 @@ private theorem hgrps_m_aux (o : Oracle) (msg : Message) (salts : CompleteSaltTa
        (hreg_sg .x17 (by decide) (by decide) (by decide)).trans st'.x17,
        (hreg_sg .x27 (by decide) (by decide) (by decide)).trans st'.x27,
        hx26_sg,
+       by exact (sub_group sp.unroll sp.cnt n k (by omega) st'.shape).1,
        ⟨(hmem_sg 32).trans st'.pad.1, (hmem_sg 40).trans st'.pad.2.1,
         (hmem_sg 48).trans st'.pad.2.2.1, (hmem_sg 56).trans st'.pad.2.2.2⟩⟩
     rw [fixedGroups_succ, show n - sp.unroll * (k + 2) = n - sp.unroll - sp.unroll * (k + 1) by rw [h2]; omega]
@@ -1233,7 +1281,7 @@ private theorem hgrps_m_aux (o : Oracle) (msg : Message) (salts : CompleteSaltTa
 private theorem hgrps_m (o : Oracle) (msg : Message) (salts : CompleteSaltTape) (before : Memory)
     (sp : Spec) (hsp : sp ∈ specs) (g n : Nat) (x : MachineState)
     (hg : 1 ≤ g) (hgmax : g ≤ sp.cnt / sp.unroll) (hnlo : sp.cnt ≤ n + 1 - sp.unroll * g) (hnhi : n < 2 * sp.cnt)
-    (st : HardLvl x sp n g) (px : x.pc = wordPC (sp.startPC + 5))
+    (st : HardLvl x sp n g) (px : x.pc = wordPC (sp.startPC + 6))
     (mx : HardMem (c7Heap o msg salts) before n x) :
     HardMem (c7Heap o msg salts) before (n - sp.unroll * g) (fixedGroups o sp g n x) := by
   obtain ⟨k, rfl⟩ : ∃ k, g = k + 1 := ⟨g - 1, by omega⟩
@@ -1242,7 +1290,7 @@ private theorem hgrps_m (o : Oracle) (msg : Message) (salts : CompleteSaltTape) 
 private theorem hlvl_aux (o : Oracle) (msg : Message) (salts : CompleteSaltTape) (before : Memory)
     (ls : List Spec) (hls : ∀ sp ∈ ls, sp ∈ specs)
     (adj : ∀ i (hi : i + 1 < ls.length),
-      (ls[i]'(by omega)).startPC + 5 + (ls[i]'(by omega)).unroll * iterLen (ls[i]'(by omega)) + 4 = (ls[i+1]'hi).startPC ∧
+      (ls[i]'(by omega)).startPC + 6 + (ls[i]'(by omega)).unroll * iterLen (ls[i]'(by omega)) + 3 = (ls[i+1]'hi).startPC ∧
       (ls[i]'(by omega)).cnt - 1 = 2 * (ls[i+1]'hi).cnt - 1)
     (x : MachineState) (rb : HardBase x)
     (hz : x.getMem 32 = 0 ∧ x.getMem 40 = 0 ∧ x.getMem 48 = 0 ∧ ∃ t0 : BitVec 16, x.getMem 56 = t0 ++ (0 : BitVec 48))
@@ -1262,7 +1310,7 @@ private theorem hlvl_aux (o : Oracle) (msg : Message) (salts : CompleteSaltTape)
     have hsp := hls sp (by simp)
     have props := spec_props sp hsp
     have hun := spec_unroll_bounds sp hsp
-    have hs_out := hard_setup_run sp hsp x (2 * sp.cnt - 1) rb hx24 hx25 hz hpx
+    have hs_out := hard_setup_run sp hsp x (2 * sp.cnt - 1) rfl rb hx24 hx25 hz hpx
     have hms : HardMem (c7Heap o msg salts) before (2 * sp.cnt - 1) (afterSetup sp x) := by
       have hnd (j : Nat) (hj : j < 2^17) : nodeDigest (afterSetup sp x) j = nodeDigest x j := by
         unfold nodeDigest; have al : (8 * treeWord j) % 8 = 0 := by unfold treeWord; omega
