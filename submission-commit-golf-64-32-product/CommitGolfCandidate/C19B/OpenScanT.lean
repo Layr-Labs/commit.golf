@@ -1119,10 +1119,10 @@ theorem finish_state {s : MachineState} {k : Nat} {gs ns : List Nat}
 
 theorem finishT {s : MachineState} {k : Nat} {gs ns : List Nat}
     (pc : At 10882 s) (h : ScanP k gs ns.length (uppers ns) s) (hf : ns.length ≤ 1000) :
-    Seg s 4 0 (fun v => At 2978 v ∧ Scan k gs ns.length (leaves16 ns) v ∧ v.mem = s.mem) := by
+    Seg s 4 0 (fun v => At 2976 v ∧ Scan k gs ns.length (leaves16 ns) v ∧ v.mem = s.mem) := by
   refine (straight pc finishP_code (finish_ok s)).bind (a := 1) (b := 0) ?_
   rintro _ ⟨a,rfl⟩
-  apply (jumpTo (q := 2978) (off := 2065524) a (by decide +kernel) (by decide +kernel)).imp
+  apply (jumpTo (q := 2976) (off := 2065516) a (by decide +kernel) (by decide +kernel)).imp
   rintro _ ⟨p,rfl⟩
   exact ⟨p,finish_state h hf _⟩
 
@@ -1131,7 +1131,7 @@ theorem scannedT {s : MachineState} {k : Nat} {gs : List Nat}
     SegLe s (1143 + 5*mk gs 1 7 + (((picked gs 2 8).length + (picked gs 3 8).length) +
         4*(((picked gs 2 8).length + (picked gs 3 8).length) -
           (leaves16 (picked gs 2 8) + leaves16 (picked gs 3 8))))) 0
-      (fun v => At 2978 v ∧ Scan k gs ((picked gs 2 8).length + (picked gs 3 8).length)
+      (fun v => At 2976 v ∧ Scan k gs ((picked gs 2 8).length + (picked gs 3 8).length)
         (leaves16 (picked gs 2 8) + leaves16 (picked gs 3 8)) v) := by
   have c := caps gs
   dsimp only at c

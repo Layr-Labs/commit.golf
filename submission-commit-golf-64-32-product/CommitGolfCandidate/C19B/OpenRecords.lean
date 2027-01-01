@@ -135,10 +135,10 @@ theorem enter_records {s : MachineState} {k f l : Nat} (pc : At 2999 s) (h : Liv
 theorem to_loop {s : MachineState} {k : Nat} {gs : List Nat} (pc : At 144 s) (base : Base k s)
     (marks : WMarks s gs) (lim : k ≤ 16777216) :
     ∃ f l m, Caps f l ∧ m ≤ gs.length ∧
-      SegLe s (1182 + 5*m + (f + 4*(f-l))) 0 (fun v => At 3014 v ∧ Live k f l 0 v ∧ Consts v) := by
+      SegLe s (1181 + 5*m + (f + 4*(f-l))) 0 (fun v => At 3014 v ∧ Live k f l 0 v ∧ Consts v) := by
   obtain ⟨f,l,m,cap,le,run⟩ := to_record pc base marks lim
   refine ⟨f,l,m,cap,le,?_⟩
-  have e : ∀ y x, 1182 + y + x = 1167 + y + x + 15 := by intro y x; omega
+  have e : ∀ y x, 1181 + y + x = 1166 + y + x + 15 := by intro y x; omega
   rw [e]
   refine run.bind (a := 15) (b := 0) ?_
   rintro n ⟨pn,h⟩

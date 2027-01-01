@@ -7,7 +7,7 @@ set_option maxRecDepth 16384
 set_option maxHeartbeats 2400000
 
 /-! Exact computation of both stream bases and the reported proof length by
-words 2978 through 2998. Keep 8*k in x16 for the record loop and subtract
+words 2976 through 2998; the two earlier words were padding. Keep 8*k in x16 for the record loop and subtract
 the whole-byte leaf discount after rounding the bit count. -/
 open CommitGolf.C18
 
@@ -16,11 +16,11 @@ def lengths : List Instr := [
   .ADD .x1 .x1 .x2, .ADD .x1 .x1 .x16, .SLLI .x1 .x1 3,
   .ADD .x22 .x15 .x1,
   .ADD .x2 .x2 .x16, .SLLI .x16 .x16 3, .SUB .x2 .x2 .x16,
-  .ADDI .x3 .x0 23, .MUL .x2 .x2 .x3, .ADDI .x2 .x2 7,
+  .SLLI .x3 .x2 1, .ADD .x3 .x3 .x2, .SLLI .x3 .x3 3, .SUB .x2 .x3 .x2, .ADDI .x2 .x2 7,
   .SRLI .x2 .x2 3, .SUB .x2 .x2 .x27, .ADD .x25 .x1 .x2, .ADDI .x23 .x0 0,
   .ADDI .x24 .x0 0, .ADDI .x5 .x0 0, .LUI .x28 131072,
   .ADD .x28 .x9 .x28]
-theorem lengths_code : covers 2978 lengths = true := by decide +kernel
+theorem lengths_code : covers 2976 lengths = true := by decide +kernel
 
 
 theorem mulA (k f : Nat) :
@@ -101,18 +101,29 @@ structure LiveAt (e k f l j : Nat) (s : MachineState) (pairVal : Word := 9223372
 abbrev Live (k f l j : Nat) (s : MachineState) : Prop := LiveAt (17179869184+8*k) k f l j s
 
 theorem length_block {s : MachineState} {k f l : Nat} {g : List Nat}
-    (pc : At 2978 s) (h : Scan k g f l s) (cap : Caps f l) (lim : k ≤ 16777216) :
-    Seg s 24 0 (fun v => At 2999 v ∧ LiveAt (8*k) k f l 0 v 4848615424) := by
+    (pc : At 2976 s) (h : Scan k g f l s) (cap : Caps f l) (lim : k ≤ 16777216) :
+    Seg s 23 0 (fun v => At 2999 v ∧ LiveAt (8*k) k f l 0 v 4848615424) := by
   have ok : linearOK s lengths := by
     simp only [lengths,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcPut]; simp
   let x := (((s.getReg .x16 <<< (4 : Nat)) + s.getReg .x26) +
     (((s.getReg .x16 <<< (4 : Nat)) + s.getReg .x26) <<< (1 : Nat)) + s.getReg .x16) <<< (3 : Nat)
-  let y := ((((((s.getReg .x16 <<< (4 : Nat)) + s.getReg .x26) <<< (1 : Nat)) +
-    s.getReg .x16 - (s.getReg .x16 <<< (3 : Nat))) * w 23 + w 7) >>> (3 : Nat)) - s.getReg .x27
+  let a := (((s.getReg .x16 <<< (4 : Nat)) + s.getReg .x26) <<< (1 : Nat)) +
+    s.getReg .x16 - (s.getReg .x16 <<< (3 : Nat))
+  let y := ((((a <<< (1 : Nat)) + a) <<< (3 : Nat)) - a + w 7) >>> (3 : Nat) - s.getReg .x27
   have hx : x = w (392*k+24*f) := by unfold x; rw [h.size,h.count,mulA]
+  have prod : (((a <<< (1 : Nat)) + a) <<< (3 : Nat)) - a = w k * w 575 + w f * w 46 := by
+    calc
+      _ = a * w 23 := by
+        simp only [BitVec.shiftLeft_eq_mul_twoPow,
+          show BitVec.twoPow 64 1 = w 2 from rfl, show BitVec.twoPow 64 3 = w 8 from rfl]
+        simp only [w]
+        apply BitVec.eq_of_toNat_eq
+        simp only [BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat]
+        omega
+      _ = _ := by unfold a; rw [h.size,h.count,tailProduct _ _ lim cap.count]
   have hy : y = w ((tailBits k f l+7)/8) := by
-    unfold y; rw [h.size,h.count,h.lower,tailProduct _ _ lim cap.count,mulB _ _ _ lim cap]
+    unfold y; rw [prod,h.lower,mulB _ _ _ lim cap]
   have len : x + y = w (wire k f l) := by rw [hx,hy]; exact BitVec.ofNat_add_ofNat _ _
   have start : s.getReg .x15 + x = w (origin k f) := by
     rw [h.out,hx]; exact BitVec.ofNat_add_ofNat 34359738368 _
@@ -135,11 +146,11 @@ of which there are at most as many as groups. -/
 theorem to_record {s : MachineState} {k : Nat} {gs : List Nat} (pc : At 144 s) (base : Base k s)
     (marks : WMarks s gs) (lim : k ≤ 16777216) :
     ∃ f l m, Caps f l ∧ m ≤ gs.length ∧
-      SegLe s (1167 + 5*m + (f + 4*(f-l))) 0 (fun v => At 2999 v ∧ LiveAt (8*k) k f l 0 v 4848615424) := by
+      SegLe s (1166 + 5*m + (f + 4*(f-l))) 0 (fun v => At 2999 v ∧ LiveAt (8*k) k f l 0 v 4848615424) := by
   refine ⟨_,_,mk gs 1 7,scan_caps gs,mk_top gs,?_⟩
-  have e : ∀ y x, 1167 + y + x = 1143 + y + x + 24 := by intro y x; omega
+  have e : ∀ y x, 1166 + y + x = 1143 + y + x + 23 := by intro y x; omega
   rw [e]
-  refine (scannedT pc base marks lim).bind (a := 24) (b := 0) ?_
+  refine (scannedT pc base marks lim).bind (a := 23) (b := 0) ?_
   rintro n ⟨pn,h⟩
   exact SegLe.ofSeg le_rfl (length_block pn h (scan_caps gs) lim)
 

@@ -34,7 +34,7 @@ theorem enabled_run (enable : Bool) (body : RecordBody) (d : candidate.scheme.Tr
     (pos : 0 < p.card) (e : Execution) (he : e ∈ support (execute im 1099511627776 (init d p) enable)) :
     e.exit = .success ∧ e.oracleCalls = 29*p.card ∧ ∃ f l, Caps f l ∧
     (e.state.getReg .x11).toNat = wire p.card f l ∧
-    64*e.cycles ≤ 64*(1324+539*p.card+f+4*(f-l))+2875*p.card+1406*f := by
+    64*e.cycles ≤ 64*(1323+539*p.card+f+4*(f-l))+2875*p.card+1406*f := by
   have lim : p.card ≤ 16777216 := by
     change p.card ≤ LENGTH; simpa [Index] using Finset.card_le_univ p
   obtain ⟨s0,fuel0,z0,⟨pc0,base,gs,short,marks⟩,hf0,hz0,rfl⟩ :=
