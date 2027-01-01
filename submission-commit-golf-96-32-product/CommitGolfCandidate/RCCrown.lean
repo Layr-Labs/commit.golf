@@ -14,15 +14,17 @@ set_option maxRecDepth 24000
 namespace CommitGolfCandidate.RungC.High.Crown
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 S5Machine Chained
 open RungD.Stream (Run linear)
-attribute [local irreducible] execute readBuffer plainResult
+attribute [local irreducible] execute readBuffer plainResultG
 
 private def off (a b : Nat) := BitVec.ofNat 12 (a+4096-b)
+private def srcBase (h : Height) (x y : Nat) := if h.val=18 then y else x
+private def srcReg (h : Height) := if h.val=18 then Reg.x22 else Reg.x21
 private def SiteOK (h : Height) (j n x y : Nat) : Prop :=
-  let f:=off (srcAddr h j) x
+  let f:=off (srcAddr h j) (srcBase h x y)
   let t:=off (dstAddr h j) y
-  BitVec.ofNat 64 x+signExtend12 f=BitVec.ofNat 64 (srcAddr h j) ∧
+  BitVec.ofNat 64 (srcBase h x y)+signExtend12 f=BitVec.ofNat 64 (srcAddr h j) ∧
   BitVec.ofNat 64 y+signExtend12 t=BitVec.ofNat 64 (dstAddr h j) ∧
-  n+5<262119 ∧ decoded n=some (.base (.ADDI .x10 .x21 f)) ∧
+  n+5<262119 ∧ decoded n=some (.base (.ADDI .x10 (srcReg h) f)) ∧
   decoded (n+1)=some (.base (.ADDI .x12 .x22 t)) ∧
   decoded (n+2)=some (.base .ECALL) ∧ Mask238Sites h (n+3)
 private instance (h j n x y) : Decidable (SiteOK h j n x y) := by unfold SiteOK; infer_instance
@@ -56,23 +58,27 @@ private theorem part (o : Oracle) (base : Nat→Output) (salt : MachineState)
       have inside : i+j<count h := by omega
       obtain ⟨a,b,fit,c1,c2,c3,m⟩:=code ⟨j,bj⟩
       change p+laneWords h*j+5<262119 at fit
-      let f:=off (srcAddr h (i+j)) x
+      let f:=off (srcAddr h (i+j)) (srcBase h x y)
       let d:=off (dstAddr h (i+j)) y
-      have addr : Addr t h (i+j) f d :=
-        ⟨by rw [rt.input];exact a,by rw [rt.output];exact b⟩
-      let u:=plainResult o.compression h (i+j) t f d
-      have step:=plain_observed_mode o addr rt.mode rt.len rt.kind inside simple _ pc
+      have srcOK : t.getReg (srcReg h)+signExtend12 f=BitVec.ofNat 64 (srcAddr h (i+j)) := by
+        by_cases e18 : h.val=18
+        · simpa only [srcReg,srcBase,e18,ite_true,f,rt.output] using a
+        · simpa only [srcReg,srcBase,e18,ite_false,f,rt.input] using a
+      have addr : AddrG (srcReg h) t h (i+j) f d :=
+        ⟨srcOK, by rw [rt.output];exact b⟩
+      let u:=plainResultG (srcReg h) o.compression h (i+j) t f d
+      have step:=plain_observed_modeG (srcReg h) o addr rt.mode rt.len rt.kind inside simple _ pc
         (decoded_site (by omega) c1) (decoded_site (by omega) c2) (decoded_site (by omega) c3)
         (by rw [wide];simp) fit m
-      have eff:=plain_effect o.compression addr st.pads inside simple (fun e=>rt.mask.trans (mask e).symm)
+      have eff:=plain_effectG (srcReg h) o.compression addr st.pads inside simple (fun e=>rt.mask.trans (mask e).symm)
       have next : u.pc=pcAt (p+laneWords h*(j+1)) := by
-        rw [show u.pc=_ from plain_pc o.compression h (i+j) t f d simple,pc]
+        rw [show u.pc=_ from plain_pcG (srcReg h) o.compression h (i+j) t f d simple,pc]
         unfold pcAt
         rw [←BitVec.ofNat_add,Nat.mul_succ];apply congrArg (BitVec.ofNat 64);omega
       have keep : Ready x y u := by
         obtain ⟨⟨a1,a2,a3,a4,a5,a6⟩,a10,a11,a12⟩:=rt
         refine ⟨⟨?_,?_,?_,?_,?_,?_⟩,?_,?_,?_⟩ <;>
-          apply (plain_keeps o.compression h (i+j) t f d _ (by decide) (by decide) (by decide)).trans <;> assumption
+          apply (plain_keepsG (srcReg h) o.compression h (i+j) t f d _ (by decide) (by decide) (by decide)).trans <;> assumption
       refine ⟨u,next,keep,node_frame st eff inside,grow_row st rows eff inside,?_⟩
       simpa only [Nat.mul_succ] using runs_comp run step
   exact prefixRows k le_rfl
@@ -143,7 +149,7 @@ theorem finish (o : Oracle) (base : Nat→Output) (salt s : MachineState)
     (ip : s.pc=pcAt 209022) (cm : R5.CrownFrame s)
     (src : s.getReg .x21=5368699392) (dst : s.getReg .x22=5368705696) (tree : TreeState o.compression base salt 16 s) :
     ∃ z, z.pc=pcAt 228277 ∧ z.getReg .x9=4294971392 ∧ z.getReg .x22=BitVec.ofNat 64 rootSource ∧
-      TreeState o.compression base salt 24 z ∧ Run o s z 1053 2271 174 := by
+      TreeState o.compression base salt 24 z ∧ Run o s z 1052 2270 174 := by
   obtain ⟨a,pa,ra,ta,b16⟩:=first o base salt s ip cm src dst tree
   obtain ⟨ab,pb,mb⟩:=linear o a 209544 nextOps pa (by decide) (by decide +kernel)
   let b:=nextOps.foldl execInstrBr a
@@ -155,19 +161,15 @@ theorem finish (o : Oracle) (base : Nat→Output) (salt s : MachineState)
       rw [ra.output,ra.stride];rfl
   obtain ⟨c,pc,rc,tc,b17⟩:=row o base salt 17 209546 5368707936 5368711968 (by decide +kernel)
     b pb rb (transfer_tree ta mb)
-  obtain ⟨cd,pd,md⟩:=linear o c 209804 shareOps pc (by decide) (by decide +kernel)
-  let d:=shareOps.foldl execInstrBr c
-  have rd : Ready 5368711968 5368711968 d := by
-    refine ⟨⟨rc.mode,rc.len,rc.kind,rc.root,rc.shift,rc.stride⟩,rc.mask,?_,rc.output⟩
-    change c.getReg .x22+signExtend12 0=_
-    rw [rc.output];rfl
-  obtain ⟨e,pe,re,te,b18⟩:=row o base salt 18 209805 5368711968 5368711968 (by decide +kernel)
-    d pd rd (transfer_tree tc md)
+  let d:=c
+  have rd : Ready 5368707936 5368711968 d := rc
+  obtain ⟨e,pe,re,te,b18⟩:=row o base salt 18 209804 5368707936 5368711968 (by decide +kernel)
+    d pc rd (transfer_tree tc rfl)
   let f:=e.setPC (pcAt 228140)
   have jump : Run o e f 1 1 0 := by
-    have op : decoded 209937=some (.base (.JAL .x0 (disp21 209937 228140))) := by decide +kernel
+    have op : decoded 209936=some (.base (.JAL .x0 (disp21 209936 228140))) := by decide +kernel
     apply runs_step (decoded_site (by decide) op e pe)
-    change some (e.setPC (e.pc+signExtend21 (disp21 209937 228140)))=_
+    change some (e.setPC (e.pc+signExtend21 (disp21 209936 228140)))=_
     rw [pe];rfl
   obtain ⟨fg,pg,mg⟩:=linear o f 228140 finalOps rfl (by decide) (by decide +kernel)
   let g:=finalOps.foldl execInstrBr f
@@ -185,5 +187,5 @@ theorem finish (o : Oracle) (base : Nat→Output) (salt s : MachineState)
   obtain ⟨z,pz,rz,tz,b23⟩:=row o base salt 23 228274 5368713216 rootSource (by decide +kernel) y py ry ty
   have upper:=runs_comp jump (runs_comp fg (runs_comp b19 (runs_comp b20 (runs_comp b21 (runs_comp b22 b23)))))
   exact ⟨z,pz,rz.root,rz.output,tz,
-    runs_comp b16 (runs_comp ab (runs_comp b17 (runs_comp cd (runs_comp b18 upper))))⟩
+    runs_comp b16 (runs_comp ab (runs_comp b17 (runs_comp b18 upper)))⟩
 end CommitGolfCandidate.RungC.High.Crown

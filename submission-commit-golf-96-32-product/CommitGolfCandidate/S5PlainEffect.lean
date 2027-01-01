@@ -11,15 +11,15 @@ private theorem half_memory (s : MachineState) (dst : Nat) (atDst : s.getReg .x1
   change (s.setHalfword (s.getReg .x12+signExtend12 30) 0).mem=_
   rw [atDst,BitVec.ofNat_add];rfl
 
-theorem plain_effect (H : Compression) {s h p f t} (addr : Addr s h p f t) (pads : gaps s) (inside : p<count h)
+theorem plain_effectG (src : Reg) (H : Compression) {s h p f t} (addr : AddrG src s h p f t) (pads : gaps s) (inside : p<count h)
     (simple : ¬chained h) (selected : wireWidth h=238 → s.getReg .x30=heldMask h) :
-    NodeEffect H h p s (plainResult H h p s f t) := by
+    NodeEffect H h p s (plainResultG src H h p s f t) := by
   let x:=srcAddr h p
   let y:=dstAddr h p
   let reply : Output:=H (readBuffer s x 96)
-  let z:=callState s .x21 .x22 f t reply
-  let prep:=prepareCall s .x21 .x22 f t
-  have dest:= (ready_addr addr).2
+  let z:=callState s src .x22 f t reply
+  let prep:=prepareCall s src .x22 f t
+  have dest:= (ready_addrG addr).2
   have mz : z.mem=(writeBits prep (BitVec.ofNat 64 y) reply).mem := by
     unfold z callState
     change (writeBits prep (prep.getReg .x12) reply).mem=_
@@ -38,11 +38,11 @@ theorem plain_effect (H : Compression) {s h p f t} (addr : Addr s h p f t) (pads
       simp only [MachineState.setHalfword,MachineState.getMem,MachineState.setMem,mz] <;> rfl
     · rw [plainEnd,if_neg (by omega),if_neg (by omega)]
       have mask : z.getReg .x30=heldMask h :=
-        (call_register s .x21 .x22 .x30 f t reply (by decide) (by decide)).trans (selected narrow)
+        (call_register s src .x22 .x30 f t reply (by decide) (by decide)).trans (selected narrow)
       apply (mask_mem z y (heldMask h) zread mask).trans
       apply Eq.trans _ (narrow_reply_memory h (by omega) (by omega) prep y reply al room)
       simp only [maskedWord,MachineState.setWord32,MachineState.getHalfword,MachineState.getMem,MachineState.setMem,mz] <;> rfl
-  have transfer (a n : Nat) := read_congr_mem (plainResult H h p s f t) (writeBits prep (BitVec.ofNat 64 y) (storeReply h reply)) a n mem
+  have transfer (a n : Nat) := read_congr_mem (plainResultG src H h p s f t) (writeBits prep (BitVec.ofNat 64 y) (storeReply h reply)) a n mem
   constructor
   · apply (transfer y 32).trans
     exact (written prep y _).trans (plain_value H h s p simple inside pads)
@@ -50,4 +50,10 @@ theorem plain_effect (H : Compression) {s h p f t} (addr : Addr s h p f t) (pads
     apply (transfer a n).trans
     exact (write_bits_read_outside prep (storeReply h reply) y a n room (by change _≤2^36 at fit;omega) away).trans
       (read_congr_mem prep s a n rfl)
+
+
+theorem plain_effect (H : Compression) {s h p f t} (addr : Addr s h p f t) (pads : gaps s) (inside : p<count h)
+    (simple : ¬chained h) (selected : wireWidth h=238 → s.getReg .x30=heldMask h) :
+    NodeEffect H h p s (plainResult H h p s f t) :=
+  plain_effectG .x21 H addr pads inside simple selected
 end CommitGolfCandidate.S5Machine
