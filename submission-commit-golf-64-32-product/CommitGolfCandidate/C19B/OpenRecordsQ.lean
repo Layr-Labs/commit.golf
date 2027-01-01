@@ -57,8 +57,8 @@ theorem enter_q {s : MachineState} {k f o ln : Nat} (pc : At 4396 s) (h : LiveAt
 
 theorem record_step_q {s : MachineState} {k f o ln j : Nat} (body : RecordBody)
     (pc : At 2939 s) (live : Live k f o ln j s) (consts : Consts s) (lt : j < k) (lim : k ≤ 16777216) (org : OrgOK k o) :
-    SegLe s (867+5*((572*j%64+572)/64)) 59
-      (fun v => At 3427 v ∧ Live k f o ln (j+1) v ∧ Consts v ∧ Protect s v) := by
+    SegLe s (865+5*((572*j%64+572)/64)) 59
+      (fun v => At 3430 v ∧ Live k f o ln (j+1) v ∧ Consts v ∧ Protect s v) := by
   have readable : Readable (17179869184+8*j) := ⟨by omega,by omega⟩
   have src : (s.getMem (s.getReg .x18)).toNat < 16777216 := live.index.symm ▸ live.loaded j lt
   obtain ⟨o1,o2,o3⟩ := org
@@ -87,10 +87,10 @@ theorem record_step_q {s : MachineState} {k f o ln j : Nat} (body : RecordBody)
         o+8*(572*j/64)+8*((572*j%64+572)/64) by omega]; exact c.slow
   · rw [show (572*(j+1))%64=(572*j%64+572)%64 by omega]; exact c.used
 
-theorem rec_more_q {s : MachineState} {k f o ln j : Nat} (pc : At 3427 s) (h : Live k f o ln j s)
+theorem rec_more_q {s : MachineState} {k f o ln j : Nat} (pc : At 3430 s) (h : Live k f o ln j s)
     (consts : Consts s) (lt : j < k) (lim : k ≤ 16777216) :
     Seg s 1 0 (fun t => At 2939 t ∧ Live k f o ln j t ∧ Consts t ∧ Protect s t) := by
-  apply ord (i := .BNE .x18 .x16 6240) (t := execInstrBr s (.BNE .x18 .x16 6240))
+  apply ord (i := .BNE .x18 .x16 6228) (t := execInstrBr s (.BNE .x18 .x16 6228))
     pc rfl (by simp) rfl rfl (by decide)
   have ne : (s.getReg .x18 != s.getReg .x16) = true := by
     rw [h.left,h.index]
@@ -98,20 +98,20 @@ theorem rec_more_q {s : MachineState} {k f o ln j : Nat} (pc : At 3427 s) (h : L
     intro e; have he := congrArg BitVec.toNat e
     change (17179869184+8*j)%18446744073709551616 = (17179869184+8*k)%18446744073709551616 at he; omega
   simp only [execInstrBr,ne,↓reduceIte]
-  exact ⟨pc_branch pc (signExtend13 6240) rfl (by decide +kernel),h.pc _,consts.pc _,Protect.ofMem (memPC _ _)⟩
+  exact ⟨pc_branch pc (signExtend13 6228) rfl (by decide +kernel),h.pc _,consts.pc _,Protect.ofMem (memPC _ _)⟩
 
-theorem rec_last_q {s : MachineState} {k f o ln : Nat} (pc : At 3427 s) (h : Live k f o ln k s) :
+theorem rec_last_q {s : MachineState} {k f o ln : Nat} (pc : At 3430 s) (h : Live k f o ln k s) :
     Seg s 2 0 (fun t => At 4863 t ∧ Live k f o ln k t ∧ Protect s t) := by
   have eq : (s.getReg .x18 != s.getReg .x16) = false := by
     rw [h.left,h.index]; simp
   let t := s.setPC (s.pc+4)
-  have br : Seg s 1 0 (fun v => v = t) := ord (i := .BNE .x18 .x16 6240) pc rfl (by simp) (t := t)
+  have br : Seg s 1 0 (fun v => v = t) := ord (i := .BNE .x18 .x16 6228) pc rfl (by simp) (t := t)
     (by simp only [ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,eq,
       Bool.false_eq_true,↓reduceIte,t]) rfl (by decide) rfl
-  have pt : At 3428 t := pc_next pc (by decide)
+  have pt : At 3431 t := pc_next pc (by decide)
   refine br.bind (a := 1) (b := 0) ?_
   rintro _ rfl
-  apply (jump0 (q := 4863) (off := 5740) pt rfl rfl).imp
+  apply (jump0 (q := 4863) (off := 5728) pt rfl rfl).imp
   rintro _ ⟨p,rfl⟩
   exact ⟨p,(h.pc _).pc _,Protect.ofMem ((memPC _ _).trans (memPC _ _))⟩
 
@@ -121,7 +121,7 @@ theorem records_q (body : RecordBody) {k f o ln : Nat} (lim : k ≤ 16777216) (o
     SegLe s (chargeRecords j (n+1)) (59*(n+1)) (fun v => At 4863 v ∧ Live k f o ln k v ∧ Protect s v) := by
   induction n generalizing j s with
   | zero =>
-    have len : chargeRecords j (0+1) = 867+5*((572*j%64+572)/64)+2 := by
+    have len : chargeRecords j (0+1) = 865+5*((572*j%64+572)/64)+2 := by
       unfold chargeRecords; omega
     rw [len]
     refine (record_step_q body pc h consts (by omega) lim org).bind (a := 2) (b := 0) ?_
@@ -130,7 +130,7 @@ theorem records_q (body : RecordBody) {k f o ln : Nat} (lim : k ≤ 16777216) (o
     rw [last] at ht
     exact (SegLe.ofSeg le_rfl (rec_last_q pt ht)).imp' (fun v ⟨a,b,c⟩ => ⟨a,b,pr.trans c⟩)
   | succ n ih =>
-    have len : chargeRecords j (n+1+1) = 867+5*((572*j%64+572)/64)+(1+chargeRecords (j+1) (n+1)) := by
+    have len : chargeRecords j (n+1+1) = 865+5*((572*j%64+572)/64)+(1+chargeRecords (j+1) (n+1)) := by
       unfold chargeRecords
       rw [show j+1+(n+1)=j+(n+1+1) by omega,show 572*(j+1)/64=572*j/64+(572*j%64+572)/64 by omega]
       have monotone : 572*(j+1)/64 ≤ 572*(j+(n+1+1))/64 := Nat.div_le_div_right (by omega)
@@ -152,12 +152,12 @@ theorem recordsKeepQueue : RecordsKeepQueue := by
   rw [show k-1+1 = k by omega] at r
   exact r.imp' (fun v ⟨a,b,c⟩ => ⟨a,b,qprice_protect (p1.trans c) f 8192 le_rfl (by omega)⟩)
 
-/-- `P93.Machine.OpenRunsAt Artifact.submission 125898 66688`, unfolded. -/
+/-- `P93.Machine.OpenRunsAt Artifact.submission 125642 66688`, unfolded. -/
 theorem opening93_final :
     ∀ (trapdoor : Artifact.submission.scheme.Trapdoor) (positions : Positions) (result : Execution),
       result ∈ support (Artifact.submission.run .opening (trapdoor, positions)) → result.exit = .success ∧
       Artifact.submission.openingSucceeded result = true ∧ result.oracleCalls ≤ OPEN_BUDGET positions.card ∧
-      (positions.card = BATCH → result.cycles ≤ 125898 ∧ (Artifact.submission.readProof result).length ≤ 66688) :=
+      (positions.card = BATCH → result.cycles ≤ 125642 ∧ (Artifact.submission.readProof result).length ≤ 66688) :=
   opening93 recordsKeepQueue
 
 end C19B.Op

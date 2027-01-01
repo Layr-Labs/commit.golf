@@ -29,7 +29,7 @@ theorem submission_matches_artifact : submission = CommitGolf.Artifact.submissio
 theorem image_admission : submission.Admission := CommitGolf.C18.admission
 
 /-- Opening bound of the claim (certified opener ledger; simulated worst case 126,026). -/
-abbrev OPEN93 : Nat := 125898
+abbrev OPEN93 : Nat := 125642
 
 section Skeleton
 variable (view : TranscriptView120) (Trace Mask : Prop)
@@ -130,13 +130,13 @@ theorem certificate_of_three (om : C19B.Op.OpenMeaning93)
 theorem certificate :
     CommitGolf.Certificate CommitGolf.Challenge.submission 66688 1196256162 OPEN93 :=
   certificate_of_remaining
-    ⟨C19B.Prover.commit, <OpenRunsAt _ 125898 66688 : OPEN>, C19B.termination, C19B.checkCalls,
+    ⟨C19B.Prover.commit, <OpenRunsAt _ 125642 66688 : OPEN>, C19B.termination, C19B.checkCalls,
      C19B.Op.refinement93 <CommitMeaning93 : COMMIT> <OpenMeaning93 : OPEN>,
      <HonestAcceptedV _ View93 : CHECK>, <AcceptedTrace93 _ : CHECK RecordedPaths93>, CommitGolf.Challenge.masking⟩ -/
 
 /-- **The P93 certificate.** Value side of the opener: OPEN's `C20B.open_meaning93`; honest acceptance: ACC's
 `A93.accepts_of_prefixM` with FIN's honest prefix `C20P.prefixM`; pre-record: `C20P.pre_record`. -/
-theorem certificate : CommitGolf.Certificate CommitGolf.Challenge.submission 66688 1196256162 125898 :=
+theorem certificate : CommitGolf.Certificate CommitGolf.Challenge.submission 66688 1196256162 125642 :=
   certificate_of_three C20B.open_meaning93 (A93.accepts_of_prefixM C20P.prefixM) C20P.pre_record
 
 end CommitGolf.Challenge

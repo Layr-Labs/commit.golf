@@ -27,9 +27,9 @@ def configureJ : List Instr := [
   .ANDI .x10 .x19 4032, .MUL .x10 .x10 .x29, .ADD .x10 .x10 .x31,
   .ADDI .x1 .x19 64, .SRLI .x1 .x1 7, .SLLI .x1 .x1 16, .ADD .x10 .x10 .x1,
   .ADDI .x11 .x0 64, .SLLI .x12 .x11 5, .ADDI .x13 .x0 0, .ADDI .x26 .x12 0]
-/-- The configuration lives in a patch block: `2977: jal 3429`, eleven instructions,
-`3440: jal 2984`. It adds the hole offset of the selected group to the row source. -/
-theorem configure_code : covers 3429 configureJ = true := by decide +kernel
+/-- The configuration lives in a patch block: `2977: jal 3432`, eleven instructions,
+`3443: jal 2984`. It adds the hole offset of the selected group to the row source. -/
+theorem configure_code : covers 3432 configureJ = true := by decide +kernel
 
 theorem shifted_small {x : Word} (i : Nat) (bnd : x.toNat < 16777216) :
     x >>> i = bv (x.toNat / 2^i) := by
@@ -83,16 +83,16 @@ theorem setup_first {s : MachineState} {a b u : Nat} (pc : At 2977 s)
     (g : WithIndex s) (k : Consts s) (c : Cursor a b u s) :
     Seg s 16 0 (fun v => At 2984 v ∧ Rest s v ∧ Ready 2048 2048 v ∧ Cursor a b u v ∧
       ∃ x, Row x 2048 (v.getReg .x6).toNat v ∧ x%8=0 ∧ x+416*32 ≤ 68719476736) := by
-  refine (jump0 (q := 3429) (off := 1808) pc (by decide +kernel) (by decide +kernel)).bind
+  refine (jump0 (q := 3432) (off := 1820) pc (by decide +kernel) (by decide +kernel)).bind
     (a := 15) (b := 0) ?_
   rintro _ ⟨p1,rfl⟩
-  have ok : linearOK (s.setPC (s.pc + signExtend21 1808)) configureJ := by
+  have ok : linearOK (s.setPC (s.pc + signExtend21 1820)) configureJ := by
     simp only [configureJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
   let x := 4848615424 + ((s.getReg .x19).toNat / 64)*13312 + 65536*(((s.getReg .x19).toNat+64)/128) + 176
   have hi := g.idx
-  let v := (seq (s.setPC (s.pc + signExtend21 1808)) configureJ).setPC
-    ((seq (s.setPC (s.pc + signExtend21 1808)) configureJ).pc + signExtend21 2095328)
+  let v := (seq (s.setPC (s.pc + signExtend21 1820)) configureJ).setPC
+    ((seq (s.setPC (s.pc + signExtend21 1820)) configureJ).pc + signExtend21 2095316)
   have srcv : v.getReg .x10 = bv x := by
     change (s.getReg .x19 &&& signExtend12 4032) * s.getReg .x29 + s.getReg .x31 +
       (((s.getReg .x19 + signExtend12 64) >>> (7 : Nat)) <<< (16 : Nat)) = _
@@ -102,7 +102,7 @@ theorem setup_first {s : MachineState} {a b u : Nat} (pc : At 2977 s)
   rw [show price configureJ = 14 from rfl] at run
   refine run.bind (a := 1) (b := 0) ?_
   rintro _ ⟨p2,rfl⟩
-  apply (jump0 (q := 2984) (off := 2095328) p2 (by decide +kernel) (by decide +kernel)).imp
+  apply (jump0 (q := 2984) (off := 2095316) p2 (by decide +kernel) (by decide +kernel)).imp
   rintro _ ⟨pt,rfl⟩
   have tagv : v.getReg .x5 = 0 := g.tag
   refine ⟨pt,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,⟨g.tag,g.trap,g.idx,rfl,rfl,?_,?_⟩,

@@ -55,7 +55,7 @@ theorem LowMarks.pc' {gs : List Nat} {s : MachineState} (h : LowMarks s gs) (x :
 /-- The worst case in 1/64 cycles at 128 positions. -/
 theorem batch64 {n256 n238 n230 m16 : Nat} (c : Counts93 128 n256 n238 n230 m16) :
     64*(9 + 7*128 + genCycles n256 n238 n230 m16 + 23 + chargeRecords 0 128) + 704 + 1088*n256 +
-      1574*n238 + 1406*n230 + 5*(572*128%64) ≤ 64*125898 := by
+      1574*n238 + 1406*n230 + 5*(572*128%64) ≤ 64*125642 := by
   have bits := frontier_bits93 c
   obtain ⟨h,a,nT,tm,um,sU,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,e1,e2,e3⟩ := c
   subst e1 e2 e3
@@ -123,13 +123,13 @@ theorem enabled93 (enable : Bool) (q : RecordsKeepQueue) (d : Artifact.submissio
     change 64*(8+7*k+z1.cycles) ≤ _
     unfold genCycles; omega
 
-/-- The P93 opener facts in the shape of `P93.Machine.OpenRunsAt Artifact.submission 125898 66688`
+/-- The P93 opener facts in the shape of `P93.Machine.OpenRunsAt Artifact.submission 125642 66688`
 (swarm/integ/Machines93.lean), given the queue clause of the record phase. -/
 theorem opening93 (q : RecordsKeepQueue) :
     ∀ (trapdoor : Artifact.submission.scheme.Trapdoor) (positions : Positions) (result : Execution),
       result ∈ support (Artifact.submission.run .opening (trapdoor, positions)) → result.exit = .success ∧
       Artifact.submission.openingSucceeded result = true ∧ result.oracleCalls ≤ OPEN_BUDGET positions.card ∧
-      (positions.card = BATCH → result.cycles ≤ 125898 ∧ (Artifact.submission.readProof result).length ≤ 66688) := by
+      (positions.card = BATCH → result.cycles ≤ 125642 ∧ (Artifact.submission.readProof result).length ≤ 66688) := by
   intro d p e he
   by_cases z : p.card = 0
   · obtain ⟨ok,good,calls,_,_⟩ := open_empty d p z e he
