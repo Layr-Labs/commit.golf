@@ -10,14 +10,16 @@ set_option maxHeartbeats 1200000
 
 
 def regs (s : MachineState) (r : Reg) : Nat := (s.getReg r).toNat
+/-- P93: node 1 (the root, byte 1025) is counted as always present (the root permutation call is
+unconditional), so the flag set starts at node 2 and `cnt` adds the constant `min t 1`. -/
 def flags (s : MachineState) (t : Nat) :=
-  (Finset.Icc 1 t).filter fun j => mb s (1024+j) ≠ 0
-def cnt (s : MachineState) (t : Nat) := (flags s t).card
+  (Finset.Icc 2 t).filter fun j => mb s (1024+j) ≠ 0
+def cnt (s : MachineState) (t : Nat) := (flags s t).card + min t 1
 
 theorem cnt_eq {s n : MachineState} (h : LowFrame s n) {t : Nat} (ht : t ≤ 511) :
     cnt n t = cnt s t := by
   unfold cnt flags
-  congr 1
+  congr 2
   apply Finset.filter_congr
   intro j hj
   rw [Finset.mem_Icc] at hj
@@ -40,22 +42,28 @@ theorem cnt_byte (s : MachineState) (x : Word) (v : BitVec 8) {t : Nat} (ht : t 
     have ne : x.toNat ≠ 1024+j := by omega
     simp only [BitVec.ofNat_toNat,BitVec.setWidth_eq,ne,↓reduceIte] at g
     exact fun z => hj.2 (g.trans z)
-  exact (Finset.card_le_card sub).trans (Finset.card_insert_le _ _)
+  have := (Finset.card_le_card sub).trans (Finset.card_insert_le _ _)
+  unfold cnt
+  omega
 
 theorem cnt_pc (s : MachineState) (p : Word) (t : Nat) : cnt (s.setPC p) t = cnt s t := rfl
 theorem cnt_reg (s : MachineState) (r : Reg) (v : Word) (t : Nat) :
     cnt (s.setReg r v) t = cnt s t := by cases r <;> rfl
 
-theorem cnt_split (s : MachineState) (j : Nat) :
+theorem cnt_split (s : MachineState) (j : Nat) (hj : 1 ≤ j) :
     cnt s (j+1) = cnt s j + if mb s (1024+(j+1)) = 0 then 0 else 1 := by
-  have g : Finset.Icc 1 (j+1) = insert (j+1) (Finset.Icc 1 j) := by
+  have g : Finset.Icc 2 (j+1) = insert (j+1) (Finset.Icc 2 j) := by
     ext i; simp only [Finset.mem_insert,Finset.mem_Icc]; omega
+  have m1 : min (j+1) 1 = 1 := by omega
+  have m2 : min j 1 = 1 := by omega
   unfold cnt flags
-  rw [g, Finset.filter_insert]
-  split
-  · rw [Finset.card_insert_of_notMem (by simp)]
-  · rename_i h
-    simp_all
+  rw [g, Finset.filter_insert, m1, m2]
+  by_cases hz : mb s (1024 + (j + 1)) = 0
+  · simp only [hz, ne_eq, not_true_eq_false, ↓reduceIte]
+    try omega
+  · simp only [hz, ne_eq, not_false_eq_true, ↓reduceIte]
+    rw [Finset.card_insert_of_notMem (by simp)]
+    try omega
 
 /-- Moving edges only. Faults, rejection and HALT have no successor. -/
 inductive Move (s : MachineState) : Instr → MachineState → Nat → Prop

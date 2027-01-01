@@ -1,4 +1,4 @@
-import CommitGolfCandidate.C19B.Residual
+import CommitGolfCandidate.C19B.Checker
 
 /-! # C20-C. Deterministic recorded semantics of the actual check image
 

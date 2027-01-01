@@ -1,4 +1,5 @@
 import CommitGolfCandidate.C20B.Halfwords
+import CommitGolfCandidate.C19B.OpenTree
 
 namespace C20B
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 C19B C19B.Op GradedParent GradedParent.C8

@@ -9,7 +9,7 @@ set_option maxHeartbeats 1200000
 
 
 theorem branch {s : MachineState} {p q T C : Nat} {a b : Reg} {off : BitVec 13}
-    (nz : Bool) (hp : At p s) (small : p < 14349)
+    (nz : Bool) (hp : At p s) (small : p < 15367)
     (hi : instr p = some (if nz then .BNE a b off else .BEQ a b off))
     (dest : tgt p (signExtend13 off).toNat = some q)
     (take : (if nz then regs s a ≠ regs s b else regs s a = regs s b) →
@@ -46,7 +46,7 @@ theorem jump {s : MachineState} {p q T C : Nat} {off : BitVec 21}
   exact tail _ (pc_branch hp (signExtend21 off) rfl dest) (fun _ => rfl) (fun _ => rfl)
 
 theorem bgeu {s : MachineState} {p q T C : Nat} {a b : Reg} {off : BitVec 13}
-    (hp : At p s) (small : p < 14349)
+    (hp : At p s) (small : p < 15367)
     (hi : instr p = some (.BGEU a b off))
     (dest : tgt p (signExtend13 off).toNat = some q)
     (take : regs s b ≤ regs s a →
@@ -72,8 +72,35 @@ theorem bgeu {s : MachineState} {p q T C : Nat} {a b : Reg} {off : BitVec 13}
       exact hlt
     exact fall hlt' _ fl (fun _ => rfl) (fun _ => rfl)
 
+theorem bltu {s : MachineState} {p q T C : Nat} {a b : Reg} {off : BitVec 13}
+    (hp : At p s) (small : p < 15367)
+    (hi : instr p = some (.BLTU a b off))
+    (dest : tgt p (signExtend13 off).toNat = some q)
+    (take : regs s a < regs s b →
+      ∀ n : MachineState, At q n → (∀ r, regs n r = regs s r) →
+        (∀ j, wcnt n j = wcnt s j) → Safe n T C)
+    (fall : regs s b ≤ regs s a →
+      ∀ n : MachineState, At (p+1) n → (∀ r, regs n r = regs s r) →
+        (∀ j, wcnt n j = wcnt s j) → Safe n T C) : Safe s (T+1) C := by
+  have tk := pc_branch hp (signExtend13 off) rfl dest
+  have fl := pc_next hp (by omega)
+  apply ordinary hp hi rfl rfl
+  intro _
+  simp only [execInstrBr]
+  split
+  · rename_i hlt
+    have hlt' : regs s a < regs s b := by
+      simp only [BitVec.ult, decide_eq_true_eq] at hlt
+      exact hlt
+    exact take hlt' _ tk (fun _ => rfl) (fun _ => rfl)
+  · rename_i hge
+    have hge' : regs s b ≤ regs s a := by
+      simp only [BitVec.ult, decide_eq_true_eq, not_lt] at hge
+      exact hge
+    exact fall hge' _ fl (fun _ => rfl) (fun _ => rfl)
+
 theorem plus {s : MachineState} {p T C : Nat} {a b : Reg} {u : BitVec 12}
-    (hp : At p s) (small : p < 14349) (hi : instr p = some (.ADDI a b u)) (ha : a ≠ .x0)
+    (hp : At p s) (small : p < 15367) (hi : instr p = some (.ADDI a b u)) (ha : a ≠ .x0)
     (tail : ∀ n : MachineState, At (p+1) n →
         regs n a = (regs s b + (signExtend12 u).toNat) % 18446744073709551616 →
         (∀ r, r ≠ a → regs n r = regs s r) →
@@ -91,7 +118,7 @@ theorem plus {s : MachineState} {p T C : Nat} {a b : Reg} {u : BitVec 12}
   · intro h; exact posOK_pc _ _ (posOK_reg _ _ _ h)
 
 theorem dec {s : MachineState} {p T C : Nat} {a : Reg}
-    (hp : At p s) (small : p < 14349) (hi : instr p = some (.ADDI a a 4095)) (ha : a ≠ .x0)
+    (hp : At p s) (small : p < 15367) (hi : instr p = some (.ADDI a a 4095)) (ha : a ≠ .x0)
     (positive : 0 < regs s a)
     (tail : ∀ n : MachineState, At (p+1) n → regs n a + 1 = regs s a →
         (∀ r, r ≠ a → regs n r = regs s r) →
@@ -105,7 +132,7 @@ theorem dec {s : MachineState} {p T C : Nat} {a : Reg}
 
 @[simp] theorem zero (s : MachineState) : regs s .x0 = 0 := rfl
 
-theorem flagLoadAt {s : MachineState} {p T C : Nat} (hp : At p s) (small : p < 14349)
+theorem flagLoadAt {s : MachineState} {p T C : Nat} (hp : At p s) (small : p < 15367)
     (hi : instr p = some (.LBU .x1 .x26 1024)) (_bound : regs s .x26 ≤ 511)
     (tail : ∀ n, At (p+1) n → regs n .x1 = (mb s (1024+regs s .x26)).toNat →
         regs n .x26 = regs s .x26 → regs n .x9 = regs s .x9 →
@@ -126,15 +153,15 @@ theorem flagLoadAt {s : MachineState} {p T C : Nat} (hp : At p s) (small : p < 1
   · rfl
   · intro j; simp only [execInstrBr,wcnt_pc,wcnt_reg]
 
-theorem flagLoad {s : MachineState} {T C : Nat} (hp : At 5281 s) (bound : regs s .x26 ≤ 255)
-    (tail : ∀ n, At 5282 n → regs n .x1 = (mb s (1024+regs s .x26)).toNat →
+theorem flagLoad {s : MachineState} {T C : Nat} (hp : At 5296 s) (bound : regs s .x26 ≤ 255)
+    (tail : ∀ n, At 5297 n → regs n .x1 = (mb s (1024+regs s .x26)).toNat →
         regs n .x26 = regs s .x26 → regs n .x9 = regs s .x9 →
         (∀ j, wcnt n j = wcnt s j) → Safe n T C) :
     Safe s (T+1) C :=
   flagLoadAt hp (by decide) rfl (by omega) tail
 
-theorem indexLoad {s : MachineState} {T C : Nat} (hp : At 5222 s)
-    (tail : ∀ n, At 5223 n → regs s .x20 + 2 ≤ 68719476736 →
+theorem indexLoad {s : MachineState} {T C : Nat} (hp : At 5224 s)
+    (tail : ∀ n, At 5225 n → regs s .x20 + 2 ≤ 68719476736 →
         regs n .x26 ≤ 65535 → regs n .x20 = regs s .x20 → regs n .x9 = regs s .x9 →
         (∀ j, wcnt n j = wcnt s j) → Safe n T C) :
     Safe s (T+1) C := by

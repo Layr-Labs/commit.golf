@@ -28,11 +28,7 @@ theorem Record.finish (p : Record b msg tree m s l g) (h : Salted b msg m l)
     · subst i;exact own
     exact frame.saved (p'.past i (by omega)) (by have := span_mono (i := i) (l := l) (by omega);omega)
   · intro i hi
-    obtain ⟨v,c⟩ := p'.level i hi
-    exact ⟨frame.node v (by have := span_node l (262144+i);omega), c.move frame (by
-      have sp := spanIn l
-      unfold cellBase blockAt at *
-      rcases Nat.lt_trichotomy (l/128) (i/2) with h|h|h <;> omega)⟩
+    exact frame.node (p'.level i hi) (by have := span_node l (262144+i);omega)
 
 theorem futureSalt {n : Nat} (h : Salted b msg m l) (pre : Salted b msg m n)
     (lt : l < n) (lim : n < 16777216) : Salted b msg (finishLeaf b m l) n := by
@@ -76,7 +72,7 @@ theorem tailMap {b : Ctx} {t r : Nat} {ops : List Act} {P Q : Inv}
   exact h d hd
 
 theorem firstMapG (b : Ctx) (msg : MessageAt) (tree : Tree) (t j : Nat)
-    (ht : t ≤ 4093) (hj : j ≤ 6143) :
+    (ht : t ≤ 4094) (hj : j ≤ 4095) :
     Maps b t j pairFirstOps (gPass1 b msg tree t (2*j)) (gPass1 b msg tree t (2*(j+1))) := by
   rintro d ⟨eq,p,prev⟩
   obtain ⟨q,own0,own1,e⟩ := pairFirstStep b msg t j (by omega) hj d

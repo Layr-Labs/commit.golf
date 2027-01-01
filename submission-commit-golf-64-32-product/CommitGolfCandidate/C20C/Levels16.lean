@@ -10,20 +10,20 @@ set_option autoImplicit false
 set_option maxHeartbeats 16000000
 set_option maxRecDepth 32768
 
-theorem levels_run {o : Oracle} {s : MachineState} {I A Q D : Nat} (pc : At 4438 s) (hI : I < 2 ^ 24)
+theorem levels_run {o : Oracle} {s : MachineState} {I A Q D : Nat} (pc : At 4436 s) (hI : I < 2 ^ 24)
     (r19 : s.getReg .x19 = bv I) (r26 : s.getReg .x26 = bv D) (r15 : s.getReg .x15 = bv A)
     (r22 : s.getReg .x22 = bv (8 * (Q / 64))) (r23 : s.getReg .x23 = bv (Q % 64))
     (r5 : s.getReg .x5 = 0) (r11 : s.getReg .x11 = 64) (r13 : s.getReg .x13 = 0)
     (alD : D % 8 = 0) (loD : 64 ≤ D) (hiD : D + 32 ≤ 32768)
     (alA : A % 8 = 0) (loA : 32768 ≤ A) (hiA : A + 408 ≤ 68719476736)
-    (loT : 32768 * 8 ≤ Q) (hiT : 8 * ((Q + 575) / 64) + 16 ≤ 68719476736) :
-    ∃ t L, Reach o s t L ∧ At 5181 t ∧
+    (loT : 32768 * 8 ≤ Q) (hiT : 8 * ((Q + 572) / 64) + 16 ≤ 68719476736) :
+    ∃ t L, Reach o s t L ∧ At 5183 t ∧
       T.Rows.Path (T.Rows.GradedStep L) (nodeAt I 0) 0 15 (BitVec.ofNat 256 (nw s D 4))
         (BitVec.ofNat 256 (nw t 128 4)) ∧
-      w2Bound (nw t 128 4) 38 ∧ LI t I (A + 376) (Q + 575) ∧ Fr s t := by
-  have hQ : ∀ q, q ≤ Q + 575 → 8 * (q / 64) + 16 ≤ 68719476736 := fun q hq => by
+      w2Bound (nw t 128 4) 38 ∧ LI t I (A + 376) (Q + 572) ∧ Fr s t := by
+  have hQ : ∀ q, q ≤ Q + 572 → 8 * (q / 64) + 16 ≤ 68719476736 := fun q hq => by
     have := Nat.div_le_div_right (c := 64) hq; omega
-  have bnd : ∀ a q, a % 8 = 0 → A ≤ a → a ≤ A + 376 → Q ≤ q → q ≤ Q + 575 → Bnd a q :=
+  have bnd : ∀ a q, a % 8 = 0 → A ≤ a → a ≤ A + 376 → Q ≤ q → q ≤ Q + 572 → Bnd a q :=
     fun a q h1 h2 h3 h4 h5 => ⟨h1, by omega, by omega, by omega, hQ q h5⟩
   -- levels 1 and 2 (full, wide)
   obtain ⟨t1, L1, R1, A1, S1, -, y26, y15, y22, y23, pad1, G1, M1⟩ :=
@@ -57,42 +57,42 @@ theorem levels_run {o : Oracle} {s : MachineState} {I A Q D : Nat} (pc : At 4438
     stepH (o := o) (hv := 9) (r := 46) (n := 2) (mk := 21) ⟨0, by decide⟩ A8 code9 rfl rfl rfl I8 hI b8
       (by norm_num) le_rfl (by norm_num) (bnd _ _ (by omega) (by omega) (by omega) (by omega) (by omega))
   obtain ⟨t10, L10, R10, A10, I10, S10, b10, F10⟩ :=
-    stepH (o := o) (hv := 10) (r := 43) (n := 2) (mk := 21) ⟨1, by decide⟩ A9 code10 rfl rfl rfl I9 hI
+    stepH (o := o) (hv := 10) (r := 43) (n := 5) (mk := 23) ⟨1, by decide⟩ A9 code10 rfl rfl rfl I9 hI
       (w2Bound_mono b9 (by decide)) (by norm_num) (by norm_num) (by norm_num)
       (bnd _ _ (by omega) (by omega) (by omega) (by omega) (by omega))
   obtain ⟨t11, L11, R11, A11, I11, S11, b11, F11⟩ :=
-    stepH (o := o) (hv := 11) (r := 43) (n := 5) (mk := 23) ⟨2, by decide⟩ A10 code11 rfl rfl rfl I10 hI
+    stepH (o := o) (hv := 11) (r := 41) (n := 5) (mk := 23) ⟨2, by decide⟩ A10 code11 rfl rfl rfl I10 hI
       (w2Bound_mono b10 (by decide)) (by norm_num) (by norm_num) (by norm_num)
       (bnd _ _ (by omega) (by omega) (by omega) (by omega) (by omega))
   obtain ⟨t12, L12, R12, A12, I12, S12, b12, F12⟩ :=
-    stepH (o := o) (hv := 12) (r := 41) (n := 5) (mk := 23) ⟨3, by decide⟩ A11 code12 rfl rfl rfl I11 hI
+    stepH (o := o) (hv := 12) (r := 41) (n := 11) (mk := 25) ⟨3, by decide⟩ A11 code12 rfl rfl rfl I11 hI
       (w2Bound_mono b11 (by decide)) (by norm_num) (by norm_num) (by norm_num)
       (bnd _ _ (by omega) (by omega) (by omega) (by omega) (by omega))
   obtain ⟨t13, L13, R13, A13, I13, S13, b13, F13⟩ :=
-    stepH (o := o) (hv := 13) (r := 41) (n := 11) (mk := 25) ⟨4, by decide⟩ A12 code13 rfl rfl rfl I12 hI
+    stepH (o := o) (hv := 13) (r := 39) (n := 11) (mk := 25) ⟨4, by decide⟩ A12 code13 rfl rfl rfl I12 hI
       (w2Bound_mono b12 (by decide)) (by norm_num) (by norm_num) (by norm_num)
       (bnd _ _ (by omega) (by omega) (by omega) (by omega) (by omega))
   obtain ⟨t14, L14, R14, A14, I14, S14, b14, F14⟩ :=
-    stepH (o := o) (hv := 14) (r := 39) (n := 16) (mk := 26) ⟨5, by decide⟩ A13 code14 rfl rfl rfl I13 hI
+    stepH (o := o) (hv := 14) (r := 39) (n := 11) (mk := 25) ⟨5, by decide⟩ A13 code14 rfl rfl rfl I13 hI
       (w2Bound_mono b13 (by decide)) (by norm_num) (by norm_num) (by norm_num)
       (bnd _ _ (by omega) (by omega) (by omega) (by omega) (by omega))
   obtain ⟨t15, L15, R15, A15, I15, S15, b15, F15⟩ :=
-    stepH (o := o) (hv := 15) (r := 38) (n := 16) (mk := 26) ⟨6, by decide⟩ A14 code15 rfl rfl rfl I14 hI
+    stepH (o := o) (hv := 15) (r := 39) (n := 16) (mk := 26) ⟨6, by decide⟩ A14 code15 rfl rfl rfl I14 hI
       (w2Bound_mono b14 (by decide)) (by norm_num) (by norm_num) (by norm_num)
       (bnd _ _ (by omega) (by omega) (by omega) (by omega) (by omega))
-  let t16 := execInstrBr t15 (.JAL .x0 (BitVec.ofNat 21 (4 * (5181 - 5119))))
+  let t16 := execInstrBr t15 (.JAL .x0 (BitVec.ofNat 21 (4 * (5183 - 5121))))
   have R16 : Reach o t15 t16 [] :=
     one_step (o := o) A15 i5119_skip (fun h => by cases h)
       (by simp [ordinaryStep, memoryArgumentsValid, memAccess])
-  have A16 : At 5181 t16 := by
+  have A16 : At 5183 t16 := by
     unfold At C19B.At at A15 ⊢
-    change (t15.pc + signExtend21 (BitVec.ofNat 21 (4 * (5181 - 5119)))).toNat = 4096 + 4 * 5181
-    have hse : signExtend21 (BitVec.ofNat 21 (4 * (5181 - 5119))) = bv 248 := by decide
+    change (t15.pc + signExtend21 (BitVec.ofNat 21 (4 * (5183 - 5121)))).toNat = 4096 + 4 * 5183
+    have hse : signExtend21 (BitVec.ofNat 21 (4 * (5183 - 5121))) = bv 248 := by decide
     rw [hse, BitVec.toNat_add, A15, bv_toNat (by omega), two64]
   have G16 : ∀ q, t16.getReg q = t15.getReg q := fun _ => rfl
   have M16 : ∀ a, t16.getMem a = t15.getMem a := fun _ => rfl
   have nw16 : nw t16 128 4 = nw t15 128 4 := nw_congr (fun j _ => M16 _)
-  have I16 : LI t16 I (A + 376) (Q + 575) := by
+  have I16 : LI t16 I (A + 376) (Q + 572) := by
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [G16]; exact I15.r19
     · rw [G16]; exact I15.r26

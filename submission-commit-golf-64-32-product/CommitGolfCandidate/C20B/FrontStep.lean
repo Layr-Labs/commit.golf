@@ -122,7 +122,7 @@ theorem leaf_fits (c : Compression) (T : DigestTape) {n : Nat} (lo : 256 ≤ n) 
   split_ifs <;> first | omega | decide
 
 /-- Masked frontier writer: the stored node may carry a commitment tag in its top bits,
-which the 46-bit mask left in `x14` by the record loop removes. -/
+which the 48-bit mask left in `x14` by the record loop removes. -/
 theorem front_fieldM {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {R : Published}
     (ok : Matches o m salts R) {b len a n p r : Nat} {fs : Fields} {ns : List Nat}
     {s : MachineState} (pc : At p s) (h : FrontK R.2 b len a fs ns s)
@@ -132,10 +132,10 @@ theorem front_fieldM {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {R
     (kc : s.getReg .x13 = bv (64+r))
     (cov : covers p (fieldMI 0 r .x13) = true) (covB : covers (p+17) bumpF = true) (bd : p+18 ≤ 4937) :
     Reaches o s (fun t => At (p+18) t ∧ FrontK R.2 b len a (fs++[capField R.2 o n]) ns t) := by
-  have hr : 0 < r ∧ r ≤ 46 := by unfold capWidth at size; split at size <;> omega
+  have hr : 0 < r ∧ r ≤ 48 := by unfold capWidth at size; split at size <;> omega
   have hf := h.front
   have read := hf.stored.heap o.compression n (by omega)
-  have fit := mask46_fit hr.1 hr.2 (by omega) read (read_low ok.2 _ (by omega))
+  have fit := mask48_fit hr.1 hr.2 (by omega) read (read_low ok.2 _ (by omega))
     (size ▸ leaf_fits o.compression _ ge hn)
   unfold capField at room ⊢
   rw [size] at room ⊢
@@ -162,41 +162,6 @@ theorem front_fieldM {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {R
     st.x9.trans hf.trap,st.x20.trans hf.start,st.x21.trans hf.last,st.x25.trans hf.reported,
     hf.data.move lo lim (fun z _ hi => keep z hi)⟩,st.x11.trans h.k64,st.x12.trans h.k256,st.x14.trans h.mask,
     st.x13.trans h.k103,st.x16.trans h.k110⟩
-
-theorem front_routeK {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {R : Published}
-    (ok : Matches o m salts R) {b len a n : Nat} {fs : Fields} {ns : List Nat}
-    {s : MachineState} (pc : At 4872 s) (h : FrontK R.2 b len a fs ns s)
-    (lo : 8192 ≤ a) (lim : a+2*ns.length ≤ 8704) (pos : 0 < n) (hn : n < 1024)
-    (key : (s.getReg .x26).toNat = n)
-    (src : s.getReg .x27 = bv (4311744512+32*n))
-    (room : Room b (fs++[capField R.2 o n])) :
-    Reaches o s (fun t => (At 4891 t ∨ At 4913 t) ∧
-      FrontK R.2 b len a (fs++[capField R.2 o n]) ns t) := by
-  have cond : (s.getReg .x26).ult (s.getReg .x12) = true ↔ n < 256 := by
-    rw [BitVec.ult_iff_toNat_lt,key,h.k256];rfl
-  by_cases lt : n < 256
-  · let u := s.setPC (s.pc+signExtend13 96)
-    have branch : FixedCut o s 1 1 0 (· = u) := fixedOrd (i := .BLTU .x26 .x12 96) pc rfl
-      (by simp) (t := u) (by simp only [ordinaryStep,memoryArgumentsValid,memAccess,
-        execInstrBr,cond,lt,↓reduceIte,u])
-    have pu : At 4896 u := pc_branch pc (signExtend13 96) rfl rfl
-    refine branch.reaches.bind ?_
-    rintro _ rfl
-    apply (front_fieldK ok pu (h.pc _) lo lim pos lt src room
-      (by rw [capWidth,ite_eq_right (by omega : ¬256 ≤ n)]) (h.pc _).k110 internalN (by decide)).imp
-    rintro v ⟨pv,hv⟩
-    exact ⟨Or.inr pv,hv⟩
-  · let u := s.setPC (s.pc+4)
-    have branch : FixedCut o s 1 1 0 (· = u) := fixedOrd (i := .BLTU .x26 .x12 96) pc rfl
-      (by simp) (t := u) (by simp only [ordinaryStep,memoryArgumentsValid,memAccess,
-        execInstrBr,cond,lt,↓reduceIte,u])
-    have pu : At 4873 u := pc_next pc (by decide)
-    refine branch.reaches.bind ?_
-    rintro _ rfl
-    apply (front_fieldM ok pu (h.pc _) lo lim (by omega) hn src room
-      (by rw [capWidth,ite_eq_left (by omega : 256 ≤ n)]) (h.pc _).k103 leafK leafBump (by decide)).imp
-    rintro v ⟨pv,hv⟩
-    exact ⟨Or.inl pv,hv⟩
 
 /-- More elements: the BNE returns to the load. -/
 theorem front_again (o : Oracle) {td : TD} {b len a n : Nat} {fs : Fields} {ns : List Nat}

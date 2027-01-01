@@ -24,14 +24,14 @@ private theorem jmp_to {o : Oracle} {s : MachineState} {p q : Nat} {k : BitVec 2
     unfold At C19B.At; change (bv (4096 + 4 * q)).toNat = _; exact bv_toNat hq
   exact ⟨s.setPC (bv (4096 + 4 * q)), st, Aq, fun _ => MachineState.getReg_setPC, fun _ => MachineState.getMem_setPC⟩
 
-private theorem even_arm {o : Oracle} {s : MachineState} {v A Q I : Nat} (pc : At 302 s)
+private theorem even_arm {o : Oracle} {s : MachineState} {v A Q I : Nat} (pc : At 297 s)
     (r14 : s.getReg .x14 = bv v) (r15 : s.getReg .x15 = bv A)
     (r22 : s.getReg .x22 = bv (8 * (Q / 64))) (r23 : s.getReg .x23 = bv (Q % 64))
     (r5 : s.getReg .x5 = 0) (r19 : s.getReg .x19 = bv I) (hI : I < 2 ^ 24) (hpar : I % 2 = 0)
     (alv : v % 8 = 0) (lov : 328 ≤ v) (hv : v + 256 ≤ 68719476736)
     (alA : A % 8 = 0) (hA : A + 16 ≤ 68719476736) (hvA : v + 256 ≤ A) :
     ∃ (t : MachineState) (L : List PublicRow) (Pin : BitVec 1600),
-      Reach o s t L ∧ At 4438 t ∧
+      Reach o s t L ∧ At 4436 t ∧
       PublicRow.compression (cin s v) (o.compression (cin s v)) ∈ L ∧
       PublicRow.compression (cin s (v + 192)) (o.compression (cin s (v + 192))) ∈ L ∧
       PublicRow.permutation Pin (o.permutation Pin) ∈ L ∧
@@ -158,7 +158,7 @@ private theorem even_arm {o : Oracle} {s : MachineState} {v A Q I : Nat} (pc : A
   obtain ⟨s7, hs7⟩ : ∃ s7, s7 = seq s6 pEven4 := ⟨_, rfl⟩
   rw [← hs7] at R7 A7 v26 v11 v13 wD G7 M7
   -- jump 333 -> 4438
-  obtain ⟨t, R8, A8, G8, M8⟩ := jmp_to (o := o) (p := 333) (q := 4438) A7 pEvenJmp_code (by decide +kernel) (by decide) (by decide)
+  obtain ⟨t, R8, A8, G8, M8⟩ := jmp_to (o := o) (p := 328) (q := 4436) A7 pEvenJmp_code (by decide +kernel) (by decide) (by decide)
   have hq0 : (s6.getMem (bv (v + 32))).toNat = (o.compression (cin s v)).toNat % 2 ^ 64 := by
     rw [M6 _ (by omega) (by omega) (by omega), M5 _ (by omega) (by omega) (by omega) (by omega) (by omega) (by omega),
       M4 _ (by omega) (by omega) (by omega), gm3, (words_of_nw4 s2 (v + 32)).1, N2]
@@ -195,14 +195,14 @@ private theorem even_arm {o : Oracle} {s : MachineState} {v A Q I : Nat} (pc : A
       M5 a al ha (by omega) (by omega) (by omega) (by omega)]
     exact back4 a al ha (by omega) (by omega)
 
-private theorem odd_arm {o : Oracle} {s : MachineState} {v A Q I : Nat} (pc : At 340 s)
+private theorem odd_arm {o : Oracle} {s : MachineState} {v A Q I : Nat} (pc : At 335 s)
     (r14 : s.getReg .x14 = bv v) (r15 : s.getReg .x15 = bv A)
     (r22 : s.getReg .x22 = bv (8 * (Q / 64))) (r23 : s.getReg .x23 = bv (Q % 64))
     (r5 : s.getReg .x5 = 0) (r19 : s.getReg .x19 = bv I) (hI : I < 2 ^ 24) (hpar : I % 2 = 1)
     (alv : v % 8 = 0) (hv : v + 256 ≤ 68719476736) (hvS : v + 256 ≤ 4096 ∨ 4304 ≤ v)
     (alA : A % 8 = 0) (hA : A + 16 ≤ 68719476736) (hvA : v + 256 ≤ A) (hAS : A + 16 ≤ 4096 ∨ 4304 ≤ A) :
     ∃ (t : MachineState) (L : List PublicRow) (Pin : BitVec 1600),
-      Reach o s t L ∧ At 4438 t ∧
+      Reach o s t L ∧ At 4436 t ∧
       PublicRow.compression (cin s (v + 192)) (o.compression (cin s (v + 192))) ∈ L ∧
       PublicRow.compression (cin s (v + 128)) (o.compression (cin s (v + 128))) ∈ L ∧
       PublicRow.permutation Pin (o.permutation Pin) ∈ L ∧
@@ -375,7 +375,7 @@ private theorem odd_arm {o : Oracle} {s : MachineState} {v A Q I : Nat} (pc : At
   obtain ⟨s7, hs7⟩ : ∃ s7, s7 = seq s6 pOdd4 := ⟨_, rfl⟩
   rw [← hs7] at R7 A7 v26 v11 v13 wD G7 M7
   -- jump 405 -> 4438
-  obtain ⟨t, R8, A8, G8, M8⟩ := jmp_to (o := o) (p := 405) (q := 4438) A7 pOddJmp_code (by decide +kernel) (by decide) (by decide)
+  obtain ⟨t, R8, A8, G8, M8⟩ := jmp_to (o := o) (p := 400) (q := 4436) A7 pOddJmp_code (by decide +kernel) (by decide) (by decide)
   have hq3 : (s6.getMem (bv 4296)).toNat = (o.compression (cin s (v + 192))).toNat / 2 ^ 192 := by
     rw [M6 _ (by omega) (by omega) (by omega), M5 _ (by omega) (by omega) (by omega) (by omega),
       show 4296 = 4272 + 24 by norm_num, (words_of_nw4 s4 4272).2.2.2, N4]
@@ -415,7 +415,7 @@ private theorem odd_arm {o : Oracle} {s : MachineState} {v A Q I : Nat} (pc : At
     rw [M8, M7 a al ha (by omega), M6 a al ha (by omega), M5 a al ha (by omega) (by omega)]
     exact back4 a al ha out
 
-theorem prologue_run {o : Oracle} {s : MachineState} {X v A Q I : Nat} (pc : At 4398 s)
+theorem prologue_run {o : Oracle} {s : MachineState} {X v A Q I : Nat} (pc : At 4396 s)
     (r18 : s.getReg .x18 = bv X) (r14 : s.getReg .x14 = bv v) (r15 : s.getReg .x15 = bv A)
     (r22 : s.getReg .x22 = bv (8 * (Q / 64))) (r23 : s.getReg .x23 = bv (Q % 64))
     (r5 : s.getReg .x5 = 0) (mI : s.getMem (bv X) = bv I) (hI : I < 2 ^ 24)
@@ -423,7 +423,7 @@ theorem prologue_run {o : Oracle} {s : MachineState} {X v A Q I : Nat} (pc : At 
     (alv : v % 8 = 0) (lov : 4304 ≤ v) (hv : v + 256 ≤ 68719476736)
     (alA : A % 8 = 0) (hA : A + 16 ≤ 68719476736) (hvA : v + 256 ≤ A) :
     ∃ (t : MachineState) (L : List PublicRow) (Pin : BitVec 1600),
-      Reach o s t L ∧ At 4438 t ∧
+      Reach o s t L ∧ At 4436 t ∧
       PublicRow.compression (cin s (if I % 2 = 0 then v else v + 192))
         (o.compression (cin s (if I % 2 = 0 then v else v + 192))) ∈ L ∧
       PublicRow.compression (cin s (if I % 2 = 0 then v + 192 else v + 128))
@@ -452,12 +452,12 @@ theorem prologue_run {o : Oracle} {s : MachineState} {X v A Q I : Nat} (pc : At 
   rw [← hs0] at R0 A0 y19 G0 M0
   have gm0 : ∀ a, s0.getMem a = s.getMem a := fun a => by unfold MachineState.getMem; rw [M0]
   -- 4399: JAL x0, -16396 -> 300
-  obtain ⟨s1, R1, A1, G1, M1⟩ := jmp_to (o := o) (p := 4399) (q := 300) A0 pEntryJmp_code (by decide +kernel) (by decide) (by decide)
+  obtain ⟨s1, R1, A1, G1, M1⟩ := jmp_to (o := o) (p := 4397) (q := 295) A0 pEntryJmp_code (by decide +kernel) (by decide) (by decide)
   -- 300: ANDI x1, x19, 1
   let s2 := execInstrBr s1 (.ANDI .x1 .x19 1)
   have R2 : Reach o s1 s2 [] :=
     one_step (o := o) A1 dispAnd_code (fun h => by cases h) (by simp [ordinaryStep, memoryArgumentsValid, memAccess])
-  have A2 : At 301 s2 := at_step A1 (by omega)
+  have A2 : At 296 s2 := at_step A1 (by omega)
   have x1_2 : s2.getReg .x1 = bv (I % 2) := by
     change s1.getReg .x19 &&& signExtend12 1 = bv (I % 2)
     rw [G1, y19]; exact bv_and1 (by omega)
@@ -469,7 +469,7 @@ theorem prologue_run {o : Oracle} {s : MachineState} {X v A Q I : Nat} (pc : At 
   have R3 : Reach o s2 s3 [] := one_step (o := o) A2 dispBne_code (by decide) (pbne_ok s2 .x1 .x0 156)
   obtain hpar | hpar : I % 2 = 0 ∨ I % 2 = 1 := by omega
   · have cond : (s2.getReg .x1 != s2.getReg .x0) = false := by rw [x1_2, hpar]; rfl
-    have A3 : At 302 s3 := by
+    have A3 : At 297 s3 := by
       have eq : s3 = s2.setPC (s2.pc + 4) := by simp only [s3, execInstrBr, cond]; rfl
       rw [eq]; exact at_step A2 (by omega)
     have G3 : ∀ q, s3.getReg q = s2.getReg q := fun q => by simp only [s3, execInstrBr, cond]; rfl
@@ -500,7 +500,7 @@ theorem prologue_run {o : Oracle} {s : MachineState} {X v A Q I : Nat} (pc : At 
     · intro a al ha lo _ out
       rw [Mt a al ha lo out, M3, M2, M1, gm0]
   · have cond : (s2.getReg .x1 != s2.getReg .x0) = true := by rw [x1_2, hpar]; rfl
-    have A3 : At 340 s3 := by
+    have A3 : At 335 s3 := by
       have eq : s3 = s2.setPC (s2.pc + signExtend13 156) := by simp only [s3, execInstrBr, cond, ite_true]
       rw [eq, show signExtend13 156 = 156#64 by decide]
       have := at_jump (k := 39) A2 (by omega) 156 rfl; simpa using this

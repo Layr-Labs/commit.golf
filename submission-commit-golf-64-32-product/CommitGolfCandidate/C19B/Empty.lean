@@ -13,10 +13,10 @@ open GradedTwoPermutation.Sampling GradedTwoPermutation.Sampling.C18 GradedParen
 
 abbrev oi := Artifact.submission.image .opening
 def openWord (p : Nat) : Option Instruction :=
-  if h : p < 38464 then decodeInstruction (Artifact.openingCode.get 32 ⟨p,h⟩) else none
+  if h : p < 10819 then decodeInstruction (Artifact.openingCode.get 32 ⟨p,h⟩) else none
 
 theorem open_fetch {s : MachineState} {i : Instr} {p : Nat} (hp : At p s)
-    (lt : p < 38464) (h : openWord p = some (.base i)) : fetch oi s = some (.base i) := by
+    (lt : p < 10819) (h : openWord p = some (.base i)) : fetch oi s = some (.base i) := by
   have g : (ArtifactEncoding.decode 32 Artifact.openingCode)[p]? = some
       (Artifact.openingCode.get 32 ⟨p,lt⟩) := by
     simp only [ArtifactEncoding.decode,List.getElem?_ofFn,lt,↓reduceDIte]
@@ -117,9 +117,9 @@ theorem check_empty_run (x : CheckInput) (z : x.positions.card = 0) (h : x.proof
   have c : s.getReg .x16 = 0 := by change BitVec.ofNat 64 x.positions.card = 0; rw [z]; rfl
   have l : s.getReg .x17 = 0 := by change BitVec.ofNat 64 x.proof.length = 0; rw [h]; rfl
   have valid : x.proof.length ≤ Artifact.submission.sizes.proof := by simp [h]
-  have run : Artifact.submission.run .check x = execute image (1099511627770+6) s false := by
+  have run : Artifact.submission.run .check x = execute image (2199023255546+6) s false := by
     simp only [Submission.run,valid,decide_true,ite_true]; rfl
-  have g : Ends image s (1099511627770+6) 6 false := by
+  have g : Ends image s (2199023255546+6) 6 false := by
     apply zero_start (u := 28) pc (fetched pc rfl) c
     intro n hn e
     have a : n.getReg .x17 = 0 := e.trans l

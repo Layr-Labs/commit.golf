@@ -1,5 +1,6 @@
 import CommitGolfCandidate.C19B.NoRandom
-import CommitGolfCandidate.C19B.OpenBound
+import CommitGolfCandidate.C19B.OpenBound93
+import CommitGolfCandidate.C19B.Residual
 import CommitGolfCandidate.C19B.OpenRecordProof
 import CommitGolfCandidate.C18.Trapdoor
 
@@ -49,7 +50,8 @@ theorem one_phase (free : CoinFree) (o : Oracle) (m : Message) (p : Positions) :
 arbitrary trapdoor bytes, public replies, or position sets. -/
 open GradedParent GradedTwoPermutation.Sampling
 
-theorem coin_free : CoinFree := by
+/-- P93: the positive-card opener run comes from OPEN's `enabled93`, which assumes `RecordsKeepQueue`. -/
+theorem coin_free (q : RecordsKeepQueue) : CoinFree := by
   intro d p
   by_cases z : p.card = 0
   ·
@@ -69,16 +71,16 @@ theorem coin_free : CoinFree := by
     exact eq
   · rw [as_open]
     exact enable_of_success im 1099511627776 (init d p)
-      (fun e he => (enabled_run false record_body d p (by omega) e he).1)
+      (fun e he => (enabled93 false q d p (by omega) e he).1)
 
-theorem deterministic (o : Oracle) (d : candidate.scheme.Trapdoor) (p : Positions) :
+theorem deterministic (q : RecordsKeepQueue) (o : Oracle) (d : candidate.scheme.Trapdoor) (p : Positions) :
     fixedOracleRun o (candidate.scheme.opening d p) = pure (output o d p) :=
-  fixed_open coin_free o d p
+  fixed_open (coin_free q) o d p
 
-theorem transcript (o : Oracle) (m : Message) (p : Positions) :
+theorem transcript (q : RecordsKeepQueue) (o : Oracle) (m : Message) (p : Positions) :
     fixedOracleRun o (executableTranscript candidate.scheme m p) =
       (fixedOracleRun o (candidate.scheme.commit m) >>= fun r =>
-        pure (r.1,output o r.2 p)) := one_phase coin_free o m p
+        pure (r.1,output o r.2 p)) := one_phase (coin_free q) o m p
 
 /-! Direct byte addressing for the C18 split trapdoor and a sufficient
 refinement criterion. The two value-level premises below are explicit. -/
@@ -101,13 +103,10 @@ theorem nodeOff_low {n : Nat} (h : n < 262144) : nodeOff n = 32*n := by unfold n
 theorem nodeOff_six (g : Nat) :
     nodeOff (262144+g) = 536870912 + 92160*(g/2) + 46032 + 32*(g%2) := by unfold nodeOff; omega
 
-def cacheOff (g i : Nat) := 536870912+92160*(g/2)+45488+576*(g%2)+32*i
-
 def sparse (d : BitVec (8*candidate.sizes.trapdoor)) : Sparse where
   stored i := d.extractLsb' (8*replyAt i) 1600
   lowWord i := d.extractLsb' (8*extraAt i) 64
   high n := d.extractLsb' (8*nodeOff n) 256
-  cell g i := d.extractLsb' (8*cacheOff g i) 256
 
 theorem layout (i : Index) :
     536870912 ≤ replyAt i ∧ replyAt i+200 ≤ pairAt i+416 ∧ extraAt i+8 ≤ pairAt i+416 ∧
@@ -206,8 +205,8 @@ theorem sparse_refinement (free : CoinFree) (commit : CommitMeaning) (values : O
   intro salts
   rw [sparse_fields values (ok salts) p]
 
-theorem refinement (commit : CommitMeaning) (values : OpenMeaning) :
+theorem refinement (q : RecordsKeepQueue) (commit : CommitMeaning) (values : OpenMeaning) :
     TranscriptRefinesView120 candidate.scheme (GradedTwoPermutation.Sampling.C18.honestView c4Builder120) :=
-  sparse_refinement coin_free commit values
+  sparse_refinement (coin_free q) commit values
 
 end C19B.Op

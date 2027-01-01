@@ -42,7 +42,7 @@ theorem insert_group {s t : MachineState} {gs : List Nat} {g : Nat}
 the root flag is set (stored once before the loop), and the groups are leaf-level nodes. -/
 def LowMarks (s : MachineState) (gs : List Nat) : Prop :=
   (∀ d n, d ≤ 1 → lvl d n → flag s n = lit (capIsMarked gs n d)) ∧ flag s 1 = 1 ∧
-  ∀ g ∈ gs, 512 ≤ g ∧ g < 1024
+  (∀ g ∈ gs, 512 ≤ g ∧ g < 1024) ∧ (∀ n, 2 ≤ n → n < 256 → flag s n = 0)
 
 /-- Flags after the derivation block: the two lowest levels and the levels of the nodes 2..31
 follow the groups. The flags of the nodes 32..255 are never stored. -/
@@ -68,7 +68,7 @@ theorem hit_low (g d n : Nat) (lo : 512 ≤ g) (hi : g < 1024)
 theorem insert_low {s t : MachineState} {gs : List Nat} {g : Nat}
     (lo : 512 ≤ g) (hi : g < 1024) (m : LowMarks s gs) (e : doneWalk s 1 g t) :
     LowMarks t (g::gs) := by
-  refine ⟨?_,?_,?_⟩
+  refine ⟨?_,?_,?_,?_⟩
   · intro d n hd b
     rw [e.2.2 _ (lvl_lt b),hit_low _ _ _ lo hi hd b,m.1 _ _ hd b]
     simp only [capIsMarked,List.any_cons,lit]
@@ -77,7 +77,12 @@ theorem insert_low {s t : MachineState} {gs : List Nat} {g : Nat}
   · intro x hx
     rcases List.mem_cons.mp hx with rfl | hx
     · exact ⟨lo,hi⟩
-    · exact m.2.2 x hx
+    · exact m.2.2.1 x hx
+  · intro n h2 h3
+    rw [e.2.2 n (by omega),m.2.2.2 n h2 h3]
+    have : hit 1 g n = false := by
+      simp only [hit,Bool.or_eq_false_iff,beq_eq_false_iff_ne]; omega
+    rw [this]; rfl
 
 /-- With at least one group the root flag agrees with the reference marking. -/
 theorem WideMarks.marks {s : MachineState} {gs : List Nat} (m : WideMarks s gs) (ne : gs ≠ []) :
@@ -128,7 +133,7 @@ theorem Loaded.move {k : Nat} {s t : MachineState} (src : Loaded s k)
 theorem entry_low (d : TD) (p : Positions) {b t : MachineState}
     (same : ∀ n, n < 1024 → flag b n = flag (init d p) n)
     (hflag : ∀ n, n < 1024 → flag t n = if n = 1 then 1 else flag b n) : LowMarks t [] := by
-  refine ⟨?_,?_,fun g hg => by simp at hg⟩
+  refine ⟨?_,?_,fun g hg => by simp at hg,?_⟩
   · intro e n he b'
     have two : 2 ≤ 2^(9-e) := by
       have h := Nat.pow_le_pow_right (n := 2) (by decide) (show 1 ≤ 9-e by omega)
@@ -137,6 +142,8 @@ theorem entry_low (d : TD) (p : Positions) {b t : MachineState}
     rw [hflag n (lvl_lt b'),ite_eq_right ne,same n (lvl_lt b'),clear_init _ _ _ (lvl_lt b')]
     rfl
   · rw [hflag 1 (by decide),ite_eq_left rfl]
+  · intro n h2 h3
+    rw [hflag n (by omega),ite_eq_right (by omega),same n (by omega),clear_init _ _ _ (by omega)]
 
 theorem begin_mark (d : TD) (p : Positions) (pos : 0 < p.card) (lim : p.card ≤ 16777216) :
     Seg (init d p) 8 0 (fun n => At 15 n ∧ MarkInv p.card 0 n ∧ Short 0 n) := by

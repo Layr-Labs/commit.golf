@@ -22,7 +22,7 @@ structure LoopCode (p d e : Nat) (off : BitVec 13) : Prop where
 theorem cycle_row {p d e x y n a b u : Nat} {off : BitVec 13} {s : MachineState}
     (code : LoopCode p d e off) (pc : At p s) (cur : Cursor a b u s)
     (row : Row x y (n+1) s) (xa : x%8=0) (ya : y%8=0)
-    (xb : x+64 ≤ 68719476736) (yb : y ≤ 8192) (nb : n < 32) :
+    (xb : x+64 ≤ 68719476736) (yb : y+32 ≤ 8192) (nb : n < 32) :
     Seg s (12+e) 1 (fun v => At (if n=0 then p+1+e+3+1 else p) v ∧
       Save s v ∧ Row (x+d) (y+32) n v ∧ Cursor a b u v) := by
   rw [show 12+e=8+(e+(3+1)) by omega]
@@ -34,7 +34,7 @@ theorem cycle_row {p d e x y n a b u : Nat} {off : BitVec 13} {s : MachineState}
   refine (inc pz code.tick code.hi (row.move h) (h.cursor cur)).bind (a := 1) (b := 0) ?_
   rintro m ⟨pm,sm,rm,cm⟩
   have op := code.latch
-  have bound : p+1+e+3 < 38464 := by by_contra h';simp [atWord,h'] at op
+  have bound : p+1+e+3 < 10819 := by by_contra h';simp [atWord,h'] at op
   apply ord pm op (by simp) (t := execInstrBr m (.BNE .x6 .x0 off)) rfl rfl (by exact Nat.le_refl 1)
   have eq : m.getReg .x6 = m.getReg .x0 ↔ n=0 := by
     rw [rm.count]

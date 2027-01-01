@@ -7,7 +7,7 @@ set_option maxRecDepth 16384
 set_option maxHeartbeats 2400000
 
 /-! Split-field writers that clear the commitment tag with one `AND` against the
-46-bit mask held in `x14`, instead of a shift pair. `fieldM` is the single writer;
+48-bit mask held in `x14`, instead of a shift pair. `fieldM` is the single writer;
 `fieldAM`/`fieldBM` are the paired forms (bit count left in `x2`, then back to `x23`). -/
 
 def writeFirstM (d r : Nat) : List Instr :=
@@ -208,7 +208,7 @@ theorem endZ {s : MachineState} {p x r : Nat} (pc : At p s)
     (op : atWord p = some (.ADDI .x23 .x23 (BitVec.ofNat 12 r))) (hx : s.getReg .x23 = bv x) (small : r < 64) :
     Seg s 1 0 (fun v => At (p+1) v ∧ Stable s v ∧ v.getReg .x15 = s.getReg .x15 ∧
       v.getReg .x22 = s.getReg .x22 ∧ v.getReg .x23 = bv x + bv r) := by
-  have lt : p < 38464 := by by_contra h; simp [atWord,h] at op
+  have lt : p < 10819 := by by_contra h; simp [atWord,h] at op
   apply (ord (c := 1) pc op (by simp) (t := execInstrBr s (.ADDI .x23 .x23 (BitVec.ofNat 12 r))) rfl rfl le_rfl rfl).imp
   rintro _ rfl
   refine ⟨pc_next pc (by omega),⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
@@ -305,78 +305,5 @@ theorem field_stepMZ {p a d b u y r : Nat} {s : MachineState}
   apply (tail_stepZ ht cov.2 (by omega) hu small cur (x7.trans k7) bw).imp
   rintro v ⟨pv,sv,cv⟩
   exact ⟨by simpa [Nat.add_assoc] using pv,keep.trans sv,cv⟩
-
-/-- The direct-to-proof writer: the compression answer is written at the field
-address itself, so its three stored words already sit in place except for the
-swap of the second and fourth words. The writer falls straight into its tail:
-the dead padding words sit before the shared height-seven source adjustment,
-where both arms already end in a jump. -/
-def coreBT (r : Nat) : List Instr :=
-  [.LD .x1 .x12 16, .LD .x3 .x12 24, .SD .x12 .x3 16, .AND .x1 .x1 .x14,
-   .SLL .x3 .x1 .x2, .OR .x24 .x24 .x3, .ADDI .x23 .x2 (BitVec.ofNat 12 r)]
-
-def writeFirstBT (_d r : Nat) : List Instr := coreBT r
-
-def fieldBT (d r : Nat) : List Instr := writeFirstBT d r ++ tailB
-
-theorem fieldBT_length (d r : Nat) : (fieldBT d r).length = 13 := rfl
-
-theorem coreBT_ok {s : MachineState} {A : Nat} (r : Nat)
-    (dst : s.getReg .x12 = bv A) (aw : Window A) :
-    linearOK s (coreBT r) := by
-  obtain ⟨_, hi, al⟩ := aw
-  have r16 := offset8 (i := 16) (x := 16) dst rfl (by omega) al (by decide)
-  have r24 := offset8 (i := 24) (x := 24) dst rfl (by omega) al (by decide)
-  simp (disch := decide) only [coreBT,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
-    execInstrBr,pcSet,instructionCycles,MachineState.getReg_setPC,MachineState.getReg_setReg_ne,
-    MachineState.getReg_setReg_eq,getReg_setMem,r16,r24,↓reduceIte]
-  simp
-
-theorem frameCoreBT {s : MachineState} {A : Nat} (r : Nat)
-    (dst : s.getReg .x12 = bv A) (aw : Window A) :
-    Protect s (seq s (coreBT r)) := by
-  intro p lo hi
-  have hlo : 34359738368 ≤ A := aw.1
-  have hhi : A + 40 ≤ 68719476736 := aw.2.1
-  have add16 : bv A + signExtend12 (BitVec.ofNat 12 16) = bv (A+16) := by
-    rw [smallOff (by decide)]; exact BitVec.ofNat_add_ofNat _ _
-  have ne : p ≠ s.getReg .x12 + signExtend12 (BitVec.ofNat 12 16) := by
-    intro e
-    rw [dst,add16] at e
-    have h := congrArg BitVec.toNat e
-    simp only [bv,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega : A+16 < 2^64)] at h
-    omega
-  simp (disch := decide) only [seq,coreBT,List.foldl_cons,List.foldl_nil,execInstrBr,memPC,memReg,
-    MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,getReg_setMem]
-  exact memFar _ _ ne
-
-theorem firstBT {s : MachineState} {a d b u r p : Nat}
-    (pc : At p s) (cov : covers p (writeFirstBT d r) = true) (small : r < 64)
-    (c : CursorX a b u s) (dst : s.getReg .x12 = bv (a+d)) (aw : Window (a+d)) :
-    Seg s 7 0 (fun v => At (p+7) v ∧ Stable s v ∧ CursorX a b u v ∧
-      v.getReg .x23 = bv (u+r)) := by
-  have unused : s.getReg .x2 + signExtend12 (BitVec.ofNat 12 r) = bv (u+r) := by
-    rw [c.used,smallOff (by omega)]; exact BitVec.ofNat_add_ofNat _ _
-  have coreSeg := straight pc (l := coreBT r) cov (coreBT_ok r dst aw)
-  rw [show (coreBT r).length = 7 by rfl] at coreSeg
-  apply coreSeg.imp
-  rintro _ ⟨pt,rfl⟩
-  exact ⟨pt,⟨frameCoreBT r dst aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
-    ⟨c.fast,c.slow,c.used⟩,unused⟩
-
-theorem field_stepBT {p a d b u r : Nat} {s : MachineState}
-    (pc : At p s) (cov : covers p (fieldBT d r) = true) (bd : p+13 ≤ 4937)
-    (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
-    (c : CursorX a b u s) (dst : s.getReg .x12 = bv (a+d)) (aw : Window (a+d)) (bw : Window b) :
-    Seg s (8+5*((u+r)/64)) 0 (fun v => At (p+13) v ∧ Stable s v ∧
-      Cursor a (b+8*((u+r)/64)) ((u+r)%64) v) := by
-  rw [fieldBT,covers_append] at cov
-  have covTail : covers (p+7) tailB = true := cov.2
-  rw [show 8+5*((u+r)/64) = 7+(1+5*((u+r)/64)) by omega]
-  refine (firstBT pc cov.1 small c dst aw).bind (a := 1+5*((u+r)/64)) (b := 0) ?_
-  rintro t ⟨ht,keep,cur,x⟩
-  apply (tail_stepB ht covTail (by omega) hu small cur x (keep.x11.trans k64) bw).imp
-  rintro v ⟨pv,sv,cv⟩
-  exact ⟨pv,keep.trans sv,cv⟩
 
 end C19B.Op

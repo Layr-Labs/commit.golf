@@ -221,4 +221,21 @@ theorem map_subActT {b : Ctx} {u t i : Nat} {ops : List Act} {P Q : Inv}
   rw [play_subActT]
   exact h d hd
 
+/-! P93 permutation cap (heights above 17): 22 + 5 + 1 windows of 200 bytes at address 0.
+Window words: c0..c4 (0..159) | c5.w0 (160) | level constant (168) | c5.w1 (176) | c5.w3 (184) | c5.w2 (192);
+missing children are zero (stored from x29 = 0). -/
+def capDst (w : Nat) : Nat := if w ≤ 20 then 8*w else if w = 21 then 176 else if w = 22 then 192 else 184
+def capWord (src n w : Nat) : List Act :=
+  if w < 4*n then [.ld7 (con (src+8*w)), .sd7 (con (capDst w))] else [.sd29 (con (capDst w))]
+def capWin (src n : Nat) : List Act := (List.range 24).flatMap (capWord src n)
+def capWinOps (src n dst : Nat) : List Act := capWin src n ++ [.perm (con 0) (con dst)]
+def capHead (c : Nat) : List Act := [.set29 (con c), .sd29 (con 168), .set29 (con 0)]
+def capW1 (j : Nat) : List Act := capWinOps (4311748608+192*j) (if j < 21 then 6 else 2) (4311745536+32*j)
+def capW2 (k : Nat) : List Act := capWinOps (4311745536+160*k) (if k < 4 then 5 else 2) (4311745024+32*k)
+def capL1 : List Act := (List.range 22).flatMap capW1
+def capL2 : List Act := (List.range 5).flatMap capW2
+def capL3 : List Act := capWinOps 4311745024 5 4311744544
+def capOps : List Act :=
+  capHead 281474976710656 ++ capL1 ++ capHead 562949953421312 ++ capL2 ++ capHead 1125899906842624 ++ capL3
+
 end C20A

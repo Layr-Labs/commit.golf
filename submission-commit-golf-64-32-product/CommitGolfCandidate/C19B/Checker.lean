@@ -40,9 +40,9 @@ theorem low_memory (x : CheckInput) (a : Word) (ha : a.toNat < 1536) :
   rw [low_byte x _ (by omega)]
   simp
 
-theorem clean (x : CheckInput) : wcnt (Artifact.submission.initialState .check x) 511 = 0 := by
+theorem clean (x : CheckInput) : wcnt (Artifact.submission.initialState .check x) 511 = 1 := by
   unfold wcnt cnt flags flagsA
-  have h1 : (Finset.Icc 1 (min 511 255)).filter
+  have h1 : (Finset.Icc 2 (min 511 255)).filter
       (fun j => mb (Artifact.submission.initialState .check x) (1024 + j) ≠ 0) = ∅ := by
     rw [Finset.filter_eq_empty_iff]
     intro i hi
@@ -143,7 +143,7 @@ theorem bound (x : CheckInput) :
     change (BitVec.ofNat 64 x.positions.card).toNat = _
     rw [BitVec.toNat_ofNat,two_pow_64,Nat.mod_eq_of_lt (by omega)]
   exact checker_entry (s := Artifact.submission.initialState .check x) (show At 0 _ from rfl)
-    xr lim rfl rfl (clean x) (pos_ok x) _ (by change _ < 1099511627776; omega)
+    xr lim rfl rfl (clean x) (pos_ok x) _ (by change _ < 2199023255552; omega)
 
 theorem observed (o : Oracle) (x : CheckInput) :
     (checkObservation Artifact.submission o x).1.1.exit ≠ .unfinished ∧

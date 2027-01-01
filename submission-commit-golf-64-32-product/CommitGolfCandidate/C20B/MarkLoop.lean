@@ -48,6 +48,12 @@ theorem mark_latch (o : Oracle) {s : MachineState} {k j : Nat} {gs : List Nat}
   · simp only [same,not_false_eq_true,↓reduceIte]
     exact ⟨pc_branch pc (signExtend13 8168) rfl rfl,keep _,flags _,fun _ _ => rfl⟩
 
+theorem Indices.moveH {s t : MachineState} {j : Nat} {xs : List Index}
+    (h : Indices s j xs) (lim : j+xs.length ≤ 16777216) (keep : high s t) : Indices t j xs := by
+  intro k hk
+  refine Eq.trans (keep (bv (17179869184+8*(j+k))) ?_) (h k hk)
+  rw [bv,BitVec.toNat_ofNat];omega
+
 theorem mark_iteration (o : Oracle) {s : MachineState} {k j : Nat} {gs : List Nat} {i : Index}
     (pc : At 15 s) (h : MarkInv k j s) (m : LowMarks s gs)
     (lt : j < k) (lim : k ≤ 16777216) (idx : wordAt s (17179869184+8*j) = bv i.val) :
@@ -61,12 +67,12 @@ theorem mark_iteration (o : Oracle) {s : MachineState} {k j : Nat} {gs : List Na
   rintro v ⟨pv,hv,mv,fv⟩
   apply (mark_latch o pv hv mv lt lim).imp
   rintro z ⟨pz,hz,mz,fz⟩
-  refine ⟨pz,hz,⟨?_,mz.2.1,?_⟩,high_trans ft (high_trans fu (high_trans fv fz))⟩
+  refine ⟨pz,hz,⟨?_,mz.2.1,?_,mz.2.2.2⟩,high_trans ft (high_trans fu (high_trans fv fz))⟩
   · intro d n hd b
     rw [mz.1 _ _ hd b]
     simp [capIsMarked,Bool.or_comm]
   · intro g hg
-    exact mz.2.2 g (by simp at hg ⊢; tauto)
+    exact mz.2.2.1 g (by simp at hg ⊢; tauto)
 
 theorem mark_all (o : Oracle) {s : MachineState} {k j : Nat} {gs : List Nat} {xs : List Index}
     (pc : At 15 s) (h : MarkInv k j s) (m : LowMarks s gs)
@@ -87,20 +93,9 @@ theorem mark_all (o : Oracle) {s : MachineState} {k j : Nat} {gs : List Nat} {xs
     refine (mark_iteration o (i := i) pc h m (by omega) lim (idx 0 (by simp))).bind ?_
     rintro v ⟨pv,hv,mv,fv⟩
     rw [ite_eq_right (by omega : j+1≠k)] at pv
-    have next : Indices v (j+1) xs := idx.tail.move (by omega) (fun z lo _ => fv z (by omega))
+    have next : Indices v (j+1) xs := idx.tail.moveH (by omega) fv
     apply (ih pv hv mv next (by omega) (by omega)).imp
     rintro t ⟨pt,bt,mt,ft⟩
     exact ⟨pt,bt,mt,high_trans fv ft⟩
-
-/-- The derivation block after the loop completes the marking. -/
-theorem derive_marks (o : Oracle) {s : MachineState} {k : Nat} {gs : List Nat}
-    (pc : At 22 s) (h : Base k s) (m : LowMarks s gs) (lim : k ≤ 16777216) :
-    Reaches o s (fun t => At 144 t ∧ Base k t ∧ WideMarks t gs ∧ high s t) := by
-  obtain ⟨ok,base,full,hmem⟩ := derived h m lim
-  have run := fixedStraight (o := o) pc fill_code ok
-  rw [fill_len.1] at run
-  apply run.reaches.imp
-  rintro _ ⟨pt,rfl⟩
-  exact ⟨pt,base,full,hmem⟩
 
 end C20B

@@ -55,19 +55,8 @@ structure Ready (x y : Nat) (s : MachineState) : Prop where
   idx : (s.getReg .x19).toNat < 16777216
   bytes : s.getReg .x11 = 64
   kind : s.getReg .x13 = 0
-  /-- A zero base selects immediate addressing through the architectural zero register. -/
-  base : s.getReg (if x = 0 then .x0 else .x26) = bv x
+  base : s.getReg .x26 = bv x
   dst : s.getReg .x12 = bv y
-
-theorem Ready.base26 {s : MachineState} {x y : Nat} (h : Ready x y s) (hx : x ≠ 0) :
-    s.getReg .x26 = bv x := by
-  simpa only [if_neg hx] using h.base
-
-theorem Ready.mkBase {s : MachineState} {x : Nat} (h : s.getReg .x26 = bv x) :
-    s.getReg (if x = 0 then .x0 else .x26) = bv x := by
-  by_cases hx : x = 0
-  · subst x; rfl
-  · rw [if_neg hx]; exact h
 
 structure Tall (s : MachineState) : Prop where
   trap : s.getReg .x9 = 4311744512

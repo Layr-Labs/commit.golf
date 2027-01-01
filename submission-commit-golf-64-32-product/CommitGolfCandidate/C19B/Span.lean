@@ -27,7 +27,7 @@ theorem cnt_byte_safe (s : MachineState) (x : Word) (v : BitVec 8) {t : Nat} (ht
     (out : 1536 ≤ x.toNat ∨ x.toNat + 1 ≤ 1024) :
     cnt (s.setByte x v) t = cnt s t := by
   unfold cnt flags
-  congr 1
+  congr 2
   apply Finset.filter_congr
   intro j hj
   have le := Finset.mem_Icc.mp hj
@@ -37,7 +37,7 @@ theorem cnt_byte_safe (s : MachineState) (x : Word) (v : BitVec 8) {t : Nat} (ht
   rw [g]
 
 theorem transfer {b : Block} {p : Nat} {s n : MachineState} {i : Instr} {fee t : Nat}
-    (hp : At p s) (small : p < 14349) (hs : Holds (b.pre p) s) (ok : row b p = true)
+    (hp : At p s) (small : p < 15367) (hs : Holds (b.pre p) s) (ok : row b p = true)
     (hi : instr p = some i) (step : Move s i n fee) (ht : t ≤ 511) :
     ∃ (q : Nat × AState) (d : Nat), edge b p d q = true ∧ At q.1 n ∧
       Holds q.2 n ∧ Keeps b s n ∧ cnt n t + fee ≤ cnt s t + d := by
@@ -108,13 +108,13 @@ theorem ordinary {p : Nat} {s : MachineState} {t c : Nat} {i : Instr} (hp : At p
     · contradiction
   | pub _ _ _ _ => contradiction
 
-theorem reject {s : MachineState} (hp : At 5313 s) : Safe s 2 0 := by
+theorem reject {s : MachineState} (hp : At 7096 s) : Safe s 2 0 := by
   apply ordinary (i := .ADDI .x5 .x0 1) hp rfl rfl rfl
   intro _
-  have hp' : At 5314 (execInstrBr s (.ADDI .x5 .x0 1)) := pc_next hp (by decide)
+  have hp' : At 7097 (execInstrBr s (.ADDI .x5 .x0 1)) := pc_next hp (by decide)
   apply ordinary (i := .ADDI .x10 .x0 1) hp' rfl rfl rfl
   intro _
-  have hp'' : At 5315 (execInstrBr (execInstrBr s (.ADDI .x5 .x0 1)) (.ADDI .x10 .x0 1)) :=
+  have hp'' : At 7098 (execInstrBr (execInstrBr s (.ADDI .x5 .x0 1)) (.ADDI .x10 .x0 1)) :=
     pc_next hp' (by decide)
   exact stop hp'' rfl rfl
 
@@ -149,7 +149,7 @@ theorem span {b : Block} (hb : Valid b) (ordered : b.first ≤ b.stop) {s : Mach
         rw [bad] at pc'
         have : d = 0 := of_decide_eq_true edgeOk
         exact ⟨2,0,by
-          have tt : 0 < b.time p := by unfold Block.time; split <;> omega
+          have tt : 0 < b.time p := by unfold Block.time; omega
           omega,by omega,reject pc'⟩
       simp only [Bool.and_eq_true, decide_eq_true_eq] at edgeOk
       obtain ⟨⟨lo,hi',less,pays⟩,le⟩ := edgeOk

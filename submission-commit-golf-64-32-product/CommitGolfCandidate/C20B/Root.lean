@@ -41,12 +41,42 @@ theorem trim_readP (s : MachineState) (y : Nat) (al : y%8=0) (hi : y+40 ≤ 6871
     MachineState.getMem_setMem_ne (ne 24 (by decide) (by decide))]
   exact pad_concat _ _ _ _
 
+theorem compression_inputP {s : MachineState} {x y : Nat} (src : s.getReg .x10 = bv x)
+    (bytes : s.getReg .x11 = 64) (dst : s.getReg .x12 = bv y) (kind : s.getReg .x13 = 0)
+    (xa : x%8=0) (ya : y%8=0) (xb : x+64 ≤ 68719476736) (yb : y+40 ≤ 68719476736) :
+    oracleInput s = some (.inl (readBuffer s (x+32) 32 ++ readBuffer s x 32)) := by
+  have a : (s.getReg .x10).toNat = x := by
+    rw [src,bv,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega)]
+  have b : (s.getReg .x12).toNat = y := by
+    rw [dst,bv,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega)]
+  have c : (s.getReg .x11).toNat = 64 := by rw [bytes];rfl
+  have d : (s.getReg .x13).toNat = 0 := by rw [kind];rfl
+  have out : y+32 ≤ 68719476736 := by omega
+  rw [← read_compression_halves s x xa]
+  simp [oracleInput,d,c,a,b,xa,ya,rangeValid,MEMORY_BYTES,
+    COMPRESSION_INPUT_LENGTH,COMPRESSION_OUTPUT_LENGTH,xb,out]
+  erw [ite_eq_left d]
+  exact BitVec.setWidth_eq _
+
+theorem write_rowP (s : MachineState) (y : Nat) (ya : y%8=0) (yb : y+40 ≤ 68719476736) (d : Digest) :
+    RowResult s (writeBits s (bv y) d) y d := by
+  refine ⟨?_, writeBits_register s _ d, ?_⟩
+  · have h := write_bits_digest s y 0 d (by decide) (by decide)
+    simpa using h
+  intro q sep
+  apply writeBits_memory_outside
+  intro k hk eq
+  rw [eq,align_toNat,BitVec.toNat_add,bv,BitVec.toNat_ofNat,BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt (by omega : y < 2^64),Nat.mod_eq_of_lt (by omega : k < 2^64),
+    Nat.mod_eq_of_lt (by omega : y+k < 2^64)] at sep
+  omega
+
 theorem compress_cutP (o : Oracle) {s : MachineState} {p x y : Nat}
     (pc : At p s) (op : atWord p = some .ECALL) (inp : RootIn x s) (dst : s.getReg .x12 = bv y)
     (ya : y%8=0) (yb : y+40 ≤ 68719476736) :
     FixedCut o s 1 8 1 (fun t => At (p+1) t ∧ RowResult s t y
       (combine o.compression (readBuffer s x 32) (readBuffer s (x+32) 32))) := by
-  have bound : p < 38464 := by by_contra h; simp [atWord,h] at op
+  have bound : p < 10819 := by by_contra h; simp [atWord,h] at op
   have xb := inp.xb
   apply (fixedOracleCall (o := o) pc op inp.tag
     (compression_inputP inp.src inp.bytes dst inp.kind inp.xa ya (by omega) yb)).imp
@@ -58,7 +88,7 @@ theorem trim_cutP (o : Oracle) {s t : MachineState} {p y : Nat} {d : Digest}
     (pc : At p t) (op : atWord p = some (.SH .x12 .x0 22)) (dst : t.getReg .x12 = bv y)
     (al : y%8=0) (hi : y+40 ≤ 68719476736) (h : RowResult s t y d) :
     FixedCut o t 1 1 0 (fun v => At (p+1) v ∧ RowResult s v y (GradedParent.C2.T.wideStore d)) := by
-  have bound : p < 38464 := by by_contra h; simp [atWord,h] at op
+  have bound : p < 10819 := by by_contra h; simp [atWord,h] at op
   have loc : t.getReg .x12+signExtend12 22 = bv (y+22) := by
     rw [dst]; exact BitVec.ofNat_add_ofNat y 22
   have ok : accessValid (t.getReg .x12+signExtend12 22) 2 = true := by
@@ -143,7 +173,7 @@ theorem top_valuesB {s : MachineState} {y u : Nat} (r : Nat) (dst : s.getReg .x1
 /-- Field A from a node already in its slot. -/
 theorem field_cutTA (o : Oracle) {p e a b u r : Nat} {s : MachineState}
     (pc : At p s) (c2 : covers p (topA r) = true) (c3 : covers (p+6) tailA = true)
-    (bd : p+12 ≤ 38464) (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
+    (bd : p+12 ≤ 4937) (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
     (fit : maskRemainder (s.getMem (bv (a+16))) r = s.getMem (bv (a+16)))
     (cu : Cursor e b u s) (dst : s.getReg .x12 = bv a) (aw : Window a) (bw : Window b) :
     FixedCut o s (7+5*((u+r)/64)) (7+5*((u+r)/64)) 0
@@ -168,7 +198,7 @@ theorem field_cutTA (o : Oracle) {p e a b u r : Nat} {s : MachineState}
 /-- Field B from a node already in its slot. -/
 theorem field_cutTB (o : Oracle) {p e a b u r : Nat} {s : MachineState}
     (pc : At p s) (c2 : covers p (topB r) = true) (c3 : covers (p+6) tailB = true)
-    (bd : p+12 ≤ 38464) (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
+    (bd : p+12 ≤ 4937) (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
     (fit : maskRemainder (s.getMem (bv (a+16))) r = s.getMem (bv (a+16)))
     (cu : CursorX e b u s) (dst : s.getReg .x12 = bv a) (aw : Window a) (bw : Window b) :
     FixedCut o s (7+5*((u+r)/64)) (7+5*((u+r)/64)) 0
@@ -201,6 +231,23 @@ theorem RowResult.low {s t : MachineState} {y : Nat} {d : Digest} (h : RowResult
 theorem RowResult.keepR {s t : MachineState} {y : Nat} {d : Digest} (h : RowResult s t y d)
     (lo : 34359738368 ≤ y) : Keep s t := (show SameRegs s t from ⟨h.protect lo,h.2.1⟩).keepR
 
+/-- The streams survive a root written at or after the fast end and before the slow base. -/
+theorem RowResult.streams {lag : Nat} {s t : MachineState} {b : Nat} {fs : Fields} {d : Digest}
+    (h : StreamsL lag s b fs) (r : RowResult s t (fastEnd fs) d) (room : Room b fs)
+    (extra : fastEnd fs + 32 ≤ b) : StreamsL lag t b fs := by
+  have eq (x : Nat) (far : x < fastEnd fs ∨ fastEnd fs + 32 ≤ x) (hi : x < 68719476736) :
+      wordAt t x = wordAt s x := by
+    apply r.2.2 (bv x)
+    rw [bv,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega : x < 2^64)]; exact far
+  have c := h.cursor
+  refine ⟨h.fast.move ?_,h.slow.move ?_,(r.2.1 _).symm ▸ h.carry,
+    ⟨(r.2.1 _).trans c.fast,(r.2.1 _).trans c.slow,(r.2.1 _).trans c.used⟩⟩
+  · intro x _ hi
+    exact eq _ (Or.inl hi) (by have := room.fast.2.1; unfold fastEnd at *;omega)
+  · intro x lo hi
+    have l := room.hi
+    exact eq _ (Or.inr (by omega)) (by unfold slowEnd at l;omega)
+
 theorem keep_slotA (s : MachineState) (d : Nat) : Keep s (seq s (slotA d)) :=
   ⟨⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩,rfl⟩
 
@@ -212,7 +259,7 @@ then append the field. The bit count is left in `x2`. -/
 theorem root_emitA (o : Oracle) (td : TD) {s : MachineState} {lag b p x j r : Nat} {fs : Fields}
     (pc : At p s) (c1 : covers p (slotA lag) = true) (op : atWord (p+1) = some .ECALL)
     (tr : atWord (p+2) = some (.SH .x12 .x0 22)) (c2 : covers (p+3) (topA r) = true)
-    (c3 : covers (p+9) tailA = true) (bd : p+15 ≤ 38464) (ds : lag < 2048)
+    (c3 : covers (p+9) tailA = true) (bd : p+15 ≤ 4937) (ds : lag < 2048)
     (hr : 0 < r) (small : r < 64) (h : StreamsL lag s b fs) (inp : RootIn x s)
     (room : Room b fs) (extra : fastEnd fs + 32 ≤ b)
     (lo : 524288 ≤ j) (hi : j < LENGTH/2)
@@ -267,14 +314,14 @@ in `x2` (the streams hold of the shadow) and returns to `x23`. -/
 theorem root_emitB (o : Oracle) (td : TD) {s : MachineState} {lag b p c j r : Nat} {fs : Fields}
     (pc : At p s) (c1 : covers p (slotB c lag) = true) (op : atWord (p+2) = some .ECALL)
     (tr : atWord (p+3) = some (.SH .x12 .x0 22)) (c2 : covers (p+4) (topB r) = true)
-    (c3 : covers (p+10) tailB = true) (bd : p+16 ≤ 38464) (ds : lag < 2048)
+    (c3 : covers (p+10) tailB = true) (bd : p+16 ≤ 4937) (ds : lag < 2048)
     (hr : 0 < r) (small : r < 64) (h : StreamsL lag (shadow s) b fs)
     (tag : s.getReg .x5 = 0) (bytes : s.getReg .x11 = 64) (kind : s.getReg .x13 = 0)
-    (base : s.getReg .x0 = bv 0) (cs : c%8=0) (cb : 0+c+64 ≤ 8192) (cl : c < 2048)
+    (base : s.getReg .x26 = bv 2048) (cs : c%8=0) (cb : 2048+c+64 ≤ 8192) (cl : c < 2048)
     (room : Room b fs) (extra : fastEnd fs + 32 ≤ b)
     (lo : 524288 ≤ j) (hi : j < LENGTH/2)
-    (left : readBuffer s (0+c) 32 = nodes (sparse td) o.compression (2*j))
-    (right : readBuffer s (0+c+32) 32 = nodes (sparse td) o.compression (2*j+1))
+    (left : readBuffer s (2048+c) 32 = nodes (sparse td) o.compression (2*j))
+    (right : readBuffer s (2048+c+32) 32 = nodes (sparse td) o.compression (2*j+1))
     (top : (GradedParent.C2.T.swapW23 (nodes (sparse td) o.compression j)).toNat < 2^(192+r)) :
     Reaches o s (fun t => At (p+16) t ∧ Keep s t ∧
       StreamsL (lag+24) t b (fs++[(192+r,nodes (sparse td) o.compression j)]) ∧
@@ -297,10 +344,10 @@ theorem root_emitB (o : Oracle) (td : TD) {s : MachineState} {lag b p c j r : Na
     have v := slot_value (d := lag) cx.fast ds
     rw [back] at v
     exact v
-  have x10 : (seq s (slotB c lag)).getReg .x10 = bv (0+c) := by
-    change s.getReg .x0 + signExtend12 (BitVec.ofNat 12 c) = _
+  have x10 : (seq s (slotB c lag)).getReg .x10 = bv (2048+c) := by
+    change s.getReg .x26 + signExtend12 (BitVec.ofNat 12 c) = _
     rw [base,smallOff cl]; exact BitVec.ofNat_add_ofNat _ _
-  have inp1 : RootIn (0+c) (seq s (slotB c lag)) := ⟨tag,x10,bytes,kind,by omega,by omega⟩
+  have inp1 : RootIn (2048+c) (seq s (slotB c lag)) := ⟨tag,x10,bytes,kind,by omega,by omega⟩
   have pt1' : At (p+2) (seq s (slotB c lag)) := by simpa [slotB] using pt1
   refine (root_node o td (p := p+2) pt1' op tr inp1 y12 aw.2.2 (by have := aw.2.1; omega) lo hi
     left right).reaches.bind ?_
@@ -420,7 +467,7 @@ theorem Lowered.move {td : TD} {o : Oracle} {i : Index} {w : Nat} {l : List (Nat
   exact ⟨a.keep b (by have := h.lim; omega) keep,b,c⟩
 
 theorem Built.lowered {td : TD} {o : Oracle} {i : Index} {w : Nat} {l : List (Nat × Nat × Nat)}
-    {s : MachineState} (h : Built 0 td o i w l s) : Lowered td o i w l s :=
+    {s : MachineState} (h : Built td o i w l s) : Lowered td o i w l s :=
   ⟨h.pick,h.ready.low,h.rows,h.lim⟩
 
 /-- Ready to compress a root whose two children sit at `x10`. -/
@@ -440,12 +487,12 @@ theorem root_pair (o : Oracle) (td : TD) (i : Index) {p d c w hA hB : Nat} {l : 
     (c3 : covers (p+9) tailA = true)
     (c4 : covers (p+15) (slotB c (d+24)) = true) (op2 : atWord (p+17) = some .ECALL)
     (tr2 : atWord (p+18) = some (.SH .x12 .x0 22)) (c5 : covers (p+19) (topB 48) = true)
-    (c6 : covers (p+25) tailB = true) (bd : p+31 ≤ 38464) (ds : d+24 < 2048)
-    (cs : c%8=0) (cb : 0+c+64 ≤ 8192) (cl : c < 2048)
+    (c6 : covers (p+25) tailB = true) (bd : p+31 ≤ 4937) (ds : d+24 < 2048)
+    (cs : c%8=0) (cb : 2048+c+64 ≤ 8192) (cl : c < 2048)
     (loA : 2 ≤ hA) (hiA : hA ≤ 5) (loB : 2 ≤ hB) (hiB : hB ≤ 5)
     (jA : 524288 ≤ ((LENGTH+i.val)/2^hA) ^^^ 1 ∧ ((LENGTH+i.val)/2^hA) ^^^ 1 < LENGTH/2)
     (jB : 524288 ≤ ((LENGTH+i.val)/2^hB) ^^^ 1 ∧ ((LENGTH+i.val)/2^hB) ^^^ 1 < LENGTH/2)
-    (mB : (0+c,2*(((LENGTH+i.val)/2^hB) ^^^ 1),2) ∈ l) :
+    (mB : (2048+c,2*(((LENGTH+i.val)/2^hB) ^^^ 1),2) ∈ l) :
     StageX 8 d (d+48) o td (PreRoot td o i w l (((LENGTH+i.val)/2^hA) ^^^ 1)) (Lowered td o i w l)
       p (p+31) [sibling td o i hA, sibling td o i hB] := by
   intro s b fs pc pre stored stream room extra
@@ -469,9 +516,9 @@ theorem root_pair (o : Oracle) (td : TD) (i : Index) {p d c w hA hB : Nat} {l : 
   have Lt := L.move kt mt
   obtain ⟨r2,a2,b2⟩ := Lt.rows _ mB
   dsimp only at r2 a2 b2
-  have left2 : readBuffer t (0+c) 32 = nodes (sparse td) o.compression (2*(((LENGTH+i.val)/2^hB) ^^^ 1)) := by
+  have left2 : readBuffer t (2048+c) 32 = nodes (sparse td) o.compression (2*(((LENGTH+i.val)/2^hB) ^^^ 1)) := by
     simpa using r2 0 (by norm_num)
-  have right2 : readBuffer t (0+c+32) 32 =
+  have right2 : readBuffer t (2048+c+32) 32 =
       nodes (sparse td) o.compression (2*(((LENGTH+i.val)/2^hB) ^^^ 1)+1) := by
     simpa [Nat.add_assoc] using r2 1 (by norm_num)
   have e2 : fastEnd (fs ++ [(192+48,nodes (sparse td) o.compression (((LENGTH+i.val)/2^hA) ^^^ 1))]) + 32 ≤ b := by
@@ -489,11 +536,11 @@ theorem root_pair (o : Oracle) (td : TD) (i : Index) {p d c w hA hB : Nat} {l : 
 
 /-- The height-two sibling's children, located from the height-one key. -/
 theorem root2_stage (o : Oracle) (td : TD) (i : Index) {lag p w : Nat} {l : List (Nat × Nat × Nat)}
-    (cov : covers p (chainH 4063 64) = true) (mem1 : (1024+64*localIndex i 2 8,2*(1*(((LENGTH+i.val)/2^2) ^^^ 1)),2*1) ∈ l) (room : 1536 ≤ w) :
-    Stage lag lag o td (fun s => Built 0 td o i w l s ∧ KeyV i s)
+    (cov : covers p (chainH 4063 64) = true) (mem1 : (2048,groupBase i 32,32) ∈ l) (room : 3072 ≤ w) :
+    Stage lag lag o td (fun s => Built td o i w l s ∧ KeyV i s)
       (PreRoot td o i w l (((LENGTH+i.val)/2^2) ^^^ 1)) p (p+2) [] := by
   intro s b fs pc pre stored stream room'
-  apply (chain_stage (lag := lag) o td i (p := p) (L := 2) (K := 64) (C := 1) (nn := 8) (D := 2) 2 chain2
+  apply (chain_stage (lag := lag) o td i (p := p) (L := 2) (K := 64) (C := 1) (nn := 16) (D := 2) 2 chain2
     rfl cov (by decide) (by decide) (by decide) (fun v => by simp only [Nat.reducePow]; omega)
     (by decide) (by decide) (by decide) mem1 room pc pre stored stream room').imp
   rintro t ⟨pt,⟨⟨B,_⟩,hx,row,xa,xb⟩,fr,wt⟩
@@ -503,21 +550,21 @@ theorem level_stageN {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p n w x j j
     {l : List (Nat × Nat × Nat)} (block : covers p (rowsUN 64 1 n) = true)
     (hj : jj = 2*j) (hc : cnt = 2*(n+1)) (lim : w+32*(n+1) ≤ 8192)
     (lo : 524288 ≤ j) (hi : j+(n+1) ≤ LENGTH/2) :
-    Stage lag lag o td (fun s => Built 0 td o i w l s ∧ s.getReg .x10 = bv x ∧ HeapRow td o s x jj cnt ∧
+    Stage lag lag o td (fun s => (Built td o i w l s ∧ KeyV i s) ∧ s.getReg .x10 = bv x ∧ HeapRow td o s x jj cnt ∧
       x%8=0 ∧ x+64*(n+1) ≤ w)
-      (Lowered td o i (w+32*(n+1)) ((w,j,n+1)::l)) p (p+4*n+2) [] := by
+      (fun s => Lowered td o i (w+32*(n+1)) ((w,j,n+1)::l) s ∧ KeyV i s) p (p+4*n+2) [] := by
   intro s b fs pc pre stored stream room
-  obtain ⟨B,hx,row,xa,xb⟩ := pre
+  obtain ⟨⟨B,key⟩,hx,row,xa,xb⟩ := pre
   subst hj hc
   rw [List.append_nil] at room ⊢
-  have ins := row.inputsS xa xb B.lim lo hi
+  have ins := row.inputsS xa xb (by omega) lo hi
   apply (rebuild_rowsUN o td (by decide) (by decide) (by decide) (by decide) n block pc stream.cursor
     (row_any x w B.ready.tag hx B.ready.bytes B.ready.dst B.ready.kind) B.wa lim ins).reaches.imp
-  rintro v ⟨pv,sv,cur,cv,keep,out,-,-⟩
+  rintro v ⟨pv,sv,cur,cv,keep,out,-,kv⟩
   rw [show p+(3+1)*n+(1+1) = p+4*n+2 by ring] at pv
   have ch := B.pick
   have keepR : Keep s v := ⟨sv,sv.rest.x5⟩
-  refine ⟨pv,⟨⟨ch.env.move sv.rest sv.x19,sv.x19.trans ch.idx⟩,B.ready.low.keep keepR,?_,lim⟩,
+  refine ⟨pv,⟨⟨⟨ch.env.move sv.rest sv.x19,sv.x19.trans ch.idx⟩,B.ready.low.keep keepR,?_,lim⟩,kv.trans key⟩,
     ⟨sv.rest,fun z lo _ => keep z (Or.inr (by omega))⟩,?_⟩
   · intro r hr
     rcases List.mem_cons.mp hr with e | hr
@@ -529,24 +576,29 @@ theorem level_stageN {lag : Nat} (o : Oracle) (td : TD) (i : Index) {p n w x j j
 
 /-- The height-two sibling's children, located from the height-one key, without needing `x12`. -/
 theorem root2_stageN (o : Oracle) (td : TD) (i : Index) {lag p w : Nat} {l : List (Nat × Nat × Nat)}
-    (cov : covers p (chainH 4063 64) = true) (mem1 : (1024+64*localIndex i 2 8,2*(((LENGTH+i.val)/2^2) ^^^ 1),2) ∈ l) (room : 1536 ≤ w) :
+    (cov : covers p (chainH 4063 64) = true) (mem1 : (2048,groupBase i 32,32) ∈ l) (room : 3072 ≤ w) :
     Stage lag lag o td (fun s => Lowered td o i w l s ∧ KeyV i s)
       (PreRoot td o i w l (((LENGTH+i.val)/2^2) ^^^ 1)) p (p+2) [] := by
   intro s b fs pc ⟨L,key⟩ stored stream room'
   rw [List.append_nil] at room' ⊢
-  obtain ⟨below,eq⟩ := local_address i (h := 2) (by decide) (by decide) (n := 8) rfl
+  obtain ⟨below,eq⟩ := local_address i (h := 2) (by decide) (by decide) (n := 16) rfl
   have st := chain2.stable s
   have keep : ∀ z : Word, z.toNat < proofBase → (seq s (chainH 4063 64)).mem z = s.mem z :=
     fun z _ => congrFun (chain2.mem s) z
-  have val := chain2.val s (i.val/2^1 % 16) (by omega) key
-  have hidx : (i.val/2^1 % 16)/2 = i.val/2^2 % 8 := by omega
+  have val := chain2.val s (i.val/2^1 % 32) (Nat.mod_lt _ (by decide)) key
+  have hidx : (i.val/2^1 % 32)/2 = i.val/2^2 % 16 := by omega
   rw [hidx] at val
-  obtain ⟨row1,ra,rb⟩ := L.rows _ mem1
-  dsimp only at row1 ra rb
-  set Lx := localIndex i 2 8 with hLx
-  have hlt : (i.val / 2^2 % 8) ^^^ 1 < 8 :=
-    Nat.xor_lt_two_pow (n := 3) (Nat.mod_lt _ (by decide)) (by decide)
-  have sub := row1.keep ra (by have : Lx < 8 := hlt; omega) keep
+  obtain ⟨row1,_,_⟩ := L.rows _ mem1
+  set Lx := localIndex i 2 16 with hLx
+  have hlt : (i.val / 2^2 % 16) ^^^ 1 < 16 :=
+    Nat.xor_lt_two_pow (n := 4) (Nat.mod_lt _ (by decide)) (by decide)
+  have m1 : 1*(Lx+1) ≤ 16 := by
+    have : Lx < 16 := hlt
+    omega
+  have sub := (row1.keep (by norm_num) (by norm_num) keep).sub (a := 2*Lx) (m := 2) (by omega)
+  rw [show 2048+32*(2*Lx) = 2048+64*Lx by ring,
+    show groupBase i 32 + 2*Lx = 2*(((LENGTH+i.val)/2^2) ^^^ 1) by
+      rw [← eq]; unfold groupBase; ring] at sub
   have c := stream.cursor
   have ts : StreamsL lag (seq s (chainH 4063 64)) b fs :=
     stream.move room' (fun z _ => congrFun (chain2.mem s) z)
@@ -558,8 +610,8 @@ theorem root2_stageN (o : Oracle) (td : TD) (i : Index) {lag p w : Nat} {l : Lis
 
 /-- A sibling whose children sit at the fixed scratch offset `c`. -/
 theorem set_stage (o : Oracle) (td : TD) (i : Index) {lag p w c j : Nat} {l : List (Nat × Nat × Nat)}
-    (cov : covers p (setX c) = true) (cs : c%8=0) (cb : 0+c+64 ≤ 8192) (cl : c < 2048)
-    (m : (0+c,2*j,2) ∈ l) :
+    (cov : covers p (setX c) = true) (cs : c%8=0) (cb : 2048+c+64 ≤ 8192) (cl : c < 2048)
+    (m : (2048+c,2*j,2) ∈ l) :
     Stage lag lag o td (Lowered td o i w l) (PreRoot td o i w l j) p (p+1) [] := by
   intro s b fs pc pre stored stream room
   rw [List.append_nil] at room ⊢
@@ -569,8 +621,8 @@ theorem set_stage (o : Oracle) (td : TD) (i : Index) {lag p w c j : Nat} {l : Li
   have st : Stable s (seq s (setX c)) :=
     ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   have keep : ∀ z : Word, z.toNat < proofBase → (seq s (setX c)).mem z = s.mem z := fun _ _ => rfl
-  have x10 : (seq s (setX c)).getReg .x10 = bv (0+c) := by
-    change s.getReg .x0 + signExtend12 (BitVec.ofNat 12 c) = _
+  have x10 : (seq s (setX c)).getReg .x10 = bv (2048+c) := by
+    change s.getReg .x26 + signExtend12 (BitVec.ofNat 12 c) = _
     rw [pre.low.base,smallOff cl]; exact BitVec.ofNat_add_ofNat _ _
   have L := pre.move st.keepR keep
   obtain ⟨row,_,_⟩ := L.rows _ m

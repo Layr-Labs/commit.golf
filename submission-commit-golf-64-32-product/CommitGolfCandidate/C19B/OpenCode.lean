@@ -81,6 +81,6 @@ def wides : Nat → List Instr
 /-- The block after the mark loop: nodes 31..16, then nodes 15..2. -/
 def fill : List Instr := wides 16 ++ down 14
 
-theorem fill_code : covers 22 fill = true := by decide +kernel
+-- P93: word 22 is now `jal 4937`; the fill block (22..143) is dead code.
 
 end C19B.Op

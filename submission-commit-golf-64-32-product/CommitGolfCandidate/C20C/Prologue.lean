@@ -49,16 +49,16 @@ def pOdd4 : List Instr :=
 def pOddA : List Instr := pOddSalt ++ pOddCopy1 ++ pOddCopy2 ++ pOdd1 ++ [.ECALL] ++ pOdd2 ++ [.ECALL]
 def pOddB : List Instr := pOdd3 ++ [.ECALL] ++ pOdd4
 
-theorem pEntry_code : covers 4398 pEntry = true := by decide +kernel
-theorem pEntryJmp_code : instr 4399 = some (.JAL .x0 (BitVec.ofNat 21 2080756)) := by decide +kernel
-theorem dispAnd_code : instr 300 = some (.ANDI .x1 .x19 1) := by decide +kernel
-theorem dispBne_code : instr 301 = some (.BNE .x1 .x0 156) := by decide +kernel
-theorem pEvenA_code : covers 302 pEvenA = true := by decide +kernel
-theorem pEvenB_code : covers 310 pEvenB = true := by decide +kernel
-theorem pEvenJmp_code : instr 333 = some (.JAL .x0 16420) := by decide +kernel
-theorem pOddA_code : covers 340 pOddA = true := by decide +kernel
-theorem pOddB_code : covers 386 pOddB = true := by decide +kernel
-theorem pOddJmp_code : instr 405 = some (.JAL .x0 16132) := by decide +kernel
+theorem pEntry_code : covers 4396 pEntry = true := by decide +kernel
+theorem pEntryJmp_code : instr 4397 = some (.JAL .x0 (BitVec.ofNat 21 2080744)) := by decide +kernel
+theorem dispAnd_code : instr 295 = some (.ANDI .x1 .x19 1) := by decide +kernel
+theorem dispBne_code : instr 296 = some (.BNE .x1 .x0 156) := by decide +kernel
+theorem pEvenA_code : covers 297 pEvenA = true := by decide +kernel
+theorem pEvenB_code : covers 305 pEvenB = true := by decide +kernel
+theorem pEvenJmp_code : instr 328 = some (.JAL .x0 16432) := by decide +kernel
+theorem pOddA_code : covers 335 pOddA = true := by decide +kernel
+theorem pOddB_code : covers 381 pOddB = true := by decide +kernel
+theorem pOddJmp_code : instr 400 = some (.JAL .x0 16144) := by decide +kernel
 
 theorem pjal_ok (u : MachineState) (k : BitVec 21) :
     ordinaryStep u (.base (.JAL .x0 k)) = some (execInstrBr u (.JAL .x0 k)) := by
@@ -68,10 +68,10 @@ theorem pbne_ok (u : MachineState) (a b : Reg) (k : BitVec 13) :
     ordinaryStep u (.base (.BNE a b k)) = some (execInstrBr u (.BNE a b k)) := by
   simp [ordinaryStep, memoryArgumentsValid, memAccess]
 
-theorem pEntry_run {o : Oracle} {s : MachineState} {X I : Nat} (pc : At 4398 s)
+theorem pEntry_run {o : Oracle} {s : MachineState} {X I : Nat} (pc : At 4396 s)
     (r18 : s.getReg .x18 = bv X) (mI : s.getMem (bv X) = bv I)
     (alX : X % 8 = 0) (hX : X + 8 ≤ 68719476736) :
-    Reach o s (seq s pEntry) [] ∧ At 4399 (seq s pEntry) ∧
+    Reach o s (seq s pEntry) [] ∧ At 4397 (seq s pEntry) ∧
       (seq s pEntry).getReg .x19 = bv I ∧
       (∀ q, q ≠ .x19 → (seq s pEntry).getReg q = s.getReg q) ∧
       (seq s pEntry).mem = s.mem := by

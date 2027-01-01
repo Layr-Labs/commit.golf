@@ -141,21 +141,21 @@ theorem stepH {o : Oracle} {s : MachineState} {p I A Q hv r n mk : Nat} (h : T.H
 
 /-! ### The level code in the deployed image -/
 
-theorem code1 : covers 4438 (pre1 ++ restF ++ tail1) = true := by decide +kernel
-theorem code2 : covers 4466 (pre3 1 ++ restF ++ tailN 16) = true := by decide +kernel
-theorem code3 : covers 4494 (pre3 2 ++ restP 48 ++ tailN 16) = true := by decide +kernel
-theorem code4 : covers 4535 (pre3 3 ++ restP 48 ++ tailN 16) = true := by decide +kernel
-theorem code5 : covers 4576 (pre3 4 ++ restP 48 ++ tailN 16) = true := by decide +kernel
-theorem code6 : covers 4617 (pre3 5 ++ restP 48 ++ tailN 18) = true := by decide +kernel
-theorem code7 : covers 4658 (pre3 6 ++ restP 46 ++ tailN 18) = true := by decide +kernel
-theorem code8 : covers 4699 (pre3 7 ++ restP 46 ++ tailN 18) = true := by decide +kernel
-theorem code9 : covers 4740 (pre3 (9 - 1) ++ restP 46 ++ tailH 9 2 21) = true := by decide +kernel
-theorem code10 : covers 4788 (pre3 (10 - 1) ++ restP 43 ++ tailH 10 2 21) = true := by decide +kernel
-theorem code11 : covers 4836 (pre3 (11 - 1) ++ restP 43 ++ tailH 11 5 23) = true := by decide +kernel
-theorem code12 : covers 4887 (pre3 (12 - 1) ++ restP 41 ++ tailH 12 5 23) = true := by decide +kernel
-theorem code13 : covers 4938 (pre3 (13 - 1) ++ restP 41 ++ tailH 13 11 25) = true := by decide +kernel
-theorem code14 : covers 4995 (pre3 (14 - 1) ++ restP 39 ++ tailH 14 16 26) = true := by decide +kernel
-theorem code15 : covers 5057 (pre3 (15 - 1) ++ restP 38 ++ tailH 15 16 26) = true := by decide +kernel
-theorem i5119_skip : instr 5119 = some (.JAL .x0 (BitVec.ofNat 21 (4 * (5181 - 5119)))) := by decide +kernel
+theorem code1 : covers 4436 (pre1 ++ restF ++ tail1) = true := by decide +kernel
+theorem code2 : covers 4464 (pre3 1 ++ restF ++ tailN 16) = true := by decide +kernel
+theorem code3 : covers 4492 (pre3 2 ++ restP 48 ++ tailN 16) = true := by decide +kernel
+theorem code4 : covers 4533 (pre3 3 ++ restP 48 ++ tailN 16) = true := by decide +kernel
+theorem code5 : covers 4574 (pre3 4 ++ restP 48 ++ tailN 16) = true := by decide +kernel
+theorem code6 : covers 4615 (pre3 5 ++ restP 48 ++ tailN 18) = true := by decide +kernel
+theorem code7 : covers 4656 (pre3 6 ++ restP 46 ++ tailN 18) = true := by decide +kernel
+theorem code8 : covers 4697 (pre3 7 ++ restP 46 ++ tailN 18) = true := by decide +kernel
+theorem code9 : covers 4738 (pre3 (9 - 1) ++ restP 46 ++ tailH 9 2 21) = true := by decide +kernel
+theorem code10 : covers 4786 (pre3 (10 - 1) ++ restP 43 ++ tailH 10 5 23) = true := by decide +kernel
+theorem code11 : covers 4837 (pre3 (11 - 1) ++ restP 41 ++ tailH 11 5 23) = true := by decide +kernel
+theorem code12 : covers 4888 (pre3 (12 - 1) ++ restP 41 ++ tailH 12 11 25) = true := by decide +kernel
+theorem code13 : covers 4945 (pre3 (13 - 1) ++ restP 39 ++ tailH 13 11 25) = true := by decide +kernel
+theorem code14 : covers 5002 (pre3 (14 - 1) ++ restP 39 ++ tailH 14 11 25) = true := by decide +kernel
+theorem code15 : covers 5059 (pre3 (15 - 1) ++ restP 39 ++ tailH 15 16 26) = true := by decide +kernel
+theorem i5119_skip : instr 5121 = some (.JAL .x0 (BitVec.ofNat 21 (4 * (5183 - 5121)))) := by decide +kernel
 
 end C20C

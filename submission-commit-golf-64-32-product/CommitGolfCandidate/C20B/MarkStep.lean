@@ -1,4 +1,4 @@
-import CommitGolfCandidate.C20B.Record
+import CommitGolfCandidate.C20B.Order93
 
 namespace C20B
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 C19B C19B.Op GradedParent GradedParent.C8

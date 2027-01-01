@@ -9,13 +9,13 @@ set_option maxHeartbeats 1200000
 set_option maxRecDepth 8192
 set_option exponentiation.threshold 2048
 
-/-! Values of the `AND`-masked writers. The 46-bit mask agrees with the field's own
-remainder mask whenever bits `r..45` of the packed word are clear, which holds for a
+/-! Values of the `AND`-masked writers. The 48-bit mask agrees with the field's own
+remainder mask whenever bits `r..48` of the packed word are clear, which holds for a
 stored node whose honest value fits its field, tagged or not. -/
 
-def tagMask : Word := 70368744177663
+def tagMask : Word := 281474976710655
 
-theorem mask46_fit {s : MachineState} {y r : Nat} {val honest : Digest} (hr : 0 < r) (small : r ≤ 46)
+theorem mask48_fit {s : MachineState} {y r : Nat} {val honest : Digest} (hr : 0 < r) (small : r ≤ 48)
     (al : y%8=0) (read : readBuffer s y 32 = val)
     (low : GradedParent.C2.T.drop240 val = GradedParent.C2.T.drop240 honest)
     (top : (GradedParent.C2.T.swapW23 honest).toNat < 2^(192+r)) :
@@ -26,8 +26,8 @@ theorem mask46_fit {s : MachineState} {y r : Nat} {val honest : Digest} (hr : 0 
   rw [← w]
   apply BitVec.eq_of_toNat_eq
   have lhs : (val.extractLsb' (64*2) 64 &&& tagMask).toNat
-      = (val.extractLsb' (64*2) 64).toNat % 2^46 := by
-    rw [BitVec.toNat_and,show tagMask.toNat = 2^46-1 by decide,Nat.and_two_pow_sub_one_eq_mod]
+      = (val.extractLsb' (64*2) 64).toNat % 2^48 := by
+    rw [BitVec.toNat_and,show tagMask.toNat = 2^48-1 by decide,Nat.and_two_pow_sub_one_eq_mod]
   have rhs : (maskRemainder (val.extractLsb' (64*2) 64) r).toNat
       = (val.extractLsb' (64*2) 64).toNat % 2^r := by
     have sh : (64 - r) % 64 = 64 - r := Nat.mod_eq_of_lt (by omega)
@@ -40,8 +40,8 @@ theorem mask46_fit {s : MachineState} {y r : Nat} {val honest : Digest} (hr : 0 
   intro k
   simp only [Nat.testBit_mod_two_pow]
   by_cases k1 : k < r
-  · simp [k1,show k < 46 by omega]
-  · by_cases k2 : k < 46
+  · simp [k1,show k < 48 by omega]
+  · by_cases k2 : k < 48
     · have bit : (val.extractLsb' (64*2) 64).toNat.testBit k = false := by
         rw [← BitVec.getLsbD, BitVec.getLsbD_extractLsb']
         simp only [show k < 64 by omega, decide_true, Bool.true_and]
@@ -332,7 +332,7 @@ theorem field_endZ {s : MachineState} {p r : Nat} (o : Oracle)
       v.getReg .x24 = s.getReg .x24 ∧ v.getReg .x15 = s.getReg .x15 ∧
       v.getReg .x22 = s.getReg .x22 ∧
       v.getReg .x23 = s.getReg .x23 + signExtend12 (BitVec.ofNat 12 r)) := by
-  have lt : p < 38464 := by by_contra h; simp [atWord,h] at op
+  have lt : p < 10819 := by by_contra h; simp [atWord,h] at op
   apply (fixedOrd (o := o) pc op (by simp)
     (t := execInstrBr s (.ADDI .x23 .x23 (BitVec.ofNat 12 r))) rfl).imp
   rintro _ rfl
@@ -516,102 +516,5 @@ theorem emitBM (o : Oracle) {s : MachineState} {lag b p y r : Nat} {fs : Fields}
   have rb : readBuffer (shadow s) y 32 = readBuffer s y 32 := rfl
   rw [← read,← rb]
   exact extend_field h (by change fastEnd fs - lag + (lag+24) = fastEnd fs + 24; omega) hr small space (by have := bw.2.1; unfold slowEnd at *; omega) al e.unshadow
-
-theorem storeFast_selfBT (s : MachineState) (a : Nat) :
-    (storeFast s a a).mem = (s.setMem (bv (a+16)) (s.getMem (bv (a+24)))).mem := by
-  funext z
-  simp only [storeFast,MachineState.setMem,MachineState.getMem]
-  by_cases h3 : z = bv (a+16)
-  · subst h3; simp
-  · by_cases h2 : z = bv (a+8)
-    · subst h2; simp [h3]
-    · by_cases h1 : z = bv a
-      · subst h1; simp [h3,h2]
-      · simp [h3,h2,h1]
-
-theorem coreBT_values {s : MachineState} {e a b u r : Nat}
-    (c : CursorX e b u s) (dst : s.getReg .x12 = bv a) (aw : Window a)
-    (small : r < 64) (used : u < 64) :
-    let t := seq s (coreBT r)
-    t.mem = (storeFast s a a).mem ∧
-    t.getReg .x1 = (s.getMem (bv (a+16)) &&& s.getReg .x14) ∧
-    t.getReg .x24 = (s.getReg .x24 ||| ((s.getMem (bv (a+16)) &&& s.getReg .x14) <<< u)) ∧
-    t.getReg .x23 = bv (u+r) := by
-  have addOff (base : Nat) (off : Nat) (h : off < 2048) :
-      bv base + signExtend12 (BitVec.ofNat 12 off) = bv (base+off) := by
-    rw [smallOff h]
-    exact BitVec.ofNat_add_ofNat _ _
-  have add16 : bv a + signExtend12 (BitVec.ofNat 12 16) = bv (a+16) := addOff a 16 (by decide)
-  have add24 : bv a + signExtend12 (BitVec.ofNat 12 24) = bv (a+24) := addOff a 24 (by decide)
-  have shift : u % 18446744073709551616 % 64 = u := by omega
-  have memeq : (seq s (coreBT r)).mem =
-      (s.setMem (bv (a+16)) (s.getMem (bv (a+24)))).mem := by
-    simp (disch := decide) only [seq,coreBT,List.foldl_cons,List.foldl_nil,execInstrBr,
-      MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,
-      getReg_setMem,MachineState.getMem_setPC,MachineState.getMem_setReg,memPC,memReg,
-      dst]
-    rw [show bv a + signExtend12 16 = bv (a+16) from add16,
-        show bv a + signExtend12 24 = bv (a+24) from add24]
-    rfl
-  have x1eq : (seq s (coreBT r)).getReg .x1 =
-      (s.getMem (bv (a+16)) &&& s.getReg .x14) := by
-    simp (disch := decide) only [seq,coreBT,List.foldl_cons,List.foldl_nil,execInstrBr,
-      MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,
-      getReg_setMem,MachineState.getMem_setPC,MachineState.getMem_setReg,memPC,memReg,
-      dst]
-    rw [show bv a + signExtend12 16 = bv (a+16) from add16]
-  have x24eq : (seq s (coreBT r)).getReg .x24 =
-      (s.getReg .x24 ||| (((s.getMem (bv (a+16)) &&& s.getReg .x14) <<< u))) := by
-    simp (disch := decide) only [seq,coreBT,List.foldl_cons,List.foldl_nil,execInstrBr,
-      MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,
-      getReg_setMem,MachineState.getMem_setPC,MachineState.getMem_setReg,memPC,memReg,
-      dst]
-    rw [show bv a + signExtend12 16 = bv (a+16) from add16]
-    simp only [c.used]
-    have hbu : ((bv u).toNat % 64) = u := by
-      simpa only [bv,BitVec.toNat_ofNat,two_pow_64] using shift
-    rw [hbu]
-  have x23eq : (seq s (coreBT r)).getReg .x23 = bv (u+r) := by
-    simp (disch := decide) only [seq,coreBT,List.foldl_cons,List.foldl_nil,execInstrBr,
-      MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,
-      getReg_setMem,MachineState.getMem_setPC,MachineState.getMem_setReg,memPC,memReg,
-      dst,add16,add24,BitVec.toNat_ofNat]
-    change s.getReg .x2 + signExtend12 (BitVec.ofNat 12 r) = bv (u+r)
-    rw [c.used,smallOff (by omega)]
-    exact BitVec.ofNat_add_ofNat _ _
-  exact ⟨memeq.trans (storeFast_selfBT s a).symm,x1eq,x24eq,x23eq⟩
-
-theorem field_cutBT (o : Oracle) {p e d a b u r : Nat} {s : MachineState}
-    (pc : At p s) (cov : covers p (fieldBT d r) = true) (bd : p+13 ≤ 4937)
-    (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
-    (fit : s.getMem (bv (a+16)) &&& s.getReg .x14 = maskRemainder (s.getMem (bv (a+16))) r)
-    (c : CursorX e b u s) (ha : e+d = a)
-    (dst : s.getReg .x12 = bv a) (aw : Window a) (bw : Window b) :
-    FixedCut o s (8+5*((u+r)/64)) (8+5*((u+r)/64)) 0
-      (fun v => At (p+13) v ∧ Emitted e s v a b u a r) := by
-  rw [fieldBT,covers_append] at cov
-  obtain ⟨covCore,covTail⟩ := cov
-  have covCore' : covers p (coreBT r) = true := covCore
-  have covTail' : covers (p+7) tailB = true := covTail
-  let t0 := seq s (coreBT r)
-  have stable0 : Stable s t0 :=
-    ⟨frameCoreBT r dst aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
-  have cur0 : CursorX e b u t0 := ⟨c.fast,c.slow,c.used⟩
-  have vals := coreBT_values (r:=r) (e:=e) (a:=a) (b:=b) (u:=u) c dst aw small hu
-  have mem0 : t0.mem = (storeFast s a a).mem := vals.1
-  have x1_0 : t0.getReg .x1 = maskRemainder (s.getMem (bv (a+16))) r := vals.2.1.trans fit
-  have x24_0 : t0.getReg .x24 = s.getReg .x24 ||| (maskRemainder (s.getMem (bv (a+16))) r <<< u) := by
-    rw [vals.2.2.1,fit]
-  have num0 : t0.getReg .x23 = bv (u+r) := vals.2.2.2
-  have size0 : t0.getReg .x11 = 64 := stable0.x11.trans k64
-  rw [show 8+5*((u+r)/64) = 7+(1+5*((u+r)/64)) by omega]
-  refine (fixedStraight pc covCore' (coreBT_ok r dst aw)).bind
-    (m := 1+5*((u+r)/64)) (d := 1+5*((u+r)/64)) (r := 0) ?_
-  rintro _ ⟨pt0,rfl⟩
-  have pt0' : At (p+7) (seq s (coreBT r)) := pt0
-  apply (tail_cutB (o:=o) (s:=s) (a:=a) (y:=a) (e:=e) (b:=b) (u:=u) (r:=r)
-    pt0' covTail' (by omega) hu small bw stable0 cur0 num0 size0 mem0 x1_0 x24_0).imp
-  rintro v ⟨pv,ev⟩
-  exact ⟨pv,ev⟩
 
 end C20B

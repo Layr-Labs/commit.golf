@@ -37,13 +37,13 @@ theorem Row.move {x y n : Nat} {s t : MachineState} (h : Row x y n s) (g : SameR
 
 theorem compress {s : MachineState} {p x y n : Nat} (pc : At p s) (op : atWord p = some .ECALL)
     (row : Row x y n s) (xa : x%8=0) (ya : y%8=0)
-    (xb : x+64 ≤ 68719476736) (yb : y ≤ 8192) :
+    (xb : x+64 ≤ 68719476736) (yb : y+32 ≤ 8192) :
     Seg s 8 1 (fun v => At (p+1) v ∧ SameRegs s v) := by
   have X : regs s .x10 = x := by
     rw [regs,row.source,bv,BitVec.toNat_ofNat,two_pow_64,Nat.mod_eq_of_lt (by omega)]
   have Y : regs s .x12 = y := by
     rw [regs,row.dst,bv,BitVec.toNat_ofNat,two_pow_64,Nat.mod_eq_of_lt (by omega)]
-  refine ask pc op row.tag (Y.le.trans yb) ?_
+  refine ask pc op row.tag (by unfold regs at Y; rw [Y]; simp; omega) ?_
   exact Prover.oracle_ok (k := 0) (by rw [regs,row.kind];rfl) (by decide)
     (by rw [regs,row.bytes];rfl) (X.symm ▸ xa) (Y.symm ▸ ya) (by rw [X];exact xb) (by rw [Y];simp;omega)
 
@@ -51,11 +51,11 @@ def trimOp (p extra : Nat) : Prop :=
   extra = 0 ∨ (extra = 1 ∧ atWord p = some (.SH .x12 .x0 22))
 
 theorem trim {s : MachineState} {p extra y : Nat} (pc : At p s) (op : trimOp p extra)
-    (dst : s.getReg .x12 = bv y) (ya : y%8=0) (yb : y ≤ 8192) :
+    (dst : s.getReg .x12 = bv y) (ya : y%8=0) (yb : y+32 ≤ 8192) :
     Seg s extra 0 (fun v => At (p+extra) v ∧ SameRegs s v) := by
   rcases op with rfl|⟨rfl,op⟩
   · exact Seg.refl ⟨pc,Protect.refl _,fun _ => rfl⟩
-  have bound : p < 38464 := by by_contra h; simp [atWord,h] at op
+  have bound : p < 10819 := by by_contra h; simp [atWord,h] at op
   have loc : (s.getReg .x12+signExtend12 22).toNat = y+22 := by
     rw [dst,bv,show signExtend12 22=BitVec.ofNat 64 22 by rfl,BitVec.ofNat_add_ofNat,
       BitVec.toNat_ofNat,two_pow_64,Nat.mod_eq_of_lt (by omega)]

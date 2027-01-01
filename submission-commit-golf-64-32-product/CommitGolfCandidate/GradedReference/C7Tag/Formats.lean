@@ -13,10 +13,10 @@ abbrev State := BitVec 256
 abbrev H := Fin 8
 
 def k (h : H) : Nat := match h.val with
-  | 0 => 3 | 1 => 3 | 2 => 6 | 3 => 6 | 4 => 12 | _ => 17
+  | 0 => 3 | 1 => 6 | 2 => 6 | 3 => 12 | 4 => 12 | 5 => 12 | _ => 17
 
 def b (h : H) : Nat := match h.val with
-  | 0 => 235 | 1 => 235 | 2 => 233 | 3 => 233 | 4 => 231 | _ => 230
+  | 0 => 235 | 1 => 233 | 2 => 233 | 3 => 231 | 4 => 231 | 5 => 231 | _ => 230
 
 /-- Involution swapping 64-bit words 2 (`[128..192)`) and 3 (`[192..256)`) of a 256-bit state. -/
 def swapW23 (v : State) : State :=
@@ -225,7 +225,7 @@ theorem k_ge_three (h : H) : 3 ≤ k h := by fin_cases h <;> decide
 theorem b_ge (h : H) : 230 ≤ b h := by fin_cases h <;> decide
 theorem b_le (h : H) : b h ≤ 235 := by fin_cases h <;> decide
 
-theorem hardened_calls : (∑ h : H, k h) = 81 := by decide
+theorem hardened_calls : (∑ h : H, k h) = 85 := by decide
 
 /-- Unified `drop22_23` projection: low `n` bits after swapping words 2 and 3. -/
 def low (n : Nat) (v : State) : Nat := (swapW23 v).toNat % 2^n

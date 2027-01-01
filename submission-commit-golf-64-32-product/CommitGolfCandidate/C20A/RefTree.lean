@@ -31,11 +31,6 @@ theorem narrowStore_eq (v : Dg) : narrowStore v = keepLow 238 v := by
     decide_eq_true hj, Bool.true_and, Nat.testBit_mod_two_pow, BitVec.testBit_toNat, Nat.zero_add]
   by_cases h : j < 238 <;> simp [h]
 
-theorem hardStore_eq (j : Fin 8) (v : Dg) : hardStore j v = keepLow (width j) v := by
-  have hw : C2.T.b j = width j := by fin_cases j <;> rfl
-  unfold hardStore keepLow C2.T.low
-  rw [hw]
-
 theorem recRef (b : Ctx) (m : Message) {n : Nat} (lo : 0 < n) (hi : n < 16777216) :
     refTree b m n =
       if 256 ≤ n ∧ n < 65536 then
@@ -131,19 +126,5 @@ theorem hardTail_eq (c : Ctx) (j : Fin 8) (v : Dg) (n : Nat) :
   | succ n ih =>
     rw [hardTail,chainFrom,cont,C2.T.pad,contTag_abs]
     exact ih _
-
-theorem refUpper (c : Ctx) (m : Message) : Upper c (refTree c m) := by
-  constructor
-  · intro n l h t;exact projected c m l (by omega) t
-  intro j n lo hi
-  obtain ⟨l,h,e⟩ := indexBand j n lo hi
-  have left := fits238 c m (n:=2*n) (by omega) (by omega)
-  have right := fits238 c m (n:=2*n+1) (by omega) (by omega)
-  rw [recRef c m (by omega) (by omega),ite_eq_left ⟨l,h⟩,e]
-  unfold hardParent hardValue first
-  have hrep : C2.T.k j = reps j := by fin_cases j <;> rfl
-  unfold Canonical at left
-  rw [left, embedTag_of_canonical _ _ right, ← firstTag_abs, hrep]
-  erw [hardTail_eq c j, hardStore_eq j]
 
 end C20A

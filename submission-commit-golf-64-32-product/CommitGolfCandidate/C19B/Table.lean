@@ -11,7 +11,7 @@ abbrev image := Artifact.submission.image .check
 def At (p : Nat) (s : MachineState) : Prop := s.pc.toNat = 4096 + 4*p
 
 def code (p : Nat) : Option Instruction :=
-  if h : p < 14349 then decodeInstruction (Artifact.checkCode.get 32 ⟨p,h⟩) else none
+  if h : p < 15367 then decodeInstruction (Artifact.checkCode.get 32 ⟨p,h⟩) else none
 
 def instr (p : Nat) : Option Instr := match code p with
   | some (.base i) => some i
@@ -44,11 +44,10 @@ structure Block where
   pre : Nat → AState
   weight : Nat → Nat
 
-def Block.time (b : Block) (p : Nat) :=
-  if b.stop = 5272 ∧ p ≤ 5249 then 5250 - p else b.stop - p
+def Block.time (b : Block) (p : Nat) := b.stop - p
 
 def edge (b : Block) (p fee : Nat) (q : Nat × AState) : Bool :=
-  if q.1 = 5313 then decide (fee = 0) else
+  if q.1 = 7096 then decide (fee = 0) else
     decide (b.first ≤ q.1 ∧ q.1 ≤ b.stop ∧ b.time q.1 < b.time p ∧
       b.weight q.1 + fee ≤ b.weight p) && ale q.2 (b.pre q.1)
 
@@ -73,7 +72,7 @@ def row (b : Block) (p : Nat) : Bool :=
       | none => false
 
 def Valid (b : Block) : Prop :=
-  b.stop ≤ 14349 ∧ b.weight b.stop = 0 ∧
+  b.stop ≤ 15367 ∧ b.weight b.stop = 0 ∧
   ∀ p, b.first ≤ p → p < b.stop → row b p = true
 
 def rows (b : Block) (p : Nat) : Nat → Bool

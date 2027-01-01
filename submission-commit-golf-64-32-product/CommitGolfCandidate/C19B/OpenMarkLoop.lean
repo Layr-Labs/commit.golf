@@ -1,4 +1,4 @@
-import CommitGolfCandidate.C19B.OpenDerive
+import CommitGolfCandidate.C19B.OpenMark
 
 namespace C19B.Op
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp
@@ -116,27 +116,15 @@ theorem mark_loop (r j k : Nat) (e : j+(r+1)=k) (lim : k ≤ 16777216)
     rw [ite_eq_right (show j+1 ≠ k by omega)] at az
     exact ih (j+1) (by omega) z az bz sz
 
-theorem derive_all {s : MachineState} {k : Nat} (pc : At 22 s) (h : MarkInv k k s)
-    (sh : Short k s) (pos : 0 < k) (lim : k ≤ 16777216) :
-    Seg s 122 0 (fun v => At 144 v ∧ Base k v ∧ ∃ g, g.length ≤ k ∧ WMarks v g) := by
-  obtain ⟨gs,m,le,ne⟩ := sh
-  obtain ⟨ok,base,full,_⟩ := derived h.toBase m lim
-  have run := straight pc fill_code ok
-  rw [fill_len.2,fill_len.1] at run
-  apply run.imp
-  rintro _ ⟨pc',rfl⟩
-  exact ⟨pc',base,gs,le,full.marks (ne pos)⟩
-
-theorem marked (d : TD) (p : Positions) (pos : 0 < p.card) (lim : p.card ≤ 16777216) :
-    Seg (init d p) (130 + 7*p.card) 0
-      (fun v => At 144 v ∧ Base p.card v ∧ ∃ g, g.length ≤ p.card ∧ WMarks v g) := by
-  rw [show 130+7*p.card = 8+(7*p.card+122) by omega]
-  refine (begin_mark d p pos lim).bind (a := 7*p.card+122) (b := 0) ?_
+/-- P93: the mark loop ends at word 22, which now jumps to the frontier generator (4937).
+The derived flags of R1 (words 22..143) are not computed. -/
+theorem marked93 (d : TD) (p : Positions) (pos : 0 < p.card) (lim : p.card ≤ 16777216) :
+    Seg (init d p) (8 + 7*p.card) 0
+      (fun v => At 22 v ∧ MarkInv p.card p.card v ∧ Short p.card v) := by
+  refine (begin_mark d p pos lim).bind (a := 7*p.card) (b := 0) ?_
   rintro n ⟨a,b,sn⟩
   have h := mark_loop (p.card-1) 0 p.card (by omega) lim n a b sn
   rw [Nat.sub_add_cancel pos] at h
-  refine h.bind (a := 122) (b := 0) ?_
-  rintro v ⟨av,bv,sv⟩
-  exact derive_all av bv sv pos lim
+  exact h
 
 end C19B.Op

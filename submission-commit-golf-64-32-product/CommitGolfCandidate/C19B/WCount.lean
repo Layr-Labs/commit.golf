@@ -43,10 +43,10 @@ theorem wcnt_le_255 (s : MachineState) {t : Nat} (ht : t ≤ 255) : wcnt s t = c
   rw [Nat.min_eq_left ht, hemp]
   simp
 
-theorem wcnt_split1 (s : MachineState) {j : Nat} (hj : j < 255) :
+theorem wcnt_split1 (s : MachineState) {j : Nat} (hj : j < 255) (h1 : 1 ≤ j) :
     wcnt s (j + 1) = wcnt s j + if mb s (1024 + (j + 1)) = 0 then 0 else 1 := by
   rw [wcnt_le_255 s (by omega), wcnt_le_255 s (by omega)]
-  exact cnt_split s j
+  exact cnt_split s j h1
 
 theorem wcnt_splitA (s : MachineState) (k : Nat) :
     wcnt s (256 + k) = wcnt s (255 + k) + if mb s (1024 + (256 + k)) = 0 then 0 else 17 := by
@@ -83,7 +83,7 @@ theorem wcnt_byte_hi (s : MachineState) (x : Word) (v : BitVec 8)
   unfold wcnt
   have hc : cnt (s.setByte x v) (min 511 255) = cnt s (min 511 255) := by
     unfold cnt flags
-    congr 1
+    congr 2
     apply Finset.filter_congr
     intro j hj
     have le := Finset.mem_Icc.mp hj
@@ -125,8 +125,33 @@ theorem wcnt_byte_lo (s : MachineState) (x : Word) (v : BitVec 8)
   have hc := cnt_byte s x v (t := min 511 255) (by omega)
   omega
 
+/-- P93: the root byte 1025 is not a counted flag (node 1 is counted as a constant). -/
+theorem wcnt_byte_one (s : MachineState) (x : Word) (v : BitVec 8)
+    (hx : x.toNat = 1025) :
+    wcnt (s.setByte x v) 511 = wcnt s 511 := by
+  unfold wcnt
+  have hfA : flagsA (s.setByte x v) 511 = flagsA s 511 := by
+    apply Finset.filter_congr
+    intro j hj
+    have le := Finset.mem_Icc.mp hj
+    have g := getByte_setByte s (word_lt x) (m := 1024 + j) (by omega) v
+    have ne : x.toNat ≠ 1024 + j := by omega
+    simp only [mb, BitVec.ofNat_toNat, BitVec.setWidth_eq, ne, ↓reduceIte] at g ⊢
+    rw [g]
+  have hc : cnt (s.setByte x v) (min 511 255) = cnt s (min 511 255) := by
+    unfold cnt flags
+    congr 2
+    apply Finset.filter_congr
+    intro j hj
+    have le := Finset.mem_Icc.mp hj
+    have g := getByte_setByte s (word_lt x) (m := 1024 + j) (by omega) v
+    have ne : x.toNat ≠ 1024 + j := by omega
+    simp only [mb, BitVec.ofNat_toNat, BitVec.setWidth_eq, ne, ↓reduceIte] at g ⊢
+    rw [g]
+  rw [hfA, hc]
+
 theorem wtransfer {b : Block} {p : Nat} {s n : MachineState} {i : Instr} {fee t : Nat}
-    (hp : At p s) (small : p < 14349) (hs : Holds (b.pre p) s) (ok : row b p = true)
+    (hp : At p s) (small : p < 15367) (hs : Holds (b.pre p) s) (ok : row b p = true)
     (hi : instr p = some i) (step : Move s i n fee) (ht : t ≤ 511)
     (no_unsafe_sb : ∀ a v off, i = .SB a v off → sbSafe (b.pre p) a off = true) :
     ∃ (q : Nat × AState) (d : Nat), edge b p d q = true ∧ At q.1 n ∧
@@ -224,7 +249,7 @@ theorem wspan {b : Block} (hb : Valid b) (ordered : b.first ≤ b.stop) {s : Mac
         rw [bad] at pc'
         have : d = 0 := of_decide_eq_true edgeOk
         exact ⟨2, 0, by
-          have tt : 0 < b.time p := by unfold Block.time; split <;> omega
+          have tt : 0 < b.time p := by unfold Block.time; omega
           omega, by omega, reject pc'⟩
       simp only [Bool.and_eq_true, decide_eq_true_eq] at edgeOk
       obtain ⟨⟨lo, hi', less, pays⟩, le⟩ := edgeOk

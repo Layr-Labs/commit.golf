@@ -15,18 +15,15 @@ theorem admission : Artifact.submission.Admission := by
   cases p <;> simp only [Artifact.submission,Image.Valid,Image.byteSize,LayoutValid,
     dataBase,ArtifactEncoding.length_decode] <;> decide
 
-def commitSteps : Nat := 321747654
+def commitSteps : Nat := 321884150
 
-theorem commit_ledger : commitSteps = 321747654 ∧ commitSteps ≤ 2^31 ∧
-    commitSteps + 7*50542591 + 29*16777216 + 4*8388608 = 1195639487 := by decide
+theorem commit_ledger : commitSteps = 321884150 ∧ commitSteps ≤ 2^31 ∧
+    commitSteps + 7*50611072 + 29*16777244 + 4*8388608 = 1196256162 := by decide
 
 def tailBits (k f l : Nat) := 575*k + 46*f - 8*l
 def wire (k f l : Nat) := 392*k + 24*f + (tailBits k f l + 7)/8
--- Per index: 15 first rows, 8 internal rows, roots 2 through 4, one cached merge, height seven and one inverse.
--- A record spill costs three steps (the shift is an immediate); a frontier spill costs five.
-def openSteps (k f l : Nat) :=
-  1320 + 285*k + 20*f + 4*(f-l) + 3*(575*k/64) + 5*(tailBits k f l/64 - 575*k/64)
-def openCycles (k f l : Nat) := openSteps k f l + 7*(28*k) + 28*k + 3*(1+3*k)
+def openSteps (k f l : Nat) := 1431 + 404*k + 22*f + l + 5*(tailBits k f l/64)
+def openCycles (k f l : Nat) := openSteps k f l + 7*(62*k) + 29*k + 3*(2+4*k)
 def checkSteps (k f l u a : Nat) :=
   14415 + 763*k + 3*(k-u) + 24*f + l + 6*(tailBits k f l/64) + 8*a
 
@@ -49,21 +46,20 @@ theorem frontier_bounds {k f l u r s t : Nat} (c : Counts k f l u r s t) :
   omega
 
 theorem batch_bound {f l u r s t : Nat} (c : Counts BATCH f l u r s t) :
-    wire BATCH f l ≤ 66736 ∧ openCycles BATCH f l ≤ 76957 := by
+    wire BATCH f l ≤ 66736 ∧ openCycles BATCH f l ≤ 126347 := by
   obtain ⟨hf,hl,hw⟩ := frontier_bounds c
-  obtain ⟨_,_,_,_,_,_,_,_⟩ := c
   unfold wire openCycles openSteps tailBits BATCH
   omega
 
 theorem attainable_counts :
     Counts 128 256 256 128 128 128 126 ∧
-    wire 128 256 256 = 66736 ∧ openCycles 128 256 256 ≤ 76957 := by
+    wire 128 256 256 = 66736 ∧ openCycles 128 256 256 ≤ 126347 := by
   refine ⟨?_,by decide,by decide⟩
   constructor <;> decide
 
-theorem commit_calls : 50542591 + 16777216 ≤ COMMIT_BUDGET := by decide
+theorem commit_calls : 50611072 + 16777244 ≤ COMMIT_BUDGET := by decide
 theorem public_calls (k a : Nat) (hk : k ≤ LENGTH) (ha : a ≤ 8*k) :
-    29*k + k ≤ OPEN_BUDGET k ∧ 91*k + k + a ≤ CHECK_BUDGET k ∧
+    61*k + k ≤ OPEN_BUDGET k ∧ 91*k + k + a ≤ CHECK_BUDGET k ∧
       91*k + k + a ≤ 2^31 := by
   change k ≤ 16777216 at hk
   unfold OPEN_BUDGET CHECK_BUDGET

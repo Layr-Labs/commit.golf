@@ -15,7 +15,7 @@ and a pass-through stage for the jumps into and out of the unrolled blocks. -/
 theorem row_stepU (o : Oracle) (td : TD) {s : MachineState} {p d e x y c a b u j : Nat}
     (he : e ≤ 1) (hd : d < 2048) (cov : covers p (rowU d e) = true) (pc : At p s)
     (cur : Cursor a b u s) (row : Row x y c s) (xa : x%8=0) (ya : y%8=0)
-    (xb : x+64 ≤ 68719476736) (yb : y ≤ 8192)
+    (xb : x+64 ≤ 68719476736) (yb : y+32 ≤ 8192)
     (lo : 524288 ≤ j) (hi : j < LENGTH) (trimmed : e = if j < LENGTH/2 then 1 else 0)
     (left : readBuffer s x 32 = nodes (sparse td) o.compression (2*j))
     (right : readBuffer s (x+32) 32 = nodes (sparse td) o.compression (2*j+1)) :
@@ -55,7 +55,7 @@ theorem row_stepU (o : Oracle) (td : TD) {s : MachineState} {p d e x y c a b u j
 theorem row_lastU (o : Oracle) (td : TD) {s : MachineState} {p e x y c a b u j : Nat}
     (he : e ≤ 1) (cov : covers p (lastU e) = true) (pc : At p s)
     (cur : Cursor a b u s) (row : Row x y c s) (xa : x%8=0) (ya : y%8=0)
-    (xb : x+64 ≤ 68719476736) (yb : y ≤ 8192)
+    (xb : x+64 ≤ 68719476736) (yb : y+32 ≤ 8192)
     (lo : 524288 ≤ j) (hi : j < LENGTH) (trimmed : e = if j < LENGTH/2 then 1 else 0)
     (left : readBuffer s x 32 = nodes (sparse td) o.compression (2*j))
     (right : readBuffer s (x+32) 32 = nodes (sparse td) o.compression (2*j+1)) :
@@ -157,7 +157,7 @@ theorem jal_same (s : MachineState) (off : BitVec 21) :
 theorem row_lastUN (o : Oracle) (td : TD) {s : MachineState} {p e x y c a b u j : Nat}
     (he : e ≤ 1) (cov : covers p (lastUN e) = true) (pc : At p s)
     (cur : Cursor a b u s) (row : Row x y c s) (xa : x%8=0) (ya : y%8=0)
-    (xb : x+64 ≤ 68719476736) (yb : y ≤ 8192)
+    (xb : x+64 ≤ 68719476736) (yb : y+32 ≤ 8192)
     (lo : 524288 ≤ j) (hi : j < LENGTH) (trimmed : e = if j < LENGTH/2 then 1 else 0)
     (left : readBuffer s x 32 = nodes (sparse td) o.compression (2*j))
     (right : readBuffer s (x+32) 32 = nodes (sparse td) o.compression (2*j+1)) :
@@ -218,134 +218,5 @@ theorem rebuild_rowsUN (o : Oracle) (td : TD) {p d e a b u c : Nat}
         exact (keep.digest ya (by omega) (Or.inl le_rfl)).trans h
       · rw [show y+32*(i+1)=y+32+32*i by omega,show j+(i+1)=j+1+i by omega]
         exact out i (by omega)
-
-theorem row_stepDown (o : Oracle) (td : TD) {s : MachineState} {p x y c a b u j : Nat}
-    (cov : covers p rowDown = true) (pc : At p s)
-    (cur : Cursor a b u s) (row : Row x y c s) (xa : x%8=0) (ya : y%8=0)
-    (xb : x+64 ≤ 68719476736) (yb : y ≤ 8192) (hx : 416 ≤ x) (hy : 32 ≤ y)
-    (lo : 524288 ≤ j) (hi : j < LENGTH) (trimmed : 0 = if j < LENGTH/2 then 1 else 0)
-    (left : readBuffer s x 32 = nodes (sparse td) o.compression (2*j))
-    (right : readBuffer s (x+32) 32 = nodes (sparse td) o.compression (2*j+1)) :
-    FixedCut o s 3 10 1 (fun v => At (p+3) v ∧ Save s v ∧ Row (x-416) (y-32) c v ∧
-      Cursor a b u v ∧ v.getReg .x24 = s.getReg .x24 ∧ Away s v y 32 ∧
-      readBuffer v y 32 = nodes (sparse td) o.compression j ∧ v.getReg .x27 = s.getReg .x27) := by
-  obtain ⟨call,tick⟩ := covers_at cov
-  rw [show (3:Nat) = (1+0)+2 by rfl, show (10:Nat) = (8+0)+2 by rfl]
-  refine (rebuild_cut o td (e := 0) pc call (Or.inl rfl) row xa ya xb yb lo hi trimmed left right).bind
-    (m := 2) (d := 2) (r := 0) ?_
-  rintro t ⟨pt,val,rg,fr⟩
-  have mem : Away s t y 32 := fr
-  have g : SameRegs s t := ⟨mem.protect (by omega),rg⟩
-  have r := row.move g
-  have ok : linearOK t decU := by
-    simp only [decU,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
-      instructionCycles,↓reduceIte,pcSet]; simp
-  have sx : t.getReg .x10 + signExtend12 3680 = bv (x-416) := by
-    rw [r.source,show signExtend12 3680 = BitVec.ofNat 64 (2^64-416) by decide]
-    exact sub_bv x 416 hx (by decide)
-  have sy : t.getReg .x12 + signExtend12 4064 = bv (y-32) := by
-    rw [r.dst,show signExtend12 4064 = BitVec.ofNat 64 (2^64-32) by decide]
-    exact sub_bv y 32 hy (by decide)
-  apply (fixedStraight pt tick ok).imp
-  rintro _ ⟨pv,rfl⟩
-  have e2 : p+1+0+decU.length = p+3 := rfl
-  rw [e2] at pv
-  have mm : (seq t decU).mem = t.mem := rfl
-  have stay : Away t (seq t decU) y 0 := fun z _ => congrFun mm z
-  exact ⟨pv,g.stable.save.trans ⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩,
-    ⟨r.tag,sx,r.bytes,sy,r.kind,r.count⟩,⟨(g.cursor cur).fast,(g.cursor cur).slow,(g.cursor cur).used⟩,
-    (show (seq t decU).getReg .x24 = s.getReg .x24 from rg .x24),
-    fun z hz => (congrFun mm z).trans (fr z hz),
-    (stay.digest ya (by omega) (Or.inr (by omega))).trans val,
-    (show (seq t decU).getReg .x27 = s.getReg .x27 from rg .x27)⟩
-
-theorem row_lastDown (o : Oracle) (td : TD) {s : MachineState} {p x y c a b u j : Nat}
-    (cov : covers p lastDown = true) (pc : At p s)
-    (cur : Cursor a b u s) (row : Row x y c s) (xa : x%8=0) (ya : y%8=0)
-    (xb : x+64 ≤ 68719476736) (yb : y ≤ 8192)
-    (lo : 524288 ≤ j) (hi : j < LENGTH) (trimmed : 0 = if j < LENGTH/2 then 1 else 0)
-    (left : readBuffer s x 32 = nodes (sparse td) o.compression (2*j))
-    (right : readBuffer s (x+32) 32 = nodes (sparse td) o.compression (2*j+1)) :
-    FixedCut o s 2 9 1 (fun v => At (p+2) v ∧ Save s v ∧ v.getReg .x12 = bv 1536 ∧
-      Cursor a b u v ∧ v.getReg .x24 = s.getReg .x24 ∧ Away s v y 32 ∧
-      readBuffer v y 32 = nodes (sparse td) o.compression j ∧ v.getReg .x27 = s.getReg .x27) := by
-  obtain ⟨call,tick⟩ := covers_at cov
-  rw [show (2:Nat) = (1+0)+1 by rfl, show (9:Nat) = (8+0)+1 by rfl]
-  refine (rebuild_cut o td (e := 0) pc call (Or.inl rfl) row xa ya xb yb lo hi trimmed left right).bind
-    (m := 1) (d := 1) (r := 0) ?_
-  rintro t ⟨pt,val,rg,fr⟩
-  have mem : Away s t y 32 := fr
-  have g : SameRegs s t := ⟨mem.protect (by omega),rg⟩
-  have ok : linearOK t [.ADDI .x12 .x0 1536] := by
-    simp only [linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
-      instructionCycles,↓reduceIte,pcSet]; simp
-  have sy : t.getReg .x0 + signExtend12 1536 = bv 1536 := by
-    rw [show t.getReg .x0 = 0#64 from rfl]; decide
-  apply (fixedStraight pt tick ok).imp
-  rintro _ ⟨pv,rfl⟩
-  have e2 : p+1+0+[Instr.ADDI .x12 .x0 1536].length = p+2 := rfl
-  rw [e2] at pv
-  have mm : (seq t [.ADDI .x12 .x0 1536]).mem = t.mem := rfl
-  have stay : Away t (seq t [.ADDI .x12 .x0 1536]) y 0 := fun z _ => congrFun mm z
-  exact ⟨pv,g.stable.save.trans ⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩,
-    sy,⟨(g.cursor cur).fast,(g.cursor cur).slow,(g.cursor cur).used⟩,
-    (show (seq t [.ADDI .x12 .x0 1536]).getReg .x24 = s.getReg .x24 from rg .x24),
-    fun z hz => (congrFun mm z).trans (fr z hz),
-    (stay.digest ya (by omega) (Or.inr (by omega))).trans val,
-    (show (seq t [.ADDI .x12 .x0 1536]).getReg .x27 = s.getReg .x27 from rg .x27)⟩
-
-theorem Inputs.init {td : TD} {o : Oracle} {s v : MachineState} {x y d j n e : Nat}
-    (h : Inputs td o s x y d j (n+1) e) (keep : Away s v (y+32*n) 32) :
-    Inputs td o v x y d j n e := by
-  intro i hi
-  obtain ⟨al,lim,sep,lo,lt,cut,left,right⟩ := h i (by omega)
-  refine ⟨al,lim,by omega,lo,lt,cut,?_,?_⟩
-  · exact (keep.digest al (by omega) (by omega)).trans left
-  · exact (keep.digest (x := x+d*i+32) (by omega) (by omega) (by omega)).trans right
-
-/-- Exact value refinement for a downward unrolled block of `n+1` rows (`n` down to `0`). -/
-theorem rebuild_rowsDown (o : Oracle) (td : TD) {p a b u c : Nat}
-    (n : Nat) {x y j : Nat} {s : MachineState} (cov : covers p (rowsDown n) = true)
-    (pc : At p s) (cur : Cursor a b u s) (row : Row (x+416*n) (y+32*n) c s)
-    (ya : y%8=0) (yb : y+32*(n+1) ≤ 8192)
-    (ins : Inputs td o s x y 416 j (n+1) 0) :
-    FixedCut o s (3*n+2) (10*n+9) (n+1) (fun v =>
-      At (p+3*n+2) v ∧ Save s v ∧ v.getReg .x12 = bv 1536 ∧
-      Cursor a b u v ∧ v.getReg .x24 = s.getReg .x24 ∧ Away s v y (32*(n+1)) ∧
-      HeapRow td o v y j (n+1)) := by
-  induction n generalizing s p with
-  | zero =>
-    rw [rowsDown] at cov
-    obtain ⟨xa,xb,_,lo,hi,trimmed,l,r⟩ := ins 0 (by omega)
-    simp only [Nat.mul_zero,Nat.add_zero] at xa xb l r row
-    simp only [Nat.mul_zero,Nat.zero_add,Nat.add_zero,Nat.mul_one]
-    apply (row_lastDown o td (j := j) cov pc cur row xa ya xb (by omega) lo hi trimmed l r).imp
-    rintro v ⟨pv,sv,dv,cv,cc,m,h,-⟩
-    refine ⟨pv,sv,dv,cv,cc,m,?_⟩
-    intro i hi
-    rw [show i=0 by omega,Nat.mul_zero,Nat.add_zero,Nat.add_zero]; exact h
-  | succ n ih =>
-    rw [rowsDown,covers_append,rowDown_len] at cov
-    obtain ⟨xa,xb,_,lo,hi,trimmed,l,r⟩ := ins (n+1) (by omega)
-    rw [show 3*(n+1)+2 = 3+(3*n+2) by ring,
-      show 10*(n+1)+9 = 10+(10*n+9) by ring,
-      show n+1+1 = 1+(n+1) by omega]
-    have step := row_stepDown o td (j := j+(n+1)) cov.1 pc cur row xa (by omega) xb (by omega)
-      (by omega) (by omega) lo hi trimmed l r
-    refine step.bind (r := n+1) (m := 3*n+2) (d := 10*n+9) ?_
-    rintro v ⟨pv,sv,rv,cv,cc,m,h,-⟩
-    have rv' : Row (x+416*n) (y+32*n) c v := by
-      rwa [show x+416*(n+1)-416 = x+416*n by omega, show y+32*(n+1)-32 = y+32*n by omega] at rv
-    apply (ih cov.2 pv cv rv' (by omega) (ins.init m)).imp
-    rintro t ⟨pt,st,dt,ct,carry,keep,out⟩
-    refine ⟨by rw [show p+3*(n+1)+2 = p+3+3*n+2 by ring]; exact pt,
-      sv.trans st,dt,ct,carry.trans cc,?_,?_⟩
-    · intro z hz
-      exact (keep z (by omega)).trans (m z (by omega))
-    · intro i hi
-      by_cases eq : i = n+1
-      · subst eq
-        exact (keep.digest (x := y+32*(n+1)) (by omega) (by omega) (Or.inr le_rfl)).trans h
-      · exact out i (by omega)
 
 end C20B

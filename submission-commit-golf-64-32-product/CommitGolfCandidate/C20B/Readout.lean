@@ -2,6 +2,8 @@ import CommitGolfCandidate.C19B.Semantics
 import CommitGolfCandidate.GradedReference.Execution
 import CommitGolfCandidate.C20B.Fixed
 import CommitGolfCandidate.C20B.Streams
+import CommitGolfCandidate.C19B.OpenRecordsQ
+import CommitGolfCandidate.P93.Semantics93
 
 namespace C20B
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 C19B C19B.Op GradedParent GradedParent.C8
@@ -89,23 +91,39 @@ def FlushCut : Prop :=
       Reaches o (init r.2 p)
         (fun t => ReadyToFlush t (fields o r.2 p))
 
-theorem open_meaning_of_flush (cut : FlushCut) : OpenMeaning := by
+open GradedParent.P93 in
+/-- P93: the fields of the opener's proof (records with the P93 widths, then the 6/5/5 cap frontier). -/
+def fields93 (o : Oracle) (d : TD) (p : Positions) : Fields :=
+  (p.attach.sort (fun i j => i.val ≤ j.val)).flatMap
+    (fun i => record93 (sparse d) o.compression (BiPermutation.equiv GradedTwoPermutation.Sampling.Block
+      o.permutation) i.val) ++
+  (capFrontier655 (sortedGroups p)).map (fun n => (capW93 n, nodes93 (sparse d) o.compression n))
+
+/-- P93: the remaining loop invariant, at the entry to the final SD. -/
+def FlushCut93 : Prop :=
+  ∀ (o : Oracle) (m : Message) (salts : CompleteSaltTape120) (r : Published),
+    Matches93 o m salts r → ∀ p : Positions, 0 < p.card →
+      Reaches o (init r.2 p)
+        (fun t => ReadyToFlush t (fields93 o r.2 p))
+
+open GradedParent.P93 in
+theorem open_meaning93_of_flush (cut : FlushCut93) : OpenMeaning93 := by
   intro o m salts r ok p pos
   obtain ⟨n,c,q,h⟩ := cut o m salts r ok p pos
   let fuel := 1099511627776
   obtain ⟨s,ready,run⟩ := h.state (fuel+5)
   have stop := execute_extra_fuel im 1099511627776 (5+n) (init r.2 p) false (by
     intro e he
-    rw [(enabled_run false record_body r.2 p pos e he).1]
+    rw [(enabled93 false recordsKeepQueue r.2 p pos e he).1]
     decide)
   unfold finalState at run
   rw [Nat.add_assoc,stop] at run
-  have good := (opening record_body r.2 p _
+  have good := (opening93_final r.2 p _
     (check_evaluation_support o (Artifact.submission.run .opening (r.2,p)))).2.1
-  rw [reconstruct, ite_eq_right pos.ne']
+  rw [reconstruct93, ite_eq_right pos.ne']
   unfold output
   apply readout o fuel ready _ good
-  rw [coin_free]
+  rw [coin_free recordsKeepQueue]
   exact run
 
 end C20B

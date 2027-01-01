@@ -29,7 +29,7 @@ theorem Away.join {s t v : MachineState} {y n k : Nat}
   exact (b z (by omega)).trans (a z (by omega))
 
 theorem Away.protect {s t : MachineState} {y n : Nat} (a : Away s t y n)
-    (lo : y+n ≤ 17179869184) : Protect s t := fun z hz _ => a z (Or.inr (by omega))
+    (lo : y+n ≤ 8192) : Protect s t := fun z hz _ => a z (Or.inr (by omega))
 
 theorem latch (o : Oracle) {m : MachineState} {p d e x y n a b u : Nat} {off : BitVec 13}
     (code : LoopCode p d e off) (pm : At (p+1+e+3) m) (rm : Row x y n m)
@@ -37,7 +37,7 @@ theorem latch (o : Oracle) {m : MachineState} {p d e x y n a b u : Nat} {off : B
     FixedCut o m 1 1 0 (fun t => At (if n=0 then p+1+e+3+1 else p) t ∧
       SameRegs m t ∧ Row x y n t ∧ Cursor a b u t ∧ t.mem = m.mem) := by
   have op := code.latch
-  have bound : p+1+e+3 < 38464 := by by_contra h';simp [atWord,h'] at op
+  have bound : p+1+e+3 < 10819 := by by_contra h';simp [atWord,h'] at op
   apply (fixedOrd pm op (by simp) (t := execInstrBr m (.BNE .x6 .x0 off)) rfl).imp
   rintro _ rfl
   have eq : m.getReg .x6 = m.getReg .x0 ↔ n=0 := by
@@ -78,7 +78,7 @@ theorem tick (o : Oracle) {s : MachineState} {p d x y n a b u : Nat}
 theorem row_step (o : Oracle) (td : TD) {s : MachineState} {p d e x y n a b u j : Nat}
     {off : BitVec 13} (code : LoopCode p d e off) (pc : At p s) (cur : Cursor a b u s)
     (row : Row x y (n+1) s) (xa : x%8=0) (ya : y%8=0)
-    (xb : x+64 ≤ 68719476736) (yb : y ≤ 8192) (nb : n < 32)
+    (xb : x+64 ≤ 68719476736) (yb : y+32 ≤ 8192) (nb : n < 32)
     (lo : 524288 ≤ j) (hi : j < LENGTH) (trimmed : e = if j < LENGTH/2 then 1 else 0)
     (left : readBuffer s x 32 = nodes (sparse td) o.compression (2*j))
     (right : readBuffer s (x+32) 32 = nodes (sparse td) o.compression (2*j+1)) :

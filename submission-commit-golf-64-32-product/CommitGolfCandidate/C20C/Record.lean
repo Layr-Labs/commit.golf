@@ -2,7 +2,7 @@ import CommitGolfCandidate.C20C.EpiRun
 import CommitGolfCandidate.C20C.Adv
 set_option linter.deprecated false
 
-/-! # C20-C. One complete Win #2 record (4398 → next record or 5221) -/
+/-! # C20-C. One complete Win #2 record (4396 → next record or 5223) -/
 namespace C20C
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp
 open GradedTwoPermutation.Checker GradedTwoPermutation.Sampling
@@ -37,16 +37,16 @@ theorem ofNat_toNat256 (d : BitVec 256) : BitVec.ofNat 256 d.toNat = d := by
   apply BitVec.eq_of_toNat_eq; rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt d.isLt]
 
 theorem record_run {o : Oracle} {s : MachineState} {X v A Q c : Nat} (i : Index) (e : Entry)
-    (pc : At 4398 s) (r18 : s.getReg .x18 = bv X) (r14 : s.getReg .x14 = bv v) (r15 : s.getReg .x15 = bv A)
+    (pc : At 4396 s) (r18 : s.getReg .x18 = bv X) (r14 : s.getReg .x14 = bv v) (r15 : s.getReg .x15 = bv A)
     (r22 : s.getReg .x22 = bv (8 * (Q / 64))) (r23 : s.getReg .x23 = bv (Q % 64))
     (r5 : s.getReg .x5 = 0) (r9 : s.getReg .x9 = bv 16384) (r16 : s.getReg .x16 = bv c)
     (hc : 1 ≤ c) (hcW : c < W64) (mI : s.getMem (bv X) = bv i.val)
     (Ev : ∀ k, k < 32 → (s.getMem (bv (v + 8 * k))).toNat = e.toNat / 2 ^ (64 * k) % 2 ^ 64)
     (alX : X % 8 = 0) (hX : X + 8 ≤ 68719476736) (alv : v % 8 = 0) (lov : 49152 ≤ v) (hvA : v + 256 ≤ A)
     (alA : A % 8 = 0) (hA : A + 448 ≤ 68719476736)
-    (loT : 32768 * 8 ≤ Q) (hiT : 8 * ((Q + 575) / 64) + 16 ≤ 68719476736) :
-    (∃ t L, Reach o s t L ∧ At 5313 t) ∨
-    (∃ t L, Reach o s t L ∧ At (if c = 1 then 5221 else 4398) t ∧
+    (loT : 32768 * 8 ≤ Q) (hiT : 8 * ((Q + 572) / 64) + 16 ≤ 68719476736) :
+    (∃ t L, Reach o s t L ∧ At 7096 t) ∨
+    (∃ t L, Reach o s t L ∧ At (if c = 1 then 5223 else 4396) t ∧
       C18.Trace L o.compression o.permutation i
         (BitVec.ofNat 128 ((s.getMem (bv A)).toNat + 2 ^ 64 * (s.getMem (bv (A + 8))).toNat))
         (entryWords e) ∧
@@ -56,8 +56,8 @@ theorem record_run {o : Oracle} {s : MachineState} {X v A Q c : Nat} (i : Index)
         (BitVec.ofNat 256 (nw t (slotOf i.val) 4)) ∧
       w2Bound (nw t (slotOf i.val) 4) 38 ∧ t.getByte (bv (seenOf i.val)) ≠ 0 ∧
       t.getReg .x18 = bv (X + 8) ∧ t.getReg .x14 = bv (v + 256) ∧ t.getReg .x16 = bv (c - 1) ∧
-      t.getReg .x15 = bv (A + 392) ∧ t.getReg .x22 = bv (8 * ((Q + 575) / 64)) ∧
-      t.getReg .x23 = bv ((Q + 575) % 64) ∧ t.getReg .x5 = 0 ∧ PadOK t ∧
+      t.getReg .x15 = bv (A + 392) ∧ t.getReg .x22 = bv (8 * ((Q + 572) / 64)) ∧
+      t.getReg .x23 = bv ((Q + 572) % 64) ∧ t.getReg .x5 = 0 ∧ PadOK t ∧
       (∀ q, RK q → t.getReg q = s.getReg q) ∧
       (∀ x < W64, 336 ≤ x → (x < 4096 ∨ 4304 ≤ x) → (x < v ∨ v + 256 ≤ x) → x ≠ seenOf i.val →
         (x < slotOf i.val ∨ slotOf i.val + 32 ≤ x) → t.getByte (bv x) = s.getByte (bv x)) ∧
