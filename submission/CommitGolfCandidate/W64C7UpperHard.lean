@@ -5,16 +5,16 @@ import CommitGolfCandidate.GradedReference.C7Tag.GPaths
 /-! # W64-C7+d14+d8 hardened upper commit loop (`[218238..222215) → 259722`)
 
 Replaces `W64`'s `d=14..8` unrolled levels (`41,484` words `[218238..259722)`) with
-`3,977` words (`d=14..9` `unroll=32` + `d=8` `unroll=16` signed-offset folded loops implementing `C7Tag` `H := Fin 7`):
-- `d=14`: `16384` nodes (`unroll=32`, `512` groups), `k=3`,  `b=235`, `firstTag=16`, `contTag=272`, `mask=0x07ff`
-- `d=13`: `8192`  nodes (`unroll=32`, `256` groups), `k=3`,  `b=235`, `firstTag=15`, `contTag=271`, `mask=0x07ff`
-- `d=12`: `4096`  nodes (`unroll=32`, `128` groups), `k=6`,  `b=233`, `firstTag=14`, `contTag=270`, `mask=0x01ff`
+`5,143` words (`d=14..9` `unroll=64/32` + `d=8` `unroll=16` signed-offset folded loops implementing `C7Tag` `H := Fin 7`):
+- `d=14`: `16384` nodes (`unroll=64`, `256` groups), `k=3`,  `b=235`, `firstTag=16`, `contTag=272`, `mask=0x07ff`
+- `d=13`: `8192`  nodes (`unroll=64`, `128` groups), `k=3`,  `b=235`, `firstTag=15`, `contTag=271`, `mask=0x07ff`
+- `d=12`: `4096`  nodes (`unroll=64`, `64` groups), `k=6`,  `b=233`, `firstTag=14`, `contTag=270`, `mask=0x01ff`
 - `d=11`: `2048`  nodes (`unroll=32`, `64`  groups), `k=12`, `b=231`, `firstTag=13`, `contTag=269`, `mask=0x007f`
 - `d=10`: `1024`  nodes (`unroll=32`, `32`  groups), `k=17`, `b=230`, `firstTag=12`, `contTag=268`, `mask=0x003f`
 - `d=9`:  `512`   nodes (`unroll=32`, `16`  groups), `k=17`, `b=230`, `firstTag=11`, `contTag=267`, `mask=0x003f`
 - `d=8`:  `256`   nodes (`unroll=16`, `16`  groups), `k=24`, `b=229`, `firstTag=10`, `contTag=266`, `mask=0x001f`
 
-Total patch cost: `1,505,325` cycles, `155,136` oracle calls (`-64,992` cycles vs `1,570,317`).
+Total patch cost: `1,503,547` cycles, `155,136` oracle calls (`-64,992` cycles vs `1,569,556`).
 Scratch buffer is `[0..64)` (disjoint from message `[4096..]`, root, trapdoor, indices, values, proof).
 -/
 namespace CommitGolfCandidate.W64C7.UpperHard
@@ -41,31 +41,31 @@ structure Spec where
   deriving DecidableEq
 
 def specs : List Spec := [
-  ⟨14, 16384,  3, 235, ⟨6, by decide⟩, 32, 218245, 0x07ff⟩,
-  ⟨13,  8192,  3, 235, ⟨5, by decide⟩, 32, 218606, 0x07ff⟩,
-  ⟨12,  4096,  6, 233, ⟨4, by decide⟩, 32, 218967, 0x01ff⟩,
-  ⟨11,  2048, 12, 231, ⟨3, by decide⟩, 32, 219424, 0x007f⟩,
-  ⟨10,  1024, 17, 230, ⟨2, by decide⟩, 32, 220073, 0x003f⟩,
-  ⟨ 9,   512, 17, 230, ⟨1, by decide⟩, 32, 220882, 0x003f⟩,
-  ⟨ 8,   256, 24, 229, ⟨0, by decide⟩, 16, 221691, 0x001f⟩
+  ⟨14, 16384,  3, 235, ⟨6, by decide⟩, 64, 218245, 0x07ff⟩,
+  ⟨13,  8192,  3, 235, ⟨5, by decide⟩, 64, 218960, 0x07ff⟩,
+  ⟨12,  4096,  6, 233, ⟨4, by decide⟩, 64, 219675, 0x01ff⟩,
+  ⟨11,  2048, 12, 231, ⟨3, by decide⟩, 32, 220582, 0x007f⟩,
+  ⟨10,  1024, 17, 230, ⟨2, by decide⟩, 32, 221233, 0x003f⟩,
+  ⟨ 9,   512, 17, 230, ⟨1, by decide⟩, 32, 222044, 0x003f⟩,
+  ⟨ 8,   256, 24, 229, ⟨0, by decide⟩, 16, 222855, 0x001f⟩
 ]
 
 theorem specs_match_c7 : ∀ s ∈ specs, k s.h = s.k ∧ b s.h = s.b ∧ s.mask = 2^(s.b - 224) - 1 ∧
-    s.cnt = 2^s.d ∧ s.cnt % s.unroll = 0 ∧ (s.unroll = 32 ∨ s.unroll = 16) := by
+    s.cnt = 2^s.d ∧ s.cnt % s.unroll = 0 ∧ (s.unroll = 64 ∨ s.unroll = 32 ∨ s.unroll = 16) := by
   intro s hs
   simp only [specs, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> decide
 
 def iterLen (s : Spec) : Nat := 8 + s.k
 def iterCycles (s : Spec) : Nat := 8 + 8 * s.k
-def levelCycles (s : Spec) : Nat := 6 + (s.cnt / s.unroll) * (s.unroll * iterCycles s + 3)
+def levelCycles (s : Spec) : Nat := 7 + (s.cnt / s.unroll) * (s.unroll * iterCycles s + 4)
 def levelCalls (s : Spec) : Nat := s.cnt * s.k
 def totalCycles : Nat := 7 + (specs.map levelCycles).sum + 3
 def totalCalls : Nat := (specs.map levelCalls).sum
 
-theorem exact_totals : totalCycles = 1504308 ∧ totalCalls = 155136 := by decide
+theorem exact_totals : totalCycles = 1503547 ∧ totalCalls = 155136 := by decide
 theorem exact_delta :
-    totalCycles - 422700 = 1081608 ∧ totalCalls - 32512 = 122624 := by decide
+    totalCycles - 422700 = 1080847 ∧ totalCalls - 32512 = 122624 := by decide
 
 /-- RV64IM instruction encoders (matching `build_w64_c7_offset_folded_commit_words` verbatim). -/
 def encR (f7 rs2 rs1 f3 rd : Nat) : BitVec 32 :=
@@ -106,7 +106,7 @@ def hardSetupWords (s : Spec) : List (BitVec 32) := [
   encI s.mask 0 0 27 0x13,
   encS 62 17 14 1,
   encU (sentinelImm s) 26,
-  encR 0 26 25 0 26
+  encR 0 26 25 0 26, encI 2048 24 0 28 0x13
 ]
 
 def immShTag (u : Nat) : Nat := (4096 + 62 - 64 * u) % 4096
@@ -114,18 +114,23 @@ def immSrc (u : Nat) : Nat := (4096 - 64 * u) % 4096
 def immDst (u : Nat) : Nat := (4096 - 32 * u) % 4096
 def immMask (u : Nat) : Nat := (4096 + 28 - 32 * u) % 4096
 
+def srcReg (u : Nat) : Nat := if u < 32 then 24 else 28
+def srcShTagImm (u : Nat) : Nat := immShTag (if u < 32 then u else u - 32)
+def srcSrcImm (u : Nat) : Nat := immSrc (if u < 32 then u else u - 32)
+
 def hardIterWords (s : Spec) (u : Nat) : List (BitVec 32) :=
-  [encS (immShTag u) 16 24 1, encI (immSrc u) 24 0 10 0x13, encI 0 14 0 12 0x13, 0x73, encI 0 14 0 10 0x13] ++
+  [encS (srcShTagImm u) 16 (srcReg u) 1, encI (srcSrcImm u) (srcReg u) 0 10 0x13, encI 0 14 0 12 0x13, 0x73, encI 0 14 0 10 0x13] ++
   List.replicate (s.k - 2) (0x73 : BitVec 32) ++
   [encI (immDst u) 25 0 12 0x13, 0x73, encI (immMask u) 25 5 31 0x03, encR 0 27 31 7 31, encS (immMask u) 31 25 2]
 
 def hardEdgeWords (s : Spec) : List (BitVec 32) :=
-  [encI (4096 - 64 * s.unroll) 24 0 24 0x13,
-   encI (4096 - 32 * s.unroll) 25 0 25 0x13,
-   encB (-4 * ((s.unroll * iterLen s + 2) : Int)) 26 25 1]
+  (if s.unroll = 64 then [encI 2048 28 0 24 0x13, encI 2048 24 0 28 0x13]
+   else [encI (4096 - 64 * s.unroll) 24 0 24 0x13, encI (4096 - 64 * s.unroll) 28 0 28 0x13]) ++
+  [encI (4096 - 32 * s.unroll) 25 0 25 0x13,
+   encB (-4 * ((s.unroll * iterLen s + 3) : Int)) 26 25 1]
 
 def hardEpiWords : List (BitVec 32) :=
-  [encI 0 24 0 10 0x13, encI 0 25 0 12 0x13, encJ (4 * ((259722 - 222214) : Int)) 0]
+  [encI 0 24 0 10 0x13, encI 0 25 0 12 0x13, encJ (4 * ((259722 - 223380) : Int)) 0]
 
 def rawCommit (i : Nat) : BitVec 32 :=
   if h : i < 261375 then Artifact.commitCode.get 32 ⟨i, h⟩ else 0
@@ -134,12 +139,12 @@ def sliceEq (base : Nat) (ws : List (BitVec 32)) : Bool :=
   (List.range ws.length).all fun j => rawCommit (base + j) == ws.getD j 0
 
 theorem init_code_eq : sliceEq 218238 hardInitWords = true := by decide +kernel
-theorem epi_code_eq  : sliceEq 222212 hardEpiWords  = true := by decide +kernel
+theorem epi_code_eq  : sliceEq 223378 hardEpiWords  = true := by decide +kernel
 
 def checkSetup (s : Spec) : Bool := sliceEq s.startPC (hardSetupWords s)
-def checkEdge  (s : Spec) : Bool := sliceEq (s.startPC + 6 + s.unroll * iterLen s) (hardEdgeWords s)
+def checkEdge  (s : Spec) : Bool := sliceEq (s.startPC + 7 + s.unroll * iterLen s) (hardEdgeWords s)
 def checkIter  (s : Spec) (u : Nat) : Bool :=
-  if u < s.unroll then sliceEq (s.startPC + 6 + u * iterLen s) (hardIterWords s u) else true
+  if u < s.unroll then sliceEq (s.startPC + 7 + u * iterLen s) (hardIterWords s u) else true
 
 theorem setup_code_eq : specs.all checkSetup = true := by decide +kernel
 theorem edge_code_eq  : specs.all checkEdge  = true := by decide +kernel
@@ -148,8 +153,13 @@ theorem iter_code_eq_8_15 : specs.all (fun s => (List.range 8).all (fun i => che
 theorem iter_code_eq_16_23 : specs.all (fun s => (List.range 8).all (fun i => checkIter s (i+16))) = true := by decide +kernel
 theorem iter_code_eq_24_31 : specs.all (fun s => (List.range 8).all (fun i => checkIter s (i+24))) = true := by decide +kernel
 
+theorem iter_code_eq_32_39 : specs.all (fun s => (List.range 8).all (fun i => checkIter s (i+32))) = true := by decide +kernel
+theorem iter_code_eq_40_47 : specs.all (fun s => (List.range 8).all (fun i => checkIter s (i+40))) = true := by decide +kernel
+theorem iter_code_eq_48_55 : specs.all (fun s => (List.range 8).all (fun i => checkIter s (i+48))) = true := by decide +kernel
+theorem iter_code_eq_56_63 : specs.all (fun s => (List.range 8).all (fun i => checkIter s (i+56))) = true := by decide +kernel
+
 theorem total_patch_words :
-    hardInitWords.length + (specs.map (fun s => 6 + s.unroll * iterLen s + 3)).sum + hardEpiWords.length = 3977 := by
+    hardInitWords.length + (specs.map (fun s => 7 + s.unroll * iterLen s + 4)).sum + hardEpiWords.length = 5143 := by
   decide
 
 /-- The `C7Tag` physical heap value: `hardStore h` of the `k h`-step tagged compression chain. -/
@@ -175,7 +185,7 @@ theorem hardParent_canonical (compress : Compression) (h : H) (node : Nat) (l r 
 #print axioms epi_code_eq
 #print axioms setup_code_eq
 #print axioms edge_code_eq
-#print axioms iter_code_eq_24_31
+#print axioms iter_code_eq_56_63
 #print axioms hardParent_canonical
 
 end CommitGolfCandidate.W64C7.UpperHard
