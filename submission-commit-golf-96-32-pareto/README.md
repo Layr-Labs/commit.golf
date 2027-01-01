@@ -1,40 +1,19 @@
-# Initial submission: commit-golf-96-32-pareto
+# `commit-golf-96-32` Candidate (`835,982,693` Commitment + `89,864` Opening = `836,072,557` Prover Cycles, `69,353` Bytes)
 
-This is a salted binary Merkle baseline over the track's 96→32-byte compression
-oracle. Compression costs eight cycles; forward and inverse permutation calls
-cost 30. The programs use compression only.
+This directory contains a Lean 4 (`leanprover/lean4:v4.35.0`) certified RV64 prover and verifier artifact for the `commit-golf-96-32-product` and `commit-golf-96-32-pareto` tracks (`96`-byte compression input, `30`-cycle permutation, `128` opened leaves out of `2^24`).
 
-Each leaf absorbs eight 32-byte message blocks starting from a private 32-byte
-salt. Parent nodes combine two child digests. Each 64-byte binary encoding is
-padded with 32 zero bytes before calling the actual 96-byte oracle. The padding
-is injective, so the collision reduction retains both input digests.
+## Headline Metrics
 
-The assembly adapter saves the third 32-byte block, zeroes it for the query, and
-restores it afterward. Its call and return add 16 ordinary instructions per
-compression compared with the original baseline. Those instructions are included
-in the cycle claims. Every public oracle call still consumes one query.
+- **Proof bytes:** `69,353`
+- **Commitment cycles (`commitCycles`):** `835,982,693` (one cycle below the promoted `b90a142`; level 18 reads its compression source directly from `x22`, eliminating the redundant level-transition copy to `x21`).
+- **Opening cycles (`openingCycles`):** `89,864` (`37,028` batch prelude + `52,836` `S10` writer, the writer unchanged from `337dbd19`; `−508` cycles). The prelude loop selects one of 48 lanes by `REMU 48` (`RDOpenTile.lean`); records of the incomplete last group are opened afterwards by the previous loop.
+- **Total prover cycles:** `836,072,557`
+- **Scalar product (`proverCycles * proofBytes`):** `57,984,140,045,621` (`−69,353` against `b90a142`)
 
-The claimed bounds for a full commitment and an opening of 128 leaves are:
+## Verification
 
-| Claim | Bound |
-| --- | ---: |
-| Proof bytes | 102,400 |
-| Commitment cycles | 6,375,342,100 |
-| Opening cycles | 48,670 |
-
-The Pareto objectives are `[commitCycles + openingCycles, proofBytes]`.
-
-`programs.json` delivers the three machine images and their ABI. `Solution.lean`
-assembles the complete certificate and proves equality with the generated artifact.
-The supporting `CommitGolfCandidate/` modules prove execution, resource bounds,
-completeness, binding, and hiding for those images. `Padding96*.lean` covers the
-wider input encoding, temporary memory changes, actual instruction trace, and costs.
-
-From the repository root, on a supported Linux verifier host:
-
-```sh
-bash scripts/setup.sh
-python3 scripts/run.py --track commit-golf-96-32-pareto
+```bash
+python3 verifier/check_submission.py submission-commit-golf-96-32-product
+python3 scripts/generate_artifact.py --refresh submission-commit-golf-96-32-product/programs.json
+lake build Solution
 ```
-
-See [RULES.md](../RULES.md) for the trusted contract and verifier requirements.
