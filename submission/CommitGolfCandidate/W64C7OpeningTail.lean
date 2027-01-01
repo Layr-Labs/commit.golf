@@ -4,7 +4,7 @@ import CommitGolfCandidate.W64C7OpeningRunAll
 
 Exports `nonempty_resources`: for every `td` and `p` with `0 < p.card`,
 - `z.exit = .success`, `Artifact.submission.openingSucceeded z = true`,
-- `p.card = 128 → z.cycles ≤ 153471 ∧ (Artifact.submission.readProof z).length ≤ 71544`,
+- `p.card = 128 → z.cycles ≤ 152965 ∧ (Artifact.submission.readProof z).length ≤ 71544`,
 - `z.oracleCalls ≤ 97 * p.card`.
 -/
 namespace CommitGolfCandidate.W64C7.OpenTail

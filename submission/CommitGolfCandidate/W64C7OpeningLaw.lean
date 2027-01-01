@@ -131,7 +131,7 @@ theorem c7_opening_fixed (o : Oracle) (td : Commit.TD) (p : Positions) :
 theorem c7_opening_resources (td : Commit.TD) (p : Positions) (z : Execution)
     (hit : z ∈ support (Artifact.submission.run .opening (td, p))) :
     z.exit = .success ∧ Artifact.submission.openingSucceeded z = true ∧
-      (p.card = BATCH → z.cycles ≤ 153471 ∧ (Artifact.submission.readProof z).length ≤ 71544) ∧
+      (p.card = BATCH → z.cycles ≤ 152965 ∧ (Artifact.submission.readProof z).length ≤ 71544) ∧
       z.oracleCalls ≤ 97 * p.card := by
   by_cases h : p.card = 0
   · obtain ⟨z0, hrun, hex, hok, hc, _⟩ := c7_empty_run td p h

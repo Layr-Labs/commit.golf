@@ -4,7 +4,7 @@ import CommitGolfCandidate.W64C7OpeningStream
 
 - `push_bits_run`: generic `emit_push_bits` (`1 ≤ w ≤ 64`, 13 words if `w = 64`, 15 words if `w < 64`)
 - `init_stream_run`: `op[4098] → [4400..4410) → op[4100]` (`11` cycles)
-- `prop_loop_run`: `op[4620..4631)` (`mark[256..511] → mark[2..255]`, `2,541` cycles)
+- `prop_loop_run`: `op[4620..4631)` (`mark[256..511] → mark[2..255]`, `1,782` cycles)
 - `cap_loop_run`: generic loop for both `cap_d8` (`256..512`, `229`b) and `cap_hi` (`2..256`, `238`b)
 - `flush_loop_run`: `op[4773..4785)` (`packBitsLE` final bytes + `ECALL` exit)
 - `capCostBound_le_9718`: kernel-verified tree DP bound on cap-stage cycles for `k ≤ 128`

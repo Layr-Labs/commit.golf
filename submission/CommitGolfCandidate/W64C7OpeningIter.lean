@@ -6,7 +6,7 @@ Composes:
 `head_inv_post_run` (`22`, `1`) → `chain_run_c7` (`chainCycles i ≤ 279`, `chainCalls i ≤ 34`)
 → `salt4_writer75_run` (`79`, `Has240`) → `bandB_run` (`bandBCyc (bs.length % 64)`).
 
-Exports `nonempty_resources` (`K = 128`: `cycles ≤ 153471`, `proofBytes ≤ 71544`, `calls ≤ 97 * K`).
+Exports `nonempty_resources` (`K = 128`: `cycles ≤ 152965`, `proofBytes ≤ 71544`, `calls ≤ 97 * K`).
 -/
 namespace CommitGolfCandidate.W64C7.OpenIter
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp
@@ -815,7 +815,7 @@ private theorem dispSteps_le_128 (k : Nat) (_hk : k < 128) :
 theorem c7_nonempty_resources_128 (td : Commit.TD) (p : Positions) (nz : 0 < p.card) (hK : p.card ≤ 128) (z : Execution)
     (hit : z ∈ support (Artifact.submission.run .opening (td, p))) :
     z.exit = .success ∧ Artifact.submission.openingSucceeded z = true ∧
-      (p.card = BATCH → z.cycles ≤ 153471 ∧ (Artifact.submission.readProof z).length ≤ 71544) ∧
+      (p.card = BATCH → z.cycles ≤ 152965 ∧ (Artifact.submission.readProof z).length ≤ 71544) ∧
       z.oracleCalls ≤ 97 * p.card := by
   have hrun_eq : Artifact.submission.run .opening (td, p) =
       execute img 549755813888 (W64.Initial.orig td p) true := by
@@ -847,11 +847,11 @@ theorem c7_nonempty_resources_128 (td : Commit.TD) (p : Positions) (nz : 0 < p.c
   obtain ⟨z_loop, hz_loop, rfl⟩ := hz_rep
   obtain ⟨t_end, z_tail, remFuel, cycL, callsL, hinv_end, htf, hz_tail, hz_loop_eq, hcycL, hcallsL⟩ :=
     c7_loop_exec p heap s0 h240 p.card 0 (by omega) [] s0 (IterInv.ofLoopInv hinv0)
-      (afterRep - 21) 12588 (by omega) z_loop hz_loop
+      (afterRep - 21) 12082 (by omega) z_loop hz_loop
   subst hz_loop_eq
-  rw [show remFuel = 12588 + (remFuel - 12588) by omega] at hz_tail
+  rw [show remFuel = 12082 + (remFuel - 12082) by omega] at hz_tail
   obtain ⟨z_fin, hrun_fin, hex_fin, hcyc_fin, hcalls_fin, hx11_fin, hlen_fin, _, _⟩ :=
-    c7_tail_run p nz hK heap t_end t_end _ hinv_end.toLoopInvSelf (remFuel - 12588)
+    c7_tail_run p nz hK heap t_end t_end _ hinv_end.toLoopInvSelf (remFuel - 12082)
   rw [hrun_fin, support_pure, Set.mem_singleton_iff] at hz_tail
   rw [hz_tail]
   have hok_len : (z_fin.state.getReg .x11).toNat ≤ 8959041024 := by
@@ -885,7 +885,7 @@ theorem c7_nonempty_resources_128 (td : Commit.TD) (p : Positions) (nz : 0 < p.c
 theorem c7_nonempty_resources (td : Commit.TD) (p : Positions) (nz : 0 < p.card) (z : Execution)
     (hit : z ∈ support (Artifact.submission.run .opening (td, p))) :
     z.exit = .success ∧ Artifact.submission.openingSucceeded z = true ∧
-      (p.card = BATCH → z.cycles ≤ 153471 ∧ (Artifact.submission.readProof z).length ≤ 71544) ∧
+      (p.card = BATCH → z.cycles ≤ 152965 ∧ (Artifact.submission.readProof z).length ≤ 71544) ∧
       z.oracleCalls ≤ 97 * p.card := by
   by_cases hK : p.card ≤ 128
   · exact c7_nonempty_resources_128 td p nz hK z hit
@@ -921,11 +921,11 @@ theorem c7_nonempty_resources (td : Commit.TD) (p : Positions) (nz : 0 < p.card)
     obtain ⟨z_loop, hz_loop, rfl⟩ := hz_rep
     obtain ⟨t_end, z_tail, remFuel, cycL, callsL, hinv_end, htf, hz_tail, hz_loop_eq, hcycL, hcallsL⟩ :=
       c7_loop_exec p heap s0 h240 p.card 0 (by omega) [] s0 (IterInv.ofLoopInv hinv0)
-        (afterRep - 21) 33468 (by omega) z_loop hz_loop
+        (afterRep - 21) 32962 (by omega) z_loop hz_loop
     subst hz_loop_eq
-    rw [show remFuel = 33468 + (remFuel - 33468) by omega] at hz_tail
+    rw [show remFuel = 32962 + (remFuel - 32962) by omega] at hz_tail
     obtain ⟨z_fin, hrun_fin, hex_fin, hcyc_fin, hcalls_fin, hx11_fin, hlen_fin, _, _⟩ :=
-      c7_tail_run_any p nz heap t_end t_end _ hinv_end.toLoopInvSelf (remFuel - 33468)
+      c7_tail_run_any p nz heap t_end t_end _ hinv_end.toLoopInvSelf (remFuel - 32962)
     rw [hrun_fin, support_pure, Set.mem_singleton_iff] at hz_tail
     rw [hz_tail]
     have hok_len : (z_fin.state.getReg .x11).toNat ≤ 8959041024 := by

@@ -1740,11 +1740,11 @@ theorem c7_nonempty_fixed (o : Oracle) (td : Commit.TD) (p : Positions) (nz : 0 
         simp only [Nat.mul_one] at *
         omega
     exact this p.card 0 (by decide)
-  have hloop_fuel : 33468 + 380 * p.card + bandBTotal (([] : List Bool).length % 64) p.card ≤ afterRep - 21 := by
-    change 33468 + 380 * p.card + bandBTotal 0 p.card ≤ afterRep - 21; omega
+  have hloop_fuel : 32962 + 380 * p.card + bandBTotal (([] : List Bool).length % 64) p.card ≤ afterRep - 21 := by
+    change 32962 + 380 * p.card + bandBTotal 0 p.card ≤ afterRep - 21; omega
   obtain ⟨t_end, remFuel, cycL, callsL, hinv_end, htf, hrun_loop⟩ :=
     c7_loop_fixed o (virtual o td p) p s0 h240 p.card 0 (by omega) [] s0 hinv0
-      (afterRep - 21) 33468 hloop_fuel
+      (afterRep - 21) 32962 hloop_fuel
   let vt := virtual o td p
   let leaves := c7LeavesOf o vt
   let heap := c7HeapOf o vt
@@ -1775,9 +1775,9 @@ theorem c7_nonempty_fixed (o : Oracle) (td : Commit.TD) (p : Positions) (nz : 0 
       (∀ j, j < 488 * p.card →
         z_fin.state.getByte (BitVec.ofNat 64 (proofBaseC7 + j)) =
           t_end.getByte (BitVec.ofNat 64 (proofBaseC7 + j))) := by
-    rw [show remFuel = 33468 + (remFuel - 33468) by omega]
+    rw [show remFuel = 32962 + (remFuel - 32962) by omega]
     obtain ⟨z_fin, hrun_fin, hex_fin, _, _, hx11_fin, hlen_fin, hbytes_fin, hkeep_fin⟩ :=
-      c7_tail_run_any p nz heap t_end t_end _ hinv_end.toLoopInvSelf (remFuel - 33468)
+      c7_tail_run_any p nz heap t_end t_end _ hinv_end.toLoopInvSelf (remFuel - 32962)
     rw [hstream_eq] at hx11_fin hlen_fin hbytes_fin
     exact ⟨z_fin, hrun_fin, hex_fin, hx11_fin, hlen_fin, hbytes_fin, hkeep_fin⟩
   obtain ⟨z_fin, hrun_fin, hex_fin, hx11_fin, hlen_fin, hbytes_fin, hkeep_fin⟩ := htail_res

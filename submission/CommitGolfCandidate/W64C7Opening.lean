@@ -15,9 +15,9 @@ Proves for `Artifact.submission`:
 - `K > 0`: `W64.OpenRun.replay_run` → `OpenPre.epi10_run` (`10`) → `OpenLoops.init_stream_run` (`14`)
   → `K` × (`OpenPre.head_inv_post_run` [`22`, `1` call] → `OpenPre.chain_run_c7` [`≤ 279`, `≤ 34` calls]
            → `OpenPre.salt4_writer75_run` [`79`] → `OpenBandB.bandB_run` [`bandBTotal 0 128 = 23180`])
-  → `OpenLoops.prop_loop_run` (`2288`) → `CapRun.cap_loop_run` (`4631/256/512/37` + `4702/2/256/46`, `≤ 10234`)
+  → `OpenLoops.prop_loop_run` (`1782`) → `CapRun.cap_loop_run` (`4631/256/512/37` + `4702/2/256/46`, `≤ 10234`)
   → `OpenLoops.flush_loop_run` (`≤ 66`).
-- Worst-case `K = 128`: `cycles ≤ 153471`, `proofBytes ≤ 71544`, `oracleCalls ≤ 97 * K` (`86 * K`).
+- Worst-case `K = 128`: `cycles ≤ 152965`, `proofBytes ≤ 71544`, `oracleCalls ≤ 97 * K` (`86 * K`).
 - Exact `fixedOracleRun` output equals `(honestView c7BuilderReal ...).2` under `C7Retained`.
 -/
 namespace CommitGolfCandidate.W64C7.OpenRun
@@ -45,7 +45,7 @@ attribute [local irreducible] ArtifactEncoding.decode execute readBuffer writeBi
 abbrev proofBaseC7 : Nat := 13824430176
 abbrev heapBaseC7 : Nat := 4294971424
 abbrev markBaseC7 : Nat := 4096
-abbrev MAX_OPEN_CYCLES : Nat := 153471
+abbrev MAX_OPEN_CYCLES : Nat := 152965
 abbrev MAX_PROOF_BYTES : Nat := 71544
 
 private def pairCost (ms : Nat → Bool) (u : Nat) : Nat :=
