@@ -92,7 +92,7 @@ private theorem spill_cutA_regs {s : MachineState} {p a b u r : Nat} (o : Oracle
   exact ⟨hp,⟨stable,rfl⟩,c.fast,add,sub,spill_valuesK c.slow c.used size hu hr ge⟩
 
 private theorem tail_cutA_regs (o : Oracle) {p e a b u y r : Nat} {s t : MachineState}
-    (pt : At p t) (code : covers p tailA = true) (bd : p+6 ≤ 30272)
+    (pt : At p t) (code : covers p tailA = true) (bd : p+6 ≤ 38464)
     (hu : u < 64) (small : r < 64) (bw : Window b)
     (stable : Stable s t) (cur : Cursor e b u t) (num : t.getReg .x2 = bv (u+r))
     (size : t.getReg .x11 = 64)
@@ -149,7 +149,7 @@ private theorem tail_cutA_regs (o : Oracle) {p e a b u y r : Nat} {s t : Machine
         exact congrArg (fun x : Word => x >>> (64-u)) x1
 
 theorem tail_cutA (o : Oracle) {p e a b u y r : Nat} {s t : MachineState}
-    (pt : At p t) (code : covers p tailA = true) (bd : p+6 ≤ 30272)
+    (pt : At p t) (code : covers p tailA = true) (bd : p+6 ≤ 38464)
     (hu : u < 64) (small : r < 64) (bw : Window b)
     (stable : Stable s t) (cur : Cursor e b u t) (num : t.getReg .x2 = bv (u+r))
     (size : t.getReg .x11 = 64)
@@ -200,7 +200,7 @@ theorem write_first_valuesA {s : MachineState} {e a b u y d r : Nat}
   rfl
 
 theorem field_cutA (o : Oracle) {p e d a b u y r : Nat} {s : MachineState}
-    (pc : At p s) (cov : covers p (fieldA32 d r) = true) (bd : p+16 ≤ 30272)
+    (pc : At p s) (cov : covers p (fieldA32 d r) = true) (bd : p+16 ≤ 38464)
     (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
     (fit : maskRemainder (s.getMem (bv (y+48))) r = s.getMem (bv (y+48)))
     (c : Cursor e b u s) (ha : e+d = a) (dal : d%8=0) (ds : d+24 < 2048)
@@ -302,7 +302,7 @@ private theorem spill_cutB_regs {s : MachineState} {p a b u r : Nat} (o : Oracle
   exact ⟨hp,⟨stable,rfl,rfl⟩,c.fast,add,sub,spill_valuesB c.slow c.used size hu hr ge⟩
 
 private theorem tail_cutB_regs (o : Oracle) {p e a b u y r : Nat} {s t : MachineState}
-    (pt : At p t) (code : covers p tailB = true) (bd : p+6 ≤ 30272)
+    (pt : At p t) (code : covers p tailB = true) (bd : p+6 ≤ 38464)
     (hu : u < 64) (small : r < 64) (bw : Window b)
     (stable : Stable s t) (cur : CursorX e b u t) (num : t.getReg .x23 = bv (u+r))
     (size : t.getReg .x11 = 64)
@@ -355,7 +355,7 @@ private theorem tail_cutB_regs (o : Oracle) {p e a b u y r : Nat} {s t : Machine
         exact congrArg (fun x : Word => x >>> (64-u)) x1
 
 theorem tail_cutB (o : Oracle) {p e a b u y r : Nat} {s t : MachineState}
-    (pt : At p t) (code : covers p tailB = true) (bd : p+6 ≤ 30272)
+    (pt : At p t) (code : covers p tailB = true) (bd : p+6 ≤ 38464)
     (hu : u < 64) (small : r < 64) (bw : Window b)
     (stable : Stable s t) (cur : CursorX e b u t) (num : t.getReg .x23 = bv (u+r))
     (size : t.getReg .x11 = 64)
@@ -368,7 +368,7 @@ theorem tail_cutB (o : Oracle) {p e a b u y r : Nat} {s t : MachineState}
     fun _ h => ⟨h.1,h.2.1⟩
 
 theorem field_cutB (o : Oracle) {p e d a b u y r : Nat} {s : MachineState}
-    (pc : At p s) (cov : covers p (fieldB d r) = true) (bd : p+16 ≤ 30272)
+    (pc : At p s) (cov : covers p (fieldB d r) = true) (bd : p+16 ≤ 38464)
     (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
     (fit : maskRemainder (s.getMem (bv (y+16))) r = s.getMem (bv (y+16)))
     (c : CursorX e b u s) (ha : e+d = a) (dal : d%8=0) (ds : d+24 < 2048)
@@ -399,7 +399,7 @@ theorem field_cutB (o : Oracle) {p e d a b u y r : Nat} {s : MachineState}
 /-! Stream-level statements. -/
 
 theorem emitA (o : Oracle) {s : MachineState} {lag b p y r : Nat} {fs : Fields} {val : Digest}
-    (pc : At p s) (cov : covers p (fieldA32 lag r) = true) (bd : p+16 ≤ 30272)
+    (pc : At p s) (cov : covers p (fieldA32 lag r) = true) (bd : p+16 ≤ 38464)
     (dal : lag%8=0) (ds : lag+24 < 2048)
     (hr : 0 < r) (small : r < 64) (k64 : s.getReg .x11 = 64) (h : StreamsL lag s b fs)
     (room : Room b (fs++[(192+r,val)])) (hy : s.getReg .x27 = bv y)
@@ -430,7 +430,7 @@ theorem emitA (o : Oracle) {s : MachineState} {lag b p y r : Nat} {fs : Fields} 
   exact extend_field h (by change fastEnd fs - lag + (lag+24) = fastEnd fs + 24; omega) hr small space (by have := bw.2.1; unfold slowEnd at *; omega) al32 e
 
 theorem emitB (o : Oracle) {s : MachineState} {lag b p y r : Nat} {fs : Fields} {val : Digest}
-    (pc : At p s) (cov : covers p (fieldB lag r) = true) (bd : p+16 ≤ 30272)
+    (pc : At p s) (cov : covers p (fieldB lag r) = true) (bd : p+16 ≤ 38464)
     (dal : lag%8=0) (ds : lag+24 < 2048)
     (hr : 0 < r) (small : r < 64) (k64 : s.getReg .x11 = 64) (h : StreamsL lag (shadow s) b fs)
     (room : Room b (fs++[(192+r,val)])) (hy : s.getReg .x3 = bv y)

@@ -289,45 +289,6 @@ theorem vpair_code (r : Nat) (h : r < 32) {p : Nat} (hp : p = variantAt r + 77) 
   subst hp; interval_cases r <;> decide +kernel
 
 def postAt (r : Nat) := variantAt r + 78
-def cacheAt (r : Nat) := postAt r + 47
-
-theorem post_c1 (r : Nat) (h : r < 32) : covers (postAt r) (slotA 80) = true := by
-  unfold postAt variantAt; interval_cases r <;> decide +kernel
-theorem post_op1 (r : Nat) (h : r < 32) : atWord (postAt r+1) = some .ECALL := by
-  unfold postAt variantAt; interval_cases r <;> decide +kernel
-theorem post_tr1 (r : Nat) (h : r < 32) : atWord (postAt r+2) = some (.SH .x12 .x0 22) := by
-  unfold postAt variantAt; interval_cases r <;> decide +kernel
-theorem post_c2 (r : Nat) (h : r < 32) : covers (postAt r+3) (topA 48) = true := by
-  unfold postAt variantAt; interval_cases r <;> decide +kernel
-theorem post_c3 (r : Nat) (h : r < 32) : covers (postAt r+9) tailA = true := by
-  unfold postAt variantAt; interval_cases r <;> decide +kernel
-theorem post_c4 (r : Nat) (h : r < 32) : covers (postAt r+15) (slotB 1536 104) = true := by
-  unfold postAt variantAt; interval_cases r <;> decide +kernel
-theorem post_op2 (r : Nat) (h : r < 32) : atWord (postAt r+17) = some .ECALL := by
-  unfold postAt variantAt; interval_cases r <;> decide +kernel
-theorem post_tr2 (r : Nat) (h : r < 32) : atWord (postAt r+18) = some (.SH .x12 .x0 22) := by
-  unfold postAt variantAt; interval_cases r <;> decide +kernel
-theorem post_c5 (r : Nat) (h : r < 32) : covers (postAt r+19) (topB 48) = true := by
-  unfold postAt variantAt; interval_cases r <;> decide +kernel
-theorem post_c6 (r : Nat) (h : r < 32) : covers (postAt r+25) tailB = true := by
-  unfold postAt variantAt; interval_cases r <;> decide +kernel
-theorem post_root4 (r : Nat) (h : r < 32) : covers (postAt r+31) (setX 1728) = true := by
-  unfold postAt variantAt; interval_cases r <;> decide +kernel
-theorem post_rootA1 (r : Nat) (h : r < 32) : covers (postAt r+32) (slotA 128) = true := by
-  unfold postAt variantAt; interval_cases r <;> decide +kernel
-theorem post_rootAop (r : Nat) (h : r < 32) : atWord (postAt r+33) = some .ECALL := by
-  unfold postAt variantAt; interval_cases r <;> decide +kernel
-theorem post_rootAtr (r : Nat) (h : r < 32) : atWord (postAt r+34) = some (.SH .x12 .x0 22) := by
-  unfold postAt variantAt; interval_cases r <;> decide +kernel
-theorem post_rootA2 (r : Nat) (h : r < 32) : covers (postAt r+35) (topA 48) = true := by
-  unfold postAt variantAt; interval_cases r <;> decide +kernel
-theorem post_rootA3 (r : Nat) (h : r < 32) : covers (postAt r+41) tailA = true := by
-  unfold postAt variantAt; interval_cases r <;> decide +kernel
-theorem cacheAt_code (r : Nat) (h : r < 32) : covers (cacheAt r) cacheCode = true := by
-  unfold cacheAt postAt variantAt; interval_cases r <;> decide +kernel
-theorem cacheAt_jump (r : Nat) (h : r < 32) : atWord (cacheAt r+6) = some (.JALR .x0 .x1 0) := by
-  unfold cacheAt postAt variantAt; interval_cases r <;> decide +kernel
-
 /-- A source address loaded as a constant. -/
 theorem setSrcPlain {p c w : Nat} (cov : covers p (setX c) = true) (cs : c%8=0) (cl : c < 2048) :
     Piece (Ready 0 w) (SrcP w) p (p+1) 0 1 0 := by
@@ -366,39 +327,18 @@ theorem vpair (r : Nat) (hr : r < 32) : Piece Low (fun s => Low s ∧ ∃ x, Roo
   setRootP (p := variantAt r + 47 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2) (vpair_code r hr (by omega)) (by omega) (by have := pair_lt (r/2) (by omega); omega)
     (by have := pair_lt (r/2) (by omega); omega)
 
-theorem pair23At (r : Nat) (hr : r < 32) :
-    Piece (fun s => Low s ∧ ∃ x, RootIn x s) Low (postAt r) (postAt r+31) (48+48) 35 2 :=
-  rootPairP (p := postAt r) (d := 80) (c := 1536)
-    (post_c1 r hr) (post_op1 r hr) (post_tr1 r hr) (post_c2 r hr) (post_c3 r hr)
-    (post_c4 r hr) (post_op2 r hr) (post_tr2 r hr) (post_c5 r hr) (post_c6 r hr)
-    (by unfold postAt variantAt; omega) (by decide) (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide)
-
-theorem root4At (r : Nat) (hr : r < 32) :
-    Piece Low (fun s => Low s ∧ ∃ x, RootIn x s) (postAt r+31) (postAt r+32) 0 1 0 :=
-  setRootP (p := postAt r+31) (c := 1728) (post_root4 r hr) (by decide) (by decide) (by decide)
-
 theorem variantPath (r : Nat) (hr : r < 32) :
     Piece SrcQ' (fun s => Low s ∧ ∃ x, RootIn x s) (variantAt r + 47) (postAt r) 0 87 8 :=
   Piece.join (v3b r hr) (Piece.join (voct r hr) (Piece.join (v4b r hr) (Piece.join (v4c r hr)
     (Piece.join (v4d r hr) (vpair r hr)))))
 end variants
 
-/-- All four lower fields, including the cached height-five sibling, inlined per variant. -/
-theorem lowerPath (r : Nat) (hr : r < 32) :
-    Piece (fun s => SrcQ' s ∧ Consts s) (fun s => (Low s ∧ Consts s) ∧ CachedCursors s)
-    (variantAt r + 47) 3251 192 175 12 :=
-  Piece.join (Piece.keep (Piece.join (variantPath r hr) (Piece.join (pair23At r hr) (root4At r hr))))
-    (pair45 (post_rootA1 r hr) (post_rootAop r hr) (post_rootAtr r hr)
-      (post_rootA2 r hr) (post_rootA3 r hr) (by unfold postAt variantAt; omega)
-      (cacheAt_code r hr) (cacheAt_jump r hr))
+/-! ### The position-specialised record suffix
 
-/-! ### The position-specialised record tail
-
-The slow-stream bit position at word 3251 equals the position at the record start (the four
-lower fields add 192 bits), so `x23` selects one of 64 straight-line tails at words
-`22080 + 128u`. Inside a tail every shift is an immediate, a spill is present exactly when the
-field crosses a word boundary, and `x23` is rewritten once at the end. -/
+The slow-stream bit position at the end of the level-one variant equals the position at the
+record start, so `x23` selects one of 64 regions at words `22080 + 256u`. Inside a region every
+shift is an immediate, a spill is present exactly when the field crosses a word boundary, and
+`x23` is rewritten once at the end. -/
 
 structure CursorS (a b : Nat) (s : MachineState) : Prop where
   fast : s.getReg .x15 = bv a
@@ -665,8 +605,10 @@ theorem high_pieceS {p q n d r : Nat} {i : BitVec 6}
   rw [show p+13+3*((n%64+r)/64) = p+3+10+3*((n%64+r)/64) by omega]
   exact pv
 
-/-- Word `m` (counted without spills) of the tail for position `u`, after `B` slow bits. -/
-def tailAt (u m B : Nat) := 22080 + 128*u + m + 3*((u+B)/64)
+/-- Word `m` (counted without spills) of the tail for position `u`, after `B` slow bits of
+the tail. The tail follows the cached field and the heap index of its region. -/
+def tailAt (u m B : Nat) :=
+  22090 + 256*u + 3*(((u+144)%64+48)/64) + m + 3*((u+B)/64)
 
 theorem tail6_code (u : Nat) (h : u < 64) :
     covers (tailAt u 0 0) (loadA 176 ++ (putS (u%64) ++ slotS (u%64) 46)) = true := by
@@ -790,51 +732,6 @@ theorem tailS (u : Nat) (hu : u < 64) :
     (PieceS.join (tailS10 u hu) (PieceS.join (tailS11 u hu) (PieceS.join (tailS12 u hu)
       (PieceS.join (tailS13 u hu) (tailS14 u hu)))))))
 
-def selS : List Instr := [.SLLI .x1 .x23 9, .ADD .x1 .x1 .x4]
-theorem selS_code : covers 3252 selS = true := by decide +kernel
-theorem selS_jump : atWord 3254 = some (.JALR .x0 .x1 256) := by decide +kernel
-
-theorem selS_ok (s : MachineState) : linearOK s selS := by
-  simp only [selS,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
-    instructionCycles,↓reduceIte,pcSet]; simp
-
-theorem selS_step (s : MachineState) (u : Nat) (hu : u < 64)
-    (sel : s.getReg .x1 = (bv u <<< (9:Nat)) + 92160#64) :
-    ∃ w : Word, ordinaryStep s (.base (.JALR .x0 .x1 256)) = some (s.setPC w) ∧
-      w.toNat = 4096 + 4*(22080+128*u) := by
-  have eq1 : s.getReg .x1 + signExtend12 256 = bv (4096 + 4*(22080+128*u)) := by
-    rw [sel]; interval_cases u <;> decide
-  have eq2 : (bv (4096 + 4*(22080+128*u)) &&& (18446744073709551614#64 : Word)) =
-      bv (4096 + 4*(22080+128*u)) := by
-    interval_cases u <;> decide
-  refine ⟨bv (4096 + 4*(22080+128*u)), ?_, by rw [bv,BitVec.toNat_ofNat,two_pow_64]; omega⟩
-  simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,eq1]
-  have e : (bv (4096 + 4*(22080+128*u)) &&& ~~~(1#64 : Word)) = bv (4096 + 4*(22080+128*u)) := eq2
-  rw [e]
-  rfl
-
-/-- State after the tail dispatch: the selector code followed by the new program counter. -/
-theorem selS_state (s : MachineState) {u : Nat} (hu : u < 64) (x23 : s.getReg .x23 = bv u)
-    (x4 : s.getReg .x4 = 92160#64) :
-    ∃ w : Word, ordinaryStep (seq s selS) (.base (.JALR .x0 .x1 256)) = some ((seq s selS).setPC w) ∧
-      At (22080+128*u) ((seq s selS).setPC w) ∧ Sel s ((seq s selS).setPC w) := by
-  have x1 : (seq s selS).getReg .x1 = (bv u <<< (9:Nat)) + 92160#64 := by
-    change (s.getReg .x23 <<< (9:Nat)) + s.getReg .x4 = _
-    rw [x23,x4]
-  obtain ⟨w,step,hw⟩ := selS_step (seq s selS) u hu x1
-  exact ⟨w,step,hw,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
-    rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
-
-theorem selectS_run {s : MachineState} {u : Nat} (pc : At 3252 s) (hu : u < 64)
-    (x23 : s.getReg .x23 = bv u) (x4 : s.getReg .x4 = 92160#64) :
-    Seg s 3 0 (fun v => At (22080+128*u) v ∧ Sel s v) := by
-  have run := straight pc selS_code (selS_ok s)
-  rw [show price selS = 2 from rfl] at run
-  refine run.bind (a := 1) (b := 0) ?_
-  rintro _ ⟨pt,rfl⟩
-  obtain ⟨w,step,pw,sw⟩ := selS_state s hu x23 x4
-  exact ord pt selS_jump (by simp) step rfl (by decide) ⟨pw,sw⟩
-
 /-- The closing position constant and the jump back to the shared record end. -/
 def endS (u : Nat) : Instr := .ADDI .x23 .x0 (BitVec.ofNat 12 ((u+383)%64))
 
@@ -864,52 +761,503 @@ theorem tail_endS {s : MachineState} {u a b : Nat} (hu : u < 64) (pc : At (tailA
   exact ⟨pv,(endS_stable s u).trans same.stable,(same.reg .x15).trans m15,(same.reg .x22).trans m22,
     (same.reg .x23).trans (endS_x23 s u)⟩
 
-theorem start_pathS {s : MachineState} {a b u : Nat} (pc : At 3251 s)
-    (g : (Low s ∧ Consts s) ∧ CachedCursors s) (cur : Cursor a b u s) :
-    Seg s 1 0 (fun v => At 3252 v ∧
+/-! ### The position-specialised lower fields
+
+The dispatch on the slow position happens once, at the end of the level-one variant. The three
+rebuilt roots (heights two to four) and the cached height-five field are then deposited with
+immediate shifts as well. `x2` keeps the base of the selected region until the cache arm has
+returned, so the roots use `x3` as their shift temporary. -/
+
+/-- The top-word reader of a root and its static deposit. -/
+def topT (u : Nat) : List Instr :=
+  [.LD .x1 .x12 16, .LD .x3 .x12 24, .SD .x12 .x3 16,
+   .SLLI .x3 .x1 (BitVec.ofNat 6 u), .OR .x24 .x24 .x3]
+/-- The copy of the cached height-five node and its static deposit. -/
+def topC (d u : Nat) : List Instr :=
+  [.LD .x1 .x3 0, .SD .x15 .x1 (BitVec.ofNat 12 d), .LD .x1 .x3 8, .SD .x15 .x1 (BitVec.ofNat 12 (d+8)),
+   .LD .x1 .x3 24, .SD .x15 .x1 (BitVec.ofNat 12 (d+16)), .LD .x1 .x3 16,
+   .SLLI .x2 .x1 (BitVec.ofNat 6 u), .OR .x24 .x24 .x2]
+
+theorem spill_okS {s : MachineState} {b u : Nat} (sl : s.getReg .x22 = bv b) (bw : Window b) :
+    linearOK s (spillS u) := by
+  obtain ⟨lo,hi,al⟩ := bw
+  have ok := offset8 (i := 0) (x := 0) sl rfl (by omega) al (by decide)
+  simp (disch := decide) only [spillS,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
+    execInstrBr,pcSet,instructionCycles,MachineState.getReg_setPC,MachineState.getReg_setReg_ne,
+    MachineState.getReg_setReg_eq,getReg_setMem,ok,↓reduceIte]
+  simp
+
+theorem spill_stableS {s : MachineState} {b u : Nat} (sl : s.getReg .x22 = bv b) (bw : Window b) :
+    Stable s (seq s (spillS u)) := by
+  have st : Protect s (s.setMem (s.getReg .x22 + signExtend12 0) (s.getReg .x24)) :=
+    store8 (x := 0) sl rfl (by have := bw.2.1; omega) (by have := bw.1; omega) _
+  exact ⟨st,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+
+/-- A static field: a straight part that stores the fast words and deposits the payload held
+in `x1`, then the spill when the slow word fills. -/
+theorem field_runG {s : MachineState} {p b u r n : Nat} {top : List Instr}
+    (pc : At p s) (cov : covers p (top ++ slotS u r) = true)
+    (len : top.length = n) (cost : price top = n) (ok : linearOK s top)
+    (st : Stable s (seq s top)) (hu : u < 64) (hr : r < 64)
+    (sl : (seq s top).getReg .x22 = bv b) (bw : Window b) :
+    Seg s (n+3*((u+r)/64)) 0 (fun v => At (p+n+3*((u+r)/64)) v ∧ Stable s v ∧
+      v.getReg .x15 = (seq s top).getReg .x15 ∧ v.getReg .x10 = (seq s top).getReg .x10 ∧
+      v.getReg .x2 = (seq s top).getReg .x2 ∧ v.getReg .x27 = (seq s top).getReg .x27 ∧
+      v.getReg .x22 = bv (b+8*((u+r)/64))) := by
+  rw [covers_append,len] at cov
+  have run := straight pc cov.1 ok
+  rw [cost,len] at run
+  refine run.bind (a := 3*((u+r)/64)) (b := 0) ?_
+  rintro _ ⟨pt,rfl⟩
+  by_cases lt : u + r < 64
+  · simp only [Nat.div_eq_of_lt lt,Nat.mul_zero,Nat.add_zero]
+    exact .refl ⟨pt,st,rfl,rfl,rfl,rfl,sl⟩
+  · have one : (u+r)/64 = 1 := by omega
+    simp only [one,Nat.mul_one]
+    have cs : covers (p+n) (spillS u) = true := by
+      have c2 := cov.2
+      rw [slotS,if_neg lt] at c2
+      exact c2
+    apply (straight pt cs (spill_okS sl bw)).imp
+    rintro _ ⟨pv,rfl⟩
+    have add : (seq s top).getReg .x22 + signExtend12 8 = bv (b+8) := by
+      rw [sl]; exact BitVec.ofNat_add_ofNat b 8
+    exact ⟨pv,st.trans (spill_stableS sl bw),rfl,rfl,rfl,rfl,add⟩
+
+theorem topT_ok {s : MachineState} {y : Nat} (u : Nat) (dst : s.getReg .x12 = bv y)
+    (yw : Window y) : linearOK s (topT u) := by
+  obtain ⟨_,hi,al⟩ := yw
+  have r16 := offset8 (i := 16) (x := 16) dst rfl (by omega) al (by decide)
+  have r24 := offset8 (i := 24) (x := 24) dst rfl (by omega) al (by decide)
+  simp (disch := decide) only [topT,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
+    execInstrBr,pcSet,instructionCycles,MachineState.getReg_setPC,MachineState.getReg_setReg_ne,
+    MachineState.getReg_setReg_eq,getReg_setMem,r16,r24,↓reduceIte]
+  simp
+
+theorem topT_frame {s : MachineState} {y : Nat} (u : Nat) (dst : s.getReg .x12 = bv y)
+    (yw : Window y) : Protect s (seq s (topT u)) := by
+  obtain ⟨lo,hi,_⟩ := yw
+  have st : Protect s (s.setMem (s.getReg .x12 + signExtend12 16) (s.getMem (s.getReg .x12 + signExtend12 24))) :=
+    store8 (x := 16) dst rfl (by omega) (by omega) _
+  intro p l h
+  simp (disch := decide) only [seq,topT,List.foldl_cons,List.foldl_nil,execInstrBr,memPC,memReg,
+    MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,getReg_setMem]
+  exact st p l h
+
+theorem topC_ok {s : MachineState} {a d y : Nat} (u : Nat) (h : s.getReg .x15 = bv a)
+    (hy : s.getReg .x3 = bv y) (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (yw : Readable y) :
+    linearOK s (topC d u) := by
+  obtain ⟨hl,yl⟩ := yw
+  have r0 := offset8 (i := 0) (x := 0) hy rfl (by omega) yl (by decide)
+  have r8 := offset8 (i := 8) (x := 8) hy rfl (by omega) yl (by decide)
+  have r16 := offset8 (i := 16) (x := 16) hy rfl (by omega) yl (by decide)
+  have r24 := offset8 (i := 24) (x := 24) hy rfl (by omega) yl (by decide)
+  have w0 : accessValid (s.getReg .x15 + signExtend12 (BitVec.ofNat 12 d)) 8 = true :=
+    fastOk (k := 0) h aw dal ds (by decide) (by decide)
+  have w8 := fastOk (k := 8) h aw dal ds (by decide) (by decide)
+  have w16 := fastOk (k := 16) h aw dal ds (by decide) (by decide)
+  simp (disch := decide) only [topC,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
+    execInstrBr,pcSet,instructionCycles,MachineState.getReg_setPC,MachineState.getReg_setReg_ne,
+    MachineState.getReg_setReg_eq,getReg_setMem,r0,r8,r16,r24,w0,w8,w16,↓reduceIte]
+  simp
+
+theorem topC_frame {s : MachineState} {a d : Nat} (u : Nat) (h : s.getReg .x15 = bv a)
+    (aw : Window (a+d)) (ds : d+24 < 2048) : Protect s (seq s (topC d u)) := by
+  intro p _ lt
+  have ne0 : p ≠ s.getReg .x15 + signExtend12 (BitVec.ofNat 12 d) :=
+    fastNe (k := 0) h aw ds (by decide) lt
+  have ne8 := fastNe (k := 8) h aw ds (by decide) lt
+  have ne16 := fastNe (k := 16) h aw ds (by decide) lt
+  simp (disch := decide) only [seq,topC,List.foldl_cons,List.foldl_nil,execInstrBr,memPC,memReg,
+    MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,getReg_setMem]
+  simp only [memPC,memReg,memFar _ _ ne16,memFar _ _ ne8,memFar _ _ ne0]
+
+/-- A root in a specialised suffix: the slot, the compression, its trim, the top-word reader
+and the static deposit. -/
+theorem rootS_seg {s : MachineState} {p a b v d x : Nat}
+    (pc : At p s) (c1 : covers p (slotA d) = true) (op : atWord (p+1) = some .ECALL)
+    (tr : atWord (p+2) = some (.SH .x12 .x0 22))
+    (c2 : covers (p+3) (topT v ++ slotS v 48) = true)
+    (hv : v < 64) (cur : CursorS a b s) (inp : RootIn x s)
+    (aw : Window (a+d)) (ds : d < 2048) (bw : Window b) :
+    Seg s (15+3*((v+48)/64)) 1 (fun t => At (p+8+3*((v+48)/64)) t ∧ Keep s t ∧
+      t.getReg .x2 = s.getReg .x2 ∧ CursorS a (b+8*((v+48)/64)) t) := by
+  have ok1 : linearOK s (slotA d) := by
+    simp only [slotA,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
+      instructionCycles,↓reduceIte,pcSet]; simp
+  refine ((straight pc c1 ok1).bind (a := 8+(1+(5+3*((v+48)/64)))) (b := 1+(0+0)) ?_).cast
+    (by rw [show price (slotA d) = 1 from rfl]; omega) rfl
+  rintro t ⟨pt,rfl⟩
+  have y12 : (seq s (slotA d)).getReg .x12 = bv (a+d) := slot_value cur.fast ds
+  obtain ⟨wlo,whi,wal⟩ := aw
+  refine (compressP (y := a+d) pt op inp.tag inp.src inp.bytes y12 inp.kind inp.xa wal
+    (by have := inp.xb; omega) wlo (by omega)).bind (a := 1+(5+3*((v+48)/64))) (b := 0+0) ?_
+  rintro t' ⟨pt',g1⟩
+  have y12' : t'.getReg .x12 = bv (a+d) := (g1.reg _).trans y12
+  refine (trimP pt' tr y12' wal wlo (by omega)).bind (a := 5+3*((v+48)/64)) (b := 0) ?_
+  rintro t'' ⟨pt'',g2⟩
+  have g := g1.trans g2
+  have y12'' : t''.getReg .x12 = bv (a+d) := (g.reg _).trans y12
+  have k3 : Stable t'' (seq t'' (topT v)) :=
+    ⟨topT_frame v y12'' ⟨wlo,whi,wal⟩,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have sl : (seq t'' (topT v)).getReg .x22 = bv b := (g.reg .x22).trans cur.slow
+  apply (field_runG (n := 5) pt'' c2 rfl rfl (topT_ok v y12'' ⟨wlo,whi,wal⟩) k3 hv (by decide)
+    sl bw).imp
+  rintro w ⟨pw,sw,w15,_,w2,_,w22⟩
+  have k1 : Keep s (seq s (slotA d)) :=
+    ⟨⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩,rfl⟩
+  refine ⟨?_,k1.trans (g.keepR.trans sw.keepR),w2.trans (g.reg .x2),
+    w15.trans ((g.reg .x15).trans cur.fast),w22⟩
+  rw [show p+8+3*((v+48)/64) = p+3+5+3*((v+48)/64) by omega]
+  exact pw
+
+/-- The source address of the next root, a constant scratch offset. -/
+theorem setS_seg {s : MachineState} {p a b c : Nat} (pc : At p s) (cov : covers p (setX c) = true)
+    (lo : Low s) (cur : CursorS a b s) (cs : c%8=0) (cb : 0+c+64 ≤ 8192) (cl : c < 2048) :
+    Seg s 1 0 (fun t => At (p+1) t ∧ Keep s t ∧ t.getReg .x2 = s.getReg .x2 ∧ CursorS a b t ∧
+      RootIn (0+c) t) := by
+  have ok : linearOK s (setX c) := by
+    simp only [setX,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
+      instructionCycles,↓reduceIte,pcSet]; simp
+  apply (straight pc cov ok).imp
+  rintro _ ⟨pt,rfl⟩
+  have st : Stable s (seq s (setX c)) :=
+    ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have x10 : (seq s (setX c)).getReg .x10 = bv (0+c) := by
+    change s.getReg .x0 + signExtend12 (BitVec.ofNat 12 c) = _
+    rw [lo.base,smallOff (by omega)]; exact BitVec.ofNat_add_ofNat _ _
+  exact ⟨pt,st.keepR,rfl,⟨cur.fast,cur.slow⟩,st.x5.trans lo.tag,x10,st.x11.trans lo.bytes,
+    st.x13.trans lo.kind,by omega,by omega⟩
+
+/-- The cache dispatch, the selected arm with its hash and trim, and the return to the
+continuation of slow position `u`. -/
+theorem cachedS {s : MachineState} {a b u p : Nat} (pc : At p s)
+    (code : covers p cacheCode = true) (jump : atWord (p+6) = some (.JALR .x0 .x1 0))
+    (lo : Low s) (k : Consts s) (cur : CursorS a b s) (hu : u < 64)
+    (x2 : s.getReg .x2 = (bv u <<< (10:Nat)) + 92160#64) (aw : Space a 392) :
+    Seg s 24 1 (fun t => At (contAt u) t ∧ Keep s t ∧ CachedCursors t ∧ CursorS a b t ∧
+      t.getReg .x3 = bv (chosenAt (a+200) (s.getReg .x19).toNat)) := by
+  let i := (s.getReg .x19).toNat
+  let t := cacheState s
+  have hi : i < 16777216 := lo.idx
+  obtain ⟨x,y,r⟩ := cache_regs lo k cur.fast
+  have alo := aw.1
+  have ahi := aw.2.1
+  have aal := aw.2.2
+  have row : Row (twins (i/64)) (a+200) (t.getReg .x6).toNat t := row_any _ _ lo.tag x lo.bytes y lo.kind
+  have dispatch := cache_seg pc code jump k.x4
+  refine (dispatch.bind (a := 8+(1+2)) (b := 1+(0+0)) ?_).cast rfl rfl
+  rintro _ rfl
+  have pt : At (armHash i) t := cache_at s
+  refine (compressP (p := armHash i) pt (arm_hash i) row.tag row.source row.bytes row.dst row.kind
+    (by unfold twins;omega) (by omega) (by unfold twins;omega) (by omega) (by omega)).bind
+    (a := 1+2) (b := 0+0) ?_
+  rintro v ⟨pv,kv⟩
+  refine (trimP pv (arm_sh i) (row.move kv).dst (by omega) (by omega) (by omega)).bind
+    (a := 2) (b := 0) ?_
+  rintro w ⟨pw,kw⟩
+  have keep := kv.trans kw
+  have e19 : w.getReg .x19 = s.getReg .x19 := keep.reg .x19
+  have pw' : At (armHash (w.getReg .x19).toNat + 2) w := by rw [e19]; exact pw
+  have x2w : w.getReg .x2 = (bv u <<< (10:Nat)) + 92160#64 := (keep.reg .x2).trans x2
+  apply (arm_tail hu pw' x2w).seg.imp
+  rintro _ rfl
+  have pj : At (contAt u) (sevenRoute (contAt u) w) :=
+    sevenRoute_at _ (by unfold contAt; omega) w
+  have kr : Keep w (sevenRoute (contAt u) w) :=
+    ⟨⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩,rfl⟩
+  have stR : Stable (sevenRoute (contAt u) w) (sevenRoute (contAt u) w) :=
+    ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  exact ⟨pj,(cache_keep s).trans (keep.keepR.trans kr),
+    cached_cursors lo k keep stR rfl rfl rfl,
+    ⟨(keep.reg .x15).trans cur.fast,(keep.reg .x22).trans cur.slow⟩,(keep.reg .x3).trans r⟩
+
+/-- The cached height-five field: three words copied through `x3`, then the static deposit. -/
+theorem writerS {s : MachineState} {p a b u y : Nat} (pc : At p s)
+    (cov : covers p (topC 152 u ++ slotS u 48) = true) (hu : u < 64) (cur : CursorS a b s)
+    (hy : s.getReg .x3 = bv y) (aw : Space a 392) (bw : Window b) (yw : Readable y) :
+    Seg s (9+3*((u+48)/64)) 0 (fun v => At (p+9+3*((u+48)/64)) v ∧ Stable s v ∧
+      v.getReg .x10 = s.getReg .x10 ∧ v.getReg .x27 = s.getReg .x27 ∧
+      CursorS a (b+8*((u+48)/64)) v) := by
+  have awd : Window (a+152) := aw.field (by decide) (by decide)
+  have st : Stable s (seq s (topC 152 u)) :=
+    ⟨topC_frame u cur.fast awd (by decide),rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have sl : (seq s (topC 152 u)).getReg .x22 = bv b := cur.slow
+  apply (field_runG (n := 9) pc cov rfl rfl
+    (topC_ok u cur.fast hy awd (by decide) (by decide) yw) st hu (by decide) sl bw).imp
+  rintro v ⟨pv,sv,v15,v10,_,v27,v22⟩
+  exact ⟨pv,sv,v10,v27,v15.trans cur.fast,v22⟩
+
+/-- The heap index of the leaf, at the position-specific word before a tail. -/
+theorem tagS {s : MachineState} {p : Nat} (pc : At p s) (code : covers p tagPathC = true)
+    (g : (Low s ∧ Consts s) ∧ CachedCursors s) :
+    Seg s 1 0 (fun v => At (p+1) v ∧
       (TallK v ∧ Six v ∧ CachedCursors v ∧ v.getReg .x5 = 0 ∧ v.getReg .x13 = 0) ∧
-      Rest s v ∧ Cursor a b u v) := by
+      Rest s v ∧ v.getReg .x15 = s.getReg .x15 ∧ v.getReg .x22 = s.getReg .x22) := by
   have ok : linearOK s tagPathC := by
     simp only [tagPathC,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
-  have code : covers 3251 tagPathC = true := by decide +kernel
   apply (straight pc code ok).imp
-  rintro _ ⟨p,rfl⟩
+  rintro _ ⟨pt,rfl⟩
   obtain ⟨⟨g,k⟩,base⟩ := g
-  refine ⟨p,⟨⟨⟨g.trap,?_⟩,g.bytes,k.1,k.2.1,k.x7⟩,⟨g.idx,k.x4,k.x8⟩,base,g.tag,g.kind⟩,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,cur.fast,cur.slow,cur.used⟩
+  refine ⟨pt,⟨⟨⟨g.trap,?_⟩,g.bytes,k.1,k.2.1,k.x7⟩,⟨g.idx,k.x4,k.x8⟩,base,g.tag,g.kind⟩,
+    ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl⟩
   change (s.getReg .x30 + s.getReg .x19).toNat < _
   rw [BitVec.toNat_add,k.x30,BitVec.toNat_ofNat,two_pow_64]
   have := g.idx;omega
 
-/-- The retained path: the heap index, the dispatch on the slow position, one specialised
-tail and the closing position constant. -/
-theorem upperPathS {s : MachineState} {a b u : Nat} (pc : At 3251 s)
-    (g : (Low s ∧ Consts s) ∧ CachedCursors s) (cur : Cursor a b u s) (hu : u < 64)
-    (aw : Space a 392) (bw : Space b (8*((u+383)/64))) :
-    Seg s (120+3*((u+383)/64)) 1 (fun v => At 3422 v ∧ TallK v ∧ Rest s v ∧
-      Cursor a (b+8*((u+383)/64)) ((u+383)%64) v) := by
+/-! Words of a region. The three roots and the cache dispatch start at `suffAt u 0 0`; the
+cached field, the heap index and the tail start at `contAt u`. `B` counts the slow bits
+written since the record start. -/
+def suffAt (u m B : Nat) := 22240 + 256*u + m + 3*((u+B)/64)
+def tagAt (u : Nat) := 22089 + 256*u + 3*(((u+144)%64+48)/64)
+
+theorem suff1_slot (u : Nat) (h : u < 64) : covers (suffAt u 0 0) (slotA 80) = true := by
+  unfold suffAt; interval_cases u <;> decide +kernel
+theorem suff1_call (u : Nat) (h : u < 64) : atWord (suffAt u 0 0 + 1) = some .ECALL := by
+  unfold suffAt; interval_cases u <;> decide +kernel
+theorem suff1_trim (u : Nat) (h : u < 64) :
+    atWord (suffAt u 0 0 + 2) = some (.SH .x12 .x0 22) := by
+  unfold suffAt; interval_cases u <;> decide +kernel
+theorem suff1_top (u : Nat) (h : u < 64) :
+    covers (suffAt u 0 0 + 3) (topT (u%64) ++ slotS (u%64) 48) = true := by
+  unfold suffAt; interval_cases u <;> decide +kernel
+theorem suff2_set (u : Nat) (h : u < 64) : covers (suffAt u 8 48) (setX 1536) = true := by
+  unfold suffAt; interval_cases u <;> decide +kernel
+theorem suff2_slot (u : Nat) (h : u < 64) : covers (suffAt u 9 48) (slotA 104) = true := by
+  unfold suffAt; interval_cases u <;> decide +kernel
+theorem suff2_call (u : Nat) (h : u < 64) : atWord (suffAt u 9 48 + 1) = some .ECALL := by
+  unfold suffAt; interval_cases u <;> decide +kernel
+theorem suff2_trim (u : Nat) (h : u < 64) :
+    atWord (suffAt u 9 48 + 2) = some (.SH .x12 .x0 22) := by
+  unfold suffAt; interval_cases u <;> decide +kernel
+theorem suff2_top (u : Nat) (h : u < 64) :
+    covers (suffAt u 9 48 + 3) (topT ((u+48)%64) ++ slotS ((u+48)%64) 48) = true := by
+  unfold suffAt; interval_cases u <;> decide +kernel
+theorem suff3_set (u : Nat) (h : u < 64) : covers (suffAt u 17 96) (setX 1728) = true := by
+  unfold suffAt; interval_cases u <;> decide +kernel
+theorem suff3_slot (u : Nat) (h : u < 64) : covers (suffAt u 18 96) (slotA 128) = true := by
+  unfold suffAt; interval_cases u <;> decide +kernel
+theorem suff3_call (u : Nat) (h : u < 64) : atWord (suffAt u 18 96 + 1) = some .ECALL := by
+  unfold suffAt; interval_cases u <;> decide +kernel
+theorem suff3_trim (u : Nat) (h : u < 64) :
+    atWord (suffAt u 18 96 + 2) = some (.SH .x12 .x0 22) := by
+  unfold suffAt; interval_cases u <;> decide +kernel
+theorem suff3_top (u : Nat) (h : u < 64) :
+    covers (suffAt u 18 96 + 3) (topT ((u+96)%64) ++ slotS ((u+96)%64) 48) = true := by
+  unfold suffAt; interval_cases u <;> decide +kernel
+theorem suffC_code (u : Nat) (h : u < 64) : covers (suffAt u 26 144) cacheCode = true := by
+  unfold suffAt; interval_cases u <;> decide +kernel
+theorem suffC_jump (u : Nat) (h : u < 64) :
+    atWord (suffAt u 26 144 + 6) = some (.JALR .x0 .x1 0) := by
+  unfold suffAt; interval_cases u <;> decide +kernel
+theorem cont_code (u : Nat) (h : u < 64) :
+    covers (contAt u) (topC 152 ((u+144)%64) ++ slotS ((u+144)%64) 48) = true := by
+  unfold contAt; interval_cases u <;> decide +kernel
+theorem tag_code (u : Nat) (h : u < 64) : covers (tagAt u) tagPathC = true := by
+  unfold tagAt; interval_cases u <;> decide +kernel
+
+/-- Inside a suffix `x2` holds the base of the region selected by the slow position. -/
+def BaseU (u : Nat) (s : MachineState) : Prop :=
+  s.getReg .x2 = (bv u <<< (10:Nat)) + 92160#64
+def RootU (u : Nat) (s : MachineState) : Prop :=
+  ((Low s ∧ ∃ x, RootIn x s) ∧ Consts s) ∧ BaseU u s
+def LowU (u : Nat) (s : MachineState) : Prop := (Low s ∧ Consts s) ∧ BaseU u s
+/-- After the arm: the cursors of the cached writers and the source of the height-five field. -/
+def CachedU (s : MachineState) : Prop :=
+  ((Low s ∧ Consts s) ∧ CachedCursors s) ∧ ∃ y, s.getReg .x3 = bv y ∧ Readable y
+
+theorem PieceS.shift {P Q : MachineState → Prop} {p q n m bits cost calls : Nat}
+    (h : PieceS P Q p q n bits cost calls) (e : m%64 = n%64) :
+    PieceS P Q p q m bits cost calls := by
+  intro s a b pc pre cur aw bw
+  rw [e] at bw ⊢
+  exact h pc pre cur aw bw
+
+/-- A rebuilt root of a suffix as a piece. -/
+theorem rootPS {u p q n v d : Nat}
+    (c1 : covers p (slotA d) = true) (op : atWord (p+1) = some .ECALL)
+    (tr : atWord (p+2) = some (.SH .x12 .x0 22))
+    (c2 : covers (p+3) (topT v ++ slotS v 48) = true)
+    (hn : n%64 = v) (hq : q = p+8+3*((v+48)/64)) (dd : d+24 ≤ 392) (dal : d%8=0) :
+    PieceS (RootU u) (LowU u) p q n 48 15 1 := by
+  intro s a b pc g cur aw bw
+  obtain ⟨⟨⟨lo,x,inp⟩,k⟩,base⟩ := g
+  subst hq
+  rw [hn] at bw ⊢
+  have hv : v < 64 := by rw [← hn]; exact Nat.mod_lt _ (by decide)
+  apply (rootS_seg pc c1 op tr c2 hv cur inp (aw.field dd dal) (by omega) bw.front).imp
+  rintro t ⟨pt,kt,x2,ct⟩
+  exact ⟨pt,⟨⟨lo.keep kt,k.move kt.save.rest⟩,x2.trans base⟩,kt.save.rest,ct⟩
+
+/-- A constant source address as a piece. -/
+theorem setPS {u p n c : Nat} (cov : covers p (setX c) = true) (cs : c%8=0)
+    (cb : 0+c+64 ≤ 8192) (cl : c < 2048) :
+    PieceS (LowU u) (RootU u) p (p+1) n 0 1 0 := by
+  intro s a b pc g cur aw bw
+  obtain ⟨⟨lo,k⟩,base⟩ := g
+  have z : n%64/64 = 0 := by omega
+  simp only [Nat.add_zero,z,Nat.mul_zero]
+  apply (setS_seg pc cov lo cur cs cb cl).imp
+  rintro t ⟨pt,kt,x2,ct,inp⟩
+  exact ⟨pt,⟨⟨⟨lo.keep kt,_,inp⟩,k.move kt.save.rest⟩,x2.trans base⟩,kt.save.rest,ct⟩
+
+/-- The cache dispatch and the arm as a piece ending at the continuation. -/
+theorem cachedPS {u p n : Nat} (hu : u < 64) (code : covers p cacheCode = true)
+    (jump : atWord (p+6) = some (.JALR .x0 .x1 0)) :
+    PieceS (LowU u) CachedU p (contAt u) n 0 24 1 := by
+  intro s a b pc g cur aw bw
+  obtain ⟨⟨lo,k⟩,base⟩ := g
+  have z : n%64/64 = 0 := by omega
+  simp only [Nat.add_zero,z,Nat.mul_zero]
+  have hi : (s.getReg .x19).toNat < 16777216 := lo.idx
+  have alo := aw.1
+  have ahi := aw.2.1
+  have aal := aw.2.2
+  have read : Readable (chosenAt (a+200) (s.getReg .x19).toNat) := by
+    unfold chosenAt Readable spare; split <;> constructor <;> omega
+  apply (cachedS pc code jump lo k cur hu base aw).imp
+  rintro t ⟨pt,kt,cc,ct,x3⟩
+  exact ⟨pt,⟨⟨⟨lo.keep kt,k.move kt.save.rest⟩,cc⟩,_,x3,read⟩,kt.save.rest,ct⟩
+
+/-- The cached height-five field as a piece. -/
+theorem writerPS {u n : Nat} (hu : u < 64) (hn : n%64 = (u+144)%64) :
+    PieceS CachedU (fun s => (Low s ∧ Consts s) ∧ CachedCursors s) (contAt u) (tagAt u) n 48 9 0 := by
+  intro s a b pc g cur aw bw
+  obtain ⟨⟨⟨lo,k⟩,base⟩,y,hy,yr⟩ := g
+  rw [hn] at bw ⊢
+  apply (writerS pc (cont_code u hu) (Nat.mod_lt _ (by decide)) cur hy aw bw.front yr).imp
+  rintro v ⟨pv,sv,v10,v27,cv⟩
+  refine ⟨?_,⟨⟨lo.keep sv.keepR,k.move sv.rest⟩,
+    ⟨base.1.move sv v10 (cv.fast.trans cur.fast.symm),by rw [v27,sv.x19]; exact base.2⟩⟩,
+    sv.rest,cv⟩
+  rw [show tagAt u = contAt u + 9 + 3*(((u+144)%64+48)/64) by unfold tagAt contAt; omega]
+  exact pv
+
+/-- The heap index as a piece. -/
+theorem tagPS {u n : Nat} (hu : u < 64) :
+    PieceS (fun s => (Low s ∧ Consts s) ∧ CachedCursors s)
+      (fun s => TallK s ∧ Six s ∧ CachedCursors s ∧ s.getReg .x5 = 0 ∧ s.getReg .x13 = 0)
+      (tagAt u) (tagAt u + 1) n 0 1 0 := by
+  intro s a b pc g cur aw bw
+  have z : n%64/64 = 0 := by omega
+  simp only [Nat.add_zero,z,Nat.mul_zero]
+  apply (tagS pc (tag_code u hu) g).imp
+  rintro v ⟨pv,gv,rv,v15,v22⟩
+  exact ⟨pv,gv,rv,v15.trans cur.fast,v22.trans cur.slow⟩
+
+theorem PieceS.to {P Q : MachineState → Prop} {p q q' n bits cost calls : Nat}
+    (h : PieceS P Q p q n bits cost calls) (e : q = q') : PieceS P Q p q' n bits cost calls :=
+  e ▸ h
+
+/-- The whole record suffix for slow position `u`: three rebuilt roots, the cached field, the
+heap index and the nine retained heights, every deposit with an immediate shift. -/
+theorem suffixS (u : Nat) (hu : u < 64) :
+    PieceS (RootU u) TallK (suffAt u 0 0) (tailAt u 107 383) u 575 195 5 :=
+  PieceS.join (rootPS (u := u) (p := suffAt u 0 0) (q := suffAt u 8 48) (n := u) (v := u%64) (d := 80)
+      (suff1_slot u hu) (suff1_call u hu) (suff1_trim u hu) (suff1_top u hu)
+      rfl (by unfold suffAt; omega) (by decide) (by decide))
+  (PieceS.join (PieceS.to (setPS (u := u) (p := suffAt u 8 48) (n := u+48) (c := 1536) (suff2_set u hu)
+      (by decide) (by decide) (by decide)) (show suffAt u 8 48 + 1 = suffAt u 9 48 by unfold suffAt; omega))
+  (PieceS.join (rootPS (u := u) (p := suffAt u 9 48) (q := suffAt u 17 96) (n := u+48+0)
+      (v := (u+48)%64) (d := 104)
+      (suff2_slot u hu) (suff2_call u hu) (suff2_trim u hu) (suff2_top u hu)
+      (by omega) (by unfold suffAt; omega) (by decide) (by decide))
+  (PieceS.join (PieceS.to (setPS (u := u) (p := suffAt u 17 96) (n := u+48+0+48) (c := 1728) (suff3_set u hu)
+      (by decide) (by decide) (by decide)) (show suffAt u 17 96 + 1 = suffAt u 18 96 by unfold suffAt; omega))
+  (PieceS.join (rootPS (u := u) (p := suffAt u 18 96) (q := suffAt u 26 144) (n := u+48+0+48+0)
+      (v := (u+96)%64) (d := 128)
+      (suff3_slot u hu) (suff3_call u hu) (suff3_trim u hu) (suff3_top u hu)
+      (by omega) (by unfold suffAt; omega) (by decide) (by decide))
+  (PieceS.join (cachedPS (n := u+48+0+48+0+48) hu (suffC_code u hu) (suffC_jump u hu))
+  (PieceS.join (writerPS (n := u+48+0+48+0+48+0) hu (by omega))
+  (PieceS.join (PieceS.to (tagPS (u := u) (n := u+48+0+48+0+48+0+48) hu)
+      (show tagAt u + 1 = tailAt u 0 0 by unfold tagAt tailAt; omega))
+    (PieceS.shift (m := u+48+0+48+0+48+0+48+0) (tailS u hu) (by omega)))))))))
+
+/-- The dispatch at the end of a level-one variant: `x2` becomes the base of the region for
+the slow position and stays there until the cache arm has returned. -/
+def selU : List Instr := [.SLLI .x2 .x23 10, .ADD .x2 .x2 .x4]
+theorem selU_code (r : Nat) (h : r < 32) : covers (postAt r) selU = true := by
+  unfold postAt variantAt; interval_cases r <;> decide +kernel
+theorem selU_jump (r : Nat) (h : r < 32) : atWord (postAt r + 2) = some (.JALR .x0 .x2 896) := by
+  unfold postAt variantAt; interval_cases r <;> decide +kernel
+
+theorem selU_ok (s : MachineState) : linearOK s selU := by
+  simp only [selU,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
+    instructionCycles,↓reduceIte,pcSet]; simp
+
+theorem selU_step (s : MachineState) (u : Nat) (hu : u < 64)
+    (sel : s.getReg .x2 = (bv u <<< (10:Nat)) + 92160#64) :
+    ∃ w : Word, ordinaryStep s (.base (.JALR .x0 .x2 896)) = some (s.setPC w) ∧
+      w.toNat = 4096 + 4*(22240+256*u) := by
+  have eq1 : s.getReg .x2 + signExtend12 896 = bv (4096 + 4*(22240+256*u)) := by
+    rw [sel]; interval_cases u <;> decide
+  have eq2 : (bv (4096 + 4*(22240+256*u)) &&& (18446744073709551614#64 : Word)) =
+      bv (4096 + 4*(22240+256*u)) := by
+    interval_cases u <;> decide
+  refine ⟨bv (4096 + 4*(22240+256*u)), ?_, by rw [bv,BitVec.toNat_ofNat,two_pow_64]; omega⟩
+  simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,eq1]
+  have e : (bv (4096 + 4*(22240+256*u)) &&& ~~~(1#64 : Word)) = bv (4096 + 4*(22240+256*u)) := eq2
+  rw [e]
+  rfl
+
+/-- What the dispatch keeps. -/
+structure SelU (u : Nat) (s v : MachineState) : Prop where
+  keep : Keep s v
+  x10 : v.getReg .x10 = s.getReg .x10
+  x15 : v.getReg .x15 = s.getReg .x15
+  x22 : v.getReg .x22 = s.getReg .x22
+  base : BaseU u v
+
+theorem selU_state (s : MachineState) {u : Nat} (hu : u < 64) (x23 : s.getReg .x23 = bv u)
+    (x4 : s.getReg .x4 = 92160#64) :
+    ∃ w : Word, ordinaryStep (seq s selU) (.base (.JALR .x0 .x2 896)) = some ((seq s selU).setPC w) ∧
+      At (suffAt u 0 0) ((seq s selU).setPC w) ∧ SelU u s ((seq s selU).setPC w) := by
+  have x2 : (seq s selU).getReg .x2 = (bv u <<< (10:Nat)) + 92160#64 := by
+    change (s.getReg .x23 <<< (10:Nat)) + s.getReg .x4 = _
+    rw [x23,x4]
+  obtain ⟨w,step,hw⟩ := selU_step (seq s selU) u hu x2
+  have pw : At (suffAt u 0 0) ((seq s selU).setPC w) := by
+    rw [show suffAt u 0 0 = 22240+256*u by unfold suffAt; omega]; exact hw
+  exact ⟨w,step,pw,
+    ⟨⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩,rfl⟩,
+    rfl,rfl,rfl,x2⟩
+
+theorem selectU_run {s : MachineState} {u r : Nat} (hr : r < 32) (pc : At (postAt r) s)
+    (hu : u < 64) (x23 : s.getReg .x23 = bv u) (x4 : s.getReg .x4 = 92160#64) :
+    Seg s 3 0 (fun v => At (suffAt u 0 0) v ∧ SelU u s v) := by
+  have run := straight pc (selU_code r hr) (selU_ok s)
+  rw [show price selU = 2 from rfl] at run
+  refine run.bind (a := 1) (b := 0) ?_
+  rintro _ ⟨pt,rfl⟩
+  obtain ⟨w,step,pw,sw⟩ := selU_state s hu x23 x4
+  exact ord pt (selU_jump r hr) (by simp) step rfl (by decide) ⟨pw,sw⟩
+
+/-- Everything after the level-one variant: the dispatch on the slow position, the suffix for
+that position and the closing position constant. -/
+theorem upperPathW {s : MachineState} {a b u r : Nat} (hr : r < 32) (pc : At (postAt r) s)
+    (g : (Low s ∧ ∃ x, RootIn x s) ∧ Consts s) (cur : Cursor a b u s) (hu : u < 64)
+    (aw : Space a 392) (bw : Space b (8*((u+575)/64))) :
+    Seg s (200+3*((u+575)/64)) 5 (fun v => At 3422 v ∧ TallK v ∧ Rest s v ∧
+      Cursor a (b+8*((u+575)/64)) ((u+575)%64) v) := by
   have um : u%64 = u := Nat.mod_eq_of_lt hu
-  refine ((start_pathS pc g cur).bind (a := 3+((114+3*((u%64+383)/64))+2)) (b := 0+(1+0)) ?_).cast
+  obtain ⟨⟨lo,x,inp⟩,k⟩ := g
+  refine ((selectU_run hr pc hu cur.used k.x4).bind (a := (195+3*((u%64+575)/64))+2) (b := 5+0) ?_).cast
     (by omega) rfl
-  rintro t ⟨pt,⟨gt,six,base,tag,kind⟩,rt,ct⟩
-  refine (selectS_run pt hu ct.used six.2.1).bind (a := (114+3*((u%64+383)/64))+2) (b := 1+0) ?_
   rintro v ⟨pv,sel⟩
-  have sv := sel.stable
-  have gv : TallK v := sv.tallK gt
-  have ix : Six v := ⟨by rw [sv.x19]; exact six.1,
-    (congrArg (fun w : Word × Word × Word × Word × Word × Word => w.1) sv.hi).trans six.2.1,
-    (congrArg (fun w : Word × Word × Word × Word × Word × Word => w.2.2.2.1) sv.hi).trans six.2.2⟩
-  have cv : CursorS a b v := ⟨sel.x15.trans ct.fast,sel.x22.trans ct.slow⟩
-  have basev : CachedCursors v :=
-    ⟨base.1.move sv sel.x10 sel.x15,by rw [sel.x27,sv.x19]; exact base.2⟩
-  have pv : At (tailAt u 0 0) v := by
-    rw [show tailAt u 0 0 = 22080+128*u by unfold tailAt; omega]; exact pv
-  refine (tailS u hu pv ⟨gv,ix,basev,sv.x5.trans tag,sv.x13.trans kind⟩ cv aw
-    (by rw [um]; exact bw)).bind (a := 2) (b := 0) ?_
+  have kv := sel.keep
+  have gv : RootU u v :=
+    ⟨⟨⟨lo.keep kv,x,⟨kv.x5.trans inp.tag,sel.x10.trans inp.src,kv.save.x11.trans inp.bytes,
+      kv.save.x13.trans inp.kind,inp.xa,inp.xb⟩⟩,k.move kv.save.rest⟩,sel.base⟩
+  have cv : CursorS a b v := ⟨sel.x15.trans cur.fast,sel.x22.trans cur.slow⟩
+  refine (suffixS u hu pv gv cv aw (by rw [um]; exact bw)).bind (a := 2) (b := 0) ?_
   rintro w ⟨pw,gw,rw',cw⟩
   apply (tail_endS hu pw cw).imp
   rintro z ⟨pz,sz,cz⟩
   rw [um] at cz
-  exact ⟨pz,sz.tallK gw,rt.trans (sv.rest.trans (rw'.trans sz.rest)),cz⟩
+  refine ⟨pz,sz.tallK gw,kv.save.rest.trans (rw'.trans sz.rest),?_⟩
+  rw [show (u+575)%64 = (u+383)%64 by omega]
+  exact cz
 
 end C19B.Op

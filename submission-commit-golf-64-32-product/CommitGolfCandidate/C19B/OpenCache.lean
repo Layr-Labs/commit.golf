@@ -43,8 +43,8 @@ theorem cache_ok (s : MachineState) : linearOK s cacheCode := by
   simp only [cacheCode,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
     instructionCycles,↓reduceIte,pcSet]; simp
 
-/-- Actual path from the indirect jump at word 3206 into one of eight arms
-at words 22016+8k, and after the arm's hash back to word 3235. Every step
+/-- Actual path from the indirect jump into one of eight arms at words 22016+8k, and
+after the arm's hash back to the continuation of the slow position. Every step
 has a checked ROM word, a concrete RV64 transition and unit cost. -/
 inductive CacheWalk : MachineState → MachineState → Nat → Prop where
   | done {s : MachineState} : CacheWalk s s 0
@@ -78,10 +78,11 @@ def cacheRoute (s : MachineState) : MachineState :=
 def cacheState (s : MachineState) := cacheRoute (seq s cacheCode)
 
 /-- After the arm's hash and trim: `x10` becomes the opposite 128-leaf block,
-the height-seven source, and the arm jumps back to the shared writers. -/
-def sevenRoute (s : MachineState) : MachineState :=
+the height-seven source, and the arm returns to word `q`, the continuation selected by the
+slow-stream position. -/
+def sevenRoute (q : Nat) (s : MachineState) : MachineState :=
   (s.setReg .x10 (if (s.getReg .x19).toNat/128%2 = 0 then s.getReg .x6 + s.getReg .x4
-    else s.getReg .x6 - s.getReg .x4)).setPC (17036#64)
+    else s.getReg .x6 - s.getReg .x4)).setPC (bv (4096+4*q))
 
 private theorem cacheMask (x : Word) :
     x &&& signExtend12 224 = bv (32*(x.toNat/32%8)) := by
@@ -337,164 +338,85 @@ theorem cache_seg {s : MachineState} {p : Nat} (pc : At p s)
   rintro _ ⟨pt,rfl⟩
   exact (cache_walk s pt jump x4).seg
 
-private theorem armT0 (s : MachineState) (pc : At 22021 s)
-    (top : (s.getReg .x19).toNat/128%2 = 0) : CacheWalk s (sevenRoute s) 2 := by
-  have hpc : s.pc = 92180#64 := by apply BitVec.eq_of_toNat_eq; exact pc
-  let u := (s.setReg .x10 (s.getReg .x6 + s.getReg .x4)).setPC (92184#64)
-  have first : ordinaryStep s (.base (.ADD .x10 .x6 .x4)) = some u := by
-    simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,hpc]; rfl
-  have land : (92184#64 : Word) + signExtend21 2022004 = 17036#64 := by decide +kernel
-  have jump : ordinaryStep u (.base (.JAL .x0 2022004)) = some (u.setPC 17036) :=
-    congrArg (fun q => some (u.setPC q)) land
-  have finish : ordinaryStep u (.base (.JAL .x0 2022004)) = some (sevenRoute s) := by
-    rw [jump]
-    simp (disch := decide) only [sevenRoute,top,↓reduceIte,u,cachePC]
-    <;> rfl
-  refine CacheWalk.step (n := 1) (i := .ADD .x10 .x6 .x4) (v := u) pc (by decide +kernel) (by simp) first rfl ?_
-  exact CacheWalk.step (n := 0) (p := 22022) (i := .JAL .x0 2022004)
-    rfl (by decide +kernel) (by simp) finish rfl CacheWalk.done
+/-- First word of the record continuation for slow position `u`: the arm returns there. -/
+def contAt (u : Nat) := 22080 + 256*u
 
-private theorem armT1 (s : MachineState) (pc : At 22029 s)
-    (top : (s.getReg .x19).toNat/128%2 = 0) : CacheWalk s (sevenRoute s) 2 := by
-  have hpc : s.pc = 92212#64 := by apply BitVec.eq_of_toNat_eq; exact pc
-  let u := (s.setReg .x10 (s.getReg .x6 + s.getReg .x4)).setPC (92216#64)
-  have first : ordinaryStep s (.base (.ADD .x10 .x6 .x4)) = some u := by
-    simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,hpc]; rfl
-  have land : (92216#64 : Word) + signExtend21 2021972 = 17036#64 := by decide +kernel
-  have jump : ordinaryStep u (.base (.JAL .x0 2021972)) = some (u.setPC 17036) :=
-    congrArg (fun q => some (u.setPC q)) land
-  have finish : ordinaryStep u (.base (.JAL .x0 2021972)) = some (sevenRoute s) := by
-    rw [jump]
-    simp (disch := decide) only [sevenRoute,top,↓reduceIte,u,cachePC]
-    <;> rfl
-  refine CacheWalk.step (n := 1) (i := .ADD .x10 .x6 .x4) (v := u) pc (by decide +kernel) (by simp) first rfl ?_
-  exact CacheWalk.step (n := 0) (p := 22030) (i := .JAL .x0 2021972)
-    rfl (by decide +kernel) (by simp) finish rfl CacheWalk.done
+theorem sevenRoute_at (q : Nat) (hq : q < 1000000) (s : MachineState) : At q (sevenRoute q s) := by
+  change (bv (4096+4*q)).toNat = 4096+4*q
+  rw [bv,BitVec.toNat_ofNat,two_pow_64]; omega
 
-private theorem armT2 (s : MachineState) (pc : At 22037 s)
-    (top : (s.getReg .x19).toNat/128%2 = 0) : CacheWalk s (sevenRoute s) 2 := by
-  have hpc : s.pc = 92244#64 := by apply BitVec.eq_of_toNat_eq; exact pc
-  let u := (s.setReg .x10 (s.getReg .x6 + s.getReg .x4)).setPC (92248#64)
-  have first : ordinaryStep s (.base (.ADD .x10 .x6 .x4)) = some u := by
-    simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,hpc]; rfl
-  have land : (92248#64 : Word) + signExtend21 2021940 = 17036#64 := by decide +kernel
-  have jump : ordinaryStep u (.base (.JAL .x0 2021940)) = some (u.setPC 17036) :=
-    congrArg (fun q => some (u.setPC q)) land
-  have finish : ordinaryStep u (.base (.JAL .x0 2021940)) = some (sevenRoute s) := by
-    rw [jump]
-    simp (disch := decide) only [sevenRoute,top,↓reduceIte,u,cachePC]
-    <;> rfl
-  refine CacheWalk.step (n := 1) (i := .ADD .x10 .x6 .x4) (v := u) pc (by decide +kernel) (by simp) first rfl ?_
-  exact CacheWalk.step (n := 0) (p := 22038) (i := .JAL .x0 2021940)
-    rfl (by decide +kernel) (by simp) finish rfl CacheWalk.done
+/-- The end of an arm of the lower block half: the opposite block, then the return through
+`x2`, which still holds the base of the region selected by the slow-stream position. -/
+private theorem armAdd (s : MachineState) {p q : Nat} (pc : At p s) (hp : p < 100000)
+    (op0 : atWord p = some (.ADD .x10 .x6 .x4)) (op1 : atWord (p+1) = some (.JALR .x0 .x2 256))
+    (sum : s.getReg .x2 + signExtend12 256 = bv (4096+4*q))
+    (even : (bv (4096+4*q) &&& (18446744073709551614#64 : Word)) = bv (4096+4*q))
+    (top : (s.getReg .x19).toNat/128%2 = 0) : CacheWalk s (sevenRoute q s) 2 := by
+  obtain ⟨u,hu⟩ : ∃ u, u = execInstrBr s (.ADD .x10 .x6 .x4) := ⟨_,rfl⟩
+  have pu : At (p+1) u := by rw [hu]; exact pc_next pc (by omega)
+  have eq1 : u.getReg .x2 + signExtend12 256 = bv (4096+4*q) := by rw [hu]; exact sum
+  have jump : ordinaryStep u (.base (.JALR .x0 .x2 256)) = some (u.setPC (bv (4096+4*q))) := by
+    simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,eq1]
+    have e : (bv (4096+4*q) &&& ~~~(1#64 : Word)) = bv (4096+4*q) := even
+    rw [e]
+    rfl
+  have fin : u.setPC (bv (4096+4*q)) = sevenRoute q s := by
+    rw [hu]; unfold sevenRoute; rw [if_pos top]; rfl
+  refine CacheWalk.step (n := 1) (i := .ADD .x10 .x6 .x4) (v := u) pc op0 (by simp)
+    (by rw [hu]; rfl) rfl ?_
+  exact CacheWalk.step (n := 0) (i := .JALR .x0 .x2 256) pu op1 (by simp)
+    (jump.trans (congrArg some fin)) rfl CacheWalk.done
 
-private theorem armT3 (s : MachineState) (pc : At 22045 s)
-    (top : (s.getReg .x19).toNat/128%2 = 0) : CacheWalk s (sevenRoute s) 2 := by
-  have hpc : s.pc = 92276#64 := by apply BitVec.eq_of_toNat_eq; exact pc
-  let u := (s.setReg .x10 (s.getReg .x6 + s.getReg .x4)).setPC (92280#64)
-  have first : ordinaryStep s (.base (.ADD .x10 .x6 .x4)) = some u := by
-    simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,hpc]; rfl
-  have land : (92280#64 : Word) + signExtend21 2021908 = 17036#64 := by decide +kernel
-  have jump : ordinaryStep u (.base (.JAL .x0 2021908)) = some (u.setPC 17036) :=
-    congrArg (fun q => some (u.setPC q)) land
-  have finish : ordinaryStep u (.base (.JAL .x0 2021908)) = some (sevenRoute s) := by
-    rw [jump]
-    simp (disch := decide) only [sevenRoute,top,↓reduceIte,u,cachePC]
-    <;> rfl
-  refine CacheWalk.step (n := 1) (i := .ADD .x10 .x6 .x4) (v := u) pc (by decide +kernel) (by simp) first rfl ?_
-  exact CacheWalk.step (n := 0) (p := 22046) (i := .JAL .x0 2021908)
-    rfl (by decide +kernel) (by simp) finish rfl CacheWalk.done
+private theorem armSub (s : MachineState) {p q : Nat} (pc : At p s) (hp : p < 100000)
+    (op0 : atWord p = some (.SUB .x10 .x6 .x4)) (op1 : atWord (p+1) = some (.JALR .x0 .x2 256))
+    (sum : s.getReg .x2 + signExtend12 256 = bv (4096+4*q))
+    (even : (bv (4096+4*q) &&& (18446744073709551614#64 : Word)) = bv (4096+4*q))
+    (top : (s.getReg .x19).toNat/128%2 = 1) : CacheWalk s (sevenRoute q s) 2 := by
+  obtain ⟨u,hu⟩ : ∃ u, u = execInstrBr s (.SUB .x10 .x6 .x4) := ⟨_,rfl⟩
+  have pu : At (p+1) u := by rw [hu]; exact pc_next pc (by omega)
+  have eq1 : u.getReg .x2 + signExtend12 256 = bv (4096+4*q) := by rw [hu]; exact sum
+  have jump : ordinaryStep u (.base (.JALR .x0 .x2 256)) = some (u.setPC (bv (4096+4*q))) := by
+    simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,eq1]
+    have e : (bv (4096+4*q) &&& ~~~(1#64 : Word)) = bv (4096+4*q) := even
+    rw [e]
+    rfl
+  have fin : u.setPC (bv (4096+4*q)) = sevenRoute q s := by
+    rw [hu]; unfold sevenRoute
+    rw [if_neg (by omega : ¬ (s.getReg .x19).toNat/128%2 = 0)]; rfl
+  refine CacheWalk.step (n := 1) (i := .SUB .x10 .x6 .x4) (v := u) pc op0 (by simp)
+    (by rw [hu]; rfl) rfl ?_
+  exact CacheWalk.step (n := 0) (i := .JALR .x0 .x2 256) pu op1 (by simp)
+    (jump.trans (congrArg some fin)) rfl CacheWalk.done
 
-private theorem armT4 (s : MachineState) (pc : At 22053 s)
-    (top : (s.getReg .x19).toNat/128%2 = 1) : CacheWalk s (sevenRoute s) 2 := by
-  have hpc : s.pc = 92308#64 := by apply BitVec.eq_of_toNat_eq; exact pc
-  let u := (s.setReg .x10 (s.getReg .x6 - s.getReg .x4)).setPC (92312#64)
-  have first : ordinaryStep s (.base (.SUB .x10 .x6 .x4)) = some u := by
-    simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,hpc]; rfl
-  have land : (92312#64 : Word) + signExtend21 2021876 = 17036#64 := by decide +kernel
-  have jump : ordinaryStep u (.base (.JAL .x0 2021876)) = some (u.setPC 17036) :=
-    congrArg (fun q => some (u.setPC q)) land
-  have finish : ordinaryStep u (.base (.JAL .x0 2021876)) = some (sevenRoute s) := by
-    rw [jump]
-    simp (disch := decide) only [sevenRoute,top,↓reduceIte,u,cachePC]
-    <;> rfl
-  refine CacheWalk.step (n := 1) (i := .SUB .x10 .x6 .x4) (v := u) pc (by decide +kernel) (by simp) first rfl ?_
-  exact CacheWalk.step (n := 0) (p := 22054) (i := .JAL .x0 2021876)
-    rfl (by decide +kernel) (by simp) finish rfl CacheWalk.done
-
-private theorem armT5 (s : MachineState) (pc : At 22061 s)
-    (top : (s.getReg .x19).toNat/128%2 = 1) : CacheWalk s (sevenRoute s) 2 := by
-  have hpc : s.pc = 92340#64 := by apply BitVec.eq_of_toNat_eq; exact pc
-  let u := (s.setReg .x10 (s.getReg .x6 - s.getReg .x4)).setPC (92344#64)
-  have first : ordinaryStep s (.base (.SUB .x10 .x6 .x4)) = some u := by
-    simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,hpc]; rfl
-  have land : (92344#64 : Word) + signExtend21 2021844 = 17036#64 := by decide +kernel
-  have jump : ordinaryStep u (.base (.JAL .x0 2021844)) = some (u.setPC 17036) :=
-    congrArg (fun q => some (u.setPC q)) land
-  have finish : ordinaryStep u (.base (.JAL .x0 2021844)) = some (sevenRoute s) := by
-    rw [jump]
-    simp (disch := decide) only [sevenRoute,top,↓reduceIte,u,cachePC]
-    <;> rfl
-  refine CacheWalk.step (n := 1) (i := .SUB .x10 .x6 .x4) (v := u) pc (by decide +kernel) (by simp) first rfl ?_
-  exact CacheWalk.step (n := 0) (p := 22062) (i := .JAL .x0 2021844)
-    rfl (by decide +kernel) (by simp) finish rfl CacheWalk.done
-
-private theorem armT6 (s : MachineState) (pc : At 22069 s)
-    (top : (s.getReg .x19).toNat/128%2 = 1) : CacheWalk s (sevenRoute s) 2 := by
-  have hpc : s.pc = 92372#64 := by apply BitVec.eq_of_toNat_eq; exact pc
-  let u := (s.setReg .x10 (s.getReg .x6 - s.getReg .x4)).setPC (92376#64)
-  have first : ordinaryStep s (.base (.SUB .x10 .x6 .x4)) = some u := by
-    simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,hpc]; rfl
-  have land : (92376#64 : Word) + signExtend21 2021812 = 17036#64 := by decide +kernel
-  have jump : ordinaryStep u (.base (.JAL .x0 2021812)) = some (u.setPC 17036) :=
-    congrArg (fun q => some (u.setPC q)) land
-  have finish : ordinaryStep u (.base (.JAL .x0 2021812)) = some (sevenRoute s) := by
-    rw [jump]
-    simp (disch := decide) only [sevenRoute,top,↓reduceIte,u,cachePC]
-    <;> rfl
-  refine CacheWalk.step (n := 1) (i := .SUB .x10 .x6 .x4) (v := u) pc (by decide +kernel) (by simp) first rfl ?_
-  exact CacheWalk.step (n := 0) (p := 22070) (i := .JAL .x0 2021812)
-    rfl (by decide +kernel) (by simp) finish rfl CacheWalk.done
-
-private theorem armT7 (s : MachineState) (pc : At 22077 s)
-    (top : (s.getReg .x19).toNat/128%2 = 1) : CacheWalk s (sevenRoute s) 2 := by
-  have hpc : s.pc = 92404#64 := by apply BitVec.eq_of_toNat_eq; exact pc
-  let u := (s.setReg .x10 (s.getReg .x6 - s.getReg .x4)).setPC (92408#64)
-  have first : ordinaryStep s (.base (.SUB .x10 .x6 .x4)) = some u := by
-    simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,hpc]; rfl
-  have land : (92408#64 : Word) + signExtend21 2021780 = 17036#64 := by decide +kernel
-  have jump : ordinaryStep u (.base (.JAL .x0 2021780)) = some (u.setPC 17036) :=
-    congrArg (fun q => some (u.setPC q)) land
-  have finish : ordinaryStep u (.base (.JAL .x0 2021780)) = some (sevenRoute s) := by
-    rw [jump]
-    simp (disch := decide) only [sevenRoute,top,↓reduceIte,u,cachePC]
-    <;> rfl
-  refine CacheWalk.step (n := 1) (i := .SUB .x10 .x6 .x4) (v := u) pc (by decide +kernel) (by simp) first rfl ?_
-  exact CacheWalk.step (n := 0) (p := 22078) (i := .JAL .x0 2021780)
-    rfl (by decide +kernel) (by simp) finish rfl CacheWalk.done
-
-theorem arm_tail {s : MachineState} (pc : At (armHash (s.getReg .x19).toNat + 2) s) :
-    CacheWalk s (sevenRoute s) 2 := by
+theorem arm_tail {s : MachineState} {u : Nat} (hu : u < 64)
+    (pc : At (armHash (s.getReg .x19).toNat + 2) s)
+    (x2 : s.getReg .x2 = (bv u <<< (10:Nat)) + 92160#64) :
+    CacheWalk s (sevenRoute (contAt u) s) 2 := by
+  have sum : s.getReg .x2 + signExtend12 256 = bv (4096+4*contAt u) := by
+    rw [x2]; unfold contAt; interval_cases u <;> decide
+  have even : (bv (4096+4*contAt u) &&& (18446744073709551614#64 : Word)) =
+      bv (4096+4*contAt u) := by
+    unfold contAt; interval_cases u <;> decide
   have cases8 : (s.getReg .x19).toNat/32%8=0 ∨ (s.getReg .x19).toNat/32%8=1 ∨ (s.getReg .x19).toNat/32%8=2 ∨ (s.getReg .x19).toNat/32%8=3 ∨
       (s.getReg .x19).toNat/32%8=4 ∨ (s.getReg .x19).toNat/32%8=5 ∨ (s.getReg .x19).toNat/32%8=6 ∨ (s.getReg .x19).toNat/32%8=7 := by omega
   unfold armHash at pc
   rcases cases8 with h|h|h|h|h|h|h|h
   · rw [h] at pc
-    exact armT0 s pc (by omega)
+    exact armAdd s pc (by omega) (by decide +kernel) (by decide +kernel) sum even (by omega)
   · rw [h] at pc
-    exact armT1 s pc (by omega)
+    exact armAdd s pc (by omega) (by decide +kernel) (by decide +kernel) sum even (by omega)
   · rw [h] at pc
-    exact armT2 s pc (by omega)
+    exact armAdd s pc (by omega) (by decide +kernel) (by decide +kernel) sum even (by omega)
   · rw [h] at pc
-    exact armT3 s pc (by omega)
+    exact armAdd s pc (by omega) (by decide +kernel) (by decide +kernel) sum even (by omega)
   · rw [h] at pc
-    exact armT4 s pc (by omega)
+    exact armSub s pc (by omega) (by decide +kernel) (by decide +kernel) sum even (by omega)
   · rw [h] at pc
-    exact armT5 s pc (by omega)
+    exact armSub s pc (by omega) (by decide +kernel) (by decide +kernel) sum even (by omega)
   · rw [h] at pc
-    exact armT6 s pc (by omega)
+    exact armSub s pc (by omega) (by decide +kernel) (by decide +kernel) sum even (by omega)
   · rw [h] at pc
-    exact armT7 s pc (by omega)
+    exact armSub s pc (by omega) (by decide +kernel) (by decide +kernel) sum even (by omega)
 
 theorem cache_keep (s : MachineState) : Keep s (cacheState s) :=
   ⟨⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩,rfl⟩
@@ -576,8 +498,8 @@ theorem BlockCursor.move {s t : MachineState} (h : BlockCursor s) (k : Stable s 
   unfold BlockCursor; rw [x10,k.x19,k.x12,x15]; exact h
 
 /-- The sibling is exactly the pair in the adjacent block with bit zero flipped. -/
-theorem route_seven {s w : MachineState} (k : Consts s) (same : SameRegs (cacheState s) w) :
-    BlockCursor (sevenRoute w) := by
+theorem route_seven {s w : MachineState} {q : Nat} (k : Consts s) (same : SameRegs (cacheState s) w) :
+    BlockCursor (sevenRoute q w) := by
   have e19 : w.getReg .x19 = s.getReg .x19 := same.reg .x19
   have e6 : w.getReg .x6 = (s.getReg .x19 >>> (7:Nat)) * s.getReg .x4 + s.getReg .x8 := same.reg .x6
   have e4 : w.getReg .x4 = s.getReg .x4 := same.reg .x4
@@ -602,11 +524,11 @@ theorem route_seven {s w : MachineState} (k : Consts s) (same : SameRegs (cacheS
   · change w.getReg .x12 = w.getReg .x15 + signExtend12 200
     rw [e12,e15]
 
-theorem cached_cursors {s w t : MachineState} (lo : Low s) (k : Consts s)
-    (same : SameRegs (cacheState s) w) (st : Stable (sevenRoute w) t)
-    (keep10 : t.getReg .x10 = (sevenRoute w).getReg .x10)
-    (keep27 : t.getReg .x27 = (sevenRoute w).getReg .x27)
-    (keep15 : t.getReg .x15 = (sevenRoute w).getReg .x15) :
+theorem cached_cursors {s w t : MachineState} {q : Nat} (lo : Low s) (k : Consts s)
+    (same : SameRegs (cacheState s) w) (st : Stable (sevenRoute q w) t)
+    (keep10 : t.getReg .x10 = (sevenRoute q w).getReg .x10)
+    (keep27 : t.getReg .x27 = (sevenRoute q w).getReg .x27)
+    (keep15 : t.getReg .x15 = (sevenRoute q w).getReg .x15) :
     CachedCursors t := by
   have x27 : t.getReg .x27 = (cacheState s).getReg .x27 := keep27.trans (same.reg .x27)
   have e19 : t.getReg .x19 = s.getReg .x19 := st.x19.trans (same.reg .x19)
@@ -627,75 +549,6 @@ theorem cached_cursors {s w t : MachineState} (lo : Low s) (k : Consts s)
     omega
   · rw [h,ite_eq_right (by decide : (1:Nat) ≠ 0),show (signExtend12 4064).toNat = 18446744073709551584 by decide]
     omega
-
-theorem cachedB {s : MachineState} {a b u p : Nat} (pc : At p s)
-    (code : covers p cacheCode = true) (jump : atWord (p+6) = some (.JALR .x0 .x1 0)) (lo : Low s) (k : Consts s)
-    (cur : CursorX a b u s) (hu : u < 64) (aw : Space a 392) (bw : Window b) :
-    Seg s (35+5*((u+48)/64)) 1 (fun t => At 3251 t ∧ Keep s t ∧ CachedCursors t ∧
-      Cursor a (b+8*((u+48)/64)) ((u+48)%64) t) := by
-  let i := (s.getReg .x19).toNat
-  let t := cacheState s
-  have hi : i < 16777216 := lo.idx
-  obtain ⟨x,y,r⟩ := cache_regs lo k cur.fast
-  have alo := aw.1
-  have ahi := aw.2.1
-  have aal := aw.2.2
-  have row : Row (twins (i/64)) (a+200) (t.getReg .x6).toNat t := row_any _ _ lo.tag x lo.bytes y lo.kind
-  have dispatch := cache_seg pc code jump k.x4
-  rw [show 35+5*((u+48)/64)=13+(8+(1+(2+(11+5*((u+48)/64))))) by omega]
-  refine dispatch.bind (a := 8+(1+(2+(11+5*((u+48)/64))))) (b := 1) ?_
-  rintro _ rfl
-  have pt : At (armHash i) t := cache_at s
-  refine (compressP (p := armHash i) pt (arm_hash i) row.tag row.source row.bytes row.dst row.kind
-    (by unfold twins;omega) (by omega) (by unfold twins;omega) (by omega) (by omega)).bind
-    (a := 1+(2+(11+5*((u+48)/64)))) (b := 0) ?_
-  rintro v ⟨pv,kv⟩
-  refine (trimP pv (arm_sh i) (row.move kv).dst (by omega) (by omega) (by omega)).bind
-    (a := 2+(11+5*((u+48)/64))) (b := 0) ?_
-  rintro w ⟨pw,kw⟩
-  have keep := kv.trans kw
-  have e19 : w.getReg .x19 = s.getReg .x19 := keep.reg .x19
-  have pw' : At (armHash (w.getReg .x19).toNat + 2) w := by rw [e19]; exact pw
-  refine (arm_tail pw').seg.bind (a := 11+5*((u+48)/64)) (b := 0) ?_
-  rintro _ rfl
-  have pj : At 3235 (sevenRoute w) := rfl
-  have cw : CursorX a b u w := ⟨(keep.reg _).trans cur.fast,(keep.reg _).trans cur.slow,(keep.reg _).trans cur.used⟩
-  have cj : CursorX a b u (sevenRoute w) := ⟨cw.fast,cw.slow,cw.used⟩
-  have x3 : (sevenRoute w).getReg .x3 = bv (chosenAt (a+200) i) := (keep.reg .x3).trans r
-  have bytes : (sevenRoute w).getReg .x11 = 64 := (row.move keep).bytes
-  have read : Readable (chosenAt (a+200) i) := by
-    unfold chosenAt Readable spare; split <;> constructor <;> omega
-  apply (field_stepB (p := 3235) pj cache_field (by decide) hu (by decide) bytes cj
-    x3 (aw.field (by decide) (by decide)) (by decide) (by decide) bw read).imp
-  rintro z ⟨pz,⟨kz,k10,k27⟩,cz⟩
-  have kr : Keep w (sevenRoute w) :=
-    ⟨⟨⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl,rfl⟩,rfl⟩
-  exact ⟨pz,(cache_keep s).trans (keep.keepR.trans (kr.trans kz.keepR)),
-    cached_cursors lo k keep kz k10 k27 (cz.fast.trans cj.fast.symm),cz⟩
-
-theorem pair45 {p : Nat} (c1 : covers p (slotA 128) = true)
-    (op : atWord (p+1) = some .ECALL) (tr : atWord (p+2) = some (.SH .x12 .x0 22))
-    (c2 : covers (p+3) (topA 48) = true) (c3 : covers (p+9) tailA = true)
-    (bd : p+15 ≤ 30272) (cacheCover : covers (p+15) cacheCode = true)
-    (cacheJump : atWord (p+21) = some (.JALR .x0 .x1 0)) : Piece (fun s => (Low s ∧ ∃ x, RootIn x s) ∧ Consts s)
-    (fun s => (Low s ∧ Consts s) ∧ CachedCursors s) p 3251 (48+48) 52 2 := by
-  intro s a b u pc g cur hu aw bw
-  obtain ⟨⟨lo,x,inp⟩,k⟩ := g
-  have sum : (u+48)/64 + ((u+48)%64+48)/64 = (u+(48+48))/64 := by omega
-  have rem : ((u+48)%64+48)%64 = (u+(48+48))%64 := by omega
-  rw [show 52+5*((u+(48+48))/64) = (17+5*((u+48)/64))+(35+5*(((u+48)%64+48)/64)) by omega,
-    show (2:Nat) = 1+1 from rfl]
-  have bw1 : Window (b+8*((u+48)/64)) :=
-    (bw.next (8*((u+48)/64)) (8*(((u+48)%64+48)/64)) (by omega) (by omega)).front
-  refine (rootA_seg (p := p) (d := 128) (r := 48) pc c1 op tr c2 c3 bd hu (by decide) cur inp
-    (aw.field (by decide) (by decide)) (by decide) bw.front).bind ?_
-  rintro v ⟨pv,kv,cv⟩
-  apply (cachedB pv cacheCover cacheJump (lo.keep kv) (k.move kv.save.rest) cv (by omega) aw bw1).imp
-  rintro w ⟨pw,kw,block,cw⟩
-  have keep := kv.trans kw
-  refine ⟨pw,⟨⟨lo.keep keep,k.move keep.save.rest⟩,block⟩,keep.save.rest,?_⟩
-  rw [← rem,show b+8*((u+(48+48))/64) = b+8*((u+48)/64)+8*(((u+48)%64+48)/64) by omega]
-  exact cw
 
 /-- The arm left the opposite block in `x10` and the stream slot in `x12`: the
 height-seven hash at word 3268 needs no setup of its own. -/

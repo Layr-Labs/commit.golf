@@ -183,7 +183,7 @@ theorem compress_cutS (o : Oracle) {s : MachineState} {p x y : Nat}
     (yb : y+40 ≤ 68719476736) :
     FixedCut o s 1 8 1 (fun t => At (p+1) t ∧ RowResult s t y
       (combine o.compression (readBuffer s x 32) (readBuffer s (x+32) 32))) := by
-  have bound : p < 30272 := by by_contra h; simp [atWord,h] at op
+  have bound : p < 38464 := by by_contra h; simp [atWord,h] at op
   apply (fixedOracleCall (o := o) pc op tag
     (compression_inputP src bytes dst kind xa ya xb yb)).imp
   rintro _ rfl

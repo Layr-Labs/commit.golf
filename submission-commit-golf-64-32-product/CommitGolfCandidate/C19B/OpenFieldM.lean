@@ -208,7 +208,7 @@ theorem endZ {s : MachineState} {p x r : Nat} (pc : At p s)
     (op : atWord p = some (.ADDI .x23 .x23 (BitVec.ofNat 12 r))) (hx : s.getReg .x23 = bv x) (small : r < 64) :
     Seg s 1 0 (fun v => At (p+1) v ∧ Stable s v ∧ v.getReg .x15 = s.getReg .x15 ∧
       v.getReg .x22 = s.getReg .x22 ∧ v.getReg .x23 = bv x + bv r) := by
-  have lt : p < 30272 := by by_contra h; simp [atWord,h] at op
+  have lt : p < 38464 := by by_contra h; simp [atWord,h] at op
   apply (ord (c := 1) pc op (by simp) (t := execInstrBr s (.ADDI .x23 .x23 (BitVec.ofNat 12 r))) rfl rfl le_rfl rfl).imp
   rintro _ rfl
   refine ⟨pc_next pc (by omega),⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,

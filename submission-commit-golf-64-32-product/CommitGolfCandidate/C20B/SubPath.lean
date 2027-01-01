@@ -9,7 +9,7 @@ set_option maxRecDepth 65536
 set_option exponentiation.threshold 2048
 
 /-! Only heights three and four need rows above the fourteen first-layer scratch nodes.
-Heights two to four go straight to proof slots (inlined at `postAt r`); height five uses the mirrored cache. -/
+Heights two to five are written by the suffix selected at `postAt r`. -/
 
 private theorem len : LENGTH = 16777216 := rfl
 theorem tgt2 (i : Index) : 4194304 ≤ ((LENGTH+i.val)/2^2) ^^^ 1 ∧ ((LENGTH+i.val)/2^2) ^^^ 1 < 8388608 :=
@@ -82,7 +82,7 @@ theorem sub4_stage : Stage 80 80 o td (Built 0 td o i 1600 (l3 i))
   (level_stageN o td i (n := 1) (w := 1728) (j := 2*T i 4) (v4d_code _ (rlt i) (by omega)) (by ring) (by decide)
     (by decide) (by have := tgt4 i; unfold T; omega) (by have := tgt4 i; unfold T; have := len; omega))))
 
-/-- Height two: a constant source address falling directly into inlined `pair23` at `postAt`. -/
+/-- Height two: a constant source address, then the dispatch at `postAt`. -/
 theorem root2_at : Stage 80 80 o td (Lowered td o i 1792 (l4 i))
     (PreRoot td o i 1792 (l4 i) (((LENGTH+i.val)/2^2) ^^^ 1))
     (variantAt (i.val%32) + 47 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2) (postAt (i.val%32)) [] :=
@@ -90,22 +90,6 @@ theorem root2_at : Stage 80 80 o td (Lowered td o i 1792 (l4 i))
     (c := 1024+64*((((i.val%32)/2)/2) ^^^ 1))
     (vpair_code _ (rlt i) (by omega)) (by have := pairLt i; omega) (by have := pairLt i; omega)
     (by have := pairLt i; omega) (pairMem i)
-
-theorem pair23_stage : StageX 8 80 128 o td (PreRoot td o i 1792 (l4 i) (((LENGTH+i.val)/2^2) ^^^ 1))
-    (Lowered td o i 1792 (l4 i)) (postAt (i.val%32)) (postAt (i.val%32)+31)
-    [sibling td o i 2, sibling td o i 3] :=
-  root_pair o td i (p := postAt (i.val%32)) (d := 80) (c := 1536)
-    (post_c1 _ (rlt i)) (post_op1 _ (rlt i)) (post_tr1 _ (rlt i)) (post_c2 _ (rlt i)) (post_c3 _ (rlt i))
-    (post_c4 _ (rlt i)) (post_op2 _ (rlt i)) (post_tr2 _ (rlt i)) (post_c5 _ (rlt i)) (post_c6 _ (rlt i))
-    (by unfold postAt variantAt; have := rlt i; omega) (by decide) (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide) (by decide)
-    (by have := tgt2 i; have := len; omega) (by have := tgt3 i; have := len; omega) (by simp [l4,l3,T])
-
-theorem root4_at : Stage 128 128 o td (Lowered td o i 1792 (l4 i))
-    (PreRoot td o i 1792 (l4 i) (((LENGTH+i.val)/2^4) ^^^ 1))
-    (postAt (i.val%32)+31) (postAt (i.val%32)+32) [] :=
-  set_stage o td i (p := postAt (i.val%32)+31) (c := 1728)
-    (post_root4 _ (rlt i)) (by decide) (by decide) (by decide) (by simp [l4,T])
 
 theorem sibling_wide (td : TD) (o : Oracle) (i : Index) (hs : List Nat) (h : Nat) :
     8 ≤ 8*widths (· / 64) ((h::hs).map (sibling td o i)) := by
@@ -125,17 +109,14 @@ theorem sibling_wide56 (td : TD) (o : Oracle) (i : Index) (hs : List Nat) (a b c
   simp only [List.map_cons,widths,List.sum_cons,sibling]
   omega
 
-/-- The paired writers preserve both streams and all loop constants. -/
-theorem lower_stage (hint : CachedPath td o i) :
-    StageX 56 80 176 o td (fun s => (Holed td o i s ∧
+/-- The level-one variant up to the dispatch on the slow position. -/
+theorem lower_stage :
+    Stage 80 80 o td (fun s => (Holed td o i s ∧
       s.getReg .x10 = bv (1024+128*localIndex i 3 4)) ∧ Consts s)
-    (fun s => ((Chosen i s ∧ s.getReg .x11 = 64 ∧ s.getReg .x13 = 0) ∧ Consts s) ∧ CachedCursors s)
-    (variantAt (i.val%32) + 47) 3251
-    [sibling td o i 2, sibling td o i 3, sibling td o i 4, sibling td o i 5] :=
-  StageX.mono (Stage.joinX (Stage.keep (sub3_stage o td i)) (Stage.joinX (Stage.keep (sub4_stage o td i))
-    (Stage.joinX (Stage.keep (root2_at o td i)) (StageX.joinX (StageX.keep (pair23_stage o td i))
-      (Stage.joinX (Stage.keep (root4_at o td i)) (cached_pair o td i hint (by have := tgt4 i; have := len; omega)))
-      (sibling_wide td o i [5] 4)))))
+    (fun s => PreRoot td o i 1792 (l4 i) (((LENGTH+i.val)/2^2) ^^^ 1) s ∧ Consts s)
+    (variantAt (i.val%32) + 47) (postAt (i.val%32)) [] :=
+  Stage.mono (Stage.join (l := []) (Stage.keep (sub3_stage o td i))
+    (Stage.join (l := []) (Stage.keep (sub4_stage o td i)) (Stage.keep (root2_at o td i))))
     (fun s (h : (Holed td o i s ∧ s.getReg .x10 = bv (1024+128*localIndex i 3 4)) ∧ Consts s) =>
       ⟨⟨built_entry h.1.1,h.1.2⟩,h.2⟩) (fun _ h => h)
 

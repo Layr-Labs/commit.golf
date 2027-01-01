@@ -19,7 +19,7 @@ theorem beforeLe {s : MachineState} {c q cost calls len : Nat} {P : MachineState
 
 theorem from_record {s : MachineState} {k f l : Nat} (body : RecordBody)
     (pc : At 3014 s) (h : Live k f l 0 s) (consts : Consts s) (cap : Caps f l) (pos : 0 < k) (lim : k ≤ 16777216) :
-    Budget s (64*(520*k+1+3*(575*k/64))+allowance f (575*k%64)) (29*k) (wire k f l) := by
+    Budget s (64*(506*k+1+3*(575*k/64))+allowance f (575*k%64)) (29*k) (wire k f l) := by
   have run := records body lim cap (k-1) 0 (by omega) s pc h consts
   rw [show k-1+1=k by omega,chargeRecords,Nat.zero_add,Nat.mul_zero,Nat.zero_div,Nat.sub_zero] at run
   refine beforeLe run (calls := 0) (cost := allowance f (575*k%64)) ?_
@@ -34,7 +34,7 @@ theorem enabled_run (enable : Bool) (body : RecordBody) (d : candidate.scheme.Tr
     (pos : 0 < p.card) (e : Execution) (he : e ∈ support (execute im 1099511627776 (init d p) enable)) :
     e.exit = .success ∧ e.oracleCalls = 29*p.card ∧ ∃ f l, Caps f l ∧
     (e.state.getReg .x11).toNat = wire p.card f l ∧
-    64*e.cycles ≤ 64*(1324+532*p.card+f+4*(f-l))+1725*p.card+2*(575*p.card%64)+1406*f := by
+    64*e.cycles ≤ 64*(1323+518*p.card+f+4*(f-l))+1725*p.card+2*(575*p.card%64)+1406*f := by
   have lim : p.card ≤ 16777216 := by
     change p.card ≤ LENGTH; simpa [Index] using Finset.card_le_univ p
   obtain ⟨s0,fuel0,z0,⟨pc0,base,gs,short,marks⟩,hf0,hz0,rfl⟩ :=

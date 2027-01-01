@@ -36,7 +36,7 @@ theorem batch_loop {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r :
     exact ih pt ht (by omega) (by omega) room
 
 def AtScan (td : TD) (p : Positions) (s : MachineState) : Prop :=
-  At 2978 s ∧ Scan p.card (sortedGroups p) (frontier p).length (leaves16 (frontier p)) s ∧
+  At 2976 s ∧ Scan p.card (sortedGroups p) (frontier p).length (leaves16 (frontier p)) s ∧
   Stored td s ∧ Indices s 0 (order p) ∧ Queue s 8192 (frontier p)
 
 theorem finish_scan {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
