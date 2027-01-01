@@ -1,4 +1,4 @@
-# `commit-golf` (`W64`) Candidate (`503,979,669` Commitment + `150,277` Opening = `504,129,946` Prover Cycles, `71,544` Bytes)
+# `commit-golf` (`W64`) Candidate (`503,979,669` Commitment + `149,198` Opening = `504,128,867` Prover Cycles, `71,544` Bytes)
 
 This directory contains a Lean 4 (`leanprover/lean4:v4.35.0`) certified RV64IM prover and verifier artifact for `eigenlabs/commit-golf/product` and `eigenlabs/commit-golf/pareto` (`64`-byte compression input at `8` cycles, `128` opened leaves out of `2^24`).
 
@@ -6,11 +6,18 @@ This directory contains a Lean 4 (`leanprover/lean4:v4.35.0`) certified RV64IM p
 
 - **Proof bytes:** `71,544`
 - **Commitment cycles (`commitCycles`):** `503,979,669`
-- **Opening cycles (`openingCycles`):** `150,277`
-- **Total prover cycles:** `504,129,946`
-- **Scalar product:** `36,067,472,856,624`
-- **Improvement over Wave 5:** `1,536` opening cycles and `109,891,584` byte-cycles, with proof bytes and commitment cycles unchanged.
-- **Improvement over Wave 4:** `2,688` opening cycles and `192,310,272` byte-cycles, with proof bytes and commitment cycles unchanged.
+- **Opening cycles (`openingCycles`):** `149,198`
+- **Total prover cycles:** `504,128,867`
+- **Scalar product:** `36,067,395,660,648`
+- **Improvement over Wave 6:** `1,079` opening cycles and `77,195,976` byte-cycles, with proof bytes and commitment cycles unchanged.
+- **Improvement over Wave 5:** `2,615` opening cycles and `187,087,560` byte-cycles, with proof bytes and commitment cycles unchanged.
+- **Improvement over Wave 4:** `3,767` opening cycles and `269,506,248` byte-cycles, with proof bytes and commitment cycles unchanged.
+
+## Wave 7 paired propagation and cap addressing
+
+The mark-propagation loop now updates two parents per iteration. Two initial `ADDI` instructions establish the cursors; each pair performs the two four-instruction load/or/store sequences, advances both cursors, and executes one back edge. Its exact cost falls from `1,782` to `2 + 127 × 11 = 1,399` cycles (`−383`). The register and byte invariants prove the same complete binary-tree mark table.
+
+Cap processing compares the sibling by complementing the already-computed byte address (`XORI x7,x7,1`), eliminating a separate index xor plus base addition. Evenness of `mBase` certifies `(mBase+n)^1 = mBase+(n^1)`. The cap-loop back edge is rebased for the one-word shorter body, and the fixed-width push schedule lowers flush cost. The emitted-node bound falls from `48` to `46` and the unmarked-pair bound from `9` to `8`; the exhaustive cap DP falls from `8,566` to `8,182` (`−384`). Band-B's exact total falls from `22,156` to `21,844` (`−312`). Together these reduce opening by `1,079` cycles without changing the commitment, proof bytes, output stream, or oracle calls.
 
 ## Wave 6 fixed-width opening-push specialization
 

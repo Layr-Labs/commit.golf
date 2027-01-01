@@ -96,14 +96,14 @@ theorem fetch_from_slice (start : Nat) (ops : List Instr)
   | none => simp [eq] at hbase
   | some op => cases op <;> simp_all
 
-/-- Fixed-width (`w < 64`) push with five non-flush and ten flush cycles.
-Two unreachable padding words retain the generic thirteen-word tail layout. -/
+/-- Fixed-width (`w < 64`) push with six non-flush and nine flush cycles.
+The flush path falls through; two unreachable padding words retain the thirteen-word layout. -/
 def pushBitsFixedTail (w : Nat) : List Instr :=
   [.SLL .x28 .x31 .x1, .OR .x4 .x4 .x28, .ADDI .x28 .x0 (BitVec.ofNat 12 (64 - w)),
-   .BLTU .x1 .x28 36, .SD .x20 .x4 0, .ADDI .x20 .x20 8,
-   .SUB .x30 .x0 .x1, .SRL .x4 .x31 .x30,
-   .ADDI .x1 .x1 (BitVec.ofNat 12 (4096 - (64 - w))), .JAL .x0 16,
-   .ADDI .x0 .x0 0, .ADDI .x0 .x0 0, .ADDI .x1 .x1 (BitVec.ofNat 12 w)]
+   .BGEU .x1 .x28 20, .ADDI .x1 .x1 (BitVec.ofNat 12 w), .JAL .x0 32,
+   .ADDI .x0 .x0 0, .ADDI .x0 .x0 0,
+   .SD .x20 .x4 0, .ADDI .x20 .x20 8, .SUB .x30 .x0 .x1, .SRL .x4 .x31 .x30,
+   .ADDI .x1 .x1 (BitVec.ofNat 12 (4096 - (64 - w)))]
 
 
 /-- `emit_push_bits` sequence for `1 ≤ w ≤ 64` (13 words if `w = 64`, 15 words if `w < 64`). -/
@@ -146,20 +146,21 @@ def bandBInstrs : List Instr :=
    .SB .x7 .x23 4030, .ADDI .x8 .x8 8, .BNE .x8 .x17 6116]
 
 def propInstrs : List Instr :=
-  [.ADDI .x7 .x26 510, .ADDI .x30 .x26 255, .ADDI .x6 .x26 1, .ADDI .x0 .x0 0,
-   .LBU .x31 .x7 0, .LBU .x28 .x7 1, .OR .x31 .x31 .x28, .SB .x30 .x31 0,
-   .ADDI .x7 .x7 4094, .ADDI .x30 .x30 4095, .BNE .x30 .x6 8168]
+  [.ADDI .x7 .x26 508, .ADDI .x30 .x26 255,
+   .LBU .x31 .x7 2, .LBU .x28 .x7 3, .OR .x31 .x31 .x28, .SB .x30 .x31 0,
+   .LBU .x31 .x7 0, .LBU .x28 .x7 1, .OR .x31 .x31 .x28, .SB .x30 .x31 4095,
+   .ADDI .x7 .x7 4092, .ADDI .x30 .x30 4094, .BNE .x7 .x26 8152]
 
 def capInstrs (lo hi tailW : Nat) : List Instr :=
   [.ADDI .x6 .x0 (BitVec.ofNat 12 lo), .ADDI .x18 .x0 (BitVec.ofNat 12 hi),
-   .ADD .x7 .x26 .x6, .LBU .x31 .x7 0, .BNE .x31 .x0 260,
-   .XORI .x7 .x6 1, .ADD .x7 .x26 .x7, .LBU .x31 .x7 0, .BEQ .x31 .x0 244,
+   .ADD .x7 .x26 .x6, .LBU .x31 .x7 0, .BNE .x31 .x0 256,
+   .XORI .x7 .x7 1, .LBU .x31 .x7 0, .BEQ .x31 .x0 244,
    .SLLI .x7 .x6 5, .ADD .x7 .x25 .x7,
    .LD .x31 .x7 0] ++ pushBits64Instrs ++
   [.LD .x31 .x7 8] ++ pushBits64Instrs ++
   [.LD .x31 .x7 16] ++ pushBits64Instrs ++
   [.LD .x31 .x7 24] ++ pushBitsInstrs tailW ++
-  [.ADDI .x6 .x6 1, .BNE .x6 .x18 7920]
+  [.ADDI .x6 .x6 1, .BNE .x6 .x18 7924]
 
 def flushInstrs : List Instr :=
   [.BEQ .x1 .x0 32, .SB .x20 .x4 0, .SRLI .x4 .x4 8, .ADDI .x20 .x20 1,
@@ -173,9 +174,9 @@ def allPatchInstrs : List Instr :=
 theorem allPatch_len : allPatchInstrs.length = 385 := by decide
 theorem init_len : initStreamInstrs.length = 10 := by decide
 theorem bandB_len : bandBInstrs.length = 210 := by decide
-theorem prop_len : propInstrs.length = 11 := by decide
-theorem capD8_len : (capInstrs 256 512 37).length = 71 := by decide
-theorem capHi_len : (capInstrs 2 256 46).length = 71 := by decide
+theorem prop_len : propInstrs.length = 13 := by decide
+theorem capD8_len : (capInstrs 256 512 37).length = 70 := by decide
+theorem capHi_len : (capInstrs 2 256 46).length = 70 := by decide
 theorem flush_len : flushInstrs.length = 12 := by decide
 
 theorem patch_4098_dec : Manifest.decodeBase (word 4098) = some (.JAL .x0 1208) := by decide +kernel
