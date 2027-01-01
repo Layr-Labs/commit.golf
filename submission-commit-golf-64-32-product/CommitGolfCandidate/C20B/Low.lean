@@ -187,11 +187,11 @@ theorem variant_cut (o : Oracle) (td : TD) {s : MachineState} {q x c a b u j : N
       v.getReg .x27 = bv (1024+32*(q ^^^ 1))) := by
   have code := variant_code q hq
   rcases (show q = 0 ∨ q = 15 ∨ (0 < q ∧ q < 15) by omega) with rfl|rfl|⟨lo,hi⟩
-  · have cov : covers 21888 (hopJ 416 32 ++ (rowsU 416 0 14 ++ keyJ 0)) = true := code
+  · have cov : covers 21872 (hopJ 416 32 ++ (rowsU 416 0 14 ++ keyJ 0)) = true := code
     rw [covers_append,covers_append] at cov
-    have c2 : covers 21890 (rowsU 416 0 14) = true := cov.2.1
-    have c3 : covers 21934 (keyJ 0) = true := cov.2.2
-    have pc0 : At 21888 s := pc
+    have c2 : covers 21874 (rowsU 416 0 14) = true := cov.2.1
+    have c3 : covers 21918 (keyJ 0) = true := cov.2.2
+    have pc0 : At 21872 s := pc
     refine (hop_cut o pc0 cov.1 (by decide) (by decide) row cur).bind ?_
     rintro v ⟨pv,sv,rv,cv,cc,mv⟩
     have av : Away s v 1024 512 := fun z _ => congrFun mv z
@@ -199,7 +199,7 @@ theorem variant_cut (o : Oracle) (td : TD) {s : MachineState} {q x c a b u j : N
     refine (run_cut o td (n := 14) c2 pv cv rv' (by decide) (by decide)
       (ins.part av 1 (14+1) (by decide))).bind ?_
     rintro t ⟨pt,st,rt,ct,ccT,keep,out⟩
-    apply (key_cut o (q := 0) hq (p := 21934) pt c3 ct).imp
+    apply (key_cut o (q := 0) hq (p := 21918) pt c3 ct).imp
     rintro z ⟨pz,sz,cz,ccZ,mz,kz⟩
     refine ⟨pz,(sv.trans st).trans sz.save,sz.x12.trans rt.dst,cz,ccZ.trans (ccT.trans cc),?_,?_,kz⟩
     · intro w hw
@@ -207,17 +207,17 @@ theorem variant_cut (o : Oracle) (td : TD) {s : MachineState} {q x c a b u j : N
     · intro k hk ne
       exact (same_digest mz (by omega) (by omega)).trans
         (out.at (k-1) (by omega) (by omega) (by omega))
-  · have cov : covers 19968 (rowsU 416 0 14 ++ (hopJ 0 32 ++ keyJ 15)) = true := code
+  · have cov : covers 18032 (rowsU 416 0 14 ++ (hopJ 0 32 ++ keyJ 15)) = true := code
     rw [covers_append,covers_append] at cov
-    have c2 : covers 20012 (hopJ 0 32) = true := cov.2.1
-    have c3 : covers 20014 (keyJ 15) = true := cov.2.2
-    have pc0 : At 19968 s := pc
+    have c2 : covers 18076 (hopJ 0 32) = true := cov.2.1
+    have c3 : covers 18078 (keyJ 15) = true := cov.2.2
+    have pc0 : At 18032 s := pc
     refine (run_cut o td (n := 14) cov.1 pc0 cur row (by decide) (by decide)
       (ins.head (14+1) (by decide))).bind ?_
     rintro v ⟨pv,sv,rv,cv,cc,keep,out⟩
-    refine (hop_cut o (p := 20012) pv c2 (by decide) (by decide) rv cv).bind ?_
+    refine (hop_cut o (p := 18076) pv c2 (by decide) (by decide) rv cv).bind ?_
     rintro t ⟨pt,st,rt,ct,ccT,mt⟩
-    apply (key_cut o (q := 15) hq (p := 20014) pt c3 ct).imp
+    apply (key_cut o (q := 15) hq (p := 18078) pt c3 ct).imp
     rintro z ⟨pz,sz,cz,ccZ,mz,kz⟩
     refine ⟨pz,(sv.trans st).trans sz.save,sz.x12.trans rt.dst,cz,ccZ.trans (ccT.trans cc),?_,?_,kz⟩
     · intro w hw

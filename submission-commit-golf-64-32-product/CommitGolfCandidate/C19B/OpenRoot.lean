@@ -169,7 +169,7 @@ theorem slot_value {s : MachineState} {a d : Nat} (h : s.getReg .x15 = bv a) (ds
 theorem rootA_seg {s : MachineState} {p a b u d r x : Nat}
     (pc : At p s) (c1 : covers p (slotA d) = true) (op : atWord (p+1) = some .ECALL)
     (tr : atWord (p+2) = some (.SH .x12 .x0 22)) (c2 : covers (p+3) (topA r) = true)
-    (c3 : covers (p+9) tailA = true) (bd : p+15 ≤ 4937)
+    (c3 : covers (p+9) tailA = true) (bd : p+15 ≤ 22080)
     (hu : u < 64) (small : r < 64) (cur : Cursor a b u s) (inp : RootIn x s)
     (aw : Window (a+d)) (ds : d < 2048) (bw : Window b) :
     Seg s (17+5*((u+r)/64)) 1 (fun v => At (p+15) v ∧ Keep s v ∧
@@ -211,7 +211,7 @@ top-word reader; the bit count comes in `x2` and returns to `x23`. -/
 theorem rootB_seg {s : MachineState} {p a b u c d r : Nat}
     (pc : At p s) (c1 : covers p (slotB c d) = true) (op : atWord (p+2) = some .ECALL)
     (tr : atWord (p+3) = some (.SH .x12 .x0 22)) (c2 : covers (p+4) (topB r) = true)
-    (c3 : covers (p+10) tailB = true) (bd : p+16 ≤ 4937)
+    (c3 : covers (p+10) tailB = true) (bd : p+16 ≤ 22080)
     (hu : u < 64) (small : r < 64) (cur : CursorX a b u s)
     (tag : s.getReg .x5 = 0) (bytes : s.getReg .x11 = 64) (kind : s.getReg .x13 = 0)
     (base : s.getReg .x0 = bv 0) (cs : c%8=0) (cb : 0+c+64 ≤ 8192) (cl : c < 2048)
@@ -278,7 +278,7 @@ theorem rootPairP {p c d r1 r2 : Nat}
     (c3 : covers (p+9) tailA = true)
     (c4 : covers (p+15) (slotB c (d+24)) = true) (op2 : atWord (p+17) = some .ECALL)
     (tr2 : atWord (p+18) = some (.SH .x12 .x0 22)) (c5 : covers (p+19) (topB r2) = true)
-    (c6 : covers (p+25) tailB = true) (bd : p+31 ≤ 4937)
+    (c6 : covers (p+25) tailB = true) (bd : p+31 ≤ 22080)
     (dd : d+48 ≤ 392) (dal : d%8=0) (s1 : r1 < 64) (s2 : r2 < 64)
     (cs : c%8=0) (cb : 0+c+64 ≤ 8192) (cl : c < 2048) :
     Piece (fun s => Low s ∧ ∃ x, RootIn x s) Low p (p+31) (r1+r2) 35 2 := by

@@ -330,12 +330,46 @@ theorem v4d_code (q : Nat) (h : q < 16) {p : Nat} (hp : p = variantAt q + 80) :
 theorem vpair_code (q : Nat) (h : q < 16) {p : Nat} (hp : p = variantAt q + 86) :
     covers p (setX (1024+64*((q/2) ^^^ 1))) = true := by
   subst hp; interval_cases q <;> decide +kernel
-theorem vjal (q : Nat) (h : q < 16) {p : Nat} (hp : p = variantAt q + 87) :
-    atWord p = some (.JAL .x0 (BitVec.ofNat 21 (2021864+512*q))) := by
-  subst hp; interval_cases q <;> decide +kernel
-theorem vdest (q : Nat) (h : q < 16) {p : Nat} (hp : p = variantAt q + 87) :
-    tgt p (signExtend21 (BitVec.ofNat 21 (2021864+512*q))).toNat = some 3153 := by
-  subst hp; interval_cases q <;> decide +kernel
+/-- The shared root writers and cache dispatch are inlined at every variant tail. -/
+def postAt (q : Nat) := variantAt q + 87
+def cacheAt (q : Nat) := postAt q + 47
+
+theorem post_c1 (q : Nat) (h : q < 16) : covers (postAt q) (slotA 80) = true := by
+  unfold postAt variantAt; interval_cases q <;> decide +kernel
+theorem post_op1 (q : Nat) (h : q < 16) : atWord (postAt q+1) = some .ECALL := by
+  unfold postAt variantAt; interval_cases q <;> decide +kernel
+theorem post_tr1 (q : Nat) (h : q < 16) : atWord (postAt q+2) = some (.SH .x12 .x0 22) := by
+  unfold postAt variantAt; interval_cases q <;> decide +kernel
+theorem post_c2 (q : Nat) (h : q < 16) : covers (postAt q+3) (topA 48) = true := by
+  unfold postAt variantAt; interval_cases q <;> decide +kernel
+theorem post_c3 (q : Nat) (h : q < 16) : covers (postAt q+9) tailA = true := by
+  unfold postAt variantAt; interval_cases q <;> decide +kernel
+theorem post_c4 (q : Nat) (h : q < 16) : covers (postAt q+15) (slotB 1536 104) = true := by
+  unfold postAt variantAt; interval_cases q <;> decide +kernel
+theorem post_op2 (q : Nat) (h : q < 16) : atWord (postAt q+17) = some .ECALL := by
+  unfold postAt variantAt; interval_cases q <;> decide +kernel
+theorem post_tr2 (q : Nat) (h : q < 16) : atWord (postAt q+18) = some (.SH .x12 .x0 22) := by
+  unfold postAt variantAt; interval_cases q <;> decide +kernel
+theorem post_c5 (q : Nat) (h : q < 16) : covers (postAt q+19) (topB 48) = true := by
+  unfold postAt variantAt; interval_cases q <;> decide +kernel
+theorem post_c6 (q : Nat) (h : q < 16) : covers (postAt q+25) tailB = true := by
+  unfold postAt variantAt; interval_cases q <;> decide +kernel
+theorem post_root4 (q : Nat) (h : q < 16) : covers (postAt q+31) (setX 1728) = true := by
+  unfold postAt variantAt; interval_cases q <;> decide +kernel
+theorem post_rootA1 (q : Nat) (h : q < 16) : covers (postAt q+32) (slotA 128) = true := by
+  unfold postAt variantAt; interval_cases q <;> decide +kernel
+theorem post_rootAop (q : Nat) (h : q < 16) : atWord (postAt q+33) = some .ECALL := by
+  unfold postAt variantAt; interval_cases q <;> decide +kernel
+theorem post_rootAtr (q : Nat) (h : q < 16) : atWord (postAt q+34) = some (.SH .x12 .x0 22) := by
+  unfold postAt variantAt; interval_cases q <;> decide +kernel
+theorem post_rootA2 (q : Nat) (h : q < 16) : covers (postAt q+35) (topA 48) = true := by
+  unfold postAt variantAt; interval_cases q <;> decide +kernel
+theorem post_rootA3 (q : Nat) (h : q < 16) : covers (postAt q+41) tailA = true := by
+  unfold postAt variantAt; interval_cases q <;> decide +kernel
+theorem cacheAt_code (q : Nat) (h : q < 16) : covers (cacheAt q) cacheCode = true := by
+  unfold cacheAt postAt variantAt; interval_cases q <;> decide +kernel
+theorem cacheAt_jump (q : Nat) (h : q < 16) : atWord (cacheAt q+6) = some (.JALR .x0 .x1 0) := by
+  unfold cacheAt postAt variantAt; interval_cases q <;> decide +kernel
 
 /-- A source address loaded as a constant. -/
 theorem setSrcP {p c w : Nat} (cov : covers p (setX c) = true) (cs : c%8=0) (cl : c < 2048) :
@@ -392,21 +426,32 @@ theorem vpair (q : Nat) (hq : q < 16) : Piece (fun s => Low s ∧ Keyed s) (fun 
     (variantAt q + 56 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2) (variantAt q + 56 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2 + 1) 0 1 0 :=
   setRootK (p := variantAt q + 56 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2) (vpair_code q hq (by omega)) (by omega) (by have := pair_lt q hq; omega)
     (by have := pair_lt q hq; omega)
-theorem vback (q : Nat) (hq : q < 16) : Piece (fun s => Low s ∧ ∃ x, RootIn x s) (fun s => Low s ∧ ∃ x, RootIn x s)
-    (variantAt q + 56 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2 + 1) 3153 0 1 0 :=
-  jumpLowP (p := variantAt q + 56 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2 + 1) (vjal q hq (by omega)) (vdest q hq (by omega))
+theorem postPair23 (q : Nat) (hq : q < 16) :
+    Piece (fun s => Low s ∧ ∃ x, RootIn x s) Low (postAt q) (postAt q+31) (48+48) 35 2 :=
+  rootPairP (p := postAt q) (d := 80) (c := 1536)
+    (post_c1 q hq) (post_op1 q hq) (post_tr1 q hq) (post_c2 q hq) (post_c3 q hq)
+    (post_c4 q hq) (post_op2 q hq) (post_tr2 q hq) (post_c5 q hq) (post_c6 q hq)
+    (by unfold postAt variantAt; omega) (by decide) (by decide) (by decide) (by decide)
+    (by decide) (by decide) (by decide)
+
+theorem postRoot4 (q : Nat) (hq : q < 16) :
+    Piece Low (fun s => Low s ∧ ∃ x, RootIn x s) (postAt q+31) (postAt q+32) 0 1 0 :=
+  setRootP (c := 1728) (post_root4 q hq) (by decide) (by decide) (by decide)
 
 theorem variantPath (q : Nat) (hq : q < 16) :
-    Piece (SrcK 1536) (fun s => Low s ∧ ∃ x, RootIn x s) (variantAt q + 56) 3153 0 88 8 :=
-  Piece.join (v3b q hq) (Piece.join (voct q hq) (Piece.join (v4b q hq) (Piece.join (v4c q hq)
-    (Piece.join (v4d q hq) (Piece.join (vpair q hq) (vback q hq))))))
+    Piece (SrcK 1536) (fun s => Low s ∧ ∃ x, RootIn x s) (variantAt q + 56) (postAt q) 0 87 8 :=
+  Piece.join (v3b q hq) (Piece.join (voct q hq) (Piece.join (v4b q hq)
+    (Piece.join (v4c q hq) (Piece.join (v4d q hq) (vpair q hq)))))
 end variants
 
 /-- All four lower fields, including the cached height-five sibling. -/
 theorem lowerPath (q : Nat) (hq : q < 16) :
     Piece (fun s => SrcK 1536 s ∧ Consts s) (fun s => (Low s ∧ Consts s) ∧ CachedCursors s)
-    (variantAt q + 56) 3251 192 176 12 :=
-  Piece.join (Piece.keep (Piece.join (variantPath q hq) (pair23.join root4))) pair45
+    (variantAt q + 56) 3251 192 175 12 :=
+  Piece.join (Piece.keep (Piece.join (variantPath q hq) (Piece.join (postPair23 q hq) (postRoot4 q hq))))
+    (pair45 (post_rootA1 q hq) (post_rootAop q hq) (post_rootAtr q hq)
+      (post_rootA2 q hq) (post_rootA3 q hq) (by unfold postAt variantAt; omega)
+      (cacheAt_code q hq) (cacheAt_jump q hq))
 
 /-- The retained path. -/
 theorem upperPath : Piece (fun s => (Low s ∧ Consts s) ∧ CachedCursors s) TallK 3251 3422 383 133 1 :=
