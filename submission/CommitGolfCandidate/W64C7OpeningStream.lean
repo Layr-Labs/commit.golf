@@ -122,6 +122,14 @@ def pushBits64Instrs : List Instr :=
    .SUB .x30 .x0 .x1, .SLL .x28 .x31 .x1, .OR .x4 .x4 .x28,
    .SD .x20 .x4 0, .ADDI .x20 .x20 8, .SRL .x4 .x31 .x30]
 
+/-- Reuse `x30 = -r` computed by the first full-word push: the SUB at word 7 is
+unreachable, so nonzero residue takes six cycles while zero residue still takes four. -/
+def pushBits64SavedInstrs : List Instr :=
+  [.BNE .x1 .x0 32, .SD .x20 .x31 0, .ADDI .x20 .x20 8, .JAL .x0 40,
+   .ADDI .x0 .x0 0, .ADDI .x0 .x0 0, .ADDI .x0 .x0 0,
+   .SUB .x30 .x0 .x1, .SLL .x28 .x31 .x1, .OR .x4 .x4 .x28,
+   .SD .x20 .x4 0, .ADDI .x20 .x20 8, .SRL .x4 .x31 .x30]
+
 def initStreamInstrs : List Instr :=
   [.ADDI .x25 .x9 0, .XOR .x9 .x9 .x26, .ADDI .x1 .x0 0, .ADDI .x4 .x0 0,
    .SUB .x20 .x17 .x8, .SRLI .x20 .x20 3, .ADDI .x7 .x0 488, .MUL .x20 .x20 .x7,
@@ -157,8 +165,8 @@ def capInstrs (lo hi tailW : Nat) : List Instr :=
    .XORI .x7 .x7 1, .LBU .x31 .x7 0, .BEQ .x31 .x0 244,
    .SLLI .x7 .x6 5, .ADD .x7 .x25 .x7,
    .LD .x31 .x7 0] ++ pushBits64Instrs ++
-  [.LD .x31 .x7 8] ++ pushBits64Instrs ++
-  [.LD .x31 .x7 16] ++ pushBits64Instrs ++
+  [.LD .x31 .x7 8] ++ pushBits64SavedInstrs ++
+  [.LD .x31 .x7 16] ++ pushBits64SavedInstrs ++
   [.LD .x31 .x7 24] ++ pushBitsInstrs tailW ++
   [.ADDI .x6 .x6 1, .BNE .x6 .x18 7924]
 

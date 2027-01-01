@@ -6,7 +6,7 @@ Composes:
 `head_inv_post_run` (`22`, `1`) → `chain_run_c7` (`chainCycles i ≤ 279`, `chainCalls i ≤ 34`)
 → `salt4_writer75_run` (`79`, `Has240`) → `bandB_run` (`bandBCyc (bs.length % 64)`).
 
-Exports `nonempty_resources` (`K = 128`: `cycles ≤ 149198`, `proofBytes ≤ 71544`, `calls ≤ 97 * K`).
+Exports `nonempty_resources` (`K = 128`: `cycles ≤ 148942`, `proofBytes ≤ 71544`, `calls ≤ 97 * K`).
 -/
 namespace CommitGolfCandidate.W64C7.OpenIter
 open CommitGolf CommitGolf.Riscv RiscvZkvm.Rv64 OracleComp
@@ -815,7 +815,7 @@ private theorem dispSteps_le_128 (k : Nat) (_hk : k < 128) :
 theorem c7_nonempty_resources_128 (td : Commit.TD) (p : Positions) (nz : 0 < p.card) (hK : p.card ≤ 128) (z : Execution)
     (hit : z ∈ support (Artifact.submission.run .opening (td, p))) :
     z.exit = .success ∧ Artifact.submission.openingSucceeded z = true ∧
-      (p.card = BATCH → z.cycles ≤ 149198 ∧ (Artifact.submission.readProof z).length ≤ 71544) ∧
+      (p.card = BATCH → z.cycles ≤ 148942 ∧ (Artifact.submission.readProof z).length ≤ 71544) ∧
       z.oracleCalls ≤ 97 * p.card := by
   have hrun_eq : Artifact.submission.run .opening (td, p) =
       execute img 549755813888 (W64.Initial.orig td p) true := by
@@ -885,7 +885,7 @@ theorem c7_nonempty_resources_128 (td : Commit.TD) (p : Positions) (nz : 0 < p.c
 theorem c7_nonempty_resources (td : Commit.TD) (p : Positions) (nz : 0 < p.card) (z : Execution)
     (hit : z ∈ support (Artifact.submission.run .opening (td, p))) :
     z.exit = .success ∧ Artifact.submission.openingSucceeded z = true ∧
-      (p.card = BATCH → z.cycles ≤ 149198 ∧ (Artifact.submission.readProof z).length ≤ 71544) ∧
+      (p.card = BATCH → z.cycles ≤ 148942 ∧ (Artifact.submission.readProof z).length ≤ 71544) ∧
       z.oracleCalls ≤ 97 * p.card := by
   by_cases hK : p.card ≤ 128
   · exact c7_nonempty_resources_128 td p nz hK z hit

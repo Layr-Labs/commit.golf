@@ -5,7 +5,7 @@ import CommitGolfCandidate.W64C7OpeningTail
 Starting from `LoopInv p heap s0 p.card bs s` (`pc = wordPC 4620`, `0 < p.card ≤ 128`),
 runs `prop_loop_run` (`1782`) → `cap_loop_run 4631 256 512 37` → `cap_loop_run 4702 2 256 46`
 → `flush_loop_run` (`≤ 66`) within `10930 + fuel` steps:
-- `z.exit = .success`, `z.cycles ≤ 9651`, `z.oracleCalls = 0`.
+- `z.exit = .success`, `z.cycles ≤ 9395`, `z.oracleCalls = 0`.
 - Proof bytes (`p.card = 128`) `≤ 488 * 128 + (334 * 128 + 29888 + 7) / 8 = 71544`.
 -/
 namespace CommitGolfCandidate.W64C7.OpenTailFinish
@@ -129,7 +129,7 @@ theorem c7_tail_run (p : Positions) (nz : 0 < p.card) (hK : p.card ≤ 128) (hea
     ∃ z : Execution,
       execute img (10547 + fuel) s true = Pure.pure z ∧
       z.exit = .success ∧
-      z.cycles ≤ 9651 ∧
+      z.cycles ≤ 9395 ∧
       z.oracleCalls = 0 ∧
       z.state.getReg .x11 = BitVec.ofNat 64 (488 * p.card + (packBitsLE streamBits).length) ∧
       (packBitsLE streamBits).length ≤ (334 * p.card + 29888 + 7) / 8 ∧
@@ -166,8 +166,8 @@ theorem c7_tail_run (p : Positions) (nz : 0 < p.card) (hK : p.card ≤ 128) (hea
     markedLeaves_congr ms' (markOf ordered) hleaf1
   have hmk_pos : 0 < markedLeaves ms' 8 1 := by rw [hmk_eq]; exact markOf_eq_pos ordered hord_pos
   have hmk_le : markedLeaves ms' 8 1 ≤ 128 := by rw [hmk_eq]; exact (markedLeaves_le_card ordered).trans hord_le
-  have hcost_tot : capRangeCost ms' 256 512 + capRangeCost ms' 2 256 ≤ 8182 := by
-    rw [cap_cost_split ms']; exact cap_cost_total_le_8182 ms' hprop1 hmk_le hmk_pos
+  have hcost_tot : capRangeCost ms' 256 512 + capRangeCost ms' 2 256 ≤ 7926 := by
+    rw [cap_cost_split ms']; exact cap_cost_total_le_7926 ms' hprop1 hmk_le hmk_pos
   have hbuf1 : BitBuf t1 outBase bs := by
     refine ⟨inv.buf.aligned, inv.buf.fit,
       (hreg1 .x20 (by decide) (by decide) (by decide) (by decide) (by decide)).trans inv.buf.x20,

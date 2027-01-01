@@ -1,4 +1,4 @@
-# `commit-golf` (`W64`) Candidate (`503,979,669` Commitment + `149,198` Opening = `504,128,867` Prover Cycles, `71,544` Bytes)
+# `commit-golf` (`W64`) Candidate (`503,979,669` Commitment + `148,942` Opening = `504,128,611` Prover Cycles, `71,544` Bytes)
 
 This directory contains a Lean 4 (`leanprover/lean4:v4.35.0`) certified RV64IM prover and verifier artifact for `eigenlabs/commit-golf/product` and `eigenlabs/commit-golf/pareto` (`64`-byte compression input at `8` cycles, `128` opened leaves out of `2^24`).
 
@@ -6,12 +6,17 @@ This directory contains a Lean 4 (`leanprover/lean4:v4.35.0`) certified RV64IM p
 
 - **Proof bytes:** `71,544`
 - **Commitment cycles (`commitCycles`):** `503,979,669`
-- **Opening cycles (`openingCycles`):** `149,198`
-- **Total prover cycles:** `504,128,867`
-- **Scalar product:** `36,067,395,660,648`
+- **Opening cycles (`openingCycles`):** `148,942`
+- **Total prover cycles:** `504,128,611`
+- **Scalar product:** `36,067,377,345,384`
+- **Improvement over Wave 7:** `256` opening cycles and `18,315,264` byte-cycles, with proof bytes and commitment cycles unchanged.
 - **Improvement over Wave 6:** `1,079` opening cycles and `77,195,976` byte-cycles, with proof bytes and commitment cycles unchanged.
 - **Improvement over Wave 5:** `2,615` opening cycles and `187,087,560` byte-cycles, with proof bytes and commitment cycles unchanged.
 - **Improvement over Wave 4:** `3,767` opening cycles and `269,506,248` byte-cycles, with proof bytes and commitment cycles unchanged.
+
+## Wave 8 saved residual continuation
+
+The second and third complete cap pushes reuse `x30 = −r` established by the first. Their nonzero branch skips the old subtraction slot and takes six rather than seven cycles, without changing the thirteen-word layout or zero-residue path. The emitted-node bound falls from `46` to `44`; recomputing the cap DP lowers its maximum from `8,182` to `7,926` and opening by `256` cycles. All emitted bytes and external PCs are unchanged.
 
 ## Wave 7 paired propagation and cap addressing
 
