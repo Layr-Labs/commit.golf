@@ -125,7 +125,7 @@ theorem compress_cutWide (o : Oracle) {s : MachineState} {p x y n : Nat}
     (xa : x%8=0) (ya : y%8=0) (xb : x+64 ≤ 68719476736) (yb : y+40 ≤ 68719476736) :
     FixedCut o s 1 8 1 (fun t => At (p+1) t ∧ RowResult s t y
       (combine o.compression (readBuffer s x 32) (readBuffer s (x+32) 32))) := by
-  have bound : p < 22080 := by by_contra h; simp [atWord,h] at op
+  have bound : p < 30272 := by by_contra h; simp [atWord,h] at op
   apply (fixedOracleCall (o := o) pc op row.tag
     (compression_inputP row.source row.bytes row.dst row.kind xa ya xb yb)).imp
   rintro _ rfl

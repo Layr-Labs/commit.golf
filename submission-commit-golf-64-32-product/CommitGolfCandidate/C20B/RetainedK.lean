@@ -15,9 +15,10 @@ set_option maxHeartbeats 1200000
 set_option maxRecDepth 8192
 set_option exponentiation.threshold 2048
 
-/-! The relocated upper path: nine retained siblings. Heights six and seven use the
-paired writer with a direct trim at height seven. Heights eight to fourteen are masked since
-their stored nodes may still carry a commitment tag in the top sixteen bits. -/
+/-! The upper path: nine retained siblings, written by one of 64 tails specialised by the
+slow-stream position. Height seven is rebuilt in place and trimmed directly. Heights eight to
+fourteen are masked since their stored nodes may still carry a commitment tag in the top
+sixteen bits. -/
 
 def TaggedK (i : Index) (s : MachineState) : Prop :=
   Tagged i s ∧ s.getReg .x11 = 64 ∧ s.getReg .x17 = 4311744544 ∧ s.getReg .x14 = tagMask ∧
@@ -183,15 +184,336 @@ private theorem streams_trim {r lag b : Nat} {t : MachineState} {fs : Fields} {v
   · rw [fast,slow]; exact h.cursor
 end
 
-theorem emitBT (o : Oracle) {s : MachineState} {lag b p r : Nat} {fs : Fields} {val : Digest}
-    (pc : At p s) (cov : covers p (fieldBT lag r) = true) (bd : p+13 ≤ 4937)
+/-! ### The position-specialised record tail
+
+Inside a tail the position register `x23` is stale: the code knows the slow position as a
+constant. The stream invariant below drops `x23`; a ghost state that sets it to the true
+position transfers the generic writer lemma. -/
+
+def withPos (u : Nat) (s : MachineState) : MachineState := s.setReg .x23 (bv u)
+
+theorem ghost_reg (u : Nat) (s : MachineState) {r : Reg} (h : Reg.x23 ≠ r) :
+    (withPos u s).getReg r = s.getReg r :=
+  MachineState.getReg_setReg_ne s .x23 r _ h
+
+theorem ghost_hi (u : Nat) (s : MachineState) : Hi (withPos u s) = Hi s := by
+  unfold Hi
+  rw [ghost_reg u s (r := .x4) (by decide),ghost_reg u s (r := .x29) (by decide),
+    ghost_reg u s (r := .x31) (by decide),ghost_reg u s (r := .x8) (by decide),
+    ghost_reg u s (r := .x30) (by decide),ghost_reg u s (r := .x7) (by decide)]
+
+theorem ghost_x23 (u : Nat) (s : MachineState) : (withPos u s).getReg .x23 = bv u :=
+  MachineState.getReg_setReg_eq (by decide)
+
+theorem ghost_stable {s v : MachineState} (u u' : Nat) (h : Stable s v) :
+    Stable (withPos u s) (withPos u' v) :=
+  ⟨h.frame,
+   ((ghost_reg u' v (by decide)).trans h.x5).trans (ghost_reg u s (by decide)).symm,
+   ((ghost_reg u' v (by decide)).trans h.x9).trans (ghost_reg u s (by decide)).symm,
+   ((ghost_reg u' v (by decide)).trans h.x11).trans (ghost_reg u s (by decide)).symm,
+   ((ghost_reg u' v (by decide)).trans h.x12).trans (ghost_reg u s (by decide)).symm,
+   ((ghost_reg u' v (by decide)).trans h.x13).trans (ghost_reg u s (by decide)).symm,
+   ((ghost_reg u' v (by decide)).trans h.x14).trans (ghost_reg u s (by decide)).symm,
+   ((ghost_reg u' v (by decide)).trans h.x16).trans (ghost_reg u s (by decide)).symm,
+   ((ghost_reg u' v (by decide)).trans h.x17).trans (ghost_reg u s (by decide)).symm,
+   ((ghost_reg u' v (by decide)).trans h.x18).trans (ghost_reg u s (by decide)).symm,
+   ((ghost_reg u' v (by decide)).trans h.x19).trans (ghost_reg u s (by decide)).symm,
+   ((ghost_reg u' v (by decide)).trans h.x20).trans (ghost_reg u s (by decide)).symm,
+   ((ghost_reg u' v (by decide)).trans h.x21).trans (ghost_reg u s (by decide)).symm,
+   ((ghost_reg u' v (by decide)).trans h.x25).trans (ghost_reg u s (by decide)).symm,
+   ((ghost_reg u' v (by decide)).trans h.x26).trans (ghost_reg u s (by decide)).symm,
+   ((ghost_reg u' v (by decide)).trans h.x28).trans (ghost_reg u s (by decide)).symm,
+   ((ghost_hi u' v).trans h.hi).trans (ghost_hi u s).symm⟩
+
+/-- The stream invariant of a specialised tail: the position register is not maintained. -/
+structure StreamsS (lag : Nat) (s : MachineState) (base : Nat) (fs : Fields) : Prop where
+  fast : Written s proofBase (fastBits fs)
+  slow : Written s base (slowBits fs)
+  carry : WordBits (s.getReg .x24) (remainder (slowBits fs))
+  x15 : s.getReg .x15 = bv (cursorAt proofBase (fastBits fs) - lag)
+  x22 : s.getReg .x22 = bv (cursorAt base (slowBits fs))
+
+theorem StreamsS.ofL {lag b : Nat} {s : MachineState} {fs : Fields} (h : StreamsL lag s b fs) :
+    StreamsS lag s b fs :=
+  ⟨h.fast,h.slow,h.carry,h.cursor.fast,h.cursor.slow⟩
+
+theorem StreamsS.toL {lag b : Nat} {s : MachineState} {fs : Fields} (h : StreamsS lag s b fs)
+    (x23 : s.getReg .x23 = bv (fill fs)) : StreamsL lag s b fs :=
+  ⟨h.fast,h.slow,h.carry,h.x15,h.x22,x23⟩
+
+theorem StreamsS.move {lag b : Nat} {s t : MachineState} {fs : Fields} (h : StreamsS lag s b fs)
+    (mem : t.mem = s.mem) (x24 : t.getReg .x24 = s.getReg .x24)
+    (x15 : t.getReg .x15 = s.getReg .x15) (x22 : t.getReg .x22 = s.getReg .x22) :
+    StreamsS lag t b fs := by
+  have e : ∀ x, wordAt t x = wordAt s x := fun x => by
+    unfold wordAt MachineState.getMem; rw [mem]
+  exact ⟨h.fast.move (fun x _ _ => e x),h.slow.move (fun x _ _ => e x),by rw [x24]; exact h.carry,
+    x15.trans h.x15,x22.trans h.x22⟩
+
+theorem StreamsS.ghost {lag b : Nat} {s : MachineState} {fs : Fields} (h : StreamsS lag s b fs) :
+    StreamsL lag (withPos (fill fs) s) b fs :=
+  ⟨h.fast,h.slow,by rw [ghost_reg _ s (by decide)]; exact h.carry,
+    (ghost_reg _ s (by decide)).trans h.x15,(ghost_reg _ s (by decide)).trans h.x22,ghost_x23 _ s⟩
+
+theorem StreamsS.ofGhost {lag b u : Nat} {s : MachineState} {fs : Fields}
+    (h : StreamsL lag (withPos u s) b fs) : StreamsS lag s b fs :=
+  ⟨h.fast,h.slow,by rw [← ghost_reg u s (show Reg.x23 ≠ .x24 by decide)]; exact h.carry,
+    (ghost_reg u s (by decide)).symm.trans h.cursor.fast,
+    (ghost_reg u s (by decide)).symm.trans h.cursor.slow⟩
+
+/-- A split-field write by static code: as `Emitted`, without the position register. -/
+structure EmittedS (e : Nat) (s v : MachineState) (a b u y r : Nat) : Prop where
+  x15 : v.getReg .x15 = bv e
+  x22 : v.getReg .x22 = bv (b+8*((u+r)/64))
+  stable : Stable s v
+  small : u+r < 64 →
+    v.mem = (storeFast s a y).mem ∧
+    v.getReg .x24 = s.getReg .x24 ||| (maskRemainder (s.getMem (bv (y+16))) r <<< u)
+  full : 64 ≤ u+r →
+    v.mem = ((storeFast s a y).setMem (bv b)
+      (s.getReg .x24 ||| (maskRemainder (s.getMem (bv (y+16))) r <<< u))).mem ∧
+    v.getReg .x24 = maskRemainder (s.getMem (bv (y+16))) r >>> (64-u)
+
+theorem EmittedS.ghost {s v : MachineState} {e₀ a b u y r : Nat} (h : EmittedS e₀ s v a b u y r) :
+    Emitted e₀ (withPos u s) (withPos ((u+r)%64) v) a b u y r := by
+  have g : ∀ z : Word, (withPos u s).getMem z = s.getMem z := fun _ => MachineState.getMem_setReg
+  have fast : (storeFast (withPos u s) a y).mem = (storeFast s a y).mem := by
+    simp only [storeFast,MachineState.setMem,g]; rfl
+  refine ⟨⟨(ghost_reg _ v (by decide)).trans h.x15,(ghost_reg _ v (by decide)).trans h.x22,
+    ghost_x23 _ v⟩,ghost_stable _ _ h.stable,fun lt => ?_,fun ge => ?_⟩
+  · obtain ⟨m,c⟩ := h.small lt
+    refine ⟨m.trans fast.symm,?_⟩
+    rw [ghost_reg _ v (by decide),c,ghost_reg u s (by decide),g]
+  · obtain ⟨m,c⟩ := h.full ge
+    refine ⟨?_,?_⟩
+    · show v.mem = _
+      rw [m]
+      simp only [storeFast,MachineState.setMem,g,ghost_reg u s (show Reg.x23 ≠ .x24 by decide)]
+      rfl
+    · rw [ghost_reg _ v (by decide),c,g]
+
+theorem extend_fieldS {lag lag' e₀ : Nat} {s t : MachineState} {base y r : Nat} {fs : Fields}
+    (h : StreamsS lag s base fs) (he : e₀+lag' = cursorAt proofBase (fastBits fs) + 24)
+    (hr : 0 < r) (bound : r < 64) (apart : cursorAt proofBase (fastBits fs) + 24 ≤ base)
+    (high : cursorAt base (slowBits fs) < 2^64) (al : y%8=0)
+    (e : EmittedS e₀ s t (cursorAt proofBase (fastBits fs)) (cursorAt base (slowBits fs))
+      ((slowBits fs).length%64) y r) :
+    StreamsS lag' t base (fs ++ [(192+r,readBuffer s y 32)]) := by
+  have g := extend_field h.ghost he hr bound apart high al e.ghost
+  have rb : readBuffer (withPos (fill fs) s) y 32 = readBuffer s y 32 := rfl
+  rw [rb] at g
+  exact StreamsS.ofGhost g
+
+theorem EmittedS.frame {s t : MachineState} {e₀ a b u y r : Nat}
+    (h : EmittedS e₀ s t a b u y r) (aw : Window a) (bw : Window b) :
+    ∀ z : Word, z.toNat < proofBase → t.mem z = s.mem z :=
+  fun z hz => h.ghost.frame aw bw z hz
+
+theorem fill_append (fs : Fields) {r n : Nat} (v : Digest) (bound : r < 64)
+    (pos : fill fs = n%64) : fill (fs ++ [(192+r,v)]) = (n+r)%64 := by
+  have wb : slowBits (fs ++ [(192+r,v)]) = slowBits fs ++ restPart (192+r) v := by simp [slowBits]
+  have tail : (restPart (192+r) v).length = r := by
+    rw [reference_remainder _ _ bound]; simp
+  change (slowBits fs).length % 64 = n % 64 at pos
+  change (slowBits (fs ++ [(192+r,v)])).length % 64 = (n+r)%64
+  rw [wb,List.length_append,tail]; omega
+
+/-- Values of the static deposit. `x1` holds the payload. -/
+theorem put_cutS (o : Oracle) {s : MachineState} {p b u r : Nat} (pc : At p s)
+    (cov : covers p (putS u ++ slotS u r) = true) (hu : u < 64) (hr : r < 64)
+    (sl : s.getReg .x22 = bv b) (bw : Window b) :
+    FixedCut o s (2+3*((u+r)/64)) (2+3*((u+r)/64)) 0 (fun v => At (p+(2+3*((u+r)/64))) v ∧
+      Stable s v ∧ v.getReg .x15 = s.getReg .x15 ∧ v.getReg .x10 = s.getReg .x10 ∧
+      v.getReg .x22 = bv (b+8*((u+r)/64)) ∧
+      (u+r < 64 → v.mem = s.mem ∧ v.getReg .x24 = s.getReg .x24 ||| (s.getReg .x1 <<< u)) ∧
+      (64 ≤ u+r → v.mem = (s.setMem (bv b) (s.getReg .x24 ||| (s.getReg .x1 <<< u))).mem ∧
+        v.getReg .x24 = s.getReg .x1 >>> (64-u))) := by
+  have sh : (BitVec.ofNat 6 u).toNat = u := by
+    rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (lt_of_lt_of_le hu (by decide))
+  by_cases lt : u + r < 64
+  · have cov' : covers p (putS u) = true := by
+      rw [slotS,if_pos lt,List.append_nil] at cov; exact cov
+    have ok : linearOK s (putS u) := by
+      simp only [putS,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
+        instructionCycles,↓reduceIte,pcSet]; simp
+    have zero : (u+r)/64 = 0 := Nat.div_eq_of_lt lt
+    rw [zero]
+    apply (fixedStraight (o := o) pc cov' ok).imp
+    rintro _ ⟨pt,rfl⟩
+    refine ⟨pt,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+      rfl,rfl,sl,fun _ => ⟨rfl,?_⟩,fun ge => absurd lt (by omega)⟩
+    show s.getReg .x24 ||| (s.getReg .x1 <<< (BitVec.ofNat 6 u).toNat) = _
+    rw [sh]
+  · have one : (u+r)/64 = 1 := by omega
+    have cov' : covers p (putS u ++ spillS u) = true := by
+      rw [slotS,if_neg lt] at cov; exact cov
+    have okS := offset8 (i := 0) (x := 0) sl rfl (by have := bw.2.1; omega) bw.2.2 (by decide)
+    have ok : linearOK s (putS u ++ spillS u) := by
+      simp (disch := decide) only [putS,spillS,List.cons_append,List.nil_append,linearOK,
+        ordinaryStep,memoryArgumentsValid,memAccess,
+        execInstrBr,pcSet,instructionCycles,MachineState.getReg_setPC,MachineState.getReg_setReg_ne,
+        MachineState.getReg_setReg_eq,getReg_setMem,okS,↓reduceIte]
+      simp
+    have sh2 : (BitVec.ofNat 6 (64-u)).toNat = 64-u := by
+      rw [BitVec.toNat_ofNat]
+      exact Nat.mod_eq_of_lt (lt_of_lt_of_le (by omega : 64-u < 64) (by decide))
+    rw [one]
+    apply (fixedStraight (o := o) pc cov' ok).imp
+    rintro _ ⟨pt,rfl⟩
+    have st : Protect s (s.setMem (s.getReg .x22 + signExtend12 0)
+        (s.getReg .x24 ||| (s.getReg .x1 <<< (BitVec.ofNat 6 u).toNat))) :=
+      store8 (x := 0) sl rfl (by have := bw.2.1; omega) (by have := bw.1; omega) _
+    have add : s.getReg .x22 + signExtend12 8 = bv (b+8) := by
+      rw [sl]; exact BitVec.ofNat_add_ofNat b 8
+    have at0 : s.getReg .x22 + signExtend12 0 = bv b := by
+      rw [sl,show signExtend12 0 = 0#64 from rfl,BitVec.add_zero]
+    refine ⟨pt,⟨st,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+      rfl,rfl,add,fun lt' => absurd lt' lt,fun _ => ⟨?_,?_⟩⟩
+    · show (s.setMem (s.getReg .x22 + signExtend12 0)
+        (s.getReg .x24 ||| (s.getReg .x1 <<< (BitVec.ofNat 6 u).toNat))).mem = _
+      rw [at0,sh]
+    · show s.getReg .x1 >>> (BitVec.ofNat 6 (64-u)).toNat = _
+      rw [sh2]
+
+/-- A static field: the loader leaves the three full words in place and the payload in `x1`. -/
+theorem field_cutS (o : Oracle) {s : MachineState} {p e a b u y r n : Nat} {load : List Instr}
+    (pc : At p s) (cov : covers p (load ++ (putS u ++ slotS u r)) = true)
+    (len : load.length = n) (cost : price load = n) (ok : linearOK s load)
+    (st : Stable s (seq s load)) (k15 : (seq s load).getReg .x15 = bv e)
+    (k22 : (seq s load).getReg .x22 = bv b)
+    (k24 : (seq s load).getReg .x24 = s.getReg .x24)
+    (mem : (seq s load).mem = (storeFast s a y).mem)
+    (x1 : (seq s load).getReg .x1 = maskRemainder (s.getMem (bv (y+16))) r)
+    (hu : u < 64) (hr : r < 64) (bw : Window b) :
+    FixedCut o s (n+(2+3*((u+r)/64))) (n+(2+3*((u+r)/64))) 0
+      (fun v => At (p+n+(2+3*((u+r)/64))) v ∧ EmittedS e s v a b u y r ∧
+        v.getReg .x10 = (seq s load).getReg .x10) := by
+  rw [covers_append,len] at cov
+  have run := fixedStraight (o := o) pc cov.1 ok
+  rw [cost,len] at run
+  refine run.bind (m := 2+3*((u+r)/64)) (d := 2+3*((u+r)/64)) (r := 0) ?_
+  rintro _ ⟨pt,rfl⟩
+  apply (put_cutS o pt cov.2 hu hr k22 bw).imp
+  rintro v ⟨pv,sv,v15,v10,v22,small,full⟩
+  refine ⟨pv,⟨v15.trans k15,v22,st.trans sv,fun lt => ?_,fun ge => ?_⟩,v10⟩
+  · obtain ⟨m,c⟩ := small lt
+    exact ⟨m.trans mem,by rw [c,k24,x1]⟩
+  · obtain ⟨m,c⟩ := full ge
+    refine ⟨?_,by rw [c,x1]⟩
+    rw [m,k24,x1]
+    simp only [MachineState.setMem,mem]
+
+theorem loadM_values {s : MachineState} {e a y d : Nat}
+    (f : s.getReg .x15 = bv e) (ha : e+d = a) (ds : d+24 < 2048) (src : s.getReg .x27 = bv y)
+    (hi : a+24 < 2^64) (sep : y+32 ≤ a) :
+    let t := seq s (loadM d)
+    t.mem = (storeFast s a y).mem ∧
+    t.getReg .x1 = s.getMem (bv (y+16)) &&& s.getReg .x14 := by
+  have addOff (base : Nat) (off : Nat) (h : off < 2048) :
+      bv base + signExtend12 (BitVec.ofNat 12 off) = bv (base+off) := by
+    rw [smallOff h]
+    exact BitVec.ofNat_add_ofNat _ _
+  have d8 : bv (y+8) ≠ bv a := address_ne (by omega) (by omega) (by omega)
+  have d16 : bv (y+16) ≠ bv a := address_ne (by omega) (by omega) (by omega)
+  have d16' : bv (y+16) ≠ bv (a+8) := address_ne (by omega) (by omega) (by omega)
+  have d16'' : bv (y+16) ≠ bv (a+16) := address_ne (by omega) (by omega) (by omega)
+  have d24 : bv (y+24) ≠ bv a := address_ne (by omega) (by omega) (by omega)
+  have d24' : bv (y+24) ≠ bv (a+8) := address_ne (by omega) (by omega) (by omega)
+  have add0 (base : Nat) : bv base + signExtend12 0 = bv base := by
+    simpa using addOff base 0 (by decide)
+  have add8 (base : Nat) : bv base + signExtend12 8 = bv (base+8) := addOff base 8 (by decide)
+  have add16 (base : Nat) : bv base + signExtend12 16 = bv (base+16) := addOff base 16 (by decide)
+  have add24 (base : Nat) : bv base + signExtend12 24 = bv (base+24) := addOff base 24 (by decide)
+  have s0 : bv e + signExtend12 (BitVec.ofNat 12 d) = bv a := by
+    rw [addOff e d (by omega),ha]
+  have s8 : bv e + signExtend12 (BitVec.ofNat 12 (d+8)) = bv (a+8) := by
+    rw [addOff e (d+8) (by omega),← ha,Nat.add_assoc]
+  have s16 : bv e + signExtend12 (BitVec.ofNat 12 (d+16)) = bv (a+16) := by
+    rw [addOff e (d+16) (by omega),← ha,Nat.add_assoc]
+  simp (disch := decide) only [seq, loadM, List.foldl_cons, List.foldl_nil, execInstrBr,
+    MachineState.getReg_setPC, MachineState.getReg_setReg_ne, MachineState.getReg_setReg_eq,
+    getReg_setMem, MachineState.getMem_setPC, MachineState.getMem_setReg, memPC, memReg,
+    f, src, add0, add8, add16, add24, s0, s8, s16, BitVec.toNat_ofNat,
+    MachineState.getMem_setMem_ne d8, MachineState.getMem_setMem_ne d16,
+    MachineState.getMem_setMem_ne d16', MachineState.getMem_setMem_ne d16'',
+    MachineState.getMem_setMem_ne d24, MachineState.getMem_setMem_ne d24',
+    storeFast, Nat.reducePow, and_true]
+  rfl
+
+theorem loadA_values {s : MachineState} {e a y d : Nat}
+    (f : s.getReg .x15 = bv e) (ha : e+d = a) (ds : d+24 < 2048) (src : s.getReg .x27 = bv y)
+    (hi : a+24 < 2^64) (sep : y+64 ≤ a) :
+    let t := seq s (loadA d)
+    t.mem = (storeFast s a (y+32)).mem ∧
+    t.getReg .x1 = s.getMem (bv (y+48)) := by
+  have addOff (base : Nat) (off : Nat) (h : off < 2048) :
+      bv base + signExtend12 (BitVec.ofNat 12 off) = bv (base+off) := by
+    rw [smallOff h]
+    exact BitVec.ofNat_add_ofNat _ _
+  have d40a : bv (y+40) ≠ bv a := address_ne (by omega) (by omega) (by omega)
+  have d56a : bv (y+56) ≠ bv a := address_ne (by omega) (by omega) (by omega)
+  have d568 : bv (y+56) ≠ bv (a+8) := address_ne (by omega) (by omega) (by omega)
+  have d48a : bv (y+48) ≠ bv a := address_ne (by omega) (by omega) (by omega)
+  have d488 : bv (y+48) ≠ bv (a+8) := address_ne (by omega) (by omega) (by omega)
+  have d4816 : bv (y+48) ≠ bv (a+16) := address_ne (by omega) (by omega) (by omega)
+  have add32 (base : Nat) : bv base + signExtend12 32 = bv (base+32) := addOff base 32 (by decide)
+  have add40 (base : Nat) : bv base + signExtend12 40 = bv (base+40) := addOff base 40 (by decide)
+  have add48 (base : Nat) : bv base + signExtend12 48 = bv (base+48) := addOff base 48 (by decide)
+  have add56 (base : Nat) : bv base + signExtend12 56 = bv (base+56) := addOff base 56 (by decide)
+  have s0 : bv e + signExtend12 (BitVec.ofNat 12 d) = bv a := by
+    rw [addOff e d (by omega),ha]
+  have s8 : bv e + signExtend12 (BitVec.ofNat 12 (d+8)) = bv (a+8) := by
+    rw [addOff e (d+8) (by omega),← ha,Nat.add_assoc]
+  have s16 : bv e + signExtend12 (BitVec.ofNat 12 (d+16)) = bv (a+16) := by
+    rw [addOff e (d+16) (by omega),← ha,Nat.add_assoc]
+  simp (disch := decide) only [seq, loadA, List.foldl_cons, List.foldl_nil, execInstrBr,
+    MachineState.getReg_setPC, MachineState.getReg_setReg_ne, MachineState.getReg_setReg_eq,
+    getReg_setMem, MachineState.getMem_setPC, MachineState.getMem_setReg, memPC, memReg,
+    f, src, add32, add40, add48, add56, s0, s8, s16, BitVec.toNat_ofNat,
+    MachineState.getMem_setMem_ne d40a, MachineState.getMem_setMem_ne d56a,
+    MachineState.getMem_setMem_ne d568, MachineState.getMem_setMem_ne d48a,
+    MachineState.getMem_setMem_ne d488, MachineState.getMem_setMem_ne d4816,
+    storeFast, Nat.reducePow, and_true]
+  rfl
+
+theorem loadT_values {s : MachineState} {a : Nat} (dst : s.getReg .x12 = bv a) :
+    (seq s loadT).mem = (storeFast s a a).mem ∧
+    (seq s loadT).getReg .x1 = (s.getMem (bv (a+16)) &&& s.getReg .x14) := by
+  have addOff (base : Nat) (off : Nat) (h : off < 2048) :
+      bv base + signExtend12 (BitVec.ofNat 12 off) = bv (base+off) := by
+    rw [smallOff h]
+    exact BitVec.ofNat_add_ofNat _ _
+  have add16 : bv a + signExtend12 (BitVec.ofNat 12 16) = bv (a+16) := addOff a 16 (by decide)
+  have add24 : bv a + signExtend12 (BitVec.ofNat 12 24) = bv (a+24) := addOff a 24 (by decide)
+  have memeq : (seq s loadT).mem =
+      (s.setMem (bv (a+16)) (s.getMem (bv (a+24)))).mem := by
+    simp (disch := decide) only [seq,loadT,List.foldl_cons,List.foldl_nil,execInstrBr,
+      MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,
+      getReg_setMem,MachineState.getMem_setPC,MachineState.getMem_setReg,memPC,memReg,
+      dst]
+    rw [show bv a + signExtend12 16 = bv (a+16) from add16,
+        show bv a + signExtend12 24 = bv (a+24) from add24]
+    rfl
+  have x1eq : (seq s loadT).getReg .x1 =
+      (s.getMem (bv (a+16)) &&& s.getReg .x14) := by
+    simp (disch := decide) only [seq,loadT,List.foldl_cons,List.foldl_nil,execInstrBr,
+      MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,
+      getReg_setMem,MachineState.getMem_setPC,MachineState.getMem_setReg,memPC,memReg,
+      dst]
+    rw [show bv a + signExtend12 16 = bv (a+16) from add16]
+  exact ⟨memeq.trans (storeFast_selfBT s a).symm,x1eq⟩
+
+/-! Stream-level statements for the static writers. -/
+
+theorem emitSM (o : Oracle) {s : MachineState} {lag b p y r : Nat} {fs : Fields} {val : Digest}
+    (pc : At p s) (cov : covers p (loadM lag ++ (putS (fill fs) ++ slotS (fill fs) r)) = true)
     (dal : lag%8=0) (ds : lag+24 < 2048)
-    (hr : 0 < r) (small : r < 64) (k64 : s.getReg .x11 = 64) (mask : s.getReg .x14 = tagMask)
-    (h : StreamsL lag (shadow s) b fs)
-    (room : Room b (fs++[(192+r,val)]))
-    (dst : s.getReg .x12 = bv (fastEnd fs))
-    (read : GradedParent.C2.T.Rows.narrowStore (readBuffer s (fastEnd fs) 32) = val) (width : 192+r = 238) :
-    Reaches o s (fun t => At (p+13) t ∧ Stable s t ∧ StreamsL (lag+24) t b (fs++[(192+r,val)]) ∧
+    (hr : 0 < r) (small : r < 64) (h : StreamsS lag s b fs)
+    (room : Room b (fs++[(192+r,val)])) (hy : s.getReg .x27 = bv y)
+    (al : y%8=0) (sep : y+32 ≤ proofBase) (read : readBuffer s y 32 = val)
+    (fit : s.getMem (bv (y+16)) &&& s.getReg .x14 = maskRemainder (s.getMem (bv (y+16))) r) :
+    Reaches o s (fun t => At (p+8+(2+3*((fill fs+r)/64))) t ∧ Stable s t ∧
+      StreamsS (lag+24) t b (fs++[(192+r,val)]) ∧
       ∀ z : Word, z.toNat < proofBase → t.mem z = s.mem z) := by
   have aw := room.left.fast
   have bw := room.left.slow
@@ -202,11 +524,95 @@ theorem emitBT (o : Oracle) {s : MachineState} {lag b p r : Nat} {fs : Fields} {
     rw [fastEnd_append] at step
     simp only [widths,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil] at step
     omega
-  have c := h.cursor
-  have cx : CursorX (cursorAt proofBase (fastBits fs) - lag) (cursorAt b (slowBits fs))
-      ((slowBits fs).length % 64) s :=
-    ⟨(shadow_reg s (by decide)).symm.trans c.fast,(shadow_reg s (by decide)).symm.trans c.slow,
-      (shadow_x23 s).symm.trans c.used⟩
+  have aw' : Window (fastEnd fs - lag + lag) := by rw [back]; exact aw
+  have vals := loadM_values (d := lag) h.x15 back ds hy (by have := aw.2.1; omega) (sep.trans aw.1)
+  apply (field_cutS o (n := 8) (a := fastEnd fs) (y := y) pc cov rfl rfl
+    (loadM_ok h.x15 hy aw' dal ds ⟨by unfold proofBase at sep;omega,al⟩)
+    ⟨frameLM h.x15 aw' ds,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+    h.x15 h.x22 rfl vals.1 (vals.2.trans fit) (Nat.mod_lt _ (by decide)) small bw).reaches.imp
+  rintro t ⟨pt,e,_⟩
+  refine ⟨pt,e.stable,?_,e.frame aw bw⟩
+  rw [← read]
+  exact extend_fieldS h (by change fastEnd fs - lag + (lag+24) = fastEnd fs + 24; omega) hr small
+    space (by have := bw.2.1; unfold slowEnd at *; omega) al e
+
+theorem emitSA (o : Oracle) {s : MachineState} {lag b p y r : Nat} {fs : Fields} {val : Digest}
+    (pc : At p s) (cov : covers p (loadA lag ++ (putS (fill fs) ++ slotS (fill fs) r)) = true)
+    (dal : lag%8=0) (ds : lag+24 < 2048)
+    (hr : 0 < r) (small : r < 64) (h : StreamsS lag s b fs)
+    (room : Room b (fs++[(192+r,val)])) (hy : s.getReg .x27 = bv y)
+    (al : y%8=0) (sep : y+64 ≤ proofBase) (read : readBuffer s (y+32) 32 = val)
+    (top : (GradedParent.C2.T.swapW23 val).toNat < 2^(192+r)) :
+    Reaches o s (fun t => At (p+7+(2+3*((fill fs+r)/64))) t ∧
+      (Stable s t ∧ t.getReg .x10 = s.getReg .x10) ∧
+      StreamsS (lag+24) t b (fs++[(192+r,val)]) ∧
+      ∀ z : Word, z.toNat < proofBase → t.mem z = s.mem z) := by
+  have aw := room.left.fast
+  have bw := room.left.slow
+  have low := aw.1
+  have back : fastEnd fs - lag + lag = fastEnd fs := Nat.sub_add_cancel (by omega)
+  have space : fastEnd fs + 24 ≤ b := by
+    have step := room.fits
+    rw [fastEnd_append] at step
+    simp only [widths,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil] at step
+    omega
+  have al32 : (y+32)%8=0 := by omega
+  have fit0 := top_fit hr small al32 read top
+  have hreadable : Readable (y+32) := ⟨by unfold proofBase at sep; omega, al32⟩
+  have aw' : Window (fastEnd fs - lag + lag) := by rw [back]; exact aw
+  have vals := loadA_values (d := lag) h.x15 back ds hy (by have := aw.2.1; omega)
+    (by have := aw.1; unfold proofBase at sep; omega)
+  have x1v : (seq s (loadA lag)).getReg .x1 = maskRemainder (s.getMem (bv ((y+32)+16))) r := by
+    rw [fit0,show (y+32)+16 = y+48 by omega]; exact vals.2
+  apply (field_cutS o (n := 7) (a := fastEnd fs) (y := y+32) pc cov rfl rfl
+    (loadA_ok h.x15 hy aw' dal ds hreadable)
+    ⟨frameLA h.x15 aw' ds,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+    h.x15 h.x22 rfl vals.1 x1v (Nat.mod_lt _ (by decide)) small bw).reaches.imp
+  rintro t ⟨pt,e,r10⟩
+  refine ⟨pt,⟨e.stable,r10⟩,?_,e.frame aw bw⟩
+  rw [← read]
+  exact extend_fieldS h (by change fastEnd fs - lag + (lag+24) = fastEnd fs + 24; omega) hr small
+    space (by have := bw.2.1; unfold slowEnd at *; omega) al32 e
+
+section
+open GradedParent.C2.T
+
+private theorem streams_trimS {r lag b : Nat} {t : MachineState} {fs : Fields} {v : Digest}
+    (width : 192+r = 238) (h : StreamsS lag t b (fs++[(192+r,v)])) :
+    StreamsS lag t b (fs++[(192+r,Rows.narrowStore v)]) := by
+  rw [width] at h ⊢
+  have fast : fastBits (fs++[(238,Rows.narrowStore v)]) = fastBits (fs++[(238,v)]) := by
+    simp [fastBits,wordPart,trimmed_field]
+  have slow : slowBits (fs++[(238,Rows.narrowStore v)]) = slowBits (fs++[(238,v)]) := by
+    simp [slowBits,restPart,trimmed_field]
+  constructor
+  · rw [fast]; exact h.fast
+  · rw [slow]; exact h.slow
+  · rw [slow]; exact h.carry
+  · rw [fast]; exact h.x15
+  · rw [slow]; exact h.x22
+end
+
+theorem emitST (o : Oracle) {s : MachineState} {lag b p r : Nat} {fs : Fields} {val : Digest}
+    (pc : At p s) (cov : covers p (loadT ++ (putS (fill fs) ++ slotS (fill fs) r)) = true)
+    (ds : lag+24 < 2048) (hr : 0 < r) (small : r < 64) (mask : s.getReg .x14 = tagMask)
+    (h : StreamsS lag s b fs)
+    (room : Room b (fs++[(192+r,val)]))
+    (dst : s.getReg .x12 = bv (fastEnd fs))
+    (read : GradedParent.C2.T.Rows.narrowStore (readBuffer s (fastEnd fs) 32) = val)
+    (width : 192+r = 238) :
+    Reaches o s (fun t => At (p+4+(2+3*((fill fs+r)/64))) t ∧ Stable s t ∧
+      StreamsS (lag+24) t b (fs++[(192+r,val)]) ∧
+      ∀ z : Word, z.toNat < proofBase → t.mem z = s.mem z) := by
+  have aw := room.left.fast
+  have bw := room.left.slow
+  have low := aw.1
+  have space : fastEnd fs + 24 ≤ b := by
+    have step := room.fits
+    rw [fastEnd_append] at step
+    simp only [widths,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil] at step
+    omega
+  have back : lag ≤ fastEnd fs := by omega
   have fit (x : Word) : x &&& s.getReg .x14 = maskRemainder x r := by
     rw [mask,show r = 46 by omega]
     apply BitVec.eq_of_getLsbD_eq
@@ -216,27 +622,120 @@ theorem emitBT (o : Oracle) {s : MachineState} {lag b p r : Nat} {fs : Fields} {
     have bit : tagMask.getLsbD j = decide (j < 46) := by
       interval_cases j <;> decide
     rw [bit]
-  apply (field_cutBT o pc cov bd (by omega) small k64 (fit _) cx back dst aw bw).reaches.imp
-  rintro t ⟨pt,e⟩
+  have vals := loadT_values (s := s) dst
+  apply (field_cutS o (n := 4) (a := fastEnd fs) (y := fastEnd fs) pc cov rfl rfl
+    (loadT_ok dst aw)
+    ⟨frameLT dst aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+    h.x15 h.x22 rfl vals.1 (vals.2.trans (fit _)) (Nat.mod_lt _ (by decide)) small bw).reaches.imp
+  rintro t ⟨pt,e,_⟩
   refine ⟨pt,e.stable,?_,e.frame aw bw⟩
-  have rb : readBuffer (shadow s) (fastEnd fs) 32 = readBuffer s (fastEnd fs) 32 := rfl
-  rw [← read,← rb]
-  apply streams_trim width
-  exact extend_field h (by change fastEnd fs - lag + (lag+24) = fastEnd fs + 24; omega) hr small space (by have := bw.2.1; unfold slowEnd at *; omega) aw.2.2 e.unshadow
+  rw [← read]
+  apply streams_trimS width
+  exact extend_fieldS h (by change fastEnd fs - lag + (lag+24) = fastEnd fs + 24; omega) hr small
+    space (by have := bw.2.1; unfold slowEnd at *; omega) aw.2.2 e
 
-/-- Heights six and seven, written by the paired writers. The height-6 sibling is located in
-the block hole using the carried block base; height seven comes from the neighboring pair. -/
-theorem pair_stageN {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
-    (ok : Matches o m salts r) (i : Index) {d w1 w2 : Nat} {h1 h2 : BitVec 6}
-    (code1 : covers 3252 (fieldA32 d w1) = true)
-    (code2 : covers 3269 (fieldBT (d+24) w2) = true)
+theorem Reload.streamS {s t : MachineState} {y : Nat} (k : Reload s t y) {lag b : Nat} {fs : Fields}
+    (str : StreamsS lag s b fs) (room : Room b fs)
+    (hfast : fastEnd fs ≤ y) (hslow : y+32 ≤ b) : StreamsS lag t b fs := by
+  have hfast_mem (x : Nat) (lo : proofBase ≤ x) (hi : x < fastEnd fs) :
+      wordAt t x = wordAt s x := by
+    have hyx : x < y := by omega
+    have hx64 : x < 2^64 := by
+      have h := room.fast
+      unfold Window at h
+      omega
+    unfold wordAt MachineState.getMem
+    exact k.mem (bv x) (Or.inl (by rw [bv,BitVec.toNat_ofNat,two_pow_64,Nat.mod_eq_of_lt (by omega)]; exact hyx))
+  have hslow_mem (x : Nat) (lo : b ≤ x) (hi : x < cursorAt b (slowBits fs)) :
+      wordAt t x = wordAt s x := by
+    have hyx : y+32 ≤ x := by omega
+    have hx64 : x < 2^64 := by
+      have h := room.slow
+      unfold Window slowEnd at h
+      omega
+    unfold wordAt MachineState.getMem
+    exact k.mem (bv x) (Or.inr (by rw [bv,BitVec.toNat_ofNat,two_pow_64,Nat.mod_eq_of_lt (by omega)]; exact hyx))
+  exact ⟨str.fast.move (fun x lo hi => hfast_mem x lo hi),
+    str.slow.move (fun x lo hi => hslow_mem x lo hi),
+    by rw [k.x24]; exact str.carry,k.x15.trans str.x15,k.x22.trans str.x22⟩
+
+/-- A stage of a specialised tail. `n` counts the slow bits modulo 64; the code depends on it. -/
+def StageS (k l l' : Nat) (o : Oracle) (td : TD) (P Q : MachineState → Prop) (p q n n' : Nat)
+    (more : Fields) : Prop :=
+  ∀ {s : MachineState} {b : Nat} {fs : Fields}, At p s → P s → Stored td s →
+    StreamsS l s b fs → fill fs = n%64 → Room b (fs++more) → fastEnd (fs++more) + k ≤ b →
+    Reaches o s (fun t => At q t ∧ Q t ∧ Frame s t ∧ StreamsS l' t b (fs++more) ∧
+      fill (fs++more) = n'%64)
+
+theorem StageS.join {k k' l₁ l₂ l₃ : Nat} {o : Oracle} {td : TD} {P Q R : MachineState → Prop}
+    {p q z n₁ n₂ n₃ : Nat} {l r : Fields}
+    (h : StageS k l₁ l₂ o td P Q p q n₁ n₂ l) (g : StageS k' l₂ l₃ o td Q R q z n₂ n₃ r)
+    (wide : k ≤ 8*widths (· / 64) r + k') :
+    StageS k' l₁ l₃ o td P R p z n₁ n₃ (l++r) := by
+  intro s b fs pc pre stored stream pos room extra'
+  rw [← List.append_assoc] at room extra' ⊢
+  have extra : fastEnd (fs++l) + k ≤ b := by
+    have f := extra'
+    rw [fastEnd_append] at f
+    omega
+  refine (h pc pre stored stream pos room.left extra).bind ?_
+  rintro t ⟨pt,qt,fr,wt,pos'⟩
+  apply (g pt qt (fr.stored stored) wt pos' room extra').imp
+  rintro v ⟨pv,rv,gv,wv,pos''⟩
+  exact ⟨pv,rv,fr.trans gv,wv,pos''⟩
+
+/-- One masked retained height of a specialised tail. -/
+theorem high_stageS {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
+    (ok : Matches o m salts r) (i : Index) {d p q n w : Nat} {h : BitVec 6}
+    (code : covers p (highX h ++ (loadM d ++ (putS (n%64) ++ slotS (n%64) w))) = true)
+    (hq : q = p+13+3*((n%64+w)/64))
+    (dal : d%8=0) (ds : d+24 < 2048) (ge : 8 ≤ h.toNat) (le : h.toNat ≤ 14)
+    (width : levelWidth h.toNat = 192+w) (hr : 0 < w) (sm : w ≤ 46) :
+    StageS 0 d (d+24) o r.2 (TaggedK i) (TaggedK i) p q n (n+w) [sibling r.2 o i h.toNat] := by
+  intro s b fs pc pre stored stream pos room _
+  subst hq
+  rw [covers_append] at code
+  obtain ⟨small,ptr⟩ := high_ptr (s := s) pre (h := h) (by omega)
+  let t := seq s (highX h)
+  have st : Stable s t := highX_stable s h
+  have fr : Frame s t := ⟨st.rest,fun _ _ _ => rfl⟩
+  have ts : StreamsS d t b fs := ⟨stream.fast,stream.slow,stream.carry,stream.x15,stream.x22⟩
+  simp only [sibling,width,ite_eq_right (by omega : h.toNat ≠ 0)] at room ⊢
+  refine (fixedStraight pc code.1 (highX_ok s h)).reaches.bind ?_
+  rintro _ ⟨pt,rfl⟩
+  replace pt : At (p+3) t := pt
+  have read := (fr.stored stored).heap o.compression _ small
+  have fit := sibling_mask ok i (s := t) ge le width hr sm (by omega) read
+  have cov2 : covers (p+3) (loadM d ++ (putS (fill fs) ++ slotS (fill fs) w)) = true := by
+    rw [pos]; exact code.2
+  apply (emitSM o pt cov2 dal ds hr (by omega) ts room ptr (by omega)
+    (by unfold proofBase;omega) read
+    (by rw [show t.getReg .x14 = tagMask from st.x14.trans pre.2.2.2.1]; exact fit)).imp
+  rintro v ⟨pv,sv,wv,keep⟩
+  have sv' := st.trans sv
+  refine ⟨?_,Stable.taggedK sv' pre,fr.trans ⟨sv.rest,fun z _ hi => keep z hi⟩,wv,
+    fill_append fs _ (by omega) pos⟩
+  rw [show p+13+3*((n%64+w)/64) = p+3+8+(2+3*((fill fs+w)/64)) by omega]
+  exact pv
+
+/-- Heights six and seven of a specialised tail. The height-6 sibling is located in the block
+hole using the carried block base; height seven comes from the neighboring pair. -/
+theorem pair_stageS {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
+    (ok : Matches o m salts r) (i : Index) {d w1 w2 p p2 p3 q n : Nat} {h1 h2 : BitVec 6}
+    (code1 : covers p (loadA d ++ (putS (n%64) ++ slotS (n%64) w1)) = true)
+    (hp2 : p2 = p+9+3*((n%64+w1)/64)) (op : atWord p2 = some .ECALL) (hp3 : p3 = p2+1)
+    (code2 : covers p3 (loadT ++ (putS ((n+w1)%64) ++ slotS ((n+w1)%64) w2)) = true)
+    (hq : q = p3+6+3*(((n+w1)%64+w2)/64))
     (dal : d%8=0) (ds : d+48 < 2048) (e1 : h1.toNat = 6)
     (ge2 : 7 ≤ h2.toNat) (le2 : h2.toNat ≤ 7)
     (width1 : levelWidth h1.toNat = 192+w1) (width2 : levelWidth h2.toNat = 192+w2)
     (hr1 : 0 < w1) (sm1 : w1 < 64) (hr2 : 0 < w2) (sm2 : w2 < 64) (hd : d = 176) :
-    StageX 8 d (d+48) o r.2 (TaggedS i) (TaggedK i) 3252 3282
+    StageS 8 d (d+48) o r.2 (TaggedS i) (TaggedK i) p q n (n+(w1+w2))
       [sibling r.2 o i h1.toNat, sibling r.2 o i h2.toNat] := by
-  intro s b fs pc pre stored stream room extra
+  intro s b fs pc pre stored stream pos room extra
+  subst hq
+  subst hp3
+  subst hp2
   obtain ⟨pre,base,x19,x4,x8,tag,kind⟩ := pre
   have il : i.val < 16777216 := i.isLt
   have iz : (s.getReg .x19).toNat = i.val := by
@@ -261,11 +760,15 @@ theorem pair_stageN {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r 
   have hread1' : readBuffer s (4311744512 + nodeOff (((LENGTH+i.val)/2^h1.toNat) ^^^ 1) - 32 + 32) 32 =
       nodes (sparse r.2) o.compression (((LENGTH+i.val)/2^h1.toNat) ^^^ 1) := by
     simpa only [Nat.sub_add_cancel (by omega : 32 ≤ 4311744512 + nodeOff (((LENGTH+i.val)/2^h1.toNat) ^^^ 1))] using hread1
-  refine (emitA o pc code1 (by omega) dal (by omega) hr1 sm1 pre.2.1 stream room.left ptr1
+  have cov1 : covers p (loadA d ++ (putS (fill fs) ++ slotS (fill fs) w1)) = true := by
+    rw [pos]; exact code1
+  refine (emitSA o pc cov1 dal (by omega) hr1 sm1 stream room.left ptr1
     (by unfold nodeOff; omega) (by unfold proofBase nodeOff;omega)
     hread1' top1).bind ?_
-  rintro v ⟨pv,⟨sv',x6⟩,wv,keep1⟩
-  change At 3268 v at pv
+  rintro v ⟨pv,⟨sv',x10⟩,wv,keep1⟩
+  have pos1 : fill (fs++[xf]) = (n+w1)%64 := fill_append fs _ sm1 pos
+  replace pv : At (p+9+3*((n%64+w1)/64)) v := by
+    rw [show p+9+3*((n%64+w1)/64) = p+7+(2+3*((fill fs+w1)/64)) by omega]; exact pv
   have prev : TaggedK i v := Stable.taggedK sv' pre
   have frv : Frame s v := ⟨sv'.rest,fun z _ hi => keep1 z hi⟩
   have h7 : h2.toNat = 7 := by omega
@@ -280,13 +783,13 @@ theorem pair_stageN {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r 
     omega
   have hd24 : d + 24 = 200 := by omega
   have h15 : v.getReg .x15 = bv e := by
-    have hc := wv.cursor.fast
+    have hc := wv.x15
     have eeq : fastEnd (fs++[xf]) - (d+24) = e := by
       dsimp [e]; rw [hd24]
     rw [eeq] at hc
     exact hc
   have hs15 : v.getReg .x15 = s.getReg .x15 := by
-    have hc : s.getReg .x15 = bv (fastEnd fs - d) := stream.cursor.fast
+    have hc : s.getReg .x15 = bv (fastEnd fs - d) := stream.x15
     have hxq : xf.1 / 64 = 3 := by dsimp [xf]; omega
     have fa := fastEnd_append fs [xf]
     simp only [widths,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil] at fa
@@ -303,7 +806,7 @@ theorem pair_stageN {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r 
     rw [hyq] at h
     omega
   have aw200 : Window (e+200) := by rw [he]; exact room.left.fast
-  refine (reload_seven ok i pv (base.1.move sv' x6 hs15) (frv.stored stored) (sv'.x5.trans tag) prev.2.1
+  refine (reload_seven ok i pv op (base.1.move sv' x10 hs15) (frv.stored stored) (sv'.x5.trans tag) prev.2.1
     (sv'.x13.trans kind) x4v x8v (sv'.x19.trans x19) h15 aw200).bind ?_
   rintro w ⟨pw,kw,h0w,h12w,read⟩
   rw [← h7] at read
@@ -317,169 +820,151 @@ theorem pair_stageN {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r 
   have readt : GradedParent.C2.T.Rows.narrowStore (readBuffer w (fastEnd (fs++[xf])) 32) =
       nodes (sparse r.2) o.compression (((LENGTH+i.val)/2^h2.toNat) ^^^ 1) := by
     simpa only [he] using read
-  have hstream := kw.stream wv room.left (le_of_eq he.symm) hslow
-  apply (emitBT o pw code2 (by omega) (by omega) (by omega) hr2 sm2 gw.2.1 gw.2.2.2.1 hstream
-    room h12t readt width7).imp
+  have hstream : StreamsS (d+24) w b (fs++[xf]) :=
+    kw.streamS wv room.left (le_of_eq he.symm) hslow
+  have cov2 : covers (p+9+3*((n%64+w1)/64)+1)
+      (loadT ++ (putS (fill (fs++[xf])) ++ slotS (fill (fs++[xf])) w2)) = true := by
+    rw [pos1]; exact code2
+  apply (emitST o pw cov2 (by omega) hr2 sm2 gw.2.2.2.1 hstream room h12t readt width7).imp
   rintro z ⟨pz,sz,wz,keep2⟩
   have kwf : Frame v w := kw.frame (by simpa only [proofBase] using aw200.1)
-  exact ⟨pz,Stable.taggedK sz gw,(frv.trans kwf).trans ⟨sz.rest,fun y _ hi => keep2 y hi⟩,wz⟩
+  refine ⟨?_,Stable.taggedK sz gw,(frv.trans kwf).trans ⟨sz.rest,fun y _ hi => keep2 y hi⟩,wz,?_⟩
+  · rw [show p+9+3*((n%64+w1)/64)+1+6+3*(((n+w1)%64+w2)/64) =
+      p+9+3*((n%64+w1)/64)+1+4+(2+3*((fill (fs++[xf])+w2)/64)) by omega]
+    exact pz
+  · rw [show n+(w1+w2) = n+w1+w2 by omega]
+    exact fill_append _ _ sm2 pos1
 
-/-- Two retained heights whose stored nodes may carry the tag. -/
-theorem pair_stageM {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
-    (ok : Matches o m salts r) (i : Index) {d p w1 w2 : Nat} {h1 h2 : BitVec 6}
-    (loc1 : covers p (highX h1) = true) (code1 : covers (p+3) (fieldAM d w1) = true)
-    (loc2 : covers (p+20) (highX h2) = true) (code2 : covers (p+23) (fieldBM (d+24) w2) = true)
-    (bd : p+40 ≤ 4937) (dal : d%8=0) (ds : d+48 < 2048) (ge1 : 8 ≤ h1.toNat) (le1 : h1.toNat ≤ 14)
-    (ge2 : 8 ≤ h2.toNat) (le2 : h2.toNat ≤ 14)
-    (width1 : levelWidth h1.toNat = 192+w1) (width2 : levelWidth h2.toNat = 192+w2)
-    (hr1 : 0 < w1) (sm1 : w1 ≤ 46) (hr2 : 0 < w2) (sm2 : w2 ≤ 46) :
-    Stage d (d+48) o r.2 (TaggedK i) (TaggedK i) p (p+40)
-      [sibling r.2 o i h1.toNat, sibling r.2 o i h2.toNat] := by
-  intro s b fs pc pre stored stream room
-  obtain ⟨small1,ptr1⟩ := high_ptr (s := s) pre (h := h1) (by omega)
-  let t := seq s (highX h1)
-  have st : Stable s t := highX_stable s h1
-  have fr : Frame s t := ⟨st.rest,fun _ _ _ => rfl⟩
-  have c := stream.cursor
-  have ts : StreamsL d t b fs := ⟨stream.fast,stream.slow,stream.carry,c.fast,c.slow,c.used⟩
-  simp only [sibling,width1,width2,ite_eq_right (by omega : h1.toNat ≠ 0),
-    ite_eq_right (by omega : h2.toNat ≠ 0)] at room ⊢
-  rw [show ∀ (x y : Nat × Digest), fs ++ [x,y] = (fs ++ [x]) ++ [y] from fun _ _ => by simp] at room ⊢
-  refine (fixedStraight pc loc1 (highX_ok s h1)).reaches.bind ?_
-  rintro _ ⟨pt,rfl⟩
-  replace pt : At (p+3) t := pt
-  have read1 := (fr.stored stored).heap o.compression _ small1
-  have fit1 := sibling_mask ok i (s := t) ge1 le1 width1 hr1 sm1 (by omega) read1
-  refine (emitAM o pt code1 (by omega) dal (by omega) hr1 (by omega) (st.x11.trans pre.2.1) ts room.left ptr1 (by omega)
-    (by unfold proofBase;omega) read1 (by rw [show t.getReg .x14 = tagMask from st.x14.trans pre.2.2.2.1]; exact fit1)).bind ?_
-  rintro v ⟨pv,sv,wv,keep1⟩
-  rw [show p+3+17 = p+20 by omega] at pv
-  have sv' := st.trans sv
-  have prev : TaggedK i v := Stable.taggedK sv' pre
-  have frv : Frame s v := ⟨sv'.rest,fun z _ hi => keep1 z hi⟩
-  obtain ⟨small2,ptr2⟩ := high_ptr (s := v) prev (h := h2) (by omega)
-  let t2 := seq v (highX h2)
-  have st2 : Stable v t2 := highX_stable v h2
-  have fr2 : Frame s t2 := frv.trans ⟨st2.rest,fun _ _ _ => rfl⟩
-  refine (fixedStraight pv loc2 (highX_ok v h2)).reaches.bind ?_
-  rintro _ ⟨pt2,rfl⟩
-  replace pt2 : At (p+20+3) t2 := pt2
-  have read2 := (fr2.stored stored).heap o.compression _ small2
-  have fit2 := sibling_mask ok i (s := t2) ge2 le2 width2 hr2 sm2 (by omega) read2
-  apply (emitBM o pt2 code2 (by omega) (by omega) (by omega) hr2 (by omega) (st2.x11.trans prev.2.1) (shadow_locate wv) room ptr2
-    (by omega) (by unfold proofBase;omega) read2
-    (by rw [show t2.getReg .x14 = tagMask from st2.x14.trans prev.2.2.2.1]; exact fit2)).imp
-  rintro z ⟨pz,sz,wz,keep2⟩
-  rw [show p+20+3+17 = p+40 by omega] at pz
-  have sz' := (sv'.trans st2).trans sz
-  exact ⟨pz,Stable.taggedK sz' pre,fr2.trans ⟨sz.rest,fun y _ hi => keep2 y hi⟩,wz⟩
-
-/-- One masked retained height. -/
-theorem high_stageM {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
-    (ok : Matches o m salts r) (i : Index) {d p w : Nat} {h : BitVec 6}
-    (loc : covers p (highX h) = true) (code : covers (p+3) (fieldM d w) = true)
-    (bd : p+21 ≤ 4937) (dal : d%8=0) (ds : d+24 < 2048) (ge : 8 ≤ h.toNat) (le : h.toNat ≤ 14) (width : levelWidth h.toNat = 192+w)
-    (hr : 0 < w) (sm : w ≤ 46) :
-    Stage d (d+24) o r.2 (TaggedK i) (TaggedK i) p (p+21) [sibling r.2 o i h.toNat] := by
-  intro s b fs pc pre stored stream room
-  obtain ⟨small,ptr⟩ := high_ptr (s := s) pre (h := h) (by omega)
-  let t := seq s (highX h)
-  have st : Stable s t := highX_stable s h
-  have fr : Frame s t := ⟨st.rest,fun _ _ _ => rfl⟩
-  have c := stream.cursor
-  have ts : StreamsL d t b fs := ⟨stream.fast,stream.slow,stream.carry,c.fast,c.slow,c.used⟩
-  simp only [sibling,width,ite_eq_right (by omega : h.toNat ≠ 0)] at room ⊢
-  refine (fixedStraight pc loc (highX_ok s h)).reaches.bind ?_
-  rintro _ ⟨pt,rfl⟩
-  replace pt : At (p+3) t := pt
-  have read := (fr.stored stored).heap o.compression _ small
-  have fit := sibling_mask ok i (s := t) ge le width hr sm (by omega) read
-  apply (emitM o pt code (by omega) dal ds hr (by omega) (st.x11.trans pre.2.1) ts room ptr (by omega)
-    (by unfold proofBase;omega) read
-    (by rw [show t.getReg .x14 = tagMask from st.x14.trans pre.2.2.2.1]; exact fit)).imp
-  rintro v ⟨pv,sv,wv,keep⟩
-  rw [show p+3+18 = p+21 by omega] at pv
-  have sv' := st.trans sv
-  exact ⟨pv,Stable.taggedK sv' pre,fr.trans ⟨sv.rest,fun z _ hi => keep z hi⟩,wv⟩
-
-/-- The last masked retained height, counted against the loop constant `x7 = 64 - w`. -/
-theorem high_stageMZ {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
-    (ok : Matches o m salts r) (i : Index) {d p w : Nat} {h : BitVec 6}
-    (loc : covers p (highX h) = true) (code : covers (p+3) (fieldMZ d w) = true)
-    (bd : p+20 ≤ 4937) (dal : d%8=0) (ds : d+24 < 2048) (ge : 8 ≤ h.toNat) (le : h.toNat ≤ 14) (width : levelWidth h.toNat = 192+w)
-    (hr : 0 < w) (sm : w ≤ 46) (k7 : (26#64 : Word) = bv (64-w)) :
-    Stage d (d+24) o r.2 (TaggedK i) (TaggedK i) p (p+20) [sibling r.2 o i h.toNat] := by
-  intro s b fs pc pre stored stream room
-  obtain ⟨small,ptr⟩ := high_ptr (s := s) pre (h := h) (by omega)
-  let t := seq s (highX h)
-  have st : Stable s t := highX_stable s h
-  have fr : Frame s t := ⟨st.rest,fun _ _ _ => rfl⟩
-  have c := stream.cursor
-  have ts : StreamsL d t b fs := ⟨stream.fast,stream.slow,stream.carry,c.fast,c.slow,c.used⟩
-  simp only [sibling,width,ite_eq_right (by omega : h.toNat ≠ 0)] at room ⊢
-  refine (fixedStraight pc loc (highX_ok s h)).reaches.bind ?_
-  rintro _ ⟨pt,rfl⟩
-  replace pt : At (p+3) t := pt
-  have read := (fr.stored stored).heap o.compression _ small
-  have fit := sibling_mask ok i (s := t) ge le width hr sm (by omega) read
-  have x7 : t.getReg .x7 = bv (64-w) :=
-    ((stable_x7 st).trans pre.2.2.2.2).trans k7
-  apply (emitMZ o pt code (by omega) dal ds hr (by omega) x7 ts room ptr (by omega)
-    (by unfold proofBase;omega) read
-    (by rw [show t.getReg .x14 = tagMask from st.x14.trans pre.2.2.2.1]; exact fit)).imp
-  rintro v ⟨pv,sv,wv,keep⟩
-  rw [show p+3+17 = p+20 by omega] at pv
-  have sv' := st.trans sv
-  exact ⟨pv,Stable.taggedK sv' pre,fr.trans ⟨sv.rest,fun z _ hi => keep z hi⟩,wv⟩
-
-theorem retainedP6 {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
-    (ok : Matches o m salts r) (i : Index) :
-    StageX 8 176 224 o r.2 (TaggedS i) (TaggedK i) 3252 3282 [sibling r.2 o i 6, sibling r.2 o i 7] :=
-  pair_stageN ok i (h1 := 6) (h2 := 7) (w1 := 46) (w2 := 46) (by decide +kernel)
-    (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
+theorem retainedS6 {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
+    (ok : Matches o m salts r) (i : Index) (u : Nat) (hu : u < 64) :
+    StageS 8 176 224 o r.2 (TaggedS i) (TaggedK i) (tailAt u 0 0) (tailAt u 16 92) u (u+(46+46))
+      [sibling r.2 o i 6, sibling r.2 o i 7] :=
+  pair_stageS ok i (h1 := 6) (h2 := 7) (w1 := 46) (w2 := 46) (p2 := tailAt u 9 46)
+    (p3 := tailAt u 10 46) (tail6_code u hu) (by unfold tailAt; omega) (tail7_call u hu)
+    (by unfold tailAt; omega) (tail7_code u hu) (by unfold tailAt; omega)
+    (by decide) (by decide) (by decide) (by decide) (by decide)
     rfl rfl (by decide) (by decide) (by decide) (by decide) rfl
-theorem retainedM8 {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
-    (ok : Matches o m salts r) (i : Index) :
-    Stage 224 272 o r.2 (TaggedK i) (TaggedK i) 3282 3322 [sibling r.2 o i 8, sibling r.2 o i 9] :=
-  pair_stageM ok i (h1 := 8) (h2 := 9) (w1 := 46) (w2 := 43) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    rfl rfl (by decide) (by decide) (by decide) (by decide)
-theorem retainedM10 {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
-    (ok : Matches o m salts r) (i : Index) :
-    Stage 272 320 o r.2 (TaggedK i) (TaggedK i) 3322 3362 [sibling r.2 o i 10, sibling r.2 o i 11] :=
-  pair_stageM ok i (h1 := 10) (h2 := 11) (w1 := 43) (w2 := 41) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    rfl rfl (by decide) (by decide) (by decide) (by decide)
-theorem retainedM12 {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
-    (ok : Matches o m salts r) (i : Index) :
-    Stage 320 368 o r.2 (TaggedK i) (TaggedK i) 3362 3402 [sibling r.2 o i 12, sibling r.2 o i 13] :=
-  pair_stageM ok i (h1 := 12) (h2 := 13) (w1 := 41) (w2 := 39) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    rfl rfl (by decide) (by decide) (by decide) (by decide)
-theorem retainedM14 {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
-    (ok : Matches o m salts r) (i : Index) :
-    Stage 368 392 o r.2 (TaggedK i) (TaggedK i) 3402 3422 [sibling r.2 o i 14] :=
-  high_stageMZ ok i (h := 14) (w := 38) (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide)
-    (by decide) rfl (by decide) (by decide) rfl
+theorem retainedS8 {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
+    (ok : Matches o m salts r) (i : Index) (u : Nat) (hu : u < 64) :
+    StageS 0 224 248 o r.2 (TaggedK i) (TaggedK i) (tailAt u 16 92) (tailAt u 29 138) (u+(46+46)) (u+(46+46)+46)
+      [sibling r.2 o i 8] :=
+  high_stageS ok i (h := 8) (w := 46) (tail8_code u hu) (by unfold tailAt; omega)
+    (by decide) (by decide) (by decide) (by decide) rfl (by decide) (by decide)
+theorem retainedS9 {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
+    (ok : Matches o m salts r) (i : Index) (u : Nat) (hu : u < 64) :
+    StageS 0 248 272 o r.2 (TaggedK i) (TaggedK i) (tailAt u 29 138) (tailAt u 42 181) (u+(46+46)+46) (u+(46+46)+46+43)
+      [sibling r.2 o i 9] :=
+  high_stageS ok i (h := 9) (w := 43) (tail9_code u hu) (by unfold tailAt; omega)
+    (by decide) (by decide) (by decide) (by decide) rfl (by decide) (by decide)
+theorem retainedS10 {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
+    (ok : Matches o m salts r) (i : Index) (u : Nat) (hu : u < 64) :
+    StageS 0 272 296 o r.2 (TaggedK i) (TaggedK i) (tailAt u 42 181) (tailAt u 55 224) (u+(46+46)+46+43) (u+(46+46)+46+43+43)
+      [sibling r.2 o i 10] :=
+  high_stageS ok i (h := 10) (w := 43) (tail10_code u hu) (by unfold tailAt; omega)
+    (by decide) (by decide) (by decide) (by decide) rfl (by decide) (by decide)
+theorem retainedS11 {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
+    (ok : Matches o m salts r) (i : Index) (u : Nat) (hu : u < 64) :
+    StageS 0 296 320 o r.2 (TaggedK i) (TaggedK i) (tailAt u 55 224) (tailAt u 68 265) (u+(46+46)+46+43+43) (u+(46+46)+46+43+43+41)
+      [sibling r.2 o i 11] :=
+  high_stageS ok i (h := 11) (w := 41) (tail11_code u hu) (by unfold tailAt; omega)
+    (by decide) (by decide) (by decide) (by decide) rfl (by decide) (by decide)
+theorem retainedS12 {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
+    (ok : Matches o m salts r) (i : Index) (u : Nat) (hu : u < 64) :
+    StageS 0 320 344 o r.2 (TaggedK i) (TaggedK i) (tailAt u 68 265) (tailAt u 81 306) (u+(46+46)+46+43+43+41) (u+(46+46)+46+43+43+41+41)
+      [sibling r.2 o i 12] :=
+  high_stageS ok i (h := 12) (w := 41) (tail12_code u hu) (by unfold tailAt; omega)
+    (by decide) (by decide) (by decide) (by decide) rfl (by decide) (by decide)
+theorem retainedS13 {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
+    (ok : Matches o m salts r) (i : Index) (u : Nat) (hu : u < 64) :
+    StageS 0 344 368 o r.2 (TaggedK i) (TaggedK i) (tailAt u 81 306) (tailAt u 94 345) (u+(46+46)+46+43+43+41+41) (u+(46+46)+46+43+43+41+41+39)
+      [sibling r.2 o i 13] :=
+  high_stageS ok i (h := 13) (w := 39) (tail13_code u hu) (by unfold tailAt; omega)
+    (by decide) (by decide) (by decide) (by decide) rfl (by decide) (by decide)
+theorem retainedS14 {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
+    (ok : Matches o m salts r) (i : Index) (u : Nat) (hu : u < 64) :
+    StageS 0 368 392 o r.2 (TaggedK i) (TaggedK i) (tailAt u 94 345) (tailAt u 107 383) (u+(46+46)+46+43+43+41+41+39) (u+(46+46)+46+43+43+41+41+39+38)
+      [sibling r.2 o i 14] :=
+  high_stageS ok i (h := 14) (w := 38) (tail14_code u hu) (by unfold tailAt; omega)
+    (by decide) (by decide) (by decide) (by decide) rfl (by decide) (by decide)
+/-- The nine retained heights of the tail for position `u`. -/
+theorem tail_stageS {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
+    (ok : Matches o m salts r) (i : Index) (u : Nat) (hu : u < 64) :
+    StageS 0 176 392 o r.2 (TaggedS i) (TaggedK i) (tailAt u 0 0) (tailAt u 107 383) u
+      (u+(46+46)+46+43+43+41+41+39+38) ([6,7,8,9,10,11,12,13,14].map (sibling r.2 o i)) :=
+  StageS.join (retainedS6 ok i u hu)
+    (StageS.join (retainedS8 ok i u hu) (StageS.join (retainedS9 ok i u hu)
+      (StageS.join (retainedS10 ok i u hu) (StageS.join (retainedS11 ok i u hu)
+        (StageS.join (retainedS12 ok i u hu) (StageS.join (retainedS13 ok i u hu)
+          (retainedS14 ok i u hu) (Nat.zero_le _)) (Nat.zero_le _)) (Nat.zero_le _))
+        (Nat.zero_le _)) (Nat.zero_le _)) (Nat.zero_le _))
+    (by
+      have e8 : (sibling r.2 o i 8).1 / 64 = 3 := by dsimp [sibling]; decide +kernel
+      have e9 : (sibling r.2 o i 9).1 / 64 = 3 := by dsimp [sibling]; decide +kernel
+      have e10 : (sibling r.2 o i 10).1 / 64 = 3 := by dsimp [sibling]; decide +kernel
+      have e11 : (sibling r.2 o i 11).1 / 64 = 3 := by dsimp [sibling]; decide +kernel
+      have e12 : (sibling r.2 o i 12).1 / 64 = 3 := by dsimp [sibling]; decide +kernel
+      have e13 : (sibling r.2 o i 13).1 / 64 = 3 := by dsimp [sibling]; decide +kernel
+      have e14 : (sibling r.2 o i 14).1 / 64 = 3 := by dsimp [sibling]; decide +kernel
+      simp only [widths,List.map_append,List.map_cons,List.map_nil,List.sum_append,
+        List.sum_cons,List.sum_nil]
+      rw [e8,e9,e10,e11,e12,e13,e14]
+      omega)
 
+/-- The retained path: the heap index, the dispatch on the slow position, one specialised tail
+and the closing position constant. -/
 theorem retained_pathK {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches o m salts r) (i : Index) :
     Stage 176 392 o r.2 (fun s => ((Chosen i s ∧ s.getReg .x11 = 64 ∧ s.getReg .x13 = 0) ∧ Consts s) ∧ CachedCursors s) (TaggedK i) 3251 3422
-      ([6,7,8,9,10,11,12,13,14].map (sibling r.2 o i)) :=
-  Stage.join (l := []) (tag_stageK o r.2 i)
-    (StageX.join (retainedP6 ok i) (Stage.join (retainedM8 ok i)
-      (Stage.join (retainedM10 ok i) (Stage.join (retainedM12 ok i) (retainedM14 ok i))))
-      (by
-        have e8 : (sibling r.2 o i 8).1 / 64 = 3 := by dsimp [sibling]; decide +kernel
-        have e9 : (sibling r.2 o i 9).1 / 64 = 3 := by dsimp [sibling]; decide +kernel
-        have e10 : (sibling r.2 o i 10).1 / 64 = 3 := by dsimp [sibling]; decide +kernel
-        have e11 : (sibling r.2 o i 11).1 / 64 = 3 := by dsimp [sibling]; decide +kernel
-        have e12 : (sibling r.2 o i 12).1 / 64 = 3 := by dsimp [sibling]; decide +kernel
-        have e13 : (sibling r.2 o i 13).1 / 64 = 3 := by dsimp [sibling]; decide +kernel
-        have e14 : (sibling r.2 o i 14).1 / 64 = 3 := by dsimp [sibling]; decide +kernel
-        simp only [widths,List.map_append,List.map_cons,List.map_nil,List.sum_append,
-          List.sum_cons,List.sum_nil]
-        rw [e8,e9,e10,e11,e12,e13,e14]
-        omega))
+      ([6,7,8,9,10,11,12,13,14].map (sibling r.2 o i)) := by
+  intro s b fs pc pre stored stream room
+  have hu : fill fs < 64 := Nat.mod_lt _ (by decide)
+  refine (tag_stageK o r.2 i pc pre stored stream (by rw [List.append_nil]; exact room.left)).bind ?_
+  rintro t ⟨pt,gt,frt,wt⟩
+  rw [List.append_nil] at wt
+  obtain ⟨w,step,pw,sw⟩ := selS_state t hu wt.cursor.used gt.2.2.2.1
+  have disp : Reaches o t (fun v => At (22080+128*fill fs) v ∧ Sel t v) := by
+    refine (fixedStraight (o := o) pt selS_code (selS_ok t)).reaches.bind ?_
+    rintro _ ⟨pq,rfl⟩
+    apply (fixedOrd (o := o) pq selS_jump (by simp) step).reaches.imp
+    rintro _ rfl
+    exact ⟨pw,sw⟩
+  refine disp.bind ?_
+  rintro v ⟨pv,sel⟩
+  have sv := sel.stable
+  have frv : Frame t v := ⟨sv.rest,fun x _ _ => by rw [sel.mem]⟩
+  have gv : TaggedS i v := ⟨Stable.taggedK sv gt.1,
+    ⟨gt.2.1.1.move sv sel.x10 sel.x15,by rw [sel.x27,sv.x19]; exact gt.2.1.2⟩,
+    sv.x19.trans gt.2.2.1,
+    (congrArg (fun w : Word × Word × Word × Word × Word × Word => w.1) sv.hi).trans gt.2.2.2.1,
+    (congrArg (fun w : Word × Word × Word × Word × Word × Word => w.2.2.2.1) sv.hi).trans gt.2.2.2.2.1,
+    sv.x5.trans gt.2.2.2.2.2.1,sv.x13.trans gt.2.2.2.2.2.2⟩
+  have wv : StreamsS 176 v b fs := (StreamsS.ofL wt).move sel.mem sel.x24 sel.x15 sel.x22
+  have pv' : At (tailAt (fill fs) 0 0) v := by
+    rw [show tailAt (fill fs) 0 0 = 22080+128*fill fs by unfold tailAt; omega]; exact pv
+  refine (tail_stageS ok i (fill fs) hu pv' gv ((frt.trans frv).stored stored) wv
+    (Nat.mod_eq_of_lt hu).symm room (by have := room.fits; omega)).bind ?_
+  rintro z ⟨pz,gz,frz,wz,posz⟩
+  let y := execInstrBr z (endS (fill fs))
+  refine (fixedOrd (o := o) pz (tailEnd_code (fill fs) hu) (by simp) (t := y) rfl).reaches.bind ?_
+  rintro _ rfl
+  have py : At (tailAt (fill fs) 108 383) y := by
+    have nx : At (tailAt (fill fs) 107 383 + 1) y := pc_next pz (by unfold tailAt; omega)
+    rw [show tailAt (fill fs) 108 383 = tailAt (fill fs) 107 383 + 1 by unfold tailAt; omega]
+    exact nx
+  apply (fixedJumpB o py (tailEnd_jump (fill fs) hu) (tailEnd_destB (fill fs) hu)).reaches.imp
+  rintro f ⟨pe,hf⟩
+  have sy : Stable z y := endS_stable z (fill fs)
+  have sf : Stable y f := by
+    rw [hf]; exact ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have memf : f.mem = z.mem := by rw [hf]; rfl
+  have x24f : f.getReg .x24 = z.getReg .x24 := by rw [hf]; rfl
+  have x15f : f.getReg .x15 = z.getReg .x15 := by rw [hf]; rfl
+  have x22f : f.getReg .x22 = z.getReg .x22 := by rw [hf]; rfl
+  have x23f : f.getReg .x23 =
+      bv (fill (fs ++ [6,7,8,9,10,11,12,13,14].map (sibling r.2 o i))) := by
+    rw [posz,hf]; exact (endS_x23 z (fill fs)).trans (congrArg bv (by omega))
+  exact ⟨pe,Stable.taggedK (sy.trans sf) gz,
+    (frt.trans frv).trans (frz.trans ⟨(sy.trans sf).rest,fun x _ _ => by rw [memf]⟩),
+    (wz.move memf x24f x15f x22f).toL x23f⟩
 
 end C20B

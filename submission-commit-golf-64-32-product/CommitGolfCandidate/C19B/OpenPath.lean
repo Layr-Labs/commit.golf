@@ -183,96 +183,6 @@ theorem pair_pieceM {p d r1 r2 : Nat} {i j : BitVec 6} (loc1 : covers p (highX i
     show b+8*((u+(r1+r2))/64) = b+8*((u+r1)/64)+8*(((u+r1)%64+r2)/64) by omega]
   exact cz
 
-theorem seven_run {s : MachineState} {a : Nat} (pc : At 3268 s) (g : TallK s) (ix : Six s) (base : BlockCursor s)
-    (tag : s.getReg .x5 = 0) (kind : s.getReg .x13 = 0)
-    (h15 : s.getReg .x15 = bv a) (aw : Window (a+200)) :
-    Seg s 8 1 (fun t => At 3269 t ∧ TallK t ∧ Rest s t ∧ t.getReg .x0 = bv 0 ∧
-      t.getReg .x12 = bv (a+200) ∧
-      t.getReg .x2 = s.getReg .x2 ∧ t.getReg .x15 = s.getReg .x15 ∧ t.getReg .x22 = s.getReg .x22) := by
-  have rr := seven_row h15 base tag g.2.1 kind ix.2.1 ix.2.2
-  have lt : (s.getReg .x19).toNat < 16777216 := ix.1
-  have half := (xor_parts ((s.getReg .x19).toNat/128)).1
-  apply (compressP pc (by decide +kernel) rr.tag rr.source rr.bytes rr.dst rr.kind
-    (by unfold sevenX;omega) aw.2.2 (by unfold sevenX;omega) aw.1 aw.2.1).imp
-  rintro v ⟨pv,keep⟩
-  have h := keep.stable
-  exact ⟨pv,h.tallK g,h.rest,rfl,(keep.reg .x12).trans rr.dst,
-    (keep.reg .x2),(keep.reg .x15),(keep.reg .x22)⟩
-
-/-- Height six is retained; height seven is reconstructed from the opposite block. -/
-theorem pathP6 : Piece (fun s => TallK s ∧ Six s ∧ CachedCursors s ∧ s.getReg .x5 = 0 ∧ s.getReg .x13 = 0) TallK 3252 3282 (46+46) 27 1 := by
-  have code1 : covers 3252 (fieldA32 176 46) = true := by decide +kernel
-  have code2 : covers 3269 (fieldBT (176+24) 46) = true := by decide +kernel
-  intro s a b u pc gx cur hu aw bw
-  obtain ⟨g,six,base,tag,kind⟩ := gx
-  have sum : (u+46)/64 + ((u+46)%64+46)/64 = (u+(46+46))/64 := by omega
-  have rem : ((u+46)%64+46)%64 = (u+(46+46))%64 := by omega
-  rw [show 27+5*((u+(46+46))/64) =
-    (11+5*((u+46)/64))+(8+(8+5*(((u+46)%64+46)/64))) by omega]
-  have yr : Readable (sixPtr (s.getReg .x19).toNat + 32) := by
-    have lim := six.1
-    unfold sixPtr Readable
-    constructor <;> omega
-  have bw1 : Window (b+8*((u+46)/64)) :=
-    (bw.next (8*((u+46)/64)) (8*(((u+46)%64+46)/64)) (by omega) (by omega)).front
-  refine (field_stepA32 (p := 3252) (d := 176) pc code1 (by omega) hu (by decide) g.2.1 cur base.2
-    (aw.field (by omega) (by decide)) (by decide) (by omega) bw.front yr).bind
-    (a := 8+(8+5*(((u+46)%64+46)/64))) (b := 1) ?_
-  rintro v ⟨pv,⟨both,x6⟩,cv⟩
-  have pv : At 3268 v := pv
-  have gv : TallK v := both.tallK g
-  have ix : Six v := ⟨by rw [both.x19]; exact six.1,
-    (congrArg (fun w : Word × Word × Word × Word × Word × Word => w.1) both.hi).trans six.2.1,
-    (congrArg (fun w : Word × Word × Word × Word × Word × Word => w.2.2.2.1) both.hi).trans six.2.2⟩
-  have alo := aw.1
-  have ahi := aw.2.1
-  have aal := aw.2.2
-  have aw200 : Window (a+200) := ⟨by omega,by omega,by omega⟩
-  refine (seven_run pv gv ix (base.1.move both x6 (cv.fast.trans cur.fast.symm)) (both.x5.trans tag) (both.x13.trans kind) cv.fast aw200).bind
-    (a:=8+5*(((u+46)%64+46)/64)) (b:=0) ?_
-  rintro w ⟨pw,gw,rw',h0w,h12w,x2w,f2,l2⟩
-  have cw : CursorX a (b+8*((u+46)/64)) ((u+46)%64) w :=
-    ⟨f2.trans cv.fast,l2.trans cv.slow,x2w.trans cv.used⟩
-  apply (field_stepBT (p := 3269) (d := 176+24) pw code2 (by omega) (by omega) (by decide) gw.2.1 cw h12w
-    aw200 bw1).imp
-  rintro z ⟨pz,sz,cz⟩
-  have pz : At 3282 z := pz
-  refine ⟨pz,sz.tallK gw,both.rest.trans (rw'.trans sz.rest),?_⟩
-  rw [← rem,
-    show b+8*((u+(46+46))/64) = b+8*((u+46)/64)+8*(((u+46)%64+46)/64) by omega]
-  exact cz
-theorem pathM8 : Piece TallK TallK 3282 3322 (46+43) 30 0 :=
-  pair_pieceM (d := 224) (i := 8) (j := 9) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
-theorem pathM10 : Piece TallK TallK 3322 3362 (43+41) 30 0 :=
-  pair_pieceM (d := 272) (i := 10) (j := 11) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
-theorem pathM12 : Piece TallK TallK 3362 3402 (41+39) 30 0 :=
-  pair_pieceM (d := 320) (i := 12) (j := 13) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
-/-- The last retained height: `fieldMZ` needs no closing `mv`; `x7 = 64 - 38` from `TallK`. -/
-theorem high_pieceMZ {p d : Nat} {i : BitVec 6} (loc : covers p (highX i) = true)
-    (code : covers (p+3) (fieldMZ d 38) = true) (bd : p+20 ≤ 4937)
-    (dd : d+24 ≤ 392) (dal : d%8=0) :
-    Piece TallK TallK p (p+20) 38 15 0 := by
-  intro s a b u pc g cur hu aw bw
-  rw [show 15+5*((u+38)/64) = 3+(12+5*((u+38)/64)) by omega]
-  refine (high_locate pc g loc).bind (a := 12+5*((u+38)/64)) (b := 0) ?_
-  rintro t ⟨pt,st,_,f1,l1,u1,y,hy,yr⟩
-  have ct : Cursor a b u t := ⟨f1.trans cur.fast,l1.trans cur.slow,u1.trans cur.used⟩
-  have gt := st.tallK g
-  apply (field_stepMZ (p := p+3) pt code (by omega) hu (by decide) gt.2.2.2.2 ct hy (aw.field dd dal) dal (by omega) bw.front yr).imp
-  rintro v ⟨pv,sv,cv⟩
-  rw [show p+3+17 = p+20 by omega] at pv
-  have stv := st.trans sv
-  exact ⟨pv,stv.tallK g,stv.rest,cv⟩
-
-theorem pathM14 : Piece TallK TallK 3402 3422 38 15 0 :=
-  high_pieceMZ (d := 368) (i := 14) (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide)
-
-theorem path_tailN : Piece (fun s => TallK s ∧ Six s ∧ CachedCursors s ∧ s.getReg .x5 = 0 ∧ s.getReg .x13 = 0) TallK 3252 3422 383 132 1 :=
-  pathP6.join (pathM8.join (pathM10.join (pathM12.join pathM14)))
-
 section sub
 private theorem n128 : signExtend12 (BitVec.ofNat 12 3968) = BitVec.ofNat 64 (2^64-128) := by decide
 private theorem n256 : signExtend12 (BitVec.ofNat 12 3840) = BitVec.ofNat 64 (2^64-256) := by decide
@@ -483,8 +393,523 @@ theorem lowerPath (r : Nat) (hr : r < 32) :
       (post_rootA2 r hr) (post_rootA3 r hr) (by unfold postAt variantAt; omega)
       (cacheAt_code r hr) (cacheAt_jump r hr))
 
-/-- The retained path. -/
-theorem upperPath : Piece (fun s => (Low s ∧ Consts s) ∧ CachedCursors s) TallK 3251 3422 383 133 1 :=
-  Piece.join start_pathK path_tailN
+/-! ### The position-specialised record tail
+
+The slow-stream bit position at word 3251 equals the position at the record start (the four
+lower fields add 192 bits), so `x23` selects one of 64 straight-line tails at words
+`22080 + 128u`. Inside a tail every shift is an immediate, a spill is present exactly when the
+field crosses a word boundary, and `x23` is rewritten once at the end. -/
+
+structure CursorS (a b : Nat) (s : MachineState) : Prop where
+  fast : s.getReg .x15 = bv a
+  slow : s.getReg .x22 = bv b
+
+def putS (u : Nat) : List Instr := [.SLLI .x2 .x1 (BitVec.ofNat 6 u), .OR .x24 .x24 .x2]
+def spillS (u : Nat) : List Instr :=
+  [.SD .x22 .x24 0, .SRLI .x24 .x1 (BitVec.ofNat 6 (64-u)), .ADDI .x22 .x22 8]
+def slotS (u r : Nat) : List Instr := if u + r < 64 then [] else spillS u
+def loadA (d : Nat) : List Instr :=
+  [.LD .x1 .x27 32, .SD .x15 .x1 (BitVec.ofNat 12 d), .LD .x1 .x27 40, .SD .x15 .x1 (BitVec.ofNat 12 (d+8)),
+   .LD .x1 .x27 56, .SD .x15 .x1 (BitVec.ofNat 12 (d+16)), .LD .x1 .x27 48]
+def loadT : List Instr := [.LD .x1 .x12 16, .LD .x3 .x12 24, .SD .x12 .x3 16, .AND .x1 .x1 .x14]
+def loadM (d : Nat) : List Instr :=
+  [.LD .x1 .x27 0, .SD .x15 .x1 (BitVec.ofNat 12 d), .LD .x1 .x27 8, .SD .x15 .x1 (BitVec.ofNat 12 (d+8)),
+   .LD .x1 .x27 24, .SD .x15 .x1 (BitVec.ofNat 12 (d+16)), .LD .x1 .x27 16, .AND .x1 .x1 .x14]
+
+theorem spill_runS {s : MachineState} {p b u : Nat} (pc : At p s) (code : covers p (spillS u) = true)
+    (sl : s.getReg .x22 = bv b) (bw : Window b) :
+    Seg s 3 0 (fun v => At (p+3) v ∧ Stable s v ∧ v.getReg .x15 = s.getReg .x15 ∧
+      v.getReg .x10 = s.getReg .x10 ∧ v.getReg .x22 = bv (b+8)) := by
+  obtain ⟨lo,hi,al⟩ := bw
+  have ok := offset8 (i := 0) (x := 0) sl rfl (by omega) al (by decide)
+  have valid : linearOK s (spillS u) := by
+    simp (disch := decide) only [spillS,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
+      execInstrBr,pcSet,instructionCycles,MachineState.getReg_setPC,MachineState.getReg_setReg_ne,
+      MachineState.getReg_setReg_eq,getReg_setMem,ok,↓reduceIte]
+    simp
+  apply (straight pc code valid).imp
+  rintro _ ⟨hp,rfl⟩
+  have st : Protect s (s.setMem (s.getReg .x22 + signExtend12 0) (s.getReg .x24)) :=
+    store8 (x := 0) sl rfl (by omega) (by omega) _
+  have add : s.getReg .x22 + signExtend12 8 = bv (b+8) := by
+    rw [sl]; exact BitVec.ofNat_add_ofNat b 8
+  exact ⟨hp,⟨st,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,add⟩
+
+/-- The static deposit: shift by the known position, and spill when the word fills. -/
+theorem put_runS {s : MachineState} {p b u r : Nat} (pc : At p s)
+    (cov : covers p (putS u ++ slotS u r) = true) (hu : u < 64) (hr : r < 64)
+    (sl : s.getReg .x22 = bv b) (bw : Window b) :
+    Seg s (2+3*((u+r)/64)) 0 (fun v => At (p+2+3*((u+r)/64)) v ∧ Stable s v ∧
+      v.getReg .x15 = s.getReg .x15 ∧ v.getReg .x10 = s.getReg .x10 ∧
+      v.getReg .x22 = bv (b+8*((u+r)/64))) := by
+  rw [covers_append] at cov
+  have ok : linearOK s (putS u) := by
+    simp only [putS,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
+      instructionCycles,↓reduceIte,pcSet]; simp
+  have run := straight pc cov.1 ok
+  rw [show price (putS u) = 2 from rfl] at run
+  refine run.bind (a := 3*((u+r)/64)) (b := 0) ?_
+  rintro _ ⟨pt,rfl⟩
+  have pt : At (p+2) (seq s (putS u)) := pt
+  have st : Stable s (seq s (putS u)) :=
+    ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have sl' : (seq s (putS u)).getReg .x22 = bv b := sl
+  by_cases lt : u + r < 64
+  · simp only [Nat.div_eq_of_lt lt,Nat.mul_zero,Nat.add_zero]
+    exact .refl ⟨pt,st,rfl,rfl,sl'⟩
+  · have one : (u+r)/64 = 1 := by omega
+    simp only [one,Nat.mul_one]
+    have cs : covers (p+2) (spillS u) = true := by
+      have c2 := cov.2
+      rw [slotS,if_neg lt] at c2
+      exact c2
+    apply (spill_runS pt cs sl' bw).imp
+    rintro v ⟨pv,sv,v15,v10,v22⟩
+    exact ⟨pv,st.trans sv,v15,v10,v22⟩
+
+/-- A static field: a loader that leaves the payload in `x1`, then the deposit. -/
+theorem field_runS {s : MachineState} {p b u r n : Nat} {load : List Instr}
+    (pc : At p s) (cov : covers p (load ++ (putS u ++ slotS u r)) = true)
+    (len : load.length = n) (cost : price load = n) (ok : linearOK s load)
+    (st : Stable s (seq s load)) (k15 : (seq s load).getReg .x15 = s.getReg .x15)
+    (k10 : (seq s load).getReg .x10 = s.getReg .x10)
+    (k22 : (seq s load).getReg .x22 = s.getReg .x22)
+    (hu : u < 64) (hr : r < 64) (sl : s.getReg .x22 = bv b) (bw : Window b) :
+    Seg s (n+(2+3*((u+r)/64))) 0 (fun v => At (p+n+2+3*((u+r)/64)) v ∧ Stable s v ∧
+      v.getReg .x15 = s.getReg .x15 ∧ v.getReg .x10 = s.getReg .x10 ∧
+      v.getReg .x22 = bv (b+8*((u+r)/64))) := by
+  rw [covers_append,len] at cov
+  have run := straight pc cov.1 ok
+  rw [cost,len] at run
+  refine run.bind (a := 2+3*((u+r)/64)) (b := 0) ?_
+  rintro _ ⟨pt,rfl⟩
+  apply (put_runS pt cov.2 hu hr (k22.trans sl) bw).imp
+  rintro v ⟨pv,sv,v15,v10,v22⟩
+  exact ⟨pv,st.trans sv,v15.trans k15,v10.trans k10,v22⟩
+
+theorem loadA_ok {s : MachineState} {a d y : Nat} (h : s.getReg .x15 = bv a)
+    (hy : s.getReg .x27 = bv y) (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (yw : Readable (y+32)) :
+    linearOK s (loadA d) := by
+  obtain ⟨hl,yl⟩ := yw
+  have hy8 : y % 8 = 0 := by omega
+  have r32 := offset8 (i := 32) (x := 32) hy rfl (by omega) hy8 (by decide)
+  have r40 := offset8 (i := 40) (x := 40) hy rfl (by omega) hy8 (by decide)
+  have r56 := offset8 (i := 56) (x := 56) hy rfl (by omega) hy8 (by decide)
+  have r48 := offset8 (i := 48) (x := 48) hy rfl (by omega) hy8 (by decide)
+  have w0 : accessValid (s.getReg .x15 + signExtend12 (BitVec.ofNat 12 d)) 8 = true :=
+    fastOk (k := 0) h aw dal ds (by decide) (by decide)
+  have w8 := fastOk (k := 8) h aw dal ds (by decide) (by decide)
+  have w16 := fastOk (k := 16) h aw dal ds (by decide) (by decide)
+  simp (disch := decide) only [loadA,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
+    execInstrBr,pcSet,instructionCycles,MachineState.getReg_setPC,MachineState.getReg_setReg_ne,
+    MachineState.getReg_setReg_eq,getReg_setMem,r32,r40,r56,r48,w0,w8,w16,↓reduceIte]
+  simp
+
+theorem frameLA {s : MachineState} {a d : Nat} (h : s.getReg .x15 = bv a)
+    (aw : Window (a+d)) (ds : d+24 < 2048) : Protect s (seq s (loadA d)) := by
+  intro p _ u
+  have ne0 : p ≠ s.getReg .x15 + signExtend12 (BitVec.ofNat 12 d) :=
+    fastNe (k := 0) h aw ds (by decide) u
+  have ne8 := fastNe (k := 8) h aw ds (by decide) u
+  have ne16 := fastNe (k := 16) h aw ds (by decide) u
+  simp (disch := decide) only [seq,loadA,List.foldl_cons,List.foldl_nil,execInstrBr,memPC,memReg,
+    MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,getReg_setMem]
+  simp only [memPC,memReg,memFar _ _ ne16,memFar _ _ ne8,memFar _ _ ne0]
+
+theorem loadM_ok {s : MachineState} {a d y : Nat} (h : s.getReg .x15 = bv a)
+    (hy : s.getReg .x27 = bv y) (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (yw : Readable y) :
+    linearOK s (loadM d) := by
+  obtain ⟨hl,yl⟩ := yw
+  have r0 := offset8 (i := 0) (x := 0) hy rfl (by omega) yl (by decide)
+  have r8 := offset8 (i := 8) (x := 8) hy rfl (by omega) yl (by decide)
+  have r16 := offset8 (i := 16) (x := 16) hy rfl (by omega) yl (by decide)
+  have r24 := offset8 (i := 24) (x := 24) hy rfl (by omega) yl (by decide)
+  have w0 : accessValid (s.getReg .x15 + signExtend12 (BitVec.ofNat 12 d)) 8 = true :=
+    fastOk (k := 0) h aw dal ds (by decide) (by decide)
+  have w8 := fastOk (k := 8) h aw dal ds (by decide) (by decide)
+  have w16 := fastOk (k := 16) h aw dal ds (by decide) (by decide)
+  simp (disch := decide) only [loadM,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
+    execInstrBr,pcSet,instructionCycles,MachineState.getReg_setPC,MachineState.getReg_setReg_ne,
+    MachineState.getReg_setReg_eq,getReg_setMem,r0,r8,r16,r24,w0,w8,w16,↓reduceIte]
+  simp
+
+theorem frameLM {s : MachineState} {a d : Nat} (h : s.getReg .x15 = bv a)
+    (aw : Window (a+d)) (ds : d+24 < 2048) : Protect s (seq s (loadM d)) := by
+  intro p _ u
+  have ne0 : p ≠ s.getReg .x15 + signExtend12 (BitVec.ofNat 12 d) :=
+    fastNe (k := 0) h aw ds (by decide) u
+  have ne8 := fastNe (k := 8) h aw ds (by decide) u
+  have ne16 := fastNe (k := 16) h aw ds (by decide) u
+  simp (disch := decide) only [seq,loadM,List.foldl_cons,List.foldl_nil,execInstrBr,memPC,memReg,
+    MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,getReg_setMem]
+  simp only [memPC,memReg,memFar _ _ ne16,memFar _ _ ne8,memFar _ _ ne0]
+
+theorem loadT_ok {s : MachineState} {A : Nat} (dst : s.getReg .x12 = bv A) (aw : Window A) :
+    linearOK s loadT := by
+  obtain ⟨_, hi, al⟩ := aw
+  have r16 := offset8 (i := 16) (x := 16) dst rfl (by omega) al (by decide)
+  have r24 := offset8 (i := 24) (x := 24) dst rfl (by omega) al (by decide)
+  simp (disch := decide) only [loadT,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,
+    execInstrBr,pcSet,instructionCycles,MachineState.getReg_setPC,MachineState.getReg_setReg_ne,
+    MachineState.getReg_setReg_eq,getReg_setMem,r16,r24,↓reduceIte]
+  simp
+
+theorem frameLT {s : MachineState} {A : Nat} (dst : s.getReg .x12 = bv A) (aw : Window A) :
+    Protect s (seq s loadT) := by
+  intro p lo hi
+  have hlo : 34359738368 ≤ A := aw.1
+  have hhi : A + 40 ≤ 68719476736 := aw.2.1
+  have add16 : bv A + signExtend12 (BitVec.ofNat 12 16) = bv (A+16) := by
+    rw [smallOff (by decide)]; exact BitVec.ofNat_add_ofNat _ _
+  have ne : p ≠ s.getReg .x12 + signExtend12 (BitVec.ofNat 12 16) := by
+    intro e
+    rw [dst,add16] at e
+    have h := congrArg BitVec.toNat e
+    simp only [bv,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega : A+16 < 2^64)] at h
+    omega
+  simp (disch := decide) only [seq,loadT,List.foldl_cons,List.foldl_nil,execInstrBr,memPC,memReg,
+    MachineState.getReg_setPC,MachineState.getReg_setReg_ne,MachineState.getReg_setReg_eq,getReg_setMem]
+  exact memFar _ _ ne
+
+theorem field_stepSA {p a d b u y r : Nat} {s : MachineState}
+    (pc : At p s) (cov : covers p (loadA d ++ (putS u ++ slotS u r)) = true)
+    (hu : u < 64) (small : r < 64) (c : CursorS a b s) (hy : s.getReg .x27 = bv y)
+    (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (bw : Window b) (yw : Readable (y+32)) :
+    Seg s (9+3*((u+r)/64)) 0 (fun v => At (p+9+3*((u+r)/64)) v ∧ Stable s v ∧
+      v.getReg .x10 = s.getReg .x10 ∧ CursorS a (b+8*((u+r)/64)) v) := by
+  refine ((field_runS (n := 7) pc cov rfl rfl (loadA_ok c.fast hy aw dal ds yw)
+    ⟨frameLA c.fast aw ds,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+    rfl rfl rfl hu small c.slow bw).cast (by omega) rfl).imp ?_
+  rintro v ⟨pv,sv,v15,v10,v22⟩
+  exact ⟨pv,sv,v10,v15.trans c.fast,v22⟩
+
+theorem field_stepSM {p a d b u y r : Nat} {s : MachineState}
+    (pc : At p s) (cov : covers p (loadM d ++ (putS u ++ slotS u r)) = true)
+    (hu : u < 64) (small : r < 64) (c : CursorS a b s) (hy : s.getReg .x27 = bv y)
+    (aw : Window (a+d)) (dal : d%8=0) (ds : d+24 < 2048) (bw : Window b) (yw : Readable y) :
+    Seg s (10+3*((u+r)/64)) 0 (fun v => At (p+10+3*((u+r)/64)) v ∧ Stable s v ∧
+      v.getReg .x10 = s.getReg .x10 ∧ CursorS a (b+8*((u+r)/64)) v) := by
+  refine ((field_runS (n := 8) pc cov rfl rfl (loadM_ok c.fast hy aw dal ds yw)
+    ⟨frameLM c.fast aw ds,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+    rfl rfl rfl hu small c.slow bw).cast (by omega) rfl).imp ?_
+  rintro v ⟨pv,sv,v15,v10,v22⟩
+  exact ⟨pv,sv,v10,v15.trans c.fast,v22⟩
+
+theorem field_stepST {p a d b u r : Nat} {s : MachineState}
+    (pc : At p s) (cov : covers p (loadT ++ (putS u ++ slotS u r)) = true)
+    (hu : u < 64) (small : r < 64) (c : CursorS a b s) (dst : s.getReg .x12 = bv (a+d))
+    (aw : Window (a+d)) (bw : Window b) :
+    Seg s (6+3*((u+r)/64)) 0 (fun v => At (p+6+3*((u+r)/64)) v ∧ Stable s v ∧
+      CursorS a (b+8*((u+r)/64)) v) := by
+  refine ((field_runS (n := 4) pc cov rfl rfl (loadT_ok dst aw)
+    ⟨frameLT dst aw,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+    rfl rfl rfl hu small c.slow bw).cast (by omega) rfl).imp ?_
+  rintro v ⟨pv,sv,v15,_,v22⟩
+  exact ⟨pv,sv,v15.trans c.fast,v22⟩
+
+theorem seven_runS {s : MachineState} {p a : Nat} (pc : At p s) (op : atWord p = some .ECALL)
+    (g : TallK s) (ix : Six s) (base : BlockCursor s)
+    (tag : s.getReg .x5 = 0) (kind : s.getReg .x13 = 0)
+    (h15 : s.getReg .x15 = bv a) (aw : Window (a+200)) :
+    Seg s 8 1 (fun t => At (p+1) t ∧ TallK t ∧ Stable s t ∧ t.getReg .x12 = bv (a+200) ∧
+      t.getReg .x15 = s.getReg .x15 ∧ t.getReg .x22 = s.getReg .x22) := by
+  have rr := seven_row h15 base tag g.2.1 kind ix.2.1 ix.2.2
+  have lt : (s.getReg .x19).toNat < 16777216 := ix.1
+  have half := (xor_parts ((s.getReg .x19).toNat/128)).1
+  apply (compressP pc op rr.tag rr.source rr.bytes rr.dst rr.kind
+    (by unfold sevenX;omega) aw.2.2 (by unfold sevenX;omega) aw.1 aw.2.1).imp
+  rintro v ⟨pv,keep⟩
+  have h := keep.stable
+  exact ⟨pv,h.tallK g,h,(keep.reg .x12).trans rr.dst,keep.reg .x15,keep.reg .x22⟩
+
+/-- A part of a specialised tail. `n` is the number of slow bits written since the record
+start plus the entry position; the code depends on `n % 64`. -/
+def PieceS (P Q : MachineState → Prop) (p q n bits cost calls : Nat) : Prop :=
+  ∀ {s : MachineState} {a b : Nat}, At p s → P s → CursorS a b s →
+   Space a 392 → Space b (8*((n%64+bits)/64)) →
+   Seg s (cost+3*((n%64+bits)/64)) calls (fun v => At q v ∧ Q v ∧ Rest s v ∧
+     CursorS a (b+8*((n%64+bits)/64)) v)
+
+theorem PieceS.join {P Q R : MachineState → Prop} {p q r n x y c d g h : Nat}
+    (left : PieceS P Q p q n x c g) (right : PieceS Q R q r (n+x) y d h) :
+    PieceS P R p r n (x+y) (c+d) (g+h) := by
+  intro s a b pc pre cur aw bw
+  have t : (n%64+(x+y))/64 = (n%64+x)/64+((n+x)%64+y)/64 := by omega
+  have l := left pc pre cur aw ⟨bw.1,by have := bw.2.1;omega,bw.2.2⟩
+  rw [show c+d+3*((n%64+(x+y))/64)=c+3*((n%64+x)/64)+(d+3*(((n+x)%64+y)/64)) by omega]
+  refine l.bind ?_
+  rintro v ⟨pv,qv,rv,cv⟩
+  apply (right pv qv cv aw (bw.next _ _ (by omega) (by omega))).imp
+  rintro z ⟨pz,rz,keep,cz⟩
+  refine ⟨pz,rz,rv.trans keep,?_⟩
+  rw [show b+8*((n%64+(x+y))/64)=b+8*((n%64+x)/64)+8*(((n+x)%64+y)/64) by omega]
+  exact cz
+
+/-- One masked retained height of a specialised tail. -/
+theorem high_pieceS {p q n d r : Nat} {i : BitVec 6}
+    (code : covers p (highX i ++ (loadM d ++ (putS (n%64) ++ slotS (n%64) r))) = true)
+    (hq : q = p+13+3*((n%64+r)/64)) (dd : d+24 ≤ 392) (dal : d%8=0) (sm : r < 64) :
+    PieceS TallK TallK p q n r 13 0 := by
+  intro s a b pc g cur aw bw
+  subst hq
+  rw [covers_append] at code
+  rw [show 13+3*((n%64+r)/64) = 3+(10+3*((n%64+r)/64)) by omega]
+  refine (high_locate pc g code.1).bind (a := 10+3*((n%64+r)/64)) (b := 0) ?_
+  rintro t ⟨pt,st,_,f1,l1,_,y,hy,yr⟩
+  have ct : CursorS a b t := ⟨f1.trans cur.fast,l1.trans cur.slow⟩
+  apply (field_stepSM (p := p+3) pt code.2 (Nat.mod_lt _ (by decide)) sm ct hy (aw.field dd dal)
+    dal (by omega) bw.front yr).imp
+  rintro v ⟨pv,sv,_,cv⟩
+  have stv := st.trans sv
+  refine ⟨?_,stv.tallK g,stv.rest,cv⟩
+  rw [show p+13+3*((n%64+r)/64) = p+3+10+3*((n%64+r)/64) by omega]
+  exact pv
+
+/-- Word `m` (counted without spills) of the tail for position `u`, after `B` slow bits. -/
+def tailAt (u m B : Nat) := 22080 + 128*u + m + 3*((u+B)/64)
+
+theorem tail6_code (u : Nat) (h : u < 64) :
+    covers (tailAt u 0 0) (loadA 176 ++ (putS (u%64) ++ slotS (u%64) 46)) = true := by
+  unfold tailAt; interval_cases u <;> decide +kernel
+theorem tail7_call (u : Nat) (h : u < 64) : atWord (tailAt u 9 46) = some .ECALL := by
+  unfold tailAt; interval_cases u <;> decide +kernel
+theorem tail7_code (u : Nat) (h : u < 64) :
+    covers (tailAt u 10 46) (loadT ++ (putS ((u+46)%64) ++ slotS ((u+46)%64) 46)) = true := by
+  unfold tailAt; interval_cases u <;> decide +kernel
+theorem tail8_code (u : Nat) (h : u < 64) :
+    covers (tailAt u 16 92) (highX 8 ++ (loadM 224 ++ (putS ((u+(46+46))%64) ++ slotS ((u+(46+46))%64) 46))) = true := by
+  unfold tailAt; interval_cases u <;> decide +kernel
+theorem tail9_code (u : Nat) (h : u < 64) :
+    covers (tailAt u 29 138) (highX 9 ++ (loadM 248 ++ (putS ((u+(46+46)+46)%64) ++ slotS ((u+(46+46)+46)%64) 43))) = true := by
+  unfold tailAt; interval_cases u <;> decide +kernel
+theorem tail10_code (u : Nat) (h : u < 64) :
+    covers (tailAt u 42 181) (highX 10 ++ (loadM 272 ++ (putS ((u+(46+46)+46+43)%64) ++ slotS ((u+(46+46)+46+43)%64) 43))) = true := by
+  unfold tailAt; interval_cases u <;> decide +kernel
+theorem tail11_code (u : Nat) (h : u < 64) :
+    covers (tailAt u 55 224) (highX 11 ++ (loadM 296 ++ (putS ((u+(46+46)+46+43+43)%64) ++ slotS ((u+(46+46)+46+43+43)%64) 41))) = true := by
+  unfold tailAt; interval_cases u <;> decide +kernel
+theorem tail12_code (u : Nat) (h : u < 64) :
+    covers (tailAt u 68 265) (highX 12 ++ (loadM 320 ++ (putS ((u+(46+46)+46+43+43+41)%64) ++ slotS ((u+(46+46)+46+43+43+41)%64) 41))) = true := by
+  unfold tailAt; interval_cases u <;> decide +kernel
+theorem tail13_code (u : Nat) (h : u < 64) :
+    covers (tailAt u 81 306) (highX 13 ++ (loadM 344 ++ (putS ((u+(46+46)+46+43+43+41+41)%64) ++ slotS ((u+(46+46)+46+43+43+41+41)%64) 39))) = true := by
+  unfold tailAt; interval_cases u <;> decide +kernel
+theorem tail14_code (u : Nat) (h : u < 64) :
+    covers (tailAt u 94 345) (highX 14 ++ (loadM 368 ++ (putS ((u+(46+46)+46+43+43+41+41+39)%64) ++ slotS ((u+(46+46)+46+43+43+41+41+39)%64) 38))) = true := by
+  unfold tailAt; interval_cases u <;> decide +kernel
+theorem tailEnd_code (u : Nat) (h : u < 64) :
+    atWord (tailAt u 107 383) = some (.ADDI .x23 .x0 (BitVec.ofNat 12 ((u+383)%64))) := by
+  unfold tailAt; interval_cases u <;> decide +kernel
+theorem tailEnd_jump (u : Nat) (h : u < 64) :
+    atWord (tailAt u 108 383) =
+      some (.JAL .x0 (BitVec.ofNat 21 (2097152 + 13688 - 4*tailAt u 108 383))) := by
+  unfold tailAt; interval_cases u <;> decide +kernel
+theorem tailEnd_dest (u : Nat) (h : u < 64) :
+    tgt (tailAt u 108 383)
+      (signExtend21 (BitVec.ofNat 21 (2097152 + 13688 - 4*tailAt u 108 383))).toNat = some 3422 := by
+  unfold tailAt; interval_cases u <;> decide +kernel
+theorem tailEnd_destB (u : Nat) (h : u < 64) :
+    (bv (4096 + 4*tailAt u 108 383) +
+      signExtend21 (BitVec.ofNat 21 (2097152 + 13688 - 4*tailAt u 108 383))).toNat = 4096 + 4*3422 := by
+  unfold tailAt; interval_cases u <;> decide +kernel
+
+/-- Height six is retained; height seven is reconstructed from the opposite block. -/
+theorem pathS6 (u : Nat) (hu : u < 64) :
+    PieceS (fun s => TallK s ∧ Six s ∧ CachedCursors s ∧ s.getReg .x5 = 0 ∧ s.getReg .x13 = 0) TallK
+      (tailAt u 0 0) (tailAt u 16 92) u (46+46) 23 1 := by
+  have code1 := tail6_code u hu
+  have op := tail7_call u hu
+  have code2 := tail7_code u hu
+  intro s a b pc gx cur aw bw
+  obtain ⟨g,six,base,tag,kind⟩ := gx
+  have um : u%64 = u := Nat.mod_eq_of_lt hu
+  rw [um] at code1 bw ⊢
+  rw [show 23+3*((u+(46+46))/64) =
+    (9+3*((u+46)/64))+(8+(6+3*(((u+46)%64+46)/64))) by omega]
+  have yr : Readable (sixPtr (s.getReg .x19).toNat + 32) := by
+    have lim := six.1
+    unfold sixPtr Readable
+    constructor <;> omega
+  have bw1 : Window (b+8*((u+46)/64)) :=
+    (bw.next (8*((u+46)/64)) (8*(((u+46)%64+46)/64)) (by omega) (by omega)).front
+  refine (field_stepSA (d := 176) pc code1 hu (by decide) cur base.2
+    (aw.field (by omega) (by decide)) (by decide) (by omega) bw.front yr).bind
+    (a := 8+(6+3*(((u+46)%64+46)/64))) (b := 1) ?_
+  rintro v ⟨pv,both,x10,cv⟩
+  have pv : At (tailAt u 9 46) v := by
+    rw [show tailAt u 9 46 = tailAt u 0 0 + 9 + 3*((u+46)/64) by unfold tailAt; omega]; exact pv
+  have gv : TallK v := both.tallK g
+  have ix : Six v := ⟨by rw [both.x19]; exact six.1,
+    (congrArg (fun w : Word × Word × Word × Word × Word × Word => w.1) both.hi).trans six.2.1,
+    (congrArg (fun w : Word × Word × Word × Word × Word × Word => w.2.2.2.1) both.hi).trans six.2.2⟩
+  have alo := aw.1
+  have ahi := aw.2.1
+  have aal := aw.2.2
+  have aw200 : Window (a+200) := ⟨by omega,by omega,by omega⟩
+  refine (seven_runS pv op gv ix (base.1.move both x10 (cv.fast.trans cur.fast.symm))
+    (both.x5.trans tag) (both.x13.trans kind) cv.fast aw200).bind
+    (a := 6+3*(((u+46)%64+46)/64)) (b := 0) ?_
+  rintro w ⟨pw,gw,sw,h12w,f2,l2⟩
+  have cw : CursorS a (b+8*((u+46)/64)) w := ⟨f2.trans cv.fast,l2.trans cv.slow⟩
+  have pw : At (tailAt u 10 46) w := by
+    rw [show tailAt u 10 46 = tailAt u 9 46 + 1 by unfold tailAt; omega]; exact pw
+  apply (field_stepST (d := 200) pw code2 (Nat.mod_lt _ (by decide)) (by decide) cw h12w aw200 bw1).imp
+  rintro z ⟨pz,sz,cz⟩
+  refine ⟨?_,sz.tallK gw,both.rest.trans (sw.rest.trans sz.rest),?_⟩
+  · rw [show tailAt u 16 92 = tailAt u 10 46 + 6 + 3*(((u+46)%64+46)/64) by unfold tailAt; omega]
+    exact pz
+  · rw [show b+8*((u+(46+46))/64) = b+8*((u+46)/64)+8*(((u+46)%64+46)/64) by omega]
+    exact cz
+
+theorem tailS8 (u : Nat) (hu : u < 64) :
+    PieceS TallK TallK (tailAt u 16 92) (tailAt u 29 138) (u+(46+46)) 46 13 0 :=
+  high_pieceS (d := 224) (i := 8) (tail8_code u hu) (by unfold tailAt; omega) (by decide) (by decide) (by decide)
+theorem tailS9 (u : Nat) (hu : u < 64) :
+    PieceS TallK TallK (tailAt u 29 138) (tailAt u 42 181) (u+(46+46)+46) 43 13 0 :=
+  high_pieceS (d := 248) (i := 9) (tail9_code u hu) (by unfold tailAt; omega) (by decide) (by decide) (by decide)
+theorem tailS10 (u : Nat) (hu : u < 64) :
+    PieceS TallK TallK (tailAt u 42 181) (tailAt u 55 224) (u+(46+46)+46+43) 43 13 0 :=
+  high_pieceS (d := 272) (i := 10) (tail10_code u hu) (by unfold tailAt; omega) (by decide) (by decide) (by decide)
+theorem tailS11 (u : Nat) (hu : u < 64) :
+    PieceS TallK TallK (tailAt u 55 224) (tailAt u 68 265) (u+(46+46)+46+43+43) 41 13 0 :=
+  high_pieceS (d := 296) (i := 11) (tail11_code u hu) (by unfold tailAt; omega) (by decide) (by decide) (by decide)
+theorem tailS12 (u : Nat) (hu : u < 64) :
+    PieceS TallK TallK (tailAt u 68 265) (tailAt u 81 306) (u+(46+46)+46+43+43+41) 41 13 0 :=
+  high_pieceS (d := 320) (i := 12) (tail12_code u hu) (by unfold tailAt; omega) (by decide) (by decide) (by decide)
+theorem tailS13 (u : Nat) (hu : u < 64) :
+    PieceS TallK TallK (tailAt u 81 306) (tailAt u 94 345) (u+(46+46)+46+43+43+41+41) 39 13 0 :=
+  high_pieceS (d := 344) (i := 13) (tail13_code u hu) (by unfold tailAt; omega) (by decide) (by decide) (by decide)
+theorem tailS14 (u : Nat) (hu : u < 64) :
+    PieceS TallK TallK (tailAt u 94 345) (tailAt u 107 383) (u+(46+46)+46+43+43+41+41+39) 38 13 0 :=
+  high_pieceS (d := 368) (i := 14) (tail14_code u hu) (by unfold tailAt; omega) (by decide) (by decide) (by decide)
+/-- The nine retained heights of the tail for position `u`. -/
+theorem tailS (u : Nat) (hu : u < 64) :
+    PieceS (fun s => TallK s ∧ Six s ∧ CachedCursors s ∧ s.getReg .x5 = 0 ∧ s.getReg .x13 = 0) TallK
+      (tailAt u 0 0) (tailAt u 107 383) u 383 114 1 :=
+  PieceS.join (pathS6 u hu) (PieceS.join (tailS8 u hu) (PieceS.join (tailS9 u hu)
+    (PieceS.join (tailS10 u hu) (PieceS.join (tailS11 u hu) (PieceS.join (tailS12 u hu)
+      (PieceS.join (tailS13 u hu) (tailS14 u hu)))))))
+
+def selS : List Instr := [.SLLI .x1 .x23 9, .ADD .x1 .x1 .x4]
+theorem selS_code : covers 3252 selS = true := by decide +kernel
+theorem selS_jump : atWord 3254 = some (.JALR .x0 .x1 256) := by decide +kernel
+
+theorem selS_ok (s : MachineState) : linearOK s selS := by
+  simp only [selS,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
+    instructionCycles,↓reduceIte,pcSet]; simp
+
+theorem selS_step (s : MachineState) (u : Nat) (hu : u < 64)
+    (sel : s.getReg .x1 = (bv u <<< (9:Nat)) + 92160#64) :
+    ∃ w : Word, ordinaryStep s (.base (.JALR .x0 .x1 256)) = some (s.setPC w) ∧
+      w.toNat = 4096 + 4*(22080+128*u) := by
+  have eq1 : s.getReg .x1 + signExtend12 256 = bv (4096 + 4*(22080+128*u)) := by
+    rw [sel]; interval_cases u <;> decide
+  have eq2 : (bv (4096 + 4*(22080+128*u)) &&& (18446744073709551614#64 : Word)) =
+      bv (4096 + 4*(22080+128*u)) := by
+    interval_cases u <;> decide
+  refine ⟨bv (4096 + 4*(22080+128*u)), ?_, by rw [bv,BitVec.toNat_ofNat,two_pow_64]; omega⟩
+  simp only [ordinaryStep,memoryArgumentsValid,memAccess,↓reduceIte,execInstrBr,eq1]
+  have e : (bv (4096 + 4*(22080+128*u)) &&& ~~~(1#64 : Word)) = bv (4096 + 4*(22080+128*u)) := eq2
+  rw [e]
+  rfl
+
+/-- State after the tail dispatch: the selector code followed by the new program counter. -/
+theorem selS_state (s : MachineState) {u : Nat} (hu : u < 64) (x23 : s.getReg .x23 = bv u)
+    (x4 : s.getReg .x4 = 92160#64) :
+    ∃ w : Word, ordinaryStep (seq s selS) (.base (.JALR .x0 .x1 256)) = some ((seq s selS).setPC w) ∧
+      At (22080+128*u) ((seq s selS).setPC w) ∧ Sel s ((seq s selS).setPC w) := by
+  have x1 : (seq s selS).getReg .x1 = (bv u <<< (9:Nat)) + 92160#64 := by
+    change (s.getReg .x23 <<< (9:Nat)) + s.getReg .x4 = _
+    rw [x23,x4]
+  obtain ⟨w,step,hw⟩ := selS_step (seq s selS) u hu x1
+  exact ⟨w,step,hw,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,
+    rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+
+theorem selectS_run {s : MachineState} {u : Nat} (pc : At 3252 s) (hu : u < 64)
+    (x23 : s.getReg .x23 = bv u) (x4 : s.getReg .x4 = 92160#64) :
+    Seg s 3 0 (fun v => At (22080+128*u) v ∧ Sel s v) := by
+  have run := straight pc selS_code (selS_ok s)
+  rw [show price selS = 2 from rfl] at run
+  refine run.bind (a := 1) (b := 0) ?_
+  rintro _ ⟨pt,rfl⟩
+  obtain ⟨w,step,pw,sw⟩ := selS_state s hu x23 x4
+  exact ord pt selS_jump (by simp) step rfl (by decide) ⟨pw,sw⟩
+
+/-- The closing position constant and the jump back to the shared record end. -/
+def endS (u : Nat) : Instr := .ADDI .x23 .x0 (BitVec.ofNat 12 ((u+383)%64))
+
+theorem endS_x23 (s : MachineState) (u : Nat) :
+    (execInstrBr s (endS u)).getReg .x23 = bv ((u+383)%64) := by
+  change s.getReg .x0 + signExtend12 (BitVec.ofNat 12 ((u+383)%64)) = _
+  rw [smallOff (by omega),show s.getReg .x0 = 0#64 from rfl,BitVec.zero_add]
+
+theorem endS_stable (s : MachineState) (u : Nat) : Stable s (execInstrBr s (endS u)) :=
+  ⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+
+theorem tail_endS {s : MachineState} {u a b : Nat} (hu : u < 64) (pc : At (tailAt u 107 383) s)
+    (c : CursorS a b s) :
+    Seg s 2 0 (fun v => At 3422 v ∧ Stable s v ∧ Cursor a b ((u+383)%64) v) := by
+  let t := execInstrBr s (endS u)
+  have set : Seg s 1 0 (fun v => v = t) :=
+    ord pc (tailEnd_code u hu) (by simp) (t := t) rfl rfl (by decide) rfl
+  refine set.bind (a := 1) (b := 0) ?_
+  rintro _ rfl
+  have pt : At (tailAt u 108 383) t := by
+    have nx : At (tailAt u 107 383 + 1) t := pc_next pc (by unfold tailAt; omega)
+    rw [show tailAt u 108 383 = tailAt u 107 383 + 1 by unfold tailAt; omega]; exact nx
+  apply (jumpR pt (tailEnd_jump u hu) (tailEnd_dest u hu)).imp
+  rintro v ⟨pv,same⟩
+  have m15 : t.getReg .x15 = bv a := c.fast
+  have m22 : t.getReg .x22 = bv b := c.slow
+  exact ⟨pv,(endS_stable s u).trans same.stable,(same.reg .x15).trans m15,(same.reg .x22).trans m22,
+    (same.reg .x23).trans (endS_x23 s u)⟩
+
+theorem start_pathS {s : MachineState} {a b u : Nat} (pc : At 3251 s)
+    (g : (Low s ∧ Consts s) ∧ CachedCursors s) (cur : Cursor a b u s) :
+    Seg s 1 0 (fun v => At 3252 v ∧
+      (TallK v ∧ Six v ∧ CachedCursors v ∧ v.getReg .x5 = 0 ∧ v.getReg .x13 = 0) ∧
+      Rest s v ∧ Cursor a b u v) := by
+  have ok : linearOK s tagPathC := by
+    simp only [tagPathC,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
+      instructionCycles,↓reduceIte,pcSet]; simp
+  have code : covers 3251 tagPathC = true := by decide +kernel
+  apply (straight pc code ok).imp
+  rintro _ ⟨p,rfl⟩
+  obtain ⟨⟨g,k⟩,base⟩ := g
+  refine ⟨p,⟨⟨⟨g.trap,?_⟩,g.bytes,k.1,k.2.1,k.x7⟩,⟨g.idx,k.x4,k.x8⟩,base,g.tag,g.kind⟩,⟨Protect.refl _,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩,cur.fast,cur.slow,cur.used⟩
+  change (s.getReg .x30 + s.getReg .x19).toNat < _
+  rw [BitVec.toNat_add,k.x30,BitVec.toNat_ofNat,two_pow_64]
+  have := g.idx;omega
+
+/-- The retained path: the heap index, the dispatch on the slow position, one specialised
+tail and the closing position constant. -/
+theorem upperPathS {s : MachineState} {a b u : Nat} (pc : At 3251 s)
+    (g : (Low s ∧ Consts s) ∧ CachedCursors s) (cur : Cursor a b u s) (hu : u < 64)
+    (aw : Space a 392) (bw : Space b (8*((u+383)/64))) :
+    Seg s (120+3*((u+383)/64)) 1 (fun v => At 3422 v ∧ TallK v ∧ Rest s v ∧
+      Cursor a (b+8*((u+383)/64)) ((u+383)%64) v) := by
+  have um : u%64 = u := Nat.mod_eq_of_lt hu
+  refine ((start_pathS pc g cur).bind (a := 3+((114+3*((u%64+383)/64))+2)) (b := 0+(1+0)) ?_).cast
+    (by omega) rfl
+  rintro t ⟨pt,⟨gt,six,base,tag,kind⟩,rt,ct⟩
+  refine (selectS_run pt hu ct.used six.2.1).bind (a := (114+3*((u%64+383)/64))+2) (b := 1+0) ?_
+  rintro v ⟨pv,sel⟩
+  have sv := sel.stable
+  have gv : TallK v := sv.tallK gt
+  have ix : Six v := ⟨by rw [sv.x19]; exact six.1,
+    (congrArg (fun w : Word × Word × Word × Word × Word × Word => w.1) sv.hi).trans six.2.1,
+    (congrArg (fun w : Word × Word × Word × Word × Word × Word => w.2.2.2.1) sv.hi).trans six.2.2⟩
+  have cv : CursorS a b v := ⟨sel.x15.trans ct.fast,sel.x22.trans ct.slow⟩
+  have basev : CachedCursors v :=
+    ⟨base.1.move sv sel.x10 sel.x15,by rw [sel.x27,sv.x19]; exact base.2⟩
+  have pv : At (tailAt u 0 0) v := by
+    rw [show tailAt u 0 0 = 22080+128*u by unfold tailAt; omega]; exact pv
+  refine (tailS u hu pv ⟨gv,ix,basev,sv.x5.trans tag,sv.x13.trans kind⟩ cv aw
+    (by rw [um]; exact bw)).bind (a := 2) (b := 0) ?_
+  rintro w ⟨pw,gw,rw',cw⟩
+  apply (tail_endS hu pw cw).imp
+  rintro z ⟨pz,sz,cz⟩
+  rw [um] at cz
+  exact ⟨pz,sz.tallK gw,rt.trans (sv.rest.trans (rw'.trans sz.rest)),cz⟩
 
 end C19B.Op

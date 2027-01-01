@@ -676,7 +676,7 @@ theorem cachedB {s : MachineState} {a b u p : Nat} (pc : At p s)
 theorem pair45 {p : Nat} (c1 : covers p (slotA 128) = true)
     (op : atWord (p+1) = some .ECALL) (tr : atWord (p+2) = some (.SH .x12 .x0 22))
     (c2 : covers (p+3) (topA 48) = true) (c3 : covers (p+9) tailA = true)
-    (bd : p+15 ≤ 22080) (cacheCover : covers (p+15) cacheCode = true)
+    (bd : p+15 ≤ 30272) (cacheCover : covers (p+15) cacheCode = true)
     (cacheJump : atWord (p+21) = some (.JALR .x0 .x1 0)) : Piece (fun s => (Low s ∧ ∃ x, RootIn x s) ∧ Consts s)
     (fun s => (Low s ∧ Consts s) ∧ CachedCursors s) p 3251 (48+48) 52 2 := by
   intro s a b u pc g cur hu aw bw

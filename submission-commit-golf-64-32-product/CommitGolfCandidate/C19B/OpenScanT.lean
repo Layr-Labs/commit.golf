@@ -434,7 +434,7 @@ theorem emitUpperTail_state {s : MachineState} {K f l : Nat} {gs : List Nat}
   change s.getReg .x27 + signExtend12 1 = _
   rw [h.upper]; exact low1 l
 
-theorem skip_target {q k : Nat} (hq : q < 30000) :
+theorem skip_target {q k : Nat} (hq : q < 40000) :
     tgt q (signExtend13 (pairSkip k)).toNat = some (q+4+(if k < 128 then 1 else 0)) := by
   unfold pairSkip tgt
   by_cases h : k < 128
@@ -472,12 +472,12 @@ theorem stored_pair_parts {p k : Nat} (h1 : ¬ (64 ≤ k ∧ k < 128))
     (h2 : ¬ (32 ≤ k ∧ k < 64)) (h3 : ¬ (16 ≤ k ∧ k < 32)) (cov : covers p (pairB k) = true) :
     covers p (pairHead k) = true ∧
     atWord (p+2) = some (.BEQ .x1 .x2 (pairSkip k)) ∧
-    covers (p+3) (pairTail .x1 k) = true ∧ p+2 < 22080 := by
+    covers (p+3) (pairTail .x1 k) = true ∧ p+2 < 30272 := by
   unfold pairB at cov
   rw [if_neg h1, if_neg h2, if_neg h3, covers_append] at cov
   obtain ⟨op, rest⟩ := covers_at cov.2
   rw [show (pairHead k).length = 2 from rfl] at op rest
-  have bound : p+2 < 22080 := by by_contra h; simp [atWord,h] at op
+  have bound : p+2 < 30272 := by by_contra h; simp [atWord,h] at op
   exact ⟨cov.1, op, rest, bound⟩
 
 theorem widePair_parts {p j k : Nat} (cov : covers p (widePairB j k) = true) :
@@ -489,7 +489,7 @@ theorem widePair_parts {p j k : Nat} (cov : covers p (widePairB j k) = true) :
     atWord (p+5) = some (.JAL .x0 12) ∧
     atWord (p+6) = some (.BEQ .x2 .x0 20) ∧
     atWord (p+7) = some (.ADDI .x3 .x0 (BitVec.ofNat 12 (2*k))) ∧
-    covers (p+8) emitUpperTail = true ∧ p+8 < 22080 := by
+    covers (p+8) emitUpperTail = true ∧ p+8 < 30272 := by
   unfold widePairB at cov
   obtain ⟨o0, c1⟩ := covers_at cov
   obtain ⟨o1, c2⟩ := covers_at c1
@@ -500,7 +500,7 @@ theorem widePair_parts {p j k : Nat} (cov : covers p (widePairB j k) = true) :
   obtain ⟨o6, c7⟩ := covers_at c6
   obtain ⟨o7, c8⟩ := covers_at c7
   have o8 := (covers_at c8).1
-  have bnd : p+8 < 22080 := by by_contra h; simp [atWord,h] at o8
+  have bnd : p+8 < 30272 := by by_contra h; simp [atWord,h] at o8
   exact ⟨o0, o1, o2, o3, o4, o5, o6, o7, c8, bnd⟩
 
 theorem pair_kind {k e : Nat} (he : e ≤ 8) (lv : lvl (e+1) k) :
@@ -524,7 +524,7 @@ theorem pair_branch {t : MachineState} {gs : List Nat} {a b : Reg} {k e : Nat}
 
 theorem branch_run {t : MachineState} {gs : List Nat} {a b : Reg} {q K k f l e : Nat}
     (pt : At q t) (op : atWord q = some (.BEQ a b (pairSkip k)))
-    (covT : covers (q+1) (pairTail a k) = true) (bound : q < 30000)
+    (covT : covers (q+1) (pairTail a k) = true) (bound : q < 40000)
     (r1 : t.getReg a = w (if capIsMarked gs (2*k) e then 1 else 0))
     (r2 : t.getReg b = w (if capIsMarked gs (2*k+1) e then 1 else 0))
     (stT : ScanP K gs f l t) (lim : K ≤ 16777216) (size : f ≤ 1000) :
@@ -778,7 +778,7 @@ theorem gate_parts {p k : Nat} (hk : 128 ≤ k) (cov : covers p (gateB k) = true
     atWord (p+26) = some (.JAL .x0 40) ∧
     covers (p+27) (emitConst (2*k)) = true ∧
     covers (p+30) (pairB (2*k+1)) = true ∧
-    p+30 < 22080 := by
+    p+30 < 30272 := by
   have ll : (pairB (2*k)).length = 6 := leaf_length (by omega)
   have lr : (pairB (2*k+1)).length = 6 := leaf_length (by omega)
   have le1 : (emitConst (2*k+1)).length = 3 := rfl
@@ -797,7 +797,7 @@ theorem gate_parts {p k : Nat} (hk : 128 ≤ k) (cov : covers p (gateB k) = true
   obtain ⟨oj2, c10⟩ := covers_at c9
   rw [covers_append] at c10; obtain ⟨ce0, cr1⟩ := c10; rw [le0] at cr1
   have cr1' : covers (p+30) (pairB (2*k+1)) = true := by simpa [Nat.add_assoc] using cr1
-  have bnd : p+30 < 22080 := by
+  have bnd : p+30 < 30272 := by
     have hph : ∃ i rest, pairB (2*k+1) = i :: rest := by
       unfold pairB; rw [if_neg (by omega), if_neg (by omega), if_neg (by omega)]
       exact ⟨_, _, rfl⟩
@@ -1119,10 +1119,10 @@ theorem finish_state {s : MachineState} {k : Nat} {gs ns : List Nat}
 
 theorem finishT {s : MachineState} {k : Nat} {gs ns : List Nat}
     (pc : At 10882 s) (h : ScanP k gs ns.length (uppers ns) s) (hf : ns.length ≤ 1000) :
-    Seg s 4 0 (fun v => At 2976 v ∧ Scan k gs ns.length (leaves16 ns) v ∧ v.mem = s.mem) := by
+    Seg s 4 0 (fun v => At 2978 v ∧ Scan k gs ns.length (leaves16 ns) v ∧ v.mem = s.mem) := by
   refine (straight pc finishP_code (finish_ok s)).bind (a := 1) (b := 0) ?_
   rintro _ ⟨a,rfl⟩
-  apply (jumpTo (q := 2976) (off := 2065516) a (by decide +kernel) (by decide +kernel)).imp
+  apply (jumpTo (q := 2978) (off := 2065524) a (by decide +kernel) (by decide +kernel)).imp
   rintro _ ⟨p,rfl⟩
   exact ⟨p,finish_state h hf _⟩
 
@@ -1131,7 +1131,7 @@ theorem scannedT {s : MachineState} {k : Nat} {gs : List Nat}
     SegLe s (1143 + 5*mk gs 1 7 + (((picked gs 2 8).length + (picked gs 3 8).length) +
         4*(((picked gs 2 8).length + (picked gs 3 8).length) -
           (leaves16 (picked gs 2 8) + leaves16 (picked gs 3 8))))) 0
-      (fun v => At 2976 v ∧ Scan k gs ((picked gs 2 8).length + (picked gs 3 8).length)
+      (fun v => At 2978 v ∧ Scan k gs ((picked gs 2 8).length + (picked gs 3 8).length)
         (leaves16 (picked gs 2 8) + leaves16 (picked gs 3 8)) v) := by
   have c := caps gs
   dsimp only at c

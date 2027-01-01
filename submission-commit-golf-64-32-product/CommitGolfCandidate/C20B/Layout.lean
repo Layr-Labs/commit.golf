@@ -87,9 +87,9 @@ theorem initial_streams {s : MachineState} {k f l : Nat}
 invariants at the layout required by the reference proof for this set. -/
 theorem layout_cut (o : Oracle) {s : MachineState} {m : Message} {salts : CompleteSaltTape120}
     {r : Published} {p : Positions} {g : List Nat} (ok : Matches o m salts r)
-    (pc : At 2976 s)
+    (pc : At 2978 s)
     (h : Scan p.card g (frontier p).length (leaves16 (frontier p)) s) :
-    FixedCut o s 23 23 0 (fun v => At 2999 v ∧ v.mem = s.mem ∧
+    FixedCut o s 21 24 0 (fun v => At 2999 v ∧ v.mem = s.mem ∧
       LiveAt (8*p.card) p.card (frontier p).length (leaves16 (frontier p)) 0 v 4848615424 ∧
       Streams v (slowBase (fields o r.2 p)) [] ∧
       v.getReg .x25 = bv (encodeFields (fields o r.2 p)).length) := by
@@ -104,22 +104,11 @@ theorem layout_cut (o : Oracle) {s : MachineState} {m : Message} {salts : Comple
       instructionCycles,↓reduceIte,pcPut]; simp
   let x := (((s.getReg .x16 <<< (4 : Nat)) + s.getReg .x26) +
     (((s.getReg .x16 <<< (4 : Nat)) + s.getReg .x26) <<< (1 : Nat)) + s.getReg .x16) <<< (3 : Nat)
-  let a := (((s.getReg .x16 <<< (4 : Nat)) + s.getReg .x26) <<< (1 : Nat)) +
-    s.getReg .x16 - (s.getReg .x16 <<< (3 : Nat))
-  let y := ((((a <<< (1 : Nat)) + a) <<< (3 : Nat)) - a + w 7) >>> (3 : Nat) - s.getReg .x27
+  let y := ((((((s.getReg .x16 <<< (4 : Nat)) + s.getReg .x26) <<< (1 : Nat)) +
+    s.getReg .x16 - (s.getReg .x16 <<< (3 : Nat))) * w 23 + w 7) >>> (3 : Nat)) - s.getReg .x27
   have hx : x = w (392*k+24*f) := by unfold x; rw [h.size,h.count,mulA]
-  have prod : (((a <<< (1 : Nat)) + a) <<< (3 : Nat)) - a = w k * w 575 + w f * w 46 := by
-    calc
-      _ = a * w 23 := by
-        simp only [BitVec.shiftLeft_eq_mul_twoPow,
-          show BitVec.twoPow 64 1 = w 2 from rfl, show BitVec.twoPow 64 3 = w 8 from rfl]
-        simp only [w]
-        apply BitVec.eq_of_toNat_eq
-        simp only [BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat]
-        omega
-      _ = _ := by unfold a; rw [h.size,h.count,tailProduct _ _ lim cap.count]
   have hy : y = w ((tailBits k f l+7)/8) := by
-    unfold y; rw [prod,h.lower,mulB _ _ _ lim cap]
+    unfold y; rw [h.size,h.count,h.lower,tailProduct _ _ lim cap.count,mulB _ _ _ lim cap]
   have len : x + y = w (wire k f l) := by rw [hx,hy]; exact BitVec.ofNat_add_ofNat _ _
   have start : s.getReg .x15 + x = w (origin k f) := by
     rw [h.out,hx]; exact BitVec.ofNat_add_ofNat 34359738368 _

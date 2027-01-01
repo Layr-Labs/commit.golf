@@ -31,22 +31,27 @@ theorem first_bytes {s : MachineState} {a b u : Nat} (pc : At 3014 s)
 theorem record_body : RecordBody := by
   intro s a b u i pc cur tag trap pairs src idx small consts hu aw bw
   have pre : Start s ∧ Consts s := ⟨⟨tag,trap,pairs,⟨i,src,idx⟩,small⟩,consts⟩
-  have space : Space b (8*((u+575)/64)) :=
-    ⟨bw.1,by have := bw.2.1;omega,bw.2.2⟩
-  refine ⟨466 + 58 + 5*((u+575)/64), by omega, ?_⟩
-  rw [show 466 + 58 + 5*((u+575)/64) = 58 + (466 + 5*((u+575)/64)) by omega,
-    show (29:Nat) = 1 + 28 from rfl]
-  refine (first_bytes pc pre cur aw).bind ?_
+  have sp1 : Space b (8*((u+192)/64)) := ⟨bw.1,by have := bw.2.1;omega,bw.2.2⟩
+  have sp2 : Space (b+8*((u+192)/64)) (8*(((u+192)%64+383)/64)) :=
+    ⟨by have := bw.1;omega,by have := bw.2.1;omega,by have := bw.2.2;omega⟩
+  refine ⟨58 + ((333 + 5*((u+192)/64)) + (120 + 3*(((u+192)%64+383)/64))), by omega, ?_⟩
+  refine ((first_bytes pc pre cur aw).bind ?_).cast rfl (show 1 + (27 + 1) = 29 from rfl)
   rintro t ⟨pt,gt,rt,ct⟩
   have hr : (t.getReg .x19).toNat%32 < 32 := Nat.mod_lt _ (by decide)
-  have tail : Piece (fun s => (WithIndex s ∧
+  have low : Piece (fun s => (WithIndex s ∧
       s.getReg .x27 = bv (4848615424 + (s.getReg .x19).toNat / 2 * 416 +
         65536*(((s.getReg .x19).toNat+64)/128) + 176 - 32*((s.getReg .x19).toNat%2)) ∧
       s.getReg .x12 = bv 1024 ∧ Consts s) ∧
-      (s.getReg .x19).toNat%32 = (t.getReg .x19).toNat%32) TallK 3055 3422 575 466 28 :=
-    Piece.join (Piece.join (first_level _) (lowerPath _ hr)) upperPath
-  apply (tail pt ⟨gt,rfl⟩ ct hu aw space).imp
-  rintro v ⟨pv,_,rv,cv⟩
-  exact ⟨pv,rt.trans rv,cv⟩
+      (s.getReg .x19).toNat%32 = (t.getReg .x19).toNat%32)
+      (fun s => (Low s ∧ Consts s) ∧ CachedCursors s) 3055 3251 192 333 27 :=
+    Piece.join (first_level _) (lowerPath _ hr)
+  refine (low pt ⟨gt,rfl⟩ ct hu aw sp1).bind ?_
+  rintro v ⟨pv,gv,rv,cv⟩
+  apply (upperPathS pv gv cv (Nat.mod_lt _ (by decide)) aw sp2).imp
+  rintro z ⟨pz,_,rz,cz⟩
+  refine ⟨pz,rt.trans (rv.trans rz),?_⟩
+  rw [show b+8*((u+575)/64) = b+8*((u+192)/64)+8*(((u+192)%64+383)/64) by omega,
+    show (u+575)%64 = ((u+192)%64+383)%64 by omega]
+  exact cz
 
 end C19B.Op

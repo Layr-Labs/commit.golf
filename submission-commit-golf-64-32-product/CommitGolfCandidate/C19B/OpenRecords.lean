@@ -19,11 +19,11 @@ theorem Loaded.protected {k : Nat} {s t : MachineState} (src : Loaded s k)
 def moveNext : List Instr := [.ADDI .x15 .x15 392, .ADDI .x18 .x18 8]
 theorem moveNext_code : covers 3422 moveNext = true := by decide +kernel
 
-def chargeRecords (j n : Nat) := 527*n + 1 + 5*(575*(j+n)/64 - 575*j/64)
+def chargeRecords (j n : Nat) := 520*n + 1 + 3*(575*(j+n)/64 - 575*j/64)
 
 theorem record_step {s : MachineState} {k f l j : Nat} (body : RecordBody)
     (pc : At 3014 s) (live : Live k f l j s) (consts : Consts s) (lt : j < k) (lim : k ≤ 16777216) (cap : Caps f l) :
-    SegLe s (526+5*((575*j%64+575)/64)) 29 (fun v => At 3424 v ∧ Live k f l (j+1) v ∧ Consts v) := by
+    SegLe s (519+3*((575*j%64+575)/64)) 29 (fun v => At 3424 v ∧ Live k f l (j+1) v ∧ Consts v) := by
   have readable : Readable (17179869184+8*j) := ⟨by omega,by omega⟩
   have src : (s.getMem (s.getReg .x18)).toNat < 16777216 := live.index.symm ▸ live.loaded j lt
   have hf := cap.count
@@ -135,10 +135,10 @@ theorem enter_records {s : MachineState} {k f l : Nat} (pc : At 2999 s) (h : Liv
 theorem to_loop {s : MachineState} {k : Nat} {gs : List Nat} (pc : At 144 s) (base : Base k s)
     (marks : WMarks s gs) (lim : k ≤ 16777216) :
     ∃ f l m, Caps f l ∧ m ≤ gs.length ∧
-      SegLe s (1181 + 5*m + (f + 4*(f-l))) 0 (fun v => At 3014 v ∧ Live k f l 0 v ∧ Consts v) := by
+      SegLe s (1182 + 5*m + (f + 4*(f-l))) 0 (fun v => At 3014 v ∧ Live k f l 0 v ∧ Consts v) := by
   obtain ⟨f,l,m,cap,le,run⟩ := to_record pc base marks lim
   refine ⟨f,l,m,cap,le,?_⟩
-  have e : ∀ y x, 1181 + y + x = 1166 + y + x + 15 := by intro y x; omega
+  have e : ∀ y x, 1182 + y + x = 1167 + y + x + 15 := by intro y x; omega
   rw [e]
   refine run.bind (a := 15) (b := 0) ?_
   rintro n ⟨pn,h⟩
@@ -150,7 +150,7 @@ theorem records (body : RecordBody) {k f l : Nat} (lim : k ≤ 16777216) (cap : 
     SegLe s (chargeRecords j (n+1)) (29*(n+1)) (fun v => At 4863 v ∧ Live k f l k v) := by
   induction n generalizing j s with
   | zero =>
-    have len : chargeRecords j (0+1) = 526+5*((575*j%64+575)/64)+2 := by
+    have len : chargeRecords j (0+1) = 519+3*((575*j%64+575)/64)+2 := by
       unfold chargeRecords; omega
     rw [len]
     refine (record_step body pc h consts (by omega) lim cap).bind (a := 2) (b := 0) ?_
@@ -159,7 +159,7 @@ theorem records (body : RecordBody) {k f l : Nat} (lim : k ≤ 16777216) (cap : 
     rw [last] at ht
     exact SegLe.ofSeg le_rfl (rec_last pt ht)
   | succ n ih =>
-    have len : chargeRecords j (n+1+1) = 526+5*((575*j%64+575)/64)+(1+chargeRecords (j+1) (n+1)) := by
+    have len : chargeRecords j (n+1+1) = 519+3*((575*j%64+575)/64)+(1+chargeRecords (j+1) (n+1)) := by
       unfold chargeRecords
       rw [show j+1+(n+1)=j+(n+1+1) by omega,show 575*(j+1)/64=575*j/64+(575*j%64+575)/64 by omega]
       have monotone : 575*(j+1)/64 ≤ 575*(j+(n+1+1))/64 := Nat.div_le_div_right (by omega)

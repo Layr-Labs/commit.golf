@@ -60,7 +60,7 @@ theorem scan_emitUpperTail (o : Oracle) {s : MachineState} {K c p : Nat} {g ns :
 
 theorem scan_branch (o : Oracle) {t : MachineState} {a b : Reg} {K k e q : Nat} {g ns : List Nat}
     (pt : At q t) (op : atWord q = some (.BEQ a b (pairSkip k)))
-    (covT : covers (q+1) (pairTail a k) = true) (bound : q < 30000) (hk : k < 512)
+    (covT : covers (q+1) (pairTail a k) = true) (bound : q < 40000) (hk : k < 512)
     (r1 : t.getReg a = w (if capIsMarked g (2*k) e then 1 else 0))
     (r2 : t.getReg b = w (if capIsMarked g (2*k+1) e then 1 else 0))
     (h : ScanningT K g ns t) (lim : K ≤ 16777216) (size : ns.length ≤ 1000) :
@@ -494,7 +494,7 @@ theorem begin_scanT (o : Oracle) {s : MachineState} {k : Nat} {gs : List Nat}
 theorem scan_bothT (o : Oracle) {s : MachineState} {k : Nat} {g : List Nat}
     (pc : At 149 s) (lim : k ≤ 16777216) (h : ScanningT k g [] s)
     (root : capIsMarked g 1 9 = true) :
-    Reaches o s (fun t => At 2976 t ∧ Scanning k g (capFrontierNodes g 1 9) t ∧ high s t) := by
+    Reaches o s (fun t => At 2978 t ∧ Scanning k g (capFrontierNodes g 1 9) t ∧ high s t) := by
   have e0 : capFrontierNodes g 1 9 = picked g 2 8 ++ picked g 3 8 := by
     rw [show (9:Nat) = 8+1 by rfl,capFrontierNodes,ite_eq_left root,picked,picked,
       ite_eq_left root,ite_eq_left root]
@@ -516,14 +516,14 @@ theorem scan_bothT (o : Oracle) {s : MachineState} {k : Nat} {g : List Nat}
   rw [List.nil_append] at ht
   have pt' : At 10882 t := pt
   obtain ⟨fs,fm⟩ := finish_state ht.regs (by omega)
-    ((seq t finishP).pc + signExtend21 2065516)
+    ((seq t finishP).pc + signExtend21 2065524)
   refine (fixedStraight pt' finishP_code (finish_ok t)).reaches.bind ?_
   rintro _ ⟨pa,rfl⟩
   have pa' : At 10885 (seq t finishP) := pa
-  apply (fixedOrd (i := .JAL .x0 2065516) pa' (by decide +kernel) (by simp)
-    (t := (seq t finishP).setPC ((seq t finishP).pc + signExtend21 2065516)) rfl).reaches.imp
+  apply (fixedOrd (i := .JAL .x0 2065524) pa' (by decide +kernel) (by simp)
+    (t := (seq t finishP).setPC ((seq t finishP).pc + signExtend21 2065524)) rfl).reaches.imp
   rintro _ rfl
-  refine ⟨pc_branch pa' (signExtend21 2065516) rfl (by decide +kernel),?_,?_⟩
+  refine ⟨pc_branch pa' (signExtend21 2065524) rfl (by decide +kernel),?_,?_⟩
   · rw [e]; exact ⟨fs,ht.values.congr fm⟩
   · intro x hx
     rw [fm]

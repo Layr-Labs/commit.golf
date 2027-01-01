@@ -35,11 +35,12 @@ theorem seven_children {o : Oracle} {m : Message} {salts : CompleteSaltTape120} 
 
 /-- Everything except the scratch digest window and temporary registers stays put. -/
 theorem reload_seven {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
-    (ok : Matches o m salts r) (i : Index) {s : MachineState} (pc : At 3268 s) (base : BlockCursor s) (stored : Stored r.2 s)
+    (ok : Matches o m salts r) (i : Index) {s : MachineState} {p : Nat} (pc : At p s)
+    (op : atWord p = some .ECALL) (base : BlockCursor s) (stored : Stored r.2 s)
     (tag : s.getReg .x5 = 0) (len : s.getReg .x11 = 64) (kind : s.getReg .x13 = 0)
     (x4 : s.getReg .x4 = 92160#64) (x8 : s.getReg .x8 = 4848661456#64) (idx : s.getReg .x19 = bv i.val)
     {e : Nat} (h15 : s.getReg .x15 = bv e) (aw : Window (e+200)) :
-    Reaches o s (fun t => At 3269 t ∧ Reload s t (e+200) ∧ t.getReg .x0 = bv 0 ∧
+    Reaches o s (fun t => At (p+1) t ∧ Reload s t (e+200) ∧ t.getReg .x0 = bv 0 ∧
       t.getReg .x12 = bv (e+200) ∧
       GradedParent.C2.T.Rows.narrowStore (readBuffer t (e+200) 32) = nodes (sparse r.2) o.compression (((LENGTH+i.val)/2^7) ^^^ 1)) := by
   have rr := seven_row h15 base tag len kind x4 x8
@@ -48,7 +49,7 @@ theorem reload_seven {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r
   have eq : (s.getReg .x19).toNat = i.val := by
     rw [idx,bv,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega)]
   rw [eq] at rr
-  apply (compress_cutWide o pc (by decide +kernel) rr (by unfold sevenX;omega) aw.2.2
+  apply (compress_cutWide o pc op rr (by unfold sevenX;omega) aw.2.2
     (by unfold sevenX;omega) aw.2.1).reaches.imp
   rintro v ⟨pv,hv⟩
   have prot : Protect s v := fun z lo hi => by
