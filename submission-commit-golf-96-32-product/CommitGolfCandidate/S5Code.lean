@@ -13,7 +13,7 @@ abbrev commitImage := image .commit
 def pcAt (i : Nat) := BitVec.ofNat 64 (4096+4*i)
 def words : Program→Nat
   | .commit=>262119
-  | .opening=>72064
+  | .opening=>78223
   | .check=>2336
 
 def atWord (p : Program) (n : Fin (words p)) : BitVec 32 :=
