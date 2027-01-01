@@ -34,7 +34,7 @@ theorem record_body : RecordBody := by
   have sp1 : Space b (8*((u+0)/64)) := ⟨bw.1,by have := bw.2.1;omega,bw.2.2⟩
   have sp2 : Space (b+8*((u+0)/64)) (8*(((u+0)%64+575)/64)) :=
     ⟨by have := bw.1;omega,by have := bw.2.1;omega,by have := bw.2.2;omega⟩
-  refine ⟨58 + ((245 + 5*((u+0)/64)) + (200 + 3*(((u+0)%64+575)/64))), by omega, ?_⟩
+  refine ⟨58 + ((245 + 5*((u+0)/64)) + (201 + 2*(((u+0)%64+575)/64))), by omega, ?_⟩
   refine ((first_bytes pc pre cur aw).bind ?_).cast rfl (show 1 + (23 + 5) = 29 from rfl)
   rintro t ⟨pt,gt,rt,ct⟩
   have hr : (t.getReg .x19).toNat%32 < 32 := Nat.mod_lt _ (by decide)
