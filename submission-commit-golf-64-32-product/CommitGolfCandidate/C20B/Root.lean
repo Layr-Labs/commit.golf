@@ -143,7 +143,7 @@ theorem top_valuesB {s : MachineState} {y u : Nat} (r : Nat) (dst : s.getReg .x1
 /-- Field A from a node already in its slot. -/
 theorem field_cutTA (o : Oracle) {p e a b u r : Nat} {s : MachineState}
     (pc : At p s) (c2 : covers p (topA r) = true) (c3 : covers (p+6) tailA = true)
-    (bd : p+12 ≤ 4937) (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
+    (bd : p+12 ≤ 22080) (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
     (fit : maskRemainder (s.getMem (bv (a+16))) r = s.getMem (bv (a+16)))
     (cu : Cursor e b u s) (dst : s.getReg .x12 = bv a) (aw : Window a) (bw : Window b) :
     FixedCut o s (7+5*((u+r)/64)) (7+5*((u+r)/64)) 0
@@ -168,7 +168,7 @@ theorem field_cutTA (o : Oracle) {p e a b u r : Nat} {s : MachineState}
 /-- Field B from a node already in its slot. -/
 theorem field_cutTB (o : Oracle) {p e a b u r : Nat} {s : MachineState}
     (pc : At p s) (c2 : covers p (topB r) = true) (c3 : covers (p+6) tailB = true)
-    (bd : p+12 ≤ 4937) (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
+    (bd : p+12 ≤ 22080) (hu : u < 64) (small : r < 64) (k64 : s.getReg .x11 = 64)
     (fit : maskRemainder (s.getMem (bv (a+16))) r = s.getMem (bv (a+16)))
     (cu : CursorX e b u s) (dst : s.getReg .x12 = bv a) (aw : Window a) (bw : Window b) :
     FixedCut o s (7+5*((u+r)/64)) (7+5*((u+r)/64)) 0
@@ -212,7 +212,7 @@ then append the field. The bit count is left in `x2`. -/
 theorem root_emitA (o : Oracle) (td : TD) {s : MachineState} {lag b p x j r : Nat} {fs : Fields}
     (pc : At p s) (c1 : covers p (slotA lag) = true) (op : atWord (p+1) = some .ECALL)
     (tr : atWord (p+2) = some (.SH .x12 .x0 22)) (c2 : covers (p+3) (topA r) = true)
-    (c3 : covers (p+9) tailA = true) (bd : p+15 ≤ 4937) (ds : lag < 2048)
+    (c3 : covers (p+9) tailA = true) (bd : p+15 ≤ 22080) (ds : lag < 2048)
     (hr : 0 < r) (small : r < 64) (h : StreamsL lag s b fs) (inp : RootIn x s)
     (room : Room b fs) (extra : fastEnd fs + 32 ≤ b)
     (lo : 524288 ≤ j) (hi : j < LENGTH/2)
@@ -267,7 +267,7 @@ in `x2` (the streams hold of the shadow) and returns to `x23`. -/
 theorem root_emitB (o : Oracle) (td : TD) {s : MachineState} {lag b p c j r : Nat} {fs : Fields}
     (pc : At p s) (c1 : covers p (slotB c lag) = true) (op : atWord (p+2) = some .ECALL)
     (tr : atWord (p+3) = some (.SH .x12 .x0 22)) (c2 : covers (p+4) (topB r) = true)
-    (c3 : covers (p+10) tailB = true) (bd : p+16 ≤ 4937) (ds : lag < 2048)
+    (c3 : covers (p+10) tailB = true) (bd : p+16 ≤ 22080) (ds : lag < 2048)
     (hr : 0 < r) (small : r < 64) (h : StreamsL lag (shadow s) b fs)
     (tag : s.getReg .x5 = 0) (bytes : s.getReg .x11 = 64) (kind : s.getReg .x13 = 0)
     (base : s.getReg .x0 = bv 0) (cs : c%8=0) (cb : 0+c+64 ≤ 8192) (cl : c < 2048)
@@ -440,7 +440,7 @@ theorem root_pair (o : Oracle) (td : TD) (i : Index) {p d c w hA hB : Nat} {l : 
     (c3 : covers (p+9) tailA = true)
     (c4 : covers (p+15) (slotB c (d+24)) = true) (op2 : atWord (p+17) = some .ECALL)
     (tr2 : atWord (p+18) = some (.SH .x12 .x0 22)) (c5 : covers (p+19) (topB 48) = true)
-    (c6 : covers (p+25) tailB = true) (bd : p+31 ≤ 4937) (ds : d+24 < 2048)
+    (c6 : covers (p+25) tailB = true) (bd : p+31 ≤ 22080) (ds : d+24 < 2048)
     (cs : c%8=0) (cb : 0+c+64 ≤ 8192) (cl : c < 2048)
     (loA : 2 ≤ hA) (hiA : hA ≤ 5) (loB : 2 ≤ hB) (hiB : hB ≤ 5)
     (jA : 524288 ≤ ((LENGTH+i.val)/2^hA) ^^^ 1 ∧ ((LENGTH+i.val)/2^hA) ^^^ 1 < LENGTH/2)

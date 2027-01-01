@@ -352,12 +352,12 @@ theorem variant_cut (o : Oracle) (td : TD) {s : MachineState} {q x c b j : Nat} 
   have al0 : x%8=0 := by have h := (ins 0 (by decide)).1; omega
   rcases (show q = 0 ∨ q = 1 ∨ q = 14 ∨ q = 15 ∨ (2 ≤ q ∧ q < 14) by omega) with
     rfl|rfl|rfl|rfl|⟨lo,hi⟩
-  · have c1 : covers 21888 (sibJ 416) = true := sib_code 0 (by decide)
-    have op : atWord (21888+2) = some .ECALL := sib_op 0 (by decide)
-    have c2 : covers (21888+3) (gapJ 416 1088) = true := gap_code 0 (by decide)
-    have c3 : covers 21893 (rowsU 416 0 13) = true := b_code 0 (by decide)
-    have c4 : covers 21934 (keyJ 0) = true := tail_code 0 (by decide)
-    have pc0 : At 21888 s := pc
+  · have c1 : covers 21872 (sibJ 416) = true := sib_code 0 (by decide)
+    have op : atWord (21872+2) = some .ECALL := sib_op 0 (by decide)
+    have c2 : covers (21872+3) (gapJ 416 1088) = true := gap_code 0 (by decide)
+    have c3 : covers 21877 (rowsU 416 0 13) = true := b_code 0 (by decide)
+    have c4 : covers 21918 (keyJ 0) = true := tail_code 0 (by decide)
+    have pc0 : At 21872 s := pc
     have sv : combine o.compression (readBuffer s (x+416) 32) (readBuffer s (x+416+32) 32) = v := by
       have h := ins.node 1 (by decide)
       rw [show x+416*1 = x+416 by omega] at h
@@ -372,7 +372,7 @@ theorem variant_cut (o : Oracle) (td : TD) {s : MachineState} {q x c b j : Nat} 
     refine (run_cut o td (n := 13) c3 pt ht.cursor rt' (by decide) (by decide)
       (insT.part (fun _ _ => rfl) 2 (13+1) (by decide))).bind ?_
     rintro w ⟨pw,sw,rw',cw,ccW,keep,out⟩
-    apply (key_cut o (q := 0) hq (p := 21934) pw c4 cw).imp
+    apply (key_cut o (q := 0) hq (p := 21918) pw c4 cw).imp
     rintro z ⟨pz,sz,cz,ccZ,mz,kz⟩
     refine ⟨pz,(st.trans sw).trans sz.save,sz.x12.trans rw'.dst,?_,?_,?_,kz⟩
     · exact ht.move room (fun y lo => by
@@ -384,12 +384,12 @@ theorem variant_cut (o : Oracle) (td : TD) {s : MachineState} {q x c b j : Nat} 
     · intro k hk ne
       exact (same_digest mz (by omega) (by omega)).trans
         (out.at (k-2) (by omega) (by omega) (by omega))
-  · have c1 : covers 21760 (sibJ 0) = true := sib_code 1 (by decide)
-    have op : atWord (21760+2) = some .ECALL := sib_op 1 (by decide)
-    have c2 : covers (21760+3) (gapJ 832 1088) = true := gap_code 1 (by decide)
-    have c3 : covers 21765 (rowsU 416 0 13) = true := b_code 1 (by decide)
-    have c4 : covers 21806 (keyJ 1) = true := tail_code 1 (by decide)
-    have pc0 : At 21760 s := pc
+  · have c1 : covers 21616 (sibJ 0) = true := sib_code 1 (by decide)
+    have op : atWord (21616+2) = some .ECALL := sib_op 1 (by decide)
+    have c2 : covers (21616+3) (gapJ 832 1088) = true := gap_code 1 (by decide)
+    have c3 : covers 21621 (rowsU 416 0 13) = true := b_code 1 (by decide)
+    have c4 : covers 21662 (keyJ 1) = true := tail_code 1 (by decide)
+    have pc0 : At 21616 s := pc
     have sv : combine o.compression (readBuffer s (x+0) 32) (readBuffer s (x+0+32) 32) = v := by
       have h := ins.node 0 (by decide)
       rw [show x+416*0 = x+0 by omega] at h
@@ -404,7 +404,7 @@ theorem variant_cut (o : Oracle) (td : TD) {s : MachineState} {q x c b j : Nat} 
     refine (run_cut o td (n := 13) c3 pt ht.cursor rt' (by decide) (by decide)
       (insT.part (fun _ _ => rfl) 2 (13+1) (by decide))).bind ?_
     rintro w ⟨pw,sw,rw',cw,ccW,keep,out⟩
-    apply (key_cut o (q := 1) hq (p := 21806) pw c4 cw).imp
+    apply (key_cut o (q := 1) hq (p := 21662) pw c4 cw).imp
     rintro z ⟨pz,sz,cz,ccZ,mz,kz⟩
     refine ⟨pz,(st.trans sw).trans sz.save,sz.x12.trans rw'.dst,?_,?_,?_,kz⟩
     · exact ht.move room (fun y lo => by
@@ -416,12 +416,12 @@ theorem variant_cut (o : Oracle) (td : TD) {s : MachineState} {q x c b j : Nat} 
     · intro k hk ne
       exact (same_digest mz (by omega) (by omega)).trans
         (out.at (k-2) (by omega) (by omega) (by omega))
-  · have c0 : covers 20096 (rowsU 416 0 13) = true := a_code 14 (by decide)
-    have c1 : covers 20137 (sibJ 832) = true := sib_code 14 (by decide)
-    have op : atWord (20137+2) = some .ECALL := sib_op 14 (by decide)
-    have c2 : covers (20137+3) (gapJ 0 1536) = true := gap_code 14 (by decide)
-    have c4 : covers 20142 (keyJ 14) = true := tail_code 14 (by decide)
-    have pc0 : At 20096 s := pc
+  · have c0 : covers 18288 (rowsU 416 0 13) = true := a_code 14 (by decide)
+    have c1 : covers 18329 (sibJ 832) = true := sib_code 14 (by decide)
+    have op : atWord (18329+2) = some .ECALL := sib_op 14 (by decide)
+    have c2 : covers (18329+3) (gapJ 0 1536) = true := gap_code 14 (by decide)
+    have c4 : covers 18334 (keyJ 14) = true := tail_code 14 (by decide)
+    have pc0 : At 18288 s := pc
     refine (run_cut o td (n := 13) c0 pc0 cur row (by decide) (by decide)
       (ins.head (13+1) (by decide))).bind ?_
     rintro u ⟨pu,su,ru,cu,ccU,keepU,outU⟩
@@ -435,10 +435,10 @@ theorem variant_cut (o : Oracle) (td : TD) {s : MachineState} {q x c b j : Nat} 
       rw [show x+416*15 = x+416*13+832 by omega] at h
       exact h.trans val
     have ru' : Row (x+416*13) (1024+32*(13+1)) (u.getReg .x6).toNat u := ru
-    refine (sib_emit o (p := 20137) pu c1 op c2 (by decide) (by decide) (by decide) ru' hu room
+    refine (sib_emit o (p := 18329) pu c1 op c2 (by decide) (by decide) (by decide) ru' hu room
       (by omega) (by omega) svU).bind ?_
     rintro t ⟨pt,st,rt,awt,ht⟩
-    apply (key_cut o (q := 14) hq (p := 20142) pt c4 ht.cursor).imp
+    apply (key_cut o (q := 14) hq (p := 18334) pt c4 ht.cursor).imp
     rintro z ⟨pz,sz,cz,ccZ,mz,kz⟩
     refine ⟨pz,(su.trans st).trans sz.save,sz.x12.trans rt.dst,?_,?_,?_,kz⟩
     · exact ht.move room (fun y lo => congrFun mz y) cz ccZ
@@ -451,12 +451,12 @@ theorem variant_cut (o : Oracle) (td : TD) {s : MachineState} {q x c b j : Nat} 
       have e2 : readBuffer t (1024+32*k) 32 = readBuffer u (1024+32*k) 32 :=
         awt.digest (by omega) (by omega) (Or.inl (by omega))
       exact (same_digest mz (by omega) (by omega)).trans (e2.trans e1)
-  · have c0 : covers 19968 (rowsU 416 0 13) = true := a_code 15 (by decide)
-    have c1 : covers 20009 (sibJ 416) = true := sib_code 15 (by decide)
-    have op : atWord (20009+2) = some .ECALL := sib_op 15 (by decide)
-    have c2 : covers (20009+3) (gapJ 0 1536) = true := gap_code 15 (by decide)
-    have c4 : covers 20014 (keyJ 15) = true := tail_code 15 (by decide)
-    have pc0 : At 19968 s := pc
+  · have c0 : covers 18032 (rowsU 416 0 13) = true := a_code 15 (by decide)
+    have c1 : covers 18073 (sibJ 416) = true := sib_code 15 (by decide)
+    have op : atWord (18073+2) = some .ECALL := sib_op 15 (by decide)
+    have c2 : covers (18073+3) (gapJ 0 1536) = true := gap_code 15 (by decide)
+    have c4 : covers 18078 (keyJ 15) = true := tail_code 15 (by decide)
+    have pc0 : At 18032 s := pc
     refine (run_cut o td (n := 13) c0 pc0 cur row (by decide) (by decide)
       (ins.head (13+1) (by decide))).bind ?_
     rintro u ⟨pu,su,ru,cu,ccU,keepU,outU⟩
@@ -470,10 +470,10 @@ theorem variant_cut (o : Oracle) (td : TD) {s : MachineState} {q x c b j : Nat} 
       rw [show x+416*14 = x+416*13+416 by omega] at h
       exact h.trans val
     have ru' : Row (x+416*13) (1024+32*(13+1)) (u.getReg .x6).toNat u := ru
-    refine (sib_emit o (p := 20009) pu c1 op c2 (by decide) (by decide) (by decide) ru' hu room
+    refine (sib_emit o (p := 18073) pu c1 op c2 (by decide) (by decide) (by decide) ru' hu room
       (by omega) (by omega) svU).bind ?_
     rintro t ⟨pt,st,rt,awt,ht⟩
-    apply (key_cut o (q := 15) hq (p := 20014) pt c4 ht.cursor).imp
+    apply (key_cut o (q := 15) hq (p := 18078) pt c4 ht.cursor).imp
     rintro z ⟨pz,sz,cz,ccZ,mz,kz⟩
     refine ⟨pz,(su.trans st).trans sz.save,sz.x12.trans rt.dst,?_,?_,?_,kz⟩
     · exact ht.move room (fun y lo => congrFun mz y) cz ccZ

@@ -29,14 +29,14 @@ theorem record_body : RecordBody := by
   have pre : Start s ∧ Consts s := ⟨⟨tag,trap,pairs,⟨i,src,idx⟩,small⟩,consts⟩
   have space : Space b (8*((u+575)/64)) :=
     ⟨bw.1,by have := bw.2.1;omega,bw.2.2⟩
-  refine ⟨474 + 58 + 5*((u+575)/64), by omega, ?_⟩
-  rw [show 474 + 58 + 5*((u+575)/64) = 58 + (474 + 5*((u+575)/64)) by omega,
+  refine ⟨473 + 58 + 5*((u+575)/64), by omega, ?_⟩
+  rw [show 473 + 58 + 5*((u+575)/64) = 58 + (473 + 5*((u+575)/64)) by omega,
     show (29:Nat) = 1 + 28 from rfl]
   refine (first_bytes pc pre cur aw).bind ?_
   rintro t ⟨pt,gt,rt,ct⟩
   have hq : (t.getReg .x19).toNat/2%16 < 16 := Nat.mod_lt _ (by decide)
   have tail : Piece (fun s => (WithIndex s ∧ HoleOffset s ∧ s.getReg .x12 = bv 1024 ∧ Consts s) ∧
-      (s.getReg .x19).toNat/2%16 = (t.getReg .x19).toNat/2%16) TallK 3055 3422 575 474 28 :=
+      (s.getReg .x19).toNat/2%16 = (t.getReg .x19).toNat/2%16) TallK 3055 3422 575 473 28 :=
     Piece.join (Piece.join (first_level _) (lowerPath _ hq)) upperPath
   apply (tail pt ⟨gt,rfl⟩ ct hu aw space).imp
   rintro v ⟨pv,_,rv,cv⟩

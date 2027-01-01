@@ -100,28 +100,27 @@ theorem root2_set : Stage 80 80 o td (fun s => Lowered td o i 1792 (l4 i) s ∧ 
       (by have := pairLt i; omega) (pairMem i))
     (fun s (h : Lowered td o i 1792 (l4 i) s ∧ KeyV i s) => h.1) (fun _ h => h)
 
-theorem root2_back : Stage 80 80 o td (PreRoot td o i 1792 (l4 i) (((LENGTH+i.val)/2^2) ^^^ 1))
-    (PreRoot td o i 1792 (l4 i) (((LENGTH+i.val)/2^2) ^^^ 1))
-    (variantAt (i.val/2%16) + 48 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2 + 1) 3153 [] :=
-  jump_stage o td (p := variantAt (i.val/2%16) + 48 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2 + 1) (vjal _ (qlt i) (by omega)) (vdest _ (qlt i) (by omega))
-    (fun _ h => preRoot_jal _ h)
-
 theorem root2_at : Stage 80 80 o td (fun s => Lowered td o i 1792 (l4 i) s ∧ KeyV i s)
     (PreRoot td o i 1792 (l4 i) (((LENGTH+i.val)/2^2) ^^^ 1))
-    (variantAt (i.val/2%16) + 48 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2) 3153 [] :=
-  Stage.join (l := []) (root2_set o td i) (root2_back o td i)
+    (variantAt (i.val/2%16) + 48 + 4*1 + 3 + 1 + 4*3 + 3 + 1 + 4*1 + 2) (postAt (i.val/2%16)) [] :=
+  root2_set o td i
 
 theorem pair23_stage : StageX 8 80 128 o td (PreRoot td o i 1792 (l4 i) (((LENGTH+i.val)/2^2) ^^^ 1))
-    (Lowered td o i 1792 (l4 i)) 3153 3184 [sibling td o i 2, sibling td o i 3] :=
-  root_pair o td i (p := 3153) (d := 80) (c := 1536) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
+    (Lowered td o i 1792 (l4 i)) (postAt (i.val/2%16)) (postAt (i.val/2%16)+31)
+    [sibling td o i 2, sibling td o i 3] :=
+  root_pair o td i (p := postAt (i.val/2%16)) (d := 80) (c := 1536)
+    (post_c1 _ (qlt i)) (post_op1 _ (qlt i)) (post_tr1 _ (qlt i))
+    (post_c2 _ (qlt i)) (post_c3 _ (qlt i)) (post_c4 _ (qlt i))
+    (post_op2 _ (qlt i)) (post_tr2 _ (qlt i)) (post_c5 _ (qlt i)) (post_c6 _ (qlt i))
+    (by unfold postAt variantAt; have := qlt i; omega) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) (by decide)
     (by have := tgt2 i; have := len; omega) (by have := tgt3 i; have := len; omega) (by simp [l4,l3,T])
 
 theorem root4_at : Stage 128 128 o td (Lowered td o i 1792 (l4 i))
-    (PreRoot td o i 1792 (l4 i) (((LENGTH+i.val)/2^4) ^^^ 1)) 3184 3185 [] :=
-  set_stage o td i (c := 1728) (by decide +kernel) (by decide) (by decide) (by decide) (by simp [l4,T])
+    (PreRoot td o i 1792 (l4 i) (((LENGTH+i.val)/2^4) ^^^ 1))
+    (postAt (i.val/2%16)+31) (postAt (i.val/2%16)+32) [] :=
+  set_stage o td i (c := 1728) (post_root4 _ (qlt i))
+    (by decide) (by decide) (by decide) (by simp [l4,T])
 
 theorem sibling_wide (td : TD) (o : Oracle) (i : Index) (hs : List Nat) (h : Nat) :
     8 ≤ 8*widths (· / 64) ((h::hs).map (sibling td o i)) := by
