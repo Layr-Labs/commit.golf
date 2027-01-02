@@ -70,7 +70,7 @@ theorem Stage.cast_more {l l' : Nat} {o : Oracle} {td : TD} {P Q : MachineState 
 
 theorem record_stage93' {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches93 o m salts r) (i : Index) (addr : Nat) :
-    Stage 0 392 o r.2 (fun s => Incoming i addr s ∧ Consts s) (TaggedK i) 2939 3428
+    Stage 0 392 o r.2 (fun s => Incoming i addr s ∧ Consts s) (TaggedK i) 2939 3432
       ([saltField r.2 o i] ++ ([sibling r.2 o i 0] ++ ([sibling r.2 o i 1] ++
         ([sibling r.2 o i 2, sibling r.2 o i 3, sibling r.2 o i 4, sibling r.2 o i 5] ++
           [6,7,8,9,10,11,12,13,14].map (sibling93 r.2 o i))))) :=
@@ -82,7 +82,7 @@ theorem record_stage93' {o : Oracle} {m : Message} {salts : CompleteSaltTape120}
 /-- **One executed record, P93.** -/
 theorem record_stage93 {o : Oracle} {m : Message} {salts : CompleteSaltTape120} {r : Published}
     (ok : Matches93 o m salts r) (i : Index) (addr : Nat) :
-    Stage 0 392 o r.2 (fun s => Incoming i addr s ∧ Consts s) (TaggedK i) 2939 3428
+    Stage 0 392 o r.2 (fun s => Incoming i addr s ∧ Consts s) (TaggedK i) 2939 3432
       (GradedParent.P93.record93 (sparse r.2) o.compression (perm o) i) := by
   exact Stage.cast_more (record93_split r.2 o i).symm (record_stage93' ok i addr)
 

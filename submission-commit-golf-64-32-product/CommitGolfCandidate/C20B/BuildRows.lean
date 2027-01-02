@@ -80,16 +80,15 @@ theorem fixedJumpB (o : Oracle) {s : MachineState} {p q : Nat} {off : BitVec 21}
 
 theorem configure_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) :
     Stage lag lag o td (fun s => Chosen i s ∧ Consts s) (fun s => Config td o i 2048 32 416 0 s ∧ Consts s)
-      2977 2984 [] := by
+      2977 2988 [] := by
   intro s b fs pc ⟨pre,k⟩ stored stream room
-  have ok : linearOK (s.setPC (s.pc + signExtend21 1820)) configureJ := by
+  have ok : linearOK s configureJ := by
     simp only [configureJ,linearOK,ordinaryStep,memoryArgumentsValid,memAccess,execInstrBr,
       instructionCycles,↓reduceIte,pcSet]; simp
   have g := pre.env
   have idx : (s.getReg .x19).toNat = i.val := by
     rw [pre.idx,bv,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by have := g.idx;have : i.val < 16777216 := i.isLt;omega)]
-  let v := (seq (s.setPC (s.pc + signExtend21 1820)) configureJ).setPC
-    ((seq (s.setPC (s.pc + signExtend21 1820)) configureJ).pc + signExtend21 2095316)
+  let v := seq s configureJ
   have srcv : v.getReg .x10 = bv (firstSource i) := by
     change (s.getReg .x19 &&& signExtend12 4032) * s.getReg .x29 + s.getReg .x31 +
       (((s.getReg .x19 + signExtend12 64) >>> (7 : Nat)) <<< (16 : Nat)) = _
@@ -99,15 +98,7 @@ theorem configure_stage {lag : Nat} (o : Oracle) (td : TD) (i : Index) :
   have c := stream.cursor
   have src := stored.first_inputs o i
   rw [← pa] at src
-  have cut : FixedCut o s (1+(configureJ.length+1)) (1+(price configureJ+1)) (0+(0+0))
-      (fun t => At 2984 t ∧ t = (seq (s.setPC (s.pc + signExtend21 1820)) configureJ).setPC
-        ((seq (s.setPC (s.pc + signExtend21 1820)) configureJ).pc + signExtend21 2095316)) := by
-    refine (fixedJumpB o (q := 3432) (off := 1820) pc (by decide +kernel) (by decide +kernel)).bind ?_
-    rintro _ ⟨p1,rfl⟩
-    refine (fixedStraight p1 configure_code ok).bind ?_
-    rintro _ ⟨p2,rfl⟩
-    exact fixedJumpB o (q := 2984) (off := 2095316) p2 (by decide +kernel) (by decide +kernel)
-  apply cut.reaches.imp
+  apply (fixedStraight (o := o) pc configure_code ok).reaches.imp
   rintro _ ⟨pt,rfl⟩
   rw [List.append_nil]
   have tagv : v.getReg .x5 = 0 := g.tag
